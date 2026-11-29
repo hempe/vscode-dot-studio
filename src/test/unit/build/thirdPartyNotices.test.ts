@@ -22,3 +22,12 @@ describe('packageRootOf', () => {
         expect(packageRootOf(`${sep}repo${sep}src${sep}extension.ts`)).toBeUndefined();
     });
 });
+
+describe('notices of code ported from other projects', () => {
+    it('names C# Solution Explorer with its MIT licence in both bundles', () => {
+        const { PORTED } = require('../../../../webpack.config.notices');
+        expect(PORTED).toContain('C# Solution Explorer');
+        expect(PORTED).toContain('Copyright (c) 2026 jomblebee');
+        expect(PORTED).toContain('Permission is hereby granted, free of charge');
+    });
+});
