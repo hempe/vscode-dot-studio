@@ -66,7 +66,8 @@ export function buildDeleteEdit(settings: ParsedLaunchSettings, name: string): L
 
 /**
  * Rebuilds the full snapshot from `settings` and applies `mutate` to the one target profile (and an
- * optional rename). Untouched profiles round-trip through the writer unchanged.
+ * optional rename). Untouched profiles round-trip through the writer unchanged. Throws when `renameTo`
+ * is the name of another profile (case-insensitive, as `nameExists`): callers check `nameExists` first.
  */
 export function buildFieldChange(
     settings: ParsedLaunchSettings,
@@ -77,6 +78,9 @@ export function buildFieldChange(
     const order: string[] = [];
     const profiles: Record<string, EditableProfileFields> = {};
     const renames: Record<string, string> = {};
+    if (renameTo && nameExists(settings, renameTo, targetName)) {
+        throw new Error(`A launch profile named "${renameTo}" already exists`);
+    }
 
     for (const profile of settings.profiles) {
         const finalName = profile.name === targetName && renameTo ? renameTo : profile.name;

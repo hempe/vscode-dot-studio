@@ -178,6 +178,18 @@ describe('buildDeleteEdit', () => {
 });
 
 describe('buildFieldChange', () => {
+    it('refuses to rename onto the name of another profile (case-insensitive)', () => {
+        const parsed = settings(profile('http'), profile('https'));
+
+        expect(() => buildFieldChange(parsed, 'http', () => undefined, 'HTTPS')).toThrow(/already exists/);
+    });
+
+    it('renames a profile to its own name in another case', () => {
+        const edit = buildFieldChange(settings(profile('http')), 'http', () => undefined, 'HTTP');
+
+        expect(edit).toEqual({ order: ['HTTP'], profiles: { HTTP: expect.any(Object) }, renames: { HTTP: 'http' } });
+    });
+
     it('applies the mutation to the target profile only', () => {
         const parsed = settings(profile('http'), profile('https'));
 

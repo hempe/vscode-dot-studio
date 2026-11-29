@@ -20,38 +20,20 @@
  *  - the order of existing profiles is kept; profiles that are new are appended in `edit.order`;
  *  - a new or empty file is two-space indented with a trailing newline and carries a UTF-8 BOM
  *    (`dotnet new` writes one); an existing file keeps its BOM, indentation and line endings;
- *  - a file that cannot be parsed is refused (`LaunchSettingsUnreadableError`), never replaced.
+ *  - a file that cannot be parsed, or whose `profiles` (or one of them) is not an object, is refused
+ *    (`LaunchSettingsUnreadableError`), never replaced.
  */
 
 import { applyEdits, modify, parseTree, findNodeAtLocation, Node } from 'jsonc-parser';
 import { isDeepStrictEqual } from 'util';
 import { detectFormatting, parseJsonc } from '../core/jsonc';
 import { LaunchProfile, readProfile } from './launchSettingsRead';
+import type { EditableProfileFields, LaunchSettingsEdit } from '../types/launchSettings';
 
 const SCHEMA_URL = 'http://json.schemastore.org/launchsettings.json';
 const BOM = '\uFEFF';
 
-/** The subset of profile fields the editor owns and writes; mirrors `LaunchProfile` minus `name`. */
-export interface EditableProfileFields {
-    commandName: string;
-    executablePath?: string;
-    commandLineArgs?: string;
-    workingDirectory?: string;
-    applicationUrl?: string;
-    launchUrl?: string;
-    launchBrowser: boolean;
-    dotnetRunMessages: boolean;
-    environmentVariables: Record<string, string>;
-}
-
-export interface LaunchSettingsEdit {
-    /** Final profile names, in the order they should appear. */
-    order: string[];
-    /** Editable fields per final profile name. */
-    profiles: Record<string, EditableProfileFields>;
-    /** Final name -> original name, so a renamed profile keeps its unknown raw keys. */
-    renames?: Record<string, string>;
-}
+export type { EditableProfileFields, LaunchSettingsEdit };
 
 /** The file has content, but it is not a JSON object (with comments) that can be edited safely */
 export class LaunchSettingsUnreadableError extends Error {
@@ -102,8 +84,15 @@ export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettin
         applyEdits(text, modify(text, path, newValue, { formattingOptions }));
 
     let text = original;
-    if (!isPlainObject(value.profiles)) {
+    if (value.profiles === undefined) {
         text = edits(text, ['profiles'], {});
+    } else if (!isPlainObject(value.profiles)) {
+        throw new LaunchSettingsUnreadableError('"profiles" is not an object');
+    } else {
+        const odd = Object.keys(value.profiles).find(name => !isPlainObject((value.profiles as Record<string, unknown>)[name]));
+        if (odd !== undefined) {
+            throw new LaunchSettingsUnreadableError(`the profile "${odd}" is not an object`);
+        }
     }
     const oldProfiles = isPlainObject(value.profiles) ? value.profiles : {};
     const renames = edit.renames ?? {};
@@ -132,9 +121,7 @@ export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettin
             text = edits(text, ['profiles', oldName], undefined);
         }
     }
-    for (const [oldName, newName] of renamedInPlace) {
-        text = renameKey(text, ['profiles'], oldName, newName);
-    }
+    text = renameKeys(text, ['profiles'], renamedInPlace);
 
     for (const name of finalNames) {
         const source = sources.get(name)!;
@@ -213,16 +200,21 @@ function editEnvironment(
     return text;
 }
 
-/** Replaces the key `oldName` of the object at `path` by `newName`, leaving its value and everything around */
-function renameKey(text: string, path: (string | number)[], oldName: string, newName: string): string {
+/**
+ * Replaces the keys of the object at `path` (old name -> new name), leaving their values and everything around. All
+ * keys are found in one parse and replaced from the end backwards, so swapping two names works.
+ */
+function renameKeys(text: string, path: (string | number)[], renames: ReadonlyMap<string, string>): string {
     const root = parseTree(text);
     const container: Node | undefined = root && findNodeAtLocation(root, path);
-    const property = container?.children?.find(child => child.type === 'property' && child.children?.[0]?.value === oldName);
-    const key = property?.children?.[0];
-    if (!key) {
-        return text;
+    const keys = (container?.children ?? [])
+        .map(property => property.children?.[0])
+        .filter((key): key is Node => key !== undefined && renames.has(key.value))
+        .sort((a, b) => b.offset - a.offset);
+    for (const key of keys) {
+        text = text.slice(0, key.offset) + JSON.stringify(renames.get(key.value)) + text.slice(key.offset + key.length);
     }
-    return text.slice(0, key.offset) + JSON.stringify(newName) + text.slice(key.offset + key.length);
+    return text;
 }
 
 /** The raw profile after the editor-owned keys are overwritten, per the write rules above */

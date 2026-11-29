@@ -20,45 +20,9 @@
 import type { Declaration } from '../../../parsers/projectPropertyScanner';
 import type { PropertyDefinition } from './propertyCatalog';
 import type { Origins } from './propertyOrigins';
+import type { PropertyOrigin, PropertyStatus } from '../../../types/propertyStatus';
 
-export type PropertyOrigin =
-  /** Declared unconditionally in this project file. */
-  | "declared"
-  /** Declared, but under a condition this writer will not touch. */
-  | "conditioned"
-  /** Comes from a Directory.Build.props or an import. */
-  | "inherited"
-  /** Not set anywhere; the SDK's default applies. */
-  | "default"
-  /** Set after the project file (Directory.Build.targets or what it imports); the project's own value has no effect. */
-  | "overridden"
-  /** Not declared here, and nothing has told us where it comes from yet. */
-  | "unknown";
-
-export interface PropertyStatus {
-  tag: string;
-  origin: PropertyOrigin;
-  /** What the editor field shows: the declared text, or the effective value for read-only origins. */
-  value: string;
-  /** Whether the panel may write this tag into this project file right now. */
-  editable: boolean;
-  /** Why it is not editable, or where the value comes from. Shown next to the field. */
-  note?: string;
-  /** Fills the `{0}` placeholders of `note`. */
-  noteArgs?: string[];
-  /** For `conditioned`: the conditions in the way, verbatim. */
-  conditions?: string[];
-  declaredLine?: number;
-  inheritedFrom?: { file: string; line?: number };
-  /** For `overridden`: the file that sets it after the project file. */
-  overriddenBy?: { file: string; line: number };
-  /** MSBuild's expansion, shown as a hint when the declared text contains `$(…)`. */
-  evaluated?: string;
-  /** Several unconditional declarations exist; the last one is the effective one. */
-  duplicateLines?: number[];
-  /** Offering "override in this project" makes sense for inherited and default values. */
-  canOverride: boolean;
-}
+export type { PropertyOrigin, PropertyStatus };
 
 export interface ClassifyArgs {
   definition: PropertyDefinition;
@@ -147,7 +111,10 @@ function classifyUndeclared(
   const { evaluated, sdkDefault } = args;
 
   const imported = args.origins?.imported;
-  if (imported) {
+  // A conditional definition is only evidence when its condition may have applied: MSBuild has not answered,
+  // or it ended up with that value
+  const applies = imported && (!imported.conditional || evaluated === undefined || evaluated === imported.value);
+  if (imported && applies) {
     return {
       ...base,
       origin: "inherited",

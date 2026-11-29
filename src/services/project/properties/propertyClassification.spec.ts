@@ -88,10 +88,26 @@ describe("classifyProperty — inherited", () => {
     expect(status.noteArgs).toEqual(["Directory.Build.props"]);
   });
 
-  it("shows a conditional imported definition as inherited, with the evaluated value", () => {
+  it("shows a conditional imported definition as inherited when MSBuild ends up with its value", () => {
     const nullable = definition("Nullable");
-    const status = classifyProperty({ definition: nullable, declaration: { state: "none" }, origins: { imported: { file: '/r/Directory.Build.props', line: 4, value: 'enable', conditional: true } }, evaluated: 'disable' });
-    expect(status).toMatchObject({ origin: 'inherited', value: 'disable', editable: false, canOverride: true });
+    const imported = { file: '/r/Directory.Build.props', line: 4, value: 'enable', conditional: true };
+    const status = classifyProperty({ definition: nullable, declaration: { state: "none" }, origins: { imported }, evaluated: 'enable' });
+    expect(status).toMatchObject({ origin: 'inherited', value: 'enable', editable: false, canOverride: true });
+  });
+
+  it("shows a conditional imported definition as inherited before MSBuild answers", () => {
+    const nullable = definition("Nullable");
+    const imported = { file: '/r/Directory.Build.props', line: 4, value: 'enable', conditional: true };
+    const status = classifyProperty({ definition: nullable, declaration: { state: "none" }, origins: { imported } });
+    expect(status).toMatchObject({ origin: 'inherited', value: 'enable', editable: false, inheritedFrom: { file: '/r/Directory.Build.props', line: 4 } });
+  });
+
+  it("does not claim inheritance from a conditional imported definition whose condition did not apply", () => {
+    const nullable = definition("Nullable");
+    const imported = { file: '/r/Directory.Build.props', line: 4, value: 'enable', conditional: true };
+    const status = classifyProperty({ definition: nullable, declaration: { state: "none" }, origins: { imported }, evaluated: 'disable', sdkDefault: 'disable' });
+    expect(status).toMatchObject({ origin: 'default', value: 'disable', editable: true });
+    expect(status.inheritedFrom).toBeUndefined();
   });
 
   it("infers an import when MSBuild reports a value the SDK default does not explain", () => {

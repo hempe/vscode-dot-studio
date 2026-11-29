@@ -326,4 +326,29 @@ describe('applyLaunchSettingsEdit', () => {
 
         expect(result).toEqual({ commandName: 'Project', launchBrowser: false, commandLineArgs: '', launchUrl: 'swagger' });
     });
+    it('swaps the names of two profiles, each keeping its own keys', () => {
+        const original = '{\n  "profiles": {\n    "A": { "commandName": "Project", "a": 1 },\n    "B": { "commandName": "Executable", "b": 2 }\n  }\n}\n';
+        const result = applyLaunchSettingsEdit(original, {
+            order: ['B', 'A'],
+            profiles: { B: fields({ commandName: 'Project' }), A: fields({ commandName: 'Executable' }) },
+            renames: { B: 'A', A: 'B' },
+        });
+
+        expect(result).toBe('{\n  "profiles": {\n    "B": { "commandName": "Project", "a": 1 },\n    "A": { "commandName": "Executable", "b": 2 }\n  }\n}\n');
+    });
+
+    it('refuses a file whose profiles is not an object instead of replacing it', () => {
+        expect(() => applyLaunchSettingsEdit('{ "profiles": [] }', editOf('p', fields()))).toThrow(LaunchSettingsUnreadableError);
+        expect(() => applyLaunchSettingsEdit('{ "profiles": "none" }', editOf('p', fields()))).toThrow(LaunchSettingsUnreadableError);
+    });
+
+    it('refuses a file with a profile that is not an object instead of deleting it', () => {
+        const original = '{ "profiles": { "p": { "commandName": "Project" }, "q": "text" } }';
+        expect(() => applyLaunchSettingsEdit(original, editOf('p', fields()))).toThrow(LaunchSettingsUnreadableError);
+    });
+
+    it('adds the profiles object to a file that has none', () => {
+        const result = parseOut(applyLaunchSettingsEdit('{ "$schema": "x" }', editOf('p', fields())));
+        expect(result.profiles.p).toEqual({ commandName: 'Project' });
+    });
 });
