@@ -44,7 +44,7 @@ export async function applyPackageEdits(edits: readonly PackageEdit[]): Promise<
  * The path an `<Import Project="..."/>` of `file` names; undefined when it depends on properties other than
  * `$(MSBuildThisFileDirectory)` (or uses wildcards). `$([MSBuild]::GetPathOfFileAbove('name', 'start'))` is looked up.
  */
-function importedPath(file: string, project: string): string | undefined {
+function importedPath(file: string, project: string, exists: (file: string) => boolean): string | undefined {
     const dir = path.dirname(file);
     const thisDir = (value: string) => value.replace(/\$\(MSBuildThisFileDirectory\)/gi, dir + path.sep);
     const above = /^\$\(\[MSBuild\]::GetPathOfFileAbove\(([\s\S]*)\)\)$/i.exec(project.trim());
@@ -59,7 +59,7 @@ function importedPath(file: string, project: string): string | undefined {
         }
         for (; ;) {
             const candidate = path.join(current, name);
-            if (fs.existsSync(candidate)) {
+            if (exists(candidate)) {
                 return candidate;
             }
             const parent = path.dirname(current);
@@ -71,6 +71,23 @@ function importedPath(file: string, project: string): string | undefined {
     }
     const resolved = thisDir(project.trim());
     return !resolved || /[$@*?]/.test(resolved) ? undefined : path.resolve(dir, resolved);
+}
+
+/**
+ * The files `file` imports, in document order, with where their `<Import>` element starts; imports in comments and
+ * targets, and those whose path cannot be worked out without evaluating, are left out. `exists` answers
+ * `GetPathOfFileAbove`'s lookups.
+ */
+export function importsIn(file: string, content: string, exists: (file: string) => boolean = fs.existsSync): { index: number; path: string }[] {
+    const ignored = Xml.ignoredRanges(content);
+    const imports: { index: number; path: string }[] = [];
+    for (const match of content.matchAll(/<Import\b(?:[^>"']|"[^"]*"|'[^']*')*?\bProject\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+        const imported = !Xml.inRanges(ignored, match.index!) && importedPath(file, Xml.unescape(match[1] ?? match[2]), exists);
+        if (imported) {
+            imports.push({ index: match.index!, path: path.normalize(imported) });
+        }
+    }
+    return imports;
 }
 
 /**
@@ -92,12 +109,8 @@ export function importChain(propsPath: string): string[] {
         } catch {
             return;
         }
-        const ignored = Xml.ignoredRanges(content);
-        for (const match of content.matchAll(/<Import\b(?:[^>"']|"[^"]*"|'[^']*')*?\bProject\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-            const imported = !Xml.inRanges(ignored, match.index!) && importedPath(normalized, Xml.unescape(match[1] ?? match[2]));
-            if (imported) {
-                visit(imported);
-            }
+        for (const imported of importsIn(normalized, content)) {
+            visit(imported.path);
         }
     };
     visit(propsPath);

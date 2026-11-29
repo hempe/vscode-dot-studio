@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { propertyDefinitions } from '../../nuget/centralPackageEdits';
+import { importsIn } from '../../nuget/centralPackageFiles';
 
 /** A definition of the property in an imported file */
 export interface Definition {
@@ -17,33 +18,54 @@ export interface Origins {
     readonly later?: Definition;
 }
 
-/** The files MSBuild reads around the project: `props` before it, `targets` after it, each in import order */
-export interface ImportChains {
-    readonly props: readonly string[];
-    readonly targets: readonly string[];
+/** The files MSBuild imports around the project: `props` before it (Directory.Build.props), `targets` after it (Directory.Build.targets) */
+export interface BuildFiles {
+    readonly props?: string;
+    readonly targets?: string;
 }
 
 const lineAt = (content: string, index: number) => content.slice(0, index).split('\n').length - 1;
 
-function definitionsIn(files: readonly string[], tag: string, read: (file: string) => string | undefined): Definition[] {
+/**
+ * The definitions of `tag` in the order MSBuild evaluates them: `root` in text order, each imported file's definitions
+ * in place of its `<Import>` (a file imported a second time is skipped, as MSBuild does).
+ */
+function definitionsFrom(root: string | undefined, tag: string, read: (file: string) => string | undefined, exists: (file: string) => boolean): Definition[] {
     const found: Definition[] = [];
-    for (const file of files) {
-        const content = read(file);
+    const visited = new Set<string>();
+    const visit = (file: string) => {
+        const normalized = path.normalize(file);
+        if (visited.has(normalized)) {
+            return;
+        }
+        visited.add(normalized);
+        const content = read(normalized);
         if (content === undefined) {
-            continue;
+            return;
         }
-        for (const definition of propertyDefinitions(content, tag)) {
-            const elementStart = content.lastIndexOf('<', definition.valueStart - 1);
-            found.push({ file, line: lineAt(content, elementStart), value: definition.value, conditional: definition.conditional });
-        }
+        const steps: { index: number; run: () => void }[] = [
+            ...propertyDefinitions(content, tag).map(definition => {
+                const elementStart = content.lastIndexOf('<', definition.valueStart - 1);
+                const entry = { file: normalized, line: lineAt(content, elementStart), value: definition.value, conditional: definition.conditional };
+                return { index: elementStart, run: () => { found.push(entry); } };
+            }),
+            ...importsIn(normalized, content, exists).map(imported => ({ index: imported.index, run: () => visit(imported.path) })),
+        ];
+        steps.sort((a, b) => a.index - b.index).forEach(step => step.run());
+    };
+    if (root) {
+        visit(root);
     }
     return found;
 }
 
-/** Where `tag` is defined in the import chains; files are read through `read` (undefined: missing or unreadable) */
-export function findOrigins(tag: string, chains: ImportChains, read: (file: string) => string | undefined): Origins {
-    const before = definitionsIn(chains.props, tag, read);
-    const after = definitionsIn(chains.targets, tag, read).filter(definition => !definition.conditional);
+/**
+ * Where `tag` is defined in the files imported around the project; files are read through `read` (undefined: missing
+ * or unreadable), `exists` answers `GetPathOfFileAbove` (by default: `read` has the file)
+ */
+export function findOrigins(tag: string, files: BuildFiles, read: (file: string) => string | undefined, exists: (file: string) => boolean = file => read(file) !== undefined): Origins {
+    const before = definitionsFrom(files.props, tag, read, exists);
+    const after = definitionsFrom(files.targets, tag, read, exists).filter(definition => !definition.conditional);
     const imported = before.filter(definition => !definition.conditional).pop() ?? before.pop();
     const later = after.pop();
     return { ...(imported ? { imported } : {}), ...(later ? { later } : {}) };

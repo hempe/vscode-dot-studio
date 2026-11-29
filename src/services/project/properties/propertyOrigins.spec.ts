@@ -12,14 +12,36 @@ const exists = (file: string) => files[path.normalize(file)] !== undefined;
 
 describe('findOrigins', () => {
     const chains = {
-        props: [path.join(root, 'Directory.Build.props'), path.join(root, 'build', 'common.props')],
-        targets: [path.join(root, 'Directory.Build.targets')],
+        props: path.join(root, 'Directory.Build.props'),
+        targets: path.join(root, 'Directory.Build.targets'),
     };
 
     it('finds the last unconditional definition before the project, through imports', () => {
         // common.props is imported after Nullable is set in Directory.Build.props, so its value wins
         const origins = findOrigins('Nullable', chains, read);
         expect(origins.imported).toEqual({ file: path.join(root, 'build', 'common.props'), line: 3, value: 'warnings', conditional: false });
+    });
+
+    it('lets a definition after the Import win over the imported file (MSBuild reads the import where the element is)', () => {
+        const above = path.join(root, 'above', 'Directory.Build.props');
+        const files: Record<string, string> = {
+            [above]: `<Project>\n  <Import Project="../build/common.props" />\n  <PropertyGroup>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n`,
+            [path.join(root, 'build', 'common.props')]: read(path.join(root, 'build', 'common.props'))!,
+        };
+        const origins = findOrigins('Nullable', { props: above }, file => files[path.normalize(file)]);
+        expect(origins.imported).toEqual({ file: above, line: 3, value: 'enable', conditional: false });
+        // The imported file's other definitions still count
+        expect(findOrigins('Authors', { props: above }, file => files[path.normalize(file)]).imported).toMatchObject({ value: 'Contoso' });
+    });
+
+    it('survives files that import each other', () => {
+        const a = path.join(root, 'cycle', 'a.props');
+        const b = path.join(root, 'cycle', 'b.props');
+        const files: Record<string, string> = {
+            [a]: `<Project>\n  <Import Project="b.props" />\n  <PropertyGroup>\n    <Nullable>a</Nullable>\n  </PropertyGroup>\n</Project>\n`,
+            [b]: `<Project>\n  <PropertyGroup>\n    <Nullable>b</Nullable>\n  </PropertyGroup>\n  <Import Project="a.props" />\n</Project>\n`,
+        };
+        expect(findOrigins('Nullable', { props: a }, file => files[path.normalize(file)]).imported).toMatchObject({ file: a, value: 'a' });
     });
 
     it('reports a definition that only exists under a condition as conditional', () => {
@@ -35,7 +57,7 @@ describe('findOrigins', () => {
     });
 
     it('skips files it cannot read', () => {
-        expect(findOrigins('Nullable', { props: [path.join(root, 'missing.props')], targets: [] }, read)).toEqual({});
+        expect(findOrigins('Nullable', { props: path.join(root, 'missing.props') }, read)).toEqual({});
     });
 });
 
