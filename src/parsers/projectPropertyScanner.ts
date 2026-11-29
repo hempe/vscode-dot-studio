@@ -39,7 +39,13 @@ const ATTRIBUTES = `((?:"[^"]*"|'[^']*'|[^>"'])*?)`;
 const PROPERTY_GROUP_OPEN = new RegExp(`<PropertyGroup(?=[\\s/>])${ATTRIBUTES}(\\/?)>`, 'gi');
 const PROPERTY_GROUP_CLOSE = /<\/PropertyGroup\s*>/gi;
 const PROJECT_CLOSE = /<\/Project\s*>/i;
-const CONDITION_ATTR = /\bCondition\s*=\s*"([^"]*)"/i;
+const CONDITION_ATTR = /\bCondition\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+/** The Condition attribute's text, verbatim, whichever quotes it uses */
+function conditionOf(attributes: string): string | undefined {
+    const found = CONDITION_ATTR.exec(attributes);
+    return found ? found[1] ?? found[2] : undefined;
+}
 
 export interface PropertyGroupSpan {
     /** Offset of `<`, and of the character past the matching `>` of the close tag. */
@@ -159,7 +165,7 @@ export function findOccurrences(scan: CsprojScan, tag: string): PropertyOccurren
 
         const groupIndex = scan.groups.findIndex((group) => group.body.start <= start && range.end <= group.body.end);
         const group = groupIndex === -1 ? undefined : scan.groups[groupIndex];
-        const elementCondition = CONDITION_ATTR.exec(attributes)?.[1];
+        const elementCondition = conditionOf(attributes);
         const conditions = [group?.condition, elementCondition].filter((entry): entry is string => Boolean(entry));
 
         occurrences.push({
@@ -286,7 +292,7 @@ function findPropertyGroups(
 
         const closeStart = close.index ?? 0;
         const openLine = lineIndexAt(model, start);
-        const condition = CONDITION_ATTR.exec(open[1])?.[1];
+        const condition = conditionOf(open[1]);
         groups.push({
             range: { start, end: closeStart + close[0].length },
             body: { start: openEnd, end: closeStart },

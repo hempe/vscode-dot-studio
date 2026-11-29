@@ -144,6 +144,15 @@ describe('setProperty — refusals', () => {
         expect(result.blockingConditions).toEqual(["'$(Configuration)'=='Release'"]);
     });
 
+    it('refuses when the only declaration has a single-quoted Condition', () => {
+        const text = project(`  <PropertyGroup>
+    <TreatWarningsAsErrors Condition='$(CI) == true'>true</TreatWarningsAsErrors>
+  </PropertyGroup>`);
+        const result = setProperty(text, 'TreatWarningsAsErrors', 'false');
+        assertRefused(result, 'refusedConditioned', text);
+        expect(result.blockingConditions).toEqual(['$(CI) == true']);
+    });
+
     it('refuses a multi-line value', () => {
         const text = project('  <PropertyGroup>\n    <NoWarn>\n      NU1903\n    </NoWarn>\n  </PropertyGroup>');
         assertRefused(setProperty(text, 'NoWarn', 'NU1903'), 'refusedMultiLine', text);

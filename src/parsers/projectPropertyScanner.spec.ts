@@ -120,6 +120,19 @@ describe('readDeclaration — conditioned', () => {
         expect(readDeclaration(text, 'Nullable').state).toBe('conditioned');
     });
 
+    it('reads a single-quoted Condition on the PropertyGroup and on the element', () => {
+        const onGroup = project(`  <PropertyGroup Condition='"$(Configuration)"=="Release"'>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>`);
+        const declaration = readDeclaration(onGroup, 'Nullable');
+        expect(declaration.state === 'conditioned' && declaration.conditions).toEqual(['"$(Configuration)"=="Release"']);
+
+        const onElement = project(`  <PropertyGroup>
+    <Nullable Condition='$(X) == 1'>enable</Nullable>
+  </PropertyGroup>`);
+        expect(readDeclaration(onElement, 'Nullable').state).toBe('conditioned');
+    });
+
     it('prefers an unconditional declaration over a conditioned one', () => {
         const text = project(`  <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <Nullable>disable</Nullable>
