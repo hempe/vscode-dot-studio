@@ -73,7 +73,7 @@ describe('extension bundle loads in Node', () => {
 // Types the Project Properties webview shares with the extension host: kept in files without runtime imports, so
 // importing them can never pull Node (`util`, `fs`) or `vscode` into a webview bundle
 describe('webview-shared type files', () => {
-    it.each(['types/launchSettings.ts', 'types/propertyStatus.ts'])('%s has no runtime imports', file => {
+    it.each(['types/launchSettings.ts', 'types/propertyStatus.ts', 'types/projectProperties.ts'])('%s has no runtime imports', file => {
         const fs = require('fs') as typeof import('fs');
         const text = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
         const imports = text.split('\n').filter(line => /^\s*(import|export)\b.*\bfrom\s/.test(line));
