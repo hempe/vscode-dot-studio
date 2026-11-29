@@ -1,9 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { logger } from '../../../core/logger';
-import { parseJsonc } from '../../../core/jsonc';
-
-const log = logger('launchProfiles');
+import { parseLaunchSettings } from '../../../parsers/launchSettingsRead';
 
 export interface LaunchProfile {
     readonly name: string;
@@ -24,23 +21,15 @@ export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
         return [];
     }
 
-    const { value, errors } = parseJsonc(fs.readFileSync(launchSettingsPath, 'utf8'));
-    if (errors.length > 0 || !value?.profiles || typeof value.profiles !== 'object') {
-        log.warn(`Ignoring ${launchSettingsPath}: ${errors.join(', ') || 'no profiles'}`);
-        return [];
-    }
-
-    return Object.entries(value.profiles as Record<string, any>)
-        .filter(([, profile]) => profile?.commandName === 'Project')
-        .map(([name, profile]) => ({
-            name,
-            commandLineArgs: typeof profile.commandLineArgs === 'string' ? profile.commandLineArgs : undefined,
-            environmentVariables: profile.environmentVariables && typeof profile.environmentVariables === 'object'
-                ? Object.fromEntries(Object.entries(profile.environmentVariables as Record<string, unknown>).map(([key, value]) => [key, String(value)]))
-                : undefined,
-            applicationUrl: typeof profile.applicationUrl === 'string' ? profile.applicationUrl : undefined,
-            launchBrowser: profile.launchBrowser === true,
-            launchUrl: typeof profile.launchUrl === 'string' ? profile.launchUrl : undefined,
+    return parseLaunchSettings(fs.readFileSync(launchSettingsPath, 'utf8')).profiles
+        .filter(profile => profile.commandName === 'Project')
+        .map(profile => ({
+            name: profile.name,
+            commandLineArgs: profile.commandLineArgs,
+            environmentVariables: Object.keys(profile.environmentVariables).length > 0 ? profile.environmentVariables : undefined,
+            applicationUrl: profile.applicationUrl,
+            launchBrowser: profile.launchBrowser,
+            launchUrl: profile.launchUrl,
         }));
 }
 
