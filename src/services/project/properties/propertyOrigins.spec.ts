@@ -52,6 +52,22 @@ describe('findOrigins', () => {
         expect(findOrigins('TreatWarningsAsErrors', chains, read).later).toMatchObject({ file: path.join(root, 'Directory.Build.targets'), line: 2, value: 'true' });
     });
 
+    it('does not count a later definition that adds to the project\'s value', () => {
+        const targets = path.join(root, 'append', 'Directory.Build.targets');
+        const files: Record<string, string> = {
+            [targets]: `<Project>\n  <PropertyGroup>\n    <NoWarn>$( nowarn );CS1591</NoWarn>\n  </PropertyGroup>\n</Project>\n`,
+        };
+        expect(findOrigins('NoWarn', { targets }, file => files[path.normalize(file)]).later).toBeUndefined();
+    });
+
+    it('does not count a definition inside a Target (set when the target runs, not when the project is evaluated)', () => {
+        const targets = path.join(root, 'target', 'Directory.Build.targets');
+        const files: Record<string, string> = {
+            [targets]: `<Project>\n  <Target Name="Before" BeforeTargets="Build">\n    <PropertyGroup>\n      <Nullable>disable</Nullable>\n    </PropertyGroup>\n  </Target>\n</Project>\n`,
+        };
+        expect(findOrigins('Nullable', { targets }, file => files[path.normalize(file)]).later).toBeUndefined();
+    });
+
     it('finds nothing for a property no file defines', () => {
         expect(findOrigins('PackageId', chains, read)).toEqual({});
     });

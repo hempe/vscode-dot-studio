@@ -14,7 +14,7 @@ export interface Definition {
 export interface Origins {
     /** The definition MSBuild ends up with before the project file (Directory.Build.props and its imports); an unconditional one wins over conditional ones */
     readonly imported?: Definition;
-    /** An unconditional definition after the project file (Directory.Build.targets and its imports): it overrides the project's own */
+    /** An unconditional definition after the project file (Directory.Build.targets and its imports), outside targets and not built on `$(Tag)`: it overrides the project's own */
     readonly later?: Definition;
 }
 
@@ -65,7 +65,10 @@ function definitionsFrom(root: string | undefined, tag: string, read: (file: str
  */
 export function findOrigins(tag: string, files: BuildFiles, read: (file: string) => string | undefined, exists: (file: string) => boolean = file => read(file) !== undefined): Origins {
     const before = definitionsFrom(files.props, tag, read, exists);
-    const after = definitionsFrom(files.targets, tag, read, exists).filter(definition => !definition.conditional);
+    // A definition that builds on the value so far (`<NoWarn>$(NoWarn);CS1591</NoWarn>`) keeps the project's own;
+    // definitions inside a <Target> run at build time and are not found at all (propertyDefinitions skips targets)
+    const selfReference = new RegExp(`\\$\\(\\s*${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\)`, 'i');
+    const after = definitionsFrom(files.targets, tag, read, exists).filter(definition => !definition.conditional && !selfReference.test(definition.value));
     const imported = before.filter(definition => !definition.conditional).pop() ?? before.pop();
     const later = after.pop();
     return { ...(imported ? { imported } : {}), ...(later ? { later } : {}) };
