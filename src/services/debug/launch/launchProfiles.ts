@@ -1,6 +1,9 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { parseLaunchSettings } from '../../../parsers/launchSettingsRead';
+import { logger } from '../../../core/logger';
+import { readLaunchSettings } from '../../../parsers/launchSettingsRead';
+
+const log = logger('launchProfiles');
 
 export interface LaunchProfile {
     readonly name: string;
@@ -21,7 +24,11 @@ export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
         return [];
     }
 
-    return parseLaunchSettings(fs.readFileSync(launchSettingsPath, 'utf8')).profiles
+    const { settings, problem } = readLaunchSettings(fs.readFileSync(launchSettingsPath, 'utf8'));
+    if (problem) {
+        log.warn(`Ignoring ${launchSettingsPath}: ${problem}`);
+    }
+    return settings.profiles
         .filter(profile => profile.commandName === 'Project')
         .map(profile => ({
             name: profile.name,

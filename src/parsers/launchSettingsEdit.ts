@@ -1,137 +1,233 @@
 // Ported from jomblebee/csharp-solution-explorer (MIT, Copyright (c) 2026 jomblebee): src/solutionExplorer/parsers/launchSettingsWriter.ts
 /**
  * Writes a project's `Properties/launchSettings.json` back to disk, VS-compatibly. Like
- * `launchSettingsReader.ts` this is pure (no vscode, no MSBuild) so it stays unit-testable; the
- * fs read/write lives in `launchProfiles/launchSettingsIo.ts`.
+ * `launchSettingsRead.ts` this is pure (no vscode, no MSBuild, no fs) so it stays unit-testable; the
+ * file read/write lives in the service.
  *
- * The one rule that matters: this never re-serializes from the `LaunchProfile` model, because that
- * would silently drop everything the reader does not model — the top-level `$schema`/`iisSettings`
- * and per-profile keys like `nativeDebugging`, `hotReloadEnabled`, `sqlDebugging`,
- * `use64BitIISExpress`, `inspectUri`, … Instead it *round-trips*: it parses the existing file into a
- * generic object, then mutates only the fields the editor owns, so unknown keys survive untouched.
+ * The one rule that matters: the file is never re-serialized, neither from the `LaunchProfile` model
+ * (that would drop everything the reader does not model: `$schema`, `iisSettings`, per-profile keys
+ * like `nativeDebugging`, `hotReloadEnabled`, `inspectUri`, ...) nor from a parsed copy (that would
+ * drop the comments and the formatting). The edits go through jsonc-parser's `modify`, one per changed
+ * key, so comments, key order, indentation and untouched profiles stay byte for byte as they were.
+ * A profile is renamed by replacing its key in place.
  *
  * Write rules chosen for parity with what Visual Studio / `dotnet new` emit:
  *  - optional string fields are written when non-empty and the key is *deleted* when cleared;
  *  - `environmentVariables` is written as an object, and the key is dropped when empty;
  *  - `launchBrowser` is written only when `true` (VS omits it when false);
  *  - `dotnetRunMessages` is preserved with its value when the original profile had the key, and
- *    otherwise omitted — never injected, so rewriting an untouched profile does not add keys (its
- *    default is `true` anyway);
- *  - output is two-space indented with a trailing newline, and carries a UTF-8 BOM when the original
- *    did (or when scaffolding a new file — `dotnet new` writes one).
+ *    otherwise omitted, never injected (its default is `true` anyway);
+ *  - the order of existing profiles is kept; profiles that are new are appended in `edit.order`;
+ *  - a new or empty file is two-space indented with a trailing newline and carries a UTF-8 BOM
+ *    (`dotnet new` writes one); an existing file keeps its BOM, indentation and line endings;
+ *  - a file that cannot be parsed is refused (`LaunchSettingsUnreadableError`), never replaced.
  */
 
-import { parseJsonc } from "../core/jsonc";
+import { applyEdits, modify, parseTree, findNodeAtLocation, Node } from 'jsonc-parser';
+import { isDeepStrictEqual } from 'util';
+import { detectFormatting, parseJsonc } from '../core/jsonc';
 
-const SCHEMA_URL = "http://json.schemastore.org/launchsettings.json";
-const BOM = "\uFEFF";
+const SCHEMA_URL = 'http://json.schemastore.org/launchsettings.json';
+const BOM = '\uFEFF';
 
 /** The subset of profile fields the editor owns and writes; mirrors `LaunchProfile` minus `name`. */
 export interface EditableProfileFields {
-  commandName: string;
-  executablePath?: string;
-  commandLineArgs?: string;
-  workingDirectory?: string;
-  applicationUrl?: string;
-  launchUrl?: string;
-  launchBrowser: boolean;
-  dotnetRunMessages: boolean;
-  environmentVariables: Record<string, string>;
+    commandName: string;
+    executablePath?: string;
+    commandLineArgs?: string;
+    workingDirectory?: string;
+    applicationUrl?: string;
+    launchUrl?: string;
+    launchBrowser: boolean;
+    dotnetRunMessages: boolean;
+    environmentVariables: Record<string, string>;
 }
 
 export interface LaunchSettingsEdit {
-  /** Final profile names, in the order they should appear. */
-  order: string[];
-  /** Editable fields per final profile name. */
-  profiles: Record<string, EditableProfileFields>;
-  /** Final name -> original name, so a renamed profile keeps its unknown raw keys. */
-  renames?: Record<string, string>;
+    /** Final profile names, in the order they should appear. */
+    order: string[];
+    /** Editable fields per final profile name. */
+    profiles: Record<string, EditableProfileFields>;
+    /** Final name -> original name, so a renamed profile keeps its unknown raw keys. */
+    renames?: Record<string, string>;
 }
 
-function stripBom(text: string): { text: string; hadBom: boolean } {
-  return text.charCodeAt(0) === 0xfeff ? { text: text.slice(1), hadBom: true } : { text, hadBom: false };
+/** The file has content, but it is not a JSON object (with comments) that can be edited safely */
+export class LaunchSettingsUnreadableError extends Error {
+    constructor(reason: string) {
+        super(`launchSettings.json cannot be read: ${reason}`);
+        this.name = 'LaunchSettingsUnreadableError';
+    }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The `{ "$schema": ..., "profiles": {} }` scaffold for a project that has no launch settings yet. */
 export function emptyLaunchSettings(): Record<string, unknown> {
-  return { $schema: SCHEMA_URL, profiles: {} };
+    return { $schema: SCHEMA_URL, profiles: {} };
 }
 
 /**
- * Applies `edit` to the raw JSON of `originalText` (which may be empty or malformed — then a fresh
- * scaffold is used) and returns the serialized, VS-compatible file text.
+ * Applies `edit` to `originalText` and returns the new file text. An empty file gets a fresh
+ * scaffold; throws `LaunchSettingsUnreadableError` for a file that is not valid JSON.
  */
 export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettingsEdit): string {
-  const { text, hadBom } = stripBom(originalText);
-  const trimmed = text.trim();
+    const hadBom = originalText.charCodeAt(0) === 0xfeff;
+    const original = hadBom ? originalText.slice(1) : originalText;
 
-  // `parseJsonc` accepts comments and trailing commas (the comments themselves are not written back)
-  const result = trimmed.length > 0 ? parseJsonc(trimmed) : undefined;
-  const parsed: unknown = result && result.errors.length === 0 ? result.value : undefined;
-  const isNewFile = !isPlainObject(parsed);
-  const data: Record<string, unknown> = isNewFile ? emptyLaunchSettings() : { ...(parsed as Record<string, unknown>) };
-
-  const oldProfiles = isPlainObject(data.profiles) ? data.profiles : {};
-  const renames = edit.renames ?? {};
-
-  const newProfiles: Record<string, unknown> = {};
-  for (const name of edit.order) {
-    const fields = edit.profiles[name];
-    if (!fields) {
-      continue;
+    if (original.trim().length === 0) {
+        const profiles: Record<string, unknown> = {};
+        for (const name of edit.order) {
+            const fields = edit.profiles[name];
+            if (fields) {
+                profiles[name] = desiredProfile({}, fields);
+            }
+        }
+        return BOM + JSON.stringify({ ...emptyLaunchSettings(), profiles }, null, 2) + '\n';
     }
-    const sourceName = renames[name] ?? name;
-    const base = isPlainObject(oldProfiles[sourceName]) ? { ...(oldProfiles[sourceName] as Record<string, unknown>) } : {};
-    newProfiles[name] = applyFields(base, fields);
-  }
 
-  data.profiles = newProfiles;
+    const { value, errors } = parseJsonc(original);
+    if (errors.length > 0) {
+        throw new LaunchSettingsUnreadableError(errors.join(', '));
+    }
+    if (!isPlainObject(value)) {
+        throw new LaunchSettingsUnreadableError('the top level is not an object');
+    }
 
-  const json = JSON.stringify(data, null, 2) + "\n";
-  return hadBom || isNewFile ? BOM + json : json;
+    const formattingOptions = detectFormatting(original);
+    const edits = (text: string, path: (string | number)[], newValue: unknown) =>
+        applyEdits(text, modify(text, path, newValue, { formattingOptions }));
+
+    let text = original;
+    if (!isPlainObject(value.profiles)) {
+        text = edits(text, ['profiles'], {});
+    }
+    const oldProfiles = isPlainObject(value.profiles) ? value.profiles : {};
+    const renames = edit.renames ?? {};
+    const finalNames = edit.order.filter(name => edit.profiles[name]);
+
+    // Where each final profile's raw object comes from, and which old profiles are renamed in place
+    const kept = new Set<string>();
+    const renamedInPlace = new Map<string, string>(); // old name -> new name
+    const sources = new Map<string, string>();
+    for (const name of finalNames) {
+        const source = renames[name] ?? name;
+        sources.set(name, source);
+        if (source === name) {
+            kept.add(name);
+        }
+    }
+    for (const name of finalNames) {
+        const source = sources.get(name)!;
+        if (source !== name && !kept.has(source) && !renamedInPlace.has(source) && source in oldProfiles) {
+            renamedInPlace.set(source, name);
+        }
+    }
+
+    for (const oldName of Object.keys(oldProfiles)) {
+        if (!kept.has(oldName) && !renamedInPlace.has(oldName)) {
+            text = edits(text, ['profiles', oldName], undefined);
+        }
+    }
+    for (const [oldName, newName] of renamedInPlace) {
+        text = renameKey(text, ['profiles'], oldName, newName);
+    }
+
+    for (const name of finalNames) {
+        const source = sources.get(name)!;
+        const oldRaw = isPlainObject(oldProfiles[source]) ? (oldProfiles[source] as Record<string, unknown>) : {};
+        const wanted = desiredProfile(oldRaw, edit.profiles[name]);
+        const exists = kept.has(name) || [...renamedInPlace.values()].includes(name);
+
+        if (!exists) {
+            text = edits(text, ['profiles', name], wanted);
+            continue;
+        }
+        for (const key of Object.keys({ ...oldRaw, ...wanted })) {
+            if (isDeepStrictEqual(oldRaw[key], wanted[key])) {
+                continue;
+            }
+            if (key === 'environmentVariables' && isPlainObject(oldRaw[key]) && isPlainObject(wanted[key])) {
+                text = editEnvironment(text, name, oldRaw[key], wanted[key], edits);
+            } else {
+                text = edits(text, ['profiles', name, key], wanted[key]);
+            }
+        }
+    }
+
+    return hadBom ? BOM + text : text;
 }
 
-/** Overwrites only the editor-owned keys on a raw profile object, per the write rules above. */
-function applyFields(base: Record<string, unknown>, fields: EditableProfileFields): Record<string, unknown> {
-  const hadDotnetRunMessages = "dotnetRunMessages" in base;
+/** Changes only the environment variables that differ, so the others keep their lines and comments */
+function editEnvironment(
+    text: string,
+    profile: string,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+    edits: (text: string, path: (string | number)[], value: unknown) => string,
+): string {
+    for (const key of Object.keys({ ...before, ...after })) {
+        // The reader gives numbers and booleans as text: an untouched `"PORT": 5000` stays a number
+        const unchanged = isDeepStrictEqual(before[key], after[key]) || (typeof before[key] !== 'string' && String(before[key]) === after[key]);
+        if (!unchanged) {
+            text = edits(text, ['profiles', profile, 'environmentVariables', key], after[key]);
+        }
+    }
+    return text;
+}
 
-  base.commandName = fields.commandName;
-  setOrDelete(base, "executablePath", fields.executablePath);
-  setOrDelete(base, "commandLineArgs", fields.commandLineArgs);
-  setOrDelete(base, "workingDirectory", fields.workingDirectory);
-  setOrDelete(base, "applicationUrl", fields.applicationUrl);
-  setOrDelete(base, "launchUrl", fields.launchUrl);
+/** Replaces the key `oldName` of the object at `path` by `newName`, leaving its value and everything around */
+function renameKey(text: string, path: (string | number)[], oldName: string, newName: string): string {
+    const root = parseTree(text);
+    const container: Node | undefined = root && findNodeAtLocation(root, path);
+    const property = container?.children?.find(child => child.type === 'property' && child.children?.[0]?.value === oldName);
+    const key = property?.children?.[0];
+    if (!key) {
+        return text;
+    }
+    return text.slice(0, key.offset) + JSON.stringify(newName) + text.slice(key.offset + key.length);
+}
 
-  if (fields.launchBrowser) {
-    base.launchBrowser = true;
-  } else {
-    delete base.launchBrowser;
-  }
+/** The raw profile after the editor-owned keys are overwritten, per the write rules above */
+function desiredProfile(oldRaw: Record<string, unknown>, fields: EditableProfileFields): Record<string, unknown> {
+    const base = { ...oldRaw };
+    const hadDotnetRunMessages = 'dotnetRunMessages' in base;
 
-  // Preserve an author's explicit value; never inject the key where it was absent (default is true).
-  if (hadDotnetRunMessages) {
-    base.dotnetRunMessages = fields.dotnetRunMessages;
-  } else {
-    delete base.dotnetRunMessages;
-  }
+    base.commandName = fields.commandName;
+    setOrDelete(base, 'executablePath', fields.executablePath);
+    setOrDelete(base, 'commandLineArgs', fields.commandLineArgs);
+    setOrDelete(base, 'workingDirectory', fields.workingDirectory);
+    setOrDelete(base, 'applicationUrl', fields.applicationUrl);
+    setOrDelete(base, 'launchUrl', fields.launchUrl);
 
-  if (Object.keys(fields.environmentVariables).length > 0) {
-    base.environmentVariables = { ...fields.environmentVariables };
-  } else {
-    delete base.environmentVariables;
-  }
+    if (fields.launchBrowser) {
+        base.launchBrowser = true;
+    } else {
+        delete base.launchBrowser;
+    }
 
-  return base;
+    // Preserve an author's explicit value; never inject the key where it was absent (default is true).
+    if (hadDotnetRunMessages) {
+        base.dotnetRunMessages = fields.dotnetRunMessages;
+    } else {
+        delete base.dotnetRunMessages;
+    }
+
+    if (Object.keys(fields.environmentVariables).length > 0) {
+        base.environmentVariables = { ...fields.environmentVariables };
+    } else {
+        delete base.environmentVariables;
+    }
+
+    return base;
 }
 
 function setOrDelete(target: Record<string, unknown>, key: string, value: string | undefined): void {
-  if (value !== undefined && value.length > 0) {
-    target[key] = value;
-  } else {
-    delete target[key];
-  }
+    if (value !== undefined && value.length > 0) {
+        target[key] = value;
+    } else {
+        delete target[key];
+    }
 }

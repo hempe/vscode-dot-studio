@@ -21,7 +21,7 @@ export function parseJsonc(text: string): JsoncParseResult {
 }
 
 /** Uses the indentation and line endings already present in the text, 4 spaces otherwise */
-function detectFormatting(text: string): FormattingOptions {
+export function detectFormatting(text: string): FormattingOptions {
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
     const indent = text.match(/^([ \t]+)\S/m)?.[1];
     if (indent?.startsWith('\t')) {
