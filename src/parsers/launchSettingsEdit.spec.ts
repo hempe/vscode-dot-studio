@@ -6,6 +6,7 @@ import {
     LaunchSettingsEdit,
 } from './launchSettingsEdit';
 import { parseLaunchSettings } from './launchSettingsRead';
+import { buildFieldChange } from '../services/debug/launch/launchProfileEdits';
 
 /** A minimal, valid editable-fields object with the given overrides. */
 function fields(overrides: Partial<EditableProfileFields> = {}): EditableProfileFields {
@@ -305,5 +306,24 @@ describe('applyLaunchSettingsEdit', () => {
 
         expect(result).toMatch(/"PORT": 5000\s/);
         expect(result).toContain('"applicationUrl": "http://a"');
+    });
+    it('leaves an untouched profile byte identical, keys the reader drops included, when another one is edited', () => {
+        const profileA = '"A": { "commandName": "Project", "launchBrowser": false, "commandLineArgs": "", "environmentVariables": {} }';
+        const original = `{\n  "profiles": {\n    ${profileA},\n    "B": {\n      "commandName": "Project"\n    }\n  }\n}\n`;
+        const edit = buildFieldChange(parseLaunchSettings(original), 'B', f => { f.commandLineArgs = '--verbose'; });
+
+        const result = applyLaunchSettingsEdit(original, edit);
+
+        expect(result).toContain(`    ${profileA},\n`);
+        expect(parseOut(result).profiles.B.commandLineArgs).toBe('--verbose');
+    });
+
+    it('edits only the changed key of a profile, keeping its other keys the reader drops', () => {
+        const original = '{\n  "profiles": {\n    "A": { "commandName": "Project", "launchBrowser": false, "commandLineArgs": "" }\n  }\n}\n';
+        const edit = buildFieldChange(parseLaunchSettings(original), 'A', f => { f.launchUrl = 'swagger'; });
+
+        const result = parseOut(applyLaunchSettingsEdit(original, edit)).profiles.A;
+
+        expect(result).toEqual({ commandName: 'Project', launchBrowser: false, commandLineArgs: '', launchUrl: 'swagger' });
     });
 });

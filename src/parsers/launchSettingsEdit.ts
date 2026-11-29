@@ -26,6 +26,7 @@
 import { applyEdits, modify, parseTree, findNodeAtLocation, Node } from 'jsonc-parser';
 import { isDeepStrictEqual } from 'util';
 import { detectFormatting, parseJsonc } from '../core/jsonc';
+import { LaunchProfile, readProfile } from './launchSettingsRead';
 
 const SCHEMA_URL = 'http://json.schemastore.org/launchsettings.json';
 const BOM = '\uFEFF';
@@ -145,7 +146,10 @@ export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettin
             text = edits(text, ['profiles', name], wanted);
             continue;
         }
-        for (const key of Object.keys({ ...oldRaw, ...wanted })) {
+        // Only the fields the user changed: the reader drops keys like `"commandLineArgs": ""` or
+        // `"launchBrowser": false`, so writing every field would rewrite profiles nobody touched
+        const before = toEditable(readProfile(source, oldRaw));
+        for (const key of changedFields(before, edit.profiles[name])) {
             if (isDeepStrictEqual(oldRaw[key], wanted[key])) {
                 continue;
             }
@@ -158,6 +162,37 @@ export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettin
     }
 
     return hadBom ? BOM + text : text;
+}
+
+/** The editable fields of a profile as the reader models it */
+export function toEditable(profile: LaunchProfile): EditableProfileFields {
+    return {
+        commandName: profile.commandName,
+        executablePath: profile.executablePath,
+        commandLineArgs: profile.commandLineArgs,
+        workingDirectory: profile.workingDirectory,
+        applicationUrl: profile.applicationUrl,
+        launchUrl: profile.launchUrl,
+        launchBrowser: profile.launchBrowser,
+        dotnetRunMessages: profile.dotnetRunMessages,
+        environmentVariables: { ...profile.environmentVariables },
+    };
+}
+
+const TEXT_FIELDS = ['commandName', 'executablePath', 'commandLineArgs', 'workingDirectory', 'applicationUrl', 'launchUrl'] as const;
+
+/** The editable fields that differ (an empty text field is the same as a missing one: both are not written) */
+function changedFields(before: EditableProfileFields, after: EditableProfileFields): (keyof EditableProfileFields)[] {
+    const changed: (keyof EditableProfileFields)[] = TEXT_FIELDS.filter(key => (before[key] ?? '') !== (after[key] ?? ''));
+    for (const key of ['launchBrowser', 'dotnetRunMessages'] as const) {
+        if (before[key] !== after[key]) {
+            changed.push(key);
+        }
+    }
+    if (!isDeepStrictEqual(before.environmentVariables, { ...after.environmentVariables })) {
+        changed.push('environmentVariables');
+    }
+    return changed;
 }
 
 /** Changes only the environment variables that differ, so the others keep their lines and comments */

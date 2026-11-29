@@ -94,24 +94,29 @@ export function readLaunchSettings(jsonText: string): { settings: ParsedLaunchSe
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
             continue;
         }
-        const profile = raw as RawProfile;
-        profiles.push({
-            name,
-            commandName: asString(profile.commandName) ?? '',
-            executablePath: asString(profile.executablePath),
-            commandLineArgs: asString(profile.commandLineArgs),
-            workingDirectory: asString(profile.workingDirectory),
-            applicationUrl: asString(profile.applicationUrl),
-            launchUrl: asString(profile.launchUrl),
-            // `dotnet run` prints its "Building..." messages unless a profile opts out, and only opens a
-            // browser when a profile opts in — so the two defaults differ.
-            launchBrowser: asBoolean(profile.launchBrowser, false),
-            dotnetRunMessages: asBoolean(profile.dotnetRunMessages, true),
-            environmentVariables: parseEnvironmentVariables(profile.environmentVariables),
-        });
+        profiles.push(readProfile(name, raw as Record<string, unknown>));
     }
 
     return { settings: { profiles } };
+}
+
+/** One profile object of the file as the reader models it (non-string text fields and wrong-typed flags dropped) */
+export function readProfile(name: string, raw: Record<string, unknown>): LaunchProfile {
+    const profile = raw as RawProfile;
+    return {
+        name,
+        commandName: asString(profile.commandName) ?? '',
+        executablePath: asString(profile.executablePath),
+        commandLineArgs: asString(profile.commandLineArgs),
+        workingDirectory: asString(profile.workingDirectory),
+        applicationUrl: asString(profile.applicationUrl),
+        launchUrl: asString(profile.launchUrl),
+        // `dotnet run` prints its "Building..." messages unless a profile opts out, and only opens a
+        // browser when a profile opts in — so the two defaults differ.
+        launchBrowser: asBoolean(profile.launchBrowser, false),
+        dotnetRunMessages: asBoolean(profile.dotnetRunMessages, true),
+        environmentVariables: parseEnvironmentVariables(profile.environmentVariables),
+    };
 }
 
 /**

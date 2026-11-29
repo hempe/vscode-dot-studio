@@ -8,21 +8,9 @@
 // writer round-trips: profiles nobody touched still have to appear in the edit to survive unchanged.
 
 import { LaunchProfile, ParsedLaunchSettings } from '../../../parsers/launchSettingsRead';
-import { EditableProfileFields, LaunchSettingsEdit } from '../../../parsers/launchSettingsEdit';
+import { EditableProfileFields, LaunchSettingsEdit, toEditable } from '../../../parsers/launchSettingsEdit';
 
-export function toEditable(profile: LaunchProfile): EditableProfileFields {
-    return {
-        commandName: profile.commandName,
-        executablePath: profile.executablePath,
-        commandLineArgs: profile.commandLineArgs,
-        workingDirectory: profile.workingDirectory,
-        applicationUrl: profile.applicationUrl,
-        launchUrl: profile.launchUrl,
-        launchBrowser: profile.launchBrowser,
-        dotnetRunMessages: profile.dotnetRunMessages,
-        environmentVariables: { ...profile.environmentVariables },
-    };
-}
+export { toEditable };
 
 /** A full snapshot of every profile's editable fields, in order — the base every mutation edits. */
 export function snapshot(settings: ParsedLaunchSettings): {
