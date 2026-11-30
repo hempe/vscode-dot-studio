@@ -198,6 +198,16 @@ describe('Debug page (launch profiles)', () => {
         expect(profileList().getByText('launchSettings.json changed while saving. Try again.')).toBeTruthy();
     });
 
+    it('sends the same profile field again after the write was refused', () => {
+        const sent = setup();
+        const args = screen.getByLabelText('Command line arguments');
+        fireEvent.focus(args);
+        type(args, '--other', 'Enter');
+        send({ type: 'writeResult', tag: 'profile:https', ok: false, message: 'launchSettings.json changed while saving. Try again.' });
+        fireEvent.keyDown(args, { key: 'Enter' });
+        expect(requests(sent, 'setProfileFields')).toHaveLength(2);
+    });
+
     it('a new profile is selected once it exists', () => {
         setup();
         fireEvent.click(screen.getByRole('button', { name: 'New profile' }));

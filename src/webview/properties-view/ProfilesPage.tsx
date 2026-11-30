@@ -57,9 +57,9 @@ const formatEnvironment = (variables: Readonly<Record<string, string>>) =>
     Object.entries(variables).map(([key, value]) => `${key}=${value}`).join('\n');
 
 /** A text field of the profile: written on blur or Enter when it changed, Escape puts the value back */
-const ProfileText: React.FC<{ id: string; label: string; value: string; placeholder?: string; multiline?: boolean; onCommit(value: string): void }> =
-    ({ id, label, value, placeholder, multiline, onCommit }) => {
-        const draft = useDraft(value, onCommit, multiline);
+const ProfileText: React.FC<{ id: string; label: string; value: string; placeholder?: string; multiline?: boolean; refusal?: string; onCommit(value: string): void }> =
+    ({ id, label, value, placeholder, multiline, refusal, onCommit }) => {
+        const draft = useDraft(value, onCommit, multiline, refusal);
         const common = { id, placeholder, spellCheck: false, ...draft };
         return (
             <div className="pp-field">
@@ -86,7 +86,7 @@ const ProfileCheck: React.FC<{ id: string; label: string; checked: boolean; onCh
 );
 
 /** The fields of one profile, like Visual Studio's launch profiles dialog */
-const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditableProfileFields; write(fields: EditableProfileFields): void }> = ({ profile, fields, write }) => {
+const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditableProfileFields; refusal?: string; write(fields: EditableProfileFields): void }> = ({ profile, fields, refusal, write }) => {
     const setText = (field: TextField, value: string) => {
         const next: EditableProfileFields = { ...fields };
         if (value.trim() === '') {
@@ -97,7 +97,7 @@ const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditablePr
         write(next);
     };
     const text = (field: TextField, label: string, placeholder?: string) => (
-        <ProfileText id={`profile-${field}`} label={label} value={fields[field] ?? ''} placeholder={placeholder} onCommit={value => setText(field, value)} />
+        <ProfileText id={`profile-${field}`} label={label} value={fields[field] ?? ''} placeholder={placeholder} refusal={refusal} onCommit={value => setText(field, value)} />
     );
     const executable = fields.commandName.toLowerCase() === 'executable';
 
@@ -113,7 +113,7 @@ const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditablePr
                 onChange={launchBrowser => write({ ...fields, launchBrowser })} />
             {text('launchUrl', t('Launch URL'))}
             {text('applicationUrl', t('App URL'), 'https://localhost:7001;http://localhost:5001')}
-            <ProfileText id="profile-environment" label={t('Environment variables')} multiline placeholder="ASPNETCORE_ENVIRONMENT=Development"
+            <ProfileText id="profile-environment" label={t('Environment variables')} multiline refusal={refusal} placeholder="ASPNETCORE_ENVIRONMENT=Development"
                 value={formatEnvironment(fields.environmentVariables)}
                 onCommit={value => {
                     const environmentVariables = parseEnvironment(value);
@@ -149,6 +149,13 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
         .map(([, message]) => message);
 
     useEffect(() => setPending(undefined), [profiles]);
+    // A refused edit was not written: the fields show the file's values again
+    const pendingRefusal = pending ? results[PROFILE_TAG + pending.name] : undefined;
+    useEffect(() => {
+        if (pendingRefusal !== undefined) {
+            setPending(undefined);
+        }
+    }, [pendingRefusal]);
     useEffect(() => {
         if (arrived) {
             setSelected(arrived);
@@ -284,7 +291,7 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
                 {current && (
                     <ProfileDetails key={current.name} profile={current}
                         fields={pending?.name === current.name ? pending.fields : current.fields}
-                        write={fields => write(current, fields)} />
+                        refusal={results[PROFILE_TAG + current.name]} write={fields => write(current, fields)} />
                 )}
             </div>
         </div>

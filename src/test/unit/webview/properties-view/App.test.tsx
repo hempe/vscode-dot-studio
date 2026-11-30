@@ -234,6 +234,20 @@ describe('Properties tab', () => {
         expect(sent).toContainEqual({ type: 'openFile', file: '/repo/App/App.csproj', line: 9 });
     });
 
+    it('sends the same value again after the write was refused', () => {
+        const sent = setup();
+        const field = screen.getByLabelText('Assembly name');
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Other' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        send({ type: 'writeResult', tag: 'AssemblyName', ok: false, message: 'The change was not written.' });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(sent.filter(r => r.type === 'setProperty')).toEqual([
+            { type: 'setProperty', tag: 'AssemblyName', value: 'Other' },
+            { type: 'setProperty', tag: 'AssemblyName', value: 'Other' },
+        ]);
+    });
+
     it('shows a refused write next to the field, and forgets it when a write succeeds', () => {
         setup();
         page('Build');

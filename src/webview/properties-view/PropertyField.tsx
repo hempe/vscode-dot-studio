@@ -56,7 +56,7 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
             post({ type: 'overrideProperty', tag: definition.tag, value });
         }
     };
-    const text = useDraft(status.value, draft => commit(draft.trim()));
+    const text = useDraft(status.value, draft => commit(draft.trim()), false, error);
     // Edit anyway: the control takes the focus once it is enabled
     useEffect(() => {
         if (unlocked) {
