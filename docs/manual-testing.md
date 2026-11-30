@@ -139,6 +139,12 @@ What the Playwright checks in `scripts/spikes/playwright` cannot do or that make
 - [ ] Sync Namespaces without IDE0130 in `.editorconfig`: the summary says the server offered nothing and shows both `.editorconfig` lines; with no C# extension it asks to install one
 - [ ] Sync Namespaces, still unverified in a real VS Code: the edits really come resolved from `vscode.executeCodeActionProvider`; a changed file is NOT wrongly reported as "namespace still does not match" (the server must see the saved edit before the check); the expected namespace is computed (needs the active solution)
 
+### Project Properties
+
+- [ ] Alt+Enter on a project row and **Properties** in the project's native context menu open the Properties tab (the native menu cannot be automated)
+- [ ] The file names of inherited values (`Directory.Build.props`, `Directory.Build.targets`) and their tooltips show the right paths on macOS and Windows, and a click opens the file at the line
+- [ ] `docs/images/project-properties.png` matches what the extension shows (Build page, an inherited Language version)
+
 ### Needs another operating system
 
 - [ ] Attach to Process on Windows (BasicsTestProject): the list comes through PowerShell and shows the web app (apphost `Shop.Web.exe` and `dotnet Shop.Web.dll`) with its ports from `netstat`; attach and hit a breakpoint; `dotnet build`, MSBuild and language server processes are not listed

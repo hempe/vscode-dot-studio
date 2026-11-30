@@ -85,7 +85,7 @@ Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses 
 
 On the solution node, **Configure Startup Projects...** opens the tab for one startup project or a [profile of several](run-and-debug.md#startup-profiles-several-startup-projects), and **Configuration Manager...** the [Configuration Manager](configuration-manager.md).
 
-Sync Namespaces, on projects and folders, is described in [Sync Namespaces](sync-namespaces.md). Every right-click menu, command by command: [Context menus](context-menus.md). All keys, including Visual Studio's in VS Code: [Keyboard shortcuts](keyboard-shortcuts.md).
+Sync Namespaces, on projects and folders, is described in [Sync Namespaces](sync-namespaces.md). **Properties** (last in a project's menu, or Alt+Enter) opens the project's [Properties tab](project-properties.md): Application, Build, Package and Debug pages. Every right-click menu, command by command: [Context menus](context-menus.md). All keys, including Visual Studio's in VS Code: [Keyboard shortcuts](keyboard-shortcuts.md).
 
 ## Drag and drop
 

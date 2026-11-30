@@ -21,8 +21,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Sync with Active Document, Collapse All | Both, in the toolbar and on keys | ✅ |
 | Search in Solution Explorer (Ctrl+;) | Ctrl+P and Sync with Active Document cover it | ➖ |
 | Types and members under a `.cs` file | VS Code's Outline view and breadcrumbs show them for the open file | ➖ |
-| Project Properties pages | Edit Project File; the project file's own schema help | ❌ |
-| Launch Profiles editor | Open Launch Settings creates `launchSettings.json` (JSON schema for the profiles) | ❌ |
+| Project Properties pages | [Application, Build, Package and Debug pages](project-properties.md) for the common settings, with where each value comes from (set here, inherited from `Directory.Build.props`, default, conditional, overridden by `Directory.Build.targets`); other properties through Edit Project File | ✅ |
+| Launch Profiles editor | The Debug page of the Properties tab: add, rename, duplicate, delete and edit profiles; Open Launch Settings opens the file | ✅ |
 | Properties window with Build Action and Copy to Output Directory per file | Not offered: Edit Project File, or Exclude / Include From Project for the common case | ❌ |
 | Solution filters (`.slnf`) | Not opened; Unload Project covers the use (the extension writes a filter itself to build without unloaded projects) | ❌ |
 | Old-style (non-SDK) projects, `packages.config`, ASP.NET on IIS Express | SDK-style `net4x` projects load, build and run with Mono; the old format is not supported | ❌ |

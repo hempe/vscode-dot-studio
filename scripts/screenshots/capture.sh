@@ -18,7 +18,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$REPO/docs/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature temporary-solution}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER=97
@@ -298,6 +298,29 @@ if wants publish; then
     pause 5
     close_panel
     shot publish
+fi
+
+if wants project-properties; then
+    echo "Scene: project-properties"
+    # A Directory.Build.props above the projects gives the Build page a value that comes from it (LangVersion, Inherited);
+    # Nullable is set in Shop.Web.csproj (Set here). Removed afterwards: the other scenes don't know it
+    cat > "$SOLUTION/Directory.Build.props" <<'XML'
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
+XML
+    reset
+    tree_focus
+    tree_open Contoso src
+    # Properties (Alt+Enter) on the selected project, then the Build page (the second page in the list on the left)
+    tree_select Shop.Web; key alt+Return; pause 6
+    close_panel_button
+    click 590 285; pause 3
+    shot project-properties
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/Directory.Build.props"
 fi
 
 if wants gif-navigate; then

@@ -43,6 +43,14 @@ Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add Ne
 
 [Solution Explorer](docs/solution-explorer.md) · [Context menus](docs/context-menus.md) · [Keyboard shortcuts](docs/keyboard-shortcuts.md)
 
+### Project Properties
+
+Right-click a project > **Properties** (Alt+Enter) for Visual Studio's project pages in a tab: Application, Build, Package and Debug. Each value shows where it comes from (the project, a `Directory.Build.props`, the SDK's default), inherited ones can be overridden in the project and declared ones cleared, and the launch profiles of `launchSettings.json` are edited as a form. The project file is changed in place, keeping its formatting.
+
+![The Build page of a project: Nullable set in the project, Language version inherited from Directory.Build.props](docs/images/project-properties.png)
+
+[Project Properties](docs/project-properties.md)
+
 ### Dependencies, source generators and transitive packages
 
 Packages expand into the packages they bring in, levels deep. Analyzers list the source generators of a project and the files they generated, which open read-only.

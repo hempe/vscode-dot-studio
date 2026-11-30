@@ -1,0 +1,69 @@
+# Project Properties
+
+Visual Studio's project Properties pages, in an editor tab: the common settings of a project as a form, with where each value comes from. Edits go into the project file and into `Properties/launchSettings.json` without disturbing their formatting.
+
+![The Build page of a project: Nullable set in the project, Language version inherited from Directory.Build.props](images/project-properties.png)
+
+## Open it
+
+- Right-click a **project** > **Properties** (the last entry of its menu).
+- **Alt+Enter** on a project in the Solution Explorer.
+- **.NET: Project Properties** in the command palette (the project of the open C# file or project file; otherwise it asks which project).
+
+There is one tab per project: opening it again shows the same tab. The tab follows the project file, the props files it uses and `launchSettings.json`: a change made in an editor or on disk shows up in it.
+
+## The pages
+
+Pages are listed on the left, like Visual Studio's project designer. Arrow keys move between them.
+
+| Page | Settings |
+|---|---|
+| **Application** | Assembly name, Default namespace, Target framework, Output type, Implicit global usings |
+| **Build** | Nullable, Treat warnings as errors, Suppress specific warnings (`NoWarn`), Language version |
+| **Package** | Generate NuGet package on build, Package ID, Package version, Authors, Description, Repository URL, License expression |
+| **Debug** | The launch profiles of `launchSettings.json` (see below) |
+
+Each field shows its MSBuild name under the label (`Nullable`, `NoWarn`), so you can find it in the project file.
+
+**Target framework** takes one framework (written as `<TargetFramework>`) or several separated by `;` (written as `<TargetFrameworks>`). A project that targets several frameworks has a **Target framework to show** list at the top: the values that depend on the framework are those of the one you pick.
+
+The line at the top names the **configuration** the values are evaluated for: the active solution configuration (see [Configuration Manager](configuration-manager.md)), as Visual Studio does. Switching the configuration shows the values for it.
+
+## Where a value comes from
+
+Every field has a badge:
+
+| Badge | Meaning |
+|---|---|
+| **Set here** | The project file declares it. Edit it in the field. |
+| **Inherited** | The value comes from a props file, named next to the badge (click the name to open it at the line). The field is read only: use **Override here** to declare the same value in the project and edit it. |
+| **Default** | Nobody sets it; the SDK's default is shown. Editing it writes it into the project file. |
+| **Conditional** | The project declares it under a `Condition`. The field is read only; **Show in project file** opens the line. |
+| **Not verified** | MSBuild has not answered yet (or could not), so the extension cannot tell whether a props file sets the value. The field is read only; **Edit anyway** declares a value in the project file without waiting. |
+| **Overridden** | A `Directory.Build.targets` (or a file it imports) sets the value after the project file, so a value in the project would have no effect. The field is read only and names that file. |
+
+Inherited values are found the way MSBuild finds them: the `Directory.Build.props` MSBuild imported for the project, and the files that one imports. When several of them define a value, the last unconditional definition wins. `Directory.Build.targets` is evaluated after the project, so what it sets overrides the project's own value (the Overridden badge).
+
+A value declared in the project can also be removed again: **Clear** deletes the declaration, and the value comes from the props files or the SDK again.
+
+A declared value that uses properties (`$(Foo)`) shows what it evaluates to below the field.
+
+## What gets written
+
+- A change is one edit of the project file: the file keeps its indentation, comments and line endings, and only the line of the property changes.
+- When the project file is **open in an editor**, the change is made in the editor: the file is marked as changed (unsaved), **Ctrl+Z** in that editor undoes it, and Ctrl+S saves it. The tab says *The project file has unsaved changes: save it to see the values MSBuild uses*, because MSBuild reads the file on disk; after the save it asks again ("Asking MSBuild ...") and the values of the other fields follow.
+- When the file is not open, it is written to disk directly.
+- A change that cannot be made safely is refused with the reason next to the field, for example a value that spans several lines, a property declared under a condition, or a project file that cannot be read. When the refusal points at a line, **Show in project file** opens it. Edit the file by hand in that case: **Edit Project File** is always there.
+- A field writes when you leave it or press Enter; Escape puts the old value back. Writing the same value again after a refusal tries again.
+
+## Debug: launch profiles
+
+The Debug page lists the profiles of `Properties/launchSettings.json` and edits the selected one, like Visual Studio's Launch Profiles window:
+
+- **New profile**, **Rename** and **Duplicate** ask for the name in the list (Enter saves, Escape cancels; a name that exists already is refused). **Delete** asks in the page.
+- Fields: Executable (profiles that run an executable), Command line arguments, Working directory, Launch browser, Launch URL, App URL, Environment variables and Show dotnet run messages.
+- **Environment variables** are one `KEY=value` line each; the value may contain `=`.
+- A profile that F5 cannot start (such as `IISExpress`) is listed and marked, and you can still edit it.
+- **Open launchSettings.json** opens the file. A project without one gets it with the first new profile.
+
+`launchSettings.json` is edited in place: its comments, indentation, key order, `$schema` and the keys this page does not know are kept. See [Run & Debug](run-and-debug.md#launch-profiles) for what the profiles do.
