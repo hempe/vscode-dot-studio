@@ -12,7 +12,7 @@ const iis: LaunchProfileEntry = {
     fields: { commandName: 'IISExpress', launchBrowser: true, dotnetRunMessages: false, environmentVariables: {} },
 };
 const state = (overrides: Partial<ProjectPropertiesState> = {}): ProjectPropertiesState => ({
-    projectName: 'App', projectPath: '/repo/App/App.csproj', configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', evaluation: 'done',
+    projectName: 'App', projectPath: '/repo/App/App.csproj', launchSettingsPath: 'C:\\repo\\App\\Properties\\launchSettings.json', configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', evaluation: 'done',
     properties: [], profiles: [web, iis], ...overrides,
 });
 const send = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
@@ -275,9 +275,9 @@ describe('Debug page (launch profiles)', () => {
         expect(screen.getByRole('listbox', { name: 'Launch profiles' }).contains(document.activeElement)).toBe(true);
     });
 
-    it('opens launchSettings.json', () => {
+    it('opens launchSettings.json at the path the extension gave', () => {
         const sent = setup();
         fireEvent.click(screen.getByRole('button', { name: 'Open launchSettings.json' }));
-        expect(sent).toContainEqual({ type: 'openFile', file: '/repo/App/Properties/launchSettings.json' });
+        expect(sent).toContainEqual({ type: 'openFile', file: 'C:\\repo\\App\\Properties\\launchSettings.json' });
     });
 });

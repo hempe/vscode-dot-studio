@@ -154,7 +154,7 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
             return (
                 <section className="pp-group" aria-labelledby="group-profiles">
                     <h2 id="group-profiles">{t('Launch profiles')}</h2>
-                    <ProfilesPage profiles={state.profiles} profilesError={state.profilesError} profilesErrorArgs={state.profilesErrorArgs} projectPath={state.projectPath} results={results} post={post} />
+                    <ProfilesPage profiles={state.profiles} profilesError={state.profilesError} profilesErrorArgs={state.profilesErrorArgs} launchSettingsPath={state.launchSettingsPath} results={results} post={post} />
                 </section>
             );
         }

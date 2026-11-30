@@ -11,7 +11,7 @@ const en = JSON.parse(text('l10n/bundle.l10n.json')) as Record<string, string>;
 const zh = JSON.parse(text('l10n/bundle.l10n.zh-cn.json')) as Record<string, string>;
 
 const state = (overrides: Partial<ProjectPropertiesState> = {}): ProjectPropertiesState => ({
-    projectName: 'App', projectPath: '/repo/App/App.csproj', configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', evaluation: 'done', profiles: [],
+    projectName: 'App', projectPath: '/repo/App/App.csproj', launchSettingsPath: '/repo/App/Properties/launchSettings.json', configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', evaluation: 'done', profiles: [],
     properties: [
         { tag: 'Nullable', origin: 'declared', value: 'enable', editable: true, canOverride: false, declaredLine: 3 },
         { tag: 'Authors', origin: 'inherited', value: 'Contoso', editable: false, canOverride: true, inheritedFrom: { file: '/repo/Directory.Build.props', line: 2 }, note: 'Inherited from {0}.', noteArgs: ['Directory.Build.props'] },

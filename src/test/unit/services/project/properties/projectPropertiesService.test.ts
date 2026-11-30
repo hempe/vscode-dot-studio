@@ -181,6 +181,7 @@ describe('ProjectPropertiesService', () => {
                 { name: 'IIS', runnable: false, fields: expect.objectContaining({ commandName: 'IISExpress' }) },
             ]);
             expect(state.profilesError).toBeUndefined();
+            expect(state.launchSettingsPath).toBe(launchPath);
         });
 
         it('says why an unreadable launchSettings.json shows no profiles, and refuses to edit it', async () => {

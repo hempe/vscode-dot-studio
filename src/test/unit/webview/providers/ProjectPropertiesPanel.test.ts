@@ -77,7 +77,7 @@ import { ProjectPropertiesPanel } from '../../../../webview/providers/ProjectPro
 import type { ProjectPropertiesState } from '../../../../types/projectProperties';
 
 const state = (projectPath: string, evaluation: ProjectPropertiesState['evaluation']): ProjectPropertiesState => ({
-    projectName: 'App', projectPath, configuration: 'Debug', properties: [], frameworks: [], evaluation, profiles: [],
+    projectName: 'App', projectPath, launchSettingsPath: '/repo/App/Properties/launchSettings.json', configuration: 'Debug', properties: [], frameworks: [], evaluation, profiles: [],
 });
 
 /** A service whose read() answers 'pending' and evaluate() 'done' */

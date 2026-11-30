@@ -145,6 +145,7 @@ export class ProjectPropertiesService {
         const base = {
             projectName: path.basename(this.projectPath, path.extname(this.projectPath)),
             projectPath: this.projectPath,
+            launchSettingsPath: this.launchSettingsPath,
             configuration: this.io.configuration(),
         };
         const text = await this.readProject();
@@ -360,9 +361,8 @@ export class ProjectPropertiesService {
                 sdkDefault: sdkDefaultFor(definition, sdk),
             });
         }
-        // One field for two tags: the one the project declares decides (the writer never leaves both)
-        const plural = readDeclaration(text, 'TargetFrameworks');
-        const declaration = plural.state === 'none' ? readDeclaration(text, 'TargetFramework') : plural;
+        // One field for two tags
+        const declaration = this.declarationOf(text, FRAMEWORKS_TAG);
         const pluralOrigins = origins('TargetFrameworks');
         const singularOrigins = origins('TargetFramework');
         return {
@@ -376,6 +376,7 @@ export class ProjectPropertiesService {
         };
     }
 
+    /** The project's declaration of `tag`; for the target framework field, the tag the project declares (the writer never leaves both) */
     private declarationOf(text: string, tag: string): Declaration {
         if (tag !== FRAMEWORKS_TAG) {
             return readDeclaration(text, tag);

@@ -8,7 +8,7 @@ interface Props {
     /** A message key, `{0}` filled by `profilesErrorArgs` */
     readonly profilesError?: string;
     readonly profilesErrorArgs?: readonly string[];
-    readonly projectPath: string;
+    readonly launchSettingsPath: string;
     /** Refused writes by tag (`profile:<name>` here), translated */
     readonly results: Readonly<Record<string, string>>;
     post(request: ProjectPropertiesRequest): void;
@@ -35,12 +35,6 @@ interface Awaited {
 type TextField = 'executablePath' | 'commandLineArgs' | 'workingDirectory' | 'applicationUrl' | 'launchUrl';
 
 const PROFILE_TAG = 'profile:';
-
-/** launchSettings.json next to the project: Properties/launchSettings.json */
-function launchSettingsPath(projectPath: string): string {
-    const separator = projectPath.includes('\\') && !projectPath.includes('/') ? '\\' : '/';
-    return `${projectPath.replace(/[^\\/]*$/, '')}Properties${separator}launchSettings.json`;
-}
 
 /** `KEY=value` lines (the value may contain =); a line without = is an empty value, empty lines and lines without a key are dropped */
 function parseEnvironment(text: string): Record<string, string> {
@@ -133,7 +127,7 @@ const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditablePr
  * The Debug page: the launch profiles of Properties/launchSettings.json in a list, the selected one's fields beside
  * it. New, rename and duplicate take the name in the list, delete asks in the page; nothing opens a VS Code dialog.
  */
-export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, profilesErrorArgs, projectPath, results, post }) => {
+export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, profilesErrorArgs, launchSettingsPath, results, post }) => {
     const [selected, setSelected] = useState<string>();
     const [awaited, setAwaited] = useState<Awaited>();
     const [edit, setEdit] = useState<NameEdit>();
@@ -249,7 +243,7 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, profile
                     <button type="button" className="action" disabled={!current} onClick={() => startEdit('duplicate')}>{t('Duplicate')}</button>
                     <button type="button" className="action" disabled={!current} onClick={() => { setEdit(undefined); setConfirming(true); }}>{t('Delete')}</button>
                     {(profiles.length > 0 || profilesError) && (
-                        <button type="button" className="link" onClick={() => post({ type: 'openFile', file: launchSettingsPath(projectPath) })}>{t('Open launchSettings.json')}</button>
+                        <button type="button" className="link" onClick={() => post({ type: 'openFile', file: launchSettingsPath })}>{t('Open launchSettings.json')}</button>
                     )}
                 </div>
             )}

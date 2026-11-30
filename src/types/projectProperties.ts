@@ -19,6 +19,8 @@ export interface LaunchProfileEntry {
 export interface ProjectPropertiesState {
     readonly projectName: string;
     readonly projectPath: string;
+    /** Properties/launchSettings.json next to the project (it may not exist yet) */
+    readonly launchSettingsPath: string;
     readonly configuration: string;
     readonly properties: readonly PropertyStatus[];
     /** The target frameworks of a multi-targeted project (the picker); one entry or none otherwise */
