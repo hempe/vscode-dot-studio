@@ -24,18 +24,24 @@ export interface ProjectPropertiesState {
     /** The target frameworks of a multi-targeted project (the picker); one entry or none otherwise */
     readonly frameworks: readonly string[];
     readonly framework?: string;
-    /** 'pending' while MSBuild evaluates, 'failed' when it gave no answer */
-    readonly evaluation: 'pending' | 'done' | 'failed';
+    /**
+     * 'pending' while MSBuild evaluates, 'failed' when it gave no answer, 'outdated' while the open project file has
+     * unsaved changes (MSBuild reads the file on disk). Undeclared values stay locked unless 'done'.
+     */
+    readonly evaluation: 'pending' | 'done' | 'failed' | 'outdated';
     readonly profiles: readonly LaunchProfileEntry[];
     /** launchSettings.json exists but cannot be read: why */
     readonly profilesError?: string;
+    /** The project file cannot be read: why (a message key, `{0}` filled by `projectErrorArgs`); no properties then */
+    readonly projectError?: string;
+    readonly projectErrorArgs?: readonly string[];
 }
 
 /** Extension -> webview */
 export type ProjectPropertiesMessage =
     | { readonly type: 'state'; readonly state: ProjectPropertiesState }
     // tag: the property's tag, or `profile:<name>` for a launch profile request
-    | { readonly type: 'writeResult'; readonly tag: string; readonly ok: boolean; readonly message?: string; readonly messageArgs?: readonly string[] };
+    | { readonly type: 'writeResult'; readonly tag: string; readonly ok: boolean; readonly message?: string; readonly messageArgs?: readonly string[]; readonly line?: number };
 
 /** Webview -> extension */
 export type ProjectPropertiesRequest =

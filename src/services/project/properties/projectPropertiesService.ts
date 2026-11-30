@@ -31,6 +31,8 @@ export interface PropertiesIo {
     read(file: string): Promise<string>;
     readSync(file: string): string | undefined;
     exists(file: string): boolean;
+    /** The file is open in an editor with unsaved changes (MSBuild, which reads the disk, does not see them) */
+    isDirty(file: string): boolean;
     /** Writes `after`; `before` is what was read, so an open editor gets a minimal WorkspaceEdit */
     write(file: string, before: string, after: string): Promise<void>;
     query(projectPath: string, options: QueryOptions): Promise<Record<string, string> | undefined>;
@@ -40,8 +42,15 @@ export interface PropertiesIo {
 export type WriteResult = { ok: true } | Refusal;
 type Refusal = { ok: false; message: string; messageArgs?: string[]; line?: number };
 
-/** Frameworks MSBuild can be asked to evaluate a multi-targeted project for (with an OS suffix: net8.0-windows) */
-const FRAMEWORK_PATTERN = /^net(\d+\.\d+|4\d+)(-[\w.]+)?$/i;
+const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+/** The open document is no longer the text the change was computed from (the user typed, another write landed) */
+export class ChangedWhileSavingError extends Error {
+    constructor(file: string) {
+        super(`${path.basename(file)} changed while saving`);
+        this.name = 'ChangedWhileSavingError';
+    }
+}
 
 const openDocument = (file: string) => vscode.workspace.textDocuments.find(document => path.normalize(document.uri.fsPath) === path.normalize(file));
 
@@ -60,9 +69,13 @@ export const vscodeIo: PropertiesIo = {
         }
     },
     exists: file => openDocument(file) !== undefined || fs.existsSync(file),
+    isDirty: file => openDocument(file)?.isDirty ?? false,
     write: async (file, before, after) => {
         const document = openDocument(file);
         if (document) {
+            if (document.getText() !== before) {
+                throw new ChangedWhileSavingError(file);
+            }
             const change = diffRange(before, after);
             if (!change) {
                 return;
@@ -83,6 +96,19 @@ export const vscodeIo: PropertiesIo = {
     configuration: () => BuildConfiguration.active,
 };
 
+/** Why an edit would refuse the launchSettings.json text (an edit of the profiles as they are is the test), or undefined; other errors are thrown */
+function unreadable(text: string, settings: ParsedLaunchSettings): string | undefined {
+    try {
+        applyLaunchSettingsEdit(text, snapshot(settings));
+        return undefined;
+    } catch (error) {
+        if (error instanceof LaunchSettingsUnreadableError) {
+            return error.reason;
+        }
+        throw error;
+    }
+}
+
 const fail = (message: string, ...messageArgs: string[]): Refusal => ({ ok: false, message, ...(messageArgs.length ? { messageArgs } : {}) });
 
 export class ProjectPropertiesService {
@@ -92,6 +118,12 @@ export class ProjectPropertiesService {
     private framework?: string;
     /** Every file the last classification read for origins (also missing ones, which may be created) */
     private originReads = new Set<string>();
+    /** Bumped by `invalidate()` (and so by every write): an evaluation that started before is dropped */
+    private generation = 0;
+    /** Running evaluations by key, shared by concurrent `evaluate()` calls */
+    private readonly running = new Map<string, Promise<void>>();
+    /** Writes run one after the other, each reading the file after the previous one wrote it */
+    private writes: Promise<unknown> = Promise.resolve();
 
     constructor(readonly projectPath: string, private readonly io: PropertiesIo = vscodeIo) { }
 
@@ -104,35 +136,64 @@ export class ProjectPropertiesService {
         return [...this.originReads];
     }
 
-    /** The current state: from the files alone until MSBuild has answered for this configuration and framework */
+    /**
+     * The current state: from the files alone until MSBuild has answered for this configuration and framework, and
+     * while the open project file has unsaved changes ('outdated'). Never throws: an unreadable project file is
+     * answered with `projectError`.
+     */
     async read(): Promise<ProjectPropertiesState> {
-        const text = await this.io.read(this.projectPath);
-        const frameworks = await this.frameworksOf(text);
-        if (frameworks.length < 2) {
-            this.framework = undefined;
-        } else if (!this.framework || !frameworks.includes(this.framework)) {
-            this.framework = frameworks[0];
-        }
-        const key = this.key();
-        const evaluated = this.evaluations.get(key);
-        return {
+        const base = {
             projectName: path.basename(this.projectPath, path.extname(this.projectPath)),
             projectPath: this.projectPath,
             configuration: this.io.configuration(),
+        };
+        const text = await this.readProject();
+        if (typeof text !== 'string') {
+            return { ...base, properties: [], frameworks: [], evaluation: 'failed', projectError: text.message, projectErrorArgs: text.messageArgs, ...this.readProfiles() };
+        }
+        const frameworks = await this.selectFrameworkOf(text);
+        const key = this.key();
+        const dirty = this.io.isDirty(this.projectPath);
+        const evaluated = dirty ? undefined : this.evaluations.get(key);
+        return {
+            ...base,
             properties: this.classifyAll(text, evaluated),
             frameworks,
             framework: this.framework ?? frameworks[0],
-            evaluation: !this.evaluations.has(key) ? 'pending' : evaluated ? 'done' : 'failed',
+            evaluation: dirty ? 'outdated' : !this.evaluations.has(key) ? 'pending' : evaluated ? 'done' : 'failed',
             ...this.readProfiles(),
         };
     }
 
-    /** Asks MSBuild (once per configuration and framework; again after it failed) and answers the new state */
+    /**
+     * Asks MSBuild (once per configuration and framework; again after it failed) and answers the new state. Not while
+     * the open project file has unsaved changes: MSBuild would read the file on disk. On save (and on any change of
+     * the project or an imported file) call `invalidate()` and then `evaluate()`.
+     */
     async evaluate(): Promise<ProjectPropertiesState> {
-        await this.read();
-        const key = this.key();
-        if (!this.evaluations.get(key)) {
-            this.evaluations.set(key, await this.io.query(this.projectPath, { configuration: this.io.configuration(), framework: this.framework }));
+        const text = await this.readProject();
+        if (typeof text === 'string' && !this.io.isDirty(this.projectPath)) {
+            await this.selectFrameworkOf(text);
+            const key = this.key();
+            if (!this.evaluations.get(key)) {
+                let running = this.running.get(key);
+                if (!running) {
+                    const generation = this.generation;
+                    const options = { configuration: this.io.configuration(), framework: this.framework };
+                    running = this.io.query(this.projectPath, options).then(values => {
+                        // The files changed while MSBuild evaluated: its answer describes the old ones
+                        if (generation === this.generation) {
+                            this.evaluations.set(key, values);
+                        }
+                    }).finally(() => {
+                        if (this.running.get(key) === running) {
+                            this.running.delete(key);
+                        }
+                    });
+                    this.running.set(key, running);
+                }
+                await running;
+            }
         }
         return this.read();
     }
@@ -142,9 +203,11 @@ export class ProjectPropertiesService {
         return this.evaluate();
     }
 
-    /** The project file or an imported file changed: ask MSBuild again */
+    /** The project file or an imported file changed (or was saved): the next `evaluate()` asks MSBuild again */
     invalidate(): void {
+        this.generation++;
         this.evaluations.clear();
+        this.running.clear();
     }
 
     async setProperty(tag: string, value: string): Promise<WriteResult> {
@@ -220,12 +283,45 @@ export class ProjectPropertiesService {
         return `${this.io.configuration()}|${this.framework ?? ''}`;
     }
 
-    private async frameworksOf(text: string): Promise<string[]> {
+    /** The project file's text, or why it cannot be read */
+    private async readProject(): Promise<string | Refusal> {
         try {
-            return (await parseTargetFrameworks(text)).filter(framework => FRAMEWORK_PATTERN.test(framework));
-        } catch {
-            return [];
+            return await this.io.read(this.projectPath);
+        } catch (error) {
+            return fail('The project file cannot be read: {0}', errorText(error));
         }
+    }
+
+    /**
+     * The frameworks of the picker (MSBuild evaluates each of them per target; entries built from `$(…)` left out), and
+     * the one to evaluate for: a project declaring TargetFrameworks is evaluated for one of them (the chosen one, else
+     * the first), never as the outer build, whose values are not those of any target
+     */
+    private async selectFrameworkOf(text: string): Promise<string[]> {
+        let frameworks: string[];
+        try {
+            frameworks = (await parseTargetFrameworks(text)).filter(framework => framework !== '' && !framework.includes('$('));
+        } catch {
+            frameworks = [];
+        }
+        if (readDeclaration(text, 'TargetFrameworks').state === 'none' || frameworks.length === 0) {
+            this.framework = undefined;
+        } else if (!this.framework || !frameworks.includes(this.framework)) {
+            this.framework = frameworks[0];
+        }
+        return frameworks;
+    }
+
+    /** The evaluation the classification may use: none while the open project file has unsaved changes */
+    private currentEvaluation(): Record<string, string> | undefined {
+        return this.io.isDirty(this.projectPath) ? undefined : this.evaluations.get(this.key());
+    }
+
+    /** Runs `write` after the writes before it have finished */
+    private serialized<T>(write: () => Promise<T>): Promise<T> {
+        const result = this.writes.then(write, write);
+        this.writes = result.catch(() => undefined);
+        return result;
     }
 
     /** Directory.Build.props and .targets: as MSBuild reported them, else the nearest props file (MSBuild's own rule) */
@@ -288,7 +384,11 @@ export class ProjectPropertiesService {
         return plural.state === 'none' ? readDeclaration(text, 'TargetFramework') : plural;
     }
 
-    private async writeProperty(tag: string, mode: 'set' | 'override' | 'clear', edit: (text: string) => CsprojWriteResult, value?: string): Promise<WriteResult> {
+    private writeProperty(tag: string, mode: 'set' | 'override' | 'clear', edit: (text: string) => CsprojWriteResult, value?: string): Promise<WriteResult> {
+        return this.serialized(() => this.writePropertyNow(tag, mode, edit, value));
+    }
+
+    private async writePropertyNow(tag: string, mode: 'set' | 'override' | 'clear', edit: (text: string) => CsprojWriteResult, value?: string): Promise<WriteResult> {
         const definition = PROPERTY_CATALOG.find(entry => entry.tag === tag);
         if (!definition) {
             return fail('{0} is not a project property.', tag);
@@ -296,15 +396,13 @@ export class ProjectPropertiesService {
         if (value !== undefined && /[\r\n]/.test(value)) {
             return fail('The value cannot contain line breaks.');
         }
-        let text: string;
-        try {
-            text = await this.io.read(this.projectPath);
-        } catch (error) {
-            return fail('The project file cannot be read: {0}', error instanceof Error ? error.message : String(error));
+        const text = await this.readProject();
+        if (typeof text !== 'string') {
+            return text;
         }
 
         // Classified again from the file as it is now: the page's copy can be stale
-        const status = this.classifyAll(text, this.evaluations.get(this.key())).find(entry => entry.tag === tag)!;
+        const status = this.classifyAll(text, this.currentEvaluation()).find(entry => entry.tag === tag)!;
         const declared = this.declarationOf(text, tag).state !== 'none';
         if (mode === 'override' && declared) {
             return fail('{0} is already set in this project.', tag);
@@ -321,12 +419,17 @@ export class ProjectPropertiesService {
         if (result.outcome === 'unchanged' || result.text === text) {
             return { ok: true };
         }
+        // An evaluation still running describes the file before this write
+        this.invalidate();
         try {
             await this.io.write(this.projectPath, text, result.text);
         } catch (error) {
-            return fail('The project file could not be written: {0}', error instanceof Error ? error.message : String(error));
+            return error instanceof ChangedWhileSavingError
+                ? fail('The project file changed while saving. Try again.')
+                : fail('The project file could not be written: {0}', errorText(error));
+        } finally {
+            this.invalidate();
         }
-        this.invalidate();
         return { ok: true };
     }
 
@@ -357,39 +460,39 @@ export class ProjectPropertiesService {
         const { settings } = readLaunchSettings(text);
         const profiles = settings.profiles.map(profile => ({ name: profile.name, fields: toEditable(profile), runnable: isRunnableProfile(profile) }));
         try {
-            // What an edit would do with the file: a file it would refuse is shown with the reason
-            applyLaunchSettingsEdit(text, snapshot(settings));
-            return { profiles };
+            const problem = unreadable(text, settings);
+            return problem === undefined ? { profiles } : { profiles, profilesError: problem };
         } catch (error) {
-            return { profiles, profilesError: error instanceof LaunchSettingsUnreadableError ? error.reason : String(error) };
+            return { profiles, profilesError: errorText(error) };
         }
     }
 
     /** Reads launchSettings.json (a missing file is empty: the first profile creates it), builds the edit, writes the result */
-    private async editProfiles(build: (settings: ParsedLaunchSettings) => LaunchSettingsEdit | WriteResult): Promise<WriteResult> {
-        const file = this.launchSettingsPath;
-        const before = this.io.readSync(file) ?? '';
-        const edit = build(readLaunchSettings(before).settings);
-        if ('ok' in edit) {
-            return edit;
-        }
-        let after: string;
-        try {
-            after = applyLaunchSettingsEdit(before, edit);
-        } catch (error) {
-            if (error instanceof LaunchSettingsUnreadableError) {
-                return fail('launchSettings.json cannot be read: {0}', error.reason);
+    private editProfiles(build: (settings: ParsedLaunchSettings) => LaunchSettingsEdit | WriteResult): Promise<WriteResult> {
+        return this.serialized(async () => {
+            const file = this.launchSettingsPath;
+            try {
+                const before = this.io.readSync(file) ?? '';
+                const { settings } = readLaunchSettings(before);
+                // First: a malformed file reads as "no profiles", which would answer "There is no profile named …"
+                const problem = unreadable(before, settings);
+                if (problem !== undefined) {
+                    return fail('launchSettings.json cannot be read: {0}', problem);
+                }
+                const edit = build(settings);
+                if ('ok' in edit) {
+                    return edit;
+                }
+                const after = applyLaunchSettingsEdit(before, edit);
+                if (after !== before) {
+                    await this.io.write(file, before, after);
+                }
+                return { ok: true };
+            } catch (error) {
+                return error instanceof LaunchSettingsUnreadableError ? fail('launchSettings.json cannot be read: {0}', error.reason)
+                    : error instanceof ChangedWhileSavingError ? fail('launchSettings.json changed while saving. Try again.')
+                        : fail('launchSettings.json could not be written: {0}', errorText(error));
             }
-            throw error;
-        }
-        if (after === before) {
-            return { ok: true };
-        }
-        try {
-            await this.io.write(file, before, after);
-        } catch (error) {
-            return fail('launchSettings.json could not be written: {0}', error instanceof Error ? error.message : String(error));
-        }
-        return { ok: true };
+        });
     }
 }

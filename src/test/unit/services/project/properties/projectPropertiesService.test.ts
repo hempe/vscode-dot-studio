@@ -1,4 +1,4 @@
-const mockDocuments: { uri: { fsPath: string }; getText(): string; positionAt(offset: number): unknown }[] = [];
+const mockDocuments: { uri: { fsPath: string }; isDirty?: boolean; getText(): string; positionAt(offset: number): unknown }[] = [];
 const mockApplyEdit = jest.fn(async (_edit: unknown) => true);
 
 jest.mock('vscode', () => {
@@ -22,17 +22,21 @@ jest.mock('vscode', () => {
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { ProjectPropertiesService, PropertiesIo, vscodeIo } from '../../../../../services/project/properties/projectPropertiesService';
+import * as launchSettingsEdit from '../../../../../parsers/launchSettingsEdit';
+import { ChangedWhileSavingError, ProjectPropertiesService, PropertiesIo, vscodeIo } from '../../../../../services/project/properties/projectPropertiesService';
 
 const projectPath = path.resolve('/repo/App/App.csproj');
 const propsPath = path.resolve('/repo/Directory.Build.props');
 const targetsPath = path.resolve('/repo/Directory.Build.targets');
 const launchPath = path.resolve('/repo/App/Properties/launchSettings.json');
 
-function io(files: Record<string, string>, evaluated?: Record<string, string>): PropertiesIo & { written: Record<string, string> } {
+function io(files: Record<string, string>, evaluated?: Record<string, string>): PropertiesIo & { written: Record<string, string>; dirty: Set<string> } {
     const written: Record<string, string> = {};
+    const dirty = new Set<string>();
     return {
         written,
+        dirty,
+        isDirty: file => dirty.has(path.normalize(file)),
         read: async file => files[path.normalize(file)] ?? (() => { throw new Error('ENOENT'); })(),
         readSync: file => files[path.normalize(file)],
         exists: file => files[path.normalize(file)] !== undefined,
@@ -231,6 +235,134 @@ describe('ProjectPropertiesService', () => {
     });
 });
 
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(r => { resolve = r; });
+    return { promise, resolve };
+}
+
+describe('ProjectPropertiesService, concurrency and stale state', () => {
+    it('serializes writes: two quick changes both land', async () => {
+        const files = io({ [projectPath]: project });
+        const service = new ProjectPropertiesService(projectPath, files);
+        expect(await Promise.all([service.setProperty('Nullable', 'disable'), service.setProperty('TargetFrameworks', 'net10.0')])).toEqual([{ ok: true }, { ok: true }]);
+        expect(files.written[projectPath]).toContain('<Nullable>disable</Nullable>');
+        expect(files.written[projectPath]).toContain('<TargetFramework>net10.0</TargetFramework>');
+    });
+
+    it('serializes profile writes: two quick additions both land', async () => {
+        const files = io({ [projectPath]: project });
+        const service = new ProjectPropertiesService(projectPath, files);
+        await Promise.all([service.addProfile('A'), service.addProfile('B')]);
+        expect(Object.keys(JSON.parse(files.written[launchPath].replace(/^﻿/, '')).profiles)).toEqual(['A', 'B']);
+    });
+
+    it('refuses a write when the file changed between reading and writing', async () => {
+        const files = io({ [projectPath]: project });
+        files.write = async () => { throw new ChangedWhileSavingError(projectPath); };
+        expect(await new ProjectPropertiesService(projectPath, files).setProperty('Nullable', 'disable'))
+            .toEqual({ ok: false, message: 'The project file changed while saving. Try again.' });
+    });
+
+    it('drops an evaluation that finishes after the files changed', async () => {
+        const files = io({ [projectPath]: project });
+        const answer = deferred<Record<string, string> | undefined>();
+        files.query = () => answer.promise;
+        const service = new ProjectPropertiesService(projectPath, files);
+        const evaluation = service.evaluate();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        service.invalidate();
+        answer.resolve({ LangVersion: '12.0' });
+        await evaluation;
+        expect((await service.read()).evaluation).toBe('pending');
+    });
+
+    it('drops an evaluation that finishes after a write', async () => {
+        const files = io({ [projectPath]: project });
+        const answer = deferred<Record<string, string> | undefined>();
+        files.query = () => answer.promise;
+        const service = new ProjectPropertiesService(projectPath, files);
+        const evaluation = service.evaluate();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(await service.setProperty('Nullable', 'disable')).toEqual({ ok: true });
+        answer.resolve({ Nullable: 'enable' });
+        await evaluation;
+        expect((await service.read()).evaluation).toBe('pending');
+    });
+
+    it('shares a running evaluation instead of asking MSBuild twice', async () => {
+        const files = io({ [projectPath]: project }, {});
+        const query = jest.spyOn(files, 'query');
+        const service = new ProjectPropertiesService(projectPath, files);
+        const [first, second] = await Promise.all([service.evaluate(), service.evaluate()]);
+        expect(query).toHaveBeenCalledTimes(1);
+        expect(first.evaluation).toBe('done');
+        expect(second.evaluation).toBe('done');
+    });
+
+    it('evaluates a project declaring TargetFrameworks for a framework, netstandard included', async () => {
+        const multi = project.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;netstandard2.0;$(ExtraFramework)</TargetFrameworks>');
+        const files = io({ [projectPath]: multi }, {});
+        const query = jest.spyOn(files, 'query');
+        const service = new ProjectPropertiesService(projectPath, files);
+        const state = await service.evaluate();
+        expect(state.frameworks).toEqual(['net8.0', 'netstandard2.0']);
+        expect(query).toHaveBeenLastCalledWith(projectPath, expect.objectContaining({ framework: 'net8.0' }));
+    });
+
+    it('evaluates a single entry in TargetFrameworks for that framework', async () => {
+        const single = project.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0</TargetFrameworks>');
+        const files = io({ [projectPath]: single }, {});
+        const query = jest.spyOn(files, 'query');
+        await new ProjectPropertiesService(projectPath, files).evaluate();
+        expect(query).toHaveBeenLastCalledWith(projectPath, expect.objectContaining({ framework: 'net8.0' }));
+    });
+
+    it('says the evaluation is outdated while the open project file has unsaved changes, and keeps undeclared fields locked', async () => {
+        const files = io({ [projectPath]: project }, { LangVersion: '12.0' });
+        const query = jest.spyOn(files, 'query');
+        const service = new ProjectPropertiesService(projectPath, files);
+        await service.evaluate();
+        files.dirty.add(projectPath);
+        const state = await service.evaluate();
+        expect(state.evaluation).toBe('outdated');
+        expect(state.properties.find(p => p.tag === 'LangVersion')).toMatchObject({ origin: 'unknown', editable: false });
+        expect(query).toHaveBeenCalledTimes(1);
+        // Saved: the panel calls invalidate() and evaluate()
+        files.dirty.clear();
+        service.invalidate();
+        expect((await service.evaluate()).evaluation).toBe('done');
+        expect(query).toHaveBeenCalledTimes(2);
+    });
+
+    it('answers a state with the reason when the project file cannot be read', async () => {
+        const files = io({});
+        const query = jest.spyOn(files, 'query');
+        const service = new ProjectPropertiesService(projectPath, files);
+        expect(await service.read()).toMatchObject({ projectError: 'The project file cannot be read: {0}', projectErrorArgs: ['ENOENT'], properties: [], evaluation: 'failed' });
+        expect((await service.evaluate()).projectError).toBeTruthy();
+        expect((await service.selectFramework('net8.0')).projectError).toBeTruthy();
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    it('answers an unexpected error of a profile edit instead of throwing', async () => {
+        const files = io({ [projectPath]: project, [launchPath]: launchSettings });
+        jest.spyOn(launchSettingsEdit, 'applyLaunchSettingsEdit').mockImplementation(() => { throw new Error('boom'); });
+        expect(await new ProjectPropertiesService(projectPath, files).deleteProfile('App'))
+            .toEqual({ ok: false, message: 'launchSettings.json could not be written: {0}', messageArgs: ['boom'] });
+        jest.restoreAllMocks();
+    });
+
+    it.each([
+        ['rename', (service: ProjectPropertiesService) => service.renameProfile('p', 'q')],
+        ['delete', (service: ProjectPropertiesService) => service.deleteProfile('p')],
+        ['set fields', (service: ProjectPropertiesService) => service.setProfileFields('p', { commandName: 'Project', launchBrowser: false, dotnetRunMessages: true, environmentVariables: {} })],
+    ])('%s in a malformed launchSettings.json says it cannot be read', async (_name, request) => {
+        const files = io({ [projectPath]: project, [launchPath]: '{ "profiles": { "p": ' });
+        expect(await request(new ProjectPropertiesService(projectPath, files))).toMatchObject({ ok: false, message: 'launchSettings.json cannot be read: {0}' });
+    });
+});
+
 describe('vscodeIo', () => {
     afterEach(() => {
         mockDocuments.length = 0;
@@ -253,6 +385,31 @@ describe('vscodeIo', () => {
         expect(before.slice(0, range.start.offset) + text + before.slice(range.end.offset)).toBe(after);
         expect(range.end.offset - range.start.offset).toBeLessThanOrEqual('enable'.length);
         expect(writeFile).not.toHaveBeenCalled();
+    });
+
+    it('refuses to edit an open document that changed since it was read', async () => {
+        mockDocuments.push({ uri: { fsPath: projectPath }, getText: () => project + '<!-- typed -->', positionAt: (offset: number) => ({ offset }) });
+        mockApplyEdit.mockClear();
+        await expect(vscodeIo.write(projectPath, project, project.replace('enable', 'disable'))).rejects.toBeInstanceOf(ChangedWhileSavingError);
+        expect(mockApplyEdit).not.toHaveBeenCalled();
+    });
+
+    it('edits an open CRLF document with offsets that count both line-break characters', async () => {
+        const before = project.replace(/\n/g, '\r\n');
+        const after = before.replace('<Nullable>enable</Nullable>', '<Nullable>disable</Nullable>');
+        mockDocuments.push({ uri: { fsPath: projectPath }, getText: () => before, positionAt: (offset: number) => ({ offset }) });
+        mockApplyEdit.mockClear();
+        await vscodeIo.write(projectPath, before, after);
+        const edit = mockApplyEdit.mock.calls[0][0] as { replacements: { range: { start: { offset: number }; end: { offset: number } }; text: string }[] };
+        const { range, text } = edit.replacements[0];
+        expect(before.slice(0, range.start.offset) + text + before.slice(range.end.offset)).toBe(after);
+        expect(text).not.toMatch(/[\r\n]/);
+    });
+
+    it('reports an open document with unsaved changes as dirty', () => {
+        mockDocuments.push({ uri: { fsPath: projectPath }, isDirty: true, getText: () => project, positionAt: () => undefined });
+        expect(vscodeIo.isDirty(projectPath)).toBe(true);
+        expect(vscodeIo.isDirty(launchPath)).toBe(false);
     });
 
     it('reads an open project file from its editor (unsaved edits included)', async () => {
