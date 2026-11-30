@@ -181,6 +181,26 @@ describe('Properties tab', () => {
         expect(screen.getByText(/MSBuild did not answer/)).toBeTruthy();
     });
 
+    it('says when the open project file has unsaved changes', () => {
+        setup(state({ evaluation: 'outdated' }));
+        expect(screen.getByText('The project file has unsaved changes: save it to see the values MSBuild uses.')).toBeTruthy();
+    });
+
+    it('shows why the project file cannot be read instead of the pages', () => {
+        setup(state({ properties: [], evaluation: 'failed', projectError: 'The project file cannot be read: {0}', projectErrorArgs: ['EACCES'] }));
+        expect(screen.getByRole('alert').textContent).toContain('The project file cannot be read: EACCES');
+        expect(screen.queryByRole('tablist')).toBeNull();
+        expect(screen.queryByText(/MSBuild did not answer/)).toBeNull();
+    });
+
+    it('a refused write with a line offers it in the project file', () => {
+        const sent = setup();
+        page('Build');
+        send({ type: 'writeResult', tag: 'Nullable', ok: false, message: 'The value spans several lines. Edit the project file.', line: 9 });
+        fireEvent.click(screen.getByRole('button', { name: 'Show the line in the project file' }));
+        expect(sent).toContainEqual({ type: 'openFile', file: '/repo/App/App.csproj', line: 9 });
+    });
+
     it('shows a refused write next to the field, and forgets it when a write succeeds', () => {
         setup();
         page('Build');

@@ -88,6 +88,8 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
     const [state, setState] = useState<ProjectPropertiesState>();
     const [page, setPage] = useState(0);
     const [results, setResults] = useState<Record<string, string>>({});
+    // The project file line a refused property write points at
+    const [lines, setLines] = useState<Record<string, number>>({});
     const tabs = useRef<Array<HTMLButtonElement | null>>([]);
 
     useEffect(() => {
@@ -106,6 +108,10 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
                             next[message.tag] = t(message.message ?? 'The change was not written.', ...(message.messageArgs ?? []));
                         }
                         return next;
+                    });
+                    setLines(previous => {
+                        const { [message.tag]: _old, ...next } = previous;
+                        return !message.ok && message.line !== undefined ? { ...next, [message.tag]: message.line } : next;
                     });
                     break;
             }
@@ -162,7 +168,7 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
                     <h2 id={`group-${group.id}`}>{t(group.title)}</h2>
                     {definitions.map(definition => (
                         <PropertyField key={definition.tag} definition={definition} status={status(definition.tag)} projectPath={state.projectPath}
-                            error={results[definition.tag]} post={post} />
+                            error={results[definition.tag]} errorLine={lines[definition.tag]} post={post} />
                     ))}
                 </section>
             );
@@ -188,13 +194,19 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
                     ) : state.framework && <span>{t('Target framework: {0}', state.framework)}</span>}
                 </div>
             </header>
-            {state.evaluation === 'pending' && (
+            {state.projectError && (
+                <div className="error" role="alert">{t(state.projectError, ...(state.projectErrorArgs ?? []))}</div>
+            )}
+            {!state.projectError && state.evaluation === 'outdated' && (
+                <div className="pp-evaluation" role="status">{t('The project file has unsaved changes: save it to see the values MSBuild uses.')}</div>
+            )}
+            {!state.projectError && state.evaluation === 'pending' && (
                 <div className="pp-evaluation" role="status">{t('Asking MSBuild for the values that are not set in the project file...')}</div>
             )}
-            {state.evaluation === 'failed' && (
+            {!state.projectError && state.evaluation === 'failed' && (
                 <div className="pp-evaluation failed" role="status">{t('MSBuild did not answer: values not set in the project file stay read only.')}</div>
             )}
-            <div className="pp-layout">
+            {!state.projectError && <div className="pp-layout">
                 <div className="pp-tabs" role="tablist" aria-orientation="vertical" aria-label={t('Property pages')} onKeyDown={onTabKey}>
                     {PROPERTY_PAGES.map((candidate, index) => (
                         <button key={candidate.id} ref={element => { tabs.current[index] = element; }} type="button" role="tab"
@@ -207,7 +219,7 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
                 <div role="tabpanel" id={`page-${shown.id}`} aria-labelledby={`tab-${shown.id}`} tabIndex={0}>
                     {renderPage(shown)}
                 </div>
-            </div>
+            </div>}
         </>
     );
 };

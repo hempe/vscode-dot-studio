@@ -945,5 +945,7 @@
   "The value spans several lines. Edit the project file.": "The value spans several lines. Edit the project file.",
   "The project file cannot be read as XML.": "The project file cannot be read as XML.",
   "launchSettings.json changed while saving. Try again.": "launchSettings.json changed while saving. Try again.",
-  "launchSettings.json could not be written: {0}": "launchSettings.json could not be written: {0}"
+  "launchSettings.json could not be written: {0}": "launchSettings.json could not be written: {0}",
+  "The project file has unsaved changes: save it to see the values MSBuild uses.": "The project file has unsaved changes: save it to see the values MSBuild uses.",
+  "Show the line in the project file": "Show the line in the project file"
 }

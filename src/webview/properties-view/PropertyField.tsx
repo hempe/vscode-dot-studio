@@ -10,6 +10,8 @@ interface Props {
     readonly projectPath: string;
     /** A refused write of this property, translated */
     readonly error?: string;
+    /** The project file line (0-based) the refusal points at */
+    readonly errorLine?: number;
     post(request: ProjectPropertiesRequest): void;
 }
 
@@ -34,7 +36,7 @@ export const Rich: React.FC<{ text: string }> = ({ text }) => (
  * A declared or default value is written with setProperty; an inherited or not verified one only through
  * Override here / Edit anyway, which write overrideProperty (the extension refuses that over a declaration).
  */
-export const PropertyField: React.FC<Props> = ({ definition, status, projectPath, error, post }) => {
+export const PropertyField: React.FC<Props> = ({ definition, status, projectPath, error, errorLine, post }) => {
     const [unlocked, setUnlocked] = useState(false);
     const [draft, setDraft] = useState(status.value);
     const label = t(definition.label);
@@ -136,7 +138,15 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
                 {status.evaluated !== undefined && status.evaluated !== status.value && status.origin === 'declared' && (
                     <div className="pp-hint">{t('Evaluates to {0}', status.evaluated)}</div>
                 )}
-                {error && <div className="error" role="alert">{error}</div>}
+                {error && (
+                    <div className="error" role="alert">
+                        {error}
+                        {errorLine !== undefined && (
+                            <>{' '}<button type="button" className="link" aria-label={t('Show the line in the project file')}
+                                onClick={() => open(projectPath, errorLine)}>{t('Show in project file')}</button></>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );
