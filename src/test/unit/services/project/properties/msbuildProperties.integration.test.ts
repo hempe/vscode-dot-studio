@@ -10,7 +10,8 @@ const maybe = hasDotnet ? it : it.skip;
 describe('queryProperties with the real MSBuild', () => {
     let dir: string;
     beforeAll(() => {
-        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'props-'));
+        // The real long path: on Windows os.tmpdir() can be an 8.3 short name (RUNNER~1), MSBuild reports the long one
+        dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'props-')));
         fs.writeFileSync(path.join(dir, 'Directory.Build.props'), '<Project><PropertyGroup><Nullable>enable</Nullable></PropertyGroup></Project>');
         fs.mkdirSync(path.join(dir, 'App'));
         fs.writeFileSync(path.join(dir, 'App', 'App.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
