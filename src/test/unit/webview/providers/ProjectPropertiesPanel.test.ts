@@ -10,6 +10,7 @@ const fire = (name: string, value?: unknown) => [...(listeners[name] ?? [])].for
 
 interface FakePanel {
     title: string;
+    closed: boolean;
     reveal: jest.Mock;
     posted: any[];
     receive(request: unknown): void;
@@ -25,6 +26,7 @@ jest.mock('vscode', () => ({
             const disposed: Listener[] = [];
             const panel = {
                 title,
+                closed: false,
                 reveal: jest.fn(),
                 posted: [] as any[],
                 webview: {
@@ -34,7 +36,12 @@ jest.mock('vscode', () => ({
                 },
                 onDidDispose: (listener: Listener) => { disposed.push(listener); return { dispose: () => undefined }; },
                 receive: (request: unknown) => received.forEach(listener => listener(request)),
-                dispose: () => disposed.forEach(listener => listener(undefined)),
+                dispose: () => {
+                    if (!panel.closed) {
+                        panel.closed = true;
+                        disposed.forEach(listener => listener(undefined));
+                    }
+                },
             };
             panels.push(panel);
             return panel;
@@ -70,7 +77,14 @@ jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ 
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
 jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+/** The active solution: its projects, and `solutionChange:<path>` fires its onDidChange */
+let mockSolution: { solutionPath: string; projects: Map<string, unknown>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
+const solutionOf = (solutionPath: string, projects: string[]) =>
+    ({ solutionPath, projects: new Map(projects.map(project => [project, {}])), onDidChange: on(`solutionChange:${solutionPath}`) });
+jest.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => mockSolution, onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener) },
+}));
+jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
 
 import * as vscode from 'vscode';
 import { ProjectPropertiesPanel } from '../../../../webview/providers/ProjectPropertiesPanel';
@@ -110,6 +124,8 @@ describe('ProjectPropertiesPanel', () => {
 
     beforeEach(() => {
         panels.splice(0).forEach(panel => panel.dispose());
+        mockSolution = undefined;
+        ProjectPropertiesPanel.evaluationDelay = 0;
         ownFiles.clear();
         services = new Map();
         ProjectPropertiesPanel.extensionUri = {} as never;
@@ -235,5 +251,75 @@ describe('ProjectPropertiesPanel', () => {
         await settle();
         expect(states(panels[0])).toEqual([]);
         expect(watched).toEqual([]);
+    });
+
+    it('asks MSBuild once for a save, which VS Code reports both as a save and as a file change', async () => {
+        ProjectPropertiesPanel.show(project);
+        const service = services.get(project)!;
+        fire('save', { uri: { fsPath: project } });
+        fire(`change:${project}`);
+        await settle();
+        expect(service.evaluate).toHaveBeenCalledTimes(1);
+        expect(states(panels[0])).toContain('done');
+    });
+
+    it('shows unsaved edits of launchSettings.json at once (the profiles are read from the editor)', async () => {
+        ProjectPropertiesPanel.show(project);
+        const service = services.get(project)!;
+        fire('edit', { document: { uri: { fsPath: '/repo/App/Properties/launchSettings.json' } } });
+        await settle();
+        expect(service.read).toHaveBeenCalledTimes(1);
+        expect(service.invalidate).not.toHaveBeenCalled();
+        expect(service.evaluate).not.toHaveBeenCalled();
+    });
+
+    it('shows another framework at once from the files (values locked), then as MSBuild evaluated it', async () => {
+        ProjectPropertiesPanel.show(project);
+        const service = services.get(project)!;
+        panels[0].receive({ type: 'selectFramework', framework: 'net10.0' });
+        await settle();
+        expect(service.selectFramework).toHaveBeenCalledWith('net10.0');
+        expect(states(panels[0])).toEqual(['pending', 'done']);
+    });
+
+    describe('follows the solution', () => {
+        beforeEach(() => { mockSolution = solutionOf('/repo/App.sln', [project]); });
+
+        it('closes the tab when the solution is closed', () => {
+            ProjectPropertiesPanel.show(project);
+            mockSolution = undefined;
+            fire('activeSolution');
+            expect(panels[0].closed).toBe(true);
+        });
+
+        it('closes the tab when another solution without the project is opened, keeps it when the project is in it', () => {
+            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+            mockSolution = solutionOf('/repo/Other.sln', [project]);
+            fire('activeSolution');
+            expect(panels.map(panel => panel.closed)).toEqual([false, true]);
+        });
+
+        it('closes the tab when the project is removed from the solution', () => {
+            ProjectPropertiesPanel.show(project);
+            fire('solutionChange:/repo/App.sln');
+            expect(panels[0].closed).toBe(false);
+            mockSolution!.projects.delete(project);
+            fire('solutionChange:/repo/App.sln');
+            expect(panels[0].closed).toBe(true);
+        });
+
+        it('listens to the solution opened later, not to the one before', () => {
+            ProjectPropertiesPanel.show(project);
+            const first = mockSolution!;
+            mockSolution = solutionOf('/repo/Other.sln', [project]);
+            fire('activeSolution');
+            first.projects.clear();
+            fire('solutionChange:/repo/App.sln');
+            expect(panels[0].closed).toBe(false);
+            mockSolution.projects.clear();
+            fire('solutionChange:/repo/Other.sln');
+            expect(panels[0].closed).toBe(true);
+        });
     });
 });

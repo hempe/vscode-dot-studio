@@ -43,6 +43,11 @@ export class ProjectPropertiesPanel {
     static extensionUri: vscode.Uri | undefined;
     /** Creates the model of a tab (replaced in tests) */
     static createService: (projectPath: string) => ProjectPropertiesService = projectPath => new ProjectPropertiesService(projectPath);
+    /**
+     * How long MSBuild waits after a change (ms): one save arrives as a save and as a file change (twice when VS Code
+     * also sees it on disk), and each would evaluate again
+     */
+    static evaluationDelay = 200;
     private static readonly open = new Map<string, ProjectPropertiesPanel>();
 
     /** Opens (or shows) the Properties tab of the project */
@@ -105,6 +110,10 @@ export class ProjectPropertiesPanel {
     private refreshes = 0;
     private posted = 0;
     private disposed = false;
+    /** The evaluation `reevaluate()` has scheduled */
+    private evaluationTimer?: ReturnType<typeof setTimeout>;
+    /** What listens to the active solution's changes; replaced when another solution is opened */
+    private solutionWatcher?: { dispose(): void };
 
     private constructor(extensionUri: vscode.Uri, private readonly projectPath: string) {
         const title = t('{0} Properties', projectName(projectPath));
@@ -116,29 +125,55 @@ export class ProjectPropertiesPanel {
         });
         this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'properties-view');
         const isProject = (file: vscode.Uri) => sameFile(file.fsPath, projectPath);
+        // The profiles are read from the editor, unsaved edits included
+        const isReadFromEditor = (file: vscode.Uri) => isProject(file) || sameFile(file.fsPath, this.service.launchSettingsPath);
         this.subscriptions.push(
             this.panel.webview.onDidReceiveMessage((request: ProjectPropertiesRequest) => void this.handle(request)),
             ...this.watch(projectPath, () => this.reevaluate()),
             ...this.watch(this.service.launchSettingsPath, () => this.refresh(this.service.read())),
             BuildConfiguration.onDidChange(() => this.reevaluate(false)),
-            // MSBuild reads the file on disk: saved, it evaluates again; edited, the values are 'outdated'
+            // MSBuild reads the file on disk: saved, it evaluates again (the watcher may report the same save:
+            // `reevaluate` asks MSBuild once for both); edited, the values are 'outdated'
             vscode.workspace.onDidSaveTextDocument(document => {
                 if (isProject(document.uri)) {
                     this.reevaluate();
                 }
             }),
             vscode.workspace.onDidChangeTextDocument(event => {
-                if (isProject(event.document.uri)) {
+                if (isReadFromEditor(event.document.uri)) {
                     this.refresh(this.service.read());
                 }
             }),
+            // The tab belongs to the solution: it closes with it, or when the project leaves it
+            SolutionService.onDidChangeActiveSolution(() => this.followSolution()),
         );
+        this.watchSolution();
         this.panel.onDidDispose(() => {
             this.disposed = true;
             ProjectPropertiesPanel.open.delete(keyOf(projectPath));
+            clearTimeout(this.evaluationTimer);
+            this.solutionWatcher?.dispose();
             this.originWatchers.forEach(watcher => watcher.dispose());
             this.subscriptions.forEach(subscription => subscription.dispose());
         });
+    }
+
+    /** Another solution was opened (or it was closed): the tab stays only if the project is in the new one */
+    private followSolution(): void {
+        this.watchSolution();
+        this.closeUnlessInSolution();
+    }
+
+    private watchSolution(): void {
+        this.solutionWatcher?.dispose();
+        this.solutionWatcher = SolutionService.getActiveSolution()?.onDidChange(() => this.closeUnlessInSolution());
+    }
+
+    private closeUnlessInSolution(): void {
+        const solution = SolutionService.getActiveSolution();
+        if (!solution || ![...solution.projects.keys()].some(project => sameFile(project, this.projectPath))) {
+            this.panel.dispose();
+        }
     }
 
     /** Calls `changed` when the file is created, changed or deleted, except by the extension's own write */
@@ -169,7 +204,12 @@ export class ProjectPropertiesPanel {
             this.service.invalidate();
         }
         this.refresh(this.service.read());
-        this.refresh(this.service.evaluate());
+        // Changes in a row (a save is also a file change) ask MSBuild once, after the last one
+        clearTimeout(this.evaluationTimer);
+        this.evaluationTimer = setTimeout(() => {
+            this.evaluationTimer = undefined;
+            this.refresh(this.service.evaluate());
+        }, ProjectPropertiesPanel.evaluationDelay);
     }
 
     private refresh(pending: Promise<ProjectPropertiesState>): void {
@@ -211,9 +251,13 @@ export class ProjectPropertiesPanel {
                 this.refresh(this.service.read());
                 this.refresh(this.service.evaluate());
                 return undefined;
-            case 'selectFramework':
-                this.refresh(this.service.selectFramework(request.framework));
+            case 'selectFramework': {
+                // selectFramework switches at once: the read state is already the new framework's (values locked)
+                const evaluated = this.service.selectFramework(request.framework);
+                this.refresh(this.service.read());
+                this.refresh(evaluated);
                 return undefined;
+            }
             case 'openFile': {
                 const document = await vscode.workspace.openTextDocument(request.file);
                 const line = request.line;

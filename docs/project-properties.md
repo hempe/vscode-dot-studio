@@ -10,7 +10,7 @@ Visual Studio's project Properties pages, in an editor tab: the common settings 
 - **Alt+Enter** on a project in the Solution Explorer.
 - **.NET: Project Properties** in the command palette (the project of the open C# file or project file; otherwise it asks which project).
 
-There is one tab per project: opening it again shows the same tab. The tab follows the project file, the props files it uses and `launchSettings.json`: a change made in an editor or on disk shows up in it.
+There is one tab per project: opening it again shows the same tab. The tab follows the project file and `launchSettings.json` as you type in an editor (the values MSBuild works out wait for the project file to be saved, see below), and the props files the project uses once they are saved; changes on disk show up too. The tab belongs to the open solution: it closes when the solution is closed, another solution is opened, or the project is removed from the solution.
 
 ## The pages
 
