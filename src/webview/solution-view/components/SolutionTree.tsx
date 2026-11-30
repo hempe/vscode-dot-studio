@@ -368,7 +368,8 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     // Keyboard navigation
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (!focusedNodeId) {
+            // Alt with any key is VS Code's (Alt+Enter: Properties, Alt+arrows and others: its key bindings)
+            if (!focusedNodeId || e.altKey) {
                 return;
             }
 
@@ -412,10 +413,6 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     }
                     break;
                 case 'Enter':
-                    // Alt+Enter is VS Code's key binding (Properties)
-                    if (e.altKey) {
-                        break;
-                    }
                     e.preventDefault();
                     const focusedNode = flatNodes[currentIndex].node;
                     if (focusedNode.type === 'file' || focusedNode.type === 'generatedFile' || focusedNode.type === 'grpcReference') {
@@ -476,7 +473,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     }
                     break;
                 default:
-                    if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey) {
+                    if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey) {
                         break;
                     }
                     findTyped(e.key.toLowerCase(), currentIndex);

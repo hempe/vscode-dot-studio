@@ -70,4 +70,14 @@ describe('SolutionTree keyboard', () => {
         expect(press('Enter', { altKey: true })).toBe(true); // not cancelled
         expect(expanded('Program.cs')).toBe(true);
     });
+
+    it.each(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])('Alt+%s is left to VS Code: not cancelled, the tree does not move or collapse', key => {
+        const { focused, press, expanded } = setup();
+        press('Home');
+        press('ArrowDown');
+        expect(focused()).toBe('Api');
+        expect(press(key, { altKey: true })).toBe(true); // not cancelled
+        expect(focused()).toBe('Api');
+        expect(expanded('Program.cs')).toBe(true);
+    });
 });
