@@ -186,9 +186,14 @@ describe('ProjectPropertiesService', () => {
         it('says why an unreadable launchSettings.json shows no profiles, and refuses to edit it', async () => {
             const files = io({ [projectPath]: project, [launchPath]: '{ "profiles": [] }' });
             const service = new ProjectPropertiesService(projectPath, files);
-            expect((await service.read()).profilesError).toBeTruthy();
-            expect(await service.addProfile('New')).toMatchObject({ ok: false, message: 'launchSettings.json cannot be read: {0}' });
+            expect(await service.read()).toMatchObject({ profilesError: 'launchSettings.json cannot be read: "profiles" is not an object.' });
+            expect(await service.addProfile('New')).toMatchObject({ ok: false, message: 'launchSettings.json cannot be read: "profiles" is not an object.' });
             expect(files.written[launchPath]).toBeUndefined();
+        });
+
+        it('says at which line a launchSettings.json with a syntax error breaks, as a message key and its arguments', async () => {
+            const service = new ProjectPropertiesService(projectPath, io({ [projectPath]: project, [launchPath]: '{\n  "profiles": {\n    "p": ' }));
+            expect(await service.read()).toMatchObject({ profilesError: 'launchSettings.json cannot be read: a syntax error at line {0}.', profilesErrorArgs: ['3'] });
         });
 
         it('creates launchSettings.json for the first profile', async () => {
@@ -359,7 +364,8 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
         ['set fields', (service: ProjectPropertiesService) => service.setProfileFields('p', { commandName: 'Project', launchBrowser: false, dotnetRunMessages: true, environmentVariables: {} })],
     ])('%s in a malformed launchSettings.json says it cannot be read', async (_name, request) => {
         const files = io({ [projectPath]: project, [launchPath]: '{ "profiles": { "p": ' });
-        expect(await request(new ProjectPropertiesService(projectPath, files))).toMatchObject({ ok: false, message: 'launchSettings.json cannot be read: {0}' });
+        expect(await request(new ProjectPropertiesService(projectPath, files)))
+            .toEqual({ ok: false, message: 'launchSettings.json cannot be read: a syntax error at line {0}.', messageArgs: ['1'] });
     });
 });
 

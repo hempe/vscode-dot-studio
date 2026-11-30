@@ -25,7 +25,7 @@ import { classifyProperty, type PropertyStatus } from './propertyClassification'
 import { findOrigins, nearestBuildProps, type BuildFiles, type Origins } from './propertyOrigins';
 import { queryProperties, type QueryOptions } from './msbuildProperties';
 import type { EditableProfileFields, LaunchSettingsEdit } from '../../../types/launchSettings';
-import type { LaunchProfileEntry, ProjectPropertiesState } from '../../../types/projectProperties';
+import type { ProjectPropertiesState } from '../../../types/projectProperties';
 
 export interface PropertiesIo {
     read(file: string): Promise<string>;
@@ -97,13 +97,13 @@ export const vscodeIo: PropertiesIo = {
 };
 
 /** Why an edit would refuse the launchSettings.json text (an edit of the profiles as they are is the test), or undefined; other errors are thrown */
-function unreadable(text: string, settings: ParsedLaunchSettings): string | undefined {
+function unreadable(text: string, settings: ParsedLaunchSettings): LaunchSettingsUnreadableError | undefined {
     try {
         applyLaunchSettingsEdit(text, snapshot(settings));
         return undefined;
     } catch (error) {
         if (error instanceof LaunchSettingsUnreadableError) {
-            return error.reason;
+            return error;
         }
         throw error;
     }
@@ -452,7 +452,7 @@ export class ProjectPropertiesService {
         }
     }
 
-    private readProfiles(): { profiles: LaunchProfileEntry[]; profilesError?: string } {
+    private readProfiles(): Pick<ProjectPropertiesState, 'profiles' | 'profilesError' | 'profilesErrorArgs'> {
         const text = this.io.readSync(this.launchSettingsPath);
         if (text === undefined) {
             return { profiles: [] };
@@ -461,9 +461,9 @@ export class ProjectPropertiesService {
         const profiles = settings.profiles.map(profile => ({ name: profile.name, fields: toEditable(profile), runnable: isRunnableProfile(profile) }));
         try {
             const problem = unreadable(text, settings);
-            return problem === undefined ? { profiles } : { profiles, profilesError: problem };
+            return problem === undefined ? { profiles } : { profiles, profilesError: problem.messageKey, profilesErrorArgs: [...problem.messageArgs] };
         } catch (error) {
-            return { profiles, profilesError: errorText(error) };
+            return { profiles, profilesError: 'launchSettings.json cannot be read: {0}', profilesErrorArgs: [errorText(error)] };
         }
     }
 
@@ -477,7 +477,7 @@ export class ProjectPropertiesService {
                 // First: a malformed file reads as "no profiles", which would answer "There is no profile named …"
                 const problem = unreadable(before, settings);
                 if (problem !== undefined) {
-                    return fail('launchSettings.json cannot be read: {0}', problem);
+                    return fail(problem.messageKey, ...problem.messageArgs);
                 }
                 const edit = build(settings);
                 if ('ok' in edit) {
@@ -489,7 +489,7 @@ export class ProjectPropertiesService {
                 }
                 return { ok: true };
             } catch (error) {
-                return error instanceof LaunchSettingsUnreadableError ? fail('launchSettings.json cannot be read: {0}', error.reason)
+                return error instanceof LaunchSettingsUnreadableError ? fail(error.messageKey, ...error.messageArgs)
                     : error instanceof ChangedWhileSavingError ? fail('launchSettings.json changed while saving. Try again.')
                         : fail('launchSettings.json could not be written: {0}', errorText(error));
             }

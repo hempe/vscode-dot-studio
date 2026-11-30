@@ -300,6 +300,22 @@ describe('applyLaunchSettingsEdit', () => {
         expect(() => applyLaunchSettingsEdit('{ "profiles": { "p": ', editOf('p', fields()))).toThrow(/launchSettings.json cannot be read: /);
     });
 
+    it.each([
+        ['{\n  "profiles": { "p": ', 'launchSettings.json cannot be read: a syntax error at line {0}.', ['2']],
+        ['[]', 'launchSettings.json cannot be read: the top level is not an object.', []],
+        ['{ "profiles": [] }', 'launchSettings.json cannot be read: "profiles" is not an object.', []],
+        ['{ "profiles": { "q": "text" } }', 'launchSettings.json cannot be read: the profile {0} is not an object.', ['q']],
+    ])('says why %j cannot be read as a message key with its arguments (translated where shown)', (text, messageKey, messageArgs) => {
+        let error: unknown;
+        try {
+            applyLaunchSettingsEdit(text, editOf('p', fields()));
+        } catch (thrown) {
+            error = thrown;
+        }
+        expect(error).toBeInstanceOf(LaunchSettingsUnreadableError);
+        expect(error).toMatchObject({ messageKey, messageArgs });
+    });
+
     it('does not rewrite a numeric environment value the reader gave as text', () => {
         const original = '{\n    "profiles": {\n        "p": {\n            "commandName": "Project",\n            "environmentVariables": { "PORT": 5000 }\n        }\n    }\n}\n';
         const result = applyLaunchSettingsEdit(original, editOf('p', fields({ environmentVariables: { PORT: '5000' }, applicationUrl: 'http://a' })));

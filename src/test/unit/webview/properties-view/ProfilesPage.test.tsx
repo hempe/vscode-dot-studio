@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/properties-view/App';
+import { resetTranslations } from '../../../../webview/shared/i18n';
 import { LaunchProfileEntry, ProjectPropertiesRequest, ProjectPropertiesState } from '../../../../types/projectProperties';
 
 const web: LaunchProfileEntry = {
@@ -50,8 +51,22 @@ describe('Debug page (launch profiles)', () => {
     });
 
     it('shows why launchSettings.json cannot be read', () => {
-        setup(state({ profiles: [], profilesError: 'the top level is not an object' }));
-        expect(screen.getByText(/the top level is not an object/)).toBeTruthy();
+        setup(state({ profiles: [], profilesError: 'launchSettings.json cannot be read: a syntax error at line {0}.', profilesErrorArgs: ['3'] }));
+        expect(screen.getByText('launchSettings.json cannot be read: a syntax error at line 3.')).toBeTruthy();
+    });
+
+    it('shows why launchSettings.json cannot be read in the language of VS Code', () => {
+        document.head.innerHTML = `<script id="shinobi-l10n" type="application/json">${JSON.stringify({
+            'launchSettings.json cannot be read: the profile {0} is not an object.': '无法读取 launchSettings.json: 配置文件 {0} 不是对象。',
+        })}</script>`;
+        resetTranslations();
+        try {
+            setup(state({ profiles: [], profilesError: 'launchSettings.json cannot be read: the profile {0} is not an object.', profilesErrorArgs: ['web'] }));
+            expect(screen.getByText('无法读取 launchSettings.json: 配置文件 web 不是对象。')).toBeTruthy();
+        } finally {
+            document.head.innerHTML = '';
+            resetTranslations();
+        }
     });
 
     it('marks a profile F5 cannot start', () => {

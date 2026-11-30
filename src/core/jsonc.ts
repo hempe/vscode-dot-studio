@@ -10,6 +10,8 @@ export interface JsoncParseResult {
     value: any;
     /** Human-readable syntax errors; empty when the text is valid JSONC */
     errors: string[];
+    /** Where each error is, as offsets into the text (without its byte order mark) */
+    errorOffsets: number[];
 }
 
 export function parseJsonc(text: string): JsoncParseResult {
@@ -17,7 +19,7 @@ export function parseJsonc(text: string): JsoncParseResult {
     // Visual Studio writes launchSettings.json (and others) with a byte order mark, which the parser takes for an invalid symbol
     const value = parse(text.replace(/^\uFEFF/, ''), parseErrors, { allowTrailingComma: true, disallowComments: false });
     const errors = parseErrors.map(e => `${printParseErrorCode(e.error)} at offset ${e.offset}`);
-    return { value, errors };
+    return { value, errors, errorOffsets: parseErrors.map(e => e.offset) };
 }
 
 /** Uses the indentation and line endings already present in the text, 4 spaces otherwise */

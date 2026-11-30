@@ -5,7 +5,9 @@ import { useDraft } from './useDraft';
 
 interface Props {
     readonly profiles: readonly LaunchProfileEntry[];
+    /** A message key, `{0}` filled by `profilesErrorArgs` */
     readonly profilesError?: string;
+    readonly profilesErrorArgs?: readonly string[];
     readonly projectPath: string;
     /** Refused writes by tag (`profile:<name>` here), translated */
     readonly results: Readonly<Record<string, string>>;
@@ -131,7 +133,7 @@ const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditablePr
  * The Debug page: the launch profiles of Properties/launchSettings.json in a list, the selected one's fields beside
  * it. New, rename and duplicate take the name in the list, delete asks in the page; nothing opens a VS Code dialog.
  */
-export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, projectPath, results, post }) => {
+export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, profilesErrorArgs, projectPath, results, post }) => {
     const [selected, setSelected] = useState<string>();
     const [awaited, setAwaited] = useState<Awaited>();
     const [edit, setEdit] = useState<NameEdit>();
@@ -231,7 +233,7 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
 
     return (
         <div className="pp-profiles-page">
-            {profilesError && <div className="error" role="alert">{t('launchSettings.json cannot be read: {0}', profilesError)}</div>}
+            {profilesError && <div className="error" role="alert">{t(profilesError, ...(profilesErrorArgs ?? []))}</div>}
             {others.map(message => <div key={message} className="error" role="alert">{message}</div>)}
             {confirming && current ? (
                 <div className="toolbar pp-confirm" role="group" aria-label={t('Delete profile {0}?', current.name)}

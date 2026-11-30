@@ -30,8 +30,9 @@ export interface ProjectPropertiesState {
      */
     readonly evaluation: 'pending' | 'done' | 'failed' | 'outdated';
     readonly profiles: readonly LaunchProfileEntry[];
-    /** launchSettings.json exists but cannot be read: why */
+    /** launchSettings.json exists but cannot be read: why (a message key, `{0}` filled by `profilesErrorArgs`) */
     readonly profilesError?: string;
+    readonly profilesErrorArgs?: readonly string[];
     /** The project file cannot be read: why (a message key, `{0}` filled by `projectErrorArgs`); no properties then */
     readonly projectError?: string;
     readonly projectErrorArgs?: readonly string[];

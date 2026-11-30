@@ -35,14 +35,19 @@ const BOM = '\uFEFF';
 
 export type { EditableProfileFields, LaunchSettingsEdit };
 
-/** The file has content, but it is not a JSON object (with comments) that can be edited safely */
+/**
+ * The file has content, but it is not a JSON object (with comments) that can be edited safely. Why is a whole
+ * sentence as an English message key (`messageKey`, `{0}` filled by `messageArgs`), translated where it is shown.
+ */
 export class LaunchSettingsUnreadableError extends Error {
-    /** Why, without the file name: the JSON parser's errors, or what is not an object */
-    constructor(readonly reason: string) {
-        super(`launchSettings.json cannot be read: ${reason}`);
+    constructor(readonly messageKey: string, readonly messageArgs: readonly string[] = []) {
+        super(messageKey.replace(/\{(\d+)\}/g, (placeholder, index: string) => messageArgs[Number(index)] ?? placeholder));
         this.name = 'LaunchSettingsUnreadableError';
     }
 }
+
+/** The 1-based line of `offset` in `text` */
+const lineAt = (text: string, offset: number) => text.slice(0, offset).split('\n').length;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,12 +77,13 @@ export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettin
         return BOM + JSON.stringify({ ...emptyLaunchSettings(), profiles }, null, 2) + '\n';
     }
 
-    const { value, errors } = parseJsonc(original);
-    if (errors.length > 0) {
-        throw new LaunchSettingsUnreadableError(errors.join(', '));
+    const { value, errorOffsets } = parseJsonc(original);
+    if (errorOffsets.length > 0) {
+        // jsonc-parser's own error names are not translated: where the first one is says enough
+        throw new LaunchSettingsUnreadableError('launchSettings.json cannot be read: a syntax error at line {0}.', [String(lineAt(original, errorOffsets[0]))]);
     }
     if (!isPlainObject(value)) {
-        throw new LaunchSettingsUnreadableError('the top level is not an object');
+        throw new LaunchSettingsUnreadableError('launchSettings.json cannot be read: the top level is not an object.');
     }
 
     const formattingOptions = detectFormatting(original);
@@ -88,11 +94,11 @@ export function applyLaunchSettingsEdit(originalText: string, edit: LaunchSettin
     if (value.profiles === undefined) {
         text = edits(text, ['profiles'], {});
     } else if (!isPlainObject(value.profiles)) {
-        throw new LaunchSettingsUnreadableError('"profiles" is not an object');
+        throw new LaunchSettingsUnreadableError('launchSettings.json cannot be read: "profiles" is not an object.');
     } else {
         const odd = Object.keys(value.profiles).find(name => !isPlainObject((value.profiles as Record<string, unknown>)[name]));
         if (odd !== undefined) {
-            throw new LaunchSettingsUnreadableError(`the profile "${odd}" is not an object`);
+            throw new LaunchSettingsUnreadableError('launchSettings.json cannot be read: the profile {0} is not an object.', [odd]);
         }
     }
     const oldProfiles = isPlainObject(value.profiles) ? value.profiles : {};
