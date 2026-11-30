@@ -3,6 +3,7 @@ import type { PropertyOrigin, PropertyStatus, ProjectPropertiesRequest } from '.
 import { FRAMEWORKS_TAG, type PropertyDefinition } from '../../services/project/properties/propertyCatalog';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useDraft } from './useDraft';
 
 interface Props {
     readonly definition: PropertyDefinition;
@@ -38,12 +39,10 @@ export const Rich: React.FC<{ text: string }> = ({ text }) => (
  */
 export const PropertyField: React.FC<Props> = ({ definition, status, projectPath, error, errorLine, post }) => {
     const [unlocked, setUnlocked] = useState(false);
-    const [draft, setDraft] = useState(status.value);
     const label = t(definition.label);
     const id = `property-${definition.tag}`;
     const writable = status.editable || unlocked;
 
-    useEffect(() => setDraft(status.value), [status.value]);
     // A fresh status supersedes Edit anyway: the field became editable, or the reason it was locked still stands
     useEffect(() => setUnlocked(was => was && !status.editable && status.canOverride), [status.editable, status.canOverride]);
 
@@ -57,6 +56,13 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
             post({ type: 'overrideProperty', tag: definition.tag, value });
         }
     };
+    const text = useDraft(status.value, draft => commit(draft.trim()));
+    // Edit anyway: the control takes the focus once it is enabled
+    useEffect(() => {
+        if (unlocked) {
+            document.getElementById(id)?.focus();
+        }
+    }, [unlocked, id]);
     const open = (file: string, line?: number) => post(line === undefined ? { type: 'openFile', file } : { type: 'openFile', file, line });
 
     let control: React.ReactNode;
@@ -79,17 +85,9 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
         );
     } else {
         control = (
-            <input id={id} type="text" value={draft} readOnly={!writable} spellCheck={false}
+            <input id={id} type="text" readOnly={!writable} spellCheck={false}
                 placeholder={definition.placeholder ? t('Default: {0}', t(definition.placeholder)) : undefined}
-                onChange={e => setDraft(e.target.value)}
-                onBlur={() => commit(draft.trim())}
-                onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                        commit(draft.trim());
-                    } else if (e.key === 'Escape') {
-                        setDraft(status.value);
-                    }
-                }} />
+                {...text} />
         );
     }
 
@@ -119,9 +117,9 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
                     )}
                     {status.origin === 'unknown' && status.canOverride && !writable && (
                         <button type="button" className="action" title={t('Declare a value in the project file without waiting for MSBuild')}
-                            onClick={() => { setUnlocked(true); document.getElementById(id)?.focus(); }}>{t('Edit anyway')}</button>
+                            onClick={() => setUnlocked(true)}>{t('Edit anyway')}</button>
                     )}
-                    {(status.origin === 'declared' || status.origin === 'conditioned') && status.declaredLine !== undefined && (
+                    {status.origin === 'conditioned' && status.declaredLine !== undefined && (
                         <button type="button" className="link" aria-label={t('Show {0} in project file', label)}
                             onClick={() => open(projectPath, status.declaredLine)}>{t('Show in project file')}</button>
                     )}

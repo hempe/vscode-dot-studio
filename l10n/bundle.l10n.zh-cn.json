@@ -852,7 +852,7 @@
   "Inherited": "继承",
   "Conditional": "有条件",
   "Not verified": "未验证",
-  "Overridden": "已覆盖",
+  "Overridden": "被覆盖",
   "(not set)": "（未设置）",
   "Default: {0}": "默认: {0}",
   "Set after the project file by {0}; a value here would have no effect.": "{0} 在项目文件之后设置此值；此处的值不会生效。",

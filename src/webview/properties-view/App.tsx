@@ -17,10 +17,10 @@ export interface ProjectPropertiesApi {
 const CSS = `
 .pp-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 16px 0 4px; }
 .pp-header h1 { margin: 0; }
-.pp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; opacity: 0.9; }
+.pp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--vscode-descriptionForeground); }
 .pp-meta .pp-select { min-width: 140px; }
-.pp-evaluation { margin: 4px 0 12px; opacity: 0.85; }
-.pp-evaluation.failed { color: var(--vscode-errorForeground); opacity: 1; }
+.pp-evaluation { margin: 4px 0 12px; color: var(--vscode-descriptionForeground); }
+.pp-evaluation.failed { color: var(--vscode-errorForeground); }
 .pp-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 12px; }
 .pp-tabs { display: flex; flex-direction: column; position: sticky; top: 8px; border-right: 1px solid var(--vscode-panel-border); padding-right: 8px; }
 .pp-tabs [role=tab] { text-align: left; padding: 6px 12px; border: none; border-left: 2px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -33,19 +33,19 @@ const CSS = `
 .pp-profile h3 { font-size: 1em; }
 .pp-field { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 16px; padding: 8px 0; }
 .pp-label label { font-weight: 600; }
-.pp-tag { display: block; font-family: var(--vscode-editor-font-family); font-size: 0.85em; opacity: 0.6; margin-top: 2px; }
+.pp-tag { display: block; font-family: var(--vscode-editor-font-family); font-size: 0.85em; color: var(--vscode-descriptionForeground); margin-top: 2px; }
 .pp-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .pp-control input[type=text], .pp-control textarea { flex: 1 1 260px; max-width: 520px; }
 .pp-control textarea { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; padding: 4px 6px; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size, inherit); resize: vertical; }
 .pp-control textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-.pp-control input[readonly] { opacity: 0.7; }
+.pp-control input[readonly] { color: var(--vscode-disabledForeground); }
 .pp-select { width: 220px; }
-.pp-badge { font-size: 0.8em; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--vscode-panel-border); white-space: nowrap; opacity: 0.9; }
+.pp-badge { font-size: 0.8em; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--vscode-panel-border); white-space: nowrap; color: var(--vscode-descriptionForeground); }
 .pp-badge.origin-declared { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); border-color: transparent; }
 .pp-badge.origin-overridden, .pp-badge.origin-conditioned { border-color: var(--vscode-editorWarning-foreground, var(--vscode-panel-border)); }
 .pp-description, .pp-note, .pp-hint { font-size: 0.9em; line-height: 1.4; margin-top: 4px; }
-.pp-description { opacity: 0.8; }
-.pp-hint { opacity: 0.7; }
+.pp-description { color: var(--vscode-descriptionForeground); }
+.pp-hint { color: var(--vscode-descriptionForeground); }
 .pp-note code, .pp-description code { font-family: var(--vscode-editor-font-family); }
 .pp-body .error { margin: 6px 0 0; }
 button.link { background: none; border: none; padding: 0; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }

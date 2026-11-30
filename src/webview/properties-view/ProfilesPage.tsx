@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { EditableProfileFields, LaunchProfileEntry, ProjectPropertiesRequest } from '../../types/projectProperties';
 import { t } from '../shared/i18n';
+import { useDraft } from './useDraft';
 
 interface Props {
     readonly profiles: readonly LaunchProfileEntry[];
@@ -17,7 +18,16 @@ interface NameEdit {
     /** The profile renamed or duplicated */
     readonly of?: string;
     readonly name: string;
+    /** What the field started with: leaving it with this (or nothing) cancels */
+    readonly initial: string;
     readonly problem?: string;
+}
+
+/** A name sent to the extension: selected once the profile list has it, forgotten when the request is refused */
+interface Awaited {
+    readonly wanted: string;
+    /** The tag of the answer: `profile:<old name>`, for add `profile:<wanted name>` */
+    readonly tag: string;
 }
 
 type TextField = 'executablePath' | 'commandLineArgs' | 'workingDirectory' | 'applicationUrl' | 'launchUrl';
@@ -30,14 +40,14 @@ function launchSettingsPath(projectPath: string): string {
     return `${projectPath.replace(/[^\\/]*$/, '')}Properties${separator}launchSettings.json`;
 }
 
-/** `KEY=value` lines; empty lines and lines without a key are dropped */
+/** `KEY=value` lines (the value may contain =); a line without = is an empty value, empty lines and lines without a key are dropped */
 function parseEnvironment(text: string): Record<string, string> {
     const variables: Record<string, string> = {};
     for (const line of text.split(/\r?\n/)) {
         const index = line.indexOf('=');
-        const key = index > 0 ? line.slice(0, index).trim() : '';
+        const key = (index < 0 ? line : line.slice(0, index)).trim();
         if (key) {
-            variables[key] = line.slice(index + 1).trim();
+            variables[key] = index < 0 ? '' : line.slice(index + 1).trim();
         }
     }
     return variables;
@@ -49,24 +59,16 @@ const formatEnvironment = (variables: Readonly<Record<string, string>>) =>
 /** A text field of the profile: written on blur or Enter when it changed, Escape puts the value back */
 const ProfileText: React.FC<{ id: string; label: string; value: string; placeholder?: string; multiline?: boolean; onCommit(value: string): void }> =
     ({ id, label, value, placeholder, multiline, onCommit }) => {
-        const [draft, setDraft] = useState(value);
-        useEffect(() => setDraft(value), [value]);
-        const commit = () => { if (draft !== value) { onCommit(draft); } };
-        const common = {
-            id, value: draft, placeholder, spellCheck: false,
-            onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value),
-            onBlur: commit,
-        };
+        const draft = useDraft(value, onCommit, multiline);
+        const common = { id, placeholder, spellCheck: false, ...draft };
         return (
             <div className="pp-field">
                 <div className="pp-label"><label htmlFor={id}>{label}</label></div>
                 <div className="pp-body">
                     <div className="pp-control">
                         {multiline
-                            ? <textarea {...common} rows={Math.max(3, draft.split('\n').length + 1)}
-                                onKeyDown={e => { if (e.key === 'Escape') { setDraft(value); } }} />
-                            : <input type="text" {...common}
-                                onKeyDown={e => { if (e.key === 'Enter') { commit(); } else if (e.key === 'Escape') { setDraft(value); } }} />}
+                            ? <textarea {...common} rows={Math.max(3, draft.value.split('\n').length + 1)} />
+                            : <input type="text" {...common} />}
                     </div>
                     {multiline && <div className="pp-hint">{t('One KEY=value per line.')}</div>}
                 </div>
@@ -84,9 +86,7 @@ const ProfileCheck: React.FC<{ id: string; label: string; checked: boolean; onCh
 );
 
 /** The fields of one profile, like Visual Studio's launch profiles dialog */
-const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; post(request: ProjectPropertiesRequest): void }> = ({ profile, post }) => {
-    const { fields } = profile;
-    const write = (next: EditableProfileFields) => post({ type: 'setProfileFields', name: profile.name, fields: next });
+const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditableProfileFields; write(fields: EditableProfileFields): void }> = ({ profile, fields, write }) => {
     const setText = (field: TextField, value: string) => {
         const next: EditableProfileFields = { ...fields };
         if (value.trim() === '') {
@@ -133,16 +133,47 @@ const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; post(request: Proj
  */
 export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, projectPath, results, post }) => {
     const [selected, setSelected] = useState<string>();
+    const [awaited, setAwaited] = useState<Awaited>();
     const [edit, setEdit] = useState<NameEdit>();
     const [confirming, setConfirming] = useState(false);
-    const current = profiles.find(profile => profile.name === selected) ?? profiles[0];
+    // Edits sent but not yet answered by a new state: the next edit builds on them, not on the stale state
+    const [pending, setPending] = useState<{ name: string; fields: EditableProfileFields }>();
+    const list = useRef<HTMLUListElement>(null);
+    // The delete question was answered: the list takes the focus once the question is gone
+    const refocus = useRef(false);
+
+    const arrived = awaited && profiles.some(profile => profile.name === awaited.wanted) ? awaited.wanted : undefined;
+    const current = profiles.find(profile => profile.name === (arrived ?? selected)) ?? profiles[0];
     const others = Object.entries(results)
         .filter(([tag]) => tag.startsWith(PROFILE_TAG) && !profiles.some(profile => PROFILE_TAG + profile.name === tag))
         .map(([, message]) => message);
 
+    useEffect(() => setPending(undefined), [profiles]);
+    useEffect(() => {
+        if (arrived) {
+            setSelected(arrived);
+            setAwaited(undefined);
+        }
+    }, [arrived]);
+    // A refused request: the selection stays where it was
+    const refused = awaited && results[awaited.tag] !== undefined;
+    useEffect(() => {
+        if (refused) {
+            setAwaited(undefined);
+        }
+    }, [refused]);
+
+    useEffect(() => {
+        if (!confirming && refocus.current) {
+            refocus.current = false;
+            const element = list.current;
+            (element?.querySelector<HTMLElement>('[aria-selected=true]') ?? element)?.focus();
+        }
+    }, [confirming]);
     const startEdit = (mode: NameEdit['mode']) => {
         setConfirming(false);
-        setEdit({ mode, of: mode === 'add' ? undefined : current?.name, name: mode === 'rename' ? current?.name ?? '' : mode === 'duplicate' ? t('{0} (copy)', current?.name ?? '') : '' });
+        const name = mode === 'rename' ? current?.name ?? '' : mode === 'duplicate' ? t('{0} (copy)', current?.name ?? '') : '';
+        setEdit({ mode, of: mode === 'add' ? undefined : current?.name, name, initial: name });
     };
     const submit = (nameEdit: NameEdit) => {
         const wanted = nameEdit.name.trim();
@@ -153,36 +184,32 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
             return;
         }
         setEdit(undefined);
-        setSelected(wanted);
         if (nameEdit.mode === 'add') {
+            setAwaited({ wanted, tag: PROFILE_TAG + wanted });
             post({ type: 'addProfile', name: wanted });
-        } else if (nameEdit.mode === 'rename' && nameEdit.of !== undefined) {
-            if (wanted !== nameEdit.of) {
-                post({ type: 'renameProfile', name: nameEdit.of, newName: wanted });
-            }
-        } else if (nameEdit.of !== undefined) {
-            post({ type: 'duplicateProfile', name: nameEdit.of, newName: wanted });
+        } else if (nameEdit.of !== undefined && !(nameEdit.mode === 'rename' && wanted === nameEdit.of)) {
+            setAwaited({ wanted, tag: PROFILE_TAG + nameEdit.of });
+            post(nameEdit.mode === 'rename'
+                ? { type: 'renameProfile', name: nameEdit.of, newName: wanted }
+                : { type: 'duplicateProfile', name: nameEdit.of, newName: wanted });
         }
     };
-    const nameField = (nameEdit: NameEdit) => (
-        <li key="name-edit" role="none" className="pp-name-edit">
-            <input type="text" aria-label={t('Profile name')} autoFocus value={nameEdit.name} spellCheck={false}
-                onChange={e => setEdit({ ...nameEdit, name: e.target.value, problem: undefined })}
-                onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                        submit(nameEdit);
-                    } else if (e.key === 'Escape') {
-                        e.stopPropagation();
-                        setEdit(undefined);
-                    }
-                }} />
-            <div className="pp-hint">{nameEdit.problem ?? t('Enter to save, Escape to cancel')}</div>
-        </li>
-    );
+    const write = (profile: LaunchProfileEntry, fields: EditableProfileFields) => {
+        setPending({ name: profile.name, fields });
+        post({ type: 'setProfileFields', name: profile.name, fields });
+    };
+    const answerDelete = (remove: boolean) => {
+        setConfirming(false);
+        if (remove && current) {
+            setSelected(undefined);
+            post({ type: 'deleteProfile', name: current.name });
+        }
+        refocus.current = true;
+    };
     const onListKey = (e: React.KeyboardEvent) => {
         const index = current ? profiles.indexOf(current) : -1;
         const next = e.key === 'ArrowDown' ? index + 1 : e.key === 'ArrowUp' ? index - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? profiles.length - 1 : undefined;
-        if (next === undefined || edit) {
+        if (next === undefined) {
             return;
         }
         e.preventDefault();
@@ -200,10 +227,11 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
             {profilesError && <div className="error" role="alert">{t('launchSettings.json cannot be read: {0}', profilesError)}</div>}
             {others.map(message => <div key={message} className="error" role="alert">{message}</div>)}
             {confirming && current ? (
-                <div className="toolbar pp-confirm" role="group" aria-label={t('Delete profile {0}?', current.name)}>
+                <div className="toolbar pp-confirm" role="group" aria-label={t('Delete profile {0}?', current.name)}
+                    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); answerDelete(false); } }}>
                     <span>{t('Delete profile {0}?', current.name)}</span>
-                    <button type="button" className="action primary" onClick={() => { setConfirming(false); setSelected(undefined); post({ type: 'deleteProfile', name: current.name }); }}>{t('Delete')}</button>
-                    <button type="button" className="action" autoFocus onClick={() => setConfirming(false)}>{t('Cancel')}</button>
+                    <button type="button" className="action primary" onClick={() => answerDelete(true)}>{t('Delete')}</button>
+                    <button type="button" className="action" autoFocus onClick={() => answerDelete(false)}>{t('Cancel')}</button>
                 </div>
             ) : (
                 <div className="toolbar">
@@ -216,15 +244,31 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
                     )}
                 </div>
             )}
+            {edit && (
+                <div className="pp-name-edit">
+                    <input type="text" aria-label={t('Profile name')} autoFocus value={edit.name} spellCheck={false}
+                        aria-invalid={!!edit.problem} aria-describedby="profile-name-hint"
+                        onChange={e => setEdit({ ...edit, name: e.target.value, problem: undefined })}
+                        onBlur={() => { if (!edit.name.trim() || edit.name === edit.initial) { setEdit(undefined); } }}
+                        onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                                submit(edit);
+                            } else if (e.key === 'Escape') {
+                                e.stopPropagation();
+                                setEdit(undefined);
+                            }
+                        }} />
+                    <div id="profile-name-hint" className="pp-hint" role={edit.problem ? 'status' : undefined}>
+                        {edit.problem ?? t('Enter to save, Escape to cancel')}
+                    </div>
+                </div>
+            )}
             {profiles.length === 0 && !profilesError && !edit && (
                 <div className="empty">{t('This project has no launch profiles. A new profile creates Properties/launchSettings.json.')}</div>
             )}
             <div className="pp-profiles">
-                <ul className="pp-profile-list" role="listbox" aria-label={t('Launch profiles')} onKeyDown={onListKey}>
+                <ul ref={list} className="pp-profile-list" role="listbox" aria-label={t('Launch profiles')} tabIndex={-1} onKeyDown={onListKey}>
                     {profiles.map(profile => {
-                        if (edit?.mode === 'rename' && edit.of === profile.name) {
-                            return nameField(edit);
-                        }
                         const isSelected = profile === current;
                         const error = results[PROFILE_TAG + profile.name];
                         return (
@@ -236,9 +280,12 @@ export const ProfilesPage: React.FC<Props> = ({ profiles, profilesError, project
                             </li>
                         );
                     })}
-                    {edit && edit.mode !== 'rename' && nameField(edit)}
                 </ul>
-                {current && <ProfileDetails key={current.name} profile={current} post={post} />}
+                {current && (
+                    <ProfileDetails key={current.name} profile={current}
+                        fields={pending?.name === current.name ? pending.fields : current.fields}
+                        write={fields => write(current, fields)} />
+                )}
             </div>
         </div>
     );

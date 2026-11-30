@@ -105,6 +105,38 @@ describe('Properties tab', () => {
         expect(sent).toContainEqual({ type: 'setProperty', tag: 'AssemblyName', value: 'Fourth' });
     });
 
+    it('Enter then blur writes once', () => {
+        const sent = setup();
+        const field = screen.getByLabelText('Assembly name');
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Other' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        fireEvent.blur(field);
+        expect(sent.filter(r => r.type === 'setProperty')).toEqual([{ type: 'setProperty', tag: 'AssemblyName', value: 'Other' }]);
+    });
+
+    it('a new state does not overwrite what is being typed', () => {
+        setup();
+        const field = screen.getByLabelText('Assembly name') as HTMLInputElement;
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Typed' } });
+        const next = state();
+        send({ type: 'state', state: { ...next, properties: next.properties.map(p => p.tag === 'AssemblyName' ? { ...p, value: 'FromDisk' } : p) } });
+        expect(field.value).toBe('Typed');
+    });
+
+    it('a field that is not being edited takes the new value', () => {
+        setup();
+        const next = state();
+        send({ type: 'state', state: { ...next, properties: next.properties.map(p => p.tag === 'AssemblyName' ? { ...p, value: 'FromDisk' } : p) } });
+        expect((screen.getByLabelText('Assembly name') as HTMLInputElement).value).toBe('FromDisk');
+    });
+
+    it('a declared editable value offers no Show in project file (Visual Studio does not)', () => {
+        setup();
+        expect(screen.queryByRole('button', { name: 'Show Assembly name in project file' })).toBeNull();
+    });
+
     it('writes a checkbox at once', () => {
         const sent = setup();
         page('Package');
@@ -136,6 +168,7 @@ describe('Properties tab', () => {
         expect(field.readOnly).toBe(true);
         fireEvent.click(screen.getByRole('button', { name: 'Edit anyway' }));
         expect(field.readOnly).toBe(false);
+        expect(document.activeElement).toBe(field);
         fireEvent.change(field, { target: { value: '2.0.0' } });
         fireEvent.keyDown(field, { key: 'Enter' });
         expect(sent).toContainEqual({ type: 'overrideProperty', tag: 'Version', value: '2.0.0' });

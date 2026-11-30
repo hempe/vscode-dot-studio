@@ -31,6 +31,7 @@ const type = (field: HTMLElement, value: string, key?: string) => {
         fireEvent.keyDown(field, { key });
     }
 };
+const selectedName = () => profileList().getAllByRole('option').find(option => option.getAttribute('aria-selected') === 'true')?.querySelector('.pp-profile-name')?.textContent;
 const requests = (sent: ProjectPropertiesRequest[], kind: ProjectPropertiesRequest['type']) => sent.filter(request => request.type === kind);
 
 describe('Debug page (launch profiles)', () => {
@@ -157,6 +158,96 @@ describe('Debug page (launch profiles)', () => {
         type(env, 'ASPNETCORE_ENVIRONMENT=Staging\n\nFEATURE = on\n');
         fireEvent.blur(env);
         expect(sent).toContainEqual({ type: 'setProfileFields', name: 'https', fields: { ...web.fields, environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Staging', FEATURE: 'on' } } });
+    });
+
+    it('two quick edits before the state comes back are both sent', () => {
+        const sent = setup();
+        fireEvent.click(screen.getByLabelText('Launch browser'));
+        fireEvent.click(screen.getByLabelText('Show dotnet run messages'));
+        expect(requests(sent, 'setProfileFields').pop()).toEqual({ type: 'setProfileFields', name: 'https', fields: { ...web.fields, launchBrowser: false, dotnetRunMessages: false } });
+        // The state of the profile replaces the pending copy
+        send({ type: 'state', state: state() });
+        expect((screen.getByLabelText('Launch browser') as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('the selection survives a state update', () => {
+        setup();
+        select('IIS Express');
+        send({ type: 'state', state: state({ profiles: [{ ...web }, { ...iis }] }) });
+        expect(selectedName()).toBe('IIS Express');
+    });
+
+    it('the selection follows a successful rename', () => {
+        setup();
+        select('IIS Express');
+        fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+        type(nameField(), 'IIS', 'Enter');
+        expect(selectedName()).toBe('IIS Express');
+        send({ type: 'state', state: state({ profiles: [web, { ...iis, name: 'IIS' }] }) });
+        expect(selectedName()).toBe('IIS');
+    });
+
+    it('the selection stays after a refused rename', () => {
+        setup();
+        select('IIS Express');
+        fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+        type(nameField(), 'IIS', 'Enter');
+        send({ type: 'writeResult', tag: 'profile:IIS Express', ok: false, message: 'launchSettings.json changed while saving. Try again.' });
+        send({ type: 'state', state: state() });
+        expect(selectedName()).toBe('IIS Express');
+        expect(profileList().getByText('launchSettings.json changed while saving. Try again.')).toBeTruthy();
+    });
+
+    it('a new profile is selected once it exists', () => {
+        setup();
+        fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+        type(nameField(), 'Third', 'Enter');
+        send({ type: 'state', state: state({ profiles: [web, iis, { ...web, name: 'Third' }] }) });
+        expect(selectedName()).toBe('Third');
+    });
+
+    it('environment values keep their = and lose the surrounding spaces; a line without = is an empty value', () => {
+        const sent = setup();
+        const env = screen.getByLabelText('Environment variables');
+        type(env, 'KEY=a=b\n  SPACED  =  v  \nFOO\n=nokey');
+        fireEvent.blur(env);
+        expect(sent).toContainEqual({ type: 'setProfileFields', name: 'https', fields: { ...web.fields, environmentVariables: { KEY: 'a=b', SPACED: 'v', FOO: '' } } });
+    });
+
+    it('the name field is outside the list and marks a refused name', () => {
+        setup();
+        fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+        expect(screen.getByRole('listbox', { name: 'Launch profiles' }).contains(nameField())).toBe(false);
+        expect(nameField().getAttribute('aria-invalid')).toBe('false');
+        type(nameField(), 'https', 'Enter');
+        expect(nameField().getAttribute('aria-invalid')).toBe('true');
+        expect(document.getElementById(nameField().getAttribute('aria-describedby')!)?.textContent).toBe('A profile named https already exists.');
+    });
+
+    it('leaving the name field unchanged or empty cancels it', () => {
+        setup();
+        fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+        fireEvent.blur(nameField());
+        expect(screen.queryByLabelText('Profile name')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+        fireEvent.blur(nameField());
+        expect(screen.queryByLabelText('Profile name')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+        type(nameField(), 'Half typed');
+        fireEvent.blur(nameField());
+        expect(nameField().value).toBe('Half typed');
+    });
+
+    it('Escape cancels the delete question; focus goes back to the list', () => {
+        const sent = setup();
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+        expect(screen.queryByText('Delete profile https?')).toBeNull();
+        expect(profileList().getByRole('option', { name: /^https/ })).toBe(document.activeElement);
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        expect(sent).toContainEqual({ type: 'deleteProfile', name: 'https' });
+        expect(screen.getByRole('listbox', { name: 'Launch profiles' }).contains(document.activeElement)).toBe(true);
     });
 
     it('opens launchSettings.json', () => {
