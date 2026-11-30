@@ -115,6 +115,7 @@ export const menuCommands = {
     revealInExplorer: { title: 'Reveal in Explorer', description: "Shows the file or folder in your operating system's file manager." },
     openInTerminal: { title: 'Open in Terminal', description: 'Opens a terminal in the folder of the solution, project or folder.' },
     copyFullPath: { title: 'Copy Full Path', description: 'Copies the full path of the item to the clipboard.' },
+    properties: { title: 'Properties', description: "Opens the project's Properties tab: Application, Build, Package and Debug (launch profiles), like Visual Studio's project pages; values from Directory.Build.props are shown with their file.", key: 'alt+enter' },
 } as const satisfies Partial<Record<MenuActionType, MenuCommand>>;
 
 export type MenuCommandAction = keyof typeof menuCommands;
@@ -169,6 +170,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         [], // runTests, debugTests in test projects
         ['codeCleanup', 'syncNamespaces'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
+        ['properties'], // last, as in Visual Studio
     ],
     // Only projects that can be started; libraries and test projects can't be.
     // The empty groups keep the items in their slot in the project menu.
@@ -332,7 +334,7 @@ const conditionNames: Readonly<Record<string, string>> = {
 };
 
 const keyName = (key: string) => key.split('+').map(part =>
-    ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace' } as Record<string, string>)[part]
+    ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter' } as Record<string, string>)[part]
     ?? part.toUpperCase()).join('+');
 
 /** docs/context-menus.md: every Solution Explorer context menu, written by `npm run generate:menus` */

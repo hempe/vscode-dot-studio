@@ -947,5 +947,10 @@
   "launchSettings.json changed while saving. Try again.": "launchSettings.json changed while saving. Try again.",
   "launchSettings.json could not be written: {0}": "launchSettings.json could not be written: {0}",
   "The project file has unsaved changes: save it to see the values MSBuild uses.": "The project file has unsaved changes: save it to see the values MSBuild uses.",
-  "Show the line in the project file": "Show the line in the project file"
+  "Show the line in the project file": "Show the line in the project file",
+  "{0} Properties": "{0} Properties",
+  "{0} is unloaded. Reload the project to see its properties.": "{0} is unloaded. Reload the project to see its properties.",
+  "Open a solution to see the properties of its projects.": "Open a solution to see the properties of its projects.",
+  "The solution has no projects.": "The solution has no projects.",
+  "Select the project whose properties to show": "Select the project whose properties to show"
 }

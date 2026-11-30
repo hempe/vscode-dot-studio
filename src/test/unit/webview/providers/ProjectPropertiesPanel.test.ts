@@ -1,0 +1,239 @@
+type Listener<T = any> = (value: T) => void;
+
+/** Emitters by name, so the tests can fire what VS Code would */
+const listeners: Record<string, Listener[]> = {};
+const on = (name: string) => (listener: Listener) => {
+    (listeners[name] ??= []).push(listener);
+    return { dispose: () => { listeners[name] = listeners[name].filter(entry => entry !== listener); } };
+};
+const fire = (name: string, value?: unknown) => [...(listeners[name] ?? [])].forEach(listener => listener(value));
+
+interface FakePanel {
+    title: string;
+    reveal: jest.Mock;
+    posted: any[];
+    receive(request: unknown): void;
+    dispose(): void;
+}
+const panels: FakePanel[] = [];
+const watched: string[] = [];
+
+jest.mock('vscode', () => ({
+    window: {
+        createWebviewPanel: (_type: string, title: string) => {
+            const received: Listener[] = [];
+            const disposed: Listener[] = [];
+            const panel = {
+                title,
+                reveal: jest.fn(),
+                posted: [] as any[],
+                webview: {
+                    html: '',
+                    postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
+                    onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
+                },
+                onDidDispose: (listener: Listener) => { disposed.push(listener); return { dispose: () => undefined }; },
+                receive: (request: unknown) => received.forEach(listener => listener(request)),
+                dispose: () => disposed.forEach(listener => listener(undefined)),
+            };
+            panels.push(panel);
+            return panel;
+        },
+        showTextDocument: jest.fn(async () => ({ revealRange: jest.fn() })),
+        showInformationMessage: jest.fn(),
+        showQuickPick: jest.fn(),
+        activeTextEditor: undefined,
+    },
+    workspace: {
+        createFileSystemWatcher: (pattern: { base: string; pattern: string }) => {
+            const file = `${pattern.base}/${pattern.pattern}`;
+            watched.push(file);
+            return {
+                onDidChange: on(`change:${file}`),
+                onDidCreate: on(`create:${file}`),
+                onDidDelete: on(`delete:${file}`),
+                dispose: () => { watched.splice(watched.indexOf(file), 1); },
+            };
+        },
+        onDidSaveTextDocument: on('save'),
+        onDidChangeTextDocument: on('edit'),
+        openTextDocument: jest.fn(async (file: string) => ({ uri: { fsPath: file } })),
+    },
+    RelativePattern: class { constructor(readonly base: string, readonly pattern: string) { } },
+    Range: class { constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) { } },
+    Selection: class { constructor(readonly anchorLine: number, readonly anchorCharacter: number, readonly activeLine: number, readonly activeCharacter: number) { } },
+    TextEditorRevealType: { InCenter: 2 },
+    ViewColumn: { Active: -1 },
+    Uri: { joinPath: () => ({}) },
+}), { virtual: true });
+jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
+const ownFiles = new Set<string>();
+jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
+jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+
+import * as vscode from 'vscode';
+import { ProjectPropertiesPanel } from '../../../../webview/providers/ProjectPropertiesPanel';
+import type { ProjectPropertiesState } from '../../../../types/projectProperties';
+
+const state = (projectPath: string, evaluation: ProjectPropertiesState['evaluation']): ProjectPropertiesState => ({
+    projectName: 'App', projectPath, configuration: 'Debug', properties: [], frameworks: [], evaluation, profiles: [],
+});
+
+/** A service whose read() answers 'pending' and evaluate() 'done' */
+function fakeService(projectPath: string) {
+    return {
+        projectPath,
+        launchSettingsPath: '/repo/App/Properties/launchSettings.json',
+        originFiles: jest.fn(() => ['/repo/Directory.Build.props']),
+        read: jest.fn(async () => state(projectPath, 'pending')),
+        evaluate: jest.fn(async () => state(projectPath, 'done')),
+        selectFramework: jest.fn(async () => state(projectPath, 'done')),
+        invalidate: jest.fn(),
+        setProperty: jest.fn(async () => ({ ok: true })),
+        overrideProperty: jest.fn(async () => ({ ok: true })),
+        clearProperty: jest.fn(async () => ({ ok: false, message: 'A project needs a target framework.' })),
+        addProfile: jest.fn(async () => ({ ok: true })),
+        renameProfile: jest.fn(async () => ({ ok: true })),
+        duplicateProfile: jest.fn(async () => ({ ok: true })),
+        deleteProfile: jest.fn(async () => ({ ok: true })),
+        setProfileFields: jest.fn(async () => ({ ok: true })),
+    };
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const states = (panel: FakePanel) => panel.posted.filter(message => message.type === 'state').map(message => message.state.evaluation);
+
+describe('ProjectPropertiesPanel', () => {
+    const project = '/repo/App/App.csproj';
+    let services: Map<string, ReturnType<typeof fakeService>>;
+
+    beforeEach(() => {
+        panels.splice(0).forEach(panel => panel.dispose());
+        ownFiles.clear();
+        services = new Map();
+        ProjectPropertiesPanel.extensionUri = {} as never;
+        ProjectPropertiesPanel.createService = (projectPath: string) => {
+            const service = fakeService(projectPath);
+            services.set(projectPath, service);
+            return service as never;
+        };
+    });
+
+    it('opens one tab per project, titled with its name, and reveals it when shown again', () => {
+        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(project);
+        expect(panels).toHaveLength(1);
+        expect(panels[0].title).toBe('App Properties');
+        expect(panels[0].reveal).toHaveBeenCalledTimes(1);
+
+        ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+        expect(panels).toHaveLength(2);
+        expect(panels[1].title).toBe('Lib Properties');
+    });
+
+    it('opens a new tab after the old one was closed', () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].dispose();
+        ProjectPropertiesPanel.show(project);
+        expect(panels).toHaveLength(2);
+    });
+
+    it('answers ready with the state from the files, then with the evaluated one', async () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].receive({ type: 'ready' });
+        await settle();
+        expect(states(panels[0])).toEqual(['pending', 'done']);
+    });
+
+    it('posts a new state when the project file changes on disk, not when the change is its own write', async () => {
+        ProjectPropertiesPanel.show(project);
+        const service = services.get(project)!;
+        fire(`change:${project}`);
+        await settle();
+        expect(service.invalidate).toHaveBeenCalledTimes(1);
+        expect(states(panels[0])).toEqual(['pending', 'done']);
+
+        ownFiles.add(project);
+        fire(`change:${project}`);
+        await settle();
+        expect(service.invalidate).toHaveBeenCalledTimes(1);
+    });
+
+    it('watches launchSettings.json and the files the values come from', async () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].receive({ type: 'ready' });
+        await settle();
+        expect(watched).toEqual(expect.arrayContaining([project, '/repo/App/Properties/launchSettings.json', '/repo/Directory.Build.props']));
+
+        fire('change:/repo/Directory.Build.props');
+        await settle();
+        expect(services.get(project)!.invalidate).toHaveBeenCalled();
+    });
+
+    it('evaluates again when the configuration changes', async () => {
+        ProjectPropertiesPanel.show(project);
+        fire('configuration', 'Release');
+        await settle();
+        expect(states(panels[0])).toEqual(['pending', 'done']);
+    });
+
+    it('shows the unsaved state while the project file is edited and evaluates again on save', async () => {
+        ProjectPropertiesPanel.show(project);
+        const service = services.get(project)!;
+        fire('edit', { document: { uri: { fsPath: '/repo/Other.cs' } } });
+        fire('edit', { document: { uri: { fsPath: project } } });
+        await settle();
+        expect(service.read).toHaveBeenCalledTimes(1);
+
+        fire('save', { uri: { fsPath: project } });
+        await settle();
+        expect(service.invalidate).toHaveBeenCalledTimes(1);
+        expect(service.evaluate).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes a property, answers with writeResult under its tag and posts the new state', async () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].receive({ type: 'setProperty', tag: 'Nullable', value: 'enable' });
+        await settle();
+        expect(services.get(project)!.setProperty).toHaveBeenCalledWith('Nullable', 'enable');
+        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: true });
+        expect(states(panels[0])).toContain('done');
+    });
+
+    it('answers a refused write with its message, and a profile request under profile:<name>', async () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].receive({ type: 'clearProperty', tag: 'TargetFramework' });
+        panels[0].receive({ type: 'renameProfile', name: 'https', newName: 'web' });
+        await settle();
+        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'TargetFramework', ok: false, message: 'A project needs a target framework.' });
+        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'profile:https', ok: true });
+    });
+
+    it('answers an error thrown by the service instead of letting it escape', async () => {
+        ProjectPropertiesPanel.show(project);
+        services.get(project)!.setProperty.mockRejectedValueOnce(new Error('disk full'));
+        panels[0].receive({ type: 'setProperty', tag: 'Nullable', value: 'enable' });
+        await settle();
+        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: false, message: 'disk full' });
+    });
+
+    it('opens a file at the 0-based line', async () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].receive({ type: 'openFile', file: '/repo/Directory.Build.props', line: 4 });
+        await settle();
+        expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith('/repo/Directory.Build.props');
+        const calls = (vscode.window.showTextDocument as jest.Mock).mock.calls;
+        const options = calls[calls.length - 1][1];
+        expect(options.selection).toEqual(expect.objectContaining({ startLine: 4, endLine: 4 }));
+    });
+
+    it('stops listening when the tab is closed', async () => {
+        ProjectPropertiesPanel.show(project);
+        panels[0].dispose();
+        fire('configuration', 'Release');
+        await settle();
+        expect(states(panels[0])).toEqual([]);
+        expect(watched).toEqual([]);
+    });
+});

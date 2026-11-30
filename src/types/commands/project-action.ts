@@ -335,6 +335,12 @@ export declare type StartupProjectsActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** The project's Properties tab */
+export declare type PropertiesActionCmd = {
+    readonly action: 'properties';
+    readonly nodeId: NodeIdString;
+}
+
 /** Save Solution As... on a temporary solution */
 export declare type SaveSolutionAsActionCmd = {
     readonly action: 'saveSolutionAs';
@@ -409,4 +415,5 @@ export type ProjectActionCmd =
     | StartupProjectsActionCmd
     | SaveSolutionAsActionCmd
     | CodeCleanupActionCmd
-    | SyncNamespacesActionCmd;
+    | SyncNamespacesActionCmd
+    | PropertiesActionCmd;

@@ -12,6 +12,7 @@ import { packStarted } from '../build/pack';
 import { ConfigurationManagerPanel } from '../../webview/providers/ConfigurationManagerPanel';
 import { StartupProjectsPanel } from '../../webview/providers/StartupProjectsPanel';
 import { PublishPanel } from '../../webview/providers/PublishPanel';
+import { ProjectPropertiesPanel } from '../../webview/providers/ProjectPropertiesPanel';
 import { runCodeCleanup } from '../code/codeCleanup/codeCleanup';
 import { runSyncNamespaces } from '../code/namespaceSync/runSyncNamespaces';
 import { projectForPath } from '../templates/templateService';
@@ -92,6 +93,10 @@ export class SolutionActionService {
 
             case 'publish':
                 PublishPanel.show(nodeId.path);
+                break;
+
+            case 'properties':
+                ProjectPropertiesPanel.show(nodeId.path);
                 break;
 
             case 'configurationManager':

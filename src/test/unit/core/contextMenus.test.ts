@@ -73,6 +73,16 @@ describe('contextMenus', () => {
             .every(entry => entry.when.endsWith(`contextValue != 'unloaded'`))).toBe(true);
     });
 
+    test('Properties (Alt+Enter) is the last group of the project menu, not on unloaded projects', () => {
+        expect(contextMenus.project[contextMenus.project.length - 1]).toEqual(['properties']);
+        expect(menuCommands.properties.key).toBe('alt+enter');
+        const entries = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.properties');
+        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'unloaded'$/) })]);
+        const groups = buildMenuContributions().webviewContext
+            .filter(entry => entry.when.includes(`nodeType == 'project'`)).map(entry => entry.group);
+        expect(groups.every(group => group <= entries[0].group)).toBe(true);
+    });
+
     test('dependency categories get menus by context value', () => {
         const categoryEntries = buildMenuContributions().webviewContext
             .filter(entry => entry.when.includes(`nodeType == 'dependencyCategory'`))
@@ -226,7 +236,7 @@ describe('docs/keyboard-shortcuts.md', () => {
     test('lists every key binding the extension contributes', () => {
         const page = fs.readFileSync(path.join(__dirname, '../../../../docs/keyboard-shortcuts.md'), 'utf8');
         const keyName = (key: string) => key.split(' ').map(chord => chord.split('+').map(part =>
-            ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace' } as Record<string, string>)[part]
+            ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter' } as Record<string, string>)[part]
             ?? part.toUpperCase()).join('+')).join(', ');
         const missing = (packageJson.contributes.keybindings as { key: string; mac?: string }[])
             .flatMap(binding => [binding.key, ...(binding.mac && binding.mac !== binding.key ? [binding.mac] : [])])

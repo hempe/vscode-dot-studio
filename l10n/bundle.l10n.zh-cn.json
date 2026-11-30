@@ -947,5 +947,10 @@
   "launchSettings.json changed while saving. Try again.": "保存时 launchSettings.json 已更改。请重试。",
   "launchSettings.json could not be written: {0}": "无法写入 launchSettings.json: {0}",
   "The project file has unsaved changes: save it to see the values MSBuild uses.": "项目文件有未保存的更改: 保存后即可看到 MSBuild 使用的值。",
-  "Show the line in the project file": "在项目文件中显示该行"
+  "Show the line in the project file": "在项目文件中显示该行",
+  "{0} Properties": "{0} 属性",
+  "{0} is unloaded. Reload the project to see its properties.": "{0} 已卸载。请重新加载项目以查看其属性。",
+  "Open a solution to see the properties of its projects.": "请打开一个解决方案以查看其项目的属性。",
+  "The solution has no projects.": "该解决方案没有项目。",
+  "Select the project whose properties to show": "选择要显示其属性的项目"
 }

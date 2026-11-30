@@ -504,6 +504,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.projectProperties.open",
+        "title": "%command.shinobi.projectProperties.open.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.debug.attachToProcess",
         "title": "%command.shinobi.debug.attachToProcess.title%",
         "category": ".NET"
@@ -892,6 +897,11 @@
         "command": "shinobi.solutionExplorer.copyFullPath",
         "title": "%command.shinobi.solutionExplorer.copyFullPath.title%",
         "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.properties",
+        "title": "%command.shinobi.solutionExplorer.properties.title%",
+        "category": ".NET"
       }
     ],
     "submenus": [
@@ -1140,6 +1150,11 @@
           "command": "shinobi.solutionExplorer.openInTerminal",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'unloaded'",
           "group": "12_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.properties",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'unloaded'",
+          "group": "13_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.setStartupProject",
@@ -1823,6 +1838,10 @@
         {
           "command": "shinobi.solutionExplorer.copyFullPath",
           "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.properties",
+          "when": "false"
         }
       ],
       "shinobi.solutionExplorer.debug": [
@@ -1930,6 +1949,11 @@
         "key": "delete",
         "mac": "cmd+backspace",
         "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(dependency)$/"
+      },
+      {
+        "command": "shinobi.solutionExplorer.properties",
+        "key": "alt+enter",
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project)$/"
       }
     ],
     "viewsWelcome": [

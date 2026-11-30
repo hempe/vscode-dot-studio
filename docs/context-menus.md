@@ -79,6 +79,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
 | Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
+| Properties | Alt+Enter | Opens the project's Properties tab: Application, Build, Package and Debug (launch profiles), like Visual Studio's project pages; values from Directory.Build.props are shown with their file. |
 
 **On projects that can be started**
 

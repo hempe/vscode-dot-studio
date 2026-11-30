@@ -32,6 +32,7 @@ import { openNewSolutionWizard, TemplateWizardPanel } from './webview/providers/
 import { PublishPanel } from './webview/providers/PublishPanel';
 import { ConfigurationManagerPanel } from './webview/providers/ConfigurationManagerPanel';
 import { StartupProjectsPanel } from './webview/providers/StartupProjectsPanel';
+import { ProjectPropertiesPanel } from './webview/providers/ProjectPropertiesPanel';
 import { RefactoringPanel } from './webview/providers/RefactoringPanel';
 import { CSharpServer, SERVER_EXTENSION_PATHS } from './services/refactoring/csharpServer';
 import { TypeRefactoring } from './services/refactoring/typeRefactoring';
@@ -158,6 +159,7 @@ export function activate(context: vscode.ExtensionContext) {
     PublishPanel.state = context.workspaceState;
     ConfigurationManagerPanel.extensionUri = context.extensionUri;
     StartupProjectsPanel.extensionUri = context.extensionUri;
+    ProjectPropertiesPanel.extensionUri = context.extensionUri;
     RefactoringPanel.extensionUri = context.extensionUri;
     const csharpServer = new CSharpServer(SERVER_EXTENSION_PATHS.map(dll => vscode.Uri.joinPath(context.extensionUri, dll).fsPath));
     const checkedExtractions = [EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED].map(extraction => new ExtractMethodChecked(csharpServer, extraction));
@@ -416,6 +418,7 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),
         vscode.commands.registerCommand('shinobi.startupProjects.open', () => StartupProjectsPanel.show()),
+        vscode.commands.registerCommand('shinobi.projectProperties.open', () => ProjectPropertiesPanel.showForActiveEditorOrPick()),
         ...checkedExtractions.flatMap(extraction => [
             vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, extraction, ExtractMethodChecked.metadata),
             vscode.commands.registerCommand(extraction.extraction.command, (uri: vscode.Uri, range: vscode.Range) => extraction.run(uri, range).catch(error => {

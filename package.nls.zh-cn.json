@@ -166,5 +166,7 @@
   "config.shinobi.refactorings.disabled.label.moveTypeNamespace": "将类型移动到命名空间",
   "config.shinobi.refactorings.disabled.label.changeSignature": "更改签名",
   "command.shinobi.solutionExplorer.saveSolutionAs.title": "解决方案另存为...",
-  "debugger.dotnet-run.label": ".NET（开始执行，不调试）"
+  "debugger.dotnet-run.label": ".NET（开始执行，不调试）",
+  "command.shinobi.solutionExplorer.properties.title": "属性",
+  "command.shinobi.projectProperties.open.title": "项目属性"
 }
