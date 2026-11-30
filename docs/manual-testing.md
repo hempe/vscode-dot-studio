@@ -106,7 +106,6 @@ What the Playwright checks in `scripts/spikes/playwright` cannot do or that make
 - [ ] Dependencies on every project: the Dependencies node's menu has Add Service Reference... and offers WCF and gRPC like the project menu
 - [ ] Add New Item with a `global.json` pinning an older SDK than the newest installed one: the wizard shows that SDK's templates and options and Create works (from the native context menu)
 - [ ] Dependencies > Frameworks: a `<FrameworkReference Include="Microsoft.WindowsDesktop.App" />` written into a project appearing after the save
-- [ ] Project Properties, what the Playwright check leaves out: **.NET: Project Properties** from the palette (the active editor's project, else a pick); the framework picker on a multi-targeting project (`<TargetFrameworks>`) and the values per framework; a value set in a `Directory.Build.targets` (marked Overridden, read only with the file link); Edit anyway while MSBuild does not answer (e.g. a `global.json` pinning an SDK that is not installed); a launch profile's fields (arguments, environment variables, App URL) reaching F5; the pages in a light and a high-contrast theme
 
 ### Needs the debugger, a running app or terminals
 
@@ -141,7 +140,16 @@ What the Playwright checks in `scripts/spikes/playwright` cannot do or that make
 
 ### Project Properties
 
-- [ ] Alt+Enter on a project row and **Properties** in the project's native context menu open the Properties tab (the native menu cannot be automated)
+What `check-project-properties.mjs` leaves out (it opens the tab from the in-page context menu and with Alt+Enter, see the ticked entry above):
+
+- [ ] **Properties** in the project's native context menu (VS Code's own menu, without `window.menuStyle: custom`) opens the Properties tab
+- [ ] **.NET: Project Properties** from the palette: the active editor's project, else a pick of the solution's projects
+- [ ] The framework picker on a multi-targeting project (`<TargetFrameworks>`): the values per framework, locked while MSBuild evaluates the one picked
+- [ ] A value set in a `Directory.Build.targets` is marked Overridden, read only, with the file link
+- [ ] Edit anyway while MSBuild does not answer (e.g. a `global.json` pinning an SDK that is not installed)
+- [ ] A launch profile's fields edited in the tab (arguments, environment variables, App URL) are what F5 uses
+- [ ] The pages in a light and a high-contrast theme
+- [ ] The tab closes when the solution is closed, another solution is opened, or the project is removed from the solution; typing in an open `launchSettings.json` shows in the Debug page at once
 - [ ] The file names of inherited values (`Directory.Build.props`, `Directory.Build.targets`) and their tooltips show the right paths on macOS and Windows, and a click opens the file at the line
 - [ ] `docs/images/project-properties.png` matches what the extension shows (Build page, an inherited Language version)
 
