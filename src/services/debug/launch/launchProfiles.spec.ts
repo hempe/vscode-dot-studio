@@ -27,6 +27,12 @@ describe('readLaunchProfiles', () => {
         ]);
     });
 
+    it('takes commandName in any case, as the Properties page does ("project" is runnable)', () => {
+        write('{ "profiles": { "lower": { "commandName": "project" }, "iis": { "commandName": "iisexpress" } } }');
+
+        expect(readLaunchProfiles(dir).map(profile => profile.name)).toEqual(['lower']);
+    });
+
     it('returns no profiles for a malformed file', () => {
         write('{ "profiles": ');
 

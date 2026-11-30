@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { logger } from '../../../core/logger';
-import { readLaunchSettings } from '../../../parsers/launchSettingsRead';
+import { isRunnableProfile, readLaunchSettings } from '../../../parsers/launchSettingsRead';
 
 const log = logger('launchProfiles');
 
@@ -15,7 +15,7 @@ export interface LaunchProfile {
 }
 
 /**
- * Profiles of Properties/launchSettings.json that `dotnet run` can launch (`commandName: "Project"`);
+ * Profiles of Properties/launchSettings.json that `dotnet run` can launch (`commandName: "Project"`, in any case, see `isRunnableProfile`);
  * IIS Express, Docker and similar profiles don't apply
  */
 export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
@@ -29,7 +29,7 @@ export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
         log.warn(`Ignoring ${launchSettingsPath}: ${problem}`);
     }
     return settings.profiles
-        .filter(profile => profile.commandName === 'Project')
+        .filter(isRunnableProfile)
         .map(profile => ({
             name: profile.name,
             commandLineArgs: profile.commandLineArgs,
