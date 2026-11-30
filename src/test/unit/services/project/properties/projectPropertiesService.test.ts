@@ -1,0 +1,263 @@
+const mockDocuments: { uri: { fsPath: string }; getText(): string; positionAt(offset: number): unknown }[] = [];
+const mockApplyEdit = jest.fn(async (_edit: unknown) => true);
+
+jest.mock('vscode', () => {
+    class Position {
+        constructor(public line: number, public character: number) { }
+    }
+    class Range {
+        constructor(public start: Position, public end: Position) { }
+    }
+    class WorkspaceEdit {
+        replacements: { uri: { fsPath: string }; range: Range; text: string }[] = [];
+        replace(uri: { fsPath: string }, range: Range, text: string) { this.replacements.push({ uri, range, text }); }
+    }
+    return {
+        Position, Range, WorkspaceEdit,
+        workspace: { textDocuments: mockDocuments, applyEdit: (edit: unknown) => mockApplyEdit(edit) },
+        window: {},
+        commands: { executeCommand: jest.fn() },
+    };
+}, { virtual: true });
+
+import * as fs from 'fs';
+import * as path from 'path';
+import { ProjectPropertiesService, PropertiesIo, vscodeIo } from '../../../../../services/project/properties/projectPropertiesService';
+
+const projectPath = path.resolve('/repo/App/App.csproj');
+const propsPath = path.resolve('/repo/Directory.Build.props');
+const targetsPath = path.resolve('/repo/Directory.Build.targets');
+const launchPath = path.resolve('/repo/App/Properties/launchSettings.json');
+
+function io(files: Record<string, string>, evaluated?: Record<string, string>): PropertiesIo & { written: Record<string, string> } {
+    const written: Record<string, string> = {};
+    return {
+        written,
+        read: async file => files[path.normalize(file)] ?? (() => { throw new Error('ENOENT'); })(),
+        readSync: file => files[path.normalize(file)],
+        exists: file => files[path.normalize(file)] !== undefined,
+        write: async (file, _before, after) => { written[path.normalize(file)] = after; files[path.normalize(file)] = after; },
+        query: async () => evaluated,
+        configuration: () => 'Debug',
+    };
+}
+
+const project = `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n`;
+
+const launchSettings = JSON.stringify({
+    profiles: {
+        App: { commandName: 'Project', applicationUrl: 'http://localhost:5000' },
+        IIS: { commandName: 'IISExpress' },
+    },
+}, null, 2);
+
+describe('ProjectPropertiesService', () => {
+    it('reads declared values before MSBuild answers, undeclared ones not verified', async () => {
+        const service = new ProjectPropertiesService(projectPath, io({ [projectPath]: project }));
+        const state = await service.read();
+        expect(state.properties.find(p => p.tag === 'Nullable')).toMatchObject({ origin: 'declared', value: 'enable', editable: true });
+        expect(state.properties.find(p => p.tag === 'LangVersion')).toMatchObject({ origin: 'unknown', editable: false });
+        expect(state.evaluation).toBe('pending');
+        expect(state).toMatchObject({ projectName: 'App', projectPath, configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', profiles: [] });
+    });
+
+    it('marks a value from the nearest Directory.Build.props as inherited before MSBuild answers', async () => {
+        const service = new ProjectPropertiesService(projectPath, io({ [projectPath]: project, [propsPath]: '<Project><PropertyGroup><Authors>Contoso</Authors></PropertyGroup></Project>' }));
+        const authors = (await service.read()).properties.find(p => p.tag === 'Authors');
+        expect(authors).toMatchObject({ origin: 'inherited', value: 'Contoso', inheritedFrom: { file: propsPath, line: 0 } });
+    });
+
+    it('unlocks an undeclared default once MSBuild answers', async () => {
+        const service = new ProjectPropertiesService(projectPath, io({ [projectPath]: project }, { LangVersion: '12.0', DirectoryBuildPropsPath: '', DirectoryBuildTargetsPath: '' }));
+        const state = await service.evaluate();
+        expect(state.evaluation).toBe('done');
+        expect(state.properties.find(p => p.tag === 'LangVersion')).toMatchObject({ origin: 'default', editable: true });
+    });
+
+    it('says the evaluation failed and keeps undeclared fields locked', async () => {
+        const service = new ProjectPropertiesService(projectPath, io({ [projectPath]: project }, undefined));
+        const state = await service.evaluate();
+        expect(state.evaluation).toBe('failed');
+        expect(state.properties.find(p => p.tag === 'LangVersion')).toMatchObject({ editable: false });
+    });
+
+    it('marks a value Directory.Build.targets sets as overridden, from the targets file MSBuild reports', async () => {
+        const files = io({ [projectPath]: project, [targetsPath]: '<Project><PropertyGroup><Nullable>disable</Nullable></PropertyGroup></Project>' },
+            { Nullable: 'disable', DirectoryBuildPropsPath: '', DirectoryBuildTargetsPath: targetsPath });
+        const service = new ProjectPropertiesService(projectPath, files);
+        const state = await service.evaluate();
+        expect(state.properties.find(p => p.tag === 'Nullable')).toMatchObject({ origin: 'overridden', editable: false, overriddenBy: { file: targetsPath, line: 0 } });
+        expect(service.originFiles()).toContain(targetsPath);
+        expect(await service.setProperty('Nullable', 'warnings')).toMatchObject({ ok: false });
+    });
+
+    it('lists the files it read for origins, also those reached through imports', async () => {
+        const shared = path.resolve('/repo/build/shared.props');
+        const service = new ProjectPropertiesService(projectPath, io({
+            [projectPath]: project,
+            [propsPath]: '<Project><Import Project="build/shared.props" /></Project>',
+            [shared]: '<Project><PropertyGroup><Authors>Contoso</Authors></PropertyGroup></Project>',
+        }));
+        const authors = (await service.read()).properties.find(p => p.tag === 'Authors');
+        expect(authors).toMatchObject({ origin: 'inherited', inheritedFrom: { file: shared } });
+        expect(service.originFiles()).toEqual(expect.arrayContaining([propsPath, shared]));
+    });
+
+    it('writes a declared property as a one-line change', async () => {
+        const files = io({ [projectPath]: project });
+        const service = new ProjectPropertiesService(projectPath, files);
+        expect(await service.setProperty('Nullable', 'disable')).toEqual({ ok: true });
+        expect(files.written[projectPath]).toBe(project.replace('<Nullable>enable</Nullable>', '<Nullable>disable</Nullable>'));
+    });
+
+    it('refuses to write an inherited property, but overrides it on request', async () => {
+        const files = io({ [projectPath]: project, [propsPath]: '<Project><PropertyGroup><Authors>Contoso</Authors></PropertyGroup></Project>' });
+        const service = new ProjectPropertiesService(projectPath, files);
+        await service.read();
+        expect(await service.setProperty('Authors', 'Me')).toMatchObject({ ok: false });
+        expect(files.written[projectPath]).toBeUndefined();
+        expect(await service.overrideProperty('Authors', 'Contoso')).toEqual({ ok: true });
+        expect(files.written[projectPath]).toContain('<Authors>Contoso</Authors>');
+    });
+
+    it('refuses to override a property the project already sets', async () => {
+        const files = io({ [projectPath]: project });
+        expect(await new ProjectPropertiesService(projectPath, files).overrideProperty('Nullable', 'disable'))
+            .toEqual({ ok: false, message: '{0} is already set in this project.', messageArgs: ['Nullable'] });
+        expect(files.written[projectPath]).toBeUndefined();
+    });
+
+    it('says why a conditioned value is not written', async () => {
+        const conditioned = project.replace('<Nullable>enable</Nullable>', `<Nullable Condition="'$(Configuration)' == 'Debug'">enable</Nullable>`);
+        const files = io({ [projectPath]: conditioned });
+        expect(await new ProjectPropertiesService(projectPath, files).clearProperty('Nullable'))
+            .toMatchObject({ ok: false, message: 'The value is set under a condition ({0}). Edit the project file.', messageArgs: [`'$(Configuration)' == 'Debug'`] });
+    });
+
+    it('clears a declared property and drops the evaluation', async () => {
+        const files = io({ [projectPath]: project }, {});
+        const query = jest.spyOn(files, 'query');
+        const service = new ProjectPropertiesService(projectPath, files);
+        await service.evaluate();
+        expect(await service.clearProperty('Nullable')).toEqual({ ok: true });
+        expect(files.written[projectPath]).not.toContain('Nullable');
+        expect((await service.read()).evaluation).toBe('pending');
+        await service.evaluate();
+        expect(query).toHaveBeenCalledTimes(2);
+    });
+
+    it('switches TargetFramework to TargetFrameworks in one write', async () => {
+        const files = io({ [projectPath]: project });
+        await new ProjectPropertiesService(projectPath, files).setProperty('TargetFrameworks', 'net8.0;net10.0');
+        expect(files.written[projectPath]).toContain('<TargetFrameworks>net8.0;net10.0</TargetFrameworks>');
+        expect(files.written[projectPath]).not.toContain('<TargetFramework>');
+    });
+
+    it('refuses to clear the target framework', async () => {
+        const files = io({ [projectPath]: project });
+        expect(await new ProjectPropertiesService(projectPath, files).clearProperty('TargetFrameworks')).toMatchObject({ ok: false });
+    });
+
+    it('evaluates a multi-targeted project for the chosen framework', async () => {
+        const multi = project.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;net10.0</TargetFrameworks>');
+        const files = io({ [projectPath]: multi }, {});
+        const query = jest.spyOn(files, 'query');
+        const service = new ProjectPropertiesService(projectPath, files);
+        expect((await service.read()).frameworks).toEqual(['net8.0', 'net10.0']);
+        await service.selectFramework('net10.0');
+        expect(query).toHaveBeenLastCalledWith(projectPath, expect.objectContaining({ framework: 'net10.0', configuration: 'Debug' }));
+        expect((await service.read()).framework).toBe('net10.0');
+    });
+
+    describe('launch profiles', () => {
+        it('lists the profiles of Properties/launchSettings.json, runnable or not', async () => {
+            const state = await new ProjectPropertiesService(projectPath, io({ [projectPath]: project, [launchPath]: launchSettings })).read();
+            expect(state.profiles).toEqual([
+                { name: 'App', runnable: true, fields: expect.objectContaining({ commandName: 'Project', applicationUrl: 'http://localhost:5000' }) },
+                { name: 'IIS', runnable: false, fields: expect.objectContaining({ commandName: 'IISExpress' }) },
+            ]);
+            expect(state.profilesError).toBeUndefined();
+        });
+
+        it('says why an unreadable launchSettings.json shows no profiles, and refuses to edit it', async () => {
+            const files = io({ [projectPath]: project, [launchPath]: '{ "profiles": [] }' });
+            const service = new ProjectPropertiesService(projectPath, files);
+            expect((await service.read()).profilesError).toBeTruthy();
+            expect(await service.addProfile('New')).toMatchObject({ ok: false, message: 'launchSettings.json cannot be read: {0}' });
+            expect(files.written[launchPath]).toBeUndefined();
+        });
+
+        it('creates launchSettings.json for the first profile', async () => {
+            const files = io({ [projectPath]: project });
+            expect(await new ProjectPropertiesService(projectPath, files).addProfile('App')).toEqual({ ok: true });
+            expect(JSON.parse(files.written[launchPath].replace(/^﻿/, '')).profiles).toEqual({ App: expect.objectContaining({ commandName: 'Project' }) });
+        });
+
+        it('refuses a profile name that is taken (any case) or empty', async () => {
+            const files = io({ [projectPath]: project, [launchPath]: launchSettings });
+            const service = new ProjectPropertiesService(projectPath, files);
+            expect(await service.addProfile('app')).toEqual({ ok: false, message: 'A profile named {0} already exists.', messageArgs: ['app'] });
+            expect(await service.duplicateProfile('App', 'IIS')).toMatchObject({ ok: false, messageArgs: ['IIS'] });
+            expect(await service.renameProfile('App', 'iis')).toMatchObject({ ok: false, messageArgs: ['iis'] });
+            expect(await service.addProfile('  ')).toEqual({ ok: false, message: 'Enter a profile name.' });
+            expect(files.written[launchPath]).toBeUndefined();
+        });
+
+        it('renames, duplicates and deletes a profile', async () => {
+            const files = io({ [projectPath]: project, [launchPath]: launchSettings });
+            const service = new ProjectPropertiesService(projectPath, files);
+            expect(await service.renameProfile('App', 'Web')).toEqual({ ok: true });
+            expect(await service.duplicateProfile('Web', 'Web 2')).toEqual({ ok: true });
+            expect(await service.deleteProfile('IIS')).toEqual({ ok: true });
+            const profiles = JSON.parse(files.written[launchPath]).profiles;
+            expect(Object.keys(profiles)).toEqual(['Web', 'Web 2']);
+            expect(profiles['Web 2']).toMatchObject({ applicationUrl: 'http://localhost:5000' });
+        });
+
+        it('sets the fields of a profile, dropping those left out', async () => {
+            const files = io({ [projectPath]: project, [launchPath]: launchSettings });
+            const service = new ProjectPropertiesService(projectPath, files);
+            expect(await service.setProfileFields('App', { commandName: 'Project', commandLineArgs: '--verbose', launchBrowser: true, dotnetRunMessages: true, environmentVariables: { A: '1' } })).toEqual({ ok: true });
+            const app = JSON.parse(files.written[launchPath]).profiles.App;
+            expect(app).toMatchObject({ commandName: 'Project', commandLineArgs: '--verbose', launchBrowser: true, environmentVariables: { A: '1' } });
+            expect(app.applicationUrl).toBeUndefined();
+        });
+
+        it('answers when the profile is gone', async () => {
+            const files = io({ [projectPath]: project, [launchPath]: launchSettings });
+            expect(await new ProjectPropertiesService(projectPath, files).deleteProfile('Gone'))
+                .toEqual({ ok: false, message: 'There is no profile named {0}.', messageArgs: ['Gone'] });
+        });
+    });
+});
+
+describe('vscodeIo', () => {
+    afterEach(() => {
+        mockDocuments.length = 0;
+        jest.restoreAllMocks();
+    });
+
+    it('edits an open project file with one replace covering only the changed characters, and leaves it unsaved', async () => {
+        const before = project;
+        const after = project.replace('<Nullable>enable</Nullable>', '<Nullable>disable</Nullable>');
+        mockDocuments.push({ uri: { fsPath: projectPath }, getText: () => before, positionAt: (offset: number) => ({ offset }) });
+        const writeFile = jest.spyOn(fs.promises, 'writeFile').mockResolvedValue();
+        mockApplyEdit.mockClear();
+
+        await vscodeIo.write(projectPath, before, after);
+
+        expect(mockApplyEdit).toHaveBeenCalledTimes(1);
+        const edit = mockApplyEdit.mock.calls[0][0] as { replacements: { range: { start: { offset: number }; end: { offset: number } }; text: string }[] };
+        expect(edit.replacements).toHaveLength(1);
+        const { range, text } = edit.replacements[0];
+        expect(before.slice(0, range.start.offset) + text + before.slice(range.end.offset)).toBe(after);
+        expect(range.end.offset - range.start.offset).toBeLessThanOrEqual('enable'.length);
+        expect(writeFile).not.toHaveBeenCalled();
+    });
+
+    it('reads an open project file from its editor (unsaved edits included)', async () => {
+        mockDocuments.push({ uri: { fsPath: projectPath }, getText: () => 'unsaved', positionAt: () => undefined });
+        expect(await vscodeIo.read(projectPath)).toBe('unsaved');
+        expect(vscodeIo.readSync(projectPath)).toBe('unsaved');
+    });
+});

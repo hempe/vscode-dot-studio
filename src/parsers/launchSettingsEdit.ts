@@ -37,7 +37,8 @@ export type { EditableProfileFields, LaunchSettingsEdit };
 
 /** The file has content, but it is not a JSON object (with comments) that can be edited safely */
 export class LaunchSettingsUnreadableError extends Error {
-    constructor(reason: string) {
+    /** Why, without the file name: the JSON parser's errors, or what is not an object */
+    constructor(readonly reason: string) {
         super(`launchSettings.json cannot be read: ${reason}`);
         this.name = 'LaunchSettingsUnreadableError';
     }
