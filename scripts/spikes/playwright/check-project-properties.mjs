@@ -128,13 +128,21 @@ try {
         // Again, then Ctrl+S: on disk, and MSBuild evaluates the saved file
         await pick('property-Nullable', 'warnings');
         await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class') ?? ''));
+        // A watcher in the page: the 'Asking MSBuild' line must show up after the save (a new evaluation), not only the
+        // unsaved line go away
+        await page.evaluate(() => {
+            window.__askedMsbuild = false;
+            const look = () => { if (document.body.innerText.includes('Asking MSBuild')) { window.__askedMsbuild = true; } };
+            new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+        });
         await csprojTab.click();
         await win.waitForTimeout(500);
         await win.keyboard.press('Control+s');
         check('Ctrl+S writes it to disk', await until(() => /<Nullable>warnings<\/Nullable>/.test(csproj())), csproj());
         await win.locator('.tabs-container .tab').filter({ hasText: TAB }).click();
-        check('the unsaved changes line goes away (evaluated again)', await until(async () => await outdated.count() === 0, 30));
+        check('the unsaved changes line goes away', await until(async () => await outdated.count() === 0, 30));
         const asking = page.getByText('Asking MSBuild', { exact: false });
+        check('MSBuild was asked again after the save (the Asking MSBuild line showed)', await page.evaluate(() => window.__askedMsbuild === true));
         check('and MSBuild answers (no pending or failed line)', await until(async () => await asking.count() === 0 && await page.getByText('MSBuild did not answer', { exact: false }).count() === 0, 60));
     });
 
