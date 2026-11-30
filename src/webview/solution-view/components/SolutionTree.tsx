@@ -412,6 +412,10 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     }
                     break;
                 case 'Enter':
+                    // Alt+Enter is VS Code's key binding (Properties)
+                    if (e.altKey) {
+                        break;
+                    }
                     e.preventDefault();
                     const focusedNode = flatNodes[currentIndex].node;
                     if (focusedNode.type === 'file' || focusedNode.type === 'generatedFile' || focusedNode.type === 'grpcReference') {

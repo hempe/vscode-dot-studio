@@ -12,6 +12,11 @@ describe('blocksVsCodeMenu', () => {
         expect(blocksVsCodeMenu(event({ key: 'f', altKey: true }))).toBe(true);
     });
 
+    it('lets Alt with a named key through: Alt+Enter is a key binding (Properties), not a menu mnemonic', () => {
+        expect(blocksVsCodeMenu(event({ key: 'Enter', altKey: true }))).toBe(false);
+        expect(blocksVsCodeMenu(event({ key: 'F4', altKey: true }))).toBe(false);
+    });
+
     it('lets other keys through', () => {
         expect(blocksVsCodeMenu(event({ key: 'a' }))).toBe(false);
     });

@@ -20,8 +20,9 @@ describe('SolutionTree keyboard', () => {
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} />);
         const tree = container.querySelector('.solution-tree')!;
         const focused = () => container.querySelector('.tree-node.focused')?.textContent;
-        const press = (key: string) => fireEvent.keyDown(tree, { key });
-        return { focused, press };
+        const press = (key: string, init: { altKey?: boolean } = {}) => fireEvent.keyDown(tree, { key, ...init });
+        const expanded = (name: string) => [...container.querySelectorAll('.tree-node')].some(node => node.textContent === name);
+        return { focused, press, expanded };
     };
 
     it('Home and End go to the first and last node', () => {
@@ -59,5 +60,14 @@ describe('SolutionTree keyboard', () => {
         expect(focused()).toBe('Pricing.cs');
         press('p');
         expect(focused()).toBe('Program.cs');
+    });
+
+    it('Alt+Enter is left to the key binding (Properties): the project does not collapse', () => {
+        const { focused, press, expanded } = setup();
+        press('Home');
+        press('ArrowDown');
+        expect(focused()).toBe('Api');
+        expect(press('Enter', { altKey: true })).toBe(true); // not cancelled
+        expect(expanded('Program.cs')).toBe(true);
     });
 });
