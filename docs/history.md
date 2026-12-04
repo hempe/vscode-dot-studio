@@ -264,7 +264,7 @@ What the server offers already, by the same probe: at a class name *Extract inte
 - Not planned (decision 2026-11-04): Move Types into Matching Files (the C# server already offers *Move type to TypeName.cs* for each type) and Safe Delete
 - Found while using them on Acme.Core (2026-11-04, all fixed): usings of attributes on moved members (`[Obsolete]` needs `System`; the name in an attribute resolves to the constructor), a new type or file whose name exists already (now refused with a message), the compile check on a project built for several frameworks (every copy of the file gets the edits), a symbol seen from another project is not the same object (methods are matched by name, arity and containing type), the forwarding member of an `[Obsolete]` member, the modifiers of a partial class' new part, a renamed file in a multi-targeted project (the language server reads the project again), `launchSettings.json` with a byte order mark, Windows path separators in the tests
 
-## Project Properties (done 2026-11-30, released in 1.0.1)
+## Project Properties (done 2026-11-30, released in 1.1.0)
 **Goal**: Visual Studio's project Properties pages in an editor tab, with where each value comes from. Part 1 of the port of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT); the scanner and writer of the project file, the launch profile edits and the first catalog are ported from it, the rest is ours.
 
 - [x] Properties (Alt+Enter, the project's context menu, **.NET: Project Properties**): one tab per project with the pages Application, Build, Package and Debug, VS's group titles, and the framework picker for multi-targeted projects

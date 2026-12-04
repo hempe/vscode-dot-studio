@@ -1,11 +1,13 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0
 
 - **Credits:** features ported from C# Solution Explorer by jomblebee (MIT) carry its licence in THIRD_PARTY_NOTICES.txt.
 - **Added, Project Properties:** right-click a project > **Properties** (Alt+Enter, or **.NET: Project Properties**) opens Visual Studio's project pages in a tab: Application, Build, Package and Debug. Each value says where it comes from (set in the project, inherited from `Directory.Build.props`, default, conditional, overridden by `Directory.Build.targets`), with Override here and Clear; changes edit the project file in place (unsaved and undoable when it is open) and the launch profiles of `launchSettings.json` can be added, renamed, duplicated, deleted and edited without losing comments or formatting. See [Project Properties](docs/project-properties.md).
 - **Fixed, start without debugging with the Open VSX C# extension** (VSCodium, Cursor, Windsurf): Ctrl+F5 and the projects of a startup profile set to Start without debugging ran under the debugger anyway (netcoredbg ignores it). They start without a debugger now, with their launch profile, their output in the Debug Console, and Stop ends them ([#7](https://github.com/hempe/vscode-dot-studio/issues/7)).
 - **Changed, opening a project file:** a `.csproj` (`.vbproj`, `.fsproj`) opened without a folder opens with the solution in its folder or the folder above that lists it, as Visual Studio looks for it; only without one it is a temporary solution.
+- **Changed, Alt keys in the Solution Explorer:** every key with Alt (Alt+arrows, Home, End, Page Up/Down, Enter) is left to VS Code; the tree neither moves nor swallows them, so Alt+Enter opens Properties.
+- **Fixed, F5 launch profiles:** a profile's `commandName` counts in any case (`project`, `Project`), as the Properties page lists them.
 
 ## 1.0.0
 
