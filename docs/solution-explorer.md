@@ -45,7 +45,7 @@ The toolbar's Show All Files button works like Visual Studio's. It is off by def
 
 - Off: the tree shows only what the project contains. Files hidden by `<Compile Remove>`, `DefaultItemExcludes` and the like are not listed.
 - On: the files the project does not contain, and the `bin` and `obj` folders, appear greyed out.
-- Linked files (`<Compile Include="..\x.cs" Link="x.cs" />`) appear under their link path, with a small link badge on the icon.
+- Linked files (`<Compile Include="..\x.cs" Link="x.cs" />`) appear under their link path, with a small link badge on the icon. **Add > Add Existing Item As Link...** on a project or folder adds files from outside the project that way (Visual Studio's Add As Link): they stay where they are, for example a `Version.cs` shared by several projects; Remove Link takes them out again.
 
 The tree is drawn from the disk first and corrected as soon as MSBuild has evaluated the project, which takes a moment on big solutions. Evaluating needs the .NET SDK. A multi-targeted project (`<TargetFrameworks>net48;net10.0</TargetFrameworks>`) shows what its first target framework contains, like Visual Studio's active framework. Changing a `Directory.Build.props` or `Directory.Build.targets` re-evaluates the projects.
 

@@ -98,6 +98,19 @@ export function includeEdit(
     }, content);
 }
 
+/**
+ * Visual Studio's Add As Link (Add Existing Item): files that stay where they are (outside the project folder) become items with
+ * `Link` metadata, shown in `targetDir`: `<Compile Include="..\\Shared\\Version.cs" Link="Models\\Version.cs" />`. The type goes by
+ * the extension (MSBuild cannot be asked about a file outside the project's globs), as Visual Studio does.
+ */
+export function linkEdit(content: string, projectDir: string, targetDir: string, files: readonly string[]): string {
+    return files.reduce((edited, file) => {
+        const include = escapeMsbuild(path.relative(projectDir, file).replace(/\//g, '\\'));
+        const link = escapeMsbuild(path.relative(projectDir, path.join(targetDir, path.basename(file))).replace(/\//g, '\\'));
+        return ProjectFileEditor.includeItem(edited, newItemFor(file, undefined).itemType, include, { Link: link });
+    }, content);
+}
+
 /** Include In Project asks first when it would add more `Include` items than this */
 export const INCLUDE_CONFIRM_LIMIT = 200;
 

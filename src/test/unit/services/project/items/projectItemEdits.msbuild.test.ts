@@ -2,7 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { excludeEdit, includeEdit } from '../../../../../services/project/items/projectItemEdits';
+import { excludeEdit, includeEdit, linkEdit } from '../../../../../services/project/items/projectItemEdits';
 import { ProjectItemsService } from '../../../../../services/project/items/projectItemsService';
 
 /** The edits checked against real MSBuild: what the project contains after them, not just the text they write */
@@ -124,5 +124,15 @@ describe('Exclude/Include against real MSBuild', () => {
         expect(fs.readFileSync(projectPath, 'utf8')).toBe(sdkProject());
         expect((await exclude(at('Old.cs'))).isIncluded(at('Old.cs'))).toBe(false);
         expect(fs.readFileSync(projectPath, 'utf8').match(/Remove="Old\.cs"/g)).toHaveLength(1);
+    }, TIMEOUT);
+
+    withDotnet('Add As Link: MSBuild sees the shared file as compiled, shown in the target folder', async () => {
+        setUp(sdkProject(), ['Program.cs', 'Models/Order.cs']);
+        const shared = path.join(root, 'Shared', 'Version.cs');
+        fs.mkdirSync(path.dirname(shared), { recursive: true });
+        fs.writeFileSync(shared, '');
+        fs.writeFileSync(projectPath, linkEdit(fs.readFileSync(projectPath, 'utf8'), dir, at('Models'), [shared]));
+        const items = await evaluate();
+        expect(items.linkedEntries()).toEqual([{ fullPath: shared, virtualPath: at('Models', 'Version.cs'), itemType: 'Compile' }]);
     }, TIMEOUT);
 });

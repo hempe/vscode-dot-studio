@@ -10,6 +10,7 @@
   "command.shinobi.solutionExplorer.addFile.title": "添加文件...",
   "command.shinobi.solutionExplorer.addNewItem.title": "添加新项...",
   "command.shinobi.solutionExplorer.addExistingItem.title": "添加现有项...",
+  "command.shinobi.solutionExplorer.addExistingItemAsLink.title": "将现有项添加为链接...",
   "command.shinobi.solutionExplorer.addFolder.title": "添加文件夹...",
   "command.shinobi.solutionExplorer.addProjectReference.title": "添加项目引用...",
   "command.shinobi.solutionExplorer.addAssemblyReference.title": "添加程序集引用...",

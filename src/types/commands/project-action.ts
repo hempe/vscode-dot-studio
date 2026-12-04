@@ -235,6 +235,11 @@ export declare type AddExistingItemActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type AddExistingItemAsLinkActionCmd = {
+    readonly action: 'addExistingItemAsLink';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type StartNewInstanceActionCmd = {
     readonly action: 'startNewInstance';
     readonly nodeId: NodeIdString;
@@ -395,6 +400,7 @@ export type ProjectActionCmd =
     | CutActionCmd
     | EditProjectFileActionCmd
     | AddExistingItemActionCmd
+    | AddExistingItemAsLinkActionCmd
     | StartNewInstanceActionCmd
     | StartWithoutDebuggingActionCmd
     | StartWithHotReloadActionCmd

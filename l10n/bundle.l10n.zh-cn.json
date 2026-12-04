@@ -1024,5 +1024,9 @@
   "Use Roslyn": "使用 Roslyn",
   "Delete {0}": "删除 {0}",
   "Keep Both": "保留两者",
-  "Preview Selected Items": "预览所选项"
+  "Preview Selected Items": "预览所选项",
+  "Add As Link": "添加为链接",
+  "Add Existing Item As Link": "将现有项添加为链接",
+  "{0} is inside the project folder already; only files outside it are added as links.": "{0} 已在项目文件夹中；只有项目文件夹外的文件才会添加为链接。",
+  "{0} files are inside the project folder already; only files outside it are added as links.": "{0} 个文件已在项目文件夹中；只有项目文件夹外的文件才会添加为链接。"
 }

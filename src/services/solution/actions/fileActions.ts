@@ -8,7 +8,7 @@ import { updateNamespacesAfterMove } from '../../code/namespaceAfterMove';
 import { copyExistingItems } from '../../project/existingItems';
 import { projectForPath } from '../../templates/templateService';
 import { ProjectItemsService } from '../../project/items/projectItemsService';
-import { excludeEdit, includeEdit, includeItemCount, INCLUDE_CONFIRM_LIMIT, listFilesUnder, membershipApplied, membershipRefusal } from '../../project/items/projectItemEdits';
+import { excludeEdit, includeEdit, includeItemCount, INCLUDE_CONFIRM_LIMIT, linkEdit, listFilesUnder, membershipApplied, membershipRefusal } from '../../project/items/projectItemEdits';
 import { itemsWithoutExcludes } from '../../project/items/defaultItems';
 import { linkedDeleteDetail, removeLinkedItem } from '../../project/items/linkedItems';
 import { pathKey } from '../../project/items/projectItems';
@@ -179,6 +179,56 @@ export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
         });
     } catch (error) {
         log.error('Error adding existing items:', error);
+        vscode.window.showErrorMessage(t('Error adding existing items: {0}', error instanceof Error ? error.message : error));
+    }
+}
+
+/**
+ * Visual Studio's Add Existing Item > Add As Link: the picked files stay where they are (shared between projects) and the project
+ * gets items with `Link` metadata that show them in the folder the command was chosen on
+ */
+export async function handleAddExistingItemAsLink(nodeId: NodeId): Promise<void> {
+    const targetDir = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+    const projectPath = nodeId.type === 'project' ? nodeId.path
+        : (nodeId.type === 'folder' ? nodeId.project : undefined) ?? projectForPath(targetDir);
+    const project = projectPath ? SolutionService.getActiveSolution()?.projects.get(projectPath) : undefined;
+    if (!projectPath || !project) {
+        vscode.window.showWarningMessage(t('The item is not in a project.'));
+        return;
+    }
+    const files = await vscode.window.showOpenDialog({
+        canSelectMany: true,
+        canSelectFiles: true,
+        canSelectFolders: false,
+        defaultUri: vscode.Uri.file(targetDir),
+        openLabel: t('Add As Link'),
+        title: t('Add Existing Item As Link'),
+    });
+    if (!files?.length) {
+        return;
+    }
+    const projectDir = path.dirname(projectPath);
+    const [outside, inside] = files.map(file => file.fsPath).reduce<[string[], string[]]>(([out, ins], file) => {
+        const relative = path.relative(projectDir, file);
+        return relative.startsWith('..') || path.isAbsolute(relative) ? [[...out, file], ins] : [out, [...ins, file]];
+    }, [[], []]);
+    if (inside.length > 0) {
+        vscode.window.showWarningMessage(inside.length === 1
+            ? t('{0} is inside the project folder already; only files outside it are added as links.', path.basename(inside[0]))
+            : t('{0} files are inside the project folder already; only files outside it are added as links.', inside.length));
+    }
+    if (outside.length === 0) {
+        return;
+    }
+    try {
+        const content = await fs.promises.readFile(projectPath, 'utf8');
+        const edited = linkEdit(content, projectDir, targetDir, outside);
+        if (edited !== content) {
+            await fs.promises.writeFile(projectPath, edited, 'utf8');
+        }
+        await project.reevaluateItems();
+    } catch (error) {
+        log.error('Error adding existing items as links:', error);
         vscode.window.showErrorMessage(t('Error adding existing items: {0}', error instanceof Error ? error.message : error));
     }
 }

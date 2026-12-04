@@ -1024,5 +1024,9 @@
   "Use Roslyn": "Use Roslyn",
   "Delete {0}": "Delete {0}",
   "Keep Both": "Keep Both",
-  "Preview Selected Items": "Preview Selected Items"
+  "Preview Selected Items": "Preview Selected Items",
+  "Add As Link": "Add As Link",
+  "Add Existing Item As Link": "Add Existing Item As Link",
+  "{0} is inside the project folder already; only files outside it are added as links.": "{0} is inside the project folder already; only files outside it are added as links.",
+  "{0} files are inside the project folder already; only files outside it are added as links.": "{0} files are inside the project folder already; only files outside it are added as links."
 }

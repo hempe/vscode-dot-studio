@@ -42,12 +42,13 @@ describe('contextMenus', () => {
         const projectEntries = buildMenuContributions().webviewContext
             .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'unloaded'`));
 
-        expect(projectEntries.slice(0, 5)).toEqual([
+        expect(projectEntries.slice(0, 6)).toEqual([
             expect.objectContaining({ command: 'shinobi.solutionExplorer.editProjectFile', group: '01_group@1' }),
             expect.objectContaining({ command: 'shinobi.solutionExplorer.unloadProject', group: '01_group@2' }),
             expect.objectContaining({ command: 'shinobi.solutionExplorer.addNewItem', group: '02_group@1' }),
             expect.objectContaining({ command: 'shinobi.solutionExplorer.addExistingItem', group: '02_group@2' }),
-            expect.objectContaining({ command: 'shinobi.solutionExplorer.addFile', group: '02_group@3' }),
+            expect.objectContaining({ command: 'shinobi.solutionExplorer.addExistingItemAsLink', group: '02_group@3' }),
+            expect.objectContaining({ command: 'shinobi.solutionExplorer.addFile', group: '02_group@4' }),
         ]);
     });
 

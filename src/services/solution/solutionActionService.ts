@@ -23,7 +23,7 @@ import { addServiceReference, removeServiceReferenceWithConfirmation, updateServ
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
 import { runEfAction } from '../entityFramework/efCommands';
 
-import { handleAddExistingItem, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRevealInExplorer } from './actions/fileActions';
+import { handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRevealInExplorer } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
 import { handleRename } from './actions/renameActions';
 import { handleAddAssemblyReference, handleAddProjectReference, handleManageNuGetPackages, handleManageNuGetPackagesForSolution, handleRemoveDependency, handleRestoreDependencies } from './actions/referenceActions';
@@ -68,6 +68,10 @@ export class SolutionActionService {
 
             case 'addExistingItem':
                 await handleAddExistingItem(nodeId);
+                break;
+
+            case 'addExistingItemAsLink':
+                await handleAddExistingItemAsLink(nodeId);
                 break;
 
             case 'startNewInstance':

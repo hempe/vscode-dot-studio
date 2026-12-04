@@ -66,6 +66,7 @@ export const menuCommands = {
     addFile: { title: 'Add File...', description: 'Creates an empty file; type its name in the tree.' },
     addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template.", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
     addExistingItem: { title: 'Add Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
+    addExistingItemAsLink: { title: 'Add Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
     addFolder: { title: 'Add Folder...', description: 'Creates a folder; type its name in the tree.' },
     addProjectReference: { title: 'Add Project Reference...', description: 'Adds a reference to another project of the solution.' },
     addAssemblyReference: { title: 'Add Assembly Reference...', description: 'Adds a reference to a `.dll` file (with its hint path).' },
@@ -159,7 +160,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     project: [
         ['editProjectFile', 'unloadProject'],
-        ['addNewItem', 'addExistingItem', 'addFile', 'addFolder', 'addServiceReference'],
+        ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder', 'addServiceReference'],
         ['paste'],
         [], // setStartupProject or chooseLaunchProfile, openLaunchSettings and the Debug submenu, see below
         ['manageNuGetPackages', 'manageUserSecrets'],
@@ -222,7 +223,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     [`folder.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
     [`file.${LINKED_ITEM}`]: [[], [], ['removeLink']],
     folder: [
-        ['addNewItem', 'addExistingItem', 'addFile', 'addFolder'],
+        ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder'],
         ['copy', 'cut', 'paste'],
         [], // excludeFromProject or includeInProject (SDK-style projects)
         ['rename', 'deleteFile'],

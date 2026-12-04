@@ -3,9 +3,9 @@
 // its own folder makes "Name - Copy.cs" without a question; Ctrl+Shift+A opens Add New Item and Shift+Alt+A Add Existing Item on the
 // focused project; Open in Solution Explorer on a .slnx in VS Code's Explorer switches the tree to it.
 // Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -94,6 +94,27 @@ try {
         const dialog = await quickInput(win, 8);
         check('Shift+Alt+A on a project opens the file picker of Add Existing Item', !!dialog);
         await win.keyboard.press('Escape');
+    });
+
+    await part('Add Existing Item As Link', async () => {
+        // A file shared by several projects, outside Shop.Core's folder
+        const shared = join(ws.folder, 'shared', 'Version.cs');
+        mkdirSync(join(ws.folder, 'shared'), { recursive: true });
+        writeFileSync(shared, 'namespace Shop;\npublic static class Version { public const string Value = "1.0"; }\n');
+        await contextMenu(win, tree, 'Shop.Core', ['Add Existing Item As Link...']);
+        await answerFileDialog(win, shared);
+        const csproj = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
+        let xml = '';
+        for (let i = 0; i < 40 && !/Link=/.test(xml); i++) { await win.waitForTimeout(250); xml = readFileSync(csproj, 'utf8'); }
+        check('the project gets a Compile item with a Link', /<Compile Include="\.\.\\\.\.\\shared\\Version\.cs" Link="Version\.cs" \/>/.test(xml), xml.match(/<Compile[^>]*>/)?.[0] ?? xml.slice(-300));
+        check('the file stays where it is (no copy)', !existsSync(join(ws.folder, 'src/Shop.Core/Version.cs')));
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+        await settle(win, tree);
+        let row = 0;
+        for (let i = 0; i < 40 && !row; i++) { await win.waitForTimeout(250); row = await rowByName(tree, 'Version.cs').count(); }
+        check('the tree shows Version.cs in Shop.Core', row > 0);
+        const badge = await rowByName(tree, 'Version.cs').locator('.link-badge, [title*="link" i], .codicon-link').count();
+        check('with the link badge', badge > 0, await rowByName(tree, 'Version.cs').evaluate(e => e.outerHTML.slice(0, 500)).catch(() => ''));
     });
 
     await part('Open in Solution Explorer', async () => {

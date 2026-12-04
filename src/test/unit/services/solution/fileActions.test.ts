@@ -59,7 +59,7 @@ const solution = { projects: new Map<string, any>(), forceRefreshAllProjects: je
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
 
 import {
-    clipboard, createFile, createFolder, handleAddExistingItem, handleCopy, handleCut, handleDeleteFile, handleItemMembership,
+    clipboard, createFile, createFolder, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership,
     handleOpenFile, handlePaste, handleRemoveLink, handleRevealInExplorer, projectsLinking,
 } from '../../../../services/solution/actions/fileActions';
 import { NodeId } from '../../../../services/solution/nodeIdService';
@@ -341,6 +341,51 @@ describe('Add Existing Item', () => {
         ui.openDialog = [path.join(outside, 'Gone.cs')];
         await handleAddExistingItem(folder(at('App')));
         expect(ui.errors[0]).toMatch(/^Error adding existing items:/);
+    });
+});
+
+describe('Add Existing Item As Link', () => {
+    let shared: string;
+    beforeEach(() => {
+        shared = at('Shared');
+        fs.mkdirSync(shared);
+        fs.writeFileSync(path.join(shared, 'Version.cs'), 'shared');
+    });
+
+    it('links a file outside the project into the folder it was chosen on, without copying it', async () => {
+        const projectPath = at('App', 'App.csproj');
+        const project = addProject(projectPath, projectXml());
+        fs.mkdirSync(at('App', 'Models'));
+        ui.openDialog = [path.join(shared, 'Version.cs')];
+        await handleAddExistingItemAsLink({ type: 'folder', path: at('App', 'Models'), project: projectPath });
+        expect(fs.readFileSync(projectPath, 'utf8')).toContain('<Compile Include="..\\Shared\\Version.cs" Link="Models\\Version.cs" />');
+        expect(fs.existsSync(at('App', 'Models', 'Version.cs'))).toBe(false);
+        expect(project.reevaluateItems).toHaveBeenCalled();
+    });
+
+    it('on the project node links at the project root', async () => {
+        const projectPath = at('App', 'App.csproj');
+        addProject(projectPath, projectXml());
+        ui.openDialog = [path.join(shared, 'Version.cs')];
+        await handleAddExistingItemAsLink({ type: 'project', path: projectPath });
+        expect(fs.readFileSync(projectPath, 'utf8')).toContain('Link="Version.cs"');
+    });
+
+    it('a file inside the project folder is not linked (the project has it already), and says so', async () => {
+        const projectPath = at('App', 'App.csproj');
+        addProject(projectPath, projectXml());
+        fs.writeFileSync(at('App', 'Local.cs'), '');
+        ui.openDialog = [at('App', 'Local.cs')];
+        await handleAddExistingItemAsLink({ type: 'project', path: projectPath });
+        expect(fs.readFileSync(projectPath, 'utf8')).toBe(projectXml());
+        expect(ui.warnings).toEqual(['Local.cs is inside the project folder already; only files outside it are added as links.']);
+    });
+
+    it('does nothing when the dialog is cancelled', async () => {
+        const projectPath = at('App', 'App.csproj');
+        addProject(projectPath, projectXml());
+        await handleAddExistingItemAsLink({ type: 'project', path: projectPath });
+        expect(fs.readFileSync(projectPath, 'utf8')).toBe(projectXml());
     });
 });
 

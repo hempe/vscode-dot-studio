@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { excludeEdit, inNestedProject, includeEdit, includeItemCount, listFilesUnder, membershipApplied, membershipRefusal } from '../../../../../services/project/items/projectItemEdits';
+import { excludeEdit, inNestedProject, includeEdit, includeItemCount, linkEdit, listFilesUnder, membershipApplied, membershipRefusal } from '../../../../../services/project/items/projectItemEdits';
 import { parseMsbuildItems, pathKey } from '../../../../../services/project/items/projectItems';
 import { NewItem } from '../../../../../services/project/items/defaultItems';
 
@@ -167,5 +167,30 @@ describe('MSBuild escaping', () => {
         expect(includeEdit(excluded, dir, at('a;b.txt'), false, [])).toBe(project);
         const lower = excluded.replace('%3B', '%3b');
         expect(includeEdit(lower, dir, at('a;b.txt'), false, [])).toBe(project);
+    });
+});
+
+describe('linkEdit (Add As Link)', () => {
+    const shared = path.resolve('/work/Shared');
+
+    test('a C# file outside the project becomes a Compile item with a Link into the target folder', () => {
+        const edited = linkEdit(project, dir, at('Models'), [path.join(shared, 'Version.cs')]);
+        expect(edited).toContain('<Compile Include="..\\Shared\\Version.cs" Link="Models\\Version.cs" />');
+    });
+
+    test('at the project root the Link is the file name; other files are None', () => {
+        const edited = linkEdit(project, dir, dir, [path.join(shared, 'logo.png')]);
+        expect(edited).toContain('<None Include="..\\Shared\\logo.png" Link="logo.png" />');
+    });
+
+    test('several files, one item each', () => {
+        const edited = linkEdit(project, dir, dir, [path.join(shared, 'A.cs'), path.join(shared, 'B.resx')]);
+        expect(edited).toContain('<Compile Include="..\\Shared\\A.cs" Link="A.cs" />');
+        expect(edited).toContain('<EmbeddedResource Include="..\\Shared\\B.resx" Link="B.resx" />');
+    });
+
+    test('a file name MSBuild would read as a wildcard is escaped', () => {
+        const edited = linkEdit(project, dir, dir, [path.join(shared, 'a;b.cs')]);
+        expect(edited).toContain('Include="..\\Shared\\a%3Bb.cs" Link="a%3Bb.cs"');
     });
 });
