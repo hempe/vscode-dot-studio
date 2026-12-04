@@ -1973,6 +1973,26 @@
         "contents": "%viewsWelcome.explorer.contents%",
         "when": "workspaceFolderCount == 0"
       }
+    ],
+    "languages": [
+      {
+        "id": "sln",
+        "aliases": [
+          "Solution File",
+          "sln"
+        ],
+        "extensions": [
+          ".sln"
+        ],
+        "configuration": "./syntaxes/sln.language.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sln",
+        "scopeName": "source.solution",
+        "path": "./syntaxes/sln.grammar.json"
+      }
     ]
   },
   "scripts": {

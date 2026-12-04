@@ -25,7 +25,6 @@ Checks and tests first, because they find the bugs:
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
   - [ ] Project icons by kind: web, test, library
   - [ ] wwwroot after Properties, with its own icon
-  - [ ] `.sln` syntax highlighting (their grammar)
   - [ ] Open in Solution Explorer on `.sln`/`.slnx` in VS Code's Explorer
   - [ ] The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`, then a server restart)
   - [ ] Preview Selected Items: a single click previews the file

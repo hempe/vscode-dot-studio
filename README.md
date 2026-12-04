@@ -25,7 +25,7 @@ A C# extension is needed for editing and debugging, see [Requirements](#requirem
 
 ## Features
 
-Some features build on [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) by jomblebee (MIT).
+Some features build on [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) by jomblebee and [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) by Fernando Escolar (both MIT); see [Credits](docs/credits.md).
 
 ### Languages
 

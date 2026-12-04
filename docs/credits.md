@@ -1,6 +1,6 @@
 # Credits: features from other Solution Explorers
 
-Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one, and tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code). This page lists what we took or are taking from each project, and its state. Code copied from them keeps their MIT notice in `THIRD_PARTY_NOTICES.txt`.
+Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one, and tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code). This page lists what we took or are taking from each project, and its state. Most entries are ideas built our own way; where code was copied, the entry says so, the file names its source, and its MIT notice is in `THIRD_PARTY_NOTICES.txt` (that covers the copied code only).
 
 States: **Done** (with the release it came in) · **Planned** · **On request** (built when someone asks for it) · **Not planned** (with the reason).
 
@@ -35,7 +35,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Project icons by kind (web, test, library) | Planned | |
 | wwwroot after Properties, with its own icon | Planned | |
 | Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Done, 1.2.0 | [Keyboard shortcuts](keyboard-shortcuts.md) |
-| `.sln` syntax highlighting (their grammar) | Planned | |
+| `.sln` syntax highlighting (their grammar, `syntaxes/sln.grammar.json`) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Open in Solution Explorer from VS Code's Explorer | Planned | |
 | The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`) | Planned | |
 | Preview of the selected file on a single click (Visual Studio's Preview Selected Items) | Planned | |

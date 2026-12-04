@@ -222,6 +222,7 @@ What `check-project-properties.mjs` leaves out (it opens the tab from the in-pag
 
 ### Looks and feel: a person has to judge it
 
+- [ ] A `.sln` opened in the editor is highlighted (Global sections, Project lines, GUIDs, configuration names) in a dark and a light theme; the status bar shows the language "Solution File" (1.2.0)
 - [ ] Link badge of linked files (a project that links a file with `<Compile Include="..\Shared\x.cs" Link="x.cs" />`): the badge sits where Visual Studio's shortcut arrow does and is readable next to the file icon (its position was never seen on screen)
 - [ ] NuGet manager, Updates and Installed tab: a package whose description holds a long unbreakable text (`Microsoft.AspNetCore.TestHost`: "...built from the source code at https://github.com/dotnet/aspnetcore/tree/<hash>") no longer makes the row wider than the list; the description wraps and is cut at two lines (also in a narrow editor group)
 - [ ] NuGet manager (Browse, Installed, Updates, Consolidate): with many packages the package list on the left scrolls with the mouse wheel on its own (it did not, only the details did), also in a short editor window; the page itself does not scroll

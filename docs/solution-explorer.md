@@ -19,7 +19,7 @@ Solution folders next to each other cannot share a name (upper and lower case co
 
 **Icons** come from your file icon theme (`workbench.iconTheme`: Seti, Material Icon Theme, vscode-icons, ...). Dependencies, and solutions and projects the theme has no icon for, use built-in icons. In a remote window (SSH, WSL, Dev Containers) the extension runs on the remote machine and cannot see an icon theme installed only locally: install the theme in the remote too, or the built-in icons are used.
 
-The tree follows changes on disk: new, deleted and renamed files, edited project and solution files.
+The tree follows changes on disk: new, deleted and renamed files, edited project and solution files. A `.sln` opened in the editor is highlighted (sections, project lines, GUIDs, configurations; the grammar is from vscode-solution-explorer); a `.slnx` is XML and VS Code highlights it as such.
 
 ## Toolbar
 
