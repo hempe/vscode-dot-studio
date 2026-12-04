@@ -54,3 +54,13 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Several solutions side by side in one tree | Not planned: Visual Studio has one solution open; Open Solution switches | [Solution Explorer](solution-explorer.md) |
 | Custom terminal commands for each action | Not planned: Visual Studio has no such thing; build settings belong in `Directory.Build.props` and publish profiles | |
 | Per-repository file templates (handlebars) | Not planned: custom item templates are `dotnet new` templates, as in Visual Studio | [Templates](templates.md) |
+
+## Other Solution Explorers
+
+Checked 2026-12-04, ideas only (no code taken):
+
+| Feature | From | State | Ours |
+|---|---|---|---|
+| Entity Framework: Generate SQL Script..., Update Database to Migration... | [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT) | Planned | [Entity Framework](entity-framework.md) |
+| Entity Framework: List Migrations, Bundle Migrations, Optimize DbContext | DotNav | On request | [Roadmap](roadmap.md#on-request) |
+| Projects outside the opened folder as workspace folders | [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer) (MIT, a fork of C# Solution Explorer) | On request | [Roadmap](roadmap.md#on-request) |

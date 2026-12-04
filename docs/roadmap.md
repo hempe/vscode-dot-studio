@@ -22,7 +22,28 @@ Checks and tests first, because they find the bugs:
 - [ ] Automate manual checks: the spike works (`scripts/spikes/playwright`: VS Code through `_electron.launch`, the Solution Explorer's webview as a frame, rows read and the tree driven by keys, in an own Xvfb display; what it found is in its README); next, make it a test runner with a helper for the welcome dialog, the view and the frames, and the C# extension in the profile; then automate the entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick those entries only when the automated run has passed
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
 - [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Part 1 (the Project Properties editor) is done; the parts and their state are in [Credits](credits.md).
-- [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way; the list and its state are in [Credits](credits.md). First the small ones (paste makes `Name - Copy.cs`, project icons by kind, wwwroot, Add New Item keys, `.sln` highlighting, Open in Solution Explorer), then the C# language server following our active solution.
+- [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
+  - [ ] Pasting a file into its own folder makes `Name - Copy.cs`, as in Visual Studio (today it asks to replace the file with itself)
+  - [ ] Project icons by kind: web, test, library
+  - [ ] wwwroot after Properties, with its own icon
+  - [ ] Keys Ctrl+Shift+A (Add New Item) and Shift+Alt+A (Add Existing Item)
+  - [ ] `.sln` syntax highlighting (their grammar)
+  - [ ] Open in Solution Explorer on `.sln`/`.slnx` in VS Code's Explorer
+  - [ ] The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`, then a server restart)
+  - [ ] Preview Selected Items: a single click previews the file
+  - [ ] Add As Link (Add Existing Item)
+  - [ ] More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj`
+  - [ ] Convert to Central Package Management (`Directory.Packages.props`)
+  - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
+  - [ ] Cut and Paste of projects and solution folders
+  - [ ] Update... on a package in the tree (opens the NuGet manager on Updates)
+  - [ ] Refresh button on the toolbar
+  - [ ] The tree follows the active solution configuration
+  - [ ] Pre-build and post-build events in Project Properties (Build > Events)
+  - [ ] The Solution Explorer inside VS Code's Explorer (`location`)
+  - [ ] F# compile order: Add Above/Below, Move Up/Down
+  - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
+- [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
 
 Then the small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)):
@@ -33,6 +54,8 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Ideas and small things, one line each:
 
+- [ ] Entity Framework: List Migrations, Bundle Migrations (`dotnet ef migrations bundle`), Optimize DbContext (compiled model) (from DotNav; Visual Studio has them as `Get-Migration`, `Bundle-Migration`, `Optimize-DbContext` in the Package Manager Console)
+- [ ] Projects outside the opened folder become workspace folders (or Open Solution as Multi-Root Workspace), so search, source control and the language server see them (from [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer), MIT): only for solutions that span several repositories
 - [ ] Add Package... as a quick pick on a project's Packages node (search as you type, then a version; from C# Solution Explorer, 2026-11-29): Visual Studio has no such shortcut and Manage NuGet Packages covers it
 - [ ] Solution Explorer rendering: hover no longer renders the tree, but a selection, diagnostics or tree message still renders every row (no `React.memo`, no virtualization): measure on a solution with thousands of rows before changing it (A3-8)
 - [ ] Freeze of the whole PC while updating a package in Acme.Core (2026-10-30, memory pressure): the NuGet manager refresh storm, the repeated `dotnet nuget list source` and the restore per project are fixed, the cause is not proven (the C# language server reloaded the projects after every edit); if it happens again, watch which process grows (`htop`, or start VS Code with `systemd-run --user --scope -p MemoryMax=8G`) and look at `Shinobi .NET Studio.log`
