@@ -1904,6 +1904,17 @@
         "when": "shinobi.workspaceHasDotnetFiles"
       },
       {
+        "command": "shinobi.solutionExplorer.addNewItem",
+        "key": "ctrl+shift+a",
+        "mac": "cmd+shift+a",
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project|folder)$/"
+      },
+      {
+        "command": "shinobi.solutionExplorer.addExistingItem",
+        "key": "shift+alt+a",
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project|folder)$/"
+      },
+      {
         "command": "shinobi.solutionExplorer.copy",
         "key": "ctrl+c",
         "mac": "cmd+c",

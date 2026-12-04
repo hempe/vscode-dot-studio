@@ -34,7 +34,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Pasting a file into its own folder makes a copy (`Name - Copy.cs`, as in Visual Studio) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Project icons by kind (web, test, library) | Planned | |
 | wwwroot after Properties, with its own icon | Planned | |
-| Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Planned | |
+| Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Done, 1.2.0 | [Keyboard shortcuts](keyboard-shortcuts.md) |
 | `.sln` syntax highlighting (their grammar) | Planned | |
 | Open in Solution Explorer from VS Code's Explorer | Planned | |
 | The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`) | Planned | |

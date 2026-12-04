@@ -25,7 +25,6 @@ Checks and tests first, because they find the bugs:
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
   - [ ] Project icons by kind: web, test, library
   - [ ] wwwroot after Properties, with its own icon
-  - [ ] Keys Ctrl+Shift+A (Add New Item) and Shift+Alt+A (Add Existing Item)
   - [ ] `.sln` syntax highlighting (their grammar)
   - [ ] Open in Solution Explorer on `.sln`/`.slnx` in VS Code's Explorer
   - [ ] The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`, then a server restart)
@@ -43,6 +42,7 @@ Checks and tests first, because they find the bugs:
   - [ ] F# compile order: Add Above/Below, Move Up/Down
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
+- [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
 
 Then the small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)):

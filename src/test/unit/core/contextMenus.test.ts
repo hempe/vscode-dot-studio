@@ -73,6 +73,18 @@ describe('contextMenus', () => {
             .every(entry => entry.when.endsWith(`contextValue != 'unloaded'`))).toBe(true);
     });
 
+    test("Visual Studio's keys add items on a project or folder: Ctrl+Shift+A Add New Item, Shift+Alt+A Add Existing Item", () => {
+        const bindings = buildMenuContributions().keybindings;
+        const newItem = bindings.find(binding => binding.command === 'shinobi.solutionExplorer.addNewItem');
+        const existingItem = bindings.find(binding => binding.command === 'shinobi.solutionExplorer.addExistingItem');
+        expect(newItem).toEqual(expect.objectContaining({ key: 'ctrl+shift+a', mac: 'cmd+shift+a' }));
+        expect(existingItem).toEqual(expect.objectContaining({ key: 'shift+alt+a' }));
+        for (const binding of [newItem, existingItem]) {
+            expect(binding?.when).toMatch(/project/);
+            expect(binding?.when).toMatch(/folder/);
+        }
+    });
+
     test('Properties (Alt+Enter) is the last group of the project menu, not on unloaded projects', () => {
         expect(contextMenus.project[contextMenus.project.length - 1]).toEqual(['properties']);
         expect(menuCommands.properties.key).toBe('alt+enter');

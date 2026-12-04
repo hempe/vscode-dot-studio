@@ -1,8 +1,8 @@
 // Alt is cancelled to keep VS Code's menu bar closed, but AltGr and Option characters must reach the rename input (review A3-2)
 import { blocksVsCodeMenu } from '../../../../webview/shared/altKey';
 
-const event = (init: Partial<{ altKey: boolean; ctrlKey: boolean; key: string; target: Element | null; altGraph: boolean }>) => ({
-    altKey: false, ctrlKey: false, key: 'a', target: document.body as EventTarget | null,
+const event = (init: Partial<{ altKey: boolean; ctrlKey: boolean; shiftKey: boolean; key: string; target: Element | null; altGraph: boolean }>) => ({
+    altKey: false, ctrlKey: false, shiftKey: false, key: 'a', target: document.body as EventTarget | null,
     getModifierState: (name: string) => name === 'AltGraph' && !!init.altGraph, ...init,
 });
 
@@ -15,6 +15,10 @@ describe('blocksVsCodeMenu', () => {
     it('lets Alt with a named key through: Alt+Enter is a key binding (Properties), not a menu mnemonic', () => {
         expect(blocksVsCodeMenu(event({ key: 'Enter', altKey: true }))).toBe(false);
         expect(blocksVsCodeMenu(event({ key: 'F4', altKey: true }))).toBe(false);
+    });
+
+    it('lets Shift+Alt with a character through: no menu mnemonic uses Shift (Shift+Alt+A: Add Existing Item)', () => {
+        expect(blocksVsCodeMenu(event({ key: 'A', altKey: true, shiftKey: true }))).toBe(false);
     });
 
     it('lets other keys through', () => {
