@@ -68,6 +68,7 @@ import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
 import { whatToOpen } from './services/solution/openInSolutionExplorer';
+import { offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
 
 const logger = loggerFn('Extensions');
 
@@ -77,7 +78,7 @@ async function startDebugWithStartupProject(): Promise<void> {
         await vscode.commands.executeCommand('workbench.action.debug.start');
     } catch (error) {
         logger.error('Error starting debug:', error);
-        vscode.window.showErrorMessage(t('Error starting debug: {0}', error instanceof Error ? error.message : 'Unknown error'));
+        vscode.window.showErrorMessage(t('Error starting debug: {0}', error instanceof Error ? error.message : t('Unknown error')));
     }
 }
 
@@ -415,6 +416,7 @@ export function activate(context: vscode.ExtensionContext) {
             if (solutionPath) {
                 await SolutionService.openSolution(solutionPath);
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
+                void offerLanguageServerSolution(solutionPath);
             }
         }),
         // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
@@ -429,6 +431,9 @@ export function activate(context: vscode.ExtensionContext) {
             if (opened) {
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
                 await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
+                if (target.kind === 'solution') {
+                    void offerLanguageServerSolution(target.solutionPath);
+                }
             }
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),
