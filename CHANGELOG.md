@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Fixed, Ctrl+C, Ctrl+X and Ctrl+V in the Solution Explorer:** VS Code's own clipboard action took these keys before ours, so they did nothing in the tree; the tree now copies, cuts and pastes the focused file or folder (found by the new automated check in the real VS Code).
 - **Added, the C# language server follows the Solution Explorer:** with several solutions in a workspace, opening another one offers to load it in the C# language server too (`dotnet.defaultSolution` and a server restart), as Visual Studio has one solution for everything (from vscode-solution-explorer).
 - **Changed, project icons as in Visual Studio:** web projects show a globe, test projects a beaker; the colour says the language (Visual Basic and F# projects were C# green too); wwwroot comes right after Properties, with a globe (from vscode-solution-explorer).
 - **Added, Open in Solution Explorer:** right-click a `.sln`, `.slnx` or project file in VS Code's Explorer to open it in the Solution Explorer (a project with the solution that lists it, else as a temporary solution) (from vscode-solution-explorer).

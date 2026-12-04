@@ -13,6 +13,7 @@ import { canDrop, dropNodeIndex, DropNode, isDraggable } from '../../../core/dro
 import { DiagnosticsHint } from './DiagnosticsHint';
 import { describeMarker } from './TreeNode/diagnosticMarker';
 import { isCopyDrag } from '../../shared/dragCopyKey';
+import { CLIPBOARD_NODE_TYPES } from './clipboardEvents';
 
 const log = logger('SolutionTree');
 /** The drag's data type; the tree keeps the dragged ids itself (a drag's data cannot be read during dragover) */
@@ -364,6 +365,22 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     useEffect(() => {
         treeRef.current?.querySelector('.tree-node.focused')?.scrollIntoView?.({ block: 'nearest' });
     }, [focusedNodeId]);
+
+    // Ctrl+C, Ctrl+X, Ctrl+V: VS Code's clipboard action reaches the focused webview as these DOM events (not as our key bindings)
+    useEffect(() => {
+        const handle = (action: keyof typeof CLIPBOARD_NODE_TYPES) => (e: ClipboardEvent) => {
+            const editing = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
+            const node = focusedNodeId && flatNodes.find(item => item.node.nodeId === focusedNodeId)?.node;
+            if (editing || !node || !CLIPBOARD_NODE_TYPES[action].includes(node.type)) {
+                return;
+            }
+            e.preventDefault();
+            onProjectAction({ action, nodeId: node.nodeId });
+        };
+        const listeners = (['copy', 'cut', 'paste'] as const).map(action => [action, handle(action)] as const);
+        listeners.forEach(([event, listener]) => document.addEventListener(event, listener));
+        return () => listeners.forEach(([event, listener]) => document.removeEventListener(event, listener));
+    }, [focusedNodeId, flatNodes, onProjectAction]);
 
     // Keyboard navigation
     useEffect(() => {

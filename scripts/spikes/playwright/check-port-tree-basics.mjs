@@ -1,0 +1,101 @@
+// The first features taken over from vscode-solution-explorer, in the real VS Code (docs/solution-explorer.md, docs/keyboard-shortcuts.md):
+// project icons by kind (web: globe, test: beaker, others: code) and wwwroot (globe) right after Properties; Copy and Paste of a file onto
+// its own folder makes "Name - Copy.cs" without a question; Ctrl+Shift+A opens Add New Item and Shift+Alt+A Add Existing Item on the
+// focused project; Open in Solution Explorer on a .slnx in VS Code's Explorer switches the tree to it.
+// Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn } from './lib.mjs';
+
+const ws = prepareWorkspace({});
+const { app, win } = await launch(ws);
+try {
+    const tree = await openSolutionExplorer(win);
+    await settle(win, tree);
+    await expandPath(win, tree, ['Contoso', 'src']);
+    await expandPath(win, tree, ['Contoso', 'tests']);
+    await settle(win, tree);
+    const iconOf = async name => rowByName(tree, name).locator('.node-icon .codicon').first().getAttribute('class').catch(() => '');
+
+    await part('project icons', async () => {
+        check('the web project shows a globe', /codicon-globe/.test(await iconOf('Shop.Web')), await iconOf('Shop.Web'));
+        check('a test project shows a beaker', /codicon-beaker/.test(await iconOf('Shop.Core.Tests')), await iconOf('Shop.Core.Tests'));
+        check('a library keeps the code icon', /codicon-file-code/.test(await iconOf('Shop.Core')), await iconOf('Shop.Core'));
+    });
+
+    await part('wwwroot', async () => {
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web']);
+        await settle(win, tree);
+        const all = await rows(tree);
+        const at = all.findIndex(row => row.name === 'Shop.Web');
+        const children = [];
+        for (const row of all.slice(at + 1)) {
+            if (row.depth <= all[at].depth) break;
+            if (row.depth === all.slice(at + 1)[0].depth) children.push(row.name);
+        }
+        check('Shop.Web starts with Dependencies, Properties, wwwroot, then Pages', children.slice(0, 4).join(',') === 'Dependencies,Properties,wwwroot,Pages', JSON.stringify(children));
+        check('wwwroot shows a globe', /codicon-globe/.test(await iconOf('wwwroot')), await iconOf('wwwroot'));
+    });
+
+    await part('paste into the same folder', async () => {
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Pages']);
+        await settle(win, tree);
+        const pages = join(ws.folder, 'src/Shop.Web/Pages');
+        await rowByName(tree, 'Index.cshtml').click();
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Control+c');
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Control+v');
+        const copy = join(pages, 'Index - Copy.cshtml');
+        for (let i = 0; i < 40 && !existsSync(copy); i++) await win.waitForTimeout(250);
+        check('Ctrl+C, Ctrl+V on a file makes "Index - Copy.cshtml" next to it', existsSync(copy));
+        const question = await modal(win, 2);
+        check('without asking to replace anything', !question, question?.text);
+        if (question) await question.press('Cancel');
+    });
+
+    await part('Ctrl+Shift+A', async () => {
+        await rowByName(tree, 'Shop.Core').click();
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Control+Shift+A');
+        let tabs = [];
+        for (let i = 0; i < 40 && !tabs.some(tab => /Add New Item/.test(tab)); i++) { await win.waitForTimeout(250); tabs = await editorTabs(win); }
+        check('Ctrl+Shift+A on a project opens Add New Item', tabs.some(tab => /Add New Item/.test(tab)), JSON.stringify(tabs));
+        // The tab's close button (the wizard has the keyboard focus: a palette command would land in its search box)
+        await win.locator('.tabs-container .tab', { hasText: 'Add New Item' }).locator('.codicon-close').click().catch(() => undefined);
+    });
+
+    await part('Shift+Alt+A', async () => {
+        await rowByName(tree, 'Shop.Core').click();
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Shift+Alt+A');
+        const dialog = await quickInput(win, 8);
+        check('Shift+Alt+A on a project opens the file picker of Add Existing Item', !!dialog);
+        await win.keyboard.press('Escape');
+    });
+
+    await part('Open in Solution Explorer', async () => {
+        // A second solution with one project (written now: with two at the start, the Solution Explorer would ask which to open)
+        writeFileSync(join(ws.folder, 'Core.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');
+        await win.keyboard.press('Control+Shift+E');
+        const file = win.locator('.explorer-folders-view .monaco-list-row', { hasText: /^Core\.slnx$/ }).first();
+        await file.waitFor({ timeout: 10000 });
+        await contextMenuOn(win, file, ['Open in Solution Explorer']);
+        // The Solution Explorer comes back to the front with a new webview: find the frame whose rows start with Core
+        const treeFrame = async () => {
+            for (const frame of win.frames().filter(f => f.url().includes('fake.html'))) {
+                const first = await frame.locator('[data-vscode-context]').first().innerText({ timeout: 500 }).catch(() => '');
+                if (first.trim() === 'Core') return frame;
+            }
+            return undefined;
+        };
+        let view;
+        for (let i = 0; i < 60 && !view; i++) { await win.waitForTimeout(500); view = await treeFrame(); }
+        if (view) await expandPath(win, view, ['Core']);
+        const names = view ? (await rows(view)).map(row => row.name) : [];
+        check('the tree switches to Core.slnx', !!view && names.includes('Core') && !names.includes('Contoso'), JSON.stringify(names.slice(0, 3)));
+        check('with its one project', names.includes('Shop.Core') && !names.includes('Shop.Web'), JSON.stringify(names));
+    });
+} finally {
+    await app.close();
+}
