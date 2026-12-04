@@ -67,6 +67,7 @@ import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
+import { whatToOpen } from './services/solution/openInSolutionExplorer';
 
 const logger = loggerFn('Extensions');
 
@@ -414,6 +415,20 @@ export function activate(context: vscode.ExtensionContext) {
             if (solutionPath) {
                 await SolutionService.openSolution(solutionPath);
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
+            }
+        }),
+        // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
+        vscode.commands.registerCommand('shinobi.solution.openInSolutionExplorer', async (uri?: vscode.Uri) => {
+            const target = uri?.scheme === 'file' ? await whatToOpen(uri.fsPath) : undefined;
+            if (!target) {
+                return;
+            }
+            const opened = target.kind === 'solution'
+                ? await SolutionService.openSolution(target.solutionPath)
+                : await SolutionService.openTemporary(target.key, target.name, target.projects);
+            if (opened) {
+                await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
+                await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
             }
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),

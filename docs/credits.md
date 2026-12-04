@@ -36,7 +36,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | wwwroot after Properties, with its own icon | Planned | |
 | Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Done, 1.2.0 | [Keyboard shortcuts](keyboard-shortcuts.md) |
 | `.sln` syntax highlighting (their grammar, `syntaxes/sln.grammar.json`) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
-| Open in Solution Explorer from VS Code's Explorer | Planned | |
+| Open in Solution Explorer from VS Code's Explorer | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#opening-a-solution-or-project-file) |
 | The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`) | Planned | |
 | Preview of the selected file on a single click (Visual Studio's Preview Selected Items) | Planned | |
 | Add As Link (asked for in their issues) | Planned | |

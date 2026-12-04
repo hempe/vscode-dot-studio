@@ -124,6 +124,7 @@
   "command.shinobi.solution.collapseAll.title": "Collapse All",
   "command.shinobi.solution.showAllFiles.title": "Show All Files",
   "command.shinobi.solution.open.title": "Open Solution...",
+  "command.shinobi.solution.openInSolutionExplorer.title": "Open in Solution Explorer",
   "command.shinobi.solution.new.title": "Create New Project...",
   "command.shinobi.solution.focusSolutionExplorer.title": "Focus Solution Explorer",
   "command.shinobi.errorList.show.title": "Show Error List",

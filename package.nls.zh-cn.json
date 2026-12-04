@@ -124,6 +124,7 @@
   "command.shinobi.solution.collapseAll.title": "全部折叠",
   "command.shinobi.solution.showAllFiles.title": "显示所有文件",
   "command.shinobi.solution.open.title": "打开解决方案...",
+  "command.shinobi.solution.openInSolutionExplorer.title": "在解决方案资源管理器中打开",
   "command.shinobi.solution.new.title": "创建新项目...",
   "command.shinobi.solution.focusSolutionExplorer.title": "聚焦解决方案资源管理器",
   "command.shinobi.errorList.show.title": "显示错误列表",

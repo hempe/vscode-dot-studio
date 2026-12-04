@@ -574,6 +574,11 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "shinobi.solution.openInSolutionExplorer",
+        "title": "%command.shinobi.solution.openInSolutionExplorer.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solution.new",
         "title": "%command.shinobi.solution.new.title%",
         "category": ".NET"
@@ -1522,6 +1527,13 @@
           "group": "06_group@1"
         }
       ],
+      "explorer/context": [
+        {
+          "command": "shinobi.solution.openInSolutionExplorer",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sln|slnx|csproj|vbproj|fsproj)$/i",
+          "group": "navigation@90"
+        }
+      ],
       "commandPalette": [
         {
           "command": "shinobi.refactor.extractInterface",
@@ -1593,6 +1605,10 @@
         },
         {
           "command": "shinobi.solution.configuration.debug",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solution.openInSolutionExplorer",
           "when": "false"
         },
         {

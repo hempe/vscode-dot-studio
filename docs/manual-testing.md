@@ -126,6 +126,7 @@ What the Playwright checks in `scripts/spikes/playwright` cannot do or that make
 
 ### Starts from the context menus or wizards that go on from them (the menus are in the page with `window.menuStyle: custom`: still to be automated)
 
+- [ ] Open in Solution Explorer in VS Code's Explorer (right-click): on a second `.slnx` of the workspace the tree switches to it; on a `.csproj` listed by a solution one folder up that solution opens; on a `.csproj` without one "Name (not saved)" with only that project; not offered on a `.cs` file (1.2.0)
 - [ ] Ctrl+Shift+A (Add New Item) and Shift+Alt+A (Add Existing Item) on a project and on a folder in the Solution Explorer: the wizard / file dialog opens for that node; Shift+Alt+A in a C# editor is still Toggle Block Comment; Alt+F still does not open the File menu from the tree (1.2.0)
 - [ ] Select Solution Platform... in the title bar (only with several platforms) and the view title (`Debug | x64 · net9.0`); F5 and Pack use the mapped configuration and platform
 - [ ] Service references in VS Code with the `SoapClient` project in ApiDotNetTestProject: add from `wsdl/CardOperations.wsdl`, update, remove, and update a reference Visual Studio created

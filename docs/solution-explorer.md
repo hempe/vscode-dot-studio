@@ -149,6 +149,8 @@ A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens l
 
 A `.sln`, `.slnx` or project file opened in VS Code without a folder (a double-click in your file manager, or `code App.slnx`) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project.
 
+In a window that is already open, right-click a `.sln`, `.slnx` or project file in VS Code's Explorer > **Open in Solution Explorer**: the Solution Explorer switches to it the same way (a project with the solution that lists it, else as a temporary solution), without reloading the window.
+
 For the double-click, tell your system to open these files with VS Code (or VSCodium):
 
 - **Windows**: right-click a `.sln` > Open with > Choose another app > Visual Studio Code, with *Always use this app*; the same for `.slnx` and `.csproj`.

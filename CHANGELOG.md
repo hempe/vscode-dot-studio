@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Added, Open in Solution Explorer:** right-click a `.sln`, `.slnx` or project file in VS Code's Explorer to open it in the Solution Explorer (a project with the solution that lists it, else as a temporary solution) (from vscode-solution-explorer).
 - **Added, `.sln` highlighting:** a `.sln` opened in the editor is coloured (sections, project lines, GUIDs, configurations) instead of plain text; the grammar is from vscode-solution-explorer (MIT, credited in THIRD_PARTY_NOTICES.txt).
 - **Added, Visual Studio's keys for new items:** Ctrl+Shift+A (macOS: Cmd+Shift+A) opens Add New Item..., Shift+Alt+A Add Existing Item..., on a project or folder in the Solution Explorer (from vscode-solution-explorer).
 - **Fixed, Paste into the same folder:** a copied file or folder pasted into the folder it came from asked to replace it with itself; it is now a copy named as in Visual Studio (`Program - Copy.cs`, `Program - Copy (2).cs`, `Models - Copy`), and a cut pasted there changes nothing (from vscode-solution-explorer's Duplicate).
