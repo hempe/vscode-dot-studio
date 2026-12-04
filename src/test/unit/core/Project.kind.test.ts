@@ -47,4 +47,11 @@ describe('Project kind', () => {
         expect(kind(app)).toEqual({ executable: true, library: false, test: false });
         expect(kind(lib)).toEqual({ executable: false, library: true, test: false });
     });
+
+    test('a web project is one (its icon in the tree), a console app is not', async () => {
+        const web = await project('Shop.Web', '<Project Sdk="Microsoft.NET.Sdk.Web">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        const app = await project('App', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
+        expect(web.isWebProject).toBe(true);
+        expect(app.isWebProject).toBe(false);
+    });
 });

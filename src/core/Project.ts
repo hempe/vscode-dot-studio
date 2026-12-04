@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
-import { isExecutableProject, usesEntityFramework } from '../parsers/projectKind';
+import { isExecutableProject, isWebProject, usesEntityFramework } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
@@ -62,6 +62,9 @@ function withEvaluatedPackages(parsed: readonly ProjectDependency[], packages: P
 const log = logger('Project');
 const REEVALUATE_AFTER_CREATE_MS = 300;
 
+/** Folders Visual Studio shows first at a project's root, in this order, right after Dependencies */
+const PINNED_ROOT_FOLDERS: readonly string[] = ['Properties', 'wwwroot'];
+
 export class Project {
     private _disposables: vscode.Disposable[] = [];
     private _fileWatcher?: vscode.FileSystemWatcher;
@@ -71,6 +74,7 @@ export class Project {
     private _isExecutable = false;
     private _isTestProject = false;
     private _usesEntityFramework = false;
+    private _isWebProject = false;
     private _isSdkStyle = false;
     private _changeEmitter = new vscode.EventEmitter<void>();
     private _isInitialized = false;
@@ -124,6 +128,11 @@ export class Project {
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
     get usesEntityFramework(): boolean {
         return this._usesEntityFramework;
+    }
+
+    /** Whether the project uses the web SDK (its icon in the tree, as in Visual Studio) */
+    get isWebProject(): boolean {
+        return this._isWebProject;
     }
 
     /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
@@ -316,6 +325,7 @@ export class Project {
                 });
             }
             this._usesEntityFramework = usesEntityFramework(withProps);
+            this._isWebProject = isWebProject(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
 
             log.debug(`Parsed project ${this.name}: ${this._dependencies.length} dependencies, ${this._frameworks.length} frameworks`);
@@ -326,6 +336,7 @@ export class Project {
             this._isExecutable = false;
             this._isTestProject = false;
             this._usesEntityFramework = false;
+            this._isWebProject = false;
             this._isSdkStyle = false;
         }
     }
@@ -554,19 +565,17 @@ export class Project {
 
             // Add root files and folders (excluding .csproj and other project files)
             if (this._fileTree?.children) {
-                // First, find the Properties folder if it exists
-                const propertiesFolder = this._fileTree.children.find(child =>
-                    child.type === 'folder' && child.name === 'Properties'
-                );
-
-                // Add Properties folder right after Dependencies
-                if (propertiesFolder) {
+                // Visual Studio's order: Properties, then wwwroot, right after Dependencies; the other folders and files follow
+                const pinned = PINNED_ROOT_FOLDERS
+                    .map(name => this._fileTree!.children!.find(child => child.type === 'folder' && child.name === name))
+                    .filter((folder): folder is NonNullable<typeof folder> => !!folder);
+                for (const folder of pinned) {
                     items.push({
                         type: 'folder',
-                        name: propertiesFolder.name,
-                        hasChildren: propertiesFolder.hasChildren,
-                        nodeId: NodeIdService.generateFolderId(propertiesFolder.path),
-                        contextValue: this.folderContextValue(propertiesFolder.path)
+                        name: folder.name,
+                        hasChildren: folder.hasChildren,
+                        nodeId: NodeIdService.generateFolderId(folder.path),
+                        contextValue: this.folderContextValue(folder.path)
                     });
                 }
 
@@ -582,8 +591,8 @@ export class Project {
                         continue;
                     }
 
-                    // Skip Properties folder since we already added it
-                    if (child.type === 'folder' && child.name === 'Properties') {
+                    // Skip the folders already added at the top
+                    if (child.type === 'folder' && PINNED_ROOT_FOLDERS.includes(child.name)) {
                         continue;
                     }
 

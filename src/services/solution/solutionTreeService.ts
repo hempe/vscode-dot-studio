@@ -167,6 +167,7 @@ export class SolutionTreeService {
                             itemNode.contextValue = LIBRARY_PROJECT;
                         }
                         itemNode.isTestProject = projectInstance.isTestProject;
+                        itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
                     } else {
                         log.warn(`Could not find project instance for: ${absolutePath}`);

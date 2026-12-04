@@ -32,8 +32,8 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Feature | State | Ours |
 |---|---|---|
 | Pasting a file into its own folder makes a copy (`Name - Copy.cs`, as in Visual Studio) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
-| Project icons by kind (web, test, library) | Planned | |
-| wwwroot after Properties, with its own icon | Planned | |
+| Project icons by kind (web, test, library) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
+| wwwroot after Properties, with its own icon | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Done, 1.2.0 | [Keyboard shortcuts](keyboard-shortcuts.md) |
 | `.sln` syntax highlighting (their grammar, `syntaxes/sln.grammar.json`) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Open in Solution Explorer from VS Code's Explorer | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#opening-a-solution-or-project-file) |

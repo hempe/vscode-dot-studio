@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Changed, project icons as in Visual Studio:** web projects show a globe, test projects a beaker; the colour says the language (Visual Basic and F# projects were C# green too); wwwroot comes right after Properties, with a globe (from vscode-solution-explorer).
 - **Added, Open in Solution Explorer:** right-click a `.sln`, `.slnx` or project file in VS Code's Explorer to open it in the Solution Explorer (a project with the solution that lists it, else as a temporary solution) (from vscode-solution-explorer).
 - **Added, `.sln` highlighting:** a `.sln` opened in the editor is coloured (sections, project lines, GUIDs, configurations) instead of plain text; the grammar is from vscode-solution-explorer (MIT, credited in THIRD_PARTY_NOTICES.txt).
 - **Added, Visual Studio's keys for new items:** Ctrl+Shift+A (macOS: Cmd+Shift+A) opens Add New Item..., Shift+Alt+A Add Existing Item..., on a project or folder in the Solution Explorer (from vscode-solution-explorer).

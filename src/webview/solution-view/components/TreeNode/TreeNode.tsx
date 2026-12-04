@@ -183,36 +183,20 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     icon: node.expanded ? 'folder-opened' : 'folder',
                     color: '#d8ac6a' // Folder color
                 };
-            case 'project':
-                // Different icons based on project type - check node name for project file extension
-                const projectName = node.name || '';
-
-                if (projectName.includes('.csproj')) return {
-                    icon: 'file-code',
-                    color: '#3BA745',
-                    border: true
-                };
-                if (projectName.includes('.vbproj')) return {
-                    icon: 'file-code',
-                    color: '#68217A', // VB.NET purple
-                    border: true
-                };
-                if (projectName.includes('.fsproj')) return {
-                    icon: 'file-code',
-                    color: '#378BBA', // F# blue
-                    border: true
-                };
-
-                // Default C# icon for projects when we can't determine type
-                return {
-                    icon: 'file-code',
-                    color: '#3BA745',
-                    border: true
-                };
+            case 'project': {
+                // As in Visual Studio: the kind of project by its icon (web, test, else code), the language by its colour
+                const fileName = (node.fileName || '').toLowerCase();
+                const color = fileName.endsWith('.vbproj') ? '#68217A' // Visual Basic purple
+                    : fileName.endsWith('.fsproj') ? '#378BBA' // F# blue
+                        : '#3BA745'; // C# green
+                const icon = node.isTestProject ? 'beaker' : node.isWebProject ? 'globe' : 'file-code';
+                return { icon, color, border: true };
+            }
             case 'folder':
                 // Special folder names with specific icons
                 if (node.name === 'Dependencies') return { icon: 'references', color: '#dcdcdc' };
                 if (node.name === 'Properties') return { icon: 'wrench', color: '#dcdcdc' };
+                if (node.name === 'wwwroot') return { icon: 'globe', color: '#dcdcdc' };
                 if (node.name === 'Connected Services') return { icon: 'plug', color: '#dcdcdc' };
                 return {
                     icon: node.expanded ? 'folder-opened' : 'folder',
@@ -308,7 +292,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
 
     // Memoize icon configuration to prevent multiple calls during render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    const iconConfig = React.useMemo(() => getIconConfig(), [node.type, node.name, nodeIdentifier, node.expanded]);
+    const iconConfig = React.useMemo(() => getIconConfig(), [node.type, node.name, node.fileName, node.isTestProject, node.isWebProject, nodeIdentifier, node.expanded]);
 
     // Files and folders use the user's file icon theme when it has an icon for them; solutions and
     // projects only when the theme has one for their file type, otherwise the built-in icons are nicer
