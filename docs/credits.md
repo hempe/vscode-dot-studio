@@ -38,7 +38,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | `.sln` syntax highlighting (their grammar, `syntaxes/sln.grammar.json`) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Open in Solution Explorer from VS Code's Explorer | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#opening-a-solution-or-project-file) |
 | The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
-| Preview of the selected file on a single click (Visual Studio's Preview Selected Items) | Planned | |
+| Preview of the selected file on a single click (Visual Studio's Preview Selected Items) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Add As Link (asked for in their issues) | Planned | |
 | More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj` | Planned | |
 | Convert to Central Package Management (`Directory.Packages.props`) | Planned | |

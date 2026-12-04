@@ -28,7 +28,7 @@ jest.mock('vscode', () => {
         workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
         TabInputText,
         TabInputCustom,
-        Uri: { joinPath: (_base: unknown, ...parts: string[]) => ({ toString: () => `ext/${parts.join('/')}` }) },
+        Uri: { joinPath: (_base: unknown, ...parts: string[]) => ({ toString: () => `ext/${parts.join('/')}` }), file: (fsPath: string) => ({ fsPath }) },
     };
 }, { virtual: true });
 
@@ -44,7 +44,8 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
 const mockTrackActiveItem = { on: false };
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on } }));
+const mockPreviewSelectedItems = { on: false };
+jest.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on, previewSelectedItems: () => mockPreviewSelectedItems.on } }));
 
 const mockShowAllFiles = { on: false, setSolution: jest.fn(), toggle: jest.fn(async () => { mockShowAllFiles.on = !mockShowAllFiles.on; }) };
 jest.mock('../../../../services/solution/showAllFiles', () => ({
@@ -221,6 +222,7 @@ beforeEach(() => {
     mockEditor.current = undefined;
     mockActiveTab.input = undefined;
     mockTrackActiveItem.on = false;
+    mockPreviewSelectedItems.on = false;
     mockShowAllFiles.on = false;
     iconTheme.themeRoot = undefined;
     jest.clearAllMocks();
@@ -412,6 +414,23 @@ describe('tree messages', () => {
         expect(mockExecuted).toContainEqual(['setContext', FOCUSED_NODE_TYPE_CONTEXT, 'file']);
         await view.send({ type: 'treeFocusChanged', payload: {} });
         expect(mockExecuted[mockExecuted.length - 1]).toEqual(['setContext', FOCUSED_NODE_TYPE_CONTEXT, '']);
+    });
+
+    it('Preview Selected Items: a focused file opens in the preview tab, the focus staying in the tree', async () => {
+        mockPreviewSelectedItems.on = true;
+        const { view } = await loaded();
+        await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
+        jest.advanceTimersByTime(500);
+        const open = mockExecuted.find(args => args[0] === 'vscode.open') as [string, { fsPath: string }, unknown] | undefined;
+        expect(open?.[1].fsPath).toBe('/repo/App/A.cs');
+        expect(open?.[2]).toEqual({ preview: true, preserveFocus: true });
+    });
+
+    it('Preview Selected Items off: a focused file opens nothing', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
+        jest.advanceTimersByTime(500);
+        expect(mockExecuted.some(args => args[0] === 'vscode.open')).toBe(false);
     });
 
     it('forgets the focused node when the view is hidden', async () => {

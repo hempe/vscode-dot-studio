@@ -383,6 +383,7 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.solution.syncWithActiveDocument', () => solutionWebviewProvider.syncWithActiveDocument()),
         vscode.commands.registerCommand('shinobi.solution.collapseAll', () => solutionWebviewProvider.collapseAll()),
         vscode.commands.registerCommand('shinobi.solution.showAllFiles', () => solutionWebviewProvider.toggleShowAllFiles()),
+        vscode.commands.registerCommand('shinobi.solution.previewSelectedItems', () => solutionWebviewProvider.togglePreviewSelectedItems()),
         // Visual Studio's View > Solution Explorer (Ctrl+Alt+L) and View > Error List
         // Start without debugging where the debugger would attach anyway (netcoredbg of the Open VSX C# extension)
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
@@ -469,6 +470,10 @@ export function activate(context: vscode.ExtensionContext) {
             // The Startup configuration in launch.json carries the console: write it again
             if (event.affectsConfiguration('shinobi.debug.console')) {
                 await DebugConfigService.refreshStartupConfiguration();
+            }
+            // The toolbar button follows the setting, also when it is changed in the Settings editor
+            if (event.affectsConfiguration('shinobi.solutionExplorer.previewSelectedItems')) {
+                solutionWebviewProvider.refreshToolbar();
             }
         }),
         // Builds write new source generator output (Dependencies > Analyzers), restores a new package graph

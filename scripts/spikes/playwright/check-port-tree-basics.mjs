@@ -37,6 +37,28 @@ try {
         check('wwwroot shows a globe', /codicon-globe/.test(await iconOf('wwwroot')), await iconOf('wwwroot'));
     });
 
+    await part('Preview Selected Items', async () => {
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Pages']);
+        await settle(win, tree);
+        await rowByName(tree, 'Privacy.cshtml').click();
+        let tabs = [];
+        for (let i = 0; i < 20 && !tabs.includes('Privacy.cshtml'); i++) { await win.waitForTimeout(250); tabs = await editorTabs(win); }
+        check('a click on a file shows it in a tab', tabs.includes('Privacy.cshtml'), JSON.stringify(tabs));
+        // A preview tab's label is italic (VS Code marks the label, not the tab)
+        const preview = await win.locator('.tabs-container .tab', { hasText: 'Privacy.cshtml' }).locator('.italic').count();
+        check('the preview tab (italic, replaced by the next file)', preview > 0,
+            await win.locator('.tabs-container .tab', { hasText: 'Privacy.cshtml' }).evaluate(e => e.outerHTML.slice(0, 600)).catch(() => ''));
+        const inTree = await tree.evaluate(() => document.hasFocus() && !!document.activeElement?.closest('.solution-tree, [data-vscode-context]')).catch(() => false);
+        check('the keyboard focus stays in the tree', inTree);
+        await tree.locator('[aria-label="Preview Selected Items"]').click();
+        await win.waitForTimeout(500);
+        await rowByName(tree, 'Error.cshtml').click();
+        await win.waitForTimeout(1000);
+        check('turned off with the toolbar button, a click opens nothing', !(await editorTabs(win)).includes('Error.cshtml'), JSON.stringify(await editorTabs(win)));
+        await tree.locator('[aria-label="Preview Selected Items"]').click();
+        await win.locator('.tabs-container .tab', { hasText: 'Privacy.cshtml' }).locator('.codicon-close').click().catch(() => undefined);
+    });
+
     await part('paste into the same folder', async () => {
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Pages']);
         await settle(win, tree);

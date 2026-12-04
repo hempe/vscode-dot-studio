@@ -1023,5 +1023,6 @@
   "Reload Window": "重新加载窗口",
   "Use Roslyn": "使用 Roslyn",
   "Delete {0}": "删除 {0}",
-  "Keep Both": "保留两者"
+  "Keep Both": "保留两者",
+  "Preview Selected Items": "预览所选项"
 }

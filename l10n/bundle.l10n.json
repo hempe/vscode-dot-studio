@@ -1023,5 +1023,6 @@
   "Reload Window": "Reload Window",
   "Use Roslyn": "Use Roslyn",
   "Delete {0}": "Delete {0}",
-  "Keep Both": "Keep Both"
+  "Keep Both": "Keep Both",
+  "Preview Selected Items": "Preview Selected Items"
 }

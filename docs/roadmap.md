@@ -23,7 +23,6 @@ Checks and tests first, because they find the bugs:
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
 - [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Part 1 (the Project Properties editor) is done; the parts and their state are in [Credits](credits.md).
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
-  - [ ] Preview Selected Items: a single click previews the file
   - [ ] Add As Link (Add Existing Item)
   - [ ] More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj`
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)

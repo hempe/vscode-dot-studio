@@ -5,7 +5,7 @@ import { TOOLBAR_ACTIONS, TOOLBAR_COMMANDS, ToolbarState } from '../../../../typ
 
 const state = (changes: Partial<ToolbarState> = {}): ToolbarState => ({
     configuration: 'Debug', configurations: ['Debug', 'Release'], activeConfiguration: 'Debug', platforms: ['Any CPU'], activePlatform: 'Any CPU', frameworks: [],
-    showAllFiles: false, ...changes,
+    showAllFiles: false, previewSelectedItems: true, ...changes,
 });
 const show = (toolbarState: ToolbarState | null, onAction: (action: string) => void = () => { }, onChoose: (choice: string, value: string) => void = () => { }) =>
     render(<Toolbar state={toolbarState} onAction={onAction} onChoose={onChoose} />);
@@ -67,7 +67,7 @@ describe('Toolbar', () => {
     it('has one Start button, with the other ways to start and the rest in menus, and each reports its action', () => {
         const actions: string[] = [];
         show(null, action => actions.push(action));
-        for (const label of ['Start Debugging', 'Sync with Active Document', 'Show All Files', 'Collapse All']) {
+        for (const label of ['Start Debugging', 'Sync with Active Document', 'Show All Files', 'Preview Selected Items', 'Collapse All']) {
             fireEvent.click(screen.getByLabelText(label));
         }
         for (const [menu, item] of [['More ways to start', 'Start Without Debugging'], ['More ways to start', 'Start with Hot Reload'], ['More ways to start', 'Attach to Process...'],
@@ -112,6 +112,16 @@ describe('Toolbar', () => {
         expect(screen.getByLabelText('Show All Files').getAttribute('aria-pressed')).toBe('true');
         rerender(<Toolbar state={state({ showAllFiles: false })} onAction={() => { }} onChoose={() => { }} />);
         expect(screen.getByLabelText('Show All Files').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('shows Preview Selected Items as pressed while it is on, and its click reports the action', () => {
+        const actions: string[] = [];
+        const { rerender } = show(state({ previewSelectedItems: true }), action => actions.push(action));
+        expect(screen.getByLabelText('Preview Selected Items').getAttribute('aria-pressed')).toBe('true');
+        rerender(<Toolbar state={state({ previewSelectedItems: false })} onAction={action => actions.push(action)} onChoose={() => { }} />);
+        expect(screen.getByLabelText('Preview Selected Items').getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(screen.getByLabelText('Preview Selected Items'));
+        expect(actions).toEqual(['previewSelectedItems']);
     });
 
     it('every action maps to a command the extension registers', () => {

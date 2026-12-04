@@ -128,6 +128,11 @@
             "default": false,
             "markdownDescription": "%config.shinobi.solutionExplorer.trackActiveItem.markdownDescription%"
           },
+          "shinobi.solutionExplorer.previewSelectedItems": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.solutionExplorer.previewSelectedItems.markdownDescription%"
+          },
           "shinobi.solution.offerSlnxConversion": {
             "type": "boolean",
             "default": true,
@@ -566,6 +571,12 @@
           "icon": "$(files)",
           "tooltip": "Hide the files the project does not contain"
         }
+      },
+      {
+        "command": "shinobi.solution.previewSelectedItems",
+        "title": "%command.shinobi.solution.previewSelectedItems.title%",
+        "category": ".NET",
+        "icon": "$(open-preview)"
       },
       {
         "command": "shinobi.solution.open",

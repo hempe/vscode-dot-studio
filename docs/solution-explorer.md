@@ -23,6 +23,8 @@ The tree follows changes on disk: new, deleted and renamed files, edited project
 
 ## Toolbar
 
+**Preview Selected Items** (the toolbar button with the preview icon, on by default as in Visual Studio): the file the focus rests on, by a click or the arrow keys, shows in the preview tab while the focus stays in the tree, so you can look through files with the arrow keys. Double-click or Enter opens it for editing. Turn it off with the button or `shinobi.solutionExplorer.previewSelectedItems`.
+
 The buttons are one row above the tree, like Visual Studio's Solution Explorer toolbar; the view's title bar has no buttons of its own. The row wraps when the view is narrow (the secondary side bar, for example), where VS Code would hide the icons of a title bar. Every button is also a command in the command palette.
 
 On the left, two dropdowns for what is built and run, like Visual Studio's: the **configuration** (Debug or Release, with the platform when there are several) and the **framework or startup profile** (Auto when the project picks it). On the right, one **Start** button and the buttons of the tree.

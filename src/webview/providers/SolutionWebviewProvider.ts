@@ -27,6 +27,7 @@ import { StartupChoice } from '../../services/debug/startupProfiles/startupChoic
 import { refreshStartup } from '../../services/debug/startupProfiles/startProfile';
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
+import { PreviewSelectedItems } from '../../services/solution/previewSelectedItems';
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
 
 import { handleAddNewItemAction, handleAddFileAction, handleAddFolderAction, handleCreateFileAction, handleCreateFolderAction, NewItemHost } from './solution/newItemHandlers';
@@ -43,6 +44,14 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
     private _view?: vscode.WebviewView;
     private _focusedNodeId?: NodeIdString;
+    /** Visual Studio's Preview Selected Items: the focused file opens in the preview tab, the focus stays in the tree */
+    private readonly _preview = new PreviewSelectedItems(Settings.previewSelectedItems, async (filePath, type) => {
+        await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(filePath), { preview: true, preserveFocus: true });
+        if (type === 'generatedFile') {
+            // Like Visual Studio's generated documents (and Open): the next build overwrites them
+            await vscode.commands.executeCommand('workbench.action.files.setActiveEditorReadonlyInSession');
+        }
+    });
     /** Nodes selected with Ctrl/Shift+click, reported by the webview */
     private _selectedNodeIds: NodeIdString[] = [];
 
@@ -229,6 +238,21 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     }
 
     /** Visual Studio's "Show All Files" in the title bar */
+    /** The toolbar's Preview Selected Items button (a user setting, as Visual Studio keeps it for every solution) */
+    public async togglePreviewSelectedItems(): Promise<void> {
+        await vscode.workspace.getConfiguration('shinobi.solutionExplorer')
+            .update('previewSelectedItems', !Settings.previewSelectedItems(), vscode.ConfigurationTarget.Global);
+        this.refreshToolbar();
+    }
+
+    /** The toolbar shows the settings again (a setting changed) */
+    public refreshToolbar(): void {
+        const solution = SolutionService.getActiveSolution();
+        if (solution) {
+            this._updateDescription(solution);
+        }
+    }
+
     public async toggleShowAllFiles(): Promise<void> {
         await ShowAllFiles.toggle();
         const solution = SolutionService.getActiveSolution();
@@ -353,6 +377,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             case 'treeFocusChanged':
                 this._focusedNodeId = message.payload.nodeId;
                 await vscode.commands.executeCommand('setContext', FOCUSED_NODE_TYPE_CONTEXT, message.payload.nodeType ?? '');
+                this._preview.focusChanged(message.payload.nodeType, message.payload.nodeId ? NodeIdService.parse(message.payload.nodeId)?.path : undefined);
                 break;
 
             case 'moveNodes': {
@@ -497,6 +522,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 })),
                 ...(startup ? { startup } : {}),
                 showAllFiles: ShowAllFiles.isOn(),
+                previewSelectedItems: Settings.previewSelectedItems(),
             };
             this._sendToolbarState();
         }
@@ -683,6 +709,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
      * Dispose of resources
      */
     dispose(): void {
+        this._preview.dispose();
         this._diagnosticsListener.dispose();
         this._iconThemeListener.dispose();
         if (this._solutionChangeListener) {

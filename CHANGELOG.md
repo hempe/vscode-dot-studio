@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Added, Preview Selected Items:** as in Visual Studio, the file the Solution Explorer's focus rests on (a click or the arrow keys) shows in the preview tab while the focus stays in the tree; a toolbar button turns it on and off (on by default; `shinobi.solutionExplorer.previewSelectedItems`) (from vscode-solution-explorer).
 - **Fixed, Ctrl+C, Ctrl+X and Ctrl+V in the Solution Explorer:** VS Code's own clipboard action took these keys before ours, so they did nothing in the tree; the tree now copies, cuts and pastes the focused file or folder (found by the new automated check in the real VS Code).
 - **Added, the C# language server follows the Solution Explorer:** with several solutions in a workspace, opening another one offers to load it in the C# language server too (`dotnet.defaultSolution` and a server restart), as Visual Studio has one solution for everything (from vscode-solution-explorer).
 - **Changed, project icons as in Visual Studio:** web projects show a globe, test projects a beaker; the colour says the language (Visual Basic and F# projects were C# green too); wwwroot comes right after Properties, with a globe (from vscode-solution-explorer).

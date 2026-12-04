@@ -12,6 +12,8 @@ export const Settings = {
     fileNesting: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<FileNestingMode>('fileNesting', 'default'),
     /** Visual Studio's "Track Active Item in Solution Explorer" */
     trackActiveItem: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<boolean>('trackActiveItem', false),
+    /** Visual Studio's "Preview Selected Items": the focused file shows in the preview tab */
+    previewSelectedItems: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<boolean>('previewSelectedItems', true),
     /** Offer to convert a .sln to .slnx when it opens */
     offerSlnxConversion: () => vscode.workspace.getConfiguration('shinobi.solution').get<boolean>('offerSlnxConversion', true),
     /** Offer to move a solution-level .nuget/NuGet.Config to nuget.config, where dotnet reads it, when the solution opens */

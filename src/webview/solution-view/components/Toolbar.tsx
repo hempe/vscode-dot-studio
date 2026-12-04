@@ -70,6 +70,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({ state, onAction, onChoose }) =
     };
     const act = (id: string) => onAction(id as ToolbarAction);
     const pressed = !!state?.showAllFiles;
+    const previewing = !!state?.previewSelectedItems;
     return (
         <div role="toolbar" aria-label={t('Solution Explorer')} style={{
             display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px', padding: '0px 6px', flexShrink: 0,
@@ -100,6 +101,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({ state, onAction, onChoose }) =
             <button type="button" className="toolbar-button" title={t('Show All Files')} aria-label={t('Show All Files')} aria-pressed={pressed}
                 style={{ ...buttonStyle, ...(pressed ? { background: 'var(--vscode-toolbar-activeBackground)' } : {}) }} onClick={() => onAction('showAllFiles')}>
                 {icon('files')}
+            </button>
+            <button type="button" className="toolbar-button" title={t('Preview Selected Items')} aria-label={t('Preview Selected Items')} aria-pressed={previewing}
+                style={{ ...buttonStyle, ...(previewing ? { background: 'var(--vscode-toolbar-activeBackground)' } : {}) }} onClick={() => onAction('previewSelectedItems')}>
+                {icon('open-preview')}
             </button>
             <button type="button" className="toolbar-button" title={t('Collapse All')} aria-label={t('Collapse All')} style={buttonStyle} onClick={() => onAction('collapseAll')}>
                 {icon('collapse-all')}

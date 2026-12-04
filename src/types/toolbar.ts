@@ -2,7 +2,7 @@
 
 export const TOOLBAR_ACTIONS = [
     'debug', 'startWithoutDebugging', 'startWithHotReload', 'attachToProcess',
-    'sync', 'showAllFiles', 'collapseAll', 'openSolution', 'newSolution', 'configurationManager', 'startupProfile',
+    'sync', 'showAllFiles', 'previewSelectedItems', 'collapseAll', 'openSolution', 'newSolution', 'configurationManager', 'startupProfile',
 ] as const;
 export type ToolbarAction = typeof TOOLBAR_ACTIONS[number];
 
@@ -18,6 +18,7 @@ export const TOOLBAR_COMMANDS: Readonly<Record<ToolbarAction, string>> = {
     attachToProcess: 'shinobi.debug.attachToProcess',
     sync: 'shinobi.solution.syncWithActiveDocument',
     showAllFiles: 'shinobi.solution.showAllFiles',
+    previewSelectedItems: 'shinobi.solution.previewSelectedItems',
     collapseAll: 'shinobi.solution.collapseAll',
     openSolution: 'shinobi.solution.open',
     newSolution: 'shinobi.solution.new',
@@ -39,4 +40,6 @@ export interface ToolbarState {
     /** The framework or the startup profile's name, when there is one */
     readonly startup?: string;
     readonly showAllFiles: boolean;
+    /** Visual Studio's Preview Selected Items: the focused file shows in the preview tab */
+    readonly previewSelectedItems: boolean;
 }
