@@ -1,0 +1,210 @@
+// The Add New Project / Add New Item / Create a New Project wizard on the host: what its messages do, what it sends back
+type Listener = (value: any) => void;
+
+interface FakePanel {
+    title: string;
+    posted: any[];
+    disposed: boolean;
+    receive(request: unknown): Promise<void>;
+}
+const mockPanels: FakePanel[] = [];
+const mockShowOpenDialog = jest.fn();
+const mockShowTextDocument = jest.fn();
+
+jest.mock('vscode', () => ({
+    window: {
+        createWebviewPanel: (_type: string, title: string) => {
+            const received: Listener[] = [];
+            const panel = {
+                title,
+                posted: [] as any[],
+                disposed: false,
+                webview: {
+                    html: '',
+                    postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
+                    onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
+                },
+                dispose: () => { panel.disposed = true; },
+                receive: async (request: unknown) => { await Promise.all(received.map(listener => listener(request))); },
+            };
+            mockPanels.push(panel);
+            return panel;
+        },
+        showOpenDialog: (...args: unknown[]) => mockShowOpenDialog(...args),
+        showTextDocument: (...args: unknown[]) => mockShowTextDocument(...args),
+    },
+    ViewColumn: { Active: -1 },
+    Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
+}), { virtual: true });
+jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+const mockTemplates = {
+    createItem: jest.fn(), createNewSolution: jest.fn(), createProject: jest.fn(),
+    newItemWizard: jest.fn(), newProjectWizard: jest.fn(), newSolutionWizard: jest.fn(),
+};
+jest.mock('../../../../services/templates/templateService', () => ({
+    createItem: (...args: unknown[]) => mockTemplates.createItem(...args),
+    createNewSolution: (...args: unknown[]) => mockTemplates.createNewSolution(...args),
+    createProject: (...args: unknown[]) => mockTemplates.createProject(...args),
+    newItemWizard: (...args: unknown[]) => mockTemplates.newItemWizard(...args),
+    newProjectWizard: (...args: unknown[]) => mockTemplates.newProjectWizard(...args),
+    newSolutionWizard: (...args: unknown[]) => mockTemplates.newSolutionWizard(...args),
+}));
+let mockSolution: any;
+jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
+
+import { openNewItemWizard, openNewProjectWizard, openNewSolutionWizard, TemplateWizardPanel } from '../../../../webview/providers/TemplateWizardPanel';
+import { SaveCancelledError } from '../../../../core/saveCancelled';
+
+const lastPanel = () => mockPanels[mockPanels.length - 1];
+const createRequest = (extra: object = {}) => ({ type: 'create', templateId: 'console', name: ' App ', values: {}, ...extra });
+
+beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeEach(() => {
+    mockPanels.length = 0;
+    mockSolution = undefined;
+    TemplateWizardPanel.extensionUri = {} as any;
+    jest.clearAllMocks();
+});
+
+describe('template wizard', () => {
+    it('does not open without the extension location', () => {
+        TemplateWizardPanel.extensionUri = undefined;
+        TemplateWizardPanel.open('Wizard', async () => ({}) as any, async () => undefined);
+        expect(mockPanels).toHaveLength(0);
+    });
+
+    it('sends the templates once the page is ready', async () => {
+        TemplateWizardPanel.open('Wizard', async () => ({ templates: ['console'] }) as any, async () => undefined);
+        await lastPanel().receive({ type: 'ready' });
+        expect(lastPanel().posted).toEqual([{ type: 'init', payload: { templates: ['console'] } }]);
+    });
+
+    it('shows an error when the templates cannot be loaded', async () => {
+        TemplateWizardPanel.open('Wizard', async () => { throw new Error('dotnet missing'); }, async () => undefined);
+        await lastPanel().receive({ type: 'ready' });
+        expect(lastPanel().posted).toEqual([{ type: 'error', message: 'Loading the templates failed: Error: dotnet missing' }]);
+    });
+
+    it('closes after creating', async () => {
+        const create = jest.fn(async () => undefined);
+        TemplateWizardPanel.open('Wizard', async () => ({}) as any, create);
+        await lastPanel().receive(createRequest());
+        expect(create).toHaveBeenCalledWith(expect.objectContaining({ templateId: 'console' }));
+        expect(lastPanel().posted).toEqual([{ type: 'busy', busy: true }]);
+        expect(lastPanel().disposed).toBe(true);
+    });
+
+    it('stays open with the error when creating fails, and can create again', async () => {
+        const create = jest.fn().mockResolvedValueOnce('The folder exists').mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(undefined);
+        TemplateWizardPanel.open('Wizard', async () => ({}) as any, create);
+        await lastPanel().receive(createRequest());
+        await lastPanel().receive(createRequest());
+        expect(lastPanel().posted).toEqual([
+            { type: 'busy', busy: true }, { type: 'error', message: 'The folder exists' }, { type: 'busy', busy: false },
+            { type: 'busy', busy: true }, { type: 'error', message: 'Error: boom' }, { type: 'busy', busy: false },
+        ]);
+        expect(lastPanel().disposed).toBe(false);
+        await lastPanel().receive(createRequest());
+        expect(lastPanel().disposed).toBe(true);
+    });
+
+    it('ignores pressing Create again while a creation runs', async () => {
+        let finish: (value: string | undefined) => void = () => undefined;
+        const create = jest.fn(() => new Promise<string | undefined>(resolve => { finish = resolve; }));
+        TemplateWizardPanel.open('Wizard', async () => ({}) as any, create);
+        const first = lastPanel().receive(createRequest());
+        await lastPanel().receive(createRequest());
+        finish(undefined);
+        await first;
+        expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the folder picked with Browse, and nothing when the dialog is cancelled', async () => {
+        TemplateWizardPanel.open('Wizard', async () => ({}) as any, async () => undefined);
+        mockShowOpenDialog.mockResolvedValueOnce([{ fsPath: '/repo/src' }]).mockResolvedValueOnce(undefined);
+        await lastPanel().receive({ type: 'browseFolder', current: '/repo' });
+        await lastPanel().receive({ type: 'browseFolder', current: '' });
+        expect(mockShowOpenDialog.mock.calls[0][0].defaultUri).toEqual({ fsPath: '/repo' });
+        expect(mockShowOpenDialog.mock.calls[1][0].defaultUri).toBeUndefined();
+        expect(lastPanel().posted).toEqual([{ type: 'folderPicked', path: '/repo/src' }]);
+    });
+
+    it('closes on Cancel', async () => {
+        TemplateWizardPanel.open('Wizard', async () => ({}) as any, async () => undefined);
+        await lastPanel().receive({ type: 'cancel' });
+        expect(lastPanel().disposed).toBe(true);
+    });
+});
+
+describe('Add New Project', () => {
+    it('creates the project with the trimmed name, in the solution folder it was started on', async () => {
+        mockTemplates.createProject.mockResolvedValue(undefined);
+        await openNewProjectWizard('src/libs');
+        expect(lastPanel().title).toBe('Add New Project');
+        await lastPanel().receive({ type: 'ready' });
+        expect(mockTemplates.newProjectWizard).toHaveBeenCalledWith('src/libs');
+        await lastPanel().receive(createRequest({ location: 'src/App' }));
+        expect(mockTemplates.createProject).toHaveBeenCalledWith('console', 'App', 'src/App', {}, 'src/libs');
+    });
+
+    it('uses the name as the location when none is given', async () => {
+        mockTemplates.createProject.mockResolvedValue(undefined);
+        await openNewProjectWizard();
+        await lastPanel().receive(createRequest());
+        expect(mockTemplates.createProject).toHaveBeenCalledWith('console', 'App', ' App ', {}, undefined);
+    });
+
+    it('saves a temporary solution first, and opens nothing when saving is cancelled', async () => {
+        mockSolution = { isTemporary: true, ensureSavedForNewProject: jest.fn(async () => { throw new SaveCancelledError(); }) };
+        await openNewProjectWizard();
+        expect(mockSolution.ensureSavedForNewProject).toHaveBeenCalled();
+        expect(mockPanels).toHaveLength(0);
+
+        mockSolution.ensureSavedForNewProject = jest.fn(async () => undefined);
+        await openNewProjectWizard();
+        expect(mockPanels).toHaveLength(1);
+    });
+
+    it('passes on other failures of saving the temporary solution', async () => {
+        mockSolution = { isTemporary: true, ensureSavedForNewProject: async () => { throw new Error('disk full'); } };
+        await expect(openNewProjectWizard()).rejects.toThrow('disk full');
+        expect(mockPanels).toHaveLength(0);
+    });
+});
+
+describe('Add New Item', () => {
+    it('opens the new file and closes', async () => {
+        mockTemplates.createItem.mockResolvedValue({ file: '/repo/App/Models/Customer.cs' });
+        openNewItemWizard('/repo/App/Models', '/repo/App/App.csproj');
+        expect(lastPanel().title).toBe('Add New Item: Models');
+        await lastPanel().receive({ type: 'ready' });
+        expect(mockTemplates.newItemWizard).toHaveBeenCalledWith('/repo/App/Models', '/repo/App/App.csproj');
+        await lastPanel().receive(createRequest({ name: ' Customer ' }));
+        expect(mockTemplates.createItem).toHaveBeenCalledWith('console', '/repo/App/Models', 'Customer', '/repo/App/App.csproj', {});
+        expect(mockShowTextDocument).toHaveBeenCalledWith({ fsPath: '/repo/App/Models/Customer.cs' });
+        expect(lastPanel().disposed).toBe(true);
+    });
+
+    it('stays open with the error when the item cannot be created', async () => {
+        mockTemplates.createItem.mockResolvedValue({ error: 'Customer.cs exists' });
+        openNewItemWizard('/repo/App', '/repo/App/App.csproj');
+        await lastPanel().receive(createRequest());
+        expect(mockShowTextDocument).not.toHaveBeenCalled();
+        expect(lastPanel().posted).toContainEqual({ type: 'error', message: 'Customer.cs exists' });
+        expect(lastPanel().disposed).toBe(false);
+    });
+});
+
+describe('Create a New Project', () => {
+    it('creates the new solution with the request', async () => {
+        mockTemplates.newSolutionWizard.mockResolvedValue({ templates: [] });
+        mockTemplates.createNewSolution.mockResolvedValue(undefined);
+        openNewSolutionWizard();
+        expect(lastPanel().title).toBe('Create a New Project');
+        await lastPanel().receive({ type: 'ready' });
+        expect(lastPanel().posted).toEqual([{ type: 'init', payload: { templates: [] } }]);
+        await lastPanel().receive(createRequest());
+        expect(mockTemplates.createNewSolution).toHaveBeenCalledWith(expect.objectContaining({ templateId: 'console' }));
+        expect(lastPanel().disposed).toBe(true);
+    });
+});

@@ -1,0 +1,682 @@
+// The Solution Explorer's host side: what the tree's messages and the native context menu's commands do, and what the tree gets back
+type Listener = (value: any) => any;
+
+const mockListeners: Record<string, Listener[]> = {};
+const mockOn = (name: string) => (listener: Listener) => {
+    (mockListeners[name] ??= []).push(listener);
+    return { dispose: () => { mockListeners[name] = (mockListeners[name] ?? []).filter(entry => entry !== listener); } };
+};
+const fire = (name: string, value?: unknown) => [...(mockListeners[name] ?? [])].forEach(listener => listener(value));
+const listening = (name: string) => (mockListeners[name] ?? []).length;
+
+const mockExecuted: unknown[][] = [];
+const mockShowInformationMessage = jest.fn();
+const mockEditor: { current?: { document: { uri: { fsPath: string; scheme: string } } } } = {};
+const mockActiveTab: { input?: unknown } = {};
+
+jest.mock('vscode', () => {
+    class TabInputText { constructor(readonly uri: unknown) { } }
+    class TabInputCustom { constructor(readonly uri: unknown) { } }
+    return {
+        commands: { executeCommand: async (...args: unknown[]) => { mockExecuted.push(args); } },
+        window: {
+            get activeTextEditor() { return mockEditor.current; },
+            get tabGroups() { return { activeTabGroup: { activeTab: mockActiveTab.input ? { input: mockActiveTab.input } : undefined } }; },
+            onDidChangeActiveTextEditor: (listener: Listener) => mockOn('activeEditor')(listener),
+            showInformationMessage: (...args: unknown[]) => mockShowInformationMessage(...args),
+        },
+        workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        TabInputText,
+        TabInputCustom,
+        Uri: { joinPath: (_base: unknown, ...parts: string[]) => ({ toString: () => `ext/${parts.join('/')}` }) },
+    };
+}, { virtual: true });
+
+jest.mock('../../../../webview/providers/views/SolutionWebview', () => ({ SolutionWebView: { getHtmlForWebview: () => '<html>tree</html>' } }));
+
+let mockSolution: any;
+const mockDiscover = jest.fn();
+jest.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: {
+        getActiveSolution: () => mockSolution,
+        discoverAndInitializeSolution: () => mockDiscover(),
+    },
+}));
+jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
+const mockTrackActiveItem = { on: false };
+jest.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on } }));
+
+const mockShowAllFiles = { on: false, setSolution: jest.fn(), toggle: jest.fn(async () => { mockShowAllFiles.on = !mockShowAllFiles.on; }) };
+jest.mock('../../../../services/solution/showAllFiles', () => ({
+    ShowAllFiles: {
+        isOn: () => mockShowAllFiles.on,
+        setSolution: (...args: unknown[]) => mockShowAllFiles.setSolution(...args),
+        toggle: () => mockShowAllFiles.toggle(),
+    },
+}));
+
+let mockTree: any[] = [];
+const mockBuildTree = jest.fn(async () => mockTree);
+jest.mock('../../../../services/solution/solutionTreeService', () => ({
+    SolutionTreeService: {
+        buildSolutionTree: () => mockBuildTree(),
+        findNodeById: (id: string, nodes: any[]) => {
+            const find = (list: any[]): any => {
+                for (const node of list) {
+                    if (node.nodeId === id) {
+                        return node;
+                    }
+                    const child = find(node.children ?? []);
+                    if (child) {
+                        return child;
+                    }
+                }
+                return null;
+            };
+            return find(nodes);
+        },
+    },
+}));
+
+const mockActions = { handleProjectAction: jest.fn(), handleMultiAction: jest.fn(), moveNodes: jest.fn() };
+jest.mock('../../../../services/solution/solutionActionService', () => ({
+    SolutionActionService: {
+        multiSelectActions: ['deleteFile', 'removeProject', 'removeSolutionItem', 'removeDependency', 'copy', 'cut', 'build', 'rebuild', 'clean'],
+        handleProjectAction: (...args: unknown[]) => mockActions.handleProjectAction(...args),
+        handleMultiAction: (...args: unknown[]) => mockActions.handleMultiAction(...args),
+        moveNodes: (...args: unknown[]) => mockActions.moveNodes(...args),
+    },
+}));
+
+const mockExpansion: Record<string, jest.Mock> = {
+    restoreExpansionStates: jest.fn(async () => undefined),
+    openSolutionFolders: jest.fn(() => true),
+    openSolutionFolderPaths: jest.fn(() => []),
+    solutionFolderPath: jest.fn(() => undefined),
+    pathsAfterMove: jest.fn(() => []),
+    revealDrop: jest.fn(async () => []),
+    handleExpandNode: jest.fn(async () => undefined),
+    handleCollapseNode: jest.fn(async () => undefined),
+    collapseAll: jest.fn(),
+    revealPath: jest.fn(async () => undefined),
+};
+jest.mock('../../../../services/solution/solutionExpansionService', () => ({
+    SolutionExpansionService: new Proxy({}, { get: (_target, name: string) => (...args: unknown[]) => (mockExpansion as any)[name](...args) }),
+}));
+
+const mockNewItems = { addNewItem: jest.fn(), addFile: jest.fn(), addFolder: jest.fn(), createFile: jest.fn(), createFolder: jest.fn() };
+jest.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
+    handleAddNewItemAction: (...args: unknown[]) => mockNewItems.addNewItem(...args),
+    handleAddFileAction: (...args: unknown[]) => mockNewItems.addFile(...args),
+    handleAddFolderAction: (...args: unknown[]) => mockNewItems.addFolder(...args),
+    handleCreateFileAction: (...args: unknown[]) => mockNewItems.createFile(...args),
+    handleCreateFolderAction: (...args: unknown[]) => mockNewItems.createFolder(...args),
+}));
+
+jest.mock('../../../../services/diagnostics/diagnosticsRollup', () => ({
+    computeMarkers: (projects: unknown[], counts: unknown) => ({ projects: projects.length, counts }),
+    scopeOf: (node: { name: string }) => ({ files: [node.name] }),
+}));
+jest.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { get: () => undefined } } }));
+
+const mockBuild = { setAvailable: jest.fn(), setAvailablePlatforms: jest.fn(), set: jest.fn(), setPlatform: jest.fn() };
+jest.mock('../../../../services/build/buildConfiguration', () => ({
+    BuildConfiguration: {
+        active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU'],
+        setAvailable: (...args: unknown[]) => mockBuild.setAvailable(...args),
+        setAvailablePlatforms: (...args: unknown[]) => mockBuild.setAvailablePlatforms(...args),
+        set: (...args: unknown[]) => mockBuild.set(...args),
+        setPlatform: (...args: unknown[]) => mockBuild.setPlatform(...args),
+    },
+    solutionConfigurations: () => ['Debug', 'Release'],
+    solutionPlatforms: () => ['Any CPU'],
+}));
+const mockStartup: Record<string, jest.Mock> = { updateContext: jest.fn(), activeProfileName: jest.fn(() => undefined) };
+jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
+    StartupChoice: {
+        updateContext: (...args: unknown[]) => mockStartup.updateContext(...args),
+        activeProfileName: (...args: unknown[]) => mockStartup.activeProfileName(...args),
+    },
+}));
+const mockRefreshStartup = jest.fn(async () => undefined);
+jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({ refreshStartup: () => mockRefreshStartup() }));
+
+import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
+import { NodeIdService } from '../../../../services/solution/nodeIdService';
+import { FOCUSED_NODE_TYPE_CONTEXT } from '../../../../core/contextMenus';
+import { NodeIdString } from '../../../../types/nodeId';
+
+const fileA = NodeIdService.generateFileId('/repo/App/A.cs', '/repo/App/App.csproj');
+const fileB = NodeIdService.generateFileId('/repo/App/B.cs', '/repo/App/App.csproj');
+const projectId = NodeIdService.generateProjectId('/repo/App/App.csproj');
+const solutionId = NodeIdService.generateSolutionId('/repo/Shop.sln');
+
+function fakeSolution(solutionPath = '/repo/Shop.sln') {
+    return {
+        solutionPath,
+        solutionFile: { projects: [] },
+        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: jest.fn(async () => undefined) }]]),
+        getActiveFramework: () => 'net10.0',
+        forceRefreshAllProjects: jest.fn(async () => undefined),
+        onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
+        onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
+    };
+}
+
+function fakeView() {
+    const received: Listener[] = [];
+    const view = {
+        visible: true,
+        description: undefined as string | undefined,
+        posted: [] as any[],
+        show: jest.fn(),
+        webview: {
+            html: '',
+            options: undefined as any,
+            postMessage: (message: unknown) => { view.posted.push(message); return Promise.resolve(true); },
+            onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
+        },
+        onDidChangeVisibility: (listener: Listener) => mockOn('visibility')(listener),
+        onDidDispose: (listener: Listener) => mockOn('viewDisposed')(listener),
+        send: (message: unknown) => Promise.all(received.map(listener => listener(message))),
+        ofType: (type: string) => view.posted.filter(message => message.type === type),
+    };
+    return view;
+}
+
+const framework = { setSolution: jest.fn(), getFrameworkOptions: () => [{ label: 'Auto', value: undefined }, { label: '.NET 10.0', value: 'net10.0' }], getActiveFramework: () => 'net10.0', setActiveFramework: jest.fn() };
+const diagnostics = { counts: { errors: 1 }, onDidChange: (listener: Listener) => mockOn('diagnostics')(listener) };
+const iconTheme = { themeRoot: undefined as any, payloadFor: () => ({ name: 'seti' }), onDidChange: (listener: Listener) => mockOn('iconTheme')(listener) };
+const context = { workspaceState: { get: () => [], update: async () => undefined } };
+
+/** Lets the debounced rebuild of the tree run */
+const rebuild = () => jest.advanceTimersByTimeAsync(150);
+
+function create() {
+    const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
+    const view = fakeView();
+    provider.resolveWebviewView(view as any, {} as any, {} as any);
+    return { provider, view };
+}
+
+/** A provider whose tree is loaded */
+async function loaded() {
+    const created = create();
+    await rebuild();
+    created.view.posted.length = 0;
+    return created;
+}
+
+beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeEach(() => {
+    jest.useFakeTimers();
+    for (const key of Object.keys(mockListeners)) {
+        delete mockListeners[key];
+    }
+    mockExecuted.length = 0;
+    mockSolution = fakeSolution();
+    mockTree = [
+        { nodeId: solutionId, type: 'solution', name: 'Shop', children: [{ nodeId: projectId, type: 'project', name: 'App', children: [{ nodeId: fileA, type: 'file', name: 'A.cs' }] }] },
+    ];
+    mockEditor.current = undefined;
+    mockActiveTab.input = undefined;
+    mockTrackActiveItem.on = false;
+    mockShowAllFiles.on = false;
+    iconTheme.themeRoot = undefined;
+    jest.clearAllMocks();
+});
+afterEach(() => { jest.useRealTimers(); });
+
+describe('loading the tree', () => {
+    it('loads the solution once the view opens and sends the tree, its markers, the toolbar and the icon theme', async () => {
+        const { view } = create();
+        expect(view.webview.html).toBe('<html>tree</html>');
+        expect(view.webview.options).toEqual({ enableScripts: true, localResourceRoots: [expect.anything()] });
+        await rebuild();
+        expect(view.posted.map(message => message.type)).toEqual(['toolbarState', 'solutionData', 'diagnostics', 'toolbarState', 'iconTheme']);
+        expect(view.ofType('solutionData')[0].payload).toEqual({ projects: mockTree });
+        expect(view.ofType('diagnostics')[0].payload).toEqual({ markers: { projects: 1, counts: { errors: 1 } } });
+        expect(view.ofType('toolbarState')[0].payload).toMatchObject({
+            configuration: 'Debug', configurations: ['Debug', 'Release'], startup: 'net10.0', showAllFiles: false,
+            frameworks: [{ value: '', label: 'Auto', checked: false }, { value: 'net10.0', label: '.NET 10.0', checked: true }],
+        });
+        expect(view.ofType('iconTheme')[0].payload).toEqual({ theme: { name: 'seti' } });
+        expect(view.description).toBe('Debug · net10.0');
+        expect(mockBuild.setAvailable).toHaveBeenCalledWith(['Debug', 'Release']);
+        expect(mockShowAllFiles.setSolution).toHaveBeenCalledWith('/repo/Shop.sln');
+    });
+
+    it('shows the startup profile next to the title while one is active', async () => {
+        mockStartup.activeProfileName.mockReturnValue('Both');
+        const { view } = create();
+        await rebuild();
+        expect(view.description).toBe('Debug · Both');
+    });
+
+    it('lets the webview load the files of the icon theme', () => {
+        iconTheme.themeRoot = { toString: () => 'theme-root' };
+        const { view } = create();
+        expect(view.webview.options.localResourceRoots).toHaveLength(2);
+    });
+
+    it('finds the solution of the workspace when none is open, and sends an empty tree when there is none', async () => {
+        mockSolution = undefined;
+        mockDiscover.mockResolvedValue(undefined);
+        const { view } = create();
+        await rebuild();
+        expect(mockDiscover).toHaveBeenCalled();
+        expect(view.ofType('solutionData')).toEqual([{ type: 'solutionData', payload: { projects: [] } }]);
+    });
+
+    it('sends an empty tree for a solution file that could not be read', async () => {
+        mockSolution.solutionFile = undefined;
+        const { view } = create();
+        await rebuild();
+        expect(view.ofType('solutionData')[0].payload).toEqual({ projects: [] });
+        expect(mockBuildTree).not.toHaveBeenCalled();
+    });
+
+    it('shows an error and hides the loading bar when the tree cannot be built', async () => {
+        mockBuildTree.mockRejectedValueOnce(new Error('broken'));
+        const { view } = create();
+        await rebuild();
+        expect(view.posted.filter(message => message.type !== 'toolbarState'))
+            .toEqual([{ type: 'error', payload: { message: 'Failed to load solution data' } }, { type: 'hideLoading' }]);
+    });
+
+    it('listens to a solution once, refreshing the startup launches and tests, and rebuilds when it changes', async () => {
+        const { provider, view } = await loaded();
+        provider.refresh();
+        await rebuild();
+        expect(mockStartup.updateContext).toHaveBeenCalledTimes(1);
+        expect(mockExecuted).toContainEqual(['shinobi.internal.refreshTests']);
+        expect(listening('solutionChange:/repo/Shop.sln')).toBe(1);
+
+        view.posted.length = 0;
+        fire('solutionChange:/repo/Shop.sln');
+        await rebuild();
+        expect(view.ofType('solutionData')).toHaveLength(1);
+        fire('solutionParse:/repo/Shop.sln');
+        expect(mockRefreshStartup).toHaveBeenCalledTimes(2);
+    });
+
+    it('listens to the new solution instead after it was replaced', async () => {
+        const { provider } = await loaded();
+        mockSolution = fakeSolution('/repo/Renamed.sln');
+        provider.refresh();
+        await rebuild();
+        expect(listening('solutionChange:/repo/Shop.sln')).toBe(0);
+        expect(listening('solutionParse:/repo/Shop.sln')).toBe(0);
+        expect(listening('solutionChange:/repo/Renamed.sln')).toBe(1);
+    });
+
+    it('sends the loaded tree again without rebuilding it when the webview asks', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'getSolutionData' });
+        expect(view.ofType('solutionData')).toHaveLength(1);
+        expect(mockBuildTree).toHaveBeenCalledTimes(1);
+        expect(view.ofType('iconTheme')).toHaveLength(0);
+    });
+
+    it('sends new markers when the diagnostics change, and the icon theme when it changes', async () => {
+        const { view } = await loaded();
+        fire('diagnostics');
+        fire('iconTheme');
+        expect(view.posted.map(message => message.type)).toEqual(['diagnostics', 'iconTheme']);
+    });
+
+    it('sends nothing when no view is open', () => {
+        const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
+        fire('diagnostics');
+        fire('iconTheme');
+        provider.handleFileChange('/repo/Shop.sln', 'deleted');
+        expect(SolutionWebviewProvider.Instance).toBe(provider);
+    });
+});
+
+describe('the active file', () => {
+    it('tells the tree the file of the editor on load and whenever it changes', async () => {
+        mockEditor.current = { document: { uri: { fsPath: '/repo/App/A.cs', scheme: 'file' } } };
+        const { view } = create();
+        expect(view.posted).toEqual([{ type: 'activeFileChanged', payload: { filePath: '/repo/App/A.cs' } }]);
+        fire('activeEditor', { document: { uri: { fsPath: '/repo/App/B.cs' } } });
+        expect(view.posted[1]).toEqual({ type: 'activeFileChanged', payload: { filePath: '/repo/App/B.cs' } });
+        fire('activeEditor', undefined);
+        expect(view.posted).toHaveLength(2);
+    });
+
+    it('selects the file of a new editor quietly when tracking the active item is on', async () => {
+        mockTrackActiveItem.on = true;
+        mockExpansion.revealPath.mockResolvedValue(fileB);
+        const { view } = await loaded();
+        mockEditor.current = { document: { uri: { fsPath: '/repo/App/B.cs', scheme: 'file' } } };
+        fire('activeEditor', mockEditor.current);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, focus: false } }]);
+        expect(view.show).not.toHaveBeenCalled();
+    });
+
+    it('stops listening to the editor when the view is disposed or resolved again', async () => {
+        const { provider } = create();
+        expect(listening('activeEditor')).toBe(1);
+        provider.resolveWebviewView(fakeView() as any, {} as any, {} as any);
+        expect(listening('activeEditor')).toBe(1);
+        fire('viewDisposed');
+        expect(listening('activeEditor')).toBe(0);
+    });
+});
+
+describe('Sync with Active Document', () => {
+    it('selects and focuses the file of the active editor', async () => {
+        mockExpansion.revealPath.mockResolvedValue(fileA);
+        const { provider, view } = await loaded();
+        mockEditor.current = { document: { uri: { fsPath: '/repo/App/A.cs', scheme: 'file' } } };
+        await provider.syncWithActiveDocument();
+        expect(view.show).toHaveBeenCalledWith(false);
+        expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileA, focus: true } }]);
+        expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    it('uses the file of the active custom editor tab', async () => {
+        mockExpansion.revealPath.mockResolvedValue(fileA);
+        const { provider, view } = await loaded();
+        const vscode = jest.requireMock('vscode');
+        mockActiveTab.input = new vscode.TabInputCustom({ fsPath: '/repo/App/A.resx', scheme: 'file' });
+        await provider.syncWithActiveDocument();
+        expect(mockExpansion.revealPath).toHaveBeenCalledWith('/repo/App/A.resx', expect.anything(), expect.anything());
+        expect(view.ofType('selectNode')).toHaveLength(1);
+    });
+
+    it('says when the file is not part of the solution', async () => {
+        mockExpansion.revealPath.mockResolvedValue(undefined);
+        const { provider, view } = await loaded();
+        mockEditor.current = { document: { uri: { fsPath: '/tmp/notes.txt', scheme: 'file' } } };
+        await provider.syncWithActiveDocument();
+        expect(mockShowInformationMessage).toHaveBeenCalledWith('notes.txt is not part of the solution.');
+        expect(view.posted).toEqual([]);
+    });
+
+    it('does nothing for an editor that is no file', async () => {
+        const { provider } = await loaded();
+        mockEditor.current = { document: { uri: { fsPath: 'Untitled-1', scheme: 'untitled' } } };
+        await provider.syncWithActiveDocument();
+        expect(mockExpansion.revealPath).not.toHaveBeenCalled();
+    });
+});
+
+describe('tree messages', () => {
+    it('remembers the focused node for key bindings and tells VS Code its type', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
+        expect(provider.focusedNodeId).toBe(fileA);
+        expect(mockExecuted).toContainEqual(['setContext', FOCUSED_NODE_TYPE_CONTEXT, 'file']);
+        await view.send({ type: 'treeFocusChanged', payload: {} });
+        expect(mockExecuted[mockExecuted.length - 1]).toEqual(['setContext', FOCUSED_NODE_TYPE_CONTEXT, '']);
+    });
+
+    it('forgets the focused node when the view is hidden', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
+        view.visible = false;
+        fire('visibility');
+        expect(provider.focusedNodeId).toBeUndefined();
+        expect(mockExecuted[mockExecuted.length - 1]).toEqual(['setContext', FOCUSED_NODE_TYPE_CONTEXT, '']);
+    });
+
+    it('expands and collapses nodes', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'expandNode', payload: { nodeId: projectId } });
+        await view.send({ type: 'collapseNode', payload: { nodeId: projectId } });
+        await view.send({ type: 'expandNode', payload: {} });
+        expect(mockExpansion.handleExpandNode).toHaveBeenCalledWith(projectId, mockTree, expect.any(Function), context);
+        expect(mockExpansion.handleCollapseNode).toHaveBeenCalledWith(projectId, mockTree, expect.any(Function), context);
+        expect(mockExpansion.handleExpandNode).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs the toolbar buttons and sets the configuration, platform or framework its menu picked', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'toolbarAction', payload: { action: 'debug' } });
+        await view.send({ type: 'toolbarAction', payload: { action: 'setConfiguration', value: 'Release' } });
+        await view.send({ type: 'toolbarAction', payload: { action: 'setPlatform', value: 'Any CPU' } });
+        await view.send({ type: 'toolbarAction', payload: { action: 'setFramework', value: 'net10.0' } });
+        await view.send({ type: 'toolbarAction', payload: { action: 'setFramework', value: 'net1.0' } });
+        await view.send({ type: 'toolbarAction', payload: { action: 'workbench.action.quit' } });
+        expect(mockExecuted).toContainEqual(['shinobi.solution.debug']);
+        expect(mockExecuted).not.toContainEqual(['workbench.action.quit']);
+        expect(mockBuild.set).toHaveBeenCalledWith('Release');
+        expect(mockBuild.setPlatform).toHaveBeenCalledWith('Any CPU');
+        expect(framework.setActiveFramework.mock.calls).toEqual([['net10.0']]);
+        // The Dependencies tree and the toolbar follow the framework
+        await rebuild();
+        expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    it('ignores messages it does not know', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'somethingElse', payload: {} });
+        expect(view.posted).toEqual([]);
+    });
+
+    describe('dropping nodes', () => {
+        it('ignores a drop without nodes or target', async () => {
+            const { view } = await loaded();
+            await view.send({ type: 'moveNodes', payload: { nodeIds: 'x', targetNodeId: projectId } });
+            await view.send({ type: 'moveNodes', payload: { nodeIds: [fileA] } });
+            expect(mockActions.moveNodes).not.toHaveBeenCalled();
+        });
+
+        it('moves or copies the nodes, refreshes the tree and selects the moved nodes', async () => {
+            mockActions.moveNodes.mockResolvedValue({ targetNodeId: projectId, paths: ['/repo/App/B.cs'] });
+            mockExpansion.revealDrop.mockResolvedValueOnce([]).mockResolvedValueOnce([fileB]);
+            const { provider, view } = await loaded();
+            await view.send({ type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId, copy: true } });
+            expect(mockActions.moveNodes).toHaveBeenCalledWith([fileA], projectId, true);
+            expect(mockSolution.forceRefreshAllProjects).toHaveBeenCalled();
+            await rebuild();
+            // The moved file is not in the tree yet: it is looked for again with the next rebuild, the target opened once
+            expect(view.ofType('selectNode')).toEqual([]);
+            provider.refresh();
+            await rebuild();
+            expect(mockExpansion.revealDrop.mock.calls.map(call => call[3])).toEqual([true, false]);
+            expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, nodeIds: [fileB], focus: false } }]);
+        });
+
+        it('stops looking for moved nodes after a while', async () => {
+            mockActions.moveNodes.mockResolvedValue({ targetNodeId: projectId, paths: [] });
+            const { provider, view } = await loaded();
+            await view.send({ type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId } });
+            await rebuild();
+            await jest.advanceTimersByTimeAsync(11000);
+            provider.refresh();
+            await rebuild();
+            expect(mockExpansion.revealDrop).toHaveBeenCalledTimes(1);
+        });
+
+        it('opens a moved solution folder again under its new path', async () => {
+            const folderId = NodeIdService.generateSolutionFolderId('Libs', '/repo/Shop.sln', '{A}');
+            mockTree[0].children.push({ nodeId: folderId, type: 'solutionFolder', name: 'Libs' });
+            mockActions.moveNodes.mockResolvedValue({ targetNodeId: projectId, paths: [] });
+            mockExpansion.solutionFolderPath.mockImplementation(((id: string) => id === folderId ? ['Libs'] : ['Src']) as any);
+            mockExpansion.pathsAfterMove.mockReturnValue([['Src', 'Libs']]);
+            const { view } = await loaded();
+            await view.send({ type: 'moveNodes', payload: { nodeIds: [folderId], targetNodeId: projectId } });
+            await rebuild();
+            expect(mockExpansion.pathsAfterMove).toHaveBeenCalledWith([], ['Libs'], ['Src']);
+            expect(mockExpansion.openSolutionFolders).toHaveBeenCalledWith([['Src', 'Libs']], mockTree, context);
+        });
+    });
+});
+
+describe('project actions', () => {
+    const action = (view: ReturnType<typeof fakeView>, payload: object) => view.send({ type: 'projectAction', payload });
+
+    it('starts a new file or folder in the tree, and creates it once the name is confirmed', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'addFile', nodeId: projectId });
+        await action(view, { action: 'addFile', nodeId: projectId, data: { confirmed: true, name: 'C.cs' } });
+        await action(view, { action: 'addFolder', nodeId: projectId });
+        await action(view, { action: 'addFolder', nodeId: projectId, data: { confirmed: true, name: 'Models' } });
+        expect(mockNewItems.addFile).toHaveBeenCalledWith(projectId, expect.objectContaining({ context }));
+        expect(mockNewItems.createFile).toHaveBeenCalledWith(projectId, 'C.cs', expect.anything());
+        expect(mockNewItems.addFolder).toHaveBeenCalledWith(projectId, expect.anything());
+        expect(mockNewItems.createFolder).toHaveBeenCalledWith(projectId, 'Models', expect.anything());
+        expect(mockActions.handleProjectAction).not.toHaveBeenCalled();
+    });
+
+    it('lets the new item handlers refresh the tree', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'addFile', nodeId: projectId });
+        await mockNewItems.addFile.mock.calls[0][1].refreshTree('test');
+        expect(mockSolution.forceRefreshAllProjects).toHaveBeenCalled();
+    });
+
+    it('opens the Add New Item wizard', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'addNewItem', nodeId: projectId });
+        expect(mockNewItems.addNewItem).toHaveBeenCalledWith(projectId);
+    });
+
+    it('shows the Error List for the node, and nothing for a node that is gone', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'showDiagnostics', nodeId: projectId });
+        await action(view, { action: 'showDiagnostics', nodeId: fileB });
+        expect(mockExecuted.filter(call => call[0] === 'shinobi.internal.errorList.showScope')).toEqual([
+            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }],
+        ]);
+    });
+
+    it('hands other actions to the action service without refreshing', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'openFile', nodeId: fileA });
+        expect(mockActions.handleProjectAction).toHaveBeenCalledWith({ action: 'openFile', nodeId: fileA });
+        expect(mockSolution.forceRefreshAllProjects).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(150);
+        expect(view.posted).toEqual([]);
+    });
+
+    it('ignores an action without a node', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'openFile' });
+        expect(mockActions.handleProjectAction).not.toHaveBeenCalled();
+    });
+
+    it('rebuilds the tree after a solution folder or item changed the solution file', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'addSolutionFolder', nodeId: solutionId });
+        await rebuild();
+        expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    it('reloads the project files after a delete or rename', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'deleteFile', nodeId: fileA });
+        expect(mockSolution.forceRefreshAllProjects).toHaveBeenCalled();
+        await rebuild();
+        expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    it('does not refresh for a node id without a path', async () => {
+        const { view } = await loaded();
+        const parse = jest.spyOn(NodeIdService, 'parse').mockReturnValueOnce({ type: 'file' } as any);
+        await action(view, { action: 'deleteFile', nodeId: fileA });
+        parse.mockRestore();
+        expect(mockActions.handleProjectAction).toHaveBeenCalled();
+        expect(mockSolution.forceRefreshAllProjects).not.toHaveBeenCalled();
+    });
+});
+
+describe('native context menu commands', () => {
+    it('hands Rename back to the tree as an inline edit', async () => {
+        const { provider, view } = await loaded();
+        await provider.runNodeAction('rename', fileA);
+        expect(view.posted).toEqual([{ type: 'startRename', payload: { nodeId: fileA } }]);
+        expect(mockActions.handleProjectAction).not.toHaveBeenCalled();
+    });
+
+    it('runs a command on the clicked node when it is not part of a multi-selection', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeSelectionChanged', payload: { nodeIds: [fileB, projectId] } });
+        await provider.runNodeAction('deleteFile', fileA);
+        expect(mockActions.handleProjectAction).toHaveBeenCalledWith({ action: 'deleteFile', nodeId: fileA });
+        expect(mockActions.handleMultiAction).not.toHaveBeenCalled();
+    });
+
+    it('deletes all selected nodes that offer Delete, and refreshes the tree', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeSelectionChanged', payload: { nodeIds: [fileA, fileB, solutionId] } });
+        await provider.runNodeAction('deleteFile', fileA);
+        expect(mockActions.handleMultiAction).toHaveBeenCalledWith('deleteFile', [fileA, fileB]);
+        expect(mockSolution.forceRefreshAllProjects).toHaveBeenCalled();
+    });
+
+    it('copies all selected files without refreshing the tree', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeSelectionChanged', payload: { nodeIds: [fileA, fileB] } });
+        await provider.runNodeAction('copy', fileB);
+        expect(mockActions.handleMultiAction).toHaveBeenCalledWith('copy', [fileA, fileB]);
+        expect(mockSolution.forceRefreshAllProjects).not.toHaveBeenCalled();
+    });
+
+    it('runs on the clicked node alone when only it offers the command', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeSelectionChanged', payload: { nodeIds: [fileA, solutionId] as NodeIdString[] } });
+        await provider.runNodeAction('deleteFile', fileA);
+        expect(mockActions.handleMultiAction).not.toHaveBeenCalled();
+        expect(mockActions.handleProjectAction).toHaveBeenCalledWith({ action: 'deleteFile', nodeId: fileA });
+    });
+
+    it('runs commands that do not act on a selection only on the clicked node', async () => {
+        const { provider, view } = await loaded();
+        await view.send({ type: 'treeSelectionChanged', payload: { nodeIds: [fileA, fileB] } });
+        await provider.runNodeAction('openFile', fileA);
+        expect(mockActions.handleMultiAction).not.toHaveBeenCalled();
+        expect(mockActions.handleProjectAction).toHaveBeenCalledWith({ action: 'openFile', nodeId: fileA });
+    });
+});
+
+describe('title bar commands and file changes', () => {
+    it('collapses all nodes and sends the tree, once one is loaded', async () => {
+        const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
+        await provider.collapseAll();
+        expect(mockExpansion.collapseAll).not.toHaveBeenCalled();
+
+        const { provider: withTree, view } = await loaded();
+        await withTree.collapseAll();
+        expect(mockExpansion.collapseAll).toHaveBeenCalledWith(mockTree, context);
+        expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    it('Show All Files toggles, reloads every project and rebuilds the tree', async () => {
+        const { provider, view } = await loaded();
+        await provider.toggleShowAllFiles();
+        expect(mockShowAllFiles.toggle).toHaveBeenCalled();
+        expect(mockSolution.projects.get('/repo/App/App.csproj').reloadFileTree).toHaveBeenCalled();
+        await rebuild();
+        expect(view.ofType('toolbarState')[0].payload.showAllFiles).toBe(true);
+    });
+
+    it('empties the tree when the open solution file is deleted', async () => {
+        const { provider, view } = await loaded();
+        provider.handleFileChange('/repo/Shop.sln', 'deleted');
+        expect(view.posted).toEqual([{ type: 'solutionData', payload: { projects: [] } }]);
+    });
+
+    it('rebuilds the tree when a solution, project or other file changes', async () => {
+        const { provider, view } = await loaded();
+        provider.handleFileChange('/repo/Other.sln', 'deleted');
+        provider.handleFileChange('/repo/App/App.csproj', 'changed');
+        provider.handleFileChange('/repo/App/A.cs', 'created');
+        await rebuild();
+        expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    it('stops listening when disposed', async () => {
+        const { provider } = await loaded();
+        provider.dispose();
+        expect(listening('diagnostics')).toBe(0);
+        expect(listening('iconTheme')).toBe(0);
+        expect(listening('activeEditor')).toBe(0);
+        expect(listening('solutionChange:/repo/Shop.sln')).toBe(0);
+        expect(listening('solutionParse:/repo/Shop.sln')).toBe(0);
+    });
+});
