@@ -1,0 +1,56 @@
+# Credits: features from other Solution Explorers
+
+Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one, and tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code). This page lists what we took or are taking from each project, and its state. Code copied from them keeps their MIT notice in `THIRD_PARTY_NOTICES.txt`.
+
+States: **Done** (with the release it came in) · **Planned** · **On request** (built when someone asks for it) · **Not planned** (with the reason).
+
+## C# Solution Explorer (jomblebee)
+
+[Jomblebee/csharp-solution-explorer](https://github.com/Jomblebee/csharp-solution-explorer), MIT. Its Solution Explorer, Dependencies, NuGet manager, tests view, item templates, project commands, startup project and file nesting were already part of Shinobi.
+
+| Feature | State | Ours |
+|---|---|---|
+| Project Properties editor: Application, Build, Package and Debug pages, where each value comes from, launch profile editing (their property scanner, writer and classification, the launchSettings.json reader and writer, ported with their tests) | Done, 1.1.0 | [Project Properties](project-properties.md) |
+| Dependencies tree: outdated packages and nested project references | Planned | |
+| Build options | Planned | |
+| Options tab (the settings grouped like Visual Studio's Tools > Options) | Planned | |
+| Test output verbosity | Planned | |
+| Test Run Dashboard | Planned | |
+| Code coverage | Planned | |
+| Status bar: startup project and launch profile | Planned | |
+| Debugging in an external terminal with netcoredbg | Planned | |
+| Own debugger when no C# extension is installed | Planned | |
+| Own C# language server when no C# extension is installed | Planned | |
+| Add Package... quick pick in the tree | On request: Visual Studio has none, Manage NuGet Packages covers it | [Roadmap](roadmap.md#on-request) |
+| F5 ignoring `launch.json` | Not planned: F5 already starts the startup project, `launch.json` stays yours | |
+| Test detection from source text | Not planned: tests come from the test platform, as in Visual Studio | |
+
+## vscode-solution-explorer (Fernando Escolar)
+
+[fernandoescolar/vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer), MIT, the Solution Explorer many VS Code users started with. Most of what it does was already part of Shinobi: opening and finding solutions, the tree, file and folder commands, solution folders and items, projects, references, packages, the NuGet sources, build, run, test, pack and publish, Sync Namespaces, file nesting, drag and drop, the startup project. Project files are edited in place, keeping their formatting.
+
+| Feature | State | Ours |
+|---|---|---|
+| Pasting a file into its own folder makes a copy (`Name - Copy.cs`, as in Visual Studio) | Planned | |
+| Project icons by kind (web, test, library) | Planned | |
+| wwwroot after Properties, with its own icon | Planned | |
+| Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Planned | |
+| `.sln` syntax highlighting (their grammar) | Planned | |
+| Open in Solution Explorer from VS Code's Explorer | Planned | |
+| The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`) | Planned | |
+| Preview of the selected file on a single click (Visual Studio's Preview Selected Items) | Planned | |
+| Add As Link (asked for in their issues) | Planned | |
+| More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj` | Planned | |
+| Convert to Central Package Management (`Directory.Packages.props`) | Planned | |
+| NuGet versions and completion in project files and `Directory.*.props` | Planned | |
+| Move projects and solution folders with Cut and Paste | Planned | |
+| Update... on a package in the tree | Planned | |
+| Refresh button | Planned | |
+| The tree follows the active solution configuration | Planned | |
+| Pre-build and post-build events in Project Properties (asked for in their issues) | Planned | |
+| The Solution Explorer inside VS Code's Explorer | Planned | |
+| F# compile order: Add Above/Below, Move Up/Down | Planned | |
+| `dotnet` output on Windows with a non-UTF-8 code page | Planned (to check) | |
+| Several solutions side by side in one tree | Not planned: Visual Studio has one solution open; Open Solution switches | [Solution Explorer](solution-explorer.md) |
+| Custom terminal commands for each action | Not planned: Visual Studio has no such thing; build settings belong in `Directory.Build.props` and publish profiles | |
+| Per-repository file templates (handlebars) | Not planned: custom item templates are `dotnet new` templates, as in Visual Studio | [Templates](templates.md) |

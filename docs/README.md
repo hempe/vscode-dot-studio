@@ -47,4 +47,5 @@ No solution yet? **.NET: Create New Project...** creates one with its first proj
 
 - [Roadmap](roadmap.md): what's next, known bugs and limitations
 - [History](history.md): what's done, by topic in the order it was built
+- [Credits](credits.md): features from other Solution Explorers (C# Solution Explorer, vscode-solution-explorer) and their state
 - [Developer guide](../DEVELOPER.md): build, run and test the extension; [Manual testing](manual-testing.md) lists what still needs a check in VS Code itself
