@@ -85,7 +85,6 @@ What the Playwright checks in `scripts/spikes/playwright` cannot do or that make
 
 ### What is left of the ticked entries above
 
-- [ ] Ctrl+Shift+A (Add New Item) and Shift+Alt+A (Add Existing Item) on a project and on a folder in the Solution Explorer: the wizard / file dialog opens for that node; Shift+Alt+A in a C# editor is still Toggle Block Comment; Alt+F still does not open the File menu from the tree (1.2.0)
 - [ ] Transitive packages: the manager on a single project (not only the solution), Install on a transitive package adding a direct reference, and the "Transitively referenced by" hover on a project's version
 - [ ] Test Explorer: running a single test, debugging a test (the debugger attaches to the test host), Run/Debug Tests from the Solution Explorer's menu
 - [ ] Error List: the column filters (the filter icon of Code, Project, File) and that a click on a code opens the browser
@@ -127,6 +126,7 @@ What the Playwright checks in `scripts/spikes/playwright` cannot do or that make
 
 ### Starts from the context menus or wizards that go on from them (the menus are in the page with `window.menuStyle: custom`: still to be automated)
 
+- [ ] Ctrl+Shift+A (Add New Item) and Shift+Alt+A (Add Existing Item) on a project and on a folder in the Solution Explorer: the wizard / file dialog opens for that node; Shift+Alt+A in a C# editor is still Toggle Block Comment; Alt+F still does not open the File menu from the tree (1.2.0)
 - [ ] Select Solution Platform... in the title bar (only with several platforms) and the view title (`Debug | x64 · net9.0`); F5 and Pack use the mapped configuration and platform
 - [ ] Service references in VS Code with the `SoapClient` project in ApiDotNetTestProject: add from `wsdl/CardOperations.wsdl`, update, remove, and update a reference Visual Studio created
 - [ ] Entity Framework menu (a web project with a `DbContext` and `Microsoft.EntityFrameworkCore.Sqlite`, a separate class library with the DbContext, `dotnet-ef` installed): right-click the project > Entity Framework > Add Migration... asks for a name, finds the DbContext (a picker with two), runs `dotnet ef migrations add` in the terminal panel with the startup project (the web project itself, or the solution's startup project for the library) and the migration files appear; Update Database asks, then creates/updates the database; Remove Last Migration asks, then deletes the migration (and fails with EF's message when it is applied); a project without EF packages and an unloaded project have no such submenu; without `dotnet-ef` installed the error offers Install dotnet-ef; a library with no startup project set tells you to set one
