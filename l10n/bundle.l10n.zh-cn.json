@@ -956,5 +956,7 @@
   "{0} is unloaded. Reload the project to see its properties.": "{0} 已卸载。请重新加载项目以查看其属性。",
   "Open a solution to see the properties of its projects.": "请打开一个解决方案以查看其项目的属性。",
   "The solution has no projects.": "该解决方案没有项目。",
-  "Select the project whose properties to show": "选择要显示其属性的项目"
+  "Select the project whose properties to show": "选择要显示其属性的项目",
+  "Install for this Repository": "为此仓库安装",
+  "Install Globally": "全局安装"
 }

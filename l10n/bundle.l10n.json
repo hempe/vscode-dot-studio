@@ -956,5 +956,7 @@
   "{0} is unloaded. Reload the project to see its properties.": "{0} is unloaded. Reload the project to see its properties.",
   "Open a solution to see the properties of its projects.": "Open a solution to see the properties of its projects.",
   "The solution has no projects.": "The solution has no projects.",
-  "Select the project whose properties to show": "Select the project whose properties to show"
+  "Select the project whose properties to show": "Select the project whose properties to show",
+  "Install for this Repository": "Install for this Repository",
+  "Install Globally": "Install Globally"
 }
