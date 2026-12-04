@@ -12,6 +12,7 @@ import { excludeEdit, includeEdit, includeItemCount, INCLUDE_CONFIRM_LIMIT, list
 import { itemsWithoutExcludes } from '../../project/items/defaultItems';
 import { linkedDeleteDetail, removeLinkedItem } from '../../project/items/linkedItems';
 import { pathKey } from '../../project/items/projectItems';
+import { copyName } from './copyName';
 import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
 
@@ -330,7 +331,13 @@ export async function handleCut(nodeId: NodeId): Promise<void> {
 /** Copies or moves one file or folder into `pasteTargetPath`, asking before replacing; returns where it went (undefined: not done) */
 export async function pasteOne(sourcePath: string, pasteTargetPath: string, operation: 'copy' | 'cut'): Promise<string | undefined> {
     const sourceName = path.basename(sourcePath);
-    const destinationPath = path.join(pasteTargetPath, sourceName);
+    // Into the folder it came from, as in Visual Studio: a cut changes nothing, a copy is named "Name - Copy.cs"
+    const sameFolder = pathKey(path.resolve(path.dirname(sourcePath))) === pathKey(path.resolve(pasteTargetPath));
+    if (sameFolder && operation === 'cut') {
+        return undefined;
+    }
+    const destinationName = sameFolder ? copyName(sourceName, name => fs.existsSync(path.join(pasteTargetPath, name))) : sourceName;
+    const destinationPath = path.join(pasteTargetPath, destinationName);
 
     const sourceUri = vscode.Uri.file(sourcePath);
     const destinationUri = vscode.Uri.file(destinationPath);

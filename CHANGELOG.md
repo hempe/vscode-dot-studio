@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- **Fixed, Paste into the same folder:** a copied file or folder pasted into the folder it came from asked to replace it with itself; it is now a copy named as in Visual Studio (`Program - Copy.cs`, `Program - Copy (2).cs`, `Models - Copy`), and a cut pasted there changes nothing (from vscode-solution-explorer's Duplicate).
+
 ## 1.1.0
 
 - **Credits:** features ported from C# Solution Explorer by jomblebee (MIT) carry its licence in THIRD_PARTY_NOTICES.txt.

@@ -31,7 +31,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 
 | Feature | State | Ours |
 |---|---|---|
-| Pasting a file into its own folder makes a copy (`Name - Copy.cs`, as in Visual Studio) | Planned | |
+| Pasting a file into its own folder makes a copy (`Name - Copy.cs`, as in Visual Studio) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Project icons by kind (web, test, library) | Planned | |
 | wwwroot after Properties, with its own icon | Planned | |
 | Keys for Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A) | Planned | |
