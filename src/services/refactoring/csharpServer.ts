@@ -163,12 +163,15 @@ export class CSharpServer {
     private markIncompatible(detail: string): ServerExtensionIncompatibleError {
         if (!this.incompatible) {
             const extension = csharpExtension();
-            const version = extension ? `${extension.id} ${extension.packageJSON?.version ?? ''}`.trim() : 'the C# extension';
+            const installed = extension ? `${extension.id} ${extension.packageJSON?.version ?? ''}`.trim() : undefined;
+            const version = installed ?? 'the C# extension'; // for the log and the issue, which stay English
             log.warn(`The language server of ${version} cannot use the refactorings: ${detail}`);
             this.incompatible = new ServerExtensionIncompatibleError(detail);
             const report = t('Report Issue');
             void vscode.window.showWarningMessage(
-                t('The refactorings of Shinobi .NET Studio cannot run in the language server of {0}, so Ctrl+. shows only the server\'s own. Everything else works; an update of Shinobi .NET Studio will support this version.', version),
+                installed
+                    ? t('The refactorings of Shinobi .NET Studio cannot run in the language server of {0}, so Ctrl+. shows only the server\'s own. Everything else works; an update of Shinobi .NET Studio will support this version.', installed)
+                    : t('The refactorings of Shinobi .NET Studio cannot run in the language server of the C# extension, so Ctrl+. shows only the server\'s own. Everything else works; an update of Shinobi .NET Studio will support this version.'),
                 report,
             ).then(answer => {
                 if (answer === report) {

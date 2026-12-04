@@ -122,13 +122,13 @@ export async function offerNuGetV3Migration(solutionPath: string, deps: NuGetV3O
         return;
     }
 
-    const update = 'Update';
-    const notNow = 'Not Now';
-    const never = "Don't Ask Again";
+    const update = t('Update');
+    const notNow = t('Not Now');
+    const never = t("Don't Ask Again");
     const names = candidates.map(file => path.relative(solutionDir, file) || path.basename(file)).join(', ');
     const choice = await deps.ask(
-        `${names} lists nuget.org by an old address. Package vulnerabilities (the NuGet manager, \`dotnet list package --vulnerable\`, NuGet Audit) come from the V3 feed only, `
-        + `and an address like https://www.nuget.org/api/v3/ is taken for a V2 feed and fails. Change it to ${NUGET_ORG_V3}?`,
+        t('{0} lists nuget.org by an old address. Package vulnerabilities (the NuGet manager, `dotnet list package --vulnerable`, NuGet Audit) come from the V3 feed only, and an address like https://www.nuget.org/api/v3/ is taken for a V2 feed and fails. Change it to {1}?',
+            names, NUGET_ORG_V3),
         update, notNow, never);
     if (choice === never) {
         await NuGetV3Offer.decline(solutionDir);

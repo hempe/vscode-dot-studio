@@ -10,10 +10,8 @@ const DISMISSED_KEY = 'shinobi.devCert.dismissed';
 const CHECK_TIMEOUT = 15000;
 const DEV_CERTS_DOCS = 'https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs';
 
-const TERMINAL_NAME = 'HTTPS certificate';
-const TRUST = 'Trust Certificate';
-const NOT_NOW = 'Not Now';
-const DONT_ASK = "Don't Ask Again";
+/** The terminal that trusts the certificate, recognized by its name when it closes */
+const terminalName = () => t('HTTPS certificate');
 
 let globalState: vscode.Memento | undefined;
 /** The check of this window session: set when it starts, cleared when the user chose Trust */
@@ -23,7 +21,7 @@ let session: Promise<DevCertStatus | undefined> | undefined;
 export function initDevCertCheck(context: vscode.ExtensionContext): void {
     globalState = context.globalState;
     context.subscriptions.push(vscode.window.onDidCloseTerminal(terminal => {
-        if (terminal.name === TERMINAL_NAME) {
+        if (terminal.name === terminalName()) {
             session = undefined;
         }
     }));
@@ -40,29 +38,32 @@ function readStatus(): Promise<DevCertStatus> {
     });
 }
 
-const linuxNote = () => process.platform === 'linux'
-    ? ` Trusting is only partial on Linux, browsers need manual steps: ${DEV_CERTS_DOCS}`
-    : '';
+/** A sentence of its own, added to the messages on Linux */
+const withLinuxNote = (text: string) => process.platform === 'linux'
+    ? `${text} ${t('Trusting is only partial on Linux, browsers need manual steps: {0}', DEV_CERTS_DOCS)}`
+    : text;
 
 function message(status: DevCertStatus): string {
-    return status.state === 'none'
-        ? `There is no HTTPS development certificate: trusting one creates it, https://localhost shows a certificate warning in the browser until then.${linuxNote()}`
-        : `The HTTPS development certificate is not trusted: https://localhost will show a certificate warning in the browser.${linuxNote()}`;
+    return withLinuxNote(status.state === 'none'
+        ? t('There is no HTTPS development certificate: trusting one creates it, https://localhost shows a certificate warning in the browser until then.')
+        : t('The HTTPS development certificate is not trusted: https://localhost will show a certificate warning in the browser.'));
 }
 
 /** Runs `dotnet dev-certs https --trust` in a visible terminal; the next start checks the certificate again */
 function runTrust(): void {
-    const terminal = vscode.window.createTerminal(TERMINAL_NAME);
+    const terminal = vscode.window.createTerminal(terminalName());
     terminal.show();
     terminal.sendText('dotnet dev-certs https --trust');
     session = undefined;
 }
 
 async function prompt(status: DevCertStatus): Promise<void> {
-    const choice = await vscode.window.showWarningMessage(message(status), TRUST, NOT_NOW, DONT_ASK);
-    if (choice === TRUST) {
+    const trust = t('Trust Certificate');
+    const dontAsk = t("Don't Ask Again");
+    const choice = await vscode.window.showWarningMessage(message(status), trust, t('Not Now'), dontAsk);
+    if (choice === trust) {
         runTrust();
-    } else if (choice === DONT_ASK) {
+    } else if (choice === dontAsk) {
         await globalState?.update(DISMISSED_KEY, true);
     }
 }
@@ -110,7 +111,7 @@ export async function trustDevCertificate(): Promise<void> {
     if (status.state === 'trusted') {
         vscode.window.showInformationMessage(t('The HTTPS development certificate is trusted.'));
     } else if (status.state === 'partial') {
-        vscode.window.showInformationMessage(t('The HTTPS development certificate is trusted by some stores only (partial).{0}', linuxNote()));
+        vscode.window.showInformationMessage(withLinuxNote(t('The HTTPS development certificate is trusted by some stores only (partial).')));
     } else {
         runTrust();
     }

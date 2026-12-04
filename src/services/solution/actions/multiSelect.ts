@@ -31,28 +31,28 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
         switch (action) {
             case 'deleteFile':
                 if (await confirm(multiDeleteQuestion(nodes.length,
-                    nodes.filter(node => node.type === 'file' && projectsLinking(node.path).length > 0).map(node => node.path)), 'Delete')) {
+                    nodes.filter(node => node.type === 'file' && projectsLinking(node.path).length > 0).map(node => node.path)), t('Delete'))) {
                     for (const node of nodes) {
                         await vscode.workspace.fs.delete(vscode.Uri.file(node.path), { recursive: true, useTrash: true });
                     }
                 }
                 break;
             case 'removeProject':
-                if (solution && await confirm(t('Remove {0} projects from the solution? Their files stay on disk.', nodes.length), 'Remove')) {
+                if (solution && await confirm(t('Remove {0} projects from the solution? Their files stay on disk.', nodes.length), t('Remove'))) {
                     for (const node of nodes) {
                         await solution.removeProject(node.path);
                     }
                 }
                 break;
             case 'removeSolutionItem':
-                if (solution && await confirm(t('Remove {0} items from the solution? The files stay on disk.', nodes.length), 'Remove')) {
+                if (solution && await confirm(t('Remove {0} items from the solution? The files stay on disk.', nodes.length), t('Remove'))) {
                     for (const node of nodes) {
                         await solution.removeSolutionItem(node.path);
                     }
                 }
                 break;
             case 'removeDependency':
-                if (await confirm(t('Remove {0} references from their projects?', nodes.length), 'Remove')) {
+                if (await confirm(t('Remove {0} references from their projects?', nodes.length), t('Remove'))) {
                     for (const node of nodes) {
                         const info = NodeIdService.getDependencyInfoFromNode(node);
                         if (info) {

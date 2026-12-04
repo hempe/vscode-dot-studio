@@ -370,7 +370,7 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
 
     } catch (error) {
         log.error('Error performing bulk package updates:', error);
-        vscode.window.showErrorMessage(t('Error updating packages: {0}', error instanceof Error ? error.message : 'Unknown error'));
+        vscode.window.showErrorMessage(t('Error updating packages: {0}', error instanceof Error ? error.message : t('Unknown error')));
 
         // Send failure completion message
         sendToUi(webview, {
@@ -448,7 +448,7 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 
     } catch (error) {
         log.error('Error performing bulk package consolidation:', error);
-        vscode.window.showErrorMessage(t('Error consolidating packages: {0}', error instanceof Error ? error.message : 'Unknown error'));
+        vscode.window.showErrorMessage(t('Error consolidating packages: {0}', error instanceof Error ? error.message : t('Unknown error')));
 
         // Send failure completion message
         sendToUi(webview, {

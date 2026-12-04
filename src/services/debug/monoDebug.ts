@@ -43,7 +43,7 @@ export async function ensureMonoDebugging(): Promise<boolean> {
         return true;
     }
 
-    const install = `Install ${MONO_DEBUG_EXTENSION}`;
+    const install = t('Install {0}', MONO_DEBUG_EXTENSION);
     const choice = await vscode.window.showWarningMessage(
         t('Running and debugging .NET Framework projects on this system needs the Mono Debug extension ({0}).', MONO_DEBUG_EXTENSION),
         install

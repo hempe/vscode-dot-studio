@@ -33,7 +33,7 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
 
     const startup = efStartup(project, deps.isExecutable(project), deps.solutionStartup());
     if (startup.needed) {
-        deps.warn(`Entity Framework runs the startup project's configuration (connection string, services): ${name} cannot start. Set the project that starts your application as startup project first.`);
+        deps.warn(t("Entity Framework runs the startup project's configuration (connection string, services): {0} cannot start. Set the project that starts your application as startup project first.", name));
         return;
     }
     const base = { project, startupProject: startup.startupProject };
@@ -50,21 +50,25 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
     const contexts = parseDbContexts(await deps.listContexts(['ef', 'dbcontext', 'list', '--project', project, ...(startup.startupProject ? ['--startup-project', startup.startupProject] : [])], cwd).catch(() => ''));
     let context: string | undefined;
     if (contexts.length > 1) {
-        context = await deps.pick(contexts, `Which DbContext of ${name}?`);
+        context = await deps.pick(contexts, t('Which DbContext of {0}?', name));
         if (!context) {
             return;
         }
     }
     const target = { ...base, context };
-    const where = startup.startupProject ? ` with the configuration of ${path.basename(startup.startupProject, path.extname(startup.startupProject))}` : '';
+    const updateQuestion = startup.startupProject
+        ? t('Apply the pending migrations of {0} to the database with the configuration of {1}?', name, path.basename(startup.startupProject, path.extname(startup.startupProject)))
+        : t('Apply the pending migrations of {0} to the database?', name);
 
-    if (action === 'updateDatabase' && !await deps.confirm(`Apply the pending migrations of ${name} to the database${where}?`, 'Update Database')) {
+    if (action === 'updateDatabase' && !await deps.confirm(updateQuestion, t('Update Database'))) {
         return;
     }
-    if (action === 'removeMigration' && !await deps.confirm(`Remove the last migration of ${name}? Its files are deleted; this fails when it is already applied to the database.`, 'Remove Migration')) {
+    if (action === 'removeMigration' && !await deps.confirm(t('Remove the last migration of {0}? Its files are deleted; this fails when it is already applied to the database.', name), t('Remove Migration'))) {
         return;
     }
-    await deps.run(efArgs(action, target, migrationName), cwd, `${action === 'addMigration' ? `Add Migration ${migrationName}` : action === 'updateDatabase' ? 'Update Database' : 'Remove Migration'} (${name})`);
+    await deps.run(efArgs(action, target, migrationName), cwd, action === 'addMigration'
+        ? t('Add Migration {0} ({1})', migrationName, name)
+        : action === 'updateDatabase' ? t('Update Database ({0})', name) : t('Remove Migration ({0})', name));
 }
 
 const vscodeDeps: EfDeps = {

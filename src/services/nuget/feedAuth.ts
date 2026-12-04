@@ -58,9 +58,9 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
             ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted with Windows DPAPI, which only works on Windows.', source.name, plainStatus(status), path.basename(credential.file))
             : t('NuGet feed \'{0}\' needs credentials ({1}), but no NuGet.Config has any for it.', source.name, plainStatus(status));
 
-    const enterToken = credential.kind === 'none' ? 'Enter Token...' : 'Enter New Token...';
-    const openConfig = 'Open NuGet.Config';
-    const details = 'What to Do';
+    const enterToken = credential.kind === 'none' ? t('Enter Token...') : t('Enter New Token...');
+    const openConfig = t('Open NuGet.Config');
+    const details = t('What to Do');
     const actions = [enterToken, ...(credential.kind !== 'none' ? [openConfig] : []), details];
     let choice = await vscode.window.showWarningMessage(message, ...actions);
 
@@ -68,10 +68,12 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
         const detail = [
             ...help.steps.map(step => `• ${step}`),
             '',
-            where ? `Credentials: ${where}` : `Checked: ${nugetConfigFiles(startDir).join(', ') || 'no NuGet.Config files found'}`,
-            `Source: ${source.url}`,
+            where ? t('Credentials: {0}', where) : nugetConfigFiles(startDir).length > 0
+                ? t('Checked: {0}', nugetConfigFiles(startDir).join(', '))
+                : t('Checked: no NuGet.Config files found'),
+            t('Source: {0}', source.url),
         ].join('\n');
-        const howTo = help.tokenUrl ? `Create a Token${help.provider ? ` (${help.provider})` : ''}` : undefined;
+        const howTo = help.tokenUrl ? help.provider ? t('Create a Token ({0})', help.provider) : t('Create a Token') : undefined;
         choice = await vscode.window.showWarningMessage(message, { modal: true, detail },
             enterToken, ...(howTo ? [howTo] : []), ...(credential.kind !== 'none' ? [openConfig] : []));
         if (howTo && choice === howTo) {

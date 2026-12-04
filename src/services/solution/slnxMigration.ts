@@ -55,9 +55,9 @@ export async function offerSlnxMigration(solutionPath: string, deps: Partial<Sln
     }
 
     const name = path.basename(solutionPath);
-    const convert = 'Convert';
-    const notNow = 'Not Now';
-    const never = "Don't Ask Again";
+    const convert = t('Convert');
+    const notNow = t('Not Now');
+    const never = t("Don't Ask Again");
     const choice = await vscode.window.showInformationMessage(
         t('{0} uses the old solution format. Convert it to .slnx, the format of Visual Studio 2022 17.13 and later and the .NET 10 SDK?', name),
         convert, notNow, never);
@@ -77,8 +77,8 @@ export async function offerSlnxMigration(solutionPath: string, deps: Partial<Sln
         return;
     }
 
-    const remove = `Delete ${name}`;
-    const keep = 'Keep Both';
+    const remove = t('Delete {0}', name);
+    const keep = t('Keep Both');
     const answer = await vscode.window.showWarningMessage(
         t('Created {0}. Delete {1}? Teammates on older Visual Studio versions (before 2022 17.13) still need it; with both files you are asked which solution to open each time.',
             path.basename(slnxPath), name),

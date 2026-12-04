@@ -129,9 +129,11 @@ export async function runSyncNamespaces(node: { kind: 'project' | 'folder'; path
         return;
     }
 
-    const sync = 'Sync';
+    const sync = t('Sync');
     const choice = await vscode.window.showInformationMessage(
-        t('Sync namespaces of {0} {1} in {2} to match their folders? Other files that use them are updated too.', files.length, files.length === 1 ? 'file' : 'files', name),
+        files.length === 1
+            ? t('Sync namespaces of 1 file in {0} to match its folder? Other files that use it are updated too.', name)
+            : t('Sync namespaces of {0} files in {1} to match their folders? Other files that use them are updated too.', files.length, name),
         { modal: true }, sync);
     if (choice !== sync) {
         return;
@@ -144,7 +146,7 @@ export async function runSyncNamespaces(node: { kind: 'project' | 'folder'; path
         (progress, token) => {
             let last = 0;
             return syncNamespaces(files, createDeps(node.kind === 'project' ? node.path : undefined), token, (index, total, file) => {
-                progress.report({ message: `${index} of ${total}: ${path.relative(root, file)}`, increment: (index - last) * 100 / total });
+                progress.report({ message: t('{0} of {1}: {2}', index, total, path.relative(root, file)), increment: (index - last) * 100 / total });
                 last = index;
             });
         });
@@ -159,7 +161,7 @@ export async function runSyncNamespaces(node: { kind: 'project' | 'folder'; path
 
     const summary = syncSummary(result, files.length);
     log.info(summary.text);
-    const show = summary.details ? 'Show Details' : undefined;
+    const show = summary.details ? t('Show Details') : undefined;
     const items = show ? [show] : [];
     const picked = summary.level === 'warning'
         ? await vscode.window.showWarningMessage(summary.text, ...items)

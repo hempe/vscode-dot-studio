@@ -1,3 +1,5 @@
+import { t } from '../../core/i18n';
+
 /** What to do when a feed rejects its credentials, for the feeds teams commonly use */
 export interface FeedHelp {
     /** Azure DevOps, GitHub Packages, ...; undefined for feeds we don't know */
@@ -12,7 +14,7 @@ export function feedHelp(url: string): FeedHelp {
     try {
         parsed = new URL(url);
     } catch {
-        return { steps: ['Check the source URL in NuGet.Config.'] };
+        return { steps: [t('Check the source URL in NuGet.Config.')] };
     }
     const host = parsed.hostname.toLowerCase();
     const segments = parsed.pathname.split('/').filter(Boolean);
@@ -24,9 +26,9 @@ export function feedHelp(url: string): FeedHelp {
             provider: 'Azure DevOps',
             tokenUrl,
             steps: [
-                `Create a personal access token in ${azureOrg} with the scope Packaging (Read), or Packaging (Read & write) to push packages.`,
-                'Store it as the password of this source (Enter New Token); any non-empty username works.',
-                'Alternative: the Azure Artifacts Credential Provider signs dotnet restore in without a stored token.',
+                t('Create a personal access token in {0} with the scope Packaging (Read), or Packaging (Read & write) to push packages.', azureOrg),
+                t('Store it as the password of this source (Enter New Token); any non-empty username works.'),
+                t('Alternative: the Azure Artifacts Credential Provider signs dotnet restore in without a stored token.'),
             ],
         };
     }
@@ -35,8 +37,10 @@ export function feedHelp(url: string): FeedHelp {
             provider: 'GitHub Packages',
             tokenUrl: 'https://github.com/settings/tokens',
             steps: [
-                'Create a personal access token (classic) with the scope read:packages (write:packages to push).',
-                `Store it as the password of this source (Enter New Token) with your GitHub user name${segments[0] ? `; the feed belongs to ${segments[0]}` : ''}.`,
+                t('Create a personal access token (classic) with the scope read:packages (write:packages to push).'),
+                segments[0]
+                    ? t('Store it as the password of this source (Enter New Token) with your GitHub user name; the feed belongs to {0}.', segments[0])
+                    : t('Store it as the password of this source (Enter New Token) with your GitHub user name.'),
             ],
         };
     }
@@ -45,8 +49,8 @@ export function feedHelp(url: string): FeedHelp {
             provider: 'GitLab',
             tokenUrl: `${parsed.origin}/-/user_settings/personal_access_tokens`,
             steps: [
-                'Create a personal access token with the scope read_api (api to push), or use a deploy token with read_package_registry.',
-                'Store it as the password of this source (Enter New Token) with your GitLab user name (or the deploy token name).',
+                t('Create a personal access token with the scope read_api (api to push), or use a deploy token with read_package_registry.'),
+                t('Store it as the password of this source (Enter New Token) with your GitLab user name (or the deploy token name).'),
             ],
         };
     }
@@ -55,8 +59,8 @@ export function feedHelp(url: string): FeedHelp {
             provider: 'JFrog Artifactory',
             tokenUrl: `${parsed.origin}/ui/user_profile`,
             steps: [
-                'Generate an identity token in your Artifactory profile.',
-                'Store it as the password of this source (Enter New Token) with your Artifactory user name.',
+                t('Generate an identity token in your Artifactory profile.'),
+                t('Store it as the password of this source (Enter New Token) with your Artifactory user name.'),
             ],
         };
     }
@@ -65,15 +69,15 @@ export function feedHelp(url: string): FeedHelp {
             provider: 'MyGet',
             tokenUrl: 'https://www.myget.org/profile/Me#!/AccessTokens',
             steps: [
-                'Create an access token in your MyGet profile.',
-                'Store it as the password of this source (Enter New Token) with your MyGet user name.',
+                t('Create an access token in your MyGet profile.'),
+                t('Store it as the password of this source (Enter New Token) with your MyGet user name.'),
             ],
         };
     }
     return {
         steps: [
-            'Get a new token or password for this feed from whoever runs it.',
-            'Store it as the password of this source (Enter New Token).',
+            t('Get a new token or password for this feed from whoever runs it.'),
+            t('Store it as the password of this source (Enter New Token).'),
         ],
     };
 }

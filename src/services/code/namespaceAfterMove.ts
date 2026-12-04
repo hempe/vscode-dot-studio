@@ -97,7 +97,9 @@ async function offerOrUpdate(changes: readonly NamespaceChange[], operation: str
             skipped++;
         }
     }
-    vscode.window.showInformationMessage(t('Namespace updates: updated {0} file(s){1}', updated, skipped > 0 ? `, skipped ${skipped}` : ''));
+    vscode.window.showInformationMessage(skipped > 0
+        ? t('Namespace updates: updated {0} file(s), skipped {1}', updated, skipped)
+        : t('Namespace updates: updated {0} file(s)', updated));
 }
 
 /** After a move (not a copy): finds what needs a new namespace and asks once */

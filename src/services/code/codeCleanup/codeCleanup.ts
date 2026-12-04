@@ -32,7 +32,7 @@ export function changedFilesFromReports(reports: string[]): string[] {
 /** What went wrong in a failed `dotnet format`: its message (first line of stderr, the lines after it are a stack trace), else the end of its output */
 export function failureReason(stdout: string, stderr: string): string {
     const lines = (text: string) => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    return lines(stderr)[0] || lines(stdout).slice(-3).join(' ') || 'dotnet format failed';
+    return lines(stderr)[0] || lines(stdout).slice(-3).join(' ') || t('dotnet format failed');
 }
 
 interface StepResult {
@@ -101,7 +101,7 @@ export async function runCodeCleanup(target: CleanupTarget): Promise<void> {
             async (progress, token) => {
                 const reports: string[] = [];
                 for (const [index, step] of steps.entries()) {
-                    progress.report({ message: `${step.label} (${index + 1} of ${steps.length})` });
+                    progress.report({ message: t('{0} ({1} of {2})', step.label, index + 1, steps.length) });
                     const reportDir = path.join(reportRoot, String(index));
                     const args = [...step.args, '--report', reportDir];
                     log.info(`dotnet ${args.join(' ')} (in ${cwd})`);
@@ -112,7 +112,9 @@ export async function runCodeCleanup(target: CleanupTarget): Promise<void> {
 
                     if (result.cancelled || token.isCancellationRequested) {
                         log.info('Code Cleanup cancelled');
-                        vscode.window.showInformationMessage(t('Code Cleanup of {0} was cancelled{1}.', name, reports.length ? ', files changed by earlier steps stay changed' : ''));
+                        vscode.window.showInformationMessage(reports.length
+                            ? t('Code Cleanup of {0} was cancelled, files changed by earlier steps stay changed.', name)
+                            : t('Code Cleanup of {0} was cancelled.', name));
                         return;
                     }
                     if (result.code !== 0) {
