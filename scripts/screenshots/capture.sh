@@ -317,7 +317,7 @@ XML
     # Properties (Alt+Enter) on the selected project, then the Build page (the second page in the list on the left)
     tree_select Shop.Web; key alt+Return; pause 6
     close_panel_button
-    click 590 285; pause 3
+    click 520 162; pause 3
     shot project-properties
     command "View: Close All Editors" 1
     rm -f "$SOLUTION/Directory.Build.props"
@@ -788,7 +788,7 @@ if wants temporary-solution; then
     tree_focus
     tree_open Shop
     # The solution's menu, Save Solution As... at its end
-    click 165 "$TREE_TOP" 3
+    click 300 "$TREE_TOP" 3
     pause 2
     shot temporary-solution
     key Escape

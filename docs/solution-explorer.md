@@ -143,6 +143,8 @@ In a **multi-root workspace**, every folder is searched; the folder that holds t
 
 A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens like Visual Studio's temporary solution: the Solution Explorer shows a solution named after the folder with all of its projects (up to three levels down), marked **(not saved)**. Build, F5, tests and the NuGet manager work as with any solution. Nothing is written into your folder until you change the solution itself (add or remove a project, a solution folder or a solution item, rename a project, Configuration Manager): then it asks to save it first, and **Save...** lets you choose where and whether `.slnx` or `.sln` (next to the projects by default). **Cancel** changes nothing. **Save Solution As...** on the solution's context menu saves it without a change. A folder without any project still offers **Open Solution...** and **Create New Project...**.
 
+![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](images/temporary-solution.png)
+
 ### Opening a solution or project file
 
 A `.sln`, `.slnx` or project file opened in VS Code without a folder (a double-click in your file manager, or `code App.slnx`) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project.

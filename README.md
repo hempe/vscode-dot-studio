@@ -37,6 +37,8 @@ The interface is localized in English and Simplified Chinese. It follows VS Code
 
 No solution yet? Open a folder of projects, or double-click a `.csproj`, `.sln` or `.slnx`: like Visual Studio, the projects open as a temporary solution, which asks where to save itself when you first change it.
 
+![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](docs/images/temporary-solution.png)
+
 Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item, Add Existing Item, Add Project Reference, Manage NuGet Packages, Manage User Secrets, Open in Terminal, Edit Project File, and more.
 
 ![The context menu of a web project](docs/images/context-menu.png)
