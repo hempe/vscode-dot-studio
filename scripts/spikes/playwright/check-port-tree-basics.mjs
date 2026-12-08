@@ -3,9 +3,9 @@
 // its own folder makes "Name - Copy.cs" without a question; Ctrl+Shift+A opens Add New Item and Shift+Alt+A Add Existing Item on the
 // focused project; Open in Solution Explorer on a .slnx in VS Code's Explorer switches the tree to it.
 // Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo, renameRow } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 // The solution lists a project whose file is missing (a branch without it): Visual Studio's "unavailable"
@@ -17,6 +17,8 @@ writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>
 mkdirSync(join(ws.folder, 'src/Shop.Shared'), { recursive: true });
 writeFileSync(join(ws.folder, 'src/Shop.Shared/Shop.Shared.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
 writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>', '  <ItemGroup>\n    <PackageReference Include="SQLitePCLRaw.core" Version="2.1.13" />\n    <ProjectReference Include="..\\Shop.Shared\\Shop.Shared.csproj" />\n  </ItemGroup>\n</Project>'));
+// A file to rename by case only (Windows and macOS file systems ignore case: the "new" name exists already)
+writeFileSync(join(ws.folder, 'src/Shop.Core/notes.txt'), 'notes\n');
 // project.assets.json, where the tree reads what a referenced project brings
 // (the project, not the solution: the missing Gone.csproj above makes a restore of the solution fail)
 await sh(ws, 'dotnet restore src/Shop.Web/Shop.Web.csproj');
@@ -70,6 +72,18 @@ try {
         for (let i = 0; i < 20 && !names.some(name => name.startsWith('SQLitePCLRaw.core')); i++) { await win.waitForTimeout(250); names = (await rows(tree)).map(row => row.name); }
         check('it shows the package Shop.Core brings (SQLitePCLRaw.core; not a package of the ASP.NET Core framework: .NET 10 prunes those)', names.some(name => /^SQLitePCLRaw\.core \(\d/.test(name)), JSON.stringify(names.slice(at, at + 8)));
         check('and the project it references (Shop.Shared)', names.includes('Shop.Shared'), JSON.stringify(names.slice(at, at + 8)));
+    });
+
+    await part('rename by case only', async () => {
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+        await settle(win, tree);
+        await renameRow(win, tree, 'notes.txt', 'NOTES.txt');
+        const names = () => readdirSync(join(ws.folder, 'src/Shop.Core'));
+        let renamed = false;
+        for (let i = 0; i < 20 && !renamed; i++) { await win.waitForTimeout(250); renamed = names().includes('NOTES.txt'); }
+        check('notes.txt renamed to NOTES.txt (only the case differs)', renamed && !names().includes('notes.txt'), JSON.stringify(names()));
+        const errors = (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).filter(text => /exist|error|fail/i.test(text));
+        check('without an "already exists" or other error', errors.length === 0, JSON.stringify(errors));
     });
 
     await part('wwwroot', async () => {
