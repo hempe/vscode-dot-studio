@@ -67,6 +67,11 @@ import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
+import { Settings } from './services/shared/settings';
+import { NuGetManagerService } from './services/nuget/nugetManagerService';
+import { ProjectItemsService } from './services/project/items/projectItemsService';
+import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
+import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { whatToOpen } from './services/solution/openInSolutionExplorer';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
 
@@ -203,6 +208,14 @@ export function activate(context: vscode.ExtensionContext) {
         frameworkDropdownService,
         diagnosticsService,
         iconThemeService
+    );
+
+    // Dependencies > Packages notes newer versions (the Updates tab's answer); a new evaluation (an update, a restore) asks again
+    const packageUpdateNotes = new PackageUpdateNotes(Settings.nugetCheckForUpdates, projectPath => NuGetManagerService.outdatedForTree(projectPath));
+    setPackageUpdateNotes(packageUpdateNotes);
+    context.subscriptions.push(
+        packageUpdateNotes.onDidChange(() => solutionWebviewProvider.refresh()),
+        ProjectItemsService.instance.onDidEvaluate(projectPath => packageUpdateNotes.invalidate(projectPath)),
     );
 
     // Props files change what projects contain and their package versions: every project is evaluated again

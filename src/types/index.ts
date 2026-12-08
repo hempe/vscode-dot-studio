@@ -24,6 +24,8 @@ export interface ProjectChild {
     readonly contextValue?: string;
     /** Files the project does not contain (greyed out) or contains from elsewhere (link overlay); undefined for ordinary items */
     readonly itemState?: 'excluded' | 'linked' | 'missing';
+    /** Packages under Dependencies: a newer stable version (shown muted after the name) */
+    readonly newerVersion?: string;
 }
 
 /**
@@ -53,6 +55,8 @@ export interface ProjectNode {
     readonly itemState?: 'excluded' | 'linked' | 'missing';
     /** Project nodes of test projects: they and everything in them get Run Tests / Debug Tests */
     readonly isTestProject?: boolean;
+    /** Packages under Dependencies: a newer stable version, as the NuGet manager's Updates tab finds it (shown muted after the name) */
+    readonly newerVersion?: string;
     /** Project nodes of web projects (the web SDK): a web icon, as in Visual Studio */
     readonly isWebProject?: boolean;
     /** Project nodes that reference Entity Framework Core: their menu has the Entity Framework submenu */

@@ -27,5 +27,7 @@ export const Settings = {
     /** The NuGet manager starts with "Include prerelease" checked */
     /** The NuGet manager manages package sources like Visual Studio (Sources tab) and follows Package Source Mapping */
     nugetPackageSources: () => vscode.workspace.getConfiguration('shinobi.nuget').get<boolean>('packageSources', false),
+    /** Dependencies > Packages notes newer versions (asks the package sources when Packages opens) */
+    nugetCheckForUpdates: () => vscode.workspace.getConfiguration('shinobi.nuget').get<boolean>('checkForUpdates', true),
     nugetIncludePrerelease: () => vscode.workspace.getConfiguration('shinobi.nuget').get<boolean>('includePrerelease', false),
 };

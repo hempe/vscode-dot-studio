@@ -14,7 +14,8 @@ jest.mock('../../../../services/solution/solutionService', () => ({
     },
 }));
 
-import { packageChildren } from '../../../../services/nuget/packageNodes';
+import { packageChildren, setPackageUpdateNotes } from '../../../../services/nuget/packageNodes';
+import { PackageUpdateNotes } from '../../../../services/nuget/packageUpdateNotes';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 
 describe('packageChildren (packages under Dependencies expand like Visual Studio)', () => {
@@ -61,6 +62,19 @@ describe('packageChildren (packages under Dependencies expand like Visual Studio
         expect(names(core)).toEqual(['SQLitePCLRaw.core (2.1.13)']);
         // The same package under another parent is another node
         expect(core[0].nodeId).not.toBe(sqlite[1].nodeId);
+    });
+
+    it('notes a newer version next to a package once it is known (the Updates tab\'s answer)', async () => {
+        const notes = new PackageUpdateNotes(() => true, async () => [{ id: 'Riok.Mapperly', latest: '4.4.0' }]);
+        setPackageUpdateNotes(notes);
+        try {
+            const packages = () => packageChildren(NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'packages')))!;
+            expect(packages().map(child => child.newerVersion)).toEqual([undefined, undefined]);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(packages().map(child => `${child.name}:${child.newerVersion ?? '-'}`)).toEqual(['Microsoft.EntityFrameworkCore.Sqlite:-', 'Riok.Mapperly:4.4.0']);
+        } finally {
+            setPackageUpdateNotes(undefined);
+        }
     });
 
     it('leaves other nodes alone', () => {

@@ -3,8 +3,15 @@ import { ProjectChild } from '../../types';
 import { SolutionService } from '../solution/solutionService';
 import { activeFrameworkOf } from '../project/projectFramework';
 import { packageDependencies, PackageGraph, projectReferenceDependencies, readPackageGraph } from './packageGraph';
+import type { PackageUpdateNotes } from './packageUpdateNotes';
 
 const graphOf = (projectPath: string): PackageGraph | undefined => readPackageGraph(projectPath, activeFrameworkOf(projectPath));
+
+/** Where the newer versions of packages come from (set by the extension; none in tests that don't set it) */
+let updateNotes: PackageUpdateNotes | undefined;
+export function setPackageUpdateNotes(notes: PackageUpdateNotes | undefined): void {
+    updateNotes = notes;
+}
 
 /** Nodes for the packages a package depends on */
 function dependencyNodes(graph: PackageGraph, projectPath: string, parents: string[], id: string): ProjectChild[] {
@@ -52,7 +59,8 @@ export function packageChildren(node: NodeId): ProjectChild[] | undefined {
         return direct.map(child => {
             const parsed = NodeIdService.parse(child.nodeId);
             const id = parsed.type === 'dependency' ? parsed.name : child.name;
-            return { ...child, hasChildren: !!graph && packageDependencies(graph, id).length > 0 };
+            const newerVersion = updateNotes?.noteFor(node.path, id);
+            return { ...child, hasChildren: !!graph && packageDependencies(graph, id).length > 0, ...(newerVersion ? { newerVersion } : {}) };
         });
     }
     if (node.type === 'dependencyCategory' && node.name === 'projects') {

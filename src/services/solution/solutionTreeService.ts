@@ -307,6 +307,7 @@ export class SolutionTreeService {
                 nodeId: child.nodeId,
                 contextValue: child.contextValue,
                 itemState: child.itemState,
+                ...(child.newerVersion ? { newerVersion: child.newerVersion } : {}),
                 isLoaded: child.isLoaded,
                 hasChildren: child.hasChildren || !!child.children?.length,
                 expanded: child.expanded,

@@ -430,6 +430,12 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                             {...(marker ? markerProps : { title: node.name })}
                         
                         >{node.isUnavailable ? `${node.name} ${t('(unavailable)')}` : node.isUnloaded ? `${node.name} ${t('(unloaded)')}` : node.unsaved ? `${node.name} ${t('(not saved)')}` : node.name}</span>
+                        {node.newerVersion && (
+                            // A newer stable version of the package (the NuGet manager's Updates tab); Update... opens it there
+                            <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>
+                                {t('{0} available', node.newerVersion)}
+                            </span>
+                        )}
                     </>
                 )}
             </div>

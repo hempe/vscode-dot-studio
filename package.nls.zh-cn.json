@@ -104,6 +104,7 @@
   "config.shinobi.tests.discoverAfterBuild.markdownDescription": "每次生成后重新发现测试，使测试资源管理器保持最新。关闭（适用于超大解决方案）：使用测试资源管理器的刷新按钮。",
   "configuration.6.title": "NuGet",
   "config.shinobi.nuget.includePrerelease.markdownDescription": "打开 NuGet 包管理器时勾选*包括预览版*。",
+  "config.shinobi.nuget.checkForUpdates.markdownDescription": "当包有更新的稳定版本时，在“依赖项 > 包”中注明（“4.3.0 可用”），来源与 NuGet 管理器使用的包源相同；在展开“包”时查询。在包上选择“更新...”会在管理器中打开该包。",
   "config.shinobi.nuget.packageSources.markdownDescription": "像 Visual Studio 一样在 NuGet 包管理器中管理包源：*源*选项卡可添加、移除、启用和禁用源，包详细信息中会显示*包源映射*（`NuGet.Config` 中的 `<packageSourceMapping>`），并由浏览功能遵循。",
   "command.shinobi.openNuGetManager.title": "打开 NuGet 包管理器",
   "command.shinobi.openNuGetManagerForSolution.title": "打开解决方案的 NuGet 包管理器",

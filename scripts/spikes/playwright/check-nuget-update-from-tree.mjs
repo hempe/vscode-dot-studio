@@ -1,7 +1,7 @@
 // docs/nuget.md, Update... on a package (Visual Studio's, NuGet 5.9): right-click an outdated package under Dependencies > Packages > Update...
 // opens the project's NuGet manager on the Updates tab with that package selected; a second Update... reuses the open manager.
 // Not covered: a package without an update (lands on Installed: unit tests of openAt), and without the network (nuget.org is asked).
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, contextMenu, findFrame, isolateHome, sh, check, part, editorTabs } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, contextMenu, findFrame, isolateHome, sh, check, part, editorTabs, rowByName } from './lib.mjs';
 
 const ws = prepareWorkspace({ 'shinobi.solutionExplorer.previewSelectedItems': false });
 isolateHome(ws);
@@ -24,6 +24,16 @@ try {
         }
         return false;
     };
+
+    await part('newer version note', async () => {
+        // Asked in the background when Packages opens (nuget.org), then the tree shows it
+        let note = '';
+        for (let i = 0; i < 90 && !note; i++) {
+            await win.waitForTimeout(1000);
+            note = (await rowByName(tree, 'Serilog (4.2.0)').locator('.node-note').innerText().catch(() => '')).trim();
+        }
+        check('Serilog (4.2.0) notes a newer version, muted ("x.y.z available")', /^\d+\.\d+\.\d+ available$/.test(note), note);
+    });
 
     await part('Update... on Serilog', async () => {
         await contextMenu(win, tree, 'Serilog (4.2.0)', ['Update...']);

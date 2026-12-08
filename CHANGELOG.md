@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Added, newer versions in the tree:** Dependencies > Packages notes a newer stable version next to a package ("4.3.0 available"), from the NuGet manager's Updates tab; Update... opens it there (`shinobi.nuget.checkForUpdates`, from C# Solution Explorer).
 - **Added, project references expand:** as in Visual Studio, Dependencies > Projects > a project shows what it brings, its packages and its own project references, as many levels deep as they go (from C# Solution Explorer).
 - **Changed, a view that fails shows why:** the Solution Explorer, the NuGet manager and the other views showed a blank page when they failed; they show the error and how to report it now (from C# Solution Explorer's fixes).
 - **Fixed, NuGet Browse showed the results of an older search:** a search started while another ran could be replaced by the late answer of the first; answers of older searches are dropped now (found through C# Solution Explorer's fixes).

@@ -12,7 +12,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 |---|---|---|
 | Project Properties editor: Application, Build, Package and Debug pages, where each value comes from, launch profile editing (their property scanner, writer and classification, the launchSettings.json reader and writer, ported with their tests) | Done, 1.1.0 | [Project Properties](project-properties.md) |
 | Dependencies tree: nested project references (expand into their dependencies, as in Visual Studio) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#dependencies) |
-| Dependencies tree: a note when a package has a newer version | Planned | |
+| Dependencies tree: a note when a package has a newer version | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#dependencies) |
 | Update to Latest Version on a package in the tree | On request: updating is the NuGet manager's job (Update... opens it at the package) | [Roadmap](roadmap.md#on-request) |
 | Build options | Planned | |
 | Options tab (the settings grouped like Visual Studio's Tools > Options) | Planned | |

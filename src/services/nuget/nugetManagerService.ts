@@ -283,6 +283,15 @@ export class NuGetManagerService {
         }
     }
 
+    /** The packages of a project with a newer stable version and that version: the Updates tab's answer, for the tree's notes */
+    static async outdatedForTree(projectPath: string): Promise<{ id: string; latest: string }[]> {
+        const outdated = await this.getGroupedOutdatedPackages(false, projectPath, true);
+        return outdated.flatMap(pkg => {
+            const latest = pkg.versions?.filter(VersionUtils.includePrerelease(false)).sort(VersionUtils.compare)?.[0];
+            return latest ? [{ id: pkg.id, latest }] : [];
+        });
+    }
+
     /**
      * Search packages for solution-wide installation
      */

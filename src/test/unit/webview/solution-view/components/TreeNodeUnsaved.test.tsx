@@ -47,3 +47,18 @@ describe('a project item whose file is missing (Visual Studio: a warning on the 
         expect(container.querySelector('.tree-node')?.classList.contains('missing')).toBe(true);
     });
 });
+
+describe('a package with a newer version under Dependencies > Packages', () => {
+    it('notes the newer version, muted, after the name', () => {
+        const node: ProjectNode = { type: 'dependency', name: 'Serilog (4.2.0)', nodeId: 'dep-1' as NodeIdString, newerVersion: '4.3.0' };
+        const { container } = render(<TreeNode {...props} node={node} />);
+        expect(screen.getByText('Serilog (4.2.0)')).toBeTruthy();
+        expect(container.querySelector('.node-note')?.textContent).toBe('4.3.0 available');
+    });
+
+    it('a package without one has no note', () => {
+        const node: ProjectNode = { type: 'dependency', name: 'Serilog (4.3.0)', nodeId: 'dep-2' as NodeIdString };
+        const { container } = render(<TreeNode {...props} node={node} />);
+        expect(container.querySelector('.node-note')).toBeNull();
+    });
+});
