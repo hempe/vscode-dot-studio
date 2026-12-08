@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Fixed, the NuGet manager's last fallback for package sources:** when `dotnet nuget list source` gives nothing, it read the nuget.config files from the folder VS Code runs in and ran `find .` from there (which could scan the whole disk); it reads the solution folder's and the projects' configs now, in any spelling.
 - **Fixed, Run Tests saves first:** a test run built without saving open edits, so it tested the last saved code; it saves them first now, as Visual Studio does (found through vscode-solution-explorer's issue #329).
 - **Added, Unload Project for the C# language server too:** as in Visual Studio, an unloaded project is gone for IntelliSense: the language server opens a solution filter without it (`.vs/`, ignored by git), so its files show no errors while you refactor the rest; Reload Project brings it back.
 - **Added, Cut and Paste of projects and solution folders:** as in Visual Studio, Cut (Ctrl+X) a project or solution folder and Paste (Ctrl+V) on a solution folder or the solution moves it there, like a drop (from vscode-solution-explorer).

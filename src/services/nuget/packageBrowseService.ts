@@ -1,5 +1,5 @@
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import * as fs from 'fs';
+import * as path from 'path';
 import { logger } from '../../core/logger';
 import { NuGetPackage, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from './types';
 import { NuGetV3Service } from './nugetV3Service';
@@ -12,8 +12,8 @@ import { configStartDir } from './feedAuth';
 import { mappedSources, SourceMapping } from './packageSourceMapping';
 import { readSourceMapping } from './packageSourceMappingFiles';
 import { Settings } from '../shared/settings';
+import { SolutionService } from '../solution/solutionService';
 
-const execAsync = promisify(exec);
 const log = logger('PackageBrowseService');
 /** How long the list of sources is shared between callers */
 const SOURCES_SHARE_MS = 5000;
@@ -205,32 +205,29 @@ export class PackageBrowseService {
     }
 
     /**
-     * Manually parse nuget.config files from common locations
+     * The nuget.config files dotnet would read for the solution, read here when `dotnet nuget list source` gives nothing: the
+     * solution folder (also its `.nuget` folder) and the folders of the solution's projects, in any spelling (NuGet.Config)
      */
     private static async getSourcesFromNugetConfigs(): Promise<PackageSource[]> {
-        const fs = require('fs');
-        const path = require('path');
         const sources: PackageSource[] = [];
-
-        // Common nuget.config locations
-        const configPaths = [
-            // Project root/.nuget/nuget.config
-            path.join(process.cwd(), '.nuget', 'nuget.config'),
-            // Project root/nuget.config
-            path.join(process.cwd(), 'nuget.config'),
-            // Look for csproj folders and check for nuget.config
-            ...(await this.findProjectNugetConfigs())
-        ];
-
-        for (const configPath of configPaths) {
-            try {
-                if (fs.existsSync(configPath)) {
-                    log.debug(`Parsing nuget.config: ${configPath}`);
-                    const configSources = await this.parseNugetConfig(configPath);
-                    sources.push(...configSources);
+        const base = configStartDir();
+        const projectDirs = [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])].map(project => path.dirname(project));
+        const seen = new Set<string>();
+        for (const dir of [base, path.join(base, '.nuget'), ...projectDirs]) {
+            const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+            for (const name of names.filter(entry => entry.toLowerCase() === 'nuget.config')) {
+                const configPath = path.join(dir, name);
+                const key = await fs.promises.realpath(configPath).catch(() => configPath);
+                if (seen.has(key)) {
+                    continue;
                 }
-            } catch (error) {
-                log.warn(`Failed to parse ${configPath}:`, error);
+                seen.add(key);
+                try {
+                    log.debug(`Parsing nuget.config: ${configPath}`);
+                    sources.push(...await this.parseNugetConfig(configPath));
+                } catch (error) {
+                    log.warn(`Failed to parse ${configPath}:`, error);
+                }
             }
         }
 
@@ -248,37 +245,9 @@ export class PackageBrowseService {
     }
 
     /**
-     * Find nuget.config files in project directories
-     */
-    private static async findProjectNugetConfigs(): Promise<string[]> {
-        const fs = require('fs');
-        const path = require('path');
-        const configs: string[] = [];
-
-        try {
-            // Find all csproj/vbproj/fsproj files
-            const { stdout } = await execAsync('find . -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" 2>/dev/null || echo ""', { timeout: 5000 });
-            const projectFiles = stdout.split('\n').filter(line => line.trim());
-
-            for (const projectFile of projectFiles) {
-                const projectDir = path.dirname(projectFile);
-                const nugetConfig = path.join(projectDir, 'nuget.config');
-                if (fs.existsSync(nugetConfig)) {
-                    configs.push(nugetConfig);
-                }
-            }
-        } catch (error) {
-            // Ignore errors in project discovery
-        }
-
-        return configs;
-    }
-
-    /**
      * Parse a nuget.config XML file
      */
     private static async parseNugetConfig(configPath: string): Promise<PackageSource[]> {
-        const fs = require('fs');
         const sources: PackageSource[] = [];
 
         try {

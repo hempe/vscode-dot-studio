@@ -15,11 +15,18 @@ jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({
 jest.mock('../../../../services/nuget/nugetV3Service', () => ({
     NuGetV3Service: { searchPackages: jest.fn(), getPackageDetails: jest.fn() },
 }));
-// `find` for the project folders (the last fallback for nuget.config files)
-const mockFind = { stdout: '' };
+// No shell commands for finding config files (a `find .` from the extension host's folder could scan the whole disk)
+const mockShell: string[] = [];
 jest.mock('child_process', () => ({
-    exec: (_command: string, _options: unknown, callback: (error: Error | null, result?: unknown) => void) =>
-        callback(null, { stdout: mockFind.stdout, stderr: '' }),
+    exec: (command: string, _options: unknown, callback: (error: Error | null, result?: unknown) => void) => {
+        mockShell.push(command);
+        callback(null, { stdout: '', stderr: '' });
+    },
+}));
+// The open solution's projects: their folders may have a nuget.config of their own
+const mockProjects: string[] = [];
+jest.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => ({ projects: new Map(mockProjects.map(p => [p, {}])) }) },
 }));
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
@@ -34,7 +41,8 @@ let dir: string;
 beforeEach(() => {
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-browse-')));
     mockDirs.configStart = dir;
-    mockFind.stdout = '';
+    mockShell.length = 0;
+    mockProjects.length = 0;
     PackageBrowseService.invalidateSources();
     execDotnetMock.mockReset();
     v3.searchPackages.mockReset();
@@ -98,11 +106,26 @@ describe('PackageBrowseService.getPackageSources', () => {
         fs.mkdirSync(path.join(dir, 'src', 'App'), { recursive: true });
         fs.writeFileSync(path.join(dir, 'src', 'App', 'nuget.config'),
             '<configuration><packageSources><add key="AppFeed" value="https://app/index.json" /></packageSources></configuration>');
-        mockFind.stdout = `${path.join(dir, 'src', 'App', 'App.csproj')}\n${path.join(dir, 'src', 'Other', 'Other.csproj')}\n`;
+        mockProjects.push(path.join(dir, 'src', 'App', 'App.csproj'), path.join(dir, 'src', 'Other', 'Other.csproj'));
 
         const sources = await PackageBrowseService.getPackageSources();
 
         expect(sources.map(source => source.name)).toEqual(['AppFeed']);
+        expect(mockShell).toEqual([]);
+    });
+
+    it('reads the solution folder\'s config, not the folder the extension host runs in, whatever its spelling (NuGet.Config)', async () => {
+        execDotnetMock.mockResolvedValue({ stdout: '', stderr: '' });
+        const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-cwd-'));
+        fs.writeFileSync(path.join(elsewhere, 'nuget.config'), '<configuration><packageSources><add key="Wrong" value="https://wrong/index.json" /></packageSources></configuration>');
+        fs.writeFileSync(path.join(dir, 'NuGet.Config'), '<configuration><packageSources><add key="Right" value="https://right/index.json" /></packageSources></configuration>');
+        const cwd = jest.spyOn(process, 'cwd').mockReturnValue(elsewhere);
+        try {
+            expect((await PackageBrowseService.getPackageSources()).map(source => source.name)).toEqual(['Right']);
+        } finally {
+            cwd.mockRestore();
+            fs.rmSync(elsewhere, { recursive: true, force: true });
+        }
     });
 
     it('falls back to nuget.org when no source is configured anywhere', async () => {
