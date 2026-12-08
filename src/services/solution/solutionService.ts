@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
 import { SolutionFileParser } from '../../parsers/solutionFileParser';
 import { SolutionFile } from '../../types/solution';
 import { t } from '../../core/i18n';
@@ -16,6 +17,7 @@ import { ShowAllFiles } from './showAllFiles';
 import { tempSolutionPath, tempSolutionXml } from './tempSolution';
 import { createSolutionFileWithProjects } from './saveSolution';
 import { UnloadedProjects } from './unloadedProjects';
+import { isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
 import { FrameworkChoice } from '../project/frameworkChoice';
 
 const log = logger('SolutionService');
@@ -139,8 +141,21 @@ export class SolutionService {
         }
     }
 
-    /** Loads a solution file as the active solution, e.g. after it was renamed */
-    static async openSolution(solutionPath: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
+    /**
+     * Loads a solution file as the active solution, e.g. after it was renamed. A solution filter (.slnf) opens its solution with only
+     * the filter's projects loaded (Visual Studio's), and is what VS Code reopens next time; anything else closes the filter.
+     */
+    static async openSolution(requested: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
+        let filter: SolutionFilter | undefined;
+        if (isSolutionFilter(requested)) {
+            try {
+                filter = await readSolutionFilter(requested);
+            } catch (error) {
+                this.reportLoadError(requested, error);
+                return null;
+            }
+        }
+        const solutionPath = filter?.solutionPath ?? requested;
         try {
             if (this.activeSolution) {
                 this.activeSolution.dispose();
@@ -163,6 +178,14 @@ export class SolutionService {
                 return null;
             }
 
+            // Before the views hear of the solution, so the first tree already shows the filter's projects only
+            if (filter) {
+                const hash = crypto.createHash('sha1').update(await fs.promises.readFile(requested, 'utf8')).digest('hex');
+                UnloadedProjects.openFilter(solutionPath, requested, filter.projects, [...solution.projects.keys()], hash);
+            } else {
+                UnloadedProjects.closeFilter(solutionPath);
+            }
+
             this.lastLoadError = undefined;
             this.setActiveSolution(solution);
             setActiveSolutionPath(solutionPath);
@@ -171,7 +194,8 @@ export class SolutionService {
                 log.info(`Initialized a temporary solution: ${path.basename(solutionPath)}`);
                 return solution;
             }
-            await SolutionDiscovery.remember(solutionPath);
+            // The filter, when one was opened: VS Code reopens it
+            await SolutionDiscovery.remember(requested);
             checkOmniSharpForSlnx(solutionPath).catch(error => log.error('Error checking the C# language server:', error));
             offerSlnxMigration(solutionPath, {
                 open: async slnxPath => {
@@ -185,7 +209,7 @@ export class SolutionService {
 
             return solution;
         } catch (error) {
-            log.error(`Error opening ${solutionPath}:`, error);
+            log.error(`Error opening ${requested}:`, error);
             return null;
         }
     }

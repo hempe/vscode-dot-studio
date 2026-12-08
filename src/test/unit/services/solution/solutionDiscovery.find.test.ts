@@ -53,6 +53,36 @@ describe('SolutionDiscovery.findSolutionFiles', () => {
     });
 });
 
+describe('SolutionDiscovery.findSolutionFilters', () => {
+    let root: string;
+    const touch = (relative: string) => {
+        const file = path.join(root, relative);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, '');
+        return file;
+    };
+
+    beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-'))); });
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    it('finds the solution filters (.slnf) the same way, and findSolutionFiles never returns them', async () => {
+        touch('App.sln');
+        const web = touch('Web.slnf');
+        const api = touch('Api.SLNF');
+        touch('node_modules/pkg/Wrong.slnf');
+
+        expect(await SolutionDiscovery.findSolutionFilters(root)).toEqual([api, web]);
+        expect(await SolutionDiscovery.findSolutionFiles(root)).toEqual([path.join(root, 'App.sln')]);
+    });
+
+    it('looks in subfolders, up to maxDepth', async () => {
+        const src = touch('src/Web.slnf');
+        touch('a/b/c/d/TooDeep.slnf');
+        expect(await SolutionDiscovery.findSolutionFilters(root)).toEqual([src]);
+        expect(await SolutionDiscovery.findSolutionFilters(root, 6)).toEqual([src, path.join(root, 'a/b/c/d/TooDeep.slnf')]);
+    });
+});
+
 describe('SolutionDiscovery.discoverAndSelectSolution', () => {
     let root: string;
     const state = new Map<string, unknown>();

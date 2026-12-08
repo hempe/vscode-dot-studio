@@ -23,6 +23,11 @@ describe('Open in Solution Explorer: what opens', () => {
         expect(await whatToOpen(sln)).toEqual({ kind: 'solution', solutionPath: sln });
     });
 
+    it('a solution filter (.slnf) opens as it is: the solution service reads it', async () => {
+        const filter = write('Web.slnf', '{}');
+        expect(await whatToOpen(filter)).toEqual({ kind: 'solution', solutionPath: filter });
+    });
+
     it('a project opens with the solution that lists it (its folder or the one above)', async () => {
         const project = write('repo/App/App.csproj', '<Project />');
         const solution = write('repo/Repo.slnx', '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');

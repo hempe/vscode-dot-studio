@@ -6,6 +6,7 @@ import { shouldSkipDirectory } from '../../core/constants';
 import { t } from '../../core/i18n';
 import { takePendingOpen } from './pendingOpen';
 import { findProjectFiles } from './tempSolution';
+import { isSolutionFilter } from './solutionFilter';
 
 /** What the Solution Explorer opens: a solution file, or a temporary solution with these projects */
 export type DiscoveredSolution =
@@ -35,7 +36,7 @@ export class SolutionDiscovery {
      */
     static async discover(workspaceRoots: readonly string[]): Promise<DiscoveredSolution | null> {
         const pending = workspaceRoots[0] && this.globalState ? await takePendingOpen(this.globalState, workspaceRoots[0]) : undefined;
-        if (pending && sln(pending)) {
+        if (pending && (sln(pending) || isSolutionFilter(pending))) {
             await this.remember(pending);
             return { kind: 'solution', solutionPath: pending };
         }
@@ -67,6 +68,15 @@ export class SolutionDiscovery {
      * up to `maxDepth` folders down, shallow ones first. Build output, dependencies and hidden folders are skipped.
      */
     static async findSolutionFiles(root: string, maxDepth = 3): Promise<string[]> {
+        return this.findFiles(root, maxDepth, name => sln(name) !== undefined);
+    }
+
+    /** The solution filters (.slnf) of a folder, found like `findSolutionFiles` (Open Solution lists them; discovery never opens one) */
+    static async findSolutionFilters(root: string, maxDepth = 3): Promise<string[]> {
+        return this.findFiles(root, maxDepth, isSolutionFilter);
+    }
+
+    private static async findFiles(root: string, maxDepth: number, match: (name: string) => boolean): Promise<string[]> {
         const collected: string[] = [];
         let level = [root];
         for (let depth = 0; depth <= maxDepth && level.length > 0; depth++) {
@@ -80,14 +90,14 @@ export class SolutionDiscovery {
                     continue;
                 }
                 for (const entry of entries) {
-                    if (entry.isFile() && sln(entry.name)) {
+                    if (entry.isFile() && match(entry.name)) {
                         found.push(path.join(dir, entry.name));
                     } else if (entry.isDirectory() && !entry.name.startsWith('.') && !shouldSkipDirectory(entry.name)) {
                         next.push(path.join(dir, entry.name));
                     }
                 }
             }
-            // The opened folder's own solutions win, like opening a repository root in Visual Studio
+            // The opened folder's own files win, like opening a repository root in Visual Studio
             if (depth === 0 && found.length > 0) {
                 return found.sort((a, b) => a.localeCompare(b));
             }

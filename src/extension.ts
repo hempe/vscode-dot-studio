@@ -64,6 +64,7 @@ import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './
 import { t } from './core/i18n';
 import { sln } from './core/utils';
 import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution';
+import { isSolutionFilter } from './services/solution/solutionFilter';
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
@@ -413,12 +414,17 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(
             `${SolutionWebviewProvider.viewType}.focus`)),
-        // Visual Studio's File > Open > Solution: another solution of the workspace, or any solution file
+        // Visual Studio's File > Open > Solution: another solution or solution filter of the workspace, or any solution file
         vscode.commands.registerCommand('shinobi.solution.open', async () => {
             const folders = vscode.workspace.workspaceFolders ?? [];
-            const found = (await Promise.all(folders.map(folder => SolutionDiscovery.findSolutionFiles(folder.uri.fsPath, 6)))).flat();
-            const active = SolutionService.getActiveSolution()?.solutionPath;
-            const browse = { label: `$(folder-opened) ${t('Browse...')}`, description: t('Any .sln or .slnx file'), solutionPath: undefined as string | undefined };
+            const found = (await Promise.all(folders.map(async folder => [
+                ...await SolutionDiscovery.findSolutionFiles(folder.uri.fsPath, 6),
+                ...await SolutionDiscovery.findSolutionFilters(folder.uri.fsPath, 6),
+            ]))).flat();
+            const activeSolution = SolutionService.getActiveSolution()?.solutionPath;
+            // With a filter open, the filter is what is open now
+            const active = activeSolution && (UnloadedProjects.activeFilter(activeSolution)?.filterPath ?? activeSolution);
+            const browse = { label: `$(folder-opened) ${t('Browse...')}`, description: t('Any .sln, .slnx or .slnf file'), solutionPath: undefined as string | undefined };
             const picked = await vscode.window.showQuickPick([
                 ...found.map(solutionPath => ({
                     label: path.basename(solutionPath),
@@ -432,15 +438,16 @@ export function activate(context: vscode.ExtensionContext) {
             if (picked === browse) {
                 const [file] = await vscode.window.showOpenDialog({
                     canSelectMany: false,
-                    filters: { Solutions: ['sln', 'slnx'] },
+                    filters: { [t('Solutions')]: ['sln', 'slnx', 'slnf'] },
                     openLabel: t('Open Solution'),
                 }) ?? [];
                 solutionPath = file?.fsPath;
             }
             if (solutionPath) {
-                await SolutionService.openSolution(solutionPath);
+                const opened = await SolutionService.openSolution(solutionPath);
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                void offerLanguageServerSolution(solutionPath);
+                // The solution, also for a filter (the language server gets the loaded projects as its own filter)
+                void offerLanguageServerSolution(opened?.solutionPath ?? solutionPath);
             }
         }),
         // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
@@ -456,7 +463,7 @@ export function activate(context: vscode.ExtensionContext) {
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
                 await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
                 if (target.kind === 'solution') {
-                    void offerLanguageServerSolution(target.solutionPath);
+                    void offerLanguageServerSolution(opened.solutionPath);
                 }
             }
         }),
@@ -600,7 +607,7 @@ async function openFileWithoutFolder(globalState: vscode.Memento): Promise<void>
         return;
     }
     const file = vscode.window.activeTextEditor?.document.uri;
-    if (file?.scheme !== 'file' || !(sln(file.fsPath) || PROJECT_FILE.test(file.fsPath))) {
+    if (file?.scheme !== 'file' || !(sln(file.fsPath) || isSolutionFilter(file.fsPath) || PROJECT_FILE.test(file.fsPath))) {
         return;
     }
     // A project of a solution in its folder or the one above opens with that solution, in the solution's folder (Visual Studio's search)

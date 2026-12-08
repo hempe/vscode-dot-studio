@@ -69,6 +69,7 @@
   "activationEvents": [
     "workspaceContains:**/*.sln",
     "workspaceContains:**/*.slnx",
+    "workspaceContains:**/*.slnf",
     "workspaceContains:**/*.csproj",
     "workspaceContains:**/*.vbproj",
     "workspaceContains:**/*.fsproj",
@@ -1636,7 +1637,7 @@
       "explorer/context": [
         {
           "command": "shinobi.solution.openInSolutionExplorer",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sln|slnx|csproj|vbproj|fsproj)$/i",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sln|slnx|slnf|csproj|vbproj|fsproj)$/i",
           "group": "navigation@90"
         }
       ],

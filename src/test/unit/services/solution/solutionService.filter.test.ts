@@ -1,0 +1,118 @@
+// Opening a solution filter (.slnf): its solution opens with only the filter's projects loaded, and the filter is remembered
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+const ui = {
+    errors: [] as string[],
+};
+
+jest.mock('vscode', () => {
+    const disposable = { dispose: () => { } };
+    const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
+    class EventEmitter { event = () => disposable; fire() { } dispose() { } }
+    return {
+        EventEmitter,
+        commands: { executeCommand: async () => undefined },
+        RelativePattern: class { constructor(public base: string, public pattern: string) { } },
+        Uri: { file: (p: string) => ({ fsPath: p }) },
+        workspace: { createFileSystemWatcher: () => watcher, workspaceFolders: undefined, getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        window: {
+            showErrorMessage: async (message: string) => { ui.errors.push(message); },
+            showInformationMessage: async () => undefined,
+            showWarningMessage: async () => undefined,
+        },
+    };
+}, { virtual: true });
+
+jest.mock('../../../../core/constants', () => ({
+    ...jest.requireActual('../../../../core/constants'),
+    isSystemPath: () => false,
+}));
+
+import { SolutionService } from '../../../../services/solution/solutionService';
+import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
+import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
+import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
+
+class Memento {
+    private values = new Map<string, unknown>();
+    get<T>(key: string, fallback?: T): T | undefined { return (this.values.has(key) ? this.values.get(key) : fallback) as T | undefined; }
+    async update(key: string, value: unknown) { this.values.set(key, value); }
+}
+
+const PROJECT = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>';
+
+describe('SolutionService.openSolution with a solution filter', () => {
+    let dir: string;
+    let slnx: string;
+    let web: string;
+    let api: string;
+    let filter: string;
+    let remembered: string[];
+
+    beforeEach(() => {
+        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'solution-filter-')));
+        slnx = path.join(dir, 'App.slnx');
+        web = path.join(dir, 'Web', 'Web.csproj');
+        api = path.join(dir, 'Api', 'Api.csproj');
+        filter = path.join(dir, 'Web.slnf');
+        for (const project of [web, api]) {
+            fs.mkdirSync(path.dirname(project), { recursive: true });
+            fs.writeFileSync(project, PROJECT);
+        }
+        fs.writeFileSync(slnx, '<Solution>\n  <Project Path="Api/Api.csproj" />\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
+        fs.writeFileSync(filter, JSON.stringify({ solution: { path: 'App.slnx', projects: ['Web\\Web.csproj'] } }, null, 2));
+        UnloadedProjects.initialize(new Memento() as never);
+        remembered = [];
+        jest.spyOn(SolutionDiscovery, 'remember').mockImplementation(async file => { remembered.push(file); });
+        ui.errors = [];
+    });
+
+    afterEach(() => {
+        SolutionService.dispose();
+        UnloadedProjects.closeFilter(slnx);
+        jest.restoreAllMocks();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('opens the filter\'s solution with only the filter\'s projects loaded and remembers the filter', async () => {
+        let unloadedWhenActive: string[] | undefined;
+        const listening = SolutionService.onDidChangeActiveSolution(() => {
+            unloadedWhenActive ??= SolutionService.getActiveSolution() && UnloadedProjects.list(slnx);
+        });
+
+        const solution = await SolutionService.openSolution(filter);
+        listening.dispose();
+
+        expect(solution?.solutionPath).toBe(slnx);
+        expect(SolutionService.getActiveSolution()).toBe(solution);
+        expect(UnloadedProjects.activeFilter(slnx)?.filterPath).toBe(filter);
+        expect(UnloadedProjects.list(slnx)).toEqual([api]);
+        // The first tree already hides them
+        expect(unloadedWhenActive).toEqual([api]);
+        expect(remembered).toEqual([filter]);
+        expect(ui.errors).toEqual([]);
+    });
+
+    it('opening the solution itself afterwards closes the filter', async () => {
+        await SolutionService.openSolution(filter);
+        await SolutionService.openSolution(slnx);
+
+        expect(UnloadedProjects.activeFilter(slnx)).toBeUndefined();
+        expect(UnloadedProjects.list(slnx)).toEqual([]);
+        expect(remembered).toEqual([filter, slnx]);
+    });
+
+    it('a broken filter loads nothing and says which file', async () => {
+        fs.writeFileSync(filter, '{');
+
+        expect(await SolutionService.openSolution(filter)).toBeNull();
+
+        expect(ui.errors).toHaveLength(1);
+        expect(ui.errors[0]).toMatch(/^Could not load Web\.slnf: /);
+        expect(SolutionService.getActiveSolution()).toBeUndefined();
+        expect(remembered).toEqual([]);
+    });
+});
