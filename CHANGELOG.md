@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Changed, Remove on a solution folder:** the question says how many projects leave the solution with it (their files stay) (from a fix of C# Solution Explorer).
 - **Fixed, the refactorings did not load with the Open VSX C# extension 2.160 ([#18](https://github.com/hempe/vscode-dot-studio/issues/18)):** Ctrl+. asks all refactorings at the same time, and on a language server that only knows the older name of the dispatch method the requests switched the name back and forth until one gave up and switched the refactorings off for the session; each request now tries both names itself.
 - **Fixed, commented-out XML in a project file:** a commented `<Project Sdk="...Web">`, `<OutputType>` or package reference counted (web icon, startup choice, Entity Framework menu); comments are ignored now (found through vscode-solution-explorer's #35).
 - **Fixed, a file the project lists but is missing on disk:** it was hidden; it shows with a warning badge now, as in Visual Studio, with Remove from Project to take the item out of the project file (found through vscode-solution-explorer's #104).

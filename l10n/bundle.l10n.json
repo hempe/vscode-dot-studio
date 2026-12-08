@@ -1034,5 +1034,7 @@
   "(unavailable)": "(unavailable)",
   "{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.": "{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.",
   "Could not remove {0} from the project: {1}": "Could not remove {0} from the project: {1}",
-  "The file is missing on disk": "The file is missing on disk"
+  "The file is missing on disk": "The file is missing on disk",
+  "Remove solution folder '{0}' and the 1 project in it from the solution? The files stay on disk.": "Remove solution folder '{0}' and the 1 project in it from the solution? The files stay on disk.",
+  "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk."
 }

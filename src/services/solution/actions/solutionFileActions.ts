@@ -133,8 +133,12 @@ export async function handleRemoveSolutionFolder(nodeId: NodeId): Promise<void> 
         const folderName = nodeId.name;
         log.info(`Removing solution folder: name="${folderName}", guid="${nodeId.guid}"`);
 
+        // The projects in it leave the solution with it: the question says so (the files stay)
+        const projects = solution.projectCountInSolutionFolder(nodeId.guid);
         const answer = await vscode.window.showWarningMessage(
-            t('Are you sure you want to remove solution folder \'{0}\'?', folderName),
+            projects === 0 ? t('Are you sure you want to remove solution folder \'{0}\'?', folderName)
+                : projects === 1 ? t('Remove solution folder \'{0}\' and the 1 project in it from the solution? The files stay on disk.', folderName)
+                    : t('Remove solution folder \'{0}\' and the {1} projects in it from the solution? The files stay on disk.', folderName, projects),
             { modal: true },
             t('Remove')
         );

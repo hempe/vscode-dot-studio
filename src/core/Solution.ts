@@ -672,6 +672,11 @@ export class Solution {
         return this._folders.findSolutionFolderGuid(...args);
     }
 
+    /** The projects that leave the solution with this solution folder (its subfolders included) */
+    projectCountInSolutionFolder(folderGuid: string): number {
+        return this._folders.projectCountIn(folderGuid);
+    }
+
     removeSolutionFolder(...args: Parameters<SolutionFolderEditor['removeSolutionFolder']>): ReturnType<SolutionFolderEditor['removeSolutionFolder']> {
         return this._folders.removeSolutionFolder(...args);
     }

@@ -454,6 +454,14 @@ export class SolutionFolderEditor {
     /**
      * Finds all child items (projects and folders) recursively for a given parent folder GUID
      */
+    /** How many projects (not folders) are in the solution folder, its subfolders included: they leave the solution with it */
+    projectCountIn(folderGuid: string): number {
+        const solutionFile = this.host.solutionFile();
+        return this.findAllChildItemsRecursively(folderGuid)
+            .map(guid => solutionFile?.projects.find(project => sameGuid(project.guid, guid)))
+            .filter(project => project && !SolutionFileParser.isSolutionFolder(project)).length;
+    }
+
     private findAllChildItemsRecursively(parentGuid: string): string[] {
         if (!this.host.solutionFile()) return [];
 

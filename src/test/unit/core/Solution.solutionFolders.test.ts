@@ -8,6 +8,7 @@ const ui = {
     inputBox: undefined as string | undefined,
     openDialog: undefined as string | undefined,
     errors: [] as string[],
+    questions: [] as string[],
 };
 
 jest.mock('vscode', () => {
@@ -30,7 +31,7 @@ jest.mock('vscode', () => {
         window: {
             showInputBox: async () => ui.inputBox,
             showOpenDialog: async () => ui.openDialog ? [{ fsPath: ui.openDialog }] : undefined,
-            showWarningMessage: async (_message: string, _options: any, button: string) => button,
+            showWarningMessage: async (message: string, _options: any, button: string) => { ui.questions.push(message); return button; },
             showInformationMessage: async () => undefined,
             showErrorMessage: async (message: string) => { ui.errors.push(message); },
         },
@@ -278,7 +279,10 @@ describe.each(variants)('solution folders and items (%s)', (_, fileName, initial
     });
 
     test('removes a solution folder together with its projects', async () => {
+        ui.questions.length = 0;
         await run({ action: 'removeSolutionFolder', nodeId: (await find('solutionFolder', 'Libs')).nodeId });
+        // The question says the project goes too (jomblebee's PR: it did not)
+        expect(ui.questions).toEqual(["Remove solution folder 'Libs' and the 1 project in it from the solution? The files stay on disk."]);
 
         expect(await outline()).toEqual([]);
     });

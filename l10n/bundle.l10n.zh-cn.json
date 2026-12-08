@@ -1034,5 +1034,7 @@
   "(unavailable)": "（不可用）",
   "{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.": "{0} 在 {1} 中不是单独的项：它由通配符或其他文件（Directory.Build.props、导入的文件）添加。请在那里删除它。",
   "Could not remove {0} from the project: {1}": "无法从项目中移除 {0}：{1}",
-  "The file is missing on disk": "磁盘上缺少该文件"
+  "The file is missing on disk": "磁盘上缺少该文件",
+  "Remove solution folder '{0}' and the 1 project in it from the solution? The files stay on disk.": "要从解决方案中移除解决方案文件夹“{0}”及其中的 1 个项目吗？文件会保留在磁盘上。",
+  "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "要从解决方案中移除解决方案文件夹“{0}”及其中的 {1} 个项目吗？文件会保留在磁盘上。"
 }
