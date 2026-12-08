@@ -35,7 +35,9 @@ On the left, two dropdowns for what is built and run, like Visual Studio's: the 
 | net10.0 ▾ (Framework or startup profile) | Opens a menu with Auto and the target frameworks of the startup project (the active one checked), and Startup Profile... |
 | ▷ Start | F5: starts the selected launch configuration, normally the startup project. The arrow next to it has the other ways to start: **Start Without Debugging** (Ctrl+F5), **Start with Hot Reload**, and **Attach to Process...** |
 | ◎ Sync with Active Document | Opens the tree down to the file in the active editor and selects it, so you see where the file you are editing lives (Ctrl+[, S). To do this on every switch of files, turn on `shinobi.solutionExplorer.trackActiveItem` (Visual Studio's "Track Active Item") |
+| ⟳ Refresh | Reads the solution file, every project and MSBuild's items again, like Visual Studio's Refresh. The tree follows changes on its own; this is for what the file watchers miss (a branch switch with many files, a props file outside the workspace) |
 | Show All Files | Shows the files the project does not contain, greyed out, like Visual Studio's button; see [Show All Files and linked files](#show-all-files-and-linked-files) |
+| Preview Selected Items | Shows the focused file in the preview tab (see above) |
 | Collapse All | Collapses everything; the solution keeps showing its top level |
 | ... More | **Open Solution...** and **Create New Project...** |
 

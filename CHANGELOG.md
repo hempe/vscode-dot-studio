@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Added, Refresh:** a toolbar button reads the solution, every project and MSBuild's items again, like Visual Studio's, for changes the file watchers miss (from vscode-solution-explorer).
 - **Added, Update... on a package:** as in Visual Studio, right-click a package under Dependencies > Packages > Update... opens the project's NuGet manager on the Updates tab with the package selected (Installed when it has no update) (from vscode-solution-explorer).
 - **Added, Add Existing Item As Link...:** as Visual Studio's Add As Link, files from outside the project are added where they are (`<Compile Include="..\Shared\Version.cs" Link="Version.cs" />`), shown in the folder the command was chosen on (asked for in vscode-solution-explorer's issues).
 - **Added, Preview Selected Items:** as in Visual Studio, the file the Solution Explorer's focus rests on (a click or the arrow keys) shows in the preview tab while the focus stays in the tree; a toolbar button turns it on and off (on by default; `shinobi.solutionExplorer.previewSelectedItems`) (from vscode-solution-explorer).

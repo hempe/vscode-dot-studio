@@ -556,6 +556,12 @@
         "icon": "$(arrow-swap)"
       },
       {
+        "command": "shinobi.solution.refresh",
+        "title": "%command.shinobi.solution.refresh.title%",
+        "category": ".NET",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "shinobi.solution.collapseAll",
         "title": "%command.shinobi.solution.collapseAll.title%",
         "category": ".NET",

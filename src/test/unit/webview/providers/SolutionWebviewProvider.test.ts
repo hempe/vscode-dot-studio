@@ -156,7 +156,8 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
     return {
         solutionPath,
         solutionFile: { projects: [] },
-        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: jest.fn(async () => undefined) }]]),
+        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: jest.fn(async () => undefined), refresh: jest.fn(async () => undefined), reevaluateItems: jest.fn(async () => undefined) }]]),
+        refresh: jest.fn(async () => undefined),
         getActiveFramework: () => 'net10.0',
         forceRefreshAllProjects: jest.fn(async () => undefined),
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
@@ -365,6 +366,23 @@ describe('the active file', () => {
         expect(listening('activeEditor')).toBe(1);
         fire('viewDisposed');
         expect(listening('activeEditor')).toBe(0);
+    });
+});
+
+describe('Refresh (the toolbar button)', () => {
+    it('reads the solution, every project and its MSBuild items again, then the tree', async () => {
+        const { provider } = await loaded();
+        await provider.refreshFromDisk();
+        const project = mockSolution.projects.get('/repo/App/App.csproj');
+        expect(mockSolution.refresh).toHaveBeenCalled();
+        expect(project.refresh).toHaveBeenCalled();
+        expect(project.reevaluateItems).toHaveBeenCalled();
+    });
+
+    it('does nothing without a solution', async () => {
+        const { provider } = await loaded();
+        mockSolution = undefined;
+        await expect(provider.refreshFromDisk()).resolves.toBeUndefined();
     });
 });
 

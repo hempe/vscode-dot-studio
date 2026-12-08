@@ -122,6 +122,7 @@
   "command.shinobi.solution.debug.title": "Start Debugging",
   "command.shinobi.solution.startWithoutDebugging.title": "Start Without Debugging",
   "command.shinobi.solution.syncWithActiveDocument.title": "Sync with Active Document",
+  "command.shinobi.solution.refresh.title": "Refresh Solution Explorer",
   "command.shinobi.solution.collapseAll.title": "Collapse All",
   "command.shinobi.solution.showAllFiles.title": "Show All Files",
   "command.shinobi.solution.previewSelectedItems.title": "Preview Selected Items",

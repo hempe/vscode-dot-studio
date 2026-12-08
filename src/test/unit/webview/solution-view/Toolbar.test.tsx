@@ -67,7 +67,7 @@ describe('Toolbar', () => {
     it('has one Start button, with the other ways to start and the rest in menus, and each reports its action', () => {
         const actions: string[] = [];
         show(null, action => actions.push(action));
-        for (const label of ['Start Debugging', 'Sync with Active Document', 'Show All Files', 'Preview Selected Items', 'Collapse All']) {
+        for (const label of ['Start Debugging', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All']) {
             fireEvent.click(screen.getByLabelText(label));
         }
         for (const [menu, item] of [['More ways to start', 'Start Without Debugging'], ['More ways to start', 'Start with Hot Reload'], ['More ways to start', 'Attach to Process...'],

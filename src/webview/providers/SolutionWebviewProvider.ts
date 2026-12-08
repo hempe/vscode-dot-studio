@@ -238,6 +238,20 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     }
 
     /** Visual Studio's "Show All Files" in the title bar */
+    /**
+     * Visual Studio's Refresh: the solution file, every project (its file and folders) and MSBuild's items are read again, for
+     * changes the watchers did not see (a branch switch, a props file outside the workspace)
+     */
+    public async refreshFromDisk(): Promise<void> {
+        const solution = SolutionService.getActiveSolution();
+        if (!solution) {
+            return;
+        }
+        await solution.refresh();
+        await Promise.all([...solution.projects.values()].map(project => Promise.all([project.refresh(), project.reevaluateItems()])));
+        this.refresh();
+    }
+
     /** The toolbar's Preview Selected Items button (a user setting, as Visual Studio keeps it for every solution) */
     public async togglePreviewSelectedItems(): Promise<void> {
         await vscode.workspace.getConfiguration('shinobi.solutionExplorer')

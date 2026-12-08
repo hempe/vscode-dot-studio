@@ -124,6 +124,7 @@
   "command.shinobi.solution.debug.title": "启动调试",
   "command.shinobi.solution.startWithoutDebugging.title": "在不调试的情况下启动",
   "command.shinobi.solution.syncWithActiveDocument.title": "与活动文档同步",
+  "command.shinobi.solution.refresh.title": "刷新解决方案资源管理器",
   "command.shinobi.solution.collapseAll.title": "全部折叠",
   "command.shinobi.solution.showAllFiles.title": "显示所有文件",
   "command.shinobi.solution.previewSelectedItems.title": "预览所选项",

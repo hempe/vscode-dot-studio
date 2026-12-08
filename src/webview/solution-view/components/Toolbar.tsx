@@ -98,6 +98,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({ state, onAction, onChoose }) =
                 style={buttonStyle} onClick={() => onAction('sync')}>
                 {icon('target')}
             </button>
+            <button type="button" className="toolbar-button" title={t('Refresh: read the solution and its projects again')} aria-label={t('Refresh')}
+                style={buttonStyle} onClick={() => onAction('refresh')}>
+                {icon('refresh')}
+            </button>
             <button type="button" className="toolbar-button" title={t('Show All Files')} aria-label={t('Show All Files')} aria-pressed={pressed}
                 style={{ ...buttonStyle, ...(pressed ? { background: 'var(--vscode-toolbar-activeBackground)' } : {}) }} onClick={() => onAction('showAllFiles')}>
                 {icon('files')}

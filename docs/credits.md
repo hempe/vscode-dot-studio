@@ -45,7 +45,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | NuGet versions and completion in project files and `Directory.*.props` | Planned | |
 | Move projects and solution folders with Cut and Paste | Planned | |
 | Update... on a package in the tree | Done, 1.2.0 | [NuGet](nuget.md) |
-| Refresh button | Planned | |
+| Refresh button | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | The tree follows the active solution configuration | Planned | |
 | Pre-build and post-build events in Project Properties (asked for in their issues) | Planned | |
 | The Solution Explorer inside VS Code's Explorer | Planned | |

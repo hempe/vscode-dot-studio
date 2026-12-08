@@ -117,6 +117,19 @@ try {
         check('with the link badge', badge > 0, await rowByName(tree, 'Version.cs').evaluate(e => e.outerHTML.slice(0, 500)).catch(() => ''));
     });
 
+    await part('Refresh', async () => {
+        // The button runs end to end (what it reads again is in the unit tests; a file in a closed folder would show without it too)
+        writeFileSync(join(ws.folder, 'src/Shop.Core/Catalog/Refreshed.cs'), 'namespace Shop.Core.Catalog;\npublic class Refreshed { }\n');
+        await tree.locator('[aria-label="Refresh"]').click();
+        await settle(win, tree);
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Catalog']);
+        let found = 0;
+        for (let i = 0; i < 40 && !found; i++) { await win.waitForTimeout(250); found = await rowByName(tree, 'Refreshed.cs').count(); }
+        check('Refresh runs, and the tree still shows the project with a file added outside VS Code', found > 0);
+        const errors = (await win.locator('.notifications-toasts .notification-toast').allInnerTexts().catch(() => [])).filter(text => /error/i.test(text));
+        check('without an error message', errors.length === 0, JSON.stringify(errors));
+    });
+
     await part('Open in Solution Explorer', async () => {
         // A second solution with one project (written now: with two at the start, the Solution Explorer would ask which to open)
         writeFileSync(join(ws.folder, 'Core.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');
