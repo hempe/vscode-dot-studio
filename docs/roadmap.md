@@ -37,7 +37,6 @@ Checks and tests first, because they find the bugs:
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [ ] No webview shows an error when it fails: no error boundary, no window error handler; a render error leaves the view blank (their #21, #57)
-  - [ ] NuGet Browse can show the results of an older search: the reply carries no query (a new search while one runs)
   - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)
 - [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226); opening `.slnf` solution filters (their #288); any MSBuild project type (their #327)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)

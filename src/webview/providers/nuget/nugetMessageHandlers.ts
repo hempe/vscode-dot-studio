@@ -135,6 +135,7 @@ export async function handleSearchPackages(message: SearchPackagesCmd, webview: 
             type: 'searchResults',
             payload: {
                 searchResults: results,
+                requestId: message.payload.requestId,
             }
         });
     } catch (error) {
@@ -143,7 +144,8 @@ export async function handleSearchPackages(message: SearchPackagesCmd, webview: 
             type: 'searchResults',
             payload: {
                 searchResults: [],
-                error: error instanceof Error ? error.message : 'Search failed'
+                error: error instanceof Error ? error.message : 'Search failed',
+                requestId: message.payload.requestId,
             }
         });
     }

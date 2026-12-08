@@ -33,6 +33,8 @@ export declare type SearchPackagesCmd = {
         readonly query: string,
         /** The package source to search (its name); all enabled sources when not set */
         readonly source?: string,
+        /** Comes back with the results: an answer to an older search is dropped */
+        readonly requestId?: number,
     }
 }
 

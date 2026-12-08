@@ -60,6 +60,24 @@ describe('NuGet manager', () => {
         expect(screen.getByText(/^Browse \(2\)/)).toBeTruthy();
     });
 
+    it('a late answer to an older search does not replace the results of the newer one', () => {
+        openBrowse();
+        const search = (term: string) => {
+            fireEvent.change(screen.getByTestId('tf'), { target: { value: term } });
+            fireEvent.keyDown(screen.getByTestId('tf'), { key: 'Enter' });
+            return mockSent.filter(message => message.type === 'searchPackages').pop();
+        };
+        const first = search('serilog');
+        const second = search('newtonsoft');
+        expect(second.payload.requestId).not.toBe(first.payload.requestId);
+
+        post({ type: 'searchResults', payload: { searchResults: [pkg('Newtonsoft.Json')], requestId: second.payload.requestId } });
+        post({ type: 'searchResults', payload: { searchResults: [pkg('Serilog'), pkg('Serilog.Sinks.Console')], requestId: first.payload.requestId } });
+
+        expect(screen.getByText(/^Browse \(1\)/)).toBeTruthy();
+        expect(screen.queryByText('Serilog.Sinks.Console')).toBeNull();
+    });
+
     it('Arrow keys in Browse walk the rows that are shown, whatever the search box says now', () => {
         const { container } = openBrowse();
         fireEvent.change(screen.getByTestId('tf'), { target: { value: 'json' } });
@@ -137,7 +155,7 @@ describe('NuGet manager: refresh and package source', () => {
         sent.length = 0;
         fireEvent.click(screen.getByRole('option', { name: 'birs' }));
 
-        expect(sent).toContainEqual({ type: 'searchPackages', payload: { query: 'serilog', source: 'birs' } });
+        expect(sent).toContainEqual({ type: 'searchPackages', payload: { query: 'serilog', source: 'birs', requestId: expect.any(Number) } });
     });
 
     describe('the package source filter of Updates and Consolidate', () => {
@@ -193,7 +211,7 @@ describe('NuGet manager: refresh and package source', () => {
         fireEvent.change(screen.getByTestId('tf'), { target: { value: 'serilog' } });
         sent.length = 0;
         fireEvent.keyDown(screen.getByTestId('tf'), { key: 'Enter' });
-        expect(sent).toContainEqual({ type: 'searchPackages', payload: { query: 'serilog' } });
+        expect(sent).toContainEqual({ type: 'searchPackages', payload: { query: 'serilog', requestId: expect.any(Number) } });
     });
 
     it('a refresh searches again in Browse after a search', () => {

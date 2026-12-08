@@ -17,7 +17,9 @@ export declare type SearchResultsCmd = {
     readonly type: 'searchResults',
     readonly payload: {
         readonly searchResults: NuGetPackage[],
-        readonly error?: string
+        readonly error?: string,
+        /** The requestId of the search this answers */
+        readonly requestId?: number,
     }
 }
 

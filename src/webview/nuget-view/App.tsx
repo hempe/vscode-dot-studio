@@ -40,6 +40,8 @@ export const App: React.FC = () => {
     const [initializing, setInitializing] = useState(true);
     // The lists shown are those of the last time, the new ones are on their way (nothing can be changed until they are here)
     const [stale, setStale] = useState(false);
+    // The number of the last search sent: answers carry it back
+    const searchRequest = useRef(0);
     // Update... on a package in the Solution Explorer: where to land once the data is there; and whether fresh data came
     const [openAt, setOpenAt] = useState<OpenAt | null>(null);
     const [freshData, setFreshData] = useState(false);
@@ -213,6 +215,10 @@ export const App: React.FC = () => {
                     }
                     break;
                 case 'searchResults':
+                    // The answer to an older search (a new one was started while it ran): the newer one is on its way
+                    if (message.payload?.requestId !== undefined && message.payload.requestId !== searchRequest.current) {
+                        break;
+                    }
                     const searchResults = message.payload?.searchResults;
                     log.debug('NuGet React: Setting searchResults to:', searchResults);
                     setData(prev => ({ ...prev, searchResults: ensureArray(searchResults) }));
@@ -368,6 +374,7 @@ export const App: React.FC = () => {
                 payload: {
                     query: searchTerm,
                     ...(source ? { source } : {}),
+                    requestId: ++searchRequest.current,
                 }
             });
             log.debug('Frontend: Search message sent to backend');
