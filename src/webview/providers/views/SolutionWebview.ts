@@ -197,6 +197,18 @@ export class SolutionWebView {
                             margin-right: -10px;
                         }
 
+                        /* Files the project lists that are missing on disk: greyed out, a warning badge at the icon (Visual Studio) */
+                        .tree-node.missing {
+                            opacity: 0.7;
+                        }
+                        .tree-node.missing .missing-overlay {
+                            display: block;
+                            position: relative;
+                            left: -6px;
+                            top: 4px;
+                            margin-right: -10px;
+                        }
+
                         .node-icon {
                             margin-right: 6px;
                             font-size: 16px;

@@ -871,6 +871,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.removeFromProject",
+        "title": "%command.shinobi.solutionExplorer.removeFromProject.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.removeLink",
         "title": "%command.shinobi.solutionExplorer.removeLink.title%",
         "category": ".NET"
@@ -1354,6 +1359,16 @@
           "group": "03_group@1"
         },
         {
+          "command": "shinobi.solutionExplorer.removeFromProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue == 'missing'",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.copyFullPath",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue == 'missing'",
+          "group": "02_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.addNewItem",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder'",
           "group": "01_group@1"
@@ -1430,47 +1445,47 @@
         },
         {
           "command": "shinobi.solutionExplorer.openFile",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "01_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.copy",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "02_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.cut",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "02_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.paste",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "02_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.rename",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.deleteFile",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "04_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.codeCleanup",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "06_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.copyFullPath",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "07_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.revealInExplorer",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "07_group@2"
         },
         {
@@ -1885,6 +1900,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.deleteFile",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeFromProject",
           "when": "false"
         },
         {

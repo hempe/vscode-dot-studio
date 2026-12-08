@@ -10,6 +10,9 @@ import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, 
 const ws = prepareWorkspace({});
 // The solution lists a project whose file is missing (a branch without it): Visual Studio's "unavailable"
 writeFileSync(join(ws.folder, 'Contoso.slnx'), readFileSync(join(ws.folder, 'Contoso.slnx'), 'utf8').replace('<Folder Name="/src/">', '<Folder Name="/src/">\n    <Project Path="src/Gone/Gone.csproj" />'));
+// Shop.Core lists a file that is not on disk (deleted outside, still in the project file)
+const coreProject = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
+writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>', '  <ItemGroup>\n    <Compile Include="Deleted.cs" />\n  </ItemGroup>\n</Project>'));
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
@@ -29,6 +32,22 @@ try {
         check('a project whose file is missing shows as "Gone (unavailable)"', await rowByName(tree, 'Gone (unavailable)').count() > 0);
         const labels = await menuLabels(win, tree, 'Gone (unavailable)');
         check('its menu has only Remove from Solution and Copy Full Path', labels.join(',') === 'Remove from Solution,Copy Full Path', JSON.stringify(labels));
+    });
+
+    await part('missing file', async () => {
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+        let row = 0;
+        for (let i = 0; i < 60 && !row; i++) { await win.waitForTimeout(500); row = await rowByName(tree, 'Deleted.cs').count(); }
+        check('a Compile item whose file is missing shows in Shop.Core', row > 0);
+        check('with a warning badge', await rowByName(tree, 'Deleted.cs').locator('.missing-overlay .codicon-warning').count() > 0);
+        const labels = await menuLabels(win, tree, 'Deleted.cs');
+        check('its menu has Remove from Project and Copy Full Path', labels.join(',') === 'Remove from Project,Copy Full Path', JSON.stringify(labels));
+        await contextMenu(win, tree, 'Deleted.cs', ['Remove from Project']);
+        for (let i = 0; i < 40 && /Deleted\.cs/.test(readFileSync(coreProject, 'utf8')); i++) await win.waitForTimeout(250);
+        check('Remove from Project takes the item out of Shop.Core.csproj', !/Deleted\.cs/.test(readFileSync(coreProject, 'utf8')));
+        let gone = false;
+        for (let i = 0; i < 40 && !gone; i++) { await win.waitForTimeout(250); gone = await rowByName(tree, 'Deleted.cs').count() === 0; }
+        check('and the row goes away', gone);
     });
 
     await part('wwwroot', async () => {

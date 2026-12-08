@@ -239,6 +239,13 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Remove Link |  | Takes a linked file out of the project: deletes the item that links it (the one with `Link`) from the project file. The file itself stays where it is. |
 
+**On a file the project lists that is missing on disk (instead of the file menu)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Remove from Project |  | Takes the item of a file that is missing on disk out of the project file (Visual Studio shows such an item with a warning). |
+| Copy Full Path |  | Copies the full path of the item to the clipboard. |
+
 **In test projects**
 
 | Command | Key | What it does |

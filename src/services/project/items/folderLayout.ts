@@ -7,7 +7,8 @@ export interface DiskEntry {
 }
 
 /** `included` is in the project, `excluded` is on disk only, `linked` is in the project but lives elsewhere */
-export type ItemState = 'included' | 'excluded' | 'linked';
+/** `missing`: the project has an item for the file, but the file is not on disk (Visual Studio shows it with a warning) */
+export type ItemState = 'included' | 'excluded' | 'linked' | 'missing';
 
 export interface LaidOutEntry {
     readonly name: string;
@@ -77,6 +78,15 @@ export function layoutFolder(
             if (!shown.has(pathKey(name))) {
                 shown.add(pathKey(name));
                 entries.push({ name, path: linked.fullPath, isDirectory: false, state: 'linked' });
+            }
+        }
+        // Items of the project whose file is not in the folder: deleted or renamed outside, still in the project file
+        const onDisk = new Set(disk.map(entry => pathKey(entry.name)));
+        for (const file of items.filesIn(folderPath)) {
+            const name = path.basename(file);
+            if (!onDisk.has(pathKey(name)) && !shown.has(pathKey(name))) {
+                shown.add(pathKey(name));
+                entries.push({ name, path: file, isDirectory: false, state: 'missing' });
             }
         }
     }

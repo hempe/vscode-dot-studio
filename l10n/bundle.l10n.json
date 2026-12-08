@@ -1031,5 +1031,8 @@
   "{0} files are inside the project folder already; only files outside it are added as links.": "{0} files are inside the project folder already; only files outside it are added as links.",
   "Refresh: read the solution and its projects again": "Refresh: read the solution and its projects again",
   "Files and folders are pasted into a project or a folder of one, not into a solution folder.": "Files and folders are pasted into a project or a folder of one, not into a solution folder.",
-  "(unavailable)": "(unavailable)"
+  "(unavailable)": "(unavailable)",
+  "{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.": "{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.",
+  "Could not remove {0} from the project: {1}": "Could not remove {0} from the project: {1}",
+  "The file is missing on disk": "The file is missing on disk"
 }

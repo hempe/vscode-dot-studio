@@ -46,6 +46,8 @@ export const INCLUDED_ITEM = 'included';
 export const EXCLUDED_ITEM = 'excluded';
 /** `contextValue` of linked files (the file lives outside the project folder): Remove Link takes the link out */
 export const LINKED_ITEM = 'linked';
+/** A file the project lists that is missing on disk (Visual Studio: the item with a warning) */
+export const MISSING_ITEM = 'missing';
 /** `contextValue` of gRPC references added from a URL: they can be updated */
 export const GRPC_URL_REFERENCE = 'url';
 /** Key of project rows that reference Entity Framework Core, set in their `data-vscode-context` */
@@ -107,6 +109,7 @@ export const menuCommands = {
     paste: { title: 'Paste', description: 'Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there.', key: 'ctrl+v', mac: 'cmd+v' },
     rename: { title: 'Rename', description: 'Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent.', key: 'f2' },
     deleteFile: { title: 'Delete', description: 'Moves the file or folder to the trash, after asking. On a linked file this is the real file outside the project: the question says so and offers Remove Link instead.', key: 'delete', mac: 'cmd+backspace' },
+    removeFromProject: { title: 'Remove from Project', description: 'Takes the item of a file that is missing on disk out of the project file (Visual Studio shows such an item with a warning).' },
     removeLink: { title: 'Remove Link', description: 'Takes a linked file out of the project: deletes the item that links it (the one with `Link`) from the project file. The file itself stays where it is.' },
     excludeFromProject: { title: 'Exclude From Project', description: 'Takes the file or folder out of the project (a `Remove` item in the project file) and leaves it on disk. It stays visible with Show All Files, greyed out.' },
     includeInProject: { title: 'Include In Project', description: 'Puts a file or folder the project does not contain back into it: deletes the `Remove` item that excluded it, or adds `Include` items. Shown with Show All Files.' },
@@ -231,6 +234,11 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     [`file.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
     [`folder.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
     [`file.${LINKED_ITEM}`]: [[], [], ['removeLink']],
+    // The file is gone: only what works without it (instead of the file menu)
+    [`file.${MISSING_ITEM}`]: [
+        ['removeFromProject'],
+        ['copyFullPath'],
+    ],
     folder: [
         ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder'],
         ['copy', 'cut', 'paste'],
@@ -337,6 +345,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`file.${EXCLUDED_ITEM}`]: 'On files the project does not contain (Show All Files)',
     [`folder.${EXCLUDED_ITEM}`]: 'On folders the project does not contain (Show All Files)',
     [`file.${LINKED_ITEM}`]: 'On linked files (they live outside the project folder)',
+    [`file.${MISSING_ITEM}`]: 'On a file the project lists that is missing on disk (instead of the file menu)',
     'folder.connectedServices': 'On the Connected Services folder',
     'folder.serviceReference': 'On a service reference (a folder in Connected Services)',
     [`grpcReference.${GRPC_URL_REFERENCE}`]: 'On a gRPC reference added from a URL',
@@ -439,7 +448,8 @@ function menuEntries() {
             const [nodeType, contextValue] = key.split('.') as [NodeType, string | undefined];
             // The plain project menu is replaced by the unloaded project one
             const condition = contextValue ? ` && contextValue == '${contextValue}'`
-                : nodeType === 'project' ? ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'` : '';
+                : nodeType === 'project' ? ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`
+                    : nodeType === 'file' ? ` && contextValue != '${MISSING_ITEM}'` : '';
             return { nodeType, condition, menu: menu as Menu };
         }),
         ...Object.entries(testProjectMenus).map(([nodeType, menu]) =>

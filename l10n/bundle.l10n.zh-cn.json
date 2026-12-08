@@ -1031,5 +1031,8 @@
   "{0} files are inside the project folder already; only files outside it are added as links.": "{0} 个文件已在项目文件夹中；只有项目文件夹外的文件才会添加为链接。",
   "Refresh: read the solution and its projects again": "刷新：重新读取解决方案及其项目",
   "Files and folders are pasted into a project or a folder of one, not into a solution folder.": "文件和文件夹只能粘贴到项目或项目中的文件夹，不能粘贴到解决方案文件夹。",
-  "(unavailable)": "（不可用）"
+  "(unavailable)": "（不可用）",
+  "{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.": "{0} 在 {1} 中不是单独的项：它由通配符或其他文件（Directory.Build.props、导入的文件）添加。请在那里删除它。",
+  "Could not remove {0} from the project: {1}": "无法从项目中移除 {0}：{1}",
+  "The file is missing on disk": "磁盘上缺少该文件"
 }

@@ -36,3 +36,14 @@ describe('an unavailable project in the tree (its file is missing)', () => {
         expect(container.querySelector('.tree-node')?.classList.contains('unloaded')).toBe(true);
     });
 });
+
+describe('a project item whose file is missing (Visual Studio: a warning on the item)', () => {
+    it('shows a warning badge with a tooltip that says the file is missing', () => {
+        const node: ProjectNode = { type: 'file', name: 'Deleted.cs', nodeId: 'file-1' as NodeIdString, itemState: 'missing', contextValue: 'missing' };
+        const { container } = render(<TreeNode {...props} node={node} />);
+        const badge = container.querySelector('.missing-overlay');
+        expect(badge?.querySelector('.codicon-warning')).toBeTruthy();
+        expect(badge?.getAttribute('title')).toBe('The file is missing on disk');
+        expect(container.querySelector('.tree-node')?.classList.contains('missing')).toBe(true);
+    });
+});

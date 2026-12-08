@@ -60,7 +60,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 
 import {
     clipboard, createFile, createFolder, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership,
-    handleOpenFile, handlePaste, handleRemoveLink, handleRevealInExplorer, projectsLinking,
+    handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer, projectsLinking,
 } from '../../../../services/solution/actions/fileActions';
 import { NodeId } from '../../../../services/solution/nodeIdService';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
@@ -200,6 +200,29 @@ describe('Delete', () => {
             expect(ui.trashed).toEqual([]);
             expect(fs.readFileSync(projectPath, 'utf8')).toContain('Common.cs');
         });
+    });
+});
+
+describe('Remove from Project on a missing file (Visual Studio: the item with a warning)', () => {
+    it('takes the item of the missing file out of the project file, and the project evaluates again', async () => {
+        const projectPath = at('App', 'App.csproj');
+        const project = addProject(projectPath, projectXml('  <ItemGroup>\n    <Compile Include="Deleted.cs" />\n    <None Include="Keep.txt" />\n  </ItemGroup>\n'));
+        const missing = at('App', 'Deleted.cs');
+        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(new ProjectItems(path.dirname(projectPath), [entry(missing, 'Compile')]));
+        await handleRemoveMissingItem(file(missing, projectPath));
+        const xml = fs.readFileSync(projectPath, 'utf8');
+        expect(xml).not.toContain('Deleted.cs');
+        expect(xml).toContain('<None Include="Keep.txt" />');
+        expect(project.reevaluateItems).toHaveBeenCalled();
+    });
+
+    it('says where to look when no item of its own lists it (a wildcard, Directory.Build.props)', async () => {
+        const projectPath = at('App', 'App.csproj');
+        addProject(projectPath, projectXml('  <ItemGroup>\n    <Compile Include="Gen\\*.cs" />\n  </ItemGroup>\n'));
+        const missing = at('App', 'Gen', 'Deleted.cs');
+        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(new ProjectItems(path.dirname(projectPath), [entry(missing, 'Compile')]));
+        await handleRemoveMissingItem(file(missing, projectPath));
+        expect(ui.warnings).toEqual(['Deleted.cs is not an item of its own in App.csproj: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.']);
     });
 });
 

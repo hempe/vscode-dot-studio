@@ -49,6 +49,7 @@
   "command.shinobi.solutionExplorer.paste.title": "粘贴",
   "command.shinobi.solutionExplorer.rename.title": "重命名",
   "command.shinobi.solutionExplorer.deleteFile.title": "删除",
+  "command.shinobi.solutionExplorer.removeFromProject.title": "从项目中移除",
   "command.shinobi.solutionExplorer.removeLink.title": "移除链接",
   "command.shinobi.solutionExplorer.excludeFromProject.title": "从项目中排除",
   "command.shinobi.solutionExplorer.includeInProject.title": "包含到项目中",

@@ -410,6 +410,11 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     {node.itemState === 'linked' && (
                         <span className="link-overlay"><Icon icon="link" width="10" height="10" style={{ display: 'block' }} /></span>
                     )}
+                    {node.itemState === 'missing' && (
+                        <span className="missing-overlay" title={t('The file is missing on disk')}>
+                            <Icon icon="warning" width="10" height="10" style={{ display: 'block', color: 'var(--vscode-editorWarning-foreground)' }} />
+                        </span>
+                    )}
                 </div>
                 {isRenaming ? (
                     <RenameInput

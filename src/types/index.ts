@@ -23,7 +23,7 @@ export interface ProjectChild {
     /** Distinguishes nodes of the same type for context menus, e.g. the dependency category */
     readonly contextValue?: string;
     /** Files the project does not contain (greyed out) or contains from elsewhere (link overlay); undefined for ordinary items */
-    readonly itemState?: 'excluded' | 'linked';
+    readonly itemState?: 'excluded' | 'linked' | 'missing';
 }
 
 /**
@@ -50,7 +50,7 @@ export interface ProjectNode {
     /** The solution is Visual Studio's temporary one (a folder or project opened without a solution), not saved yet */
     readonly unsaved?: boolean;
     /** Files the project does not contain (greyed out) or contains from elsewhere (link overlay); undefined for ordinary items */
-    readonly itemState?: 'excluded' | 'linked';
+    readonly itemState?: 'excluded' | 'linked' | 'missing';
     /** Project nodes of test projects: they and everything in them get Run Tests / Debug Tests */
     readonly isTestProject?: boolean;
     /** Project nodes of web projects (the web SDK): a web icon, as in Visual Studio */

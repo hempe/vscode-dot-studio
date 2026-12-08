@@ -16,7 +16,7 @@ export interface DropNode extends DropAncestor {
     readonly ancestors: readonly DropAncestor[];
     readonly isUnloaded?: boolean;
     readonly isTemporary?: boolean;
-    readonly itemState?: 'excluded' | 'linked';
+    readonly itemState?: 'excluded' | 'linked' | 'missing';
     /** The node's `contextValue`: tells the Projects category under Dependencies from the others */
     readonly contextValue?: string;
 }
@@ -44,7 +44,8 @@ const isReferenceTarget = (node: DropNode) => node.type === 'dependencies' || (n
  * nodes being created, nor Dependencies, packages, analyzers, generated files and the solution
  */
 export function isDraggable(node: Pick<DropNode, 'type' | 'isUnloaded' | 'isTemporary' | 'itemState'>): boolean {
-    if (node.isTemporary || node.itemState === 'linked') {
+    // A linked file is moved by its Link, a missing one has nothing to move
+    if (node.isTemporary || node.itemState === 'linked' || node.itemState === 'missing') {
         return false;
     }
     if (node.type === 'project') {

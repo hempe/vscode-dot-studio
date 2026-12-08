@@ -99,6 +99,35 @@ export function projectsLinking(filePath: string): Project[] {
 }
 
 /** Remove Link: deletes the item that links the file from the project file; the file itself stays */
+/**
+ * Remove from Project on a file that is missing on disk (Visual Studio shows such an item with a warning): the items that list exactly
+ * this file leave the project file. Through a wildcard or another file it can't be removed here: a message says where.
+ */
+export async function handleRemoveMissingItem(nodeId: NodeId): Promise<void> {
+    const filePath = nodeId.path;
+    const name = path.basename(filePath);
+    const projectPath = (nodeId.type === 'file' ? nodeId.project : undefined) ?? projectForPath(filePath);
+    const project = projectPath ? SolutionService.getActiveSolution()?.projects.get(projectPath) : undefined;
+    if (!projectPath || !project) {
+        vscode.window.showWarningMessage(t('The item is not in a project.'));
+        return;
+    }
+    try {
+        const itemTypes = ProjectItemsService.instance.get(projectPath)?.itemTypesOf(filePath) ?? [];
+        const content = await fs.promises.readFile(projectPath, 'utf8');
+        const edit = removeLinkedItem(content, path.dirname(projectPath), filePath, itemTypes);
+        if (!edit.removed) {
+            vscode.window.showWarningMessage(t('{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.', name, path.basename(projectPath)));
+            return;
+        }
+        await fs.promises.writeFile(projectPath, edit.content, 'utf8');
+        await project.reevaluateItems();
+    } catch (error) {
+        log.error(`Remove from Project failed for ${filePath}:`, error);
+        vscode.window.showErrorMessage(t('Could not remove {0} from the project: {1}', name, error instanceof Error ? error.message : error));
+    }
+}
+
 export async function handleRemoveLink(nodeId: NodeId): Promise<void> {
     const filePath = nodeId.path;
     const name = path.basename(filePath);

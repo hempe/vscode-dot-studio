@@ -174,5 +174,6 @@
   "command.shinobi.solutionExplorer.properties.title": "Properties",
   "command.shinobi.projectProperties.open.title": "Project Properties",
   "command.shinobi.solutionExplorer.addExistingItemAsLink.title": "Add Existing Item As Link...",
-  "command.shinobi.solutionExplorer.updatePackage.title": "Update..."
+  "command.shinobi.solutionExplorer.updatePackage.title": "Update...",
+  "command.shinobi.solutionExplorer.removeFromProject.title": "Remove from Project"
 }

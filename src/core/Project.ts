@@ -24,7 +24,7 @@ import { ShowAllFiles } from '../services/solution/showAllFiles';
 import { holdsProject, inNestedProject } from '../services/project/items/projectItemEdits';
 import { ProjectItems } from '../services/project/items/projectItems';
 import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
-import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM } from './contextMenus';
+import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
 import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
 
@@ -669,6 +669,7 @@ export class Project {
         const isFolder = node.type === 'folder';
         // Remove Link edits the item, which works in old-style project files too
         const itemValue = !isFolder && node.itemState === 'linked' ? LINKED_ITEM
+            : !isFolder && node.itemState === 'missing' ? MISSING_ITEM
             : !this._isSdkStyle ? undefined
             : node.itemState === 'excluded' ? EXCLUDED_ITEM
             : node.itemState === 'included' && (!isFolder || this.canExcludeFolder(node.path)) ? INCLUDED_ITEM
@@ -683,7 +684,7 @@ export class Project {
             hasChildren: node.hasChildren || (folderValue === 'connectedServices' && grpcReferenceNodes(this._projectPath).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),
             contextValue: folderValue ?? itemValue,
-            ...(node.itemState === 'excluded' || node.itemState === 'linked' ? { itemState: node.itemState } : {}),
+            ...(node.itemState === 'excluded' || node.itemState === 'linked' || node.itemState === 'missing' ? { itemState: node.itemState } : {}),
             // Folders load their children when expanded; nested files are known with their parent
             ...(!isFolder && node.children?.length ? { children: node.children.map(child => this.toProjectChild(child)) } : {}),
         };

@@ -45,8 +45,8 @@ describe('layoutFolder', () => {
     });
 
     test('a folder that exists on disk is not listed twice for its linked files', () => {
-        const names = layoutFolder(dir, [folder('Linked')], items, false, new Set([at('Linked')])).map(entry => entry.name);
-        expect(names).toEqual(['Linked']);
+        const names = layoutFolder(dir, [file('Program.cs'), folder('Linked')], items, false, new Set([at('Linked')])).map(entry => entry.name);
+        expect(names).toEqual(['Program.cs', 'Linked']);
     });
 
     test('a linked file with the name of an excluded disk file in the same folder wins over it', () => {
@@ -58,7 +58,7 @@ describe('layoutFolder', () => {
     });
 
     test('bin and obj stay hidden without Show All Files even with an item list', () => {
-        expect(summary(layoutFolder(dir, [folder('obj')], items, false, new Set([at('obj')])))).toEqual(['Linked:linked']);
+        expect(summary(layoutFolder(dir, [file('Program.cs'), folder('obj')], items, false, new Set([at('obj')])))).toEqual(['Program.cs:included', 'Linked:linked']);
     });
 
     // pathKey reads process.platform when it is called: every branch runs on every system
@@ -66,22 +66,23 @@ describe('layoutFolder', () => {
         const original = process.platform;
         const setPlatform = (value: string) => Object.defineProperty(process, 'platform', { value });
         afterEach(() => setPlatform(original));
-        const mixed = [folder('Bin'), folder('OBJ')];
+        // Program.cs is on disk (the items have it): only the folders are the point here
+        const mixed = [file('Program.cs'), folder('Bin'), folder('OBJ')];
         const all = new Set<string>(); // empty folders count as included unless they are build output
 
         test.each(['win32', 'darwin'])('are build output on %s (paths ignore case): hidden without Show All Files, excluded with it', platform => {
             setPlatform(platform);
             // Parsed after the override: the item keys are made at parse time
             const caseless = parseMsbuildItems(itemsJson, dir);
-            expect(summary(layoutFolder(dir, mixed, caseless, false, all))).toEqual(['Linked:linked']);
-            expect(summary(layoutFolder(dir, mixed, caseless, true, all))).toEqual(['Bin:excluded', 'OBJ:excluded', 'Linked:linked']);
+            expect(summary(layoutFolder(dir, mixed, caseless, false, all))).toEqual(['Program.cs:included', 'Linked:linked']);
+            expect(summary(layoutFolder(dir, mixed, caseless, true, all))).toEqual(['Program.cs:included', 'Bin:excluded', 'OBJ:excluded', 'Linked:linked']);
         });
 
         test('are ordinary folders on linux (paths respect case)', () => {
             setPlatform('linux');
             const cased = parseMsbuildItems(itemsJson, dir);
-            expect(summary(layoutFolder(dir, mixed, cased, false, all))).toEqual(['Bin:included', 'OBJ:included', 'Linked:linked']);
-            expect(summary(layoutFolder(dir, mixed, cased, true, all))).toEqual(['Bin:included', 'OBJ:included', 'Linked:linked']);
+            expect(summary(layoutFolder(dir, mixed, cased, false, all))).toEqual(['Program.cs:included', 'Bin:included', 'OBJ:included', 'Linked:linked']);
+            expect(summary(layoutFolder(dir, mixed, cased, true, all))).toEqual(['Program.cs:included', 'Bin:included', 'OBJ:included', 'Linked:linked']);
         });
     });
 
@@ -111,5 +112,20 @@ describe('layoutFolder', () => {
             expect(summary(entries)).toEqual(['Foo.cs:included']);
             expect(entries[0].path).toBe(at('Foo.cs'));
         });
+    });
+
+    test('an item whose file is missing on disk shows as missing, as Visual Studio shows it with a warning', () => {
+        const withMissing = parseMsbuildItems(JSON.stringify({
+            Items: { Compile: [{ Identity: 'Program.cs', FullPath: at('Program.cs') }, { Identity: 'Deleted.cs', FullPath: at('Deleted.cs') }] },
+        }), dir);
+        expect(summary(layoutFolder(dir, [file('Program.cs')], withMissing, false, new Set()))).toEqual(['Program.cs:included', 'Deleted.cs:missing']);
+    });
+
+    test('a missing item in a subfolder shows there, not in this folder', () => {
+        const withMissing = parseMsbuildItems(JSON.stringify({
+            Items: { Compile: [{ Identity: 'Sub\\Deleted.cs', FullPath: at('Sub', 'Deleted.cs') }] },
+        }), dir);
+        expect(summary(layoutFolder(dir, [folder('Sub')], withMissing, false, new Set([at('Sub')])))).toEqual(['Sub:included']);
+        expect(summary(layoutFolder(at('Sub'), [], withMissing, false, new Set()))).toEqual(['Deleted.cs:missing']);
     });
 });

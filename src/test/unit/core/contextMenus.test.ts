@@ -189,7 +189,7 @@ describe('contextMenus', () => {
             .filter(entry => entry.command === `shinobi.solutionExplorer.${command}`)
             .map(entry => entry.when.match(/nodeType == '(\w+)'/)![1]))];
         expect(nodeTypes('openInTerminal')).toEqual(['solution', 'project', 'folder']);
-        expect(nodeTypes('copyFullPath')).toEqual(['solution', 'project', 'folder', 'file', 'solutionItem', 'generatedFile']);
+        expect([...nodeTypes('copyFullPath')].sort()).toEqual(['file', 'folder', 'generatedFile', 'project', 'solution', 'solutionItem']);
         expect(nodeTypes('editProjectFile')).toEqual(['project']);
         expect(nodeTypes('addExistingItem')).toEqual(['project', 'folder']);
         expect(nodeTypes('manageUserSecrets')).toEqual(['project']);

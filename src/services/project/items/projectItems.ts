@@ -161,6 +161,20 @@ export class ProjectItems {
         return [...types].sort((a, b) => typeRank(a) - typeRank(b));
     }
 
+    /** The files of items directly in the folder that are not linked (their own file is there, or should be: it may be missing) */
+    filesIn(folder: string): string[] {
+        const folderKey = key(folder);
+        const seen = new Set<string>();
+        const result: string[] = [];
+        this.entries.forEach((entry, index) => {
+            if (!entry.linked && key(path.dirname(entry.fullPath)) === folderKey && !seen.has(this.fullKeys[index])) {
+                seen.add(this.fullKeys[index]);
+                result.push(entry.fullPath);
+            }
+        });
+        return result;
+    }
+
     /** Every linked file: the file on disk (outside the project folder) and where the tree shows it */
     linkedEntries(): LinkedItem[] {
         const seen = new Set<string>();
