@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Fixed, commented-out XML in a project file:** a commented `<Project Sdk="...Web">`, `<OutputType>` or package reference counted (web icon, startup choice, Entity Framework menu); comments are ignored now (found through vscode-solution-explorer's #35).
 - **Fixed, a file the project lists but is missing on disk:** it was hidden; it shows with a warning badge now, as in Visual Studio, with Remove from Project to take the item out of the project file (found through vscode-solution-explorer's #104).
 - **Fixed, a project whose file is missing:** it looked like an empty project with the full menu, and solution builds failed on it; it shows as "(unavailable)" now, greyed out with only Remove from Solution and Copy Full Path, and builds leave it out, as in Visual Studio (found through vscode-solution-explorer's #84).
 - **Fixed, symbolic links and junctions in project folders:** files and folders that are symbolic links (junctions on Windows) were missing from the tree although MSBuild builds them; they show as what they point to now (found through vscode-solution-explorer's issues).

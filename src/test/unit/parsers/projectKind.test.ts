@@ -57,3 +57,19 @@ describe('usesEntityFramework', () => {
         expect(usesEntityFramework('<!-- Microsoft.EntityFrameworkCore -->')).toBe(false);
     });
 });
+
+describe('XML comments in the project file (their #35)', () => {
+    const commented = '<!-- <Project Sdk="Microsoft.NET.Sdk.Web"> -->\n<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <!-- <OutputType>Exe</OutputType> -->\n  </PropertyGroup>\n  <!-- <PackageReference Include="Microsoft.EntityFrameworkCore" /> -->\n</Project>';
+
+    it('a commented-out web SDK does not make it a web project', () => {
+        expect(isWebProject(commented)).toBe(false);
+    });
+
+    it('a commented-out OutputType does not make it executable', () => {
+        expect(isExecutableProject(commented)).toBe(false);
+    });
+
+    it('a commented-out package reference does not count', () => {
+        expect(usesEntityFramework(commented)).toBe(false);
+    });
+});

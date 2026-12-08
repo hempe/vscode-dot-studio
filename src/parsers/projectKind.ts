@@ -1,3 +1,6 @@
+/** The project file without its XML comments: a commented-out element must not count (their #35) */
+const withoutComments = (xml: string) => xml.replace(/<!--[\s\S]*?-->/g, '');
+
 /** SDKs whose projects build an executable without setting `OutputType` */
 const EXECUTABLE_SDKS = /^(Microsoft\.NET\.Sdk\.(Web|Worker)|Aspire\.AppHost\.Sdk)(\/|$)/i;
 
@@ -11,7 +14,7 @@ function projectSdks(projectXml: string): string[] {
 
 /** Whether a project file uses the web SDK (ASP.NET Core) */
 export function isWebProject(projectXml: string): boolean {
-    return projectSdks(projectXml).some(sdk => /^Microsoft\.NET\.Sdk\.Web(\/|$)/i.test(sdk));
+    return projectSdks(withoutComments(projectXml)).some(sdk => /^Microsoft\.NET\.Sdk\.Web(\/|$)/i.test(sdk));
 }
 
 /**
@@ -19,7 +22,8 @@ export function isWebProject(projectXml: string): boolean {
  * Reads the project file only; an `OutputType` set in Directory.Build.props is not seen.
  * Test projects don't count: they build an Exe for the test runner, but are run through tests.
  */
-export function isExecutableProject(projectXml: string): boolean {
+export function isExecutableProject(xml: string): boolean {
+    const projectXml = withoutComments(xml);
     const sdks = projectSdks(projectXml);
 
     const isTestProject = /<IsTestProject>\s*true\s*<\/IsTestProject>/i.test(projectXml)
@@ -38,5 +42,5 @@ export function isExecutableProject(projectXml: string): boolean {
 
 /** Whether the project (with the props files it imports) references Entity Framework Core: it gets the Entity Framework menu */
 export function usesEntityFramework(projectText: string): boolean {
-    return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Microsoft\.EntityFrameworkCore(?:\.[\w.]+)?["']/i.test(projectText);
+    return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Microsoft\.EntityFrameworkCore(?:\.[\w.]+)?["']/i.test(withoutComments(projectText));
 }
