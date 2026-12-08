@@ -157,6 +157,11 @@ describe('each action reaches the handler that does it, with the node it was cho
         expect(mockCalls).toEqual([[handler, node]]);
     });
 
+    it("Update... on a package opens the project's NuGet manager at that package", async () => {
+        await run('updatePackage', dependency);
+        expect(mockUi.commands).toEqual([['shinobi.openNuGetManager', project, { packageId: 'Serilog' }]]);
+    });
+
     it('Exclude From Project and Include In Project change the membership the right way round', async () => {
         await run('excludeFromProject', fileNode);
         await run('includeInProject', fileNode);

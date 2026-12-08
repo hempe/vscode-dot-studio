@@ -61,6 +61,12 @@ export declare type NugetDataCmd = {
     readonly payload: NuGetViewData
 }
 
+/** Update... on a package in the Solution Explorer: the manager shows that package (Updates, or Installed without an update) */
+export declare type NugetOpenAtCmd = {
+    readonly type: 'nugetOpenAt',
+    readonly payload: { readonly packageId: string }
+}
+
 export declare type ConsolidatePackagesCmd = {
     readonly type: 'consolidatePackages',
     readonly payload: {
@@ -205,6 +211,7 @@ export declare type UICmd =
     ErrorCmd |
     SearchResultsCmd |
     NugetDataCmd |
+    NugetOpenAtCmd |
     ConsolidatePackagesCmd |
     InstallCompleteCmd |
     UninstallCompleteCmd |

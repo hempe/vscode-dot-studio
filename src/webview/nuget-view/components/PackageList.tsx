@@ -102,6 +102,8 @@ export const PackageList: React.FC<PackageListProps> = ({
                     <div
                         key={`${pkg.id}-${pkg.currentVersion}`}
                         ref={selectedIndex === index + indexOffset ? selectedItemRef : null}
+                        role="option"
+                        aria-selected={selectedIndex === index + indexOffset}
                         style={{
                             padding: '12px',
                             borderBottom: '1px solid var(--vscode-panel-border)',

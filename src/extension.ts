@@ -280,8 +280,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Register commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('shinobi.openNuGetManager', (projectPath?: string) => {
-            void NuGetCustomEditorProvider.openNuGetManager(projectPath);
+        vscode.commands.registerCommand('shinobi.openNuGetManager', (projectPath?: string, openAt?: { packageId: string }) => {
+            void NuGetCustomEditorProvider.openNuGetManager(projectPath, openAt);
         }),
         vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', (solutionPath?: string) => {
             void NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath);

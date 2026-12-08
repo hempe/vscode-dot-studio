@@ -69,6 +69,8 @@ export function dependencyNodes(projectPath: string, dependencies: readonly Proj
             name: dependencyLabel(dependency),
             nodeId: NodeIdService.generateDependencyId(projectPath, category.name, dependency.name, dependency.version),
             hasChildren: false,
+            // Package references get Update... (the menu dependency.package)
+            ...(category.name === 'packages' ? { contextValue: 'package' } : {}),
         }))
         : [];
 }

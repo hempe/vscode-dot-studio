@@ -112,6 +112,7 @@ export const menuCommands = {
     removeProject: { title: 'Remove from Solution', description: 'Removes the project from the solution; its files stay on disk.' },
     removeSolutionFolder: { title: 'Remove', description: 'Removes the solution folder from the solution, with the projects and folders in it; files on disk stay.', key: 'delete', mac: 'cmd+backspace' },
     removeSolutionItem: { title: 'Remove from Solution', description: 'Removes the file from the solution; it stays on disk.', key: 'delete', mac: 'cmd+backspace' },
+    updatePackage: { title: 'Update...', description: "Opens the NuGet Package Manager at the package: on Updates with it selected, or on Installed when it has no update (Visual Studio's Update... on a package)." },
     removeDependency: { title: 'Remove', description: 'Removes the package, project or assembly reference from the project file, after asking.', key: 'delete', mac: 'cmd+backspace' },
     revealInExplorer: { title: 'Reveal in Explorer', description: "Shows the file or folder in your operating system's file manager." },
     openInTerminal: { title: 'Open in Terminal', description: 'Opens a terminal in the folder of the solution, project or folder.' },
@@ -249,6 +250,9 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     dependency: [
         ['removeDependency'],
     ],
+    'dependency.package': [
+        ['updatePackage'],
+    ],
     dependencyCategory: [],
     'dependencyCategory.packages': [
         ['manageNuGetPackages'],
@@ -328,6 +332,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     'folder.serviceReference': 'On a service reference (a folder in Connected Services)',
     [`grpcReference.${GRPC_URL_REFERENCE}`]: 'On a gRPC reference added from a URL',
     'dependencyCategory.packages': 'On Packages',
+    'dependency.package': 'On a package reference',
     'dependencyCategory.projects': 'On Projects',
     'dependencyCategory.assemblies': 'On Assemblies',
     test: 'In test projects',

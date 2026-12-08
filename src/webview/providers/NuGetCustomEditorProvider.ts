@@ -16,6 +16,9 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 
 import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
+import type { NugetOpenAtCmd } from '../../types/commands/ui';
+
+type OpenAt = NugetOpenAtCmd['payload'];
 
 const log = logger('NuGetCustomEditorProvider');
 
@@ -38,6 +41,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         private readonly _onFocus: () => Promise<void> = async () => { }
     ) {
         this._evaluations = ProjectItemsService.instance.onDidEvaluate(projectPath => this._packagesEvaluated(projectPath));
+        NuGetCustomEditorProvider.instance = this;
     }
 
     dispose(): void {
@@ -112,6 +116,8 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             message => {
                 if (message.type === 'getNuGetData') {
                     entry.includePrerelease = message.payload.includePrerelease;
+                    // The webview listens now (a message sent before its script ran would be lost): Update... can be told
+                    this.deliverOpenAt(document.uri.toString());
                 }
                 return this._handleMessage(message, context, webviewPanel.webview);
             },
@@ -306,10 +312,28 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         }
     }
 
+    /** Update... on a package, waiting for its editor (keyed by the document URI) */
+    private static readonly pendingOpenAt = new Map<string, OpenAt>();
+    private static instance: NuGetCustomEditorProvider | undefined;
+
+    private isOpen(uri: string): boolean {
+        return this._webviewPanels.has(uri);
+    }
+
+    /** Tells the editor of the document, when it is open, which package to show */
+    private deliverOpenAt(uri: string): void {
+        const openAt = NuGetCustomEditorProvider.pendingOpenAt.get(uri);
+        const entry = this._webviewPanels.get(uri);
+        if (openAt && entry) {
+            NuGetCustomEditorProvider.pendingOpenAt.delete(uri);
+            sendToUi(entry.panel.webview, { type: 'nugetOpenAt', payload: openAt });
+        }
+    }
+
     /**
      * Static method to open the NuGet Package Manager in the editor for a specific project
      */
-    public static async openNuGetManager(projectPath?: string): Promise<void> {
+    public static async openNuGetManager(projectPath?: string, openAt?: OpenAt): Promise<void> {
         try {
             await ensureActiveSolution();
 
@@ -320,8 +344,17 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
 
             const uri = vscode.Uri.from({ scheme: 'untitled', path: fileName, query: nugetEditorQuery({ type: 'project', target: projectPath || '' }) });
 
+            // Update... on a package: a manager that was open already gets it now; a new one when its webview asks for data (a message
+            // sent before its script runs is lost)
+            const wasOpen = !!NuGetCustomEditorProvider.instance?.isOpen(uri.toString());
+            if (openAt) {
+                NuGetCustomEditorProvider.pendingOpenAt.set(uri.toString(), openAt);
+            }
             // Open the document with our custom editor
             await vscode.commands.executeCommand('vscode.openWith', uri, NuGetCustomEditorProvider.viewType);
+            if (wasOpen) {
+                NuGetCustomEditorProvider.instance?.deliverOpenAt(uri.toString());
+            }
 
         } catch (error) {
             vscode.window.showErrorMessage(t('Error opening NuGet Package Manager: {0}', error));

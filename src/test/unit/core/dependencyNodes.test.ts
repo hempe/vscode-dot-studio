@@ -25,6 +25,12 @@ describe('dependency nodes', () => {
         expect(nodes.every(child => child.type === 'dependency' && child.hasChildren === false)).toBe(true);
     });
 
+    it('marks package references for their menu (Update...), not project references', () => {
+        const category = (name: string) => NodeIdService.parse(NodeIdService.generateDependencyCategoryId(project, name));
+        expect(dependencyNodes(project, dependencies, [], category('packages')).map(child => child.contextValue)).toEqual(['package', 'package']);
+        expect(dependencyNodes(project, dependencies, [], category('projects')).map(child => child.contextValue)).toEqual([undefined]);
+    });
+
     it('lists projects, shared frameworks, and nothing for an unknown category or a node that is not a category', () => {
         const category = (name: string) => NodeIdService.parse(NodeIdService.generateDependencyCategoryId(project, name));
         expect(dependencyNodes(project, dependencies, [], category('projects')).map(child => child.name)).toEqual(['Core']);

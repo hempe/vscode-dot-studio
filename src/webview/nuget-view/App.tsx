@@ -19,6 +19,7 @@ import { mappedSources } from '../../services/nuget/packageSourceMapping';
 import { VersionUtils } from '../../services/shared/versionUtils';
 import { NuGetViewData, UICmd } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
+import { OpenAt, openAtTarget } from './openAt';
 
 const log = logger('NuGetReact');
 
@@ -39,6 +40,9 @@ export const App: React.FC = () => {
     const [initializing, setInitializing] = useState(true);
     // The lists shown are those of the last time, the new ones are on their way (nothing can be changed until they are here)
     const [stale, setStale] = useState(false);
+    // Update... on a package in the Solution Explorer: where to land once the data is there; and whether fresh data came
+    const [openAt, setOpenAt] = useState<OpenAt | null>(null);
+    const [freshData, setFreshData] = useState(false);
     // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
     const [includePrerelease, setIncludePrerelease] = useState(() => document.getElementById('root')?.dataset.includePrerelease === 'true');
     const [activeTab, setActiveTab] = useState('installed');
@@ -137,6 +141,10 @@ export const App: React.FC = () => {
             log.debug('NuGet React: Received message:', message);
 
             switch (message.type) {
+                case 'nugetOpenAt':
+                    setOpenAt(message.payload);
+                    break;
+
                 case 'nugetData':
                     log.debug('NuGet React: Setting data to:', message.payload);
                     // One request for a burst of data messages (an install sends several)
@@ -200,6 +208,9 @@ export const App: React.FC = () => {
                     // Mark initialization as complete (not with the data of the last time: it stays read-only until the new data comes)
                     setInitializing(!!message.payload.stale);
                     setStale(!!message.payload.stale);
+                    if (!message.payload.stale) {
+                        setFreshData(true);
+                    }
                     break;
                 case 'searchResults':
                     const searchResults = message.payload?.searchResults;
@@ -691,6 +702,27 @@ export const App: React.FC = () => {
         setSelectedIndex(-1);
         setSelectedPackage(null);
     }, [activeTab, searchTerm, filterTerm]);
+
+    // Update... on a package: the tab first (the effect above clears the selection when the tab changes), then the package
+    React.useEffect(() => {
+        if (!openAt) {
+            return;
+        }
+        const target = openAtTarget(openAt, { installed: ensureArray(data.installedPackages), updates: ensureArray(data.updatesAvailable), fresh: freshData });
+        if (target === 'wait') {
+            return;
+        }
+        if (activeTab !== target.tab) {
+            setActiveTab(target.tab);
+            return;
+        }
+        const list = target.tab === 'updates' ? filteredUpdates : filteredPackages;
+        const index = target.packageId ? list.findIndex(item => item.id === target.packageId) : -1;
+        if (index >= 0) {
+            selectPackageWithDetails(list[index], index);
+        }
+        setOpenAt(null);
+    }, [openAt, data, freshData, activeTab, filteredUpdates, filteredPackages]);
 
     // Scroll selected item into view
     React.useEffect(() => {

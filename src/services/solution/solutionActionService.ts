@@ -225,6 +225,13 @@ export class SolutionActionService {
                 await handleRemoveDependency(nodeId);
                 break;
 
+            case 'updatePackage':
+                // Visual Studio's Update... on a package: the NuGet manager of the project, at that package
+                if (nodeId.type === 'dependency') {
+                    await vscode.commands.executeCommand('shinobi.openNuGetManager', nodeId.path, { packageId: nodeId.name });
+                }
+                break;
+
             case 'addSolutionFolder':
                 await handleAddSolutionFolder(nodeId);
                 break;

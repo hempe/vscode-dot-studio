@@ -4,6 +4,7 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 
 - Right-click a **project** (or its Dependencies / Packages node) > **Manage NuGet Packages...**: packages of that project.
 - Right-click the **solution** > **Manage NuGet Packages...**: packages of all projects, with the Consolidate tab.
+- Right-click a **package** under Dependencies > Packages > **Update...**: the project's manager on the Updates tab with that package selected (on Installed when it has no update), as in Visual Studio. A manager that is already open goes to the package.
 
 ## Tabs
 

@@ -291,6 +291,12 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Remove | Delete (macOS: Cmd+Backspace) | Removes the package, project or assembly reference from the project file, after asking. |
 
+**On a package reference**
+
+| Command | Key | What it does |
+|---|---|---|
+| Update... |  | Opens the NuGet Package Manager at the package: on Updates with it selected, or on Installed when it has no update (Visual Studio's Update... on a package). |
+
 ## Package a package depends on
 
 No context menu.

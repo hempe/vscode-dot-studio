@@ -27,7 +27,6 @@ Checks and tests first, because they find the bugs:
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] Cut and Paste of projects and solution folders
-  - [ ] Update... on a package in the tree (opens the NuGet manager on Updates)
   - [ ] Refresh button on the toolbar
   - [ ] The tree follows the active solution configuration
   - [ ] Pre-build and post-build events in Project Properties (Build > Events)

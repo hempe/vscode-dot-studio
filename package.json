@@ -900,6 +900,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.updatePackage",
+        "title": "%command.shinobi.solutionExplorer.updatePackage.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.removeDependency",
         "title": "%command.shinobi.solutionExplorer.removeDependency.title%",
         "category": ".NET"
@@ -1463,6 +1468,11 @@
           "group": "01_group@1"
         },
         {
+          "command": "shinobi.solutionExplorer.updatePackage",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependency' && contextValue == 'package'",
+          "group": "01_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.manageNuGetPackages",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencyCategory' && contextValue == 'packages'",
           "group": "01_group@1"
@@ -1867,6 +1877,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.removeSolutionItem",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.updatePackage",
           "when": "false"
         },
         {
