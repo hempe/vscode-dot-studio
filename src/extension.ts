@@ -482,7 +482,7 @@ export function activate(context: vscode.ExtensionContext) {
                 solutionWebviewProvider.refresh();
             }
             // The Startup configuration in launch.json carries the console: write it again
-            if (event.affectsConfiguration('shinobi.debug.console')) {
+            if (event.affectsConfiguration('shinobi.debug.console') || event.affectsConfiguration('shinobi.build.maxCpuCount') || event.affectsConfiguration('shinobi.build.reuseNodes')) {
                 await DebugConfigService.refreshStartupConfiguration();
             }
             // The toolbar button follows the setting, also when it is changed in the Settings editor

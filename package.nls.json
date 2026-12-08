@@ -92,6 +92,8 @@
   "config.shinobi.debug.checkDevCertificate.markdownDescription": "When a project with an `https://` launch profile starts (F5, Ctrl+F5, Start New Instance, startup profiles), check once per session whether the HTTPS development certificate is trusted and offer to trust it. Off: nothing is checked. *Trust HTTPS Development Certificate* in the command palette works either way.",
   "configuration.3.title": "Build",
   "config.shinobi.build.emitGeneratedFiles.markdownDescription": "Builds started by this extension write what source generators produce (`EmitCompilerGeneratedFiles`), so *Dependencies > Analyzers* can show it. Off: builds write nothing extra and generators show no files.",
+  "config.shinobi.build.maxCpuCount.markdownDescription": "How many projects build at the same time (`-maxCpuCount`), like Visual Studio's *Maximum number of parallel project builds*. Empty: MSBuild's default, one per core. For every build the extension starts: Build, Rebuild, Clean, Pack, Publish, the build before F5 and before tests.",
+  "config.shinobi.build.reuseNodes.markdownDescription": "Keep MSBuild's worker processes alive for the next build (`-nodeReuse`), as Visual Studio does: builds start faster. Off: they end with each build (they hold no files open between builds).",
   "configuration.4.title": "Code Cleanup",
   "config.shinobi.codeCleanup.severity.markdownDescription": "Which code style rules of the `.editorconfig` Code Cleanup fixes, by the severity the rule has there (`dotnet format style --severity`).",
   "config.shinobi.codeCleanup.severity.enumDescription.0": "Apply the style fixes the .editorconfig sets to suggestion, warning or error",

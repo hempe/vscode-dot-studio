@@ -1,3 +1,4 @@
+import { buildOptionArgs } from '../build/buildOptions';
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -117,6 +118,12 @@ async function attachToTestHost(project: TestProject, processId: number): Promis
     });
 }
 
+/** The build before a test run: the project, for one framework of a multi-targeted one, with the build options */
+export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[]): string[] {
+    return ['build', projectPath, '--configuration', configuration, ...(targetFramework ? ['--framework', targetFramework] : []),
+        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...buildOptions];
+}
+
 const defaultDeps: TestExplorerDeps = {
     saveAll: async () => { await vscode.workspace.saveAll(false); },
     projects: () => [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])],
@@ -125,7 +132,7 @@ const defaultDeps: TestExplorerDeps = {
     evaluate: evaluateTestProject,
     platform: () => process.platform,
     build: (projectPath, configuration, output, targetFramework, signal) => new Promise(resolve => {
-        execFile('dotnet', ['build', projectPath, '--configuration', configuration, ...(targetFramework ? ['--framework', targetFramework] : []), '-nologo', '-consoleLoggerParameters:NoSummary', ...(Settings.emitGeneratedFiles() ? [EMIT_GENERATED_FILES] : [])],
+        execFile('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions())),
             // maxBuffer: thousands of warnings are more than the 1 MiB default, which would kill the build and report it as failed
             { cwd: path.dirname(projectPath), timeout: 600000, maxBuffer: 256 * 1024 * 1024, signal }, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);

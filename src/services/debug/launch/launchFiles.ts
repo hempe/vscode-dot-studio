@@ -6,6 +6,7 @@ import { parseJsonc, removeArrayItems, upsertArrayItem } from '../../../core/jso
 import { platformProperty } from '../../build/configurationManager/configurationManager';
 import { EMIT_GENERATED_FILES } from '../../diagnostics/analyzers';
 import { BUILD_ENV } from '../../build/buildEnvironment';
+import { buildOptionArgs } from '../../build/buildOptions';
 import { Settings } from '../../shared/settings';
 import { solutionWorkspaceFolder } from '../../solution/workspaceFolders';
 import { t } from '../../../core/i18n';
@@ -76,7 +77,8 @@ export async function updateTasksJson(tasksJsonPath: string, projectPath: string
                 ...platformProperty(platform),
                 '/property:GenerateFullPaths=true',
                 '/consoleloggerparameters:NoSummary;ForceNoAlign',
-                ...(Settings.emitGeneratedFiles() ? [EMIT_GENERATED_FILES] : [])
+                ...(Settings.emitGeneratedFiles() ? [EMIT_GENERATED_FILES] : []),
+                ...buildOptionArgs(Settings.buildOptions()),
             ],
             // One line per message for $msCompile, also on Windows (see BUILD_ENV)
             options: { env: BUILD_ENV },

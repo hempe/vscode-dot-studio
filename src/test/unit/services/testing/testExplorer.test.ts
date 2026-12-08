@@ -708,3 +708,11 @@ describe('TestExplorer', () => {
         });
     });
 });
+
+describe('testBuildArgs (the build before a test run)', () => {
+    it('gets the build options, as every build the extension starts (Visual Studio: Tools > Options > Build and Run)', () => {
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        expect(testBuildArgs('/repo/X3/X3.csproj', 'Debug', 'net10.0', false, ['-maxCpuCount:2', '-nodeReuse:false'])).toEqual(
+            ['build', '/repo/X3/X3.csproj', '--configuration', 'Debug', '--framework', 'net10.0', '-nologo', '-consoleLoggerParameters:NoSummary', '-maxCpuCount:2', '-nodeReuse:false']);
+    });
+});

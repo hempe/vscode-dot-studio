@@ -2,6 +2,7 @@ const env = {
     solution: undefined as undefined | { solutionPath: string; projects: Map<string, unknown>; configurationModel?: any },
     configuration: 'Debug',
     platform: 'Any CPU',
+    settings: {} as Record<string, unknown>,
 };
 
 jest.mock('vscode', () => {
@@ -24,7 +25,7 @@ jest.mock('vscode', () => {
         ProcessExecution,
         TaskGroup: { Build: { id: 'build' } },
         TaskScope: { Workspace: 2 },
-        workspace: { workspaceFolders: [{ name: 'repo', uri: { fsPath: '/repo' } }], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        workspace: { workspaceFolders: [{ name: 'repo', uri: { fsPath: '/repo' } }], getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => env.settings[`${section}.${key}`] ?? fallback }) },
     };
 }, { virtual: true });
 
@@ -109,6 +110,26 @@ describe('createDotnetTask mapping', () => {
         env.platform = 'x64';
         const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', configuration: 'Release' }) as any;
         expect(task.execution.args.slice(2, 4)).toEqual(['--configuration', 'Release']);
+    });
+});
+
+describe('build options (Visual Studio: Tools > Options > Build and Run)', () => {
+    afterEach(() => { env.settings = {}; });
+
+    test('every build the extension starts gets them: build, rebuild, clean, pack, publish', () => {
+        env.settings = { 'shinobi.build.maxCpuCount': 2, 'shinobi.build.reuseNodes': false };
+        for (const action of ['build', 'rebuild', 'clean', 'pack', 'publish'] as const) {
+            const args = (createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: '/repo/Api/Api.csproj', profile: 'P' }) as any).execution.args as string[];
+            expect({ action, options: args.filter(arg => /^-(maxCpuCount|nodeReuse)/.test(arg)) }).toEqual({ action, options: ['-maxCpuCount:2', '-nodeReuse:false'] });
+        }
+    });
+
+    test('restore gets none, and the defaults add nothing', () => {
+        env.settings = { 'shinobi.build.maxCpuCount': 2 };
+        expect((createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'restore', target: '/repo/Api/Api.csproj' }) as any).execution.args).toEqual(['restore', '/repo/Api/Api.csproj']);
+        env.settings = {};
+        const args = (createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj' }) as any).execution.args as string[];
+        expect(args.some(arg => /^-(maxCpuCount|nodeReuse)/.test(arg))).toBe(false);
     });
 });
 

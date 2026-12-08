@@ -246,6 +246,20 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.shinobi.build.emitGeneratedFiles.markdownDescription%"
+          },
+          "shinobi.build.maxCpuCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "minimum": 1,
+            "markdownDescription": "%config.shinobi.build.maxCpuCount.markdownDescription%"
+          },
+          "shinobi.build.reuseNodes": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.build.reuseNodes.markdownDescription%"
           }
         }
       },

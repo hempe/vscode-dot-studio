@@ -20,6 +20,12 @@ export const Settings = {
     offerNugetConfigMove: () => vscode.workspace.getConfiguration('shinobi.solution').get<boolean>('offerNugetConfigMove', true),
     /** Offer to change nuget.org's old address (V2) in a solution's NuGet.Config to the V3 service index */
     offerNuGetV3Migration: () => vscode.workspace.getConfiguration('shinobi.nuget').get<boolean>('offerV3Migration', true),
+    /** Visual Studio's build options: parallel project builds (undefined: MSBuild's default) and MSBuild node reuse */
+    buildOptions: () => {
+        const build = vscode.workspace.getConfiguration('shinobi.build');
+        const count = build.get<number | null>('maxCpuCount', null);
+        return { maxCpuCount: count ?? undefined, reuseNodes: build.get<boolean>('reuseNodes', true) };
+    },
     /** Builds write the source generators' output (Dependencies > Analyzers) */
     emitGeneratedFiles: () => vscode.workspace.getConfiguration('shinobi.build').get<boolean>('emitGeneratedFiles', true),
     /** Discover tests again after every build */

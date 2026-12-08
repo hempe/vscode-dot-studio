@@ -14,7 +14,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Dependencies tree: nested project references (expand into their dependencies, as in Visual Studio) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#dependencies) |
 | Dependencies tree: a note when a package has a newer version | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#dependencies) |
 | Update to Latest Version on a package in the tree | On request: updating is the NuGet manager's job (Update... opens it at the package) | [Roadmap](roadmap.md#on-request) |
-| Build options | Planned | |
+| Build options (parallel project builds, MSBuild node reuse) | Done, 1.2.0 | [Settings](settings.md) |
 | Options tab (the settings grouped like Visual Studio's Tools > Options) | Planned | |
 | Test output verbosity | Planned | |
 | Test Run Dashboard | Planned | |

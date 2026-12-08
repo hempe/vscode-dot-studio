@@ -1,3 +1,4 @@
+import { buildOptionArgs } from './buildOptions';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { SolutionService } from '../solution/solutionService';
@@ -41,8 +42,8 @@ const QUIET = ['-nologo', '-consoleLoggerParameters:NoSummary;ForceNoAlign'];
  * `dotnet` arguments for an action; build output uses full paths so `$msCompile` links resolve, and
  * builds write the source generators' output for Dependencies > Analyzers
  */
-export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configuration: string, profile?: string, emitGeneratedFiles = true, platform?: string, publishDir?: string): string[] {
-    const config = ['--configuration', configuration, ...platformProperty(platform)];
+export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configuration: string, profile?: string, emitGeneratedFiles = true, platform?: string, publishDir?: string, buildOptions: readonly string[] = []): string[] {
+    const config = ['--configuration', configuration, ...platformProperty(platform), ...buildOptions];
     const generated = emitGeneratedFiles ? [EMIT_GENERATED_FILES] : [];
     switch (action) {
         case 'build': return ['build', target, ...config, ...QUIET, '-property:GenerateFullPaths=true', ...generated];
@@ -50,7 +51,7 @@ export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configu
         case 'clean': return ['clean', target, ...config, ...QUIET];
         case 'restore': return ['restore', target];
         case 'pack': return ['pack', target, ...config, ...QUIET, '-property:GenerateFullPaths=true'];
-        case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...(publishDir ? [`-property:PublishDir=${publishDir}${publishDir.endsWith(path.sep) ? '' : path.sep}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
+        case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...buildOptions, ...(publishDir ? [`-property:PublishDir=${publishDir}${publishDir.endsWith(path.sep) ? '' : path.sep}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
     }
 }
 
@@ -72,7 +73,7 @@ export function createDotnetTask(
         scope,
         definition.profile ? `${action} ${targetName} (${definition.profile})` : `${action} ${targetName}`,
         DOTNET_TASK_TYPE,
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir), { cwd: path.dirname(target), env: BUILD_ENV }),
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, buildOptionArgs(Settings.buildOptions())), { cwd: path.dirname(target), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {

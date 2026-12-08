@@ -95,6 +95,8 @@
   "config.shinobi.debug.checkDevCertificate.markdownDescription": "当带有 `https://` 启动配置文件的项目启动时（F5、Ctrl+F5、启动新实例、启动配置文件），每个会话检查一次 HTTPS 开发证书是否受信任，并提示信任它。关闭：不进行任何检查。命令面板中的*信任 HTTPS 开发证书*在两种情况下都可用。",
   "configuration.3.title": "生成",
   "config.shinobi.build.emitGeneratedFiles.markdownDescription": "由本扩展启动的生成会将源生成器生成的内容写出（`EmitCompilerGeneratedFiles`），以便*依赖项 > 分析器*可以显示它。关闭：生成不会写出额外内容，生成器也不显示文件。",
+  "config.shinobi.build.maxCpuCount.markdownDescription": "同时生成的项目数（`-maxCpuCount`），类似 Visual Studio 的*最大并行项目生成数*。留空：使用 MSBuild 的默认值，每个核心一个。适用于扩展启动的每次生成：生成、重新生成、清理、打包、发布，以及 F5 和测试之前的生成。",
+  "config.shinobi.build.reuseNodes.markdownDescription": "在下次生成时保留 MSBuild 的工作进程（`-nodeReuse`），与 Visual Studio 相同：生成启动更快。关闭：每次生成后这些进程都会结束（生成之间它们不会占用文件）。",
   "configuration.4.title": "代码清理",
   "config.shinobi.codeCleanup.severity.markdownDescription": "代码清理会修复 `.editorconfig` 中哪些代码样式规则，按该规则在那里设置的严重性（`dotnet format style --severity`）。",
   "config.shinobi.codeCleanup.severity.enumDescription.0": "应用 `.editorconfig` 设为建议、警告或错误的样式修复",
