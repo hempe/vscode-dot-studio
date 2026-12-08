@@ -54,13 +54,22 @@ describe('SolutionTree clipboard events', () => {
         expect(actions).toEqual([{ action: 'paste', nodeId: 'Api' }]);
     });
 
-    it('does nothing on a node without the command (copy on a project, paste on the solution)', () => {
+    it('does nothing on a node without the command (copy on a project or the solution)', () => {
         const { actions, focus } = setup();
         focus('Api');
         fireEvent.copy(document);
         focus('App');
-        fireEvent.paste(document);
+        fireEvent.copy(document);
         expect(actions).toEqual([]);
+    });
+
+    it('cut on a project and paste on the solution move it in the solution (Visual Studio)', () => {
+        const { actions, focus } = setup();
+        focus('Api');
+        fireEvent.cut(document);
+        focus('App');
+        fireEvent.paste(document);
+        expect(actions).toEqual([{ action: 'paste', nodeId: 'App' }]);
     });
 
     it('leaves the rename box its own clipboard', () => {

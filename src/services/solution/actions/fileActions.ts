@@ -12,6 +12,7 @@ import { excludeEdit, includeEdit, includeItemCount, INCLUDE_CONFIRM_LIMIT, link
 import { itemsWithoutExcludes } from '../../project/items/defaultItems';
 import { linkedDeleteDetail, removeLinkedItem } from '../../project/items/linkedItems';
 import { pathKey } from '../../project/items/projectItems';
+import { NodeIdString } from '../../../types/nodeId';
 import { copyName } from './copyName';
 import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
@@ -270,6 +271,10 @@ export async function createFolder(folderPath: string): Promise<void> {
 }
 
 // Static clipboard to store copy/cut operations
+/** Projects and solution folders cut in the tree (Visual Studio's Cut): Paste on a solution folder or the solution moves them in the
+ * solution. One clipboard with the files': filling one empties the other */
+export const solutionClipboard: { current: NodeIdString[] } = { current: [] };
+
 export const clipboard: { current: {
     /** The copied or cut files and folders */
     paths: string[];

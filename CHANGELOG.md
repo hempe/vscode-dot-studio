@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Added, Cut and Paste of projects and solution folders:** as in Visual Studio, Cut (Ctrl+X) a project or solution folder and Paste (Ctrl+V) on a solution folder or the solution moves it there, like a drop (from vscode-solution-explorer).
 - **Added, Refresh:** a toolbar button reads the solution, every project and MSBuild's items again, like Visual Studio's, for changes the file watchers miss (from vscode-solution-explorer).
 - **Added, Update... on a package:** as in Visual Studio, right-click a package under Dependencies > Packages > Update... opens the project's NuGet manager on the Updates tab with the package selected (Installed when it has no update) (from vscode-solution-explorer).
 - **Added, Add Existing Item As Link...:** as Visual Studio's Add As Link, files from outside the project are added where they are (`<Compile Include="..\Shared\Version.cs" Link="Version.cs" />`), shown in the folder the command was chosen on (asked for in vscode-solution-explorer's issues).

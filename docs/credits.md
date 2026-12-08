@@ -43,7 +43,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj` | Planned | |
 | Convert to Central Package Management (`Directory.Packages.props`) | Planned | |
 | NuGet versions and completion in project files and `Directory.*.props` | Planned | |
-| Move projects and solution folders with Cut and Paste | Planned | |
+| Move projects and solution folders with Cut and Paste | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#drag-and-drop) |
 | Update... on a package in the tree | Done, 1.2.0 | [NuGet](nuget.md) |
 | Refresh button | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | The tree follows the active solution configuration | Planned | |

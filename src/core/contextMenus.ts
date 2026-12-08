@@ -101,8 +101,8 @@ export const menuCommands = {
     syncNamespaces: { title: 'Sync Namespaces', description: "Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's \"Change namespace\" action, which also updates references in other files); needs the C# extension and IDE0130 reporting in `.editorconfig`. Asks first, with progress and Cancel." },
     startupProjects: { title: 'Configure Startup Projects...', description: 'Opens the Configure Startup Projects tab: the single startup project, or a profile that starts several projects (with the action, launch profile and order of each) and is shared with Visual Studio through the `.slnLaunch` file.' },
     copy: { title: 'Copy', description: 'Copies the file or folder; Paste puts a copy into another folder.', key: 'ctrl+c', mac: 'cmd+c' },
-    cut: { title: 'Cut', description: 'Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files.', key: 'ctrl+x', mac: 'cmd+x' },
-    paste: { title: 'Paste', description: 'Pastes the copied or cut file or folder into this folder or project.', key: 'ctrl+v', mac: 'cmd+v' },
+    cut: { title: 'Cut', description: 'Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does.', key: 'ctrl+x', mac: 'cmd+x' },
+    paste: { title: 'Paste', description: 'Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there.', key: 'ctrl+v', mac: 'cmd+v' },
     rename: { title: 'Rename', description: 'Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent.', key: 'f2' },
     deleteFile: { title: 'Delete', description: 'Moves the file or folder to the trash, after asking. On a linked file this is the real file outside the project: the question says so and offers Remove Link instead.', key: 'delete', mac: 'cmd+backspace' },
     removeLink: { title: 'Remove Link', description: 'Takes a linked file out of the project: deletes the item that links it (the one with `Link`) from the project file. The file itself stays where it is.' },
@@ -146,7 +146,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
         ['codeCleanup'],
         ['runTests', 'debugTests'],
-        ['rename'],
+        ['paste', 'rename'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],
     // A temporary solution: Save Solution As..., a group of its own after the solution menu's seven
@@ -157,12 +157,13 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     // Solution folders are virtual (only in the solution file), so nothing on disk to reveal
     solutionFolder: [
         ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addSolutionItem'],
+        ['cut', 'paste'],
         ['removeSolutionFolder', 'rename'],
     ],
     project: [
         ['editProjectFile', 'unloadProject'],
         ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder', 'addServiceReference'],
-        ['paste'],
+        ['cut', 'paste'],
         [], // setStartupProject or chooseLaunchProfile, openLaunchSettings and the Debug submenu, see below
         ['manageNuGetPackages', 'manageUserSecrets'],
         [], // entityFramework in projects that reference Entity Framework Core

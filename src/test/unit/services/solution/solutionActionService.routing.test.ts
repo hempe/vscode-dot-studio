@@ -64,10 +64,15 @@ jest.mock('../../../../services/grpc/grpcReferenceService', () => ({
     removeGrpcReference: mockRecord('removeGrpcReference'),
 }));
 jest.mock('../../../../services/entityFramework/efCommands', () => ({ runEfAction: mockRecord('runEfAction') }));
+const mockFileClipboard: { current: unknown } = { current: null };
+const mockSolutionClipboard: { current: unknown[] } = { current: [] };
 jest.mock('../../../../services/solution/actions/fileActions', () => ({
+    clipboard: mockFileClipboard,
+    solutionClipboard: mockSolutionClipboard,
     handleAddExistingItem: mockRecord('handleAddExistingItem'),
     handleCopy: mockRecord('handleCopy'),
-    handleCut: mockRecord('handleCut'),
+    // As the real one: the file clipboard holds what was cut
+    handleCut: (...args: unknown[]) => { mockFileClipboard.current = { operation: 'cut' }; return mockRecord('handleCut')(...args); },
     handleDeleteFile: mockRecord('handleDeleteFile'),
     handleItemMembership: mockRecord('handleItemMembership'),
     handleOpenFile: mockRecord('handleOpenFile'),
@@ -100,7 +105,7 @@ jest.mock('../../../../services/solution/actions/referenceActions', () => ({
 jest.mock('../../../../services/solution/actions/dragDrop', () => ({ moveNodes: mockRecord('moveNodes') }));
 jest.mock('../../../../services/solution/actions/multiSelect', () => ({ handleMultiAction: mockRecord('handleMultiAction'), multiSelectActions: mockRecord('multiSelectActions') }));
 
-import { SolutionActionService } from '../../../../services/solution/solutionActionService';
+import { SolutionActionService, solutionClipboard } from '../../../../services/solution/solutionActionService';
 import { NodeId } from '../../../../services/solution/nodeIdService';
 import { ProjectActionCmd } from '../../../../types/commands/project-action';
 import { NodeIdString } from '../../../../types/nodeId';
@@ -118,6 +123,8 @@ const run = (action: string, node: NodeId, extra: object = {}) =>
 beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => { });
     mockCalls.length = 0;
+    mockFileClipboard.current = null;
+    solutionClipboard.current = [];
     Object.assign(mockUi, { errors: [], infos: [], terminals: [], clipboard: [], tasks: [], commands: [] });
     mockSolution.current = { solutionPath: sln };
 });
@@ -155,6 +162,45 @@ describe('each action reaches the handler that does it, with the node it was cho
     it.each(routes)('%s on a %s node', async (action, node, handler) => {
         await run(action, node);
         expect(mockCalls).toEqual([[handler, node]]);
+    });
+
+    describe('Cut and Paste of projects and solution folders (Visual Studio: a move in the solution)', () => {
+        const solutionNode: NodeId = { type: 'solution', path: sln };
+        it('Cut on a project, Paste on a solution folder moves it there as a drop would', async () => {
+            await run('cut', projectNode);
+            expect(mockCalls).toEqual([]);
+            await run('paste', solutionFolder);
+            expect(mockCalls).toEqual([['moveNodes', [encode(projectNode)], encode(solutionFolder), false]]);
+        });
+
+        it('Paste on the solution moves a cut solution folder to the top level', async () => {
+            await run('cut', solutionFolder);
+            await run('paste', solutionNode);
+            expect(mockCalls).toEqual([['moveNodes', [encode(solutionFolder)], encode(solutionNode), false]]);
+        });
+
+        it('pastes only once (a cut is gone after the paste)', async () => {
+            await run('cut', projectNode);
+            await run('paste', solutionFolder);
+            mockCalls.length = 0;
+            await run('paste', solutionFolder);
+            expect(mockCalls).toEqual([]);
+            expect(mockUi.infos).toEqual(['Nothing to paste']);
+        });
+
+        it('a file cut afterwards replaces the cut project (one clipboard)', async () => {
+            await run('cut', projectNode);
+            await run('cut', fileNode);
+            mockCalls.length = 0;
+            await run('paste', solutionFolder);
+            expect(mockCalls).toEqual([]);
+            expect(mockUi.infos).toEqual(['Files and folders are pasted into a project or a folder of one, not into a solution folder.']);
+        });
+
+        it('files still paste into projects and folders as before', async () => {
+            await run('paste', folderNode);
+            expect(mockCalls).toEqual([['handlePaste', folderNode]]);
+        });
     });
 
     it("Update... on a package opens the project's NuGet manager at that package", async () => {

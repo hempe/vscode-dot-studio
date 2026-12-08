@@ -106,6 +106,7 @@ Drag nodes to move them, as in Visual Studio. The row a drop would go into is hi
 The copy key is Ctrl on Windows and Linux; on macOS Ctrl, Cmd or Option. Hold it while dropping.
 
 - With several nodes selected, all of them are dragged; those that cannot go onto the target stay where they are.
+- Without the mouse, as in Visual Studio: **Cut** (Ctrl+X) a project or solution folder, then **Paste** (Ctrl+V) on a solution folder or the solution moves it there, with the same rules and the same result as a drop. Cut files and folders cannot be pasted onto a solution folder (a message says so); several selected projects are cut together.
 - Dependencies, packages, analyzers, generated files, linked files, unloaded projects and the solution itself cannot be dragged, and nothing can be dragged while a name is being edited.
 - A file or folder whose name is taken in the target asks before replacing it, as Paste does. A project or solution folder whose name is taken in the target solution folder is not moved; a message says why.
 - After moving C# files, one question offers to update their namespaces to the new folder: Update All, Review Each or Skip (a single file gets a question of its own). Files whose namespace already fits are not counted, and copies keep their namespaces. Cut and Paste and renaming a folder ask the same way.

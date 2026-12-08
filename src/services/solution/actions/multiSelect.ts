@@ -7,7 +7,7 @@ import { NodeIdString } from '../../../types/nodeId';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../build/dotnetTaskProvider';
 import { runTask } from '../../build/runTask';
 import { multiDeleteQuestion } from '../../project/items/linkedItems';
-import { clipboard, projectsLinking } from './fileActions';
+import { clipboard, projectsLinking, solutionClipboard } from './fileActions';
 import { removeDependencyFromCsproj } from './referenceActions';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
@@ -62,9 +62,18 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
                 }
                 break;
             case 'copy':
-            case 'cut':
-                clipboard.current = { paths: nodes.map(node => node.path), operation: action };
+            case 'cut': {
+                // Projects and solution folders move in the solution (Paste on a solution folder), never as files on disk
+                const solutionNodes = nodeIdStrings.filter((_, index) => nodes[index].type === 'project' || nodes[index].type === 'solutionFolder');
+                if (action === 'cut' && solutionNodes.length > 0) {
+                    solutionClipboard.current = solutionNodes;
+                    clipboard.current = null;
+                } else {
+                    solutionClipboard.current = [];
+                    clipboard.current = { paths: nodes.filter(node => node.type === 'file' || node.type === 'folder').map(node => node.path), operation: action };
+                }
                 break;
+            }
             case 'build':
             case 'rebuild':
             case 'clean':

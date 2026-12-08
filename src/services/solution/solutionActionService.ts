@@ -23,7 +23,7 @@ import { addServiceReference, removeServiceReferenceWithConfirmation, updateServ
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
 import { runEfAction } from '../entityFramework/efCommands';
 
-import { handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRevealInExplorer } from './actions/fileActions';
+import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRevealInExplorer } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
 import { handleRename } from './actions/renameActions';
 import { handleAddAssemblyReference, handleAddProjectReference, handleManageNuGetPackages, handleManageNuGetPackagesForSolution, handleRemoveDependency, handleRestoreDependencies } from './actions/referenceActions';
@@ -31,6 +31,7 @@ import { createFile, createFolder } from './actions/fileActions';
 import { moveNodes } from './actions/dragDrop';
 import { handleMultiAction, multiSelectActions } from './actions/multiSelect';
 import { t } from '../../core/i18n';
+import { NodeIdString } from '../../types/nodeId';
 
 const log = logger('SolutionActionService');
 
@@ -39,6 +40,20 @@ const log = logger('SolutionActionService');
  * in `solutionActions/`: files and the clipboard, the solution file (folders, items, projects), renames, references,
  * drag and drop and multi-select.
  */
+async function pasteIntoSolution(target: NodeIdString): Promise<void> {
+    const cut = solutionClipboard.current;
+    if (cut.length > 0) {
+        solutionClipboard.current = [];
+        await moveNodes(cut, target, false);
+    } else {
+        vscode.window.showInformationMessage(clipboard.current
+            ? t('Files and folders are pasted into a project or a folder of one, not into a solution folder.')
+            : t('Nothing to paste'));
+    }
+}
+
+export { solutionClipboard };
+
 export class SolutionActionService {
 
     // The work of the actions lives in solutionActions/, by what they act on; these are what the rest of the code calls
@@ -294,15 +309,27 @@ export class SolutionActionService {
                 break;
 
             case 'copy':
+                solutionClipboard.current = [];
                 await handleCopy(nodeId);
                 break;
 
             case 'cut':
-                await handleCut(nodeId);
+                // Visual Studio's Cut of a project or solution folder: Paste moves it within the solution (a drop's path and rules)
+                if (nodeId.type === 'project' || nodeId.type === 'solutionFolder') {
+                    solutionClipboard.current = [cmd.nodeId];
+                    clipboard.current = null;
+                } else {
+                    solutionClipboard.current = [];
+                    await handleCut(nodeId);
+                }
                 break;
 
             case 'paste':
-                await handlePaste(nodeId);
+                if (nodeId.type === 'solutionFolder' || nodeId.type === 'solution') {
+                    await pasteIntoSolution(cmd.nodeId);
+                } else {
+                    await handlePaste(nodeId);
+                }
                 break;
 
             case 'addFile':

@@ -27,6 +27,7 @@ import { StartupChoice } from '../../services/debug/startupProfiles/startupChoic
 import { refreshStartup } from '../../services/debug/startupProfiles/startProfile';
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
+import { solutionClipboard } from '../../services/solution/actions/fileActions';
 import { PreviewSelectedItems } from '../../services/solution/previewSelectedItems';
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
 
@@ -252,6 +253,33 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         this.refresh();
     }
 
+    /**
+     * A drop, or Paste of cut projects and solution folders: moves them (the drop rules), keeps the solution folders that were open
+     * open at their new place, and opens the target and selects what moved
+     */
+    private async _moveNodes(nodeIds: readonly NodeIdString[], targetNodeId: NodeIdString, copy: boolean): Promise<void> {
+        const tree = this._cachedSolutionData ?? [];
+        const open = SolutionExpansionService.openSolutionFolderPaths(tree);
+        const into = SolutionExpansionService.solutionFolderPath(targetNodeId, tree) ?? [];
+        const reopen = copy ? [] : nodeIds.flatMap(id => {
+            const from = SolutionTreeService.findNodeById(id, tree)?.type === 'solutionFolder' ? SolutionExpansionService.solutionFolderPath(id, tree) : undefined;
+            return from ? SolutionExpansionService.pathsAfterMove(open, from, into) : [];
+        });
+        const drop = await SolutionActionService.moveNodes(nodeIds, targetNodeId, copy);
+        if (drop && reopen.length > 0) {
+            this._reopenFolders = { paths: reopen, until: Date.now() + DROP_REVEAL_MS };
+        }
+        if (drop) {
+            this._dropToReveal = { drop, until: Date.now() + DROP_REVEAL_MS, opened: false };
+        }
+        // Solution nodes change the solution file, files and folders the disk: refresh both ways, like the other operations
+        const solution = SolutionService.getActiveSolution();
+        if (solution) {
+            this.handleFileChange(solution.solutionPath, 'changed');
+        }
+        await this._triggerImmediateTreeRefresh(`drop of ${nodeIds.length} node(s)`);
+    }
+
     /** The toolbar's Preview Selected Items button (a user setting, as Visual Studio keeps it for every solution) */
     public async togglePreviewSelectedItems(): Promise<void> {
         await vscode.workspace.getConfiguration('shinobi.solutionExplorer')
@@ -356,6 +384,12 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         } else {
                             await handleAddFolderAction(message.payload.nodeId, this._newItemHost);
                         }
+                    } else if (message.payload.action === 'paste' && solutionClipboard.current.length > 0
+                        && ['solution', 'solutionFolder'].includes(NodeIdService.parse(message.payload.nodeId).type)) {
+                        // Visual Studio's Paste of a cut project or solution folder: a move in the solution, shown like a drop
+                        const cut = solutionClipboard.current;
+                        solutionClipboard.current = [];
+                        await this._moveNodes(cut, message.payload.nodeId, false);
                     } else {
                         await SolutionActionService.handleProjectAction(message.payload);
 
@@ -400,26 +434,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                     log.warn('moveNodes without nodes or target ignored');
                     break;
                 }
-                const tree = this._cachedSolutionData ?? [];
-                const open = SolutionExpansionService.openSolutionFolderPaths(tree);
-                const into = SolutionExpansionService.solutionFolderPath(targetNodeId, tree) ?? [];
-                const reopen = copy === true ? [] : nodeIds.flatMap(id => {
-                    const from = SolutionTreeService.findNodeById(id, tree)?.type === 'solutionFolder' ? SolutionExpansionService.solutionFolderPath(id, tree) : undefined;
-                    return from ? SolutionExpansionService.pathsAfterMove(open, from, into) : [];
-                });
-                const drop = await SolutionActionService.moveNodes(nodeIds, targetNodeId, copy === true);
-                if (drop && reopen.length > 0) {
-                    this._reopenFolders = { paths: reopen, until: Date.now() + DROP_REVEAL_MS };
-                }
-                if (drop) {
-                    this._dropToReveal = { drop, until: Date.now() + DROP_REVEAL_MS, opened: false };
-                }
-                // Solution nodes change the solution file, files and folders the disk: refresh both ways, like the other operations
-                const solution = SolutionService.getActiveSolution();
-                if (solution) {
-                    this.handleFileChange(solution.solutionPath, 'changed');
-                }
-                await this._triggerImmediateTreeRefresh(`drop of ${nodeIds.length} node(s)`);
+                await this._moveNodes(nodeIds, targetNodeId, copy === true);
                 break;
             }
 

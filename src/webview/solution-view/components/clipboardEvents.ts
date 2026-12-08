@@ -7,6 +7,6 @@ import { NodeType } from '../../../types';
  */
 export const CLIPBOARD_NODE_TYPES: Readonly<Record<'copy' | 'cut' | 'paste', readonly NodeType[]>> = {
     copy: ['folder', 'file'],
-    cut: ['folder', 'file'],
-    paste: ['project', 'folder', 'file'],
+    cut: ['project', 'solutionFolder', 'folder', 'file'],
+    paste: ['solution', 'solutionFolder', 'project', 'folder', 'file'],
 };

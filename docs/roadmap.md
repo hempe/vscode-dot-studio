@@ -26,7 +26,6 @@ Checks and tests first, because they find the bugs:
   - [ ] More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj`
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
-  - [ ] Cut and Paste of projects and solution folders
   - [ ] The tree follows the active solution configuration
   - [ ] Pre-build and post-build events in Project Properties (Build > Events)
   - [ ] The Solution Explorer inside VS Code's Explorer (`location`)

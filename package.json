@@ -1019,9 +1019,14 @@
           "group": "05_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.rename",
+          "command": "shinobi.solutionExplorer.paste",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
           "group": "06_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.rename",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "group": "06_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.copyFullPath",
@@ -1064,14 +1069,24 @@
           "group": "01_group@4"
         },
         {
-          "command": "shinobi.solutionExplorer.removeSolutionFolder",
+          "command": "shinobi.solutionExplorer.cut",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
           "group": "02_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.rename",
+          "command": "shinobi.solutionExplorer.paste",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
           "group": "02_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeSolutionFolder",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
+          "group": "03_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.rename",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
+          "group": "03_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.editProjectFile",
@@ -1114,9 +1129,14 @@
           "group": "02_group@6"
         },
         {
-          "command": "shinobi.solutionExplorer.paste",
+          "command": "shinobi.solutionExplorer.cut",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'unloaded'",
           "group": "03_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.paste",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'unloaded'",
+          "group": "03_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.manageNuGetPackages",
@@ -1990,13 +2010,13 @@
         "command": "shinobi.solutionExplorer.cut",
         "key": "ctrl+x",
         "mac": "cmd+x",
-        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(folder|file)$/"
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(solutionFolder|project|folder|file)$/"
       },
       {
         "command": "shinobi.solutionExplorer.paste",
         "key": "ctrl+v",
         "mac": "cmd+v",
-        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project|folder|file)$/"
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(solution|solutionFolder|project|folder|file)$/"
       },
       {
         "command": "shinobi.solutionExplorer.rename",

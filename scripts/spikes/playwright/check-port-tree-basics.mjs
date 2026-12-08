@@ -130,6 +130,25 @@ try {
         check('without an error message', errors.length === 0, JSON.stringify(errors));
     });
 
+    await part('Cut and Paste a project', async () => {
+        const slnx = join(ws.folder, 'Contoso.slnx');
+        const folderOf = name => (readFileSync(slnx, 'utf8').match(new RegExp(`<Folder Name="([^"]+)">(?:(?!</Folder>)[\\s\\S])*${name}\\.csproj`)) ?? [])[1];
+        await rowByName(tree, 'Shop.Worker').click();
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Control+x');
+        await win.waitForTimeout(500);
+        await rowByName(tree, 'tests').click();
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Control+v');
+        for (let i = 0; i < 40 && folderOf('Shop.Worker') !== '/tests/'; i++) await win.waitForTimeout(250);
+        check('Ctrl+X on Shop.Worker, Ctrl+V on tests moves it into /tests/ in Contoso.slnx', folderOf('Shop.Worker') === '/tests/', String(folderOf('Shop.Worker')));
+        await settle(win, tree);
+        await contextMenu(win, tree, 'Shop.Worker', ['Cut']);
+        await contextMenu(win, tree, 'src', ['Paste']);
+        for (let i = 0; i < 40 && folderOf('Shop.Worker') !== '/src/'; i++) await win.waitForTimeout(250);
+        check('Cut and Paste from the context menu moves it back into /src/', folderOf('Shop.Worker') === '/src/', String(folderOf('Shop.Worker')));
+    });
+
     await part('Open in Solution Explorer', async () => {
         // A second solution with one project (written now: with two at the start, the Solution Explorer would ask which to open)
         writeFileSync(join(ws.folder, 'Core.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');

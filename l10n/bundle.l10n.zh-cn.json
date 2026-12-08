@@ -1029,5 +1029,6 @@
   "Add Existing Item As Link": "将现有项添加为链接",
   "{0} is inside the project folder already; only files outside it are added as links.": "{0} 已在项目文件夹中；只有项目文件夹外的文件才会添加为链接。",
   "{0} files are inside the project folder already; only files outside it are added as links.": "{0} 个文件已在项目文件夹中；只有项目文件夹外的文件才会添加为链接。",
-  "Refresh: read the solution and its projects again": "刷新：重新读取解决方案及其项目"
+  "Refresh: read the solution and its projects again": "刷新：重新读取解决方案及其项目",
+  "Files and folders are pasted into a project or a folder of one, not into a solution folder.": "文件和文件夹只能粘贴到项目或项目中的文件夹，不能粘贴到解决方案文件夹。"
 }
