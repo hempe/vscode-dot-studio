@@ -106,6 +106,16 @@ export declare type TransitivePackageNodeId = {
     readonly version: string;
 }
 
+/** A project a project reference depends on, under Dependencies > Projects (Visual Studio expands them); `parents` makes it unique */
+export declare type TransitiveProjectNodeId = {
+    readonly type: 'transitiveProject';
+    /** The project whose tree shows it */
+    readonly path: string;
+    /** Project names from the referenced project down to the parent of this one */
+    readonly parents: string[];
+    readonly name: string;
+}
+
 /** A file a source generator wrote in the last build */
 export declare type GeneratedFileNodeId = {
     readonly type: 'generatedFile';
@@ -150,6 +160,7 @@ export declare type NodeId =
     SourceGeneratorNodeId |
     GeneratedFileNodeId |
     TransitivePackageNodeId |
+    TransitiveProjectNodeId |
     ConnectedServicesNodeId |
     GrpcReferenceNodeId |
     FrameworkReferenceNodeId;
@@ -303,6 +314,10 @@ export class NodeIdService {
 
     static generateTransitivePackageId(projectPath: string, parents: string[], name: string, version: string): NodeIdString {
         return this.encode({ type: 'transitivePackage', path: projectPath, parents, name, version });
+    }
+
+    static generateTransitiveProjectId(projectPath: string, parents: string[], name: string): NodeIdString {
+        return this.encode({ type: 'transitiveProject', path: projectPath, parents, name });
     }
 
     static generateFrameworkReferenceId(projectPath: string, name: string): NodeIdString {

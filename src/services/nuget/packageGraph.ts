@@ -100,6 +100,19 @@ export function parsePackageGraphs(assetsJson: string): PackageGraph[] {
     return aliases.flatMap(alias => parsePackageGraph(assetsJson, alias) ?? []);
 }
 
+/** What a referenced project depends on, as restore resolved it: its packages (with versions) and the projects it references */
+export function projectReferenceDependencies(graph: PackageGraph, projectId: string): { packages: ResolvedPackage[]; projects: string[] } {
+    const references = graph.projectReferences ?? [];
+    const dependencies = references.find(reference => reference.id.toLowerCase() === projectId.toLowerCase())?.dependencies ?? [];
+    return {
+        packages: dependencies.flatMap(dependency => {
+            const resolved = graph.packages.get(dependency.toLowerCase());
+            return resolved ? [{ id: resolved.id, version: resolved.version }] : [];
+        }),
+        projects: dependencies.flatMap(dependency => references.find(reference => reference.id.toLowerCase() === dependency.toLowerCase())?.id ?? []),
+    };
+}
+
 /** The packages a package depends on, with the versions restore picked */
 export function packageDependencies(graph: PackageGraph, id: string): ResolvedPackage[] {
     return (graph.packages.get(id.toLowerCase())?.dependencies ?? []).flatMap(dependency => {

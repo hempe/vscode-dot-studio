@@ -319,6 +319,10 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 No context menu.
 
+## Project a referenced project references (under Dependencies > Projects)
+
+No context menu.
+
 ## Shared framework (under Dependencies > Frameworks)
 
 No context menu.

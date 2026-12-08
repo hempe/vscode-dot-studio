@@ -2,7 +2,7 @@ import { NodeId, NodeIdService } from '../solution/nodeIdService';
 import { ProjectChild } from '../../types';
 import { SolutionService } from '../solution/solutionService';
 import { activeFrameworkOf } from '../project/projectFramework';
-import { packageDependencies, PackageGraph, readPackageGraph } from './packageGraph';
+import { packageDependencies, PackageGraph, projectReferenceDependencies, readPackageGraph } from './packageGraph';
 
 const graphOf = (projectPath: string): PackageGraph | undefined => readPackageGraph(projectPath, activeFrameworkOf(projectPath));
 
@@ -14,6 +14,30 @@ function dependencyNodes(graph: PackageGraph, projectPath: string, parents: stri
         nodeId: NodeIdService.generateTransitivePackageId(projectPath, [...parents, id], dependency.id, dependency.version),
         hasChildren: packageDependencies(graph, dependency.id).length > 0,
     }));
+}
+
+/**
+ * What a referenced project brings, as Visual Studio shows it under Dependencies > Projects: its packages (expandable as above), then
+ * its project references (expandable in turn). A project already up the chain is left out: references can form a cycle.
+ */
+function projectDependencyNodes(graph: PackageGraph, projectPath: string, chain: string[]): ProjectChild[] {
+    const name = chain[chain.length - 1];
+    const { packages, projects } = projectReferenceDependencies(graph, name);
+    const inChain = (id: string) => chain.some(link => link.toLowerCase() === id.toLowerCase());
+    return [
+        ...packages.map(dependency => ({
+            type: 'transitivePackage' as const,
+            name: `${dependency.id} (${dependency.version})`,
+            nodeId: NodeIdService.generateTransitivePackageId(projectPath, chain, dependency.id, dependency.version),
+            hasChildren: packageDependencies(graph, dependency.id).length > 0,
+        })),
+        ...projects.filter(project => !inChain(project)).map(project => ({
+            type: 'transitiveProject' as const,
+            name: project,
+            nodeId: NodeIdService.generateTransitiveProjectId(projectPath, chain, project),
+            hasChildren: projectDependencyNodes(graph, projectPath, [...chain, project]).length > 0,
+        })),
+    ];
 }
 
 /**
@@ -30,6 +54,19 @@ export function packageChildren(node: NodeId): ProjectChild[] | undefined {
             const id = parsed.type === 'dependency' ? parsed.name : child.name;
             return { ...child, hasChildren: !!graph && packageDependencies(graph, id).length > 0 };
         });
+    }
+    if (node.type === 'dependencyCategory' && node.name === 'projects') {
+        const direct = SolutionService.getActiveSolution()?.getProject(node.path)?.getDependenciesByCategory(node) ?? [];
+        const graph = graphOf(node.path);
+        return direct.map(child => ({ ...child, hasChildren: !!graph && projectDependencyNodes(graph, node.path, [child.name]).length > 0 }));
+    }
+    if (node.type === 'dependency' && node.category === 'projects') {
+        const graph = graphOf(node.path);
+        return graph ? projectDependencyNodes(graph, node.path, [node.name]) : [];
+    }
+    if (node.type === 'transitiveProject') {
+        const graph = graphOf(node.path);
+        return graph ? projectDependencyNodes(graph, node.path, [...node.parents, node.name]) : [];
     }
     if (node.type === 'dependency' && node.category === 'packages') {
         const graph = graphOf(node.path);

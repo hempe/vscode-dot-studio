@@ -269,6 +269,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                 return { icon: 'folder', color: '#d8ac6a' };
             case 'dependency':
             case 'transitivePackage': return { icon: 'package', color: '#dcdcdc' };
+            case 'transitiveProject': return { icon: 'file-code', color: '#dcdcdc' };
             case 'analyzer': return { icon: 'search', color: '#dcdcdc' };
             case 'sourceGenerator': return { icon: 'gear', color: '#dcdcdc' };
             case 'connectedServices': return { icon: 'plug', color: '#dcdcdc' };

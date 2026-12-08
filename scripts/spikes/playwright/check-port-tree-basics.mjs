@@ -5,7 +5,7 @@
 // Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 // The solution lists a project whose file is missing (a branch without it): Visual Studio's "unavailable"
@@ -13,6 +13,13 @@ writeFileSync(join(ws.folder, 'Contoso.slnx'), readFileSync(join(ws.folder, 'Con
 // Shop.Core lists a file that is not on disk (deleted outside, still in the project file)
 const coreProject = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
 writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>', '  <ItemGroup>\n    <Compile Include="Deleted.cs" />\n  </ItemGroup>\n</Project>'));
+// Dependencies > Projects: Shop.Core brings a package and a project to Shop.Web (the sample's own are private: an analyzer, PrivateAssets)
+mkdirSync(join(ws.folder, 'src/Shop.Shared'), { recursive: true });
+writeFileSync(join(ws.folder, 'src/Shop.Shared/Shop.Shared.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>', '  <ItemGroup>\n    <PackageReference Include="SQLitePCLRaw.core" Version="2.1.13" />\n    <ProjectReference Include="..\\Shop.Shared\\Shop.Shared.csproj" />\n  </ItemGroup>\n</Project>'));
+// project.assets.json, where the tree reads what a referenced project brings
+// (the project, not the solution: the missing Gone.csproj above makes a restore of the solution fail)
+await sh(ws, 'dotnet restore src/Shop.Web/Shop.Web.csproj');
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
@@ -48,6 +55,21 @@ try {
         let gone = false;
         for (let i = 0; i < 40 && !gone; i++) { await win.waitForTimeout(250); gone = await rowByName(tree, 'Deleted.cs').count() === 0; }
         check('and the row goes away', gone);
+    });
+
+    await part('nested project references', async () => {
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Dependencies', 'Projects']);
+        await settle(win, tree);
+        const all = await rows(tree);
+        const at = all.findIndex(row => row.name === 'Shop.Core' && row.depth > all.find(r => r.name === 'Projects').depth);
+        check('Dependencies > Projects > Shop.Core can be expanded', at >= 0 && (await rowInfo(tree, 'Shop.Core'))?.expandable !== false);
+        // The Shop.Core row under Projects (the second one in the tree)
+        const coreRows = tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="Shop.Core"]') });
+        await coreRows.nth(1).locator('.expand-icon').first().click();
+        let names = [];
+        for (let i = 0; i < 20 && !names.some(name => name.startsWith('SQLitePCLRaw.core')); i++) { await win.waitForTimeout(250); names = (await rows(tree)).map(row => row.name); }
+        check('it shows the package Shop.Core brings (SQLitePCLRaw.core; not a package of the ASP.NET Core framework: .NET 10 prunes those)', names.some(name => /^SQLitePCLRaw\.core \(\d/.test(name)), JSON.stringify(names.slice(at, at + 8)));
+        check('and the project it references (Shop.Shared)', names.includes('Shop.Shared'), JSON.stringify(names.slice(at, at + 8)));
     });
 
     await part('wwwroot', async () => {

@@ -64,7 +64,7 @@ describe('packageChildren (packages under Dependencies expand like Visual Studio
     });
 
     it('leaves other nodes alone', () => {
-        expect(packageChildren(NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'projects')))).toBeUndefined();
+        expect(packageChildren(NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'assemblies')))).toBeUndefined();
         expect(packageChildren(NodeIdService.parse(NodeIdService.generateFolderId(root)))).toBeUndefined();
     });
 
@@ -74,3 +74,49 @@ describe('packageChildren (packages under Dependencies expand like Visual Studio
         expect(names(packages)).toEqual(['Microsoft.EntityFrameworkCore.Sqlite', 'Riok.Mapperly']);
     });
 });
+
+describe('project references under Dependencies > Projects expand into their dependencies, as in Visual Studio', () => {
+    let root: string;
+    const projectIds = (names: string[]) => names.map(name => ({ type: 'dependency', name, nodeId: NodeIdService.generateDependencyId(env.projectPath, 'projects', name), hasChildren: false }));
+
+    beforeEach(() => {
+        root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'project-nodes-')));
+        env.projectPath = path.join(root, 'Web.csproj');
+        fs.mkdirSync(path.join(root, 'obj'));
+        // Web -> Core -> Data -> Core (a cycle), Core brings Riok.Mapperly, Data brings Dapper
+        fs.writeFileSync(path.join(root, 'obj', 'project.assets.json'), JSON.stringify({
+            targets: {
+                'net10.0': {
+                    'Core/1.0.0': { type: 'project', dependencies: { 'Riok.Mapperly': '4.3.1', Data: '1.0.0' } },
+                    'Data/1.0.0': { type: 'project', dependencies: { Dapper: '2.1.35', Core: '1.0.0' } },
+                    'Riok.Mapperly/4.3.1': { type: 'package' },
+                    'Dapper/2.1.35': { type: 'package' },
+                    'Lonely/1.0.0': { type: 'project' },
+                },
+            },
+            project: { frameworks: { 'net10.0': { dependencies: {} } } },
+        }));
+        env.directChildren = projectIds(['Core', 'Lonely']);
+    });
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    const projects = () => NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'projects'));
+    const summary = (children: { type: string; name: string; hasChildren?: boolean }[] | undefined) =>
+        (children ?? []).map(child => `${child.type}:${child.name}${child.hasChildren ? ' >' : ''}`);
+
+    it('marks a project reference with dependencies as expandable, one without as not', () => {
+        expect(summary(packageChildren(projects()))).toEqual(['dependency:Core >', 'dependency:Lonely']);
+    });
+
+    it('expands a project reference into its packages and projects', () => {
+        const core = packageChildren(projects())!.find(child => child.name === 'Core')!;
+        expect(summary(packageChildren(NodeIdService.parse(core.nodeId)))).toEqual(['transitivePackage:Riok.Mapperly (4.3.1)', 'transitiveProject:Data >']);
+    });
+
+    it('expands further, and stops at a project already up the chain (a cycle)', () => {
+        const core = packageChildren(projects())!.find(child => child.name === 'Core')!;
+        const data = packageChildren(NodeIdService.parse(core.nodeId))!.find(child => child.name === 'Data')!;
+        expect(summary(packageChildren(NodeIdService.parse(data.nodeId)))).toEqual(['transitivePackage:Dapper (2.1.35)']);
+    });
+});
+

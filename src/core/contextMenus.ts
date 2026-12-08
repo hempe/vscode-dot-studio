@@ -288,6 +288,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     analyzer: [],
     // Packages a package depends on can't be removed, only the package that brings them in
     transitivePackage: [],
+    transitiveProject: [],
     // A shared framework: implicit ones come from the SDK, explicit ones are written in the project file
     frameworkReference: [],
     sourceGenerator: [],
@@ -325,6 +326,7 @@ const nodeTypeNames: Readonly<Partial<Record<NodeType, string>>> = {
     dependencyCategory: 'Analyzers, Frameworks, Packages, Projects, Assemblies (under Dependencies)',
     dependency: 'Package, project or assembly reference',
     transitivePackage: 'Package a package depends on',
+    transitiveProject: 'Project a referenced project references (under Dependencies > Projects)',
     frameworkReference: 'Shared framework (under Dependencies > Frameworks)',
     analyzer: 'Analyzer',
     sourceGenerator: 'Source generator',
