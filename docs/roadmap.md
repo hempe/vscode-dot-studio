@@ -32,6 +32,15 @@ Checks and tests first, because they find the bugs:
   - [ ] F# compile order: Add Above/Below, Move Up/Down
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
+- [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
+  - [ ] Run Tests from the tree builds without saving open edits (Visual Studio saves first; their #329)
+  - [ ] The NuGet manager's fallback runs `find .` from the extension host's working directory (can scan the disk; Windows' find is another program)
+  - [ ] Symbolic links and Windows junctions are missing from the tree although MSBuild includes them
+  - [ ] A project listed in the solution but missing on disk looks like an empty project; Visual Studio shows "(unavailable)" (their #84)
+  - [ ] A project item whose file is missing is hidden; Visual Studio shows it with a warning icon (their #104)
+  - [ ] `dotnet` messages in the system's language instead of VS Code's (`DOTNET_CLI_UI_LANGUAGE`, their #231); project kind checks match XML in comments (their #35)
+  - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
+- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226); opening `.slnf` solution filters (their #288); any MSBuild project type (their #327)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
 
