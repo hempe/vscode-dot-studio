@@ -11,8 +11,8 @@ const log = logger('UnloadedProjects');
 const STATE_KEY = 'shinobi.unloadedProjects';
 const SESSIONS_KEY = 'shinobi.filterSessions';
 
-interface FilterSession { readonly hash: string; readonly unloaded: string[] }
-interface OpenFilter { readonly filterPath: string; readonly filterProjects: string[]; readonly hash: string }
+interface FilterSession { readonly hash: string; readonly unloaded: string[]; readonly known?: string[] }
+interface OpenFilter { readonly filterPath: string; readonly filterProjects: string[]; readonly hash: string; readonly known: string[] }
 
 export { solutionFilterContent };
 
@@ -47,12 +47,20 @@ export class UnloadedProjects {
      */
     static openFilter(solutionPath: string, filterPath: string, filterProjects: readonly string[], allProjects: readonly string[], hash: string): void {
         const inFilter = new Set(filterProjects.map(p => path.normalize(p)));
-        const open: OpenFilter = { filterPath: path.normalize(filterPath), filterProjects: [...inFilter], hash };
+        const known = allProjects.map(p => path.normalize(p));
+        const open: OpenFilter = { filterPath: path.normalize(filterPath), filterProjects: [...inFilter], hash, known };
         this.openFilters.set(path.normalize(solutionPath), open);
         const session = this.sessions()[open.filterPath];
-        if (!session || session.hash !== hash) {
-            void this.writeSession(open, allProjects.map(p => path.normalize(p)).filter(p => !inFilter.has(p)));
+        let unloaded: string[];
+        if (session && session.hash === hash) {
+            // Projects the solution got after the session was written come in unloaded, like Visual Studio's
+            const before = new Set(session.known ?? []);
+            const added = known.filter(p => !before.has(p) && !inFilter.has(p) && !session.unloaded.includes(p));
+            unloaded = [...session.unloaded, ...added];
+        } else {
+            unloaded = known.filter(p => !inFilter.has(p));
         }
+        this.writeSession(open, unloaded).catch(error => log.warn('Could not remember the filter session:', error));
         this.listeners.forEach(listener => listener());
     }
 
@@ -73,7 +81,7 @@ export class UnloadedProjects {
     }
 
     private static async writeSession(open: OpenFilter, unloaded: string[]): Promise<void> {
-        const next = { ...this.sessions(), [open.filterPath]: { hash: open.hash, unloaded } };
+        const next = { ...this.sessions(), [open.filterPath]: { hash: open.hash, unloaded, known: open.known } };
         this.sessionCache = next;
         await this.state?.update(SESSIONS_KEY, next);
     }

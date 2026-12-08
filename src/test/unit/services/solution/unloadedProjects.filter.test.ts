@@ -54,4 +54,13 @@ describe('UnloadedProjects with a solution filter open', () => {
         expect(changed).toHaveBeenCalledTimes(1);
         sub.dispose();
     });
+
+    it('unloads projects the solution got after the session was written', async () => {
+        const extra = path.resolve('/r/Extra/Extra.csproj');
+        UnloadedProjects.openFilter(sln, filter, [web], [web, core, tests], 'h1');
+        await UnloadedProjects.setUnloaded(sln, tests, false);
+        UnloadedProjects.closeFilter(sln);
+        UnloadedProjects.openFilter(sln, filter, [web], [web, core, tests, extra], 'h1');
+        expect(UnloadedProjects.list(sln).sort()).toEqual([core, extra].sort());
+    });
 });
