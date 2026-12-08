@@ -61,10 +61,10 @@ const SHOWN_ITEM = new Set(['label', 'description', 'detail']);
 
 function sourceFiles(dir: string): string[] {
     return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
-        const relative = path.join(dir, entry.name);
+        const relative = path.join(dir, entry.name).split(path.sep).join('/');
         if (entry.isDirectory()) {
             // The React webviews have their own t(); their providers run in the extension host and are added below
-            const skip = ['__fixtures__', 'test', '__mocks__'].includes(entry.name) || relative === path.join('src', 'webview');
+            const skip = ['__fixtures__', 'test', '__mocks__'].includes(entry.name) || relative === 'src/webview';
             return skip ? [] : sourceFiles(relative);
         }
         return /\.ts$/.test(entry.name) && !/\.(test|spec)\.ts$|\.d\.ts$/.test(entry.name) ? [relative] : [];
@@ -294,7 +294,7 @@ function functionName(fn: ts.Node): string | undefined {
 
 describe('user-visible texts of the extension host go through t()', () => {
     test('no literal reaches a message, picker, input box, progress, dialog or terminal name', () => {
-        const files = [...sourceFiles('src'), ...sourceFiles(path.join('src', 'webview', 'providers'))];
+        const files = [...sourceFiles('src'), ...sourceFiles('src/webview/providers')];
         expect(files.length).toBeGreaterThan(50);
         expect([...new Set(files.flatMap(check))]).toEqual([]);
     });

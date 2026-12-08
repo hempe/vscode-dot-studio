@@ -291,7 +291,7 @@ export class SolutionExpansionService {
         context: vscode.ExtensionContext,
         loadChildren: (node: ProjectNode) => Promise<ProjectNode[]> = node => this._loadChildren(node)
     ): Promise<NodeIdString | undefined> {
-        const isUnder = (dir: string) => filePath.startsWith(dir + path.sep);
+        const isUnder = (dir: string) => filePath.startsWith(dir) && (filePath[dir.length] === '/' || filePath[dir.length] === path.sep);
         const chains: ProjectNode[][] = [];
 
         const walk = async (list: ProjectNode[], chain: ProjectNode[]): Promise<void> => {
