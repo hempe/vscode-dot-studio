@@ -22,6 +22,7 @@ Much of what vscode-solution-explorer (Fernando Escolar) and C# Solution Explore
 
 ### Changed
 
+- **One question for a review, late and rare:** after two weeks and five days of use, once (and with Later once more, two months later at the earliest), in the store your editor installs from; Don't Ask Again ends it; nothing is sent.
 - **One warning when the package sources can't be reached ([#12](https://github.com/hempe/vscode-dot-studio/issues/12)):** without network the log got a warning for every package looked up; it says once per session which sources can't be reached and why.
 - **A view that fails shows why:** the Solution Explorer, the NuGet manager and the other views showed a blank page when they failed; they show the error and how to report it now (from C# Solution Explorer's fixes).
 - **Remove on a solution folder:** the question says how many projects leave the solution with it (their files stay) (from a fix of C# Solution Explorer).

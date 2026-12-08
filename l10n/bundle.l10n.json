@@ -1039,5 +1039,8 @@
   "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.",
   "This view could not be shown.": "This view could not be shown.",
   "Reload the window (Developer: Reload Window) to try again. If it happens again, please report it:": "Reload the window (Developer: Reload Window) to try again. If it happens again, please report it:",
-  "{0} available": "{0} available"
+  "{0} available": "{0} available",
+  "Write a Review": "Write a Review",
+  "Later": "Later",
+  "Is Shinobi .NET Studio useful to you? A short review on {0} helps other .NET developers find it.": "Is Shinobi .NET Studio useful to you? A short review on {0} helps other .NET developers find it."
 }

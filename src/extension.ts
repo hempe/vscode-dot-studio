@@ -70,6 +70,7 @@ import { solutionForProject } from './services/solution/solutionForProject';
 import { Settings } from './services/shared/settings';
 import { NuGetManagerService } from './services/nuget/nugetManagerService';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
+import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { whatToOpen } from './services/solution/openInSolutionExplorer';
@@ -209,6 +210,14 @@ export function activate(context: vscode.ExtensionContext) {
         diagnosticsService,
         iconThemeService
     );
+
+    // Asks for a review rarely and late (14 days, 5 days of use, twice at most), in the store this editor installs from
+    const ratingPrompt = new RatingPrompt(context.globalState);
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        if (SolutionService.getActiveSolution()) {
+            ratingPrompt.solutionOpened();
+        }
+    }));
 
     // Dependencies > Packages notes newer versions (the Updates tab's answer); a new evaluation (an update, a restore) asks again
     const packageUpdateNotes = new PackageUpdateNotes(Settings.nugetCheckForUpdates, projectPath => NuGetManagerService.outdatedForTree(projectPath));

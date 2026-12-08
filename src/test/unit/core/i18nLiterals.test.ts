@@ -26,6 +26,8 @@ const ALLOWED = new Set<string>([
     'src/services/serviceReferences/serviceReferenceService.ts: gRPC', // a product name
     'src/services/nuget/feedAuth.ts: 401 Unauthorized', // HTTP status lines
     'src/services/nuget/feedAuth.ts: 403 Forbidden',
+    'src/services/shared/ratingPromptVsCode.ts: Visual Studio Marketplace', // store names (product names)
+    'src/services/shared/ratingPromptVsCode.ts: Open VSX',
 ]);
 
 /** Texts that carry no words: empty, punctuation, or only codicons like `$(gear)` and URLs */
