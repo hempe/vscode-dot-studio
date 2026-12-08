@@ -9,10 +9,7 @@ What is left to do, in the order that makes sense. What has been built is in the
 
 ## Known bugs
 
-The others are [issues labelled bug](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Abug).
-
-- [ ] Windows feedback (2026-10-30), still to confirm with the reporter: the setting `shinobi.debug.console` (a console window of its own instead of `integratedTerminal` for debug start), and a `net472` test project on Windows (its .exe is started directly, with `mono` on Linux and macOS; discovery of Acme.Core.DAL.Tests found 210 tests there). The other points of that feedback are fixed (see the changelog of 0.2.1)
-- [ ] F2 offers the file the new name only through the key; Rename Symbol from the context menu or the palette is VS Code's own and does not ask. A rename provider of ours would compete with the C# extension's, so it is left
+Bugs are [GitHub issues labelled bug](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Abug), each with the version it affects; the ones still to confirm are labelled `needs-repro`.
 
 ## Next
 
