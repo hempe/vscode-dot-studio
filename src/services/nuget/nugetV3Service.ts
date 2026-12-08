@@ -1,3 +1,4 @@
+import { UnreachableWarnings } from './unreachableWarnings';
 import { logger } from '../../core/logger';
 import { NuGetPackage, PackageDependency, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from './types';
 import { VersionUtils } from '../shared/versionUtils';
@@ -25,6 +26,9 @@ function dependenciesOf(entry: { dependencyGroups?: { dependencies?: { id?: stri
  * Service for interacting with NuGet V3 API feeds
  * Handles modern NuGet feeds including nuget.org and Azure DevOps Artifacts
  */
+/** Network failures are warned once a session, not once per package */
+const unreachable = new UnreachableWarnings();
+
 export class NuGetV3Service {
     // In-memory cache (existing)
     private static requestCache: Map<string, { timestamp: number, promise: Promise<{ body: string, statusCode: number }> }> = new Map();
@@ -166,8 +170,14 @@ export class NuGetV3Service {
             return await request;
 
         } catch (error) {
-            // Every source failed: the one line that says so
-            log.warn(error instanceof Error ? error.message : `Error getting V3 package details for ${packageId}: ${String(error)}`);
+            // Every source failed: the one line that says so; for unreachable sources once a session, not once per package (#12)
+            const message = error instanceof Error ? error.message : `Error getting V3 package details for ${packageId}: ${String(error)}`;
+            const reason = (error as { reason?: string })?.reason ?? message;
+            if (unreachable.shouldWarn(reason)) {
+                log.warn(unreachable.isNetworkFailure(reason) ? `Package sources cannot be reached (${reason}); further packages are not reported` : message);
+            } else {
+                log.debug(message);
+            }
             this.packageCache.delete(cacheKey);
             return null;
         }
@@ -260,7 +270,7 @@ export class NuGetV3Service {
             outcomes.push(`${packageSource.name}: ${outcome}`);
         }
 
-        throw new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`);
+        throw Object.assign(new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`), { reason: outcomes.join('; ') });
     }
 
     private static serviceIndexCache: Map<string, { timestamp: number, request: Promise<any> }> = new Map();

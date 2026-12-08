@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Changed, one warning when the package sources can't be reached ([#12](https://github.com/hempe/vscode-dot-studio/issues/12)):** without network the log got a warning for every package looked up; it says once per session which sources can't be reached and why.
 - **Fixed, a folder opened again did not retry a failed evaluation ([#4](https://github.com/hempe/vscode-dot-studio/issues/4)):** after MSBuild failed to evaluate a project, opening a folder whose files were already read showed the disk listing until a timer retried; it asks MSBuild again once the retry delay has passed.
 - **Fixed, template names in the system's language:** the New Project and Add New Item wizards showed the templates in the language of the operating system ("Klassenbibliothek" in an English VS Code on a German system); they follow VS Code's language now (found through vscode-solution-explorer's #231).
 - **Added, build options as in Visual Studio's Tools > Options > Build and Run:** `shinobi.build.maxCpuCount` (parallel project builds) and `shinobi.build.reuseNodes` (MSBuild node reuse), for every build the extension starts (from C# Solution Explorer).
