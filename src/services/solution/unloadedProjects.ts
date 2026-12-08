@@ -9,6 +9,10 @@ import { solutionFilterContent } from './solutionFilter';
 const log = logger('UnloadedProjects');
 
 const STATE_KEY = 'shinobi.unloadedProjects';
+const SESSIONS_KEY = 'shinobi.filterSessions';
+
+interface FilterSession { readonly hash: string; readonly unloaded: string[] }
+interface OpenFilter { readonly filterPath: string; readonly filterProjects: string[]; readonly hash: string }
 
 export { solutionFilterContent };
 
@@ -27,8 +31,51 @@ export class UnloadedProjects {
         return { dispose: () => { this.listeners.delete(listener); } };
     }
 
+    private static readonly openFilters = new Map<string, OpenFilter>();
+    /** The sessions as last written: `list` must see them before the Memento's update has finished */
+    private static sessionCache: Record<string, FilterSession> | undefined;
+
     static initialize(state: vscode.Memento): void {
         this.state = state;
+        this.sessionCache = undefined;
+    }
+
+    /**
+     * A solution filter is open for the solution: its unloaded projects are the session's list (all projects
+     * minus the filter's, or what the user changed since, if the filter file is still the same), the plain
+     * per-solution list stays as it was.
+     */
+    static openFilter(solutionPath: string, filterPath: string, filterProjects: readonly string[], allProjects: readonly string[], hash: string): void {
+        const inFilter = new Set(filterProjects.map(p => path.normalize(p)));
+        const open: OpenFilter = { filterPath: path.normalize(filterPath), filterProjects: [...inFilter], hash };
+        this.openFilters.set(path.normalize(solutionPath), open);
+        const session = this.sessions()[open.filterPath];
+        if (!session || session.hash !== hash) {
+            void this.writeSession(open, allProjects.map(p => path.normalize(p)).filter(p => !inFilter.has(p)));
+        }
+        this.listeners.forEach(listener => listener());
+    }
+
+    static closeFilter(solutionPath: string): void {
+        if (this.openFilters.delete(path.normalize(solutionPath))) {
+            this.listeners.forEach(listener => listener());
+        }
+    }
+
+    static activeFilter(solutionPath: string): { filterPath: string; filterProjects: string[] } | undefined {
+        const open = this.openFilters.get(path.normalize(solutionPath));
+        return open && { filterPath: open.filterPath, filterProjects: open.filterProjects };
+    }
+
+    private static sessions(): Record<string, FilterSession> {
+        this.sessionCache ??= this.state?.get<Record<string, FilterSession>>(SESSIONS_KEY) ?? {};
+        return this.sessionCache;
+    }
+
+    private static async writeSession(open: OpenFilter, unloaded: string[]): Promise<void> {
+        const next = { ...this.sessions(), [open.filterPath]: { hash: open.hash, unloaded } };
+        this.sessionCache = next;
+        await this.state?.update(SESSIONS_KEY, next);
     }
 
     private static all(): Record<string, string[]> {
@@ -36,7 +83,12 @@ export class UnloadedProjects {
     }
 
     static list(solutionPath: string): string[] {
-        return this.all()[path.normalize(solutionPath)] ?? [];
+        const key = path.normalize(solutionPath);
+        const open = this.openFilters.get(key);
+        if (open) {
+            return this.sessions()[open.filterPath]?.unloaded ?? [];
+        }
+        return this.all()[key] ?? [];
     }
 
     static isUnloaded(solutionPath: string, projectPath: string): boolean {
@@ -44,18 +96,27 @@ export class UnloadedProjects {
     }
 
     static async setUnloaded(solutionPath: string, projectPath: string, unloaded: boolean): Promise<void> {
+        await this.setUnloadedMany(solutionPath, [projectPath], unloaded);
+    }
+
+    /** Several projects at once (a multi-selection), one notification */
+    static async setUnloadedMany(solutionPath: string, projectPaths: readonly string[], unloaded: boolean): Promise<void> {
         const key = path.normalize(solutionPath);
-        const project = path.normalize(projectPath);
-        const rest = this.list(key).filter(p => p !== project);
-        const all = { ...this.all() };
-        if (unloaded) {
-            all[key] = [...rest, project];
-        } else if (rest.length > 0) {
-            all[key] = rest;
+        const changed = new Set(projectPaths.map(p => path.normalize(p)));
+        const rest = this.list(key).filter(p => !changed.has(p));
+        const next = unloaded ? [...rest, ...changed] : rest;
+        const open = this.openFilters.get(key);
+        if (open) {
+            await this.writeSession(open, next);
         } else {
-            delete all[key];
+            const all = { ...this.all() };
+            if (next.length > 0) {
+                all[key] = next;
+            } else {
+                delete all[key];
+            }
+            await this.state?.update(STATE_KEY, all);
         }
-        await this.state?.update(STATE_KEY, all);
         this.listeners.forEach(listener => listener());
     }
 
