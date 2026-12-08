@@ -90,8 +90,23 @@ export function optionArgs(options: TemplateOption[], values: Record<string, str
     });
 }
 
-function run(args: string[], cwd: string | undefined): Promise<string> {
-    return new Promise(resolve => execFile('dotnet', args, { timeout: 60000, cwd }, (_error, stdout) => resolve(stdout ?? '')));
+/**
+ * The .NET CLI's culture for VS Code's language (`zh-cn` is `zh-Hans` there); English for what it has no translations of. The
+ * template cache is written in the language of the `dotnet new list` that wrote it: without this it was the system's (#231 of
+ * vscode-solution-explorer: "Klassenbibliothek" in an English VS Code on a German system).
+ */
+export function cliLanguage(vscodeLanguage: string): string {
+    const language = vscodeLanguage.toLowerCase();
+    const known: Record<string, string> = {
+        'zh-cn': 'zh-Hans', 'zh-tw': 'zh-Hant', 'pt-br': 'pt-BR',
+        cs: 'cs', de: 'de', en: 'en', es: 'es', fr: 'fr', it: 'it', ja: 'ja', ko: 'ko', pl: 'pl', ru: 'ru', tr: 'tr',
+    };
+    return known[language] ?? known[language.split('-')[0]] ?? 'en';
+}
+
+function run(args: string[], cwd: string | undefined, language?: string): Promise<string> {
+    const env = language ? { ...process.env, DOTNET_CLI_UI_LANGUAGE: cliLanguage(language) } : process.env;
+    return new Promise(resolve => execFile('dotnet', args, { timeout: 60000, cwd, env }, (_error, stdout) => resolve(stdout ?? '')));
 }
 
 const templatesByFolder = new Map<string, Promise<TemplateInfo[]>>();
@@ -101,13 +116,13 @@ const templatesByFolder = new Map<string, Promise<TemplateInfo[]>>();
  * pick an older SDK than the newest one) knows them. `dotnet new list` brings the cache of that SDK up to date, then
  * the cache is read; once per session and folder.
  */
-export function readTemplates(cwd?: string): Promise<TemplateInfo[]> {
-    const key = cwd ?? '';
+export function readTemplates(cwd?: string, language?: string): Promise<TemplateInfo[]> {
+    const key = `${cwd ?? ''}|${language ?? ''}`;
     let templates = templatesByFolder.get(key);
     if (!templates) {
         templates = (async () => {
-            const version = (await run(['--version'], cwd)).trim();
-            await run(['new', 'list'], cwd);
+            const version = (await run(['--version'], cwd, language)).trim();
+            await run(['new', 'list'], cwd, language);
             const cacheFile = path.join(os.homedir(), '.templateengine', 'dotnetcli', version, 'templatecache.json');
             try {
                 return parseTemplateCache(await fs.promises.readFile(cacheFile, 'utf8'));

@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Fixed, template names in the system's language:** the New Project and Add New Item wizards showed the templates in the language of the operating system ("Klassenbibliothek" in an English VS Code on a German system); they follow VS Code's language now (found through vscode-solution-explorer's #231).
 - **Added, build options as in Visual Studio's Tools > Options > Build and Run:** `shinobi.build.maxCpuCount` (parallel project builds) and `shinobi.build.reuseNodes` (MSBuild node reuse), for every build the extension starts (from C# Solution Explorer).
 - **Added, newer versions in the tree:** Dependencies > Packages notes a newer stable version next to a package ("4.3.0 available"), from the NuGet manager's Updates tab; Update... opens it there (`shinobi.nuget.checkForUpdates`, from C# Solution Explorer).
 - **Added, project references expand:** as in Visual Studio, Dependencies > Projects > a project shows what it brings, its packages and its own project references, as many levels deep as they go (from C# Solution Explorer).

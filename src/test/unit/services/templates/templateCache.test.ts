@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { optionArgs, parseTemplateCache, TemplateInfo } from '../../../../services/templates/templateCache';
+import { cliLanguage, optionArgs, parseTemplateCache, TemplateInfo } from '../../../../services/templates/templateCache';
 
 const templates = parseTemplateCache(fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/dotnet-new/templatecache.json'), 'utf8'));
 const find = (shortName: string, language = 'C#') => templates.find(t => t.shortName === shortName && (t.language ?? 'C#') === language)!;
@@ -95,3 +95,33 @@ describe('readTemplates (review A6-7)', () => {
         expect(calls.map(call => call.cwd)).toEqual(['/repo/sdk8', '/repo/sdk8', '/repo/sdk8', '/repo/sdk8', '/repo/sdk10', '/repo/sdk10']);
     });
 });
+
+describe('template names in VS Code\'s language (vscode-solution-explorer\'s #231: Klassenbibliothek in an English VS Code)', () => {
+    it('maps VS Code\'s language to the .NET CLI\'s culture', () => {
+        expect(cliLanguage('en')).toBe('en');
+        expect(cliLanguage('de')).toBe('de');
+        expect(cliLanguage('zh-cn')).toBe('zh-Hans');
+        expect(cliLanguage('zh-tw')).toBe('zh-Hant');
+        expect(cliLanguage('pt-br')).toBe('pt-BR');
+        expect(cliLanguage('qps-ploc')).toBe('en');
+    });
+
+    it('dotnet new list writes the template cache in that language', async () => {
+        const envs: (string | undefined)[] = [];
+        jest.resetModules();
+        jest.doMock('child_process', () => ({
+            execFile: (_file: string, _args: string[], options: { env?: NodeJS.ProcessEnv }, callback: (error: null, stdout: string) => void) => {
+                envs.push(options.env?.DOTNET_CLI_UI_LANGUAGE);
+                callback(null, '');
+            },
+        }));
+        const { readTemplates } = require('../../../../services/templates/templateCache');
+        try {
+            await readTemplates('/repo/lang', 'zh-cn');
+        } finally {
+            jest.dontMock('child_process');
+        }
+        expect(envs).toEqual(['zh-Hans', 'zh-Hans']);
+    });
+});
+

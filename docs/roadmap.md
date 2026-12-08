@@ -33,7 +33,6 @@ Checks and tests first, because they find the bugs:
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
-  - [ ] Template names in the New Project / Add New Item wizard in the system's language instead of VS Code's (`DOTNET_CLI_UI_LANGUAGE` for the template listing only: our parsers need English elsewhere; their #231)
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)

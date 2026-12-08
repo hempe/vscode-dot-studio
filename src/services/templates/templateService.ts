@@ -91,7 +91,8 @@ let cachedTemplates: TemplateInfo[] = [];
 
 async function templates(): Promise<TemplateInfo[]> {
     const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
-    cachedTemplates = await readTemplates(solutionPath ? path.dirname(solutionPath) : undefined);
+    // In VS Code's language, not the system's: dotnet writes the template names in the language it runs in
+    cachedTemplates = await readTemplates(solutionPath ? path.dirname(solutionPath) : undefined, vscode.env.language);
     return cachedTemplates;
 }
 

@@ -13,6 +13,7 @@ jest.mock('vscode', () => {
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
     return {
+        env: { language: 'en' },
         EventEmitter,
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (p: string) => ({ fsPath: p }) },
