@@ -4,21 +4,13 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { logger } from '../../core/logger';
 import { privateTempDir } from '../../core/privateTemp';
+import { solutionFilterContent } from './solutionFilter';
 
 const log = logger('UnloadedProjects');
 
 const STATE_KEY = 'shinobi.unloadedProjects';
 
-/** The content of a solution filter (`.slnf`) that loads only `projectPaths` of the solution */
-export function solutionFilterContent(solutionPath: string, projectPaths: readonly string[]): string {
-    const solutionDir = path.dirname(solutionPath);
-    return JSON.stringify({
-        solution: {
-            path: solutionPath,
-            projects: projectPaths.map(project => path.relative(solutionDir, project).split(path.sep).join('/')),
-        },
-    }, null, 2) + '\n';
-}
+export { solutionFilterContent };
 
 /**
  * Projects the user unloaded, like Visual Studio's Unload Project: they stay in the tree, greyed out,
