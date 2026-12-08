@@ -47,6 +47,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Ideas and small things, one line each:
 
+- [ ] Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
 - [ ] Entity Framework: List Migrations, Bundle Migrations (`dotnet ef migrations bundle`), Optimize DbContext (compiled model) (from DotNav; Visual Studio has them as `Get-Migration`, `Bundle-Migration`, `Optimize-DbContext` in the Package Manager Console)
 - [ ] Projects outside the opened folder become workspace folders (or Open Solution as Multi-Root Workspace), so search, source control and the language server see them (from [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer), MIT): only for solutions that span several repositories
 - [ ] Add Package... as a quick pick on a project's Packages node (search as you type, then a version; from C# Solution Explorer, 2026-11-29): Visual Studio has no such shortcut and Manage NuGet Packages covers it
