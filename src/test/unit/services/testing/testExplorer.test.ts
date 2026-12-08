@@ -57,7 +57,7 @@ jest.mock('vscode', () => {
         Location: class { constructor(public uri: unknown, public range: unknown) { } },
         tasks: { onDidEndTaskProcess: () => disposable },
         debug: { onDidStartDebugSession: () => disposable },
-        workspace: { workspaceFolders: undefined },
+        workspace: { workspaceFolders: undefined, saveAll: async () => true },
         commands: { executeCommand: async () => undefined },
         window: { showInformationMessage: async (message: string) => { messages.push(message); } },
         messages,
@@ -170,6 +170,18 @@ describe('TestExplorer', () => {
         const message = testRun.messages.get('Fails');
         expect(message.message).toMatch(/^Assert.Equal\(\) Failure: Values differ[\s\S]*at X3.Math.MathTests.Fails\(\)/);
         expect(message.location.range.startLine).toBe(4);
+    });
+
+    it('saves open edits before it builds, once per run, as Visual Studio does (their #329)', async () => {
+        const order: string[] = [];
+        const tests = explorer({ saveAll: async () => { order.push('save'); }, build: async () => { order.push('build'); return true; } });
+        await tests.refresh(false);
+        order.length = 0;
+        const [run] = mock.controller.profiles;
+        await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+        expect(order[0]).toBe('save');
+        expect(order.filter(step => step === 'save')).toHaveLength(1);
+        expect(order).toContain('build');
     });
 
     it('marks the tests errored when the build fails', async () => {

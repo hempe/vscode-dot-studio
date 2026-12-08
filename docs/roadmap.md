@@ -33,7 +33,6 @@ Checks and tests first, because they find the bugs:
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
-  - [ ] Run Tests from the tree builds without saving open edits (Visual Studio saves first; their #329)
   - [ ] The NuGet manager's fallback runs `find .` from the extension host's working directory (can scan the disk; Windows' find is another program)
   - [ ] Symbolic links and Windows junctions are missing from the tree although MSBuild includes them
   - [ ] A project listed in the solution but missing on disk looks like an empty project; Visual Studio shows "(unavailable)" (their #84)

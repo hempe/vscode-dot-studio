@@ -33,6 +33,8 @@ export interface TestExplorerDeps {
     /** MSBuild's view of a test project, for `framework` when it is multi-targeted */
     evaluate(projectPath: string, configuration: string, framework?: string): Promise<TestProject | undefined>;
     platform(): NodeJS.Platform;
+    /** Saves the open edits, so the build that comes next sees them (Visual Studio saves before Run Tests builds) */
+    saveAll?(): Promise<void>;
     /** Builds the project (for one framework of a multi-targeted project); false when the build failed or `signal` stopped it */
     build(projectPath: string, configuration: string, output: (text: string) => void, targetFramework?: string, signal?: AbortSignal): Promise<boolean>;
     /** Starts the test app with the server arguments, in the debugger for debug runs, with extra environment variables */
@@ -116,6 +118,7 @@ async function attachToTestHost(project: TestProject, processId: number): Promis
 }
 
 const defaultDeps: TestExplorerDeps = {
+    saveAll: async () => { await vscode.workspace.saveAll(false); },
     projects: () => [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])],
     readProject: projectPath => projectTextWithBuildProps(projectPath),
     frameworks: testFrameworks,
@@ -504,6 +507,7 @@ export class TestExplorer implements vscode.Disposable {
         const cancelled = new AbortController();
         const cancelListener = token.onCancellationRequested(() => cancelled.abort());
         try {
+            await this.deps.saveAll?.();
             for (const [state, { items, all }] of byProject) {
                 if (token.isCancellationRequested) {
                     break;

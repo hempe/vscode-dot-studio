@@ -29,7 +29,7 @@ On Windows they run like any other VSTest project. On Linux and macOS they run u
 - In the **editor gutter**: the ▷ next to a test or class. VS Code's **Test: Run Test at Cursor** (Ctrl+; C) and **Debug Test at Cursor** (Ctrl+; Ctrl+C) work too.
 - In the **Solution Explorer**: right-click the solution, a test project, or a folder or file in it > **Run Tests** / **Debug Tests**. The Testing view opens with the results.
 
-Each run builds the project first. Results show the failure message, the stack trace and, where the framework reports them, expected and actual values; the message links to the failing line.
+Each run saves your open edits and builds the project first, as in Visual Studio. Results show the failure message, the stack trace and, where the framework reports them, expected and actual values; the message links to the failing line.
 
 **Debugging** stops at breakpoints in tests and in the code they test. For VSTest projects, VSTest starts the test host paused and the debugger attaches to it before the tests run.
 
