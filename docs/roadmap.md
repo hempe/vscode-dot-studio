@@ -21,7 +21,7 @@ Checks and tests first, because they find the bugs:
 - [ ] From the code review, to check first on the other systems: the Windows glob/path handling of the `.sln` and `launch.json` watchers (A1-12) and the solution filter (A1-13), a deleted and recreated solution or project file (A1-14), the non-atomic project rename (A1-15), Attach to Process with non-ASCII paths (A5-12), AltGr+L takes Ctrl+Alt+L (A7-5); these are in the manual-testing list for a Windows machine
 - [ ] Automate manual checks: the spike works (`scripts/spikes/playwright`: VS Code through `_electron.launch`, the Solution Explorer's webview as a frame, rows read and the tree driven by keys, in an own Xvfb display; what it found is in its README); next, make it a test runner with a helper for the welcome dialog, the view and the frames, and the C# extension in the profile; then automate the entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick those entries only when the automated run has passed
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
-- [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Part 1 (the Project Properties editor) is done; the parts and their state are in [Credits](credits.md).
+- [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Part 1 (the Project Properties editor) is done; the parts and their state are in [Credits](credits.md). Code coverage (part 7) was on Not Planned until 2026-12-08 ("teams run coverage from a script"); the port brings it, Visual Studio-style in the Test Explorer, with the script way still documented.
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
   - [ ] More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj`
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
@@ -37,7 +37,7 @@ Checks and tests first, because they find the bugs:
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)
-- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226); opening `.slnf` solution filters (their #288); any MSBuild project type (their #327)
+- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226); opening `.slnf` solution filters (their #288; was Not Planned until 2026-12-08: Visual Studio opens them, unloaded projects and Save As Solution Filter; Unload Project already writes one); any MSBuild project type (their #327)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
 
@@ -49,6 +49,8 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Ideas and small things, one line each:
 
+- [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects are planned with the other project types
+- [ ] Scaffolding, Visual Studio's "New Scaffolded Item" (controllers with EF, Identity) (was Not Planned; asked for in vscode-solution-explorer's #229)
 - [ ] Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
 - [ ] Entity Framework: List Migrations, Bundle Migrations (`dotnet ef migrations bundle`), Optimize DbContext (compiled model) (from DotNav; Visual Studio has them as `Get-Migration`, `Bundle-Migration`, `Optimize-DbContext` in the Package Manager Console)
 - [ ] Projects outside the opened folder become workspace folders (or Open Solution as Multi-Root Workspace), so search, source control and the language server see them (from [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer), MIT): only for solutions that span several repositories
@@ -116,9 +118,5 @@ The extension needs a C# extension for the language server and the debugger (`co
 - The diagnostic rules of each analyzer under Dependencies > Analyzers: `.editorconfig` sets their severities
 - OpenAPI clients (Visual Studio's "Add Connected Service > OpenAPI"): Microsoft deprecated `<OpenApiReference>` and `dotnet openapi` in .NET 10 and recommends the generators' own tools (NSwag, Kiota with its VS Code extension); to be built if someone opens an issue
 - Move Types into Matching Files and Safe Delete (Rider's): the C# server already offers *Move type to TypeName.cs* for each type, and the editor's Find All References covers the checking half of Safe Delete
-- Solution filters (`.slnf`, load part of a big solution): to be built if someone opens an issue
-- Scaffolding ("New Scaffolded Item": controllers with EF, Identity): to be built if someone opens an issue
-- Docker / docker-compose launch profiles: not used by the team, and those who use them write them by hand; to be built if someone opens an issue
 - Encrypted NuGet credentials (`Password` is Windows DPAPI): on Linux the Azure Artifacts Credential Provider covers restore and build, and the NuGet manager explains rejected tokens; to be built if someone opens an issue
 - Remote debugging on devices over SSH (`pipeTransport` launch configurations): not a Visual Studio feature for .NET (Visual Studio only attaches to running processes over SSH)
-- Code coverage in the Test Explorer: an IDE's coverage is slow or slows the IDE down, so teams run coverage from a script (`dotnet test --collect`, ReportGenerator; ours is `run-coverage.ps1`), which remains the better way
