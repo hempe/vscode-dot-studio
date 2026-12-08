@@ -143,6 +143,9 @@ describe.each(variants)('solution folders and items (%s)', (_, fileName, initial
         fs.writeFileSync(file, initialContent);
         fs.writeFileSync(path.join(dir, 'README.md'), '# readme');
         fs.writeFileSync(path.join(dir, 'LICENSE'), 'MIT');
+        // The project the solution lists (missing, it would be "unavailable" and its parse would log an error: #8)
+        fs.mkdirSync(path.join(dir, 'src', 'Lib'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'src', 'Lib', 'Lib.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
 
         solution = new Solution(file);
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
@@ -441,6 +444,8 @@ EndGlobal
         const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-rm-')));
         const file = path.join(dir, 'App.sln');
         fs.writeFileSync(file, content);
+        fs.mkdirSync(path.join(dir, 'src', 'Lib'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'src', 'Lib', 'Lib.csproj'), '<Project Sdk="Microsoft.NET.Sdk" />\n');
         const solution = new Solution(file);
         try {
             for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
