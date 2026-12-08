@@ -444,6 +444,15 @@ describe('tree messages', () => {
         expect(open?.[2]).toEqual({ preview: true, preserveFocus: true });
     });
 
+    it('Preview Selected Items: a file missing on disk is not previewed (the editor would only say it was not found)', async () => {
+        mockPreviewSelectedItems.on = true;
+        mockTree[0].children[0].children[0].itemState = 'missing';
+        const { view } = await loaded();
+        await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
+        jest.advanceTimersByTime(500);
+        expect(mockExecuted.some(args => args[0] === 'vscode.open')).toBe(false);
+    });
+
     it('Preview Selected Items off: a focused file opens nothing', async () => {
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });

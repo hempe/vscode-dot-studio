@@ -58,8 +58,9 @@ export class SolutionExpansionService {
                 return;
             }
 
-            // An unloaded project has no children until it is reloaded
-            if (node.type === 'project' && node.path && UnloadedProjects.isUnloaded(solution.solutionPath, node.path)) {
+            // An unloaded project has no children until it is reloaded, an unavailable one (its file is missing) none at all
+            if (node.type === 'project' && node.path && (UnloadedProjects.isUnloaded(solution.solutionPath, node.path)
+                || SolutionTreeService.findNodeById(nodeId, cachedSolutionData ?? [])?.isUnavailable)) {
                 return;
             }
 
@@ -700,6 +701,9 @@ export class SolutionExpansionService {
                 children = SolutionTreeService.convertProjectChildrenToProjectNodes(dependencyNodes);
             } else if (nodeType === 'solution') {
                 // Solution children are already loaded in the initial tree
+                return;
+            } else if (nodeType === 'project' && SolutionTreeService.findNodeById(nodeId, treeData)?.isUnavailable) {
+                // Its file is missing: nothing to show, also when it was open before
                 return;
             } else if (nodeType === 'project') {
                 const path = NodeIdService.parse(nodeId).path;

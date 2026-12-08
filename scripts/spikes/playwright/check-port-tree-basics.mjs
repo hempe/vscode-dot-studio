@@ -37,6 +37,22 @@ try {
         check('a library keeps the code icon', /codicon-file-code/.test(await iconOf('Shop.Core')), await iconOf('Shop.Core'));
     });
 
+    await part('nested project references', async () => {
+        // Before the parts that open Shop.Core: rows are found by name, and Shop.Core has a Dependencies row of its own
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Dependencies', 'Projects']);
+        await settle(win, tree);
+        const all = await rows(tree);
+        const at = all.findIndex(row => row.name === 'Shop.Core' && row.depth > all.find(r => r.name === 'Projects').depth);
+        check('Dependencies > Projects > Shop.Core can be expanded', at >= 0 && (await rowInfo(tree, 'Shop.Core'))?.expandable !== false);
+        // The Shop.Core row under Projects (the second one in the tree)
+        const coreRows = tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="Shop.Core"]') });
+        await coreRows.nth(1).locator('.expand-icon').first().click();
+        let names = [];
+        for (let i = 0; i < 20 && !names.some(name => name.startsWith('SQLitePCLRaw.core')); i++) { await win.waitForTimeout(250); names = (await rows(tree)).map(row => row.name); }
+        check('it shows the package Shop.Core brings (SQLitePCLRaw.core; not a package of the ASP.NET Core framework: .NET 10 prunes those)', names.some(name => /^SQLitePCLRaw\.core \(\d/.test(name)), JSON.stringify(names.slice(at, at + 8)));
+        check('and the project it references (Shop.Shared)', names.includes('Shop.Shared'), JSON.stringify(names.slice(at, at + 8)));
+    });
+
     await part('unavailable project', async () => {
         check('a project whose file is missing shows as "Gone (unavailable)"', await rowByName(tree, 'Gone (unavailable)').count() > 0);
         const labels = await menuLabels(win, tree, 'Gone (unavailable)');
@@ -57,21 +73,6 @@ try {
         let gone = false;
         for (let i = 0; i < 40 && !gone; i++) { await win.waitForTimeout(250); gone = await rowByName(tree, 'Deleted.cs').count() === 0; }
         check('and the row goes away', gone);
-    });
-
-    await part('nested project references', async () => {
-        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Dependencies', 'Projects']);
-        await settle(win, tree);
-        const all = await rows(tree);
-        const at = all.findIndex(row => row.name === 'Shop.Core' && row.depth > all.find(r => r.name === 'Projects').depth);
-        check('Dependencies > Projects > Shop.Core can be expanded', at >= 0 && (await rowInfo(tree, 'Shop.Core'))?.expandable !== false);
-        // The Shop.Core row under Projects (the second one in the tree)
-        const coreRows = tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="Shop.Core"]') });
-        await coreRows.nth(1).locator('.expand-icon').first().click();
-        let names = [];
-        for (let i = 0; i < 20 && !names.some(name => name.startsWith('SQLitePCLRaw.core')); i++) { await win.waitForTimeout(250); names = (await rows(tree)).map(row => row.name); }
-        check('it shows the package Shop.Core brings (SQLitePCLRaw.core; not a package of the ASP.NET Core framework: .NET 10 prunes those)', names.some(name => /^SQLitePCLRaw\.core \(\d/.test(name)), JSON.stringify(names.slice(at, at + 8)));
-        check('and the project it references (Shop.Shared)', names.includes('Shop.Shared'), JSON.stringify(names.slice(at, at + 8)));
     });
 
     await part('rename by case only', async () => {

@@ -227,6 +227,14 @@ describe('opening a node', () => {
         expect(find(nodes, ids.project)?.expanded).toBe(false);
     });
 
+    it('an unavailable project (its file is missing) does not open', async () => {
+        const nodes = tree();
+        (find(nodes, ids.project) as { isUnavailable?: boolean }).isUnavailable = true;
+        const { update } = await expand(ids.project, nodes);
+        expect(update).not.toHaveBeenCalled();
+        expect(find(nodes, ids.project)?.expanded).toBe(false);
+    });
+
     it('does nothing without a loaded solution', async () => {
         mockGetActiveSolution.mockReturnValue(undefined);
         const { update } = await expand(ids.project, tree());

@@ -425,7 +425,12 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             case 'treeFocusChanged':
                 this._focusedNodeId = message.payload.nodeId;
                 await vscode.commands.executeCommand('setContext', FOCUSED_NODE_TYPE_CONTEXT, message.payload.nodeType ?? '');
-                this._preview.focusChanged(message.payload.nodeType, message.payload.nodeId ? NodeIdService.parse(message.payload.nodeId)?.path : undefined);
+                {
+                    // A file missing on disk has nothing to preview (the editor would only say it was not found)
+                    const focused = message.payload.nodeId ? SolutionTreeService.findNodeById(message.payload.nodeId, this._cachedSolutionData ?? []) : undefined;
+                    const previewable = message.payload.nodeId && focused?.itemState !== 'missing';
+                    this._preview.focusChanged(previewable ? message.payload.nodeType : undefined, previewable ? NodeIdService.parse(message.payload.nodeId!)?.path : undefined);
+                }
                 break;
 
             case 'moveNodes': {
