@@ -471,6 +471,21 @@ describe('Project file tree with the item overlay', () => {
         expect(evaluate).toHaveBeenCalledTimes(1);
     });
 
+    test('reopening a folder whose children are loaded evaluates again once the retry is due (#4)', async () => {
+        const sub = path.join(dir, 'Sub');
+        fs.mkdirSync(sub, { recursive: true });
+        fs.writeFileSync(path.join(sub, 'A.cs'), '');
+        const project = await newProject();
+        await project.expandFolder(dir);
+        await project.expandFolder(sub);
+        project.collapseFolder(sub);
+        const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
+        evaluate.mockClear();
+        jest.spyOn(ProjectItemsService.instance, 'retryDue').mockReturnValue(true);
+        await project.expandFolder(sub);
+        expect(evaluate).toHaveBeenCalledTimes(1);
+    });
+
     test('dispose cancels a pending retry', async () => {
         jest.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(20).mockReturnValue(undefined);
         const project = await newProject();

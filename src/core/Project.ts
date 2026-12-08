@@ -486,6 +486,9 @@ export class Project {
         if (!node.isLoaded) {
             node.children = await this.loadFolderChildren(folderPath);
             node.isLoaded = true;
+        } else if (ProjectItemsService.instance.retryDue(this._projectPath) && !this._isUnloaded()) {
+            // A folder read before (restored open, collapsed and opened again) also tries a failed evaluation again (#4)
+            void this.evaluateItems();
         }
 
         return node.children || [];
