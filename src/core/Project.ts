@@ -62,6 +62,21 @@ function withEvaluatedPackages(parsed: readonly ProjectDependency[], packages: P
 const log = logger('Project');
 const REEVALUATE_AFTER_CREATE_MS = 300;
 
+/** A folder entry as a file or folder: a symbolic link (a junction on Windows) as what it points to, undefined when it points nowhere */
+async function entryKind(folder: string, entry: fs.Dirent): Promise<'file' | 'directory' | undefined> {
+    if (entry.isFile()) {
+        return 'file';
+    }
+    if (entry.isDirectory()) {
+        return 'directory';
+    }
+    if (!entry.isSymbolicLink()) {
+        return undefined;
+    }
+    const target = await fs.promises.stat(path.join(folder, entry.name)).catch(() => undefined);
+    return target?.isFile() ? 'file' : target?.isDirectory() ? 'directory' : undefined;
+}
+
 /** Folders Visual Studio shows first at a project's root, in this order, right after Dependencies */
 const PINNED_ROOT_FOLDERS: readonly string[] = ['Properties', 'wwwroot'];
 
@@ -375,9 +390,12 @@ export class Project {
             // A folder with a skipped name (build, packages, coverage...) still shows when the project includes files from it
             const knownItems = ProjectItemsService.instance.get(this._projectPath);
             const holdsItems = (name: string) => !HARD_SKIP_DIRECTORIES.includes(name) && !!knownItems?.hasIncludedUnder(path.join(folderPath, name));
+            // A symbolic link (a junction on Windows) is what it points to, as for MSBuild; a dangling one is left out
+            const kinds = await Promise.all(entries.map(entry => entryKind(folderPath, entry)));
             const disk = entries
-                .filter(entry => entry.isFile() || (entry.isDirectory() && (!shouldSkipDirectory(entry.name) || (showAll && BUILD_OUTPUT_FOLDERS.includes(entry.name)) || holdsItems(entry.name))))
-                .map(entry => ({ name: entry.name, isDirectory: entry.isDirectory() }));
+                .map((entry, index) => ({ name: entry.name, kind: kinds[index] }))
+                .filter(entry => entry.kind === 'file' || (entry.kind === 'directory' && (!shouldSkipDirectory(entry.name) || (showAll && BUILD_OUTPUT_FOLDERS.includes(entry.name)) || holdsItems(entry.name))))
+                .map(entry => ({ name: entry.name, isDirectory: entry.kind === 'directory' }));
             const nonEmptyFolders = new Set<string>();
             for (const entry of disk.filter(entry => entry.isDirectory)) {
                 const full = path.join(folderPath, entry.name);
@@ -526,9 +544,10 @@ export class Project {
 
             // Check if there are any files or non-skipped directories
             for (const entry of entries) {
-                if (entry.isFile()) {
+                const kind = await entryKind(folderPath, entry);
+                if (kind === 'file') {
                     return true; // Found a file
-                } else if (entry.isDirectory() && !shouldSkipDirectory(entry.name)) {
+                } else if (kind === 'directory' && !shouldSkipDirectory(entry.name)) {
                     return true; // Found a non-skipped folder
                 }
             }
