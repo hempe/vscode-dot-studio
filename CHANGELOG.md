@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Added, Unload Project for the C# language server too:** as in Visual Studio, an unloaded project is gone for IntelliSense: the language server opens a solution filter without it (`.vs/`, ignored by git), so its files show no errors while you refactor the rest; Reload Project brings it back.
 - **Added, Cut and Paste of projects and solution folders:** as in Visual Studio, Cut (Ctrl+X) a project or solution folder and Paste (Ctrl+V) on a solution folder or the solution moves it there, like a drop (from vscode-solution-explorer).
 - **Added, Refresh:** a toolbar button reads the solution, every project and MSBuild's items again, like Visual Studio's, for changes the file watchers miss (from vscode-solution-explorer).
 - **Added, Update... on a package:** as in Visual Studio, right-click a package under Dependencies > Packages > Update... opens the project's NuGet manager on the Updates tab with the package selected (Installed when it has no update) (from vscode-solution-explorer).

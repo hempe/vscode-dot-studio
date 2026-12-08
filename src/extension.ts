@@ -68,7 +68,7 @@ import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
 import { whatToOpen } from './services/solution/openInSolutionExplorer';
-import { offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
+import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
 
 const logger = loggerFn('Extensions');
 
@@ -500,6 +500,11 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(UnloadedProjects.onDidChange(() => {
         void refreshStartup();
         solutionWebviewProvider.refresh();
+        // As in Visual Studio, an unloaded project is gone for IntelliSense too: the C# language server opens a filter of the others
+        const solution = SolutionService.getActiveSolution();
+        if (solution) {
+            void applyUnloadedToLanguageServer(solution.solutionPath, [...solution.projects.keys()]);
+        }
     }));
 
     // Watch only .NET solution and project files to reduce load

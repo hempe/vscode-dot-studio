@@ -36,6 +36,28 @@ async function api(): Promise<CSharpApi | undefined> {
     return extension && (extension.isActive ? extension.exports : extension.activate());
 }
 
+/**
+ * Has the C# language server open a solution or solution filter now. The extension sends `solution/open` as a notification and
+ * reads `dotnet.defaultSolution` only at its first start (a restart reopens what it had), and its API only sends requests: the server
+ * dispatches by method name, so the request reaches the same handler. False when there is no server or it refused.
+ */
+export async function openInLanguageServer(solutionPath: string): Promise<boolean> {
+    const send = (await api())?.experimental?.sendServerRequest;
+    if (!send) {
+        return false;
+    }
+    try {
+        const sent = send<unknown>({ method: 'solution/open', numberOfParams: 1, parameterStructures: 'byName' },
+            { solution: vscode.Uri.file(solutionPath).toString() }, new vscode.CancellationTokenSource().token);
+        // A handler without an answer must not hold the caller forever: no answer within a while counts as taken
+        await Promise.race([sent, new Promise(resolve => setTimeout(resolve, 15000))]);
+        return true;
+    } catch (error) {
+        log.warn(`The C# language server did not open ${solutionPath}:`, error);
+        return false;
+    }
+}
+
 /** The server runs but cannot use our assemblies (a C# extension whose server changed the extension API): the refactorings are off */
 export class ServerExtensionIncompatibleError extends Error {}
 
