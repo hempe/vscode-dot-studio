@@ -48,7 +48,12 @@ await wizard(pinned, 'pinned', async ({ win, wiz }) => {
     const created = join(pinned.folder, 'ConsoleApp1', 'ConsoleApp1', 'ConsoleApp1.csproj');
     for (let i = 0; i < 60 && !existsSync(created); i++) await win.waitForTimeout(1000);
     check('pinned: Create writes the project', existsSync(created));
-    check('and it targets net8.0', existsSync(created) && /<TargetFramework>net8\.0</.test(readFileSync(created, 'utf8')));
+    // dotnet new may still be writing it: on Windows the file is locked (EBUSY) until it is done
+    let xml = '';
+    for (let i = 0; i < 40 && !xml; i++) {
+        try { xml = readFileSync(created, 'utf8'); } catch (error) { if (error.code !== 'EBUSY' && error.code !== 'ENOENT') throw error; await win.waitForTimeout(250); }
+    }
+    check('and it targets net8.0', /<TargetFramework>net8\.0</.test(xml), xml.slice(0, 300));
     const text = (await wiz.locator('body').innerText().catch(() => '')) + (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).join(' ');
     check('and says nothing about invalid options', !/Invalid option/i.test(text), text.slice(0, 300));
 });
