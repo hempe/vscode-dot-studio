@@ -33,13 +33,13 @@ The interface is localized in English and Simplified Chinese. It follows VS Code
 
 ### Solution Explorer
 
-`.sln` and `.slnx` solutions as Visual Studio shows them: solution folders and items, projects with Dependencies, Visual Studio's file nesting (`Index.cshtml` › `Index.cshtml.cs`) and your file icon theme. Errors and warnings show on files, folders and projects. Set the startup project, rename, cut/copy/paste, drag and drop, multi-select, Sync with Active Document, type to find. The tree shows the project's items: Show All Files greys out what a project does not contain, Exclude From Project and Include In Project take files and folders out and put them back, and linked files appear with a link badge.
+`.sln` and `.slnx` solutions as Visual Studio shows them: solution folders and items, projects with Dependencies, Visual Studio's file nesting (`Index.cshtml` › `Index.cshtml.cs`), web and test projects with their own icons, and your file icon theme. Errors and warnings show on files, folders and projects. Set the startup project, rename, cut/copy/paste (projects into solution folders too), drag and drop, multi-select, Sync with Active Document, Preview Selected Items, Refresh, type to find. **Unload Project** takes a project out of builds and IntelliSense while you refactor the rest, as in Visual Studio. The tree shows the project's items: Show All Files greys out what a project does not contain, Exclude From Project and Include In Project take files and folders out and put them back, and linked files appear with a link badge.
 
 No solution yet? Open a folder of projects, or double-click a `.csproj`, `.sln` or `.slnx`: like Visual Studio, the projects open as a temporary solution, which asks where to save itself when you first change it.
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](docs/images/temporary-solution.png)
 
-Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item, Add Existing Item, Add Project Reference, Manage NuGet Packages, Manage User Secrets, Open in Terminal, Edit Project File, and more.
+Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
 
 ![The context menu of a web project](docs/images/context-menu.png)
 
@@ -77,7 +77,7 @@ xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS C
 
 ### NuGet Package Manager
 
-Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages). Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one.
+Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages). Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio.
 
 ![The NuGet Package Manager](docs/images/nuget.gif)
 
