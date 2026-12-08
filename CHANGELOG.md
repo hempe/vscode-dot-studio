@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Fixed, the refactorings did not load with the Open VSX C# extension 2.160 ([#18](https://github.com/hempe/vscode-dot-studio/issues/18)):** Ctrl+. asks all refactorings at the same time, and on a language server that only knows the older name of the dispatch method the requests switched the name back and forth until one gave up and switched the refactorings off for the session; each request now tries both names itself.
 - **Fixed, commented-out XML in a project file:** a commented `<Project Sdk="...Web">`, `<OutputType>` or package reference counted (web icon, startup choice, Entity Framework menu); comments are ignored now (found through vscode-solution-explorer's #35).
 - **Fixed, a file the project lists but is missing on disk:** it was hidden; it shows with a warning badge now, as in Visual Studio, with Remove from Project to take the item out of the project file (found through vscode-solution-explorer's #104).
 - **Fixed, a project whose file is missing:** it looked like an empty project with the full menu, and solution builds failed on it; it shows as "(unavailable)" now, greyed out with only Remove from Solution and Copy Full Path, and builds leave it out, as in Visual Studio (found through vscode-solution-explorer's #84).

@@ -101,6 +101,22 @@ describe('CSharpServer', () => {
         ]);
     });
 
+    it('requests at the same time on an old server ("dipatch") all get through, none marks it incompatible (#18)', async () => {
+        // Ctrl+. asks for several refactorings at once: each failed with the new name and switched the name, the second switching it back
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('activate')) { return {}; }
+            await new Promise(resolve => setTimeout(resolve, 5));
+            if (type.method === 'textDocument/_vs_dispatchExtensionMessage') {
+                throw new Error("No method by the name 'textDocument/_vs_dispatchExtensionMessage' is found.");
+            }
+            return { response: '{"ok":1}' };
+        });
+        const server = new CSharpServer(['/x.dll']);
+        const replies = await Promise.all([1, 2, 3].map(() => server.document(uri, 'H', {})));
+        expect(replies).toEqual([{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
+        expect(showWarningMessage).not.toHaveBeenCalled();
+    });
+
     it('uses the first assembly whose handlers the server knows, and stays with it', async () => {
         send.mockImplementation(async (type: { method: string }, params: { assemblyFilePath: string }) => {
             if (type.method.includes('activate')) {

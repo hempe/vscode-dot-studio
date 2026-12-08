@@ -136,22 +136,30 @@ export class CSharpServer {
         }
     }
 
-    /** A document message to our handlers, under the name this server knows (the first that does not exist switches to the other) */
+    /**
+     * A document message to our handlers, under the name this server knows: the one that worked last, then the other. Each request
+     * tries both itself and only the name that answered is remembered: requests at the same time (Ctrl+. asks for several) used to
+     * switch the name back and forth, and the second then gave up on a server that knows the old name (#18).
+     */
     private async dispatch<R>(params: unknown): Promise<R> {
-        try {
-            return await this.send<R>(this.dispatchMethod, params);
-        } catch (error) {
-            if (!NO_METHOD.test(messageOf(error))) {
-                throw error;
-            }
-            this.dispatchMethod = this.dispatchMethod === DISPATCH_DOCUMENT ? DISPATCH_DOCUMENT_OLD : DISPATCH_DOCUMENT;
-            log.debug(`The server has no ${messageOf(error)}, using ${this.dispatchMethod}`);
+        const first = this.dispatchMethod;
+        let lastError: unknown;
+        for (const method of [first, first === DISPATCH_DOCUMENT ? DISPATCH_DOCUMENT_OLD : DISPATCH_DOCUMENT]) {
             try {
-                return await this.send<R>(this.dispatchMethod, params);
-            } catch (second) {
-                throw NO_METHOD.test(messageOf(second)) ? this.markIncompatible(messageOf(second)) : second;
+                const reply = await this.send<R>(method, params);
+                if (method !== this.dispatchMethod) {
+                    log.debug(`The server answers ${method}`);
+                    this.dispatchMethod = method;
+                }
+                return reply;
+            } catch (error) {
+                if (!NO_METHOD.test(messageOf(error))) {
+                    throw error;
+                }
+                lastError = error;
             }
         }
+        throw this.markIncompatible(messageOf(lastError));
     }
 
     /** A request of the language server's own protocol (`textDocument/codeAction`, `codeAction/resolve`...) */
