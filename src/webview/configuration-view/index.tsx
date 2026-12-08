@@ -1,9 +1,6 @@
-import { createRoot } from 'react-dom/client';
+import { mount } from '../shared/mount';
 import { App, ConfigurationManagerApi } from './App';
 
 declare function acquireVsCodeApi(): ConfigurationManagerApi;
 
-const container = document.getElementById('root');
-if (container) {
-    createRoot(container).render(<App api={acquireVsCodeApi()} />);
-}
+mount(<App api={acquireVsCodeApi()} />);

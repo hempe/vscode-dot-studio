@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Changed, a view that fails shows why:** the Solution Explorer, the NuGet manager and the other views showed a blank page when they failed; they show the error and how to report it now (from C# Solution Explorer's fixes).
 - **Fixed, NuGet Browse showed the results of an older search:** a search started while another ran could be replaced by the late answer of the first; answers of older searches are dropped now (found through C# Solution Explorer's fixes).
 - **Changed, Remove on a solution folder:** the question says how many projects leave the solution with it (their files stay) (from a fix of C# Solution Explorer).
 - **Fixed, the refactorings did not load with the Open VSX C# extension 2.160 ([#18](https://github.com/hempe/vscode-dot-studio/issues/18)):** Ctrl+. asks all refactorings at the same time, and on a language server that only knows the older name of the dispatch method the requests switched the name back and forth until one gave up and switched the refactorings off for the session; each request now tries both names itself.

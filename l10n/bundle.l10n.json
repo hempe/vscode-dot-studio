@@ -1036,5 +1036,7 @@
   "Could not remove {0} from the project: {1}": "Could not remove {0} from the project: {1}",
   "The file is missing on disk": "The file is missing on disk",
   "Remove solution folder '{0}' and the 1 project in it from the solution? The files stay on disk.": "Remove solution folder '{0}' and the 1 project in it from the solution? The files stay on disk.",
-  "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk."
+  "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.",
+  "This view could not be shown.": "This view could not be shown.",
+  "Reload the window (Developer: Reload Window) to try again. If it happens again, please report it:": "Reload the window (Developer: Reload Window) to try again. If it happens again, please report it:"
 }

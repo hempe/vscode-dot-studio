@@ -1036,5 +1036,7 @@
   "Could not remove {0} from the project: {1}": "无法从项目中移除 {0}：{1}",
   "The file is missing on disk": "磁盘上缺少该文件",
   "Remove solution folder '{0}' and the 1 project in it from the solution? The files stay on disk.": "要从解决方案中移除解决方案文件夹“{0}”及其中的 1 个项目吗？文件会保留在磁盘上。",
-  "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "要从解决方案中移除解决方案文件夹“{0}”及其中的 {1} 个项目吗？文件会保留在磁盘上。"
+  "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "要从解决方案中移除解决方案文件夹“{0}”及其中的 {1} 个项目吗？文件会保留在磁盘上。",
+  "This view could not be shown.": "无法显示此视图。",
+  "Reload the window (Developer: Reload Window) to try again. If it happens again, please report it:": "请重新加载窗口（开发人员: 重新加载窗口）后重试。如果再次发生，请报告："
 }
