@@ -444,8 +444,11 @@ EndGlobal
         const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-rm-')));
         const file = path.join(dir, 'App.sln');
         fs.writeFileSync(file, content);
-        fs.mkdirSync(path.join(dir, 'src', 'Lib'), { recursive: true });
-        fs.writeFileSync(path.join(dir, 'src', 'Lib', 'Lib.csproj'), '<Project Sdk="Microsoft.NET.Sdk" />\n');
+        // The projects the solution lists (#8: a missing one logs a parse error in every run)
+        for (const name of ['Lib', 'App']) {
+            fs.mkdirSync(path.join(dir, 'src', name), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'src', name, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk" />\n');
+        }
         const solution = new Solution(file);
         try {
             for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
