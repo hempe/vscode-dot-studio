@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- **Fixed, a project whose file is missing:** it looked like an empty project with the full menu, and solution builds failed on it; it shows as "(unavailable)" now, greyed out with only Remove from Solution and Copy Full Path, and builds leave it out, as in Visual Studio (found through vscode-solution-explorer's #84).
 - **Fixed, symbolic links and junctions in project folders:** files and folders that are symbolic links (junctions on Windows) were missing from the tree although MSBuild builds them; they show as what they point to now (found through vscode-solution-explorer's issues).
 - **Fixed, the NuGet manager's last fallback for package sources:** when `dotnet nuget list source` gives nothing, it read the nuget.config files from the folder VS Code runs in and ran `find .` from there (which could scan the whole disk); it reads the solution folder's and the projects' configs now, in any spelling.
 - **Fixed, Run Tests saves first:** a test run built without saving open edits, so it tested the last saved code; it saves them first now, as Visual Studio does (found through vscode-solution-explorer's issue #329).

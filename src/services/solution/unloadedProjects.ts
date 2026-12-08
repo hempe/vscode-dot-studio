@@ -87,17 +87,19 @@ export class UnloadedProjects {
 
     /**
      * What `dotnet build` etc. should get for the solution: the solution itself, or while projects
-     * are unloaded a solution filter with the others (written to the temp folder, MSBuild resolves the solution's own directory and properties).
+     * are unloaded (or unavailable: their file is missing) a solution filter with the others (written to the temp folder, MSBuild resolves the solution's own directory and properties).
      */
     static buildTarget(solutionPath: string, projectPaths: Iterable<string>): string {
-        const unloaded = this.list(solutionPath);
-        if (unloaded.length === 0) {
+        const projects = [...projectPaths];
+        // Unloaded, or unavailable (the project file is missing, Visual Studio skips such a project): left out of the build
+        const skipped = new Set([...this.list(solutionPath), ...projects.filter(project => !fs.existsSync(project)).map(project => path.normalize(project))]);
+        if (skipped.size === 0) {
             return solutionPath;
         }
         let filterPath = '';
         try {
             filterPath = this.filterPath(solutionPath);
-            const loaded = [...projectPaths].filter(project => !unloaded.includes(path.normalize(project)));
+            const loaded = projects.filter(project => !skipped.has(path.normalize(project)));
             const content = solutionFilterContent(solutionPath, loaded);
             if (!fs.existsSync(filterPath) || fs.readFileSync(filterPath, 'utf8') !== content) {
                 fs.mkdirSync(path.dirname(filterPath), { recursive: true });

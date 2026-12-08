@@ -16,8 +16,17 @@ describe('UnloadedProjects', () => {
     const web = path.join(dir, 'src', 'Web', 'Web.csproj');
     const core = path.join(dir, 'src', 'Core', 'Core.csproj');
 
-    beforeEach(() => UnloadedProjects.initialize(new Memento() as never));
-    afterEach(() => fs.rmSync(path.dirname(UnloadedProjects.filterPath(solution)), { recursive: true, force: true }));
+    beforeEach(() => {
+        UnloadedProjects.initialize(new Memento() as never);
+        for (const project of [web, core]) {
+            fs.mkdirSync(path.dirname(project), { recursive: true });
+            fs.writeFileSync(project, '<Project />');
+        }
+    });
+    afterEach(() => {
+        fs.rmSync(path.dirname(UnloadedProjects.filterPath(solution)), { recursive: true, force: true });
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
 
     it('remembers unloaded projects per solution until they are reloaded', async () => {
         await UnloadedProjects.setUnloaded(solution, web, true);
@@ -49,6 +58,29 @@ describe('UnloadedProjects', () => {
         expect(target).toBe(UnloadedProjects.filterPath(solution));
         expect(target.endsWith('.slnf')).toBe(true);
         expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ solution: { path: solution, projects: ['src/Core/Core.csproj'] } });
+    });
+});
+
+describe('UnloadedProjects with a project file missing on disk (Visual Studio: unavailable)', () => {
+    const dir = path.join(os.tmpdir(), 'shinobi-unavailable-test');
+    const solution = path.join(dir, 'App.slnx');
+    const web = path.join(dir, 'src', 'Web', 'Web.csproj');
+    const gone = path.join(dir, 'src', 'Gone', 'Gone.csproj');
+
+    beforeEach(() => {
+        UnloadedProjects.initialize(new Memento() as never);
+        fs.mkdirSync(path.dirname(web), { recursive: true });
+        fs.writeFileSync(web, '<Project />');
+    });
+    afterEach(() => {
+        fs.rmSync(path.dirname(UnloadedProjects.filterPath(solution)), { recursive: true, force: true });
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('builds through a filter without it, as Visual Studio skips an unavailable project', () => {
+        const target = UnloadedProjects.buildTarget(solution, [web, gone]);
+        expect(target).toBe(UnloadedProjects.filterPath(solution));
+        expect(JSON.parse(fs.readFileSync(target, 'utf8')).solution.projects).toEqual(['src/Web/Web.csproj']);
     });
 });
 

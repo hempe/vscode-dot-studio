@@ -40,7 +40,7 @@ describe('contextMenus', () => {
 
     test('menu entries keep the order and separators of the node type menu', () => {
         const projectEntries = buildMenuContributions().webviewContext
-            .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'unloaded'`));
+            .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'unloaded' && contextValue != 'unavailable'`));
 
         expect(projectEntries.slice(0, 6)).toEqual([
             expect.objectContaining({ command: 'shinobi.solutionExplorer.editProjectFile', group: '01_group@1' }),
@@ -57,6 +57,14 @@ describe('contextMenus', () => {
         expect(pack).toEqual([expect.objectContaining({ group: '09_group@1', when: expect.stringContaining("nodeType == 'project' && contextValue == 'library'") })]);
     });
 
+    test('an unavailable project (its file is missing) offers only Remove and Copy Full Path, as in Visual Studio', () => {
+        const projectEntries = buildMenuContributions().webviewContext.filter(entry => entry.when.includes(`nodeType == 'project'`));
+        const unavailable = projectEntries.filter(entry => entry.when.includes(`contextValue == 'unavailable'`)).map(entry => entry.command);
+        expect(unavailable).toEqual(['shinobi.solutionExplorer.removeProject', 'shinobi.solutionExplorer.copyFullPath']);
+        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build')
+            .every(entry => entry.when.includes(`contextValue != 'unavailable'`))).toBe(true);
+    });
+
     test('an unloaded project gets its own menu instead of the project menu', () => {
         const projectEntries = buildMenuContributions().webviewContext.filter(entry => entry.when.includes(`nodeType == 'project'`));
         const unloaded = projectEntries.filter(entry => entry.when.includes(`contextValue == 'unloaded'`)).map(entry => entry.command);
@@ -71,7 +79,7 @@ describe('contextMenus', () => {
             'shinobi.solutionExplorer.openInTerminal',
         ]);
         expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build')
-            .every(entry => entry.when.endsWith(`contextValue != 'unloaded'`))).toBe(true);
+            .every(entry => entry.when.endsWith(`contextValue != 'unloaded' && contextValue != 'unavailable'`))).toBe(true);
     });
 
     test("Visual Studio's keys add items on a project or folder: Ctrl+Shift+A Add New Item, Shift+Alt+A Add Existing Item", () => {
@@ -90,7 +98,7 @@ describe('contextMenus', () => {
         expect(contextMenus.project[contextMenus.project.length - 1]).toEqual(['properties']);
         expect(menuCommands.properties.key).toBe('alt+enter');
         const entries = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.properties');
-        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'unloaded'$/) })]);
+        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'unloaded' && contextValue != 'unavailable'$/) })]);
         const groups = buildMenuContributions().webviewContext
             .filter(entry => entry.when.includes(`nodeType == 'project'`)).map(entry => entry.group);
         expect(groups.every(group => group <= entries[0].group)).toBe(true);

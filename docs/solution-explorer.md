@@ -212,6 +212,8 @@ There is no offer when a `.slnx` of the same name already exists.
 
 As in Visual Studio, an unloaded project is gone for IntelliSense too: with the C# extension, the language server opens a solution filter of the other projects (`.vs/<solution>/<solution>.slnf`, with a `.gitignore` of `*` next to it, so it never reaches git), named in `dotnet.defaultSolution` in the workspace settings; no squiggles in the unloaded project's files, and rename and other refactorings leave it alone. Reload Project puts the setting back (the solution itself when the workspace has several, else no setting). After a manual restart of the language server (.NET: Restart Language Server) it opens the whole solution again until the next Unload or the next start of VS Code.
 
+A project the solution lists but whose file is missing (a branch without it, a project not cloned) shows as **(unavailable)**, greyed out, as in Visual Studio: its menu has only Remove from Solution and Copy Full Path, and solution builds leave it out instead of failing.
+
 Unloaded projects are remembered per workspace and solution, not stored in the solution file. A loaded project that references an unloaded one still builds it, and building the unloaded project itself (or starting it with F5) still works.
 
 ## Moving the Solution Explorer

@@ -5,9 +5,11 @@
 // Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels } from './lib.mjs';
 
 const ws = prepareWorkspace({});
+// The solution lists a project whose file is missing (a branch without it): Visual Studio's "unavailable"
+writeFileSync(join(ws.folder, 'Contoso.slnx'), readFileSync(join(ws.folder, 'Contoso.slnx'), 'utf8').replace('<Folder Name="/src/">', '<Folder Name="/src/">\n    <Project Path="src/Gone/Gone.csproj" />'));
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
@@ -21,6 +23,12 @@ try {
         check('the web project shows a globe', /codicon-globe/.test(await iconOf('Shop.Web')), await iconOf('Shop.Web'));
         check('a test project shows a beaker', /codicon-beaker/.test(await iconOf('Shop.Core.Tests')), await iconOf('Shop.Core.Tests'));
         check('a library keeps the code icon', /codicon-file-code/.test(await iconOf('Shop.Core')), await iconOf('Shop.Core'));
+    });
+
+    await part('unavailable project', async () => {
+        check('a project whose file is missing shows as "Gone (unavailable)"', await rowByName(tree, 'Gone (unavailable)').count() > 0);
+        const labels = await menuLabels(win, tree, 'Gone (unavailable)');
+        check('its menu has only Remove from Solution and Copy Full Path', labels.join(',') === 'Remove from Solution,Copy Full Path', JSON.stringify(labels));
     });
 
     await part('wwwroot', async () => {

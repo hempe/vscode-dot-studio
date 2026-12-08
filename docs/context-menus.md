@@ -133,6 +133,13 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
 | Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
 
+**On an unavailable project: its file is missing (instead of the menu above)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Remove from Solution |  | Removes the project from the solution; its files stay on disk. |
+| Copy Full Path |  | Copies the full path of the item to the clipboard. |
+
 **In test projects**
 
 | Command | Key | What it does |

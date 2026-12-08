@@ -66,4 +66,15 @@ describe('project kinds in the tree', () => {
             Lib: { web: false, test: false },
         });
     });
+
+    it('a project the solution lists but whose file is missing is "unavailable", as in Visual Studio', async () => {
+        solution.dispose();
+        fs.writeFileSync(path.join(dir, 'App.slnx'), '<Solution>\n  <Project Path="Lib/Lib.csproj" />\n  <Project Path="Gone/Gone.csproj" />\n</Solution>\n');
+        solution = new Solution(path.join(dir, 'App.slnx'));
+        await solution.ready;
+        const projects = ((await SolutionTreeService.buildSolutionTree(solution))[0].children ?? []) as ProjectNode[];
+        const gone = projects.find(p => p.name === 'Gone');
+        expect(gone).toEqual(expect.objectContaining({ isUnavailable: true, contextValue: 'unavailable', hasChildren: false }));
+        expect(projects.find(p => p.name === 'Lib')?.isUnavailable).toBeFalsy();
+    });
 });

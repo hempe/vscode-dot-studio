@@ -27,3 +27,12 @@ describe('a temporary solution in the tree', () => {
         expect(screen.queryByText(/not saved/)).toBeNull();
     });
 });
+
+describe('an unavailable project in the tree (its file is missing)', () => {
+    it('says so and is greyed out like an unloaded one, as in Visual Studio', () => {
+        const node: ProjectNode = { type: 'project', name: 'Gone', nodeId: 'project-1' as NodeIdString, isUnavailable: true, contextValue: 'unavailable' };
+        const { container } = render(<TreeNode {...props} node={node} />);
+        expect(screen.getByText('Gone (unavailable)')).toBeTruthy();
+        expect(container.querySelector('.tree-node')?.classList.contains('unloaded')).toBe(true);
+    });
+});

@@ -1,10 +1,11 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { SolutionProject, PROJECT_TYPE_GUIDS } from '../../types/solution';
 import { Solution } from '../../core/Solution';
 import { Mutable, ProjectChild, ProjectNode } from '../../types';
 import { NodeId, NodeIdService, SolutionFolderNodeId } from './nodeIdService';
 import { logger } from '../../core/logger';
-import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION } from '../../core/contextMenus';
+import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION } from '../../core/contextMenus';
 import { UnloadedProjects } from './unloadedProjects';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
@@ -143,7 +144,13 @@ export class SolutionTreeService {
                 isStartupProject: itemType === 'project' && absolutePath === startupProjectPath,
             };
 
-            if (itemType === 'project' && UnloadedProjects.isUnloaded(solution.solutionPath, absolutePath)) {
+            if (itemType === 'project' && !fs.existsSync(absolutePath)) {
+                // Unavailable, as in Visual Studio: the solution lists it, the file is gone (a branch without it, a failed clone)
+                itemNode.isUnavailable = true;
+                itemNode.contextValue = UNAVAILABLE_PROJECT;
+                itemNode.hasChildren = false;
+                itemNode.isStartupProject = false;
+            } else if (itemType === 'project' && UnloadedProjects.isUnloaded(solution.solutionPath, absolutePath)) {
                 // Unloaded: stays in the tree, collapsed and without children, until it is reloaded
                 itemNode.isUnloaded = true;
                 itemNode.contextValue = UNLOADED_PROJECT;

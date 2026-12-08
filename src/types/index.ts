@@ -45,6 +45,8 @@ export interface ProjectNode {
     readonly isStartupProject?: boolean;
     /** Projects the user unloaded: greyed out, collapsed, left out of solution builds */
     readonly isUnloaded?: boolean;
+    /** Projects the solution lists whose file is missing on disk (Visual Studio's "unavailable"): greyed out, left out of builds */
+    readonly isUnavailable?: boolean;
     /** The solution is Visual Studio's temporary one (a folder or project opened without a solution), not saved yet */
     readonly unsaved?: boolean;
     /** Files the project does not contain (greyed out) or contains from elsewhere (link overlay); undefined for ordinary items */

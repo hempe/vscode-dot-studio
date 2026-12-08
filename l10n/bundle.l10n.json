@@ -1030,5 +1030,6 @@
   "{0} is inside the project folder already; only files outside it are added as links.": "{0} is inside the project folder already; only files outside it are added as links.",
   "{0} files are inside the project folder already; only files outside it are added as links.": "{0} files are inside the project folder already; only files outside it are added as links.",
   "Refresh: read the solution and its projects again": "Refresh: read the solution and its projects again",
-  "Files and folders are pasted into a project or a folder of one, not into a solution folder.": "Files and folders are pasted into a project or a folder of one, not into a solution folder."
+  "Files and folders are pasted into a project or a folder of one, not into a solution folder.": "Files and folders are pasted into a project or a folder of one, not into a solution folder.",
+  "(unavailable)": "(unavailable)"
 }

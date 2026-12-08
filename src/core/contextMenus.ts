@@ -36,6 +36,8 @@ export const STARTUP_PROJECT_WITH_PROFILES = 'startupWithProfiles';
 export const LIBRARY_PROJECT = 'library';
 /** `contextValue` of projects the user unloaded: their menu has no build, add or run items */
 export const UNLOADED_PROJECT = 'unloaded';
+/** A project whose file is missing on disk (Visual Studio: "unavailable") */
+export const UNAVAILABLE_PROJECT = 'unavailable';
 /** `contextValue` of a temporary solution (a folder or project opened without a solution), not saved yet */
 export const UNSAVED_SOLUTION = 'unsaved';
 /** `contextValue` of files and folders the project contains (SDK-style projects): they can be excluded */
@@ -200,6 +202,11 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['removeProject', 'deleteProject'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],
+    // The file is missing: only what works without it, as in Visual Studio
+    [`project.${UNAVAILABLE_PROJECT}`]: [
+        ['removeProject'],
+        ['copyFullPath'],
+    ],
     'folder.connectedServices': [
         ['addServiceReference'],
     ],
@@ -322,6 +329,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`project.${EXECUTABLE_PROJECT}`]: 'On projects that can be started',
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
+    [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
     [`project.${STARTUP_PROJECT}`]: 'On the startup project',
     [`project.${STARTUP_PROJECT_WITH_PROFILES}`]: 'On the startup project, when it has several launch profiles',
     [`file.${INCLUDED_ITEM}`]: 'On files the project contains (SDK-style projects)',
@@ -431,13 +439,13 @@ function menuEntries() {
             const [nodeType, contextValue] = key.split('.') as [NodeType, string | undefined];
             // The plain project menu is replaced by the unloaded project one
             const condition = contextValue ? ` && contextValue == '${contextValue}'`
-                : nodeType === 'project' ? ` && contextValue != '${UNLOADED_PROJECT}'` : '';
+                : nodeType === 'project' ? ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'` : '';
             return { nodeType, condition, menu: menu as Menu };
         }),
         ...Object.entries(testProjectMenus).map(([nodeType, menu]) =>
             ({ nodeType: nodeType as NodeType, condition: ` && ${IN_TEST_PROJECT}`, menu: menu as Menu })),
         ...Object.entries(entityFrameworkMenus).map(([nodeType, menu]) =>
-            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT} && contextValue != '${UNLOADED_PROJECT}'`, menu: menu as Menu })),
+            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT} && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`, menu: menu as Menu })),
     ];
 }
 
