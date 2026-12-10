@@ -1,0 +1,34 @@
+// Unload Project / Reload Project on several selected projects: all of them at once, as in Visual Studio
+jest.mock('vscode', () => ({
+    window: { showWarningMessage: async () => undefined, showErrorMessage: async () => undefined },
+    workspace: { fs: {} },
+    Uri: { file: (p: string) => ({ fsPath: p }) },
+    l10n: { t: (message: string) => message },
+}), { virtual: true });
+jest.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) },
+}));
+const setUnloadedMany = jest.fn(async () => undefined);
+jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { setUnloadedMany } }));
+
+import { handleMultiAction, multiSelectActions } from '../../../../services/solution/actions/multiSelect';
+import { NodeIdService } from '../../../../services/solution/nodeIdService';
+
+describe('Unload and Reload on a multi-selection', () => {
+    const ids = [NodeIdService.generateProjectId('/repo/A/A.csproj'), NodeIdService.generateProjectId('/repo/B/B.csproj')];
+    beforeEach(() => setUnloadedMany.mockClear());
+
+    it('are multi-select actions', () => {
+        expect(multiSelectActions).toEqual(expect.arrayContaining(['unloadProject', 'reloadProject']));
+    });
+
+    it('unloads every selected project at once', async () => {
+        await handleMultiAction('unloadProject', ids);
+        expect(setUnloadedMany).toHaveBeenCalledWith('/repo/App.sln', ['/repo/A/A.csproj', '/repo/B/B.csproj'], true);
+    });
+
+    it('reloads every selected project at once', async () => {
+        await handleMultiAction('reloadProject', ids);
+        expect(setUnloadedMany).toHaveBeenCalledWith('/repo/App.sln', ['/repo/A/A.csproj', '/repo/B/B.csproj'], false);
+    });
+});

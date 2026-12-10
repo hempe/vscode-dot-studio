@@ -33,6 +33,26 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Save Solution As... |  | Saves a temporary solution (a folder or project opened without a solution) as a `.slnx` or `.sln` file where you choose; the solution then opens from there. Only on a solution that is not saved yet; the first change of the solution asks the same. |
 
+**On the solution, while it has unloaded projects that are hidden**
+
+| Command | Key | What it does |
+|---|---|---|
+| Show Unloaded Projects |  | Shows the unloaded projects of the solution, greyed out (hidden by default while a solution filter is open). |
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
+**On the solution, while it shows its unloaded projects**
+
+| Command | Key | What it does |
+|---|---|---|
+| Hide Unloaded Projects |  | Hides the unloaded projects, as Visual Studio does when it opens a solution filter. |
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
+**On the solution, while a solution filter with all its projects loaded is open**
+
+| Command | Key | What it does |
+|---|---|---|
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
 ## Solution folder
 
 | Command | Key | What it does |
@@ -154,6 +174,13 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Entity Framework > Add Migration... |  | Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it. |
 | Entity Framework > Update Database |  | Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking. |
 | Entity Framework > Remove Last Migration |  | Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking. |
+
+**On loaded projects that reference unloaded projects**
+
+| Command | Key | What it does |
+|---|---|---|
+| Load Direct Dependencies |  | Reloads the unloaded projects the project references. |
+| Load Entire Dependency Tree |  | Reloads every unloaded project the project needs, also through other projects. |
 
 ## Folder
 

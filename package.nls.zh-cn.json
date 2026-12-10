@@ -178,5 +178,10 @@
   "command.shinobi.solutionExplorer.saveSolutionAs.title": "解决方案另存为...",
   "debugger.dotnet-run.label": ".NET（开始执行，不调试）",
   "command.shinobi.solutionExplorer.properties.title": "属性",
-  "command.shinobi.projectProperties.open.title": "项目属性"
+  "command.shinobi.projectProperties.open.title": "项目属性",
+  "command.shinobi.solutionExplorer.loadDirectDependencies.title": "加载直接依赖项",
+  "command.shinobi.solutionExplorer.loadEntireDependencyTree.title": "加载整个依赖关系树",
+  "command.shinobi.solutionExplorer.showUnloadedProjects.title": "显示已卸载的项目",
+  "command.shinobi.solutionExplorer.hideUnloadedProjects.title": "隐藏已卸载的项目",
+  "command.shinobi.solutionExplorer.saveAsSolutionFilter.title": "将解决方案另存为筛选器..."
 }

@@ -67,11 +67,16 @@ export const menuCommands = {
     openFile: { title: 'Open', description: 'Opens the file in the editor. Generated files open read-only.' },
     unloadProject: { title: 'Unload Project', description: 'Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace.' },
     reloadProject: { title: 'Reload Project', description: 'Takes the unloaded project back into solution builds and shows its files again.' },
+    loadDirectDependencies: { title: 'Load Direct Dependencies', description: 'Reloads the unloaded projects the project references.' },
+    loadEntireDependencyTree: { title: 'Load Entire Dependency Tree', description: 'Reloads every unloaded project the project needs, also through other projects.' },
     editProjectFile: { title: 'Edit Project File', description: 'Opens the project file (`.csproj`) in the editor, like double-clicking the project.' },
     addNewProject: { title: 'Add New Project...', description: 'Opens the Add New Project wizard; the new project goes into the solution or into this solution folder.' },
     addExistingProject: { title: 'Add Existing Project...', description: 'Adds a project file from disk to the solution or to this solution folder.' },
     addSolutionFolder: { title: 'Add Solution Folder', description: 'Adds a solution folder (a virtual folder in the solution file, not on disk).' },
     saveSolutionAs: { title: 'Save Solution As...', description: 'Saves a temporary solution (a folder or project opened without a solution) as a `.slnx` or `.sln` file where you choose; the solution then opens from there. Only on a solution that is not saved yet; the first change of the solution asks the same.' },
+    showUnloadedProjects: { title: 'Show Unloaded Projects', description: 'Shows the unloaded projects of the solution, greyed out (hidden by default while a solution filter is open).' },
+    hideUnloadedProjects: { title: 'Hide Unloaded Projects', description: 'Hides the unloaded projects, as Visual Studio does when it opens a solution filter.' },
+    saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
     addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project.' },
     addFile: { title: 'Add File...', description: 'Creates an empty file; type its name in the tree.' },
     addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template.", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
@@ -155,14 +160,15 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addSolutionItem'],
         ['manageNuGetPackagesForSolution'],
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
+        [], // showUnloadedProjects or hideUnloadedProjects, saveAsSolutionFilter around unloaded projects and solution filters
         ['codeCleanup'],
         ['runTests', 'debugTests'],
         ['paste', 'rename'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],
-    // A temporary solution: Save Solution As..., a group of its own after the solution menu's seven
+    // A temporary solution: Save Solution As..., a group of its own after the solution menu's eight
     [`solution.${UNSAVED_SOLUTION}`]: [
-        [], [], [], [], [], [], [],
+        [], [], [], [], [], [], [], [],
         ['saveSolutionAs'],
     ],
     // Solution folders are virtual (only in the solution file), so nothing on disk to reveal
@@ -318,6 +324,35 @@ export const entityFrameworkMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
     project: [[], [], [], [], [], ['entityFramework']],
 };
 
+/**
+ * Items added to menus by flags in a row's `data-vscode-context`: all `flags` must hold (`!flag`: must not).
+ * The items come after those of the same group in the node type menu. On projects, only loaded ones.
+ */
+export type FlagMenu = { readonly flags: readonly string[]; readonly name: string; readonly menus: Readonly<Partial<Record<NodeType, Menu>>> };
+
+export const flagMenus: readonly FlagMenu[] = [
+    {
+        flags: [HAS_UNLOADED_PROJECTS, `!${SHOWS_UNLOADED}`],
+        name: 'On the solution, while it has unloaded projects that are hidden',
+        menus: { solution: [[], [], [], ['showUnloadedProjects', 'saveAsSolutionFilter']] },
+    },
+    {
+        flags: [HAS_UNLOADED_PROJECTS, SHOWS_UNLOADED],
+        name: 'On the solution, while it shows its unloaded projects',
+        menus: { solution: [[], [], [], ['hideUnloadedProjects', 'saveAsSolutionFilter']] },
+    },
+    {
+        flags: [FILTER_OPEN, `!${HAS_UNLOADED_PROJECTS}`],
+        name: 'On the solution, while a solution filter with all its projects loaded is open',
+        menus: { solution: [[], [], [], ['saveAsSolutionFilter']] },
+    },
+    {
+        flags: [HAS_UNLOADED_DEPENDENCIES],
+        name: 'On loaded projects that reference unloaded projects',
+        menus: { project: [['loadDirectDependencies', 'loadEntireDependencyTree']] },
+    },
+];
+
 /** Names of the node types in the menu reference, in the order of the tree; `temporary` nodes have no menu */
 const nodeTypeNames: Readonly<Partial<Record<NodeType, string>>> = {
     solution: 'Solution',
@@ -389,14 +424,17 @@ export function buildMenuReference(): string {
             .map(([key, menu]) => [key, menu as Menu] as const);
         const testMenu = testProjectMenus[nodeType];
         const efMenu = entityFrameworkMenus[nodeType];
-        const extra = [...variants, ...(testMenu ? [['test', testMenu] as const] : []), ...(efMenu ? [['entityFramework', efMenu] as const] : [])]
-            .filter(([, menu]) => menu.flat().length > 0)
+        const named = [...variants, ...(testMenu ? [['test', testMenu] as const] : []), ...(efMenu ? [['entityFramework', efMenu] as const] : [])]
             .map(([key, menu]) => {
                 if (!conditionNames[key]) {
                     throw new Error(`No name for the menu condition ${key}`);
                 }
-                return `**${conditionNames[key]}**\n\n${table(menu)}`;
+                return [conditionNames[key], menu] as const;
             });
+        const flagged = flagMenus.flatMap(({ name, menus }) => menus[nodeType] ? [[name, menus[nodeType]] as const] : []);
+        const extra = [...named, ...flagged]
+            .filter(([, menu]) => menu.flat().length > 0)
+            .map(([name, menu]) => `**${name}**\n\n${table(menu)}`);
         const base = contextMenus[nodeType];
         const parts = [
             base.flat().length > 0 ? table(base) : extra.length > 0 ? '' : 'No context menu.',
@@ -449,21 +487,32 @@ export function nodeTypesWithAction(action: MenuCommandAction): NodeType[] {
         .map(({ nodeType }) => nodeType))];
 }
 
-/** All menus with the node type and the condition they apply to (context value or being in a test project) */
-function menuEntries() {
+const LOADED_PROJECT = ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`;
+
+/**
+ * All menus with the node type and the condition they apply to (context value or flags such as being in a test project);
+ * `afterBase`: the items are numbered after those of the same group in the node type menu
+ */
+function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; afterBase?: boolean }[] {
     return [
         ...Object.entries(contextMenus).map(([key, menu]) => {
             const [nodeType, contextValue] = key.split('.') as [NodeType, string | undefined];
             // The plain project menu is replaced by the unloaded project one
             const condition = contextValue ? ` && contextValue == '${contextValue}'`
-                : nodeType === 'project' ? ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`
+                : nodeType === 'project' ? LOADED_PROJECT
                     : nodeType === 'file' ? ` && contextValue != '${MISSING_ITEM}'` : '';
             return { nodeType, condition, menu: menu as Menu };
         }),
         ...Object.entries(testProjectMenus).map(([nodeType, menu]) =>
             ({ nodeType: nodeType as NodeType, condition: ` && ${IN_TEST_PROJECT}`, menu: menu as Menu })),
         ...Object.entries(entityFrameworkMenus).map(([nodeType, menu]) =>
-            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT} && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`, menu: menu as Menu })),
+            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT}${LOADED_PROJECT}`, menu: menu as Menu })),
+        ...flagMenus.flatMap(({ flags, menus }) => Object.entries(menus).map(([nodeType, menu]) => ({
+            nodeType: nodeType as NodeType,
+            condition: flags.map(flag => ` && ${flag}`).join('') + (nodeType === 'project' ? LOADED_PROJECT : ''),
+            menu: menu as Menu,
+            afterBase: true,
+        }))),
     ];
 }
 
@@ -481,12 +530,15 @@ export function buildMenuContributions() {
     }));
 
     // Group names sort as text: two digits keep group 10 after group 9 (the project menu has more than nine)
-    const webviewContext = menuEntries().flatMap(({ nodeType, condition, menu }) =>
-        menu.flatMap((group, groupIndex) => group.map((item, index): { command?: string; submenu?: string; when: string; group: string } => ({
-            ...(isSubmenu(item) ? { submenu: submenuId(item) } : { command: COMMAND_PREFIX + item }),
-            when: `${webviewWhen} && nodeType == '${nodeType}'${condition}`,
-            group: `${String(groupIndex + 1).padStart(2, '0')}_group@${index + 1}`,
-        })))
+    const webviewContext = menuEntries().flatMap(({ nodeType, condition, menu, afterBase }) =>
+        menu.flatMap((group, groupIndex) => {
+            const first = (afterBase ? contextMenus[nodeType][groupIndex]?.length ?? 0 : 0) + 1;
+            return group.map((item, index): { command?: string; submenu?: string; when: string; group: string } => ({
+                ...(isSubmenu(item) ? { submenu: submenuId(item) } : { command: COMMAND_PREFIX + item }),
+                when: `${webviewWhen} && nodeType == '${nodeType}'${condition}`,
+                group: `${String(groupIndex + 1).padStart(2, '0')}_group@${first + index}`,
+            }));
+        })
     );
 
     // VS Code drops a submenu contributed to the same menu twice: one entry per node type and submenu,

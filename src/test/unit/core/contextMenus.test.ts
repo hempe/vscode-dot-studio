@@ -1,4 +1,4 @@
-import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM } from '../../../core/contextMenus';
+import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, flagMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM } from '../../../core/contextMenus';
 import { NodeType } from '../../../types';
 
 const packageJson = require('../../../../package.json');
@@ -14,6 +14,7 @@ describe('contextMenus', () => {
         const used = new Set([
             ...Object.values(contextMenus).flat(2),
             ...Object.values(testProjectMenus).flat(2),
+            ...flagMenus.flatMap(({ menus }) => Object.values(menus).flat(2)),
             ...Object.values(submenus).flatMap(submenu => submenu.items),
         ]);
         expect((Object.keys(menuCommands) as MenuCommandAction[]).filter(action => !used.has(action))).toEqual([]);
@@ -198,6 +199,48 @@ describe('contextMenus', () => {
         expect(nodeTypes('startupProjects')).toEqual(['solution']);
         expect(nodeTypes('codeCleanup')).toEqual(['solution', 'project', 'folder', 'file']);
         expect(nodeTypes('syncNamespaces')).toEqual(['project', 'folder']);
+    });
+
+    describe('solution filters and unloaded projects', () => {
+        const entries = (command: string) => buildMenuContributions().webviewContext
+            .filter(entry => entry.command === `shinobi.solutionExplorer.${command}`)
+            .map(entry => ({ group: entry.group, when: entry.when.replace(/^.*webviewSection == 'node' && /, '') }));
+
+        it('offers Show Unloaded Projects on a solution with hidden unloaded projects, Hide Unloaded Projects once they show', () => {
+            expect(entries('showUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded" }]);
+            expect(entries('hideUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded" }]);
+        });
+
+        it('offers Save As Solution Filter... on a solution with unloaded projects or an open filter, after Show/Hide', () => {
+            const save = entries('saveAsSolutionFilter');
+            expect(save.map(entry => entry.when)).toEqual([
+                "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded",
+                "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded",
+                "nodeType == 'solution' && filterOpen && !hasUnloadedProjects",
+            ]);
+            expect(save.map(entry => entry.group)).toEqual(['04_group@2', '04_group@2', '04_group@1']);
+        });
+
+        it('keeps the build group before the new group and Save Solution As... after the solution menu', () => {
+            expect(entries('build').find(entry => entry.when === "nodeType == 'solution'")?.group).toBe('03_group@1');
+            expect(entries('codeCleanup').find(entry => entry.when === "nodeType == 'solution'")?.group).toBe('05_group@1');
+            expect(entries('saveSolutionAs')).toEqual([{ group: '09_group@1', when: "nodeType == 'solution' && contextValue == 'unsaved'" }]);
+        });
+
+        it('offers Load Direct Dependencies and Load Entire Dependency Tree on loaded projects with unloaded dependencies, after Unload Project', () => {
+            const loaded = "nodeType == 'project' && hasUnloadedDependencies && contextValue != 'unloaded' && contextValue != 'unavailable'";
+            expect(entries('loadDirectDependencies')).toEqual([{ group: '01_group@3', when: loaded }]);
+            expect(entries('loadEntireDependencyTree')).toEqual([{ group: '01_group@4', when: loaded }]);
+        });
+
+        it('names the conditions in the menu reference', () => {
+            const reference = buildMenuReference();
+            const solution = reference.slice(reference.indexOf('## Solution\n'), reference.indexOf('## Solution folder\n'));
+            expect(solution).toContain('| Show Unloaded Projects |');
+            expect(solution).toContain('| Save As Solution Filter... |');
+            const project = reference.slice(reference.indexOf('## Project\n'), reference.indexOf('## Folder\n'));
+            expect(project).toContain('| Load Entire Dependency Tree |');
+        });
     });
 
     test('docs/context-menus.md is up to date (run `npm run generate:menus`)', () => {

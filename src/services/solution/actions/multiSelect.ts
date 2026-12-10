@@ -11,6 +11,7 @@ import { clipboard, projectsLinking, solutionClipboard } from './fileActions';
 import { removeDependencyFromCsproj } from './referenceActions';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
+import { UnloadedProjects } from '../unloadedProjects';
 
 const log = logger('multiSelect');
 
@@ -20,6 +21,7 @@ const log = logger('multiSelect');
  */
 export const multiSelectActions: readonly ProjectActionCmd['action'][] = [
     'deleteFile', 'removeProject', 'removeSolutionItem', 'removeDependency', 'copy', 'cut', 'build', 'rebuild', 'clean',
+    'unloadProject', 'reloadProject',
 ];
 
 export async function handleMultiAction(action: ProjectActionCmd['action'], nodeIdStrings: readonly NodeIdString[]): Promise<void> {
@@ -59,6 +61,12 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
                             await removeDependencyFromCsproj(info.projectPath, info.dependencyType, info.dependencyName);
                         }
                     }
+                }
+                break;
+            case 'unloadProject':
+            case 'reloadProject':
+                if (solution) {
+                    await UnloadedProjects.setUnloadedMany(solution.solutionPath, nodes.map(node => node.path), action === 'unloadProject');
                 }
                 break;
             case 'copy':

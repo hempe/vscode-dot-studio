@@ -325,6 +325,31 @@ export declare type ReloadProjectActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type LoadDirectDependenciesActionCmd = {
+    readonly action: 'loadDirectDependencies';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type LoadEntireDependencyTreeActionCmd = {
+    readonly action: 'loadEntireDependencyTree';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ShowUnloadedProjectsActionCmd = {
+    readonly action: 'showUnloadedProjects';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type HideUnloadedProjectsActionCmd = {
+    readonly action: 'hideUnloadedProjects';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type SaveAsSolutionFilterActionCmd = {
+    readonly action: 'saveAsSolutionFilter';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type PublishActionCmd = {
     readonly action: 'publish';
     readonly nodeId: NodeIdString;
@@ -427,6 +452,11 @@ export type ProjectActionCmd =
     | RemoveMigrationActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
+    | LoadDirectDependenciesActionCmd
+    | LoadEntireDependencyTreeActionCmd
+    | ShowUnloadedProjectsActionCmd
+    | HideUnloadedProjectsActionCmd
+    | SaveAsSolutionFilterActionCmd
     | OpenLaunchSettingsActionCmd
     | PublishActionCmd
     | ConfigurationManagerActionCmd

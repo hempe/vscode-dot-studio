@@ -172,6 +172,15 @@ export class SolutionActionService {
                 break;
             }
 
+            case 'loadDirectDependencies':
+            case 'loadEntireDependencyTree':
+            case 'showUnloadedProjects':
+            case 'hideUnloadedProjects':
+            case 'saveAsSolutionFilter':
+                // Solution filters: the menus are there, the actions come next
+                log.warn(`${cmd.action} is not handled yet`);
+                break;
+
             case 'copyFullPath':
                 await vscode.env.clipboard.writeText(nodeId.path);
                 break;

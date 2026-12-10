@@ -178,5 +178,10 @@
   "command.shinobi.projectProperties.open.title": "Project Properties",
   "command.shinobi.solutionExplorer.addExistingItemAsLink.title": "Add Existing Item As Link...",
   "command.shinobi.solutionExplorer.updatePackage.title": "Update...",
-  "command.shinobi.solutionExplorer.removeFromProject.title": "Remove from Project"
+  "command.shinobi.solutionExplorer.removeFromProject.title": "Remove from Project",
+  "command.shinobi.solutionExplorer.loadDirectDependencies.title": "Load Direct Dependencies",
+  "command.shinobi.solutionExplorer.loadEntireDependencyTree.title": "Load Entire Dependency Tree",
+  "command.shinobi.solutionExplorer.showUnloadedProjects.title": "Show Unloaded Projects",
+  "command.shinobi.solutionExplorer.hideUnloadedProjects.title": "Hide Unloaded Projects",
+  "command.shinobi.solutionExplorer.saveAsSolutionFilter.title": "Save As Solution Filter..."
 }
