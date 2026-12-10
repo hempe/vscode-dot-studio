@@ -176,6 +176,13 @@ export class SolutionService {
                 this.activeSolution.dispose();
                 this.setActiveSolution(undefined);
             }
+            // Before the projects are created: MSBuild never evaluates the projects outside the filter
+            if (filter) {
+                UnloadedProjects.prepareFilter(solutionPath, requested, filter.projects, filterHash);
+                unloadedChanged = true;
+            } else if (UnloadedProjects.closeFilter(solutionPath)) {
+                unloadedChanged = true;
+            }
 
             // Create and initialize the Solution instance
             const solution = new Solution(solutionPath, options);
@@ -189,6 +196,9 @@ export class SolutionService {
                 await solution.ready;
             } catch (error) {
                 solution.dispose();
+                if (filter) {
+                    UnloadedProjects.closeFilter(solutionPath);
+                }
                 this.reportLoadError(loadName, error);
                 if (unloadedChanged) {
                     UnloadedProjects.notify();
@@ -198,10 +208,7 @@ export class SolutionService {
 
             // Before the views hear of the solution, so the first tree already shows the filter's projects only
             if (filter) {
-                UnloadedProjects.openFilter(solutionPath, requested, filter.projects, [...solution.projects.keys()], filterHash);
-                unloadedChanged = true;
-            } else if (UnloadedProjects.closeFilter(solutionPath)) {
-                unloadedChanged = true;
+                UnloadedProjects.completeFilter(solutionPath, [...solution.projects.keys()]);
             }
 
             this.lastLoadError = undefined;

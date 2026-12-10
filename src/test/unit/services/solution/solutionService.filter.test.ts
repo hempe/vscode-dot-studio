@@ -56,9 +56,10 @@ describe('SolutionService.openSolution with a solution filter', () => {
     let api: string;
     let filter: string;
     let remembered: string[];
+    let evaluate: jest.SpyInstance;
 
     beforeEach(() => {
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        evaluate = jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'solution-filter-')));
         slnx = path.join(dir, 'App.slnx');
         web = path.join(dir, 'Web', 'Web.csproj');
@@ -102,6 +103,23 @@ describe('SolutionService.openSolution with a solution filter', () => {
         expect(unloadedWhenActive).toEqual([api]);
         expect(remembered).toEqual([filter]);
         expect(ui.errors).toEqual([]);
+    });
+
+    it('never asks MSBuild to evaluate a project outside the filter', async () => {
+        await SolutionService.openSolution(filter);
+        await new Promise(resolve => setTimeout(resolve, 20));
+
+        expect(evaluate).toHaveBeenCalledWith(web);
+        expect(evaluate).not.toHaveBeenCalledWith(api);
+    });
+
+    it('a filter whose solution fails to load leaves no filter open', async () => {
+        fs.writeFileSync(slnx, '<Solution><Folder Name="Broken" /></Solution>');
+
+        await SolutionService.openSolution(filter);
+
+        expect(UnloadedProjects.activeFilter(slnx)).toBeUndefined();
+        expect(UnloadedProjects.list(slnx)).toEqual([]);
     });
 
     it('opening the solution itself afterwards closes the filter', async () => {

@@ -12,7 +12,13 @@ const STATE_KEY = 'shinobi.unloadedProjects';
 const SESSIONS_KEY = 'shinobi.filterSessions';
 
 interface FilterSession { readonly hash: string; readonly unloaded: string[]; readonly known?: string[] }
-interface OpenFilter { readonly filterPath: string; readonly filterProjects: string[]; readonly hash: string; readonly known: string[] }
+interface OpenFilter {
+    readonly filterPath: string;
+    readonly filterProjects: string[];
+    readonly hash: string;
+    /** The solution's projects; undefined while the solution is still loading (prepared, not completed) */
+    known: string[] | undefined;
+}
 
 export { solutionFilterContent };
 
@@ -41,26 +47,52 @@ export class UnloadedProjects {
     }
 
     /**
-     * A solution filter is open for the solution: its unloaded projects are the session's list (all projects
-     * minus the filter's, or what the user changed since, if the filter file is still the same), the plain
-     * per-solution list stays as it was. Does not notify: the solution opening it calls `notify` once it is the active one.
+     * A solution filter opens for the solution, before its projects are created: until `completeFilter`, a project is unloaded when the
+     * remembered session says so or, without one, when the filter does not have it (so MSBuild never evaluates the others).
+     * Does not notify (see `openFilter`).
+     */
+    static prepareFilter(solutionPath: string, filterPath: string, filterProjects: readonly string[], hash: string): void {
+        const open: OpenFilter = { filterPath: path.normalize(filterPath), filterProjects: filterProjects.map(p => path.normalize(p)), hash, known: undefined };
+        this.openFilters.set(path.normalize(solutionPath), open);
+    }
+
+    /**
+     * The solution of a prepared filter has loaded: its unloaded projects are the session's list (all projects minus the filter's, or what
+     * the user changed since, if the filter file is still the same), the plain per-solution list stays as it was.
+     */
+    static completeFilter(solutionPath: string, allProjects: readonly string[]): void {
+        const open = this.openFilters.get(path.normalize(solutionPath));
+        if (!open) {
+            return;
+        }
+        const unloaded = this.unloadedOf(open, allProjects);
+        open.known = allProjects.map(p => path.normalize(p));
+        this.writeSession(open, unloaded).catch(error => log.warn('Could not remember the filter session:', error));
+    }
+
+    /**
+     * A solution filter is open for the solution (`prepareFilter` and `completeFilter` in one). Does not notify: the solution opening it
+     * calls `notify` once it is the active one.
      */
     static openFilter(solutionPath: string, filterPath: string, filterProjects: readonly string[], allProjects: readonly string[], hash: string): void {
-        const inFilter = new Set(filterProjects.map(p => path.normalize(p)));
-        const known = allProjects.map(p => path.normalize(p));
-        const open: OpenFilter = { filterPath: path.normalize(filterPath), filterProjects: [...inFilter], hash, known };
-        this.openFilters.set(path.normalize(solutionPath), open);
+        this.prepareFilter(solutionPath, filterPath, filterProjects, hash);
+        this.completeFilter(solutionPath, allProjects);
+    }
+
+    /**
+     * Which of the projects a filter unloads: those the remembered session (of the same filter file) has unloaded, and those the solution
+     * got after the session was written that the filter does not have, like Visual Studio's; without a session, all the filter does not have
+     */
+    private static unloadedOf(open: OpenFilter, projects: readonly string[]): string[] {
+        const inFilter = new Set(open.filterProjects);
         const session = this.sessions()[open.filterPath];
-        let unloaded: string[];
-        if (session && session.hash === hash) {
-            // Projects the solution got after the session was written come in unloaded, like Visual Studio's
+        const normalized = projects.map(p => path.normalize(p));
+        if (session && session.hash === open.hash) {
             const before = new Set(session.known ?? []);
-            const added = known.filter(p => !before.has(p) && !inFilter.has(p) && !session.unloaded.includes(p));
-            unloaded = [...session.unloaded, ...added];
-        } else {
-            unloaded = known.filter(p => !inFilter.has(p));
+            const unloaded = new Set(session.unloaded);
+            return normalized.filter(p => unloaded.has(p) || (!before.has(p) && !inFilter.has(p)));
         }
-        this.writeSession(open, unloaded).catch(error => log.warn('Could not remember the filter session:', error));
+        return normalized.filter(p => !inFilter.has(p));
     }
 
     /** Whether a filter was open; does not notify (see `openFilter`) */
@@ -84,7 +116,7 @@ export class UnloadedProjects {
     }
 
     private static async writeSession(open: OpenFilter, unloaded: string[]): Promise<void> {
-        const next = { ...this.sessions(), [open.filterPath]: { hash: open.hash, unloaded, known: open.known } };
+        const next = { ...this.sessions(), [open.filterPath]: { hash: open.hash, unloaded, known: open.known ?? [] } };
         this.sessionCache = next;
         await this.state?.update(SESSIONS_KEY, next);
     }
@@ -97,12 +129,16 @@ export class UnloadedProjects {
         const key = path.normalize(solutionPath);
         const open = this.openFilters.get(key);
         if (open) {
-            return this.sessions()[open.filterPath]?.unloaded ?? [];
+            return open.known ? this.sessions()[open.filterPath]?.unloaded ?? [] : [];
         }
         return this.all()[key] ?? [];
     }
 
     static isUnloaded(solutionPath: string, projectPath: string): boolean {
+        const open = this.openFilters.get(path.normalize(solutionPath));
+        if (open && !open.known) {
+            return this.unloadedOf(open, [projectPath]).length > 0;
+        }
         return this.list(solutionPath).includes(path.normalize(projectPath));
     }
 
