@@ -105,10 +105,14 @@ async function closeEditorsOf(solutionPath: string, projects: readonly string[])
     if (dirty.length > 0) {
         const saveAll = t('Save All');
         const dontSave = t("Don't Save");
-        const names = projects.map(project => path.basename(project, path.extname(project))).join(', ');
-        const question = dirty.length === 1
-            ? t('{0} has unsaved changes in {1} file. Save them before unloading?', names, dirty.length)
-            : t('{0} has unsaved changes in {1} files. Save them before unloading?', names, dirty.length);
+        const name = path.basename(projects[0], path.extname(projects[0]));
+        const question = projects.length > 1
+            ? (dirty.length === 1
+                ? t('{0} projects have unsaved changes in {1} file. Save them before unloading?', projects.length, dirty.length)
+                : t('{0} projects have unsaved changes in {1} files. Save them before unloading?', projects.length, dirty.length))
+            : (dirty.length === 1
+                ? t('{0} has unsaved changes in {1} file. Save them before unloading?', name, dirty.length)
+                : t('{0} has unsaved changes in {1} files. Save them before unloading?', name, dirty.length));
         const answer = await vscode.window.showWarningMessage(question, { modal: true }, saveAll, dontSave);
         if (answer === saveAll) {
             for (const document of dirty) {

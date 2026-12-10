@@ -201,9 +201,16 @@ describe('Unload and Reload ask like Visual Studio', () => {
             const service = open(path.join(root, 'Core', 'Service.cs'), true);
             mockUi.answer = 'Save All';
             await unloadProjects(solutionPath, [web, core]);
-            expect(mockUi.warnings).toEqual([['Web, Core has unsaved changes in 2 files. Save them before unloading?', { modal: true }, 'Save All', "Don't Save"]]);
+            expect(mockUi.warnings).toEqual([['2 projects have unsaved changes in 2 files. Save them before unloading?', { modal: true }, 'Save All', "Don't Save"]]);
             expect(mockUi.closed).toEqual([program.tab, service.tab]);
             expect(UnloadedProjects.list(solutionPath).sort()).toEqual([core, web].sort());
+        });
+
+        it('several projects with one changed file: the singular', async () => {
+            open(path.join(root, 'Web', 'Program.cs'), true);
+            mockUi.answer = 'Save All';
+            await unloadProjects(solutionPath, [web, core]);
+            expect(mockUi.warnings[0][0]).toBe('2 projects have unsaved changes in 1 file. Save them before unloading?');
         });
     });
 });

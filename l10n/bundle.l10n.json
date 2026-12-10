@@ -1052,5 +1052,7 @@
   "{0} has unsaved changes in {1} file. Save them before unloading?": "{0} has unsaved changes in {1} file. Save them before unloading?",
   "{0} has unsaved changes in {1} files. Save them before unloading?": "{0} has unsaved changes in {1} files. Save them before unloading?",
   "Don't Save": "Don't Save",
-  "Save All": "Save All"
+  "Save All": "Save All",
+  "{0} projects have unsaved changes in {1} file. Save them before unloading?": "{0} projects have unsaved changes in {1} file. Save them before unloading?",
+  "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} projects have unsaved changes in {1} files. Save them before unloading?"
 }
