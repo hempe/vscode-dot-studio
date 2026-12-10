@@ -105,8 +105,15 @@ try {
 
     await part('filtered build', async () => {
         await contextMenu(win, tree, 'Contoso', ['Build']);
+        // Everything the terminal showed while polling: on Windows the build output scrolls the command line out of view quickly
         let text = '';
-        await until(async () => { text = (await terminalText(win)).replace(/\n/g, ''); return /dotnet build/.test(text) && /\.slnf/.test(text); }, 60);
+        await until(async () => { text += ' ' + (await terminalText(win)).replace(/\n/g, ''); return /dotnet build[^\n]*\.slnf/.test(text); }, 60);
+        if (!/dotnet build[^\n]*\.slnf/.test(text)) {
+            // Not seen while polling: the command line is at the top of the terminal's scrollback
+            await palette('Terminal: Scroll to Top');
+            await win.waitForTimeout(1000);
+            text += ' ' + (await terminalText(win)).replace(/\n/g, '');
+        }
         check('the build task builds a .slnf', /dotnet build[^\n]*\.slnf/.test(text), text.slice(0, 600));
         // The build itself runs on in the terminal; nothing below needs its result
     });
