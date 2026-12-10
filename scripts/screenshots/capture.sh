@@ -18,7 +18,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$REPO/docs/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature solution-filter temporary-solution}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER=97
@@ -773,6 +773,37 @@ if wants gif-change-signature; then
     # The sample is the same for the next scenes
     cp "$REPO/scripts/screenshots/sample/src/Shop.Core/Pricing/PriceCalculator.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
     cp "$REPO/scripts/screenshots/sample/src/Shop.Worker/Worker.cs" "$SOLUTION/src/Shop.Worker/Worker.cs"
+fi
+
+if wants solution-filter; then
+    echo "Scene: solution-filter"
+    reset
+    # Visual Studio's solution filter: Shop.slnf loads Shop.Web and Shop.Core of the seven projects (paths as Visual Studio writes them)
+    cat > "$SOLUTION/Shop.slnf" <<'JSON'
+{
+  "solution": {
+    "path": "Contoso.slnx",
+    "projects": [
+      "src\\Shop.Core\\Shop.Core.csproj",
+      "src\\Shop.Web\\Shop.Web.csproj"
+    ]
+  }
+}
+JSON
+    # Open Solution... lists it next to Contoso.slnx
+    command ".NET: Open Solution..." 2
+    type_text "Shop.slnf"; pause 1; key Return; pause 6
+    tree_focus
+    tree_open Contoso src
+    # The solution's menu: Show Unloaded Projects and Save As Solution Filter... in its last group; the row keeps the funnel and "Shop (2 of 7 projects)"
+    click 140 "$TREE_TOP" 3
+    pause 2
+    shot solution-filter
+    key Escape
+    # The scenes after this one need the whole solution
+    command ".NET: Open Solution..." 2
+    type_text "Contoso.slnx"; pause 1; key Return; pause 6
+    rm -f "$SOLUTION/Shop.slnf"
 fi
 
 # Last: it moves the window to another folder, the scenes above need Contoso

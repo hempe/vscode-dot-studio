@@ -273,3 +273,10 @@ What the server offers already, by the same probe: at a class name *Extract inte
 - [x] Writes keep the file's formatting (masked text model: comments, CDATA, indentation, line endings); through a `WorkspaceEdit` when the project file is open (unsaved, undo; the tab says the values are outdated until the file is saved and evaluated again), straight to disk otherwise; refusals with the reason and the line
 - [x] Debug page: launch profiles of `launchSettings.json` with add, rename, duplicate and delete in the page, the profile's fields and environment variables as `KEY=value` lines; the file's comments, order, `$schema` and unknown keys stay
 - [x] Strings in English and Simplified Chinese; unit tests of every layer, and `scripts/spikes/playwright/check-project-properties.mjs` drives the real editor
+
+## Solution filters and Visual Studio's Unload/Reload (done 2026-12-10, for 1.3.0)
+
+- [x] Opening `.slnf` solution filters (vscode-solution-explorer's #288): Open Solution... and Browse..., Open in Solution Explorer, a `.slnf` opened without a folder; the projects outside the filter unloaded and hidden; funnel and "name (n of m projects)" on the solution; changes stay in the session, remembered per filter, dropped when the file changes
+- [x] Show/Hide Unloaded Projects, Save As Solution Filter..., Load Direct Dependencies, Load Entire Dependency Tree
+- [x] Unload and Reload on several selected projects; Reload asks to save an unsaved project file; Unload closes the project's editors and asks once to save changed ones
+- [x] Strings in English and Simplified Chinese; unit tests, and `scripts/spikes/playwright/check-solution-filters.mjs` drives the real editor

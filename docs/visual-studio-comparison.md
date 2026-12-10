@@ -24,7 +24,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Project Properties pages | [Application, Build, Package and Debug pages](project-properties.md) for the common settings, with where each value comes from (set here, inherited from `Directory.Build.props`, default, conditional, overridden by `Directory.Build.targets`); other properties through Edit Project File | ✅ |
 | Launch Profiles editor | The Debug page of the Properties tab: add, rename, duplicate, delete and edit profiles; Open Launch Settings opens the file | ✅ |
 | Properties window with Build Action and Copy to Output Directory per file | Not offered: Edit Project File, or Exclude / Include From Project for the common case | ❌ |
-| Solution filters (`.slnf`) | Not opened; Unload Project covers the use (the extension writes a filter itself to build without unloaded projects) | ❌ |
+| Solution filters (`.slnf`) | Opened from Open Solution, Open in Solution Explorer or without a folder: the other projects unloaded and hidden, the funnel and "(n of m projects)" on the solution, Show/Hide Unloaded Projects, Save As Solution Filter..., Load Direct Dependencies / Load Entire Dependency Tree; builds and the C# language server get the loaded projects only | ✅ |
 | Old-style (non-SDK) projects, `packages.config`, ASP.NET on IIS Express | SDK-style `net4x` projects load, build and run with Mono; the old format is not supported | ❌ |
 | Manage User Secrets | Opens `secrets.json` in your profile, adds a `UserSecretsId` first | ✅ |
 | Pack, Publish | Pack on libraries; Publish with Folder profiles (see below) | ✅ |
@@ -104,7 +104,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 ## Planned, and what changes it
 
 - **Planned:** per-framework packages for multi-targeted projects ([the roadmap](roadmap.md#per-framework-packages-hard-and-error-prone-so-last)), only if the team's real project files need it.
-- **To be built when someone opens an issue:** Solution Explorer search, solution filters, the Configure Service Reference dialog, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
+- **To be built when someone opens an issue:** Solution Explorer search, the Configure Service Reference dialog, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (netcoredbg); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together

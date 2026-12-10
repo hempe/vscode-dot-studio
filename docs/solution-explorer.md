@@ -143,7 +143,7 @@ The extension opens the solution of the folder you opened: a `.sln` or `.slnx` d
 
 In a **multi-root workspace**, every folder is searched; the folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
 
-**Open Solution...** in the toolbar's `...` menu (or **.NET: Open Solution...**), like Visual Studio's File > Open > Solution, lists the solutions of the workspace and offers **Browse...** for any other `.sln` or `.slnx`. The solution you open is the one that opens next time.
+**Open Solution...** in the toolbar's `...` menu (or **.NET: Open Solution...**), like Visual Studio's File > Open > Solution, lists the solutions and [solution filters](#solution-filters) of the workspace and offers **Browse...** for any other `.sln`, `.slnx` or `.slnf`. The solution you open is the one that opens next time.
 
 In Visual Studio one solution is open for everything; in VS Code the C# language server (IntelliSense, rename, references) picks its own, from the setting `dotnet.defaultSolution`. When the workspace has several solutions and you open another one here (Open Solution..., or Open in Solution Explorer), a question offers to **Load** it in the language server too: that sets `dotnet.defaultSolution` in the workspace settings (`.vscode/settings.json`, often shared with your team, hence the question) and restarts the server. **Not Now** leaves the language server as it is. Not asked with a single solution (the C# extension opens it anyway), with OmniSharp, or for a temporary solution.
 
@@ -216,6 +216,29 @@ As in Visual Studio, an unloaded project is gone for IntelliSense too: with the 
 A project the solution lists but whose file is missing (a branch without it, a project not cloned) shows as **(unavailable)**, greyed out, as in Visual Studio: its menu has only Remove from Solution and Copy Full Path, and solution builds leave it out instead of failing.
 
 Unloaded projects are remembered per workspace and solution, not stored in the solution file. A loaded project that references an unloaded one still builds it, and building the unloaded project itself (or starting it with F5) still works.
+
+As in Visual Studio:
+
+- **Several projects at once**: select them with Ctrl+click, then Unload Project or Reload Project acts on all selected projects that offer it, in one change.
+- **Reload Project with an unsaved project file** asks first: "Shop.Web.csproj has unsaved changes. Save them before reloading?" **Save** saves and reloads, **Don't Save** reloads from the file on disk (the editor keeps your changes), **Cancel** does nothing.
+- **Unload Project closes the project's editors** (the project file itself stays open, for Edit Project File). With changed files among them it asks once: "Shop.Core has unsaved changes in 1 file. Save them before unloading?" **Save All** saves them, **Don't Save** drops the changes, **Cancel** keeps the project loaded and the editors open.
+- **Load Direct Dependencies** and **Load Entire Dependency Tree** on a loaded project reload the unloaded projects it references, directly or also through other projects. They show only when the project references an unloaded project.
+- **Show Unloaded Projects** / **Hide Unloaded Projects** on the solution's menu shows or hides the unloaded projects, for the session. They show by default, except with a [solution filter](#solution-filters) open. Show All Files always shows them.
+- **Sync with Active Document** on a file of an unloaded project says so ("Product.cs belongs to Shop.Core, which is unloaded.") instead of finding nothing.
+
+## Solution filters
+
+A solution filter (`.slnf`, Visual Studio's) opens a solution with only some of its projects loaded, for big solutions where you work on a few projects.
+
+- **Open Solution...** lists the `.slnf` files of the workspace next to the solutions, and **Browse...** takes any `.slnf`. **Open in Solution Explorer** on a `.slnf` in VS Code's Explorer opens it too. A `.slnf` opened in VS Code without a folder reopens the window on the folder that holds the filter and its solution. The filter is what opens next time.
+- The projects outside the filter are unloaded and hidden; empty solution folders stay. The solution row shows a funnel on its icon and, after its name, the filter's name and how much of the solution it loads: **Contoso** Shop (2 of 7 projects).
+- Unload Project, Reload Project and the Load commands change the session only, never the `.slnf` file (often a shared file in git). What you change is remembered per filter and comes back when you open it again; when the `.slnf` file changes (a pull), the filter starts over from the file. A project added to the solution after the filter was saved comes in unloaded.
+- **Save As Solution Filter...** on the solution's menu saves the loaded projects as a `.slnf` in Visual Studio's format (paths relative, so it works on other machines and in Visual Studio). The save dialog starts at the open filter (to update it) or next to the solution. The saved filter is then the open one. It is offered when the solution has unloaded projects or a filter is open.
+- Builds of the solution (Build, Rebuild, Clean, Restore, Ctrl+Shift+B) build only the loaded projects, and the C# language server opens only them (as for [Unload Project](#unload-and-reload-projects)).
+
+A folder with a solution and a filter still opens the solution: as in Visual Studio, a filter opens only when you choose it.
+
+![A solution filter open: "Contoso Shop (2 of 7 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](images/solution-filter.png)
 
 ## Moving the Solution Explorer
 

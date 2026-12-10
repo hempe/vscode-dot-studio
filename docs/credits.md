@@ -42,6 +42,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | The C# language server follows the solution open in the Solution Explorer (`dotnet.defaultSolution`) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Preview of the selected file on a single click (Visual Studio's Preview Selected Items) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | Add As Link (asked for in their issues) | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
+| Opening solution filters (`.slnf`), with Save As Solution Filter (asked for in their issues, #288) | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#solution-filters) |
 | More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj` | Planned | |
 | Convert to Central Package Management (`Directory.Packages.props`) | Planned | |
 | NuGet versions and completion in project files and `Directory.*.props` | Planned | |
