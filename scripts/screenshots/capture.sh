@@ -796,7 +796,7 @@ JSON
     tree_focus
     tree_open Contoso src
     # The solution's menu: Show Unloaded Projects and Save As Solution Filter... in its last group; the row keeps the funnel and "Shop (2 of 7 projects)"
-    click 140 "$TREE_TOP" 3
+    click 400 "$TREE_TOP" 3
     pause 2
     shot solution-filter
     key Escape
