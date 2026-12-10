@@ -10,6 +10,7 @@ import { UnloadedProjects } from '../unloadedProjects';
 import { UnloadedVisibility } from '../unloadedVisibility';
 import { dependenciesToLoad, solutionReferencesOf } from '../projectDependencies';
 import { solutionFilterContent } from '../solutionFilter';
+import { pathKey } from '../../project/items/projectItems';
 
 const log = logger('loadActions');
 
@@ -21,7 +22,9 @@ export async function unloadProjects(solutionPath: string, projects: readonly st
     if (projects.length === 0) {
         return;
     }
-    // Here Visual Studio closes the projects' editors first (asking to save changed ones; Cancel keeps them loaded)
+    if (!await closeEditorsOf(solutionPath, projects)) {
+        return;
+    }
     await UnloadedProjects.setUnloadedMany(solutionPath, projects, true);
 }
 
@@ -30,8 +33,102 @@ export async function reloadProjects(solutionPath: string, projects: readonly st
     if (projects.length === 0) {
         return;
     }
-    // Here Visual Studio asks to save an unsaved project file first (Cancel keeps the project unloaded)
+    if (!await saveProjectFilesFirst(projects)) {
+        return;
+    }
     await UnloadedProjects.setUnloadedMany(solutionPath, projects, false);
+}
+
+const key = (file: string) => pathKey(path.normalize(file));
+
+/** Reload: an open project file with unsaved changes is saved first, or not (Visual Studio asks once). False on Cancel */
+async function saveProjectFilesFirst(projects: readonly string[]): Promise<boolean> {
+    const wanted = new Set(projects.map(key));
+    const dirty = vscode.workspace.textDocuments.filter(document => document.isDirty && wanted.has(key(document.uri.fsPath)));
+    if (dirty.length === 0) {
+        return true;
+    }
+    const save = t('Save');
+    const dontSave = t("Don't Save");
+    const question = dirty.length === 1
+        ? t('{0} has unsaved changes. Save them before reloading?', path.basename(dirty[0].uri.fsPath))
+        : t('{0} project files have unsaved changes. Save them before reloading?', dirty.length);
+    const answer = await vscode.window.showWarningMessage(question, { modal: true }, save, dontSave);
+    if (answer === save) {
+        for (const document of dirty) {
+            await document.save();
+        }
+        return true;
+    }
+    // Don't Save reads the project file from disk; its editor keeps the changes
+    return answer === dontSave;
+}
+
+/** The project whose folder holds the file most closely (a project nested in another's folder owns its files) */
+function owningProject(file: string, projects: readonly string[]): string | undefined {
+    const fileKey = key(file);
+    let owner: string | undefined;
+    let ownerLength = -1;
+    for (const project of projects) {
+        const folder = key(path.dirname(project));
+        const prefix = folder.endsWith(path.sep) ? folder : folder + path.sep;
+        if (fileKey.startsWith(prefix) && folder.length > ownerLength) {
+            owner = project;
+            ownerLength = folder.length;
+        }
+    }
+    return owner;
+}
+
+/**
+ * Unload: the projects' open editors are closed, as in Visual Studio (the project files stay open). Changed ones: one question,
+ * Save All or Don't Save. False on Cancel (nothing closed, the projects stay loaded)
+ */
+async function closeEditorsOf(solutionPath: string, projects: readonly string[]): Promise<boolean> {
+    const active = SolutionService.getActiveSolution();
+    const solutionProjects = active && key(active.solutionPath) === key(solutionPath) ? [...active.projects.keys()] : [];
+    const candidates = [...new Set([...solutionProjects, ...projects].map(project => path.normalize(project)))];
+    const unloading = new Set(projects.map(key));
+    const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab => {
+        if (!(tab.input instanceof vscode.TabInputText)) {
+            return false;
+        }
+        const file = tab.input.uri.fsPath;
+        const owner = owningProject(file, candidates);
+        return !unloading.has(key(file)) && owner !== undefined && unloading.has(key(owner));
+    });
+    if (tabs.length === 0) {
+        return true;
+    }
+    const files = new Set(tabs.map(tab => key((tab.input as vscode.TabInputText).uri.fsPath)));
+    const dirty = vscode.workspace.textDocuments.filter(document => document.isDirty && files.has(key(document.uri.fsPath)));
+    if (dirty.length > 0) {
+        const saveAll = t('Save All');
+        const dontSave = t("Don't Save");
+        const names = projects.map(project => path.basename(project, path.extname(project))).join(', ');
+        const question = dirty.length === 1
+            ? t('{0} has unsaved changes in {1} file. Save them before unloading?', names, dirty.length)
+            : t('{0} has unsaved changes in {1} files. Save them before unloading?', names, dirty.length);
+        const answer = await vscode.window.showWarningMessage(question, { modal: true }, saveAll, dontSave);
+        if (answer === saveAll) {
+            for (const document of dirty) {
+                await document.save();
+            }
+        } else if (answer === dontSave) {
+            // tabGroups.close asks again for a dirty tab, and the API has no "discard" for a document. Reverting the file
+            // (workbench.action.files.revert acts on the active editor, not on a URI it is given) makes the tabs clean, so
+            // they close without a prompt. Each changed document is shown in a group that has its tab first.
+            for (const document of dirty) {
+                const tab = tabs.find(candidate => key((candidate.input as vscode.TabInputText).uri.fsPath) === key(document.uri.fsPath));
+                await vscode.window.showTextDocument(document, { viewColumn: tab?.group.viewColumn, preview: false });
+                await vscode.commands.executeCommand('workbench.action.files.revert');
+            }
+        } else {
+            return false;
+        }
+    }
+    await vscode.window.tabGroups.close(tabs);
+    return true;
 }
 
 /** Load Direct Dependencies / Load Entire Dependency Tree: reloads the unloaded projects the given ones need */

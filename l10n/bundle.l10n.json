@@ -1046,5 +1046,11 @@
   "Later": "Later",
   "Is Shinobi .NET Studio useful to you? A short review on {0} helps other .NET developers find it.": "Is Shinobi .NET Studio useful to you? A short review on {0} helps other .NET developers find it.",
   "Solution Filter": "Solution Filter",
-  "{0} belongs to {1}, which is unloaded.": "{0} belongs to {1}, which is unloaded."
+  "{0} belongs to {1}, which is unloaded.": "{0} belongs to {1}, which is unloaded.",
+  "{0} has unsaved changes. Save them before reloading?": "{0} has unsaved changes. Save them before reloading?",
+  "{0} project files have unsaved changes. Save them before reloading?": "{0} project files have unsaved changes. Save them before reloading?",
+  "{0} has unsaved changes in {1} file. Save them before unloading?": "{0} has unsaved changes in {1} file. Save them before unloading?",
+  "{0} has unsaved changes in {1} files. Save them before unloading?": "{0} has unsaved changes in {1} files. Save them before unloading?",
+  "Don't Save": "Don't Save",
+  "Save All": "Save All"
 }

@@ -1,12 +1,13 @@
 // Unload Project / Reload Project on several selected projects: all of them at once, as in Visual Studio
 jest.mock('vscode', () => ({
-    window: { showWarningMessage: async () => undefined, showErrorMessage: async () => undefined },
-    workspace: { fs: {} },
+    TabInputText: class { },
+    window: { showWarningMessage: async () => undefined, showErrorMessage: async () => undefined, tabGroups: { all: [] } },
+    workspace: { fs: {}, textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
     l10n: { t: (message: string) => message },
 }), { virtual: true });
 jest.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) },
+    SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln', projects: new Map() }) },
 }));
 const setUnloadedMany = jest.fn(async () => undefined);
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { setUnloadedMany } }));

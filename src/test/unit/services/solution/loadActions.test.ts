@@ -10,14 +10,16 @@ const mockUi = {
     commands: [] as unknown[][],
 };
 jest.mock('vscode', () => ({
+    TabInputText: class { },
     window: {
+        tabGroups: { all: [] },
         showSaveDialog: async (options: unknown) => { mockUi.saveOptions.push(options); return mockUi.saveTarget && { fsPath: mockUi.saveTarget }; },
         showInformationMessage: async (message: string) => { mockUi.infos.push(message); },
         showWarningMessage: async () => undefined,
         showErrorMessage: async () => undefined,
     },
     commands: { executeCommand: async (...args: unknown[]) => { mockUi.commands.push(args); } },
-    workspace: { fs: {} },
+    workspace: { fs: {}, textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
 }), { virtual: true });
 
