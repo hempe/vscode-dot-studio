@@ -11,7 +11,7 @@ import { clipboard, projectsLinking, solutionClipboard } from './fileActions';
 import { removeDependencyFromCsproj } from './referenceActions';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
-import { UnloadedProjects } from '../unloadedProjects';
+import { loadDependencies, reloadProjects, unloadProjects } from './loadActions';
 
 const log = logger('multiSelect');
 
@@ -21,7 +21,7 @@ const log = logger('multiSelect');
  */
 export const multiSelectActions: readonly ProjectActionCmd['action'][] = [
     'deleteFile', 'removeProject', 'removeSolutionItem', 'removeDependency', 'copy', 'cut', 'build', 'rebuild', 'clean',
-    'unloadProject', 'reloadProject',
+    'unloadProject', 'reloadProject', 'loadDirectDependencies', 'loadEntireDependencyTree',
 ];
 
 export async function handleMultiAction(action: ProjectActionCmd['action'], nodeIdStrings: readonly NodeIdString[]): Promise<void> {
@@ -66,7 +66,14 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
             case 'unloadProject':
             case 'reloadProject':
                 if (solution) {
-                    await UnloadedProjects.setUnloadedMany(solution.solutionPath, nodes.map(node => node.path), action === 'unloadProject');
+                    const projects = nodes.map(node => node.path);
+                    await (action === 'unloadProject' ? unloadProjects : reloadProjects)(solution.solutionPath, projects);
+                }
+                break;
+            case 'loadDirectDependencies':
+            case 'loadEntireDependencyTree':
+                if (solution) {
+                    await loadDependencies(solution.solutionPath, nodes.map(node => node.path), action === 'loadDirectDependencies' ? 'direct' : 'tree');
                 }
                 break;
             case 'copy':

@@ -7,7 +7,8 @@ import { ProjectActionCmd } from '../../types/commands/project-action';
 import { createDotnetTask, DotnetTaskAction, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
 import { manageUserSecrets } from '../project/userSecrets';
 import { openLaunchSettings } from '../debug/launchSettings';
-import { UnloadedProjects } from './unloadedProjects';
+import { UnloadedVisibility } from './unloadedVisibility';
+import { loadDependencies, reloadProjects, saveAsSolutionFilter, unloadProjects } from './actions/loadActions';
 import { packStarted } from '../build/pack';
 import { ConfigurationManagerPanel } from '../../webview/providers/ConfigurationManagerPanel';
 import { StartupProjectsPanel } from '../../webview/providers/StartupProjectsPanel';
@@ -167,18 +168,31 @@ export class SolutionActionService {
             case 'reloadProject': {
                 const solution = SolutionService.getActiveSolution();
                 if (solution) {
-                    await UnloadedProjects.setUnloaded(solution.solutionPath, nodeId.path, cmd.action === 'unloadProject');
+                    await (cmd.action === 'unloadProject' ? unloadProjects : reloadProjects)(solution.solutionPath, [nodeId.path]);
                 }
                 break;
             }
 
             case 'loadDirectDependencies':
-            case 'loadEntireDependencyTree':
+            case 'loadEntireDependencyTree': {
+                const solution = SolutionService.getActiveSolution();
+                if (solution) {
+                    await loadDependencies(solution.solutionPath, [nodeId.path], cmd.action === 'loadDirectDependencies' ? 'direct' : 'tree');
+                }
+                break;
+            }
+
+            case 'saveAsSolutionFilter': {
+                const solution = SolutionService.getActiveSolution();
+                if (solution) {
+                    await saveAsSolutionFilter(solution);
+                }
+                break;
+            }
+
             case 'showUnloadedProjects':
             case 'hideUnloadedProjects':
-            case 'saveAsSolutionFilter':
-                // Solution filters: the menus are there, the actions come next
-                log.warn(`${cmd.action} is not handled yet`);
+                UnloadedVisibility.set(cmd.action === 'showUnloadedProjects');
                 break;
 
             case 'copyFullPath':

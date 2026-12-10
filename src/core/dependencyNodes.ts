@@ -6,6 +6,8 @@ export interface ProjectDependency {
     name: string;
     version?: string;
     type?: 'PackageReference' | 'ProjectReference' | 'Reference' | 'FrameworkReference' | undefined;
+    /** Project references: the `Include`, relative to the project */
+    path?: string;
     /** Packages: where the version comes from; undefined until MSBuild has evaluated the project */
     versionSource?: PackageVersionSource;
     /** Packages: the file the version is written in */

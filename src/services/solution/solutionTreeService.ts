@@ -9,6 +9,7 @@ import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIB
 import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
 import { ShowAllFiles } from './showAllFiles';
+import { projectsNeedingUnloaded } from './projectDependencies';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
 
@@ -58,6 +59,11 @@ export class SolutionTreeService {
         const unloadedCount = UnloadedProjects.list(solutionPath).length;
         const hide = hidesUnloaded({ filterOpen: !!filter, showUnloaded: UnloadedVisibility.get(), showAllFiles: ShowAllFiles.isOn() });
         const total = solution.projects.size;
+        // Load Direct Dependencies / Load Entire Dependency Tree: from the references the projects have read (no file read per refresh)
+        const needsUnloaded = unloadedCount > 0
+            ? projectsNeedingUnloaded(new Map([...solution.projects].map(([projectPath, project]) => [projectPath, project.projectReferences])),
+                new Set(UnloadedProjects.list(solutionPath)))
+            : new Set<string>();
 
         // Add the solution as the root node
         const solutionNode: Mutable<ProjectNode> = {
@@ -77,7 +83,7 @@ export class SolutionTreeService {
         log.debug(`Found ${rootProjects.length} root-level items`);
 
         // Build tree using lazy loading approach
-        solutionNode.children = await this.buildLazyHierarchicalNodes(rootProjects, hierarchy, solution, solutionNode.nodeId, startupProjectPath, hide);
+        solutionNode.children = await this.buildLazyHierarchicalNodes(rootProjects, hierarchy, solution, solutionNode.nodeId, startupProjectPath, hide, needsUnloaded);
 
         // Sort solution-level items (projects and solution folders)
         solutionNode.children.sort((a: ProjectNode, b: ProjectNode) => {
@@ -110,7 +116,8 @@ export class SolutionTreeService {
         solution: Solution,
         parentExpansionId: NodeIdString | undefined,
         startupProjectPath?: string | null,
-        hideUnloaded = false
+        hideUnloaded = false,
+        needsUnloaded: ReadonlySet<string> = new Set()
     ): Promise<ProjectNode[]> {
         const nodes: ProjectNode[] = [];
 
@@ -192,6 +199,9 @@ export class SolutionTreeService {
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        if (needsUnloaded.has(path.normalize(absolutePath))) {
+                            itemNode.hasUnloadedDependencies = true;
+                        }
                     } else {
                         log.warn(`Could not find project instance for: ${absolutePath}`);
                         // For projects, assume they have children if we can't check
@@ -211,7 +221,7 @@ export class SolutionTreeService {
                 log.debug(`Solution folder ${project.name} has ${childProjects.length} children`);
 
                 if (childProjects.length > 0) {
-                    itemNode.children = await this.buildLazyHierarchicalNodes(childProjects, hierarchy, solution, nodeId, startupProjectPath, hideUnloaded);
+                    itemNode.children = await this.buildLazyHierarchicalNodes(childProjects, hierarchy, solution, nodeId, startupProjectPath, hideUnloaded, needsUnloaded);
                 }
 
                 // Add solution items (files directly in the solution folder)

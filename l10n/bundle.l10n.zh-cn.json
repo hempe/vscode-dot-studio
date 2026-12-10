@@ -1044,5 +1044,7 @@
   "{0} available": "{0} 可用",
   "Write a Review": "撰写评价",
   "Later": "以后再说",
-  "Is Shinobi .NET Studio useful to you? A short review on {0} helps other .NET developers find it.": "Shinobi .NET Studio 对您有用吗？在 {0} 上写一条简短评价，能帮助其他 .NET 开发者找到它。"
+  "Is Shinobi .NET Studio useful to you? A short review on {0} helps other .NET developers find it.": "Shinobi .NET Studio 对您有用吗？在 {0} 上写一条简短评价，能帮助其他 .NET 开发者找到它。",
+  "Solution Filter": "解决方案筛选器",
+  "{0} belongs to {1}, which is unloaded.": "{0} 属于已卸载的项目 {1}。"
 }

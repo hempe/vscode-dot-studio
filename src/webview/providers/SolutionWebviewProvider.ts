@@ -28,11 +28,11 @@ import { refreshStartup } from '../../services/debug/startupProfiles/startProfil
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
 import { solutionClipboard } from '../../services/solution/actions/fileActions';
+import { notInTreeReason } from '../../services/solution/actions/loadActions';
 import { PreviewSelectedItems } from '../../services/solution/previewSelectedItems';
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
 
 import { handleAddNewItemAction, handleAddFileAction, handleAddFolderAction, handleCreateFileAction, handleCreateFolderAction, NewItemHost } from './solution/newItemHandlers';
-import { t } from '../../core/i18n';
 
 const log = logger('SolutionWebviewProvider');
 
@@ -317,7 +317,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         const nodeId = await SolutionExpansionService.revealPath(uri.fsPath, this._cachedSolutionData, this._context);
         if (!nodeId) {
             if (!track) {
-                vscode.window.showInformationMessage(t('{0} is not part of the solution.', path.basename(uri.fsPath)));
+                vscode.window.showInformationMessage(notInTreeReason(uri.fsPath, SolutionService.getActiveSolution()));
             }
             return;
         }

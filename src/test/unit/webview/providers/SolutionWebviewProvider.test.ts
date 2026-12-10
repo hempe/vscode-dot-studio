@@ -160,6 +160,7 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
         refresh: jest.fn(async () => undefined),
         getActiveFramework: () => 'net10.0',
         forceRefreshAllProjects: jest.fn(async () => undefined),
+        getProject: (_path: string) => undefined,
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
         onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
     };

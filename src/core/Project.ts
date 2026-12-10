@@ -27,6 +27,7 @@ import { changedSince, unlistedEntries } from '../services/project/items/unseenF
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
 import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
+import { referencedProjectPaths } from '../services/solution/projectDependencies';
 
 export interface ProjectFileNode {
     name: string;
@@ -130,6 +131,11 @@ export class Project {
     /** The references; packages as MSBuild evaluated them once it has (Central Package Management versions, global packages) */
     get dependencies(): ProjectDependency[] {
         return withEvaluatedPackages(this._dependencies, ProjectItemsService.instance.packages(this._projectPath));
+    }
+
+    /** The project files it references (`ProjectReference`), absolute, as last read from the project file */
+    get projectReferences(): string[] {
+        return referencedProjectPaths(this._projectPath, this._dependencies);
     }
 
     /**
