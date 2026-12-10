@@ -43,7 +43,7 @@ export class UnloadedProjects {
     /**
      * A solution filter is open for the solution: its unloaded projects are the session's list (all projects
      * minus the filter's, or what the user changed since, if the filter file is still the same), the plain
-     * per-solution list stays as it was.
+     * per-solution list stays as it was. Does not notify: the solution opening it calls `notify` once it is the active one.
      */
     static openFilter(solutionPath: string, filterPath: string, filterProjects: readonly string[], allProjects: readonly string[], hash: string): void {
         const inFilter = new Set(filterProjects.map(p => path.normalize(p)));
@@ -61,13 +61,16 @@ export class UnloadedProjects {
             unloaded = known.filter(p => !inFilter.has(p));
         }
         this.writeSession(open, unloaded).catch(error => log.warn('Could not remember the filter session:', error));
-        this.listeners.forEach(listener => listener());
     }
 
-    static closeFilter(solutionPath: string): void {
-        if (this.openFilters.delete(path.normalize(solutionPath))) {
-            this.listeners.forEach(listener => listener());
-        }
+    /** Whether a filter was open; does not notify (see `openFilter`) */
+    static closeFilter(solutionPath: string): boolean {
+        return this.openFilters.delete(path.normalize(solutionPath));
+    }
+
+    /** Tells the listeners the unloaded projects changed (after `openFilter` / `closeFilter`, once the solution is active) */
+    static notify(): void {
+        this.listeners.forEach(listener => listener());
     }
 
     static activeFilter(solutionPath: string): { filterPath: string; filterProjects: string[] } | undefined {

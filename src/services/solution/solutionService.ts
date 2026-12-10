@@ -147,16 +147,25 @@ export class SolutionService {
      */
     static async openSolution(requested: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
         let filter: SolutionFilter | undefined;
+        let filterHash = '';
         if (isSolutionFilter(requested)) {
             try {
-                filter = await readSolutionFilter(requested);
+                // Read once: the hash is of the content parsed
+                const content = await fs.promises.readFile(requested, 'utf8');
+                filter = await readSolutionFilter(requested, async () => content);
+                filterHash = crypto.createHash('sha1').update(content).digest('hex');
             } catch (error) {
-                this.reportLoadError(requested, error);
+                this.reportLoadError(path.basename(requested), error);
                 return null;
             }
         }
         const solutionPath = filter?.solutionPath ?? requested;
+        // The error names the filter too: that is what the user opened
+        const loadName = filter ? `${path.basename(requested)} (${path.basename(solutionPath)})` : path.basename(solutionPath);
         try {
+            const previous = this.activeSolution?.solutionPath;
+            // The previous solution's filter is closed (its state is not left behind)
+            let unloadedChanged = !!previous && path.normalize(previous) !== path.normalize(solutionPath) && UnloadedProjects.closeFilter(previous);
             if (this.activeSolution) {
                 this.activeSolution.dispose();
                 this.setActiveSolution(undefined);
@@ -174,20 +183,27 @@ export class SolutionService {
                 await solution.ready;
             } catch (error) {
                 solution.dispose();
-                this.reportLoadError(solutionPath, error);
+                this.reportLoadError(loadName, error);
+                if (unloadedChanged) {
+                    UnloadedProjects.notify();
+                }
                 return null;
             }
 
             // Before the views hear of the solution, so the first tree already shows the filter's projects only
             if (filter) {
-                const hash = crypto.createHash('sha1').update(await fs.promises.readFile(requested, 'utf8')).digest('hex');
-                UnloadedProjects.openFilter(solutionPath, requested, filter.projects, [...solution.projects.keys()], hash);
-            } else {
-                UnloadedProjects.closeFilter(solutionPath);
+                UnloadedProjects.openFilter(solutionPath, requested, filter.projects, [...solution.projects.keys()], filterHash);
+                unloadedChanged = true;
+            } else if (UnloadedProjects.closeFilter(solutionPath)) {
+                unloadedChanged = true;
             }
 
             this.lastLoadError = undefined;
             this.setActiveSolution(solution);
+            // Now that the solution is active: the listeners (the C# language server's filter) see it
+            if (unloadedChanged) {
+                UnloadedProjects.notify();
+            }
             setActiveSolutionPath(solutionPath);
             ShowAllFiles.setSolution(solutionPath);
             if (options.temporary) {
@@ -197,12 +213,15 @@ export class SolutionService {
             // The filter, when one was opened: VS Code reopens it
             await SolutionDiscovery.remember(requested);
             checkOmniSharpForSlnx(solutionPath).catch(error => log.error('Error checking the C# language server:', error));
-            offerSlnxMigration(solutionPath, {
-                open: async slnxPath => {
-                    await this.openSolution(slnxPath);
-                    await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                },
-            }).catch(error => log.error('Error offering the .slnx conversion:', error));
+            // Not for a filter: converting its solution (the .sln goes) would break the filter
+            if (!filter) {
+                offerSlnxMigration(solutionPath, {
+                    open: async slnxPath => {
+                        await this.openSolution(slnxPath);
+                        await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
+                    },
+                }).catch(error => log.error('Error offering the .slnx conversion:', error));
+            }
             offerLegacyConfigMove(solutionPath, 'open').catch(error => log.error('Error offering the NuGet.Config move:', error));
             offerNuGetV3Migration(solutionPath).catch(error => log.error('Error offering the nuget.org V3 address:', error));
             log.info(`Initialized solution: ${path.basename(solutionPath)}`);
@@ -214,9 +233,10 @@ export class SolutionService {
         }
     }
 
-    private static reportLoadError(solutionPath: string, error: unknown): void {
+    /** `name`: the file name shown, e.g. `App.slnx` or `Web.slnf (App.slnx)` */
+    private static reportLoadError(name: string, error: unknown): void {
         const reason = error instanceof Error ? error.message : String(error);
-        const message = t('Could not load {0}: {1}', path.basename(solutionPath), reason);
+        const message = t('Could not load {0}: {1}', name, reason);
         log.error(message);
         if (message !== this.lastLoadError) {
             this.lastLoadError = message;

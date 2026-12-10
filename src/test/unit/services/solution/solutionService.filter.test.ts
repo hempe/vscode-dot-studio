@@ -25,6 +25,10 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
+jest.mock('../../../../services/solution/slnxMigration', () => ({
+    offerSlnxMigration: jest.fn(async () => undefined),
+}));
+
 jest.mock('../../../../core/constants', () => ({
     ...jest.requireActual('../../../../core/constants'),
     isSystemPath: () => false,
@@ -34,6 +38,7 @@ import { SolutionService } from '../../../../services/solution/solutionService';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
+import { offerSlnxMigration } from '../../../../services/solution/slnxMigration';
 
 class Memento {
     private values = new Map<string, unknown>();
@@ -68,6 +73,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
         remembered = [];
         jest.spyOn(SolutionDiscovery, 'remember').mockImplementation(async file => { remembered.push(file); });
         ui.errors = [];
+        jest.mocked(offerSlnxMigration).mockClear();
     });
 
     afterEach(() => {
@@ -103,6 +109,35 @@ describe('SolutionService.openSolution with a solution filter', () => {
         expect(UnloadedProjects.activeFilter(slnx)).toBeUndefined();
         expect(UnloadedProjects.list(slnx)).toEqual([]);
         expect(remembered).toEqual([filter, slnx]);
+    });
+
+    it('tells the listeners of unloaded projects (the C# language server) once the solution is active, also when the filter closes', async () => {
+        const seen: (string | undefined)[] = [];
+        const listening = UnloadedProjects.onDidChange(() => seen.push(SolutionService.getActiveSolution()?.solutionPath));
+
+        await SolutionService.openSolution(filter);
+        expect(seen).toEqual([slnx]);
+
+        await SolutionService.openSolution(slnx);
+        listening.dispose();
+        expect(seen).toEqual([slnx, slnx]);
+    });
+
+    it('does not offer the .slnx conversion for a filter (converting its solution would break the filter)', async () => {
+        await SolutionService.openSolution(filter);
+        expect(offerSlnxMigration).not.toHaveBeenCalled();
+
+        await SolutionService.openSolution(slnx);
+        expect(offerSlnxMigration).toHaveBeenCalledTimes(1);
+    });
+
+    it('a filter whose solution does not load names the filter and the solution', async () => {
+        fs.writeFileSync(slnx, '<Solution><Folder Name="Broken" /></Solution>');
+
+        expect(await SolutionService.openSolution(filter)).toBeNull();
+
+        expect(ui.errors).toHaveLength(1);
+        expect(ui.errors[0]).toMatch(/^Could not load Web\.slnf \(App\.slnx\): /);
     });
 
     it('a broken filter loads nothing and says which file', async () => {

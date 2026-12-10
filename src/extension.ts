@@ -74,7 +74,8 @@ import { ProjectItemsService } from './services/project/items/projectItemsServic
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
-import { whatToOpen } from './services/solution/openInSolutionExplorer';
+import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
+import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
 
 const logger = loggerFn('Extensions');
@@ -446,8 +447,7 @@ export function activate(context: vscode.ExtensionContext) {
             if (solutionPath) {
                 const opened = await SolutionService.openSolution(solutionPath);
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                // The solution, also for a filter (the language server gets the loaded projects as its own filter)
-                void offerLanguageServerSolution(opened?.solutionPath ?? solutionPath);
+                offerLanguageServer(opened);
             }
         }),
         // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
@@ -463,7 +463,7 @@ export function activate(context: vscode.ExtensionContext) {
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
                 await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
                 if (target.kind === 'solution') {
-                    void offerLanguageServerSolution(opened.solutionPath);
+                    offerLanguageServer(opened);
                 }
             }
         }),
@@ -598,6 +598,16 @@ export function deactivate() {
 }
 
 /**
+ * After Open Solution / Open in Solution Explorer: offers the solution (never the .slnf) to the C# language server. Not while projects
+ * are unloaded (a filter): then the unloaded-projects listener has already handed the server a filter of the loaded ones.
+ */
+function offerLanguageServer(opened: Solution | null): void {
+    if (opened && UnloadedProjects.list(opened.solutionPath).length === 0) {
+        void offerLanguageServerSolution(opened.solutionPath);
+    }
+}
+
+/**
  * A solution or project file opened with no folder (a double-click in the file manager, `code App.slnx`): the window reopens on the
  * file's folder, where the Solution Explorer opens that solution; a project opens with the solution in its folder or the one above that
  * lists it, else as a temporary solution (Visual Studio does the same)
@@ -612,6 +622,8 @@ async function openFileWithoutFolder(globalState: vscode.Memento): Promise<void>
     }
     // A project of a solution in its folder or the one above opens with that solution, in the solution's folder (Visual Studio's search)
     const target = (PROJECT_FILE.test(file.fsPath) ? await solutionForProject(file.fsPath) : undefined) ?? file.fsPath;
-    await recordPendingOpen(globalState, path.dirname(target), target);
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(path.dirname(target)), { forceReuseWindow: true });
+    // A solution filter: the folder that also holds its solution
+    const folder = await folderToOpen(target);
+    await recordPendingOpen(globalState, folder, target);
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folder), { forceReuseWindow: true });
 }
