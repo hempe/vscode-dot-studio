@@ -398,6 +398,8 @@ export class Solution {
         // Wait for all projects to initialize
         await Promise.all(projectPromises);
         log.debug(`All ${projectPromises.length} projects initialized`);
+        // The unloaded projects and an open filter's session follow the solution's projects
+        UnloadedProjects.syncProjects(this._solutionPath, [...this._projects.keys()], this._isInitialized);
     }
 
     /**

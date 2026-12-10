@@ -116,4 +116,15 @@ describe('the tree with a solution filter open', () => {
         UnloadedVisibility.set(false);
         expect(names((await tree()).children)).toEqual(['test', 'Core', 'Web']);
     });
+
+    it('counts only unloaded projects the solution still has', async () => {
+        UnloadedProjects.closeFilter(solutionPath);
+        UnloadedProjects.openFilter(solutionPath, path.join(dir, 'Web.slnf'), [project('Web'), project('Core')],
+            [...['Web', 'Core', 'Tests'].map(project), project('Gone')], 'h1');
+        expect(await tree()).toEqual(expect.objectContaining({ loadedProjects: 2, totalProjects: 3 }));
+
+        UnloadedProjects.closeFilter(solutionPath);
+        await UnloadedProjects.setUnloadedMany(solutionPath, [project('Gone')], true);
+        expect((await tree()).hasUnloadedProjects).toBe(false);
+    });
 });

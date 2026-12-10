@@ -95,6 +95,38 @@ export class UnloadedProjects {
         return normalized.filter(p => !inFilter.has(p));
     }
 
+    /**
+     * The solution's projects now (it was read again, a project was added or removed): an open filter's session knows them (a project
+     * added while the filter is open stays loaded next time), and unloaded projects that left the solution are forgotten.
+     * `notify`: the listeners hear of it (not while the solution is still loading)
+     */
+    static syncProjects(solutionPath: string, projects: readonly string[], notify: boolean): void {
+        const key = path.normalize(solutionPath);
+        const current = projects.map(p => path.normalize(p));
+        const inSolution = new Set(current);
+        const before = this.list(key);
+        const unloaded = before.filter(p => inSolution.has(p));
+        const open = this.openFilters.get(key);
+        let changed = unloaded.length !== before.length;
+        if (open) {
+            if (!open.known) {
+                return; // completeFilter decides
+            }
+            const knownChanged = open.known.length !== current.length || open.known.some(p => !inSolution.has(p));
+            if (!changed && !knownChanged) {
+                return;
+            }
+            changed = true;
+            open.known = current;
+            this.writeSession(open, unloaded).catch(error => log.warn('Could not remember the filter session:', error));
+        } else if (changed) {
+            this.writePlain(key, unloaded).catch(error => log.warn('Could not remember the unloaded projects:', error));
+        }
+        if (changed && notify) {
+            this.notify();
+        }
+    }
+
     /** Whether a filter was open; does not notify (see `openFilter`) */
     static closeFilter(solutionPath: string): boolean {
         return this.openFilters.delete(path.normalize(solutionPath));
@@ -156,15 +188,19 @@ export class UnloadedProjects {
         if (open) {
             await this.writeSession(open, next);
         } else {
-            const all = { ...this.all() };
-            if (next.length > 0) {
-                all[key] = next;
-            } else {
-                delete all[key];
-            }
-            await this.state?.update(STATE_KEY, all);
+            await this.writePlain(key, next);
         }
         this.listeners.forEach(listener => listener());
+    }
+
+    private static async writePlain(key: string, unloaded: readonly string[]): Promise<void> {
+        const all = { ...this.all() };
+        if (unloaded.length > 0) {
+            all[key] = [...unloaded];
+        } else {
+            delete all[key];
+        }
+        await this.state?.update(STATE_KEY, all);
     }
 
     /** A saved temporary solution: its unloaded projects move to the saved file */

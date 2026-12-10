@@ -56,13 +56,15 @@ export class SolutionTreeService {
 
         // A solution filter open: its unloaded projects are hidden (unless Show Unloaded Projects / Show All Files)
         const filter = UnloadedProjects.activeFilter(solutionPath);
-        const unloadedCount = UnloadedProjects.list(solutionPath).length;
+        // Only the unloaded projects the solution still has
+        const unloaded = [...solution.projects.keys()].filter(projectPath => UnloadedProjects.isUnloaded(solutionPath, projectPath));
+        const unloadedCount = unloaded.length;
         const hide = hidesUnloaded({ filterOpen: !!filter, showUnloaded: UnloadedVisibility.get(), showAllFiles: ShowAllFiles.isOn() });
         const total = solution.projects.size;
         // Load Direct Dependencies / Load Entire Dependency Tree: from the references the projects have read (no file read per refresh)
         const needsUnloaded = unloadedCount > 0
             ? projectsNeedingUnloaded(new Map([...solution.projects].map(([projectPath, project]) => [projectPath, project.projectReferences])),
-                new Set(UnloadedProjects.list(solutionPath)))
+                new Set(unloaded))
             : new Set<string>();
 
         // Add the solution as the root node
