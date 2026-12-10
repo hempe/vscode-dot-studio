@@ -54,6 +54,12 @@ export const GRPC_URL_REFERENCE = 'url';
 export const ENTITY_FRAMEWORK_PROJECT = 'usesEntityFramework';
 /** Key of tree rows in test projects (the project and everything in it), set in their `data-vscode-context` */
 export const IN_TEST_PROJECT = 'inTestProject';
+/** Keys of the solution row while a solution filter is open and of rows around unloaded projects, set in their `data-vscode-context` */
+export const FILTER_OPEN = 'filterOpen';
+export const HAS_UNLOADED_PROJECTS = 'hasUnloadedProjects';
+export const SHOWS_UNLOADED = 'showsUnloaded';
+/** Key of loaded project rows whose references include unloaded projects */
+export const HAS_UNLOADED_DEPENDENCIES = 'hasUnloadedDependencies';
 
 export const FOCUSED_NODE_TYPE_CONTEXT = 'shinobi.solutionExplorer.focusedNodeType';
 

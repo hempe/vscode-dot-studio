@@ -1040,6 +1040,7 @@
   "Remove solution folder '{0}' and the {1} projects in it from the solution? The files stay on disk.": "要从解决方案中移除解决方案文件夹“{0}”及其中的 {1} 个项目吗？文件会保留在磁盘上。",
   "This view could not be shown.": "无法显示此视图。",
   "Reload the window (Developer: Reload Window) to try again. If it happens again, please report it:": "请重新加载窗口（开发人员: 重新加载窗口）后重试。如果再次发生，请报告：",
+  "{0} ({1} of {2} projects)": "{0}（{1}/{2} 个项目）",
   "{0} available": "{0} 可用",
   "Write a Review": "撰写评价",
   "Later": "以后再说",

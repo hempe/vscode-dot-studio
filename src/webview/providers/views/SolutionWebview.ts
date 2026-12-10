@@ -197,6 +197,15 @@ export class SolutionWebView {
                             margin-right: -10px;
                         }
 
+                        /* A solution filter is open: a small funnel at the solution icon */
+                        .tree-node .filter-overlay {
+                            display: block;
+                            position: relative;
+                            left: -6px;
+                            top: 4px;
+                            margin-right: -10px;
+                        }
+
                         /* Files the project lists that are missing on disk: greyed out, a warning badge at the icon (Visual Studio) */
                         .tree-node.missing {
                             opacity: 0.7;

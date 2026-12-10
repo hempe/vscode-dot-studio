@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ENTITY_FRAMEWORK_PROJECT, IN_TEST_PROJECT } from '../../../../core/contextMenus';
+import { ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -339,6 +339,10 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     contextValue: node.contextValue,
                     ...(isInTestProject && { [IN_TEST_PROJECT]: true }),
                     ...(node.usesEntityFramework && { [ENTITY_FRAMEWORK_PROJECT]: true }),
+                    ...(node.filterName && { [FILTER_OPEN]: true }),
+                    ...(node.hasUnloadedProjects && { [HAS_UNLOADED_PROJECTS]: true }),
+                    ...(node.showsUnloaded && { [SHOWS_UNLOADED]: true }),
+                    ...(node.hasUnloadedDependencies && { [HAS_UNLOADED_DEPENDENCIES]: true }),
                     nodeId: nodeIdentifier,
                     preventDefaultContextMenuItems: true
                 })}
@@ -411,6 +415,11 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     {node.itemState === 'linked' && (
                         <span className="link-overlay"><Icon icon="link" width="10" height="10" style={{ display: 'block' }} /></span>
                     )}
+                    {node.type === 'solution' && node.filterName && (
+                        <span className="filter-overlay" title={node.filterName}>
+                            <Icon icon="filter" width="10" height="10" style={{ display: 'block' }} />
+                        </span>
+                    )}
                     {node.itemState === 'missing' && (
                         <span className="missing-overlay" title={t('The file is missing on disk')}>
                             <Icon icon="warning" width="10" height="10" style={{ display: 'block', color: 'var(--vscode-editorWarning-foreground)' }} />
@@ -430,6 +439,12 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                             {...(marker ? markerProps : { title: node.name })}
                         
                         >{node.isUnavailable ? `${node.name} ${t('(unavailable)')}` : node.isUnloaded ? `${node.name} ${t('(unloaded)')}` : node.unsaved ? `${node.name} ${t('(not saved)')}` : node.name}</span>
+                        {node.type === 'solution' && node.filterName && (
+                            // A solution filter is open: its name and how much of the solution it loads
+                            <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>
+                                {t('{0} ({1} of {2} projects)', node.filterName, node.loadedProjects ?? 0, node.totalProjects ?? 0)}
+                            </span>
+                        )}
                         {node.newerVersion && (
                             // A newer stable version of the package (the NuGet manager's Updates tab); Update... opens it there
                             <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>
