@@ -17,6 +17,7 @@ import { ShowAllFiles } from './showAllFiles';
 import { tempSolutionPath, tempSolutionXml } from './tempSolution';
 import { createSolutionFileWithProjects } from './saveSolution';
 import { UnloadedProjects } from './unloadedProjects';
+import { UnloadedVisibility } from './unloadedVisibility';
 import { isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
 import { FrameworkChoice } from '../project/frameworkChoice';
 
@@ -164,6 +165,11 @@ export class SolutionService {
         const loadName = filter ? `${path.basename(requested)} (${path.basename(solutionPath)})` : path.basename(solutionPath);
         try {
             const previous = this.activeSolution?.solutionPath;
+            // Show/Hide Unloaded Projects is for the session of one solution or filter: another one starts with the default
+            const previousOpened = previous && (UnloadedProjects.activeFilter(previous)?.filterPath ?? previous);
+            if (UnloadedVisibility.get() !== undefined && (!previousOpened || path.normalize(previousOpened) !== path.normalize(requested))) {
+                UnloadedVisibility.set(undefined);
+            }
             // The previous solution's filter is closed (its state is not left behind)
             let unloadedChanged = !!previous && path.normalize(previous) !== path.normalize(solutionPath) && UnloadedProjects.closeFilter(previous);
             if (this.activeSolution) {

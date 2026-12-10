@@ -51,6 +51,18 @@ export interface ProjectNode {
     readonly isUnavailable?: boolean;
     /** The solution is Visual Studio's temporary one (a folder or project opened without a solution), not saved yet */
     readonly unsaved?: boolean;
+    /** The solution node while a solution filter (`.slnf`) is open: the filter's name (file name without `.slnf`) */
+    readonly filterName?: string;
+    /** The solution node while a solution filter is open: how many of its projects are loaded ("3 of 10 projects") */
+    readonly loadedProjects?: number;
+    /** The solution node while a solution filter is open: how many projects the solution has */
+    readonly totalProjects?: number;
+    /** The solution node: some of its projects are unloaded (Save As Solution Filter, Show/Hide Unloaded Projects) */
+    readonly hasUnloadedProjects?: boolean;
+    /** The solution node: unloaded projects are shown in the tree now (Hide Unloaded Projects in the menu, else Show) */
+    readonly showsUnloaded?: boolean;
+    /** Loaded project nodes: a project they reference (directly or not) is unloaded (Load Direct Dependencies / Entire Dependency Tree) */
+    readonly hasUnloadedDependencies?: boolean;
     /** Files the project does not contain (greyed out) or contains from elsewhere (link overlay); undefined for ordinary items */
     readonly itemState?: 'excluded' | 'linked' | 'missing';
     /** Project nodes of test projects: they and everything in them get Run Tests / Debug Tests */

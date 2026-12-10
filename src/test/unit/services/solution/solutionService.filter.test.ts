@@ -37,6 +37,7 @@ jest.mock('../../../../core/constants', () => ({
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
+import { UnloadedVisibility } from '../../../../services/solution/unloadedVisibility';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { offerSlnxMigration } from '../../../../services/solution/slnxMigration';
 
@@ -79,6 +80,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
     afterEach(() => {
         SolutionService.dispose();
         UnloadedProjects.closeFilter(slnx);
+        UnloadedVisibility.set(undefined);
         jest.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
@@ -109,6 +111,20 @@ describe('SolutionService.openSolution with a solution filter', () => {
         expect(UnloadedProjects.activeFilter(slnx)).toBeUndefined();
         expect(UnloadedProjects.list(slnx)).toEqual([]);
         expect(remembered).toEqual([filter, slnx]);
+    });
+
+    it('Show/Hide Unloaded Projects goes back to the default when another solution or filter opens, not when the same one is reopened', async () => {
+        await SolutionService.openSolution(filter);
+        UnloadedVisibility.set(true);
+        await SolutionService.openSolution(filter);
+        expect(UnloadedVisibility.get()).toBe(true);
+
+        await SolutionService.openSolution(slnx);
+        expect(UnloadedVisibility.get()).toBeUndefined();
+
+        UnloadedVisibility.set(false);
+        await SolutionService.openSolution(filter);
+        expect(UnloadedVisibility.get()).toBeUndefined();
     });
 
     it('tells the listeners of unloaded projects (the C# language server) once the solution is active, also when the filter closes', async () => {

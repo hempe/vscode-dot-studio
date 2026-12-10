@@ -7,6 +7,8 @@ import { NodeId, NodeIdService, SolutionFolderNodeId } from './nodeIdService';
 import { logger } from '../../core/logger';
 import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION } from '../../core/contextMenus';
 import { UnloadedProjects } from './unloadedProjects';
+import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
+import { ShowAllFiles } from './showAllFiles';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
 
@@ -51,6 +53,12 @@ export class SolutionTreeService {
         log.debug(`Building lazy-loaded tree structure for: ${solutionPath}`);
 
 
+        // A solution filter open: its unloaded projects are hidden (unless Show Unloaded Projects / Show All Files)
+        const filter = UnloadedProjects.activeFilter(solutionPath);
+        const unloadedCount = UnloadedProjects.list(solutionPath).length;
+        const hide = hidesUnloaded({ filterOpen: !!filter, showUnloaded: UnloadedVisibility.get(), showAllFiles: ShowAllFiles.isOn() });
+        const total = solution.projects.size;
+
         // Add the solution as the root node
         const solutionNode: Mutable<ProjectNode> = {
             type: 'solution',
@@ -58,6 +66,9 @@ export class SolutionTreeService {
             fileName: path.basename(solutionPath),
             nodeId: NodeIdService.generateSolutionId(solutionPath),
             ...(solution.isTemporary ? { unsaved: true, contextValue: UNSAVED_SOLUTION } : {}),
+            ...(filter && { filterName: path.basename(filter.filterPath, '.slnf'), loadedProjects: total - unloadedCount, totalProjects: total }),
+            hasUnloadedProjects: unloadedCount > 0,
+            showsUnloaded: !hide,
             children: []
         };
 
@@ -66,7 +77,7 @@ export class SolutionTreeService {
         log.debug(`Found ${rootProjects.length} root-level items`);
 
         // Build tree using lazy loading approach
-        solutionNode.children = await this.buildLazyHierarchicalNodes(rootProjects, hierarchy, solution, solutionNode.nodeId, startupProjectPath);
+        solutionNode.children = await this.buildLazyHierarchicalNodes(rootProjects, hierarchy, solution, solutionNode.nodeId, startupProjectPath, hide);
 
         // Sort solution-level items (projects and solution folders)
         solutionNode.children.sort((a: ProjectNode, b: ProjectNode) => {
@@ -98,7 +109,8 @@ export class SolutionTreeService {
         hierarchy: Map<string, SolutionProject[]>,
         solution: Solution,
         parentExpansionId: NodeIdString | undefined,
-        startupProjectPath?: string | null
+        startupProjectPath?: string | null,
+        hideUnloaded = false
     ): Promise<ProjectNode[]> {
         const nodes: ProjectNode[] = [];
 
@@ -151,6 +163,10 @@ export class SolutionTreeService {
                 itemNode.hasChildren = false;
                 itemNode.isStartupProject = false;
             } else if (itemType === 'project' && UnloadedProjects.isUnloaded(solution.solutionPath, absolutePath)) {
+                if (hideUnloaded) {
+                    // Hidden, as in Visual Studio with a solution filter open (Show Unloaded Projects brings it back)
+                    continue;
+                }
                 // Unloaded: stays in the tree, collapsed and without children, until it is reloaded
                 itemNode.isUnloaded = true;
                 itemNode.contextValue = UNLOADED_PROJECT;
@@ -195,7 +211,7 @@ export class SolutionTreeService {
                 log.debug(`Solution folder ${project.name} has ${childProjects.length} children`);
 
                 if (childProjects.length > 0) {
-                    itemNode.children = await this.buildLazyHierarchicalNodes(childProjects, hierarchy, solution, nodeId, startupProjectPath);
+                    itemNode.children = await this.buildLazyHierarchicalNodes(childProjects, hierarchy, solution, nodeId, startupProjectPath, hideUnloaded);
                 }
 
                 // Add solution items (files directly in the solution folder)

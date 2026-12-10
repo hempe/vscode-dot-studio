@@ -25,6 +25,7 @@ import { applyFrameworkContext } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
+import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { ShowAllFiles } from './services/solution/showAllFiles';
 import { DebugConfigService } from './services/debug/debugConfigService';
 import { initializeTemplates } from './services/templates/templateService';
@@ -535,6 +536,8 @@ export function activate(context: vscode.ExtensionContext) {
             void applyUnloadedToLanguageServer(solution.solutionPath, [...solution.projects.keys()]);
         }
     }));
+    // Show/Hide Unloaded Projects: only the tree changes (what is loaded stays)
+    context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
 
     // Watch only .NET solution and project files to reduce load
     const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.sln*');
