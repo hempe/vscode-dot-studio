@@ -38,7 +38,7 @@ Checks and tests first, because they find the bugs:
   1. ~~The Solution Explorer inside VS Code's Explorer (S)~~ done, 1.3.0
   2. ~~Status bar: startup project and launch profile (S)~~ done, 1.3.0
   3. ~~Test output verbosity (S)~~ done, 1.3.0
-  4. Add New Item on the solution and solution folders (S, their #226)
+  4. ~~Add New Item on the solution and solution folders (S, their #226)~~ done, 1.3.0
   5. Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind
   6. Pre-build and post-build events in Project Properties (S-M)
   7. Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)
@@ -56,7 +56,6 @@ Checks and tests first, because they find the bugs:
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)
-- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
   - Soft, never a hard dependency (decided 2026-12-11): Open VSX `nromanov.dotrush` (MIT). `extensionDependencies` is out: most users have Microsoft's C# extension, and two C# servers side by side give double completions and errors. Like today (`csharpExtensionCheck.ts` only warns), each feature asks a small "which C# extension is active" module (from the `CSHARP_EXTENSIONS` list) what it can do, and menus hide what is missing (context keys such as `shinobi.csharp.refactorings`):

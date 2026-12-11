@@ -31,6 +31,8 @@ Right-click a project or folder > **Add New Item...**:
 
 The new file opens in the editor. **Add File...** creates an empty file instead; **Add Existing Item...** copies files in.
 
+On the solution or a solution folder, **Add New Item...** offers what belongs next to a solution: Text File, JSON File and the config file templates (`.editorconfig`, `.gitignore`, `global.json`, `nuget.config`, `Directory.Build.props`, `Directory.Packages.props`, ...). The file is created in the solution's folder and becomes a solution item, see [Solution Explorer](solution-explorer.md#the-tree).
+
 ## Namespaces
 
 New C# files get the namespace Visual Studio would give them: the project's `RootNamespace` (the project name by default) plus the folder path, with folder names made valid identifiers (`Connected Services` becomes `Connected_Services`).
