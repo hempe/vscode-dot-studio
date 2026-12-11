@@ -18,6 +18,7 @@ Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does 
 | Delete | Delete a file or folder; remove a solution folder, solution item or reference (macOS: Cmd+Backspace) | Solution Explorer |
 | Ctrl+Shift+A | Add New Item... (macOS: Cmd+Shift+A); on the solution or a solution folder, a new solution item | Solution Explorer, on the solution, a solution folder, a project or folder |
 | Shift+Alt+A | Add Existing Item... | Solution Explorer, on a project or folder |
+| Shift+Alt+A | Add Solution Item... (Visual Studio's Add Existing Item): an existing file as a solution item | Solution Explorer, on the solution or a solution folder |
 | Alt+Enter | Properties of the project: its Properties tab (Application, Build, Package, Debug) | Solution Explorer, on a project |
 
 Keys in the Solution Explorer act on the node that has focus. Which commands each node offers: [Context menus](context-menus.md).

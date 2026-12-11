@@ -2,9 +2,10 @@
 // - the solution's menu > Add New Item... > EditorConfig file: .editorconfig next to Contoso.slnx, under Solution Items in the tree and the .slnx, open in the editor
 // - Ctrl+Shift+A on the "tests" solution folder > JSON File "testsettings": testsettings.json next to the solution (not in tests/), under tests, open
 // - the same JSON file again: asks before replacing it; Cancel keeps the file and adds nothing
+// - Shift+Alt+A on the "tests" solution folder (Add Solution Item..., Visual Studio's Add Existing Item): the file dialog, an existing file lands under tests
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rowInfo, contextMenu, findFrame, modal, editorTabs, part, settle, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rowInfo, contextMenu, findFrame, modal, editorTabs, answerFileDialog, part, settle, check } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const slnx = () => readFileSync(join(ws.folder, 'Contoso.slnx'), 'utf8');
@@ -68,6 +69,19 @@ try {
         check('Cancel keeps the file', readFileSync(file, 'utf8') === '{ "keep": true }\n', readFileSync(file, 'utf8'));
         check('and the .slnx', slnx() === before, slnx());
         await wiz.getByRole('button', { name: 'Cancel', exact: true }).click().catch(() => { });
+    });
+
+    await part('Shift+Alt+A on a solution folder: an existing file', async () => {
+        const file = join(ws.folder, 'NOTES.txt');
+        writeFileSync(file, 'notes\n');
+        await rowByName(tree, 'tests').click();
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Shift+Alt+A');
+        await answerFileDialog(win, file);
+        check('it is in the .slnx under tests', await until(() => /<Folder Name="\/tests\/">[^]*?<File Path="NOTES\.txt" \/>[^]*?<\/Folder>/.test(slnx())), slnx());
+        check('the file is not copied or changed', readFileSync(file, 'utf8') === 'notes\n');
+        await expandPath(win, tree, ['Contoso', 'tests']);
+        check('the tree shows it under tests', await until(async () => !!await rowInfo(tree, 'NOTES.txt')));
     });
 } finally {
     await app.close();

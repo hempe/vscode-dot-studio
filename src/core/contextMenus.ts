@@ -79,7 +79,7 @@ export const menuCommands = {
     showUnloadedProjects: { title: 'Show Unloaded Projects', description: 'Shows the unloaded projects of the solution, greyed out (hidden by default while a solution filter is open).' },
     hideUnloadedProjects: { title: 'Hide Unloaded Projects', description: 'Hides the unloaded projects, as Visual Studio does when it opens a solution filter.' },
     saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
-    addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project.' },
+    addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add Existing Item on the solution.', key: 'shift+alt+a' },
     addFile: { title: 'Add File...', description: 'Creates an empty file; type its name in the tree.' },
     addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
     addExistingItem: { title: 'Add Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },

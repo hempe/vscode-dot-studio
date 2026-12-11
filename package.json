@@ -2155,6 +2155,11 @@
         "when": "shinobi.workspaceHasDotnetFiles"
       },
       {
+        "command": "shinobi.solutionExplorer.addSolutionItem",
+        "key": "shift+alt+a",
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(solution|solutionFolder)$/"
+      },
+      {
         "command": "shinobi.solutionExplorer.addNewItem",
         "key": "ctrl+shift+a",
         "mac": "cmd+shift+a",

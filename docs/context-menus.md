@@ -11,7 +11,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
 | Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
-| Add Solution Item... |  | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. |
+| Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for all projects of the solution, with Consolidate. |
 | Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
 | Rebuild |  | Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`). |
@@ -68,7 +68,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
 | Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
-| Add Solution Item... |  | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. |
+| Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
 | Remove | Delete (macOS: Cmd+Backspace) | Removes the solution folder from the solution, with the projects and folders in it; files on disk stay. |
