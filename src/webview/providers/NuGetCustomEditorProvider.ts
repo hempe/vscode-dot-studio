@@ -364,7 +364,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     /**
      * Static method to open the NuGet Package Manager in the editor for an entire solution
      */
-    public static async openNuGetManagerForSolution(solutionPath?: string): Promise<void> {
+    public static async openNuGetManagerForSolution(solutionPath?: string, openAt?: OpenAt): Promise<void> {
         try {
             await ensureActiveSolution();
 
@@ -375,8 +375,15 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
 
             const uri = vscode.Uri.from({ scheme: 'untitled', path: fileName, query: nugetEditorQuery({ type: 'solution', target: solutionPath || '' }) });
 
-            // Open the document with our custom editor
+            // At a package (the quick fix of an outdated version in Directory.Packages.props): as for a project's manager
+            const wasOpen = !!NuGetCustomEditorProvider.instance?.isOpen(uri.toString());
+            if (openAt) {
+                NuGetCustomEditorProvider.pendingOpenAt.set(uri.toString(), openAt);
+            }
             await vscode.commands.executeCommand('vscode.openWith', uri, NuGetCustomEditorProvider.viewType);
+            if (wasOpen) {
+                NuGetCustomEditorProvider.instance?.deliverOpenAt(uri.toString());
+            }
 
         } catch (error) {
             vscode.window.showErrorMessage(t('Error opening NuGet Package Manager for Solution: {0}', error));

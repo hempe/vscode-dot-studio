@@ -1201,5 +1201,9 @@
   "about {0} h {1} min left": "剩余约 {0} 小时 {1} 分钟",
   "running…": "正在运行…",
   "estimating…": "正在估算…",
-  "Tests: {0}/{1} · {2}": "测试：{0}/{1} · {2}"
+  "Tests: {0}/{1} · {2}": "测试：{0}/{1} · {2}",
+  "latest stable": "最新稳定版",
+  "Open in NuGet Package Manager": "在 NuGet 包管理器中打开",
+  "Update {0} in NuGet Package Manager...": "在 NuGet 包管理器中更新 {0}...",
+  "Update to {0}": "更新到 {0}"
 }

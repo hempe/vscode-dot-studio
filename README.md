@@ -77,7 +77,7 @@ xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS C
 
 ### NuGet Package Manager
 
-Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio.
+Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio. Editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds, and an outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
 
 ![The NuGet Package Manager](docs/images/nuget.gif)
 
@@ -189,7 +189,7 @@ File nesting, Track Active Item, where the Solution Explorer sits, which diagnos
 
 ## Privacy
 
-The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages, and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
+The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files), and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
 
 After two weeks and five days of real use, the extension asks once whether you would write a review, in the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium, Cursor and Windsurf); **Later** asks once more two months later at the earliest, **Don't Ask Again** ends it. That count stays on your machine.
 

@@ -19,6 +19,17 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 
 **Transitive packages:** Install makes one a direct reference, e.g. to pin a newer version with a security fix; they have no Uninstall, since only the package that brings them in can be removed. Solution Explorer: [Dependencies > Packages](solution-explorer.md#dependencies) shows the same tree under each package.
 
+## In project files
+
+When you edit a project file (`.csproj`, `.vbproj`, `.fsproj`), `Directory.Build.props`, `Directory.Build.targets` or `Directory.Packages.props` by hand, the packages in it get help from the same package sources the manager uses (your `NuGet.Config`, private feeds with their credentials, the same cache):
+
+- **Completion:** inside `Include="..."` (or `Update="..."`) of a `PackageReference`, `PackageVersion` or `GlobalPackageReference`, type two letters for matching package ids; inside `Version="..."`, `VersionOverride="..."` or a `<Version>` element, the versions of that package, newest first. Prerelease versions are listed when what you typed has a `-` or `shinobi.nuget.includePrerelease` is on.
+- **Outdated versions are underlined** with a yellow wavy line when the package has a newer stable version: the same answer as the tree's "4.3.0 available". It is an underline only, not a warning: nothing goes to the Problems panel or the [Error List](error-list.md). Versions that are not plain numbers (a range such as `[1.0,2.0)`, a property such as `$(SerilogVersion)`, a wildcard) are not compared.
+- **Hover** on a package id or version: "Serilog 4.1.0 — 4.3.0 available", the package's description and **Open in NuGet Package Manager**. With [Central Package Management](#central-package-management), a `PackageReference` without a version shows the version `Directory.Packages.props` gives it.
+- **Quick fix** (Ctrl+. on an underlined version): **Update Serilog in NuGet Package Manager...** opens the manager at the package on the Updates tab (the project's manager for a project file, the solution's for a `Directory.*` file). **Update to 4.3.0** changes the text directly, offered only where that is plainly right: one `Version` attribute, no `Condition` on the reference or its `ItemGroup`, and not a project's `PackageReference` under Central Package Management (there the version belongs in `Directory.Packages.props`, whose `PackageVersion` entries get the same quick fix).
+
+With `shinobi.nuget.checkForUpdates` off, nothing is underlined and the hover has no newer version (and asks no feed); completion still asks the feeds as you type.
+
 ## Package sources and Package Source Mapping
 
 With the setting **`shinobi.nuget.packageSources`** (off by default) the manager manages package sources like Visual Studio's options page, and follows Package Source Mapping.

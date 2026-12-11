@@ -79,6 +79,7 @@ import { ProjectItemsService } from './services/project/items/projectItemsServic
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
+import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
@@ -244,6 +245,9 @@ export function activate(context: vscode.ExtensionContext) {
         ProjectItemsService.instance.onDidEvaluate(projectPath => packageUpdateNotes.invalidate(projectPath)),
     );
 
+    // NuGet in project files and Directory.*.props: completion of ids and versions, the newer version in the hover, outdated versions underlined
+    context.subscriptions.push(...new ProjectFileNuGet().register());
+
     // Props files change what projects contain and their package versions: every project is evaluated again
     const reevaluateAllProjects = async () => {
         const solution = SolutionService.getActiveSolution();
@@ -308,8 +312,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.openNuGetManager', (projectPath?: string, openAt?: { packageId: string }) => {
             void NuGetCustomEditorProvider.openNuGetManager(projectPath, openAt);
         }),
-        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', (solutionPath?: string) => {
-            void NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath);
+        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', (solutionPath?: string, openAt?: { packageId: string }) => {
+            void NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath, openAt);
         }),
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)

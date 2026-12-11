@@ -1201,5 +1201,9 @@
   "about {0} h {1} min left": "about {0} h {1} min left",
   "running…": "running…",
   "estimating…": "estimating…",
-  "Tests: {0}/{1} · {2}": "Tests: {0}/{1} · {2}"
+  "Tests: {0}/{1} · {2}": "Tests: {0}/{1} · {2}",
+  "latest stable": "latest stable",
+  "Open in NuGet Package Manager": "Open in NuGet Package Manager",
+  "Update {0} in NuGet Package Manager...": "Update {0} in NuGet Package Manager...",
+  "Update to {0}": "Update to {0}"
 }

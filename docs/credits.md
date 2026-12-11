@@ -46,7 +46,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Add New Item on the solution and solution folders (asked for in their issues, #226) | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#the-tree) |
 | Any MSBuild project in the solution shows with its files and builds (`.dcproj`, `.shproj`, `.wixproj`, ...; their #327); `.esproj` (the JavaScript project of the ASP.NET Core with React/Angular/Vue templates) and SDK-style `.sqlproj` with their own icons | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#other-project-types) |
 | Convert to Central Package Management (`Directory.Packages.props`) | Done, 1.3.0 | [NuGet](nuget.md#convert-to-central-package-management) |
-| NuGet versions and completion in project files and `Directory.*.props` | Planned | |
+| NuGet versions and completion in project files and `Directory.*.props`: completion of ids and versions, the newer version in the hover, outdated versions underlined (a decoration, not a warning), quick fix to the NuGet manager (their issues #337, #318, #316 checked) | Done, 1.3.0 | [NuGet](nuget.md#in-project-files) |
 | Move projects and solution folders with Cut and Paste | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#drag-and-drop) |
 | Update... on a package in the tree | Done, 1.2.0 | [NuGet](nuget.md) |
 | Refresh button | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
