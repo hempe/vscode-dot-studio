@@ -1207,5 +1207,19 @@
   "latest stable": "latest stable",
   "Open in NuGet Package Manager": "Open in NuGet Package Manager",
   "Update {0} in NuGet Package Manager...": "Update {0} in NuGet Package Manager...",
-  "Update to {0}": "Update to {0}"
+  "Update to {0}": "Update to {0}",
+  "Code coverage reports": "Code coverage reports",
+  "Run with Coverage": "Run with Coverage",
+  "Coverage from TestResults": "Coverage from TestResults",
+  "Add {0}": "Add {0}",
+  "Run without coverage": "Run without coverage",
+  "{0} has no code coverage collector. Add {1} (Microsoft's collector for Microsoft.Testing.Platform)?": "{0} has no code coverage collector. Add {1} (Microsoft's collector for Microsoft.Testing.Platform)?",
+  "{0} have no code coverage collector. Add {1} (Microsoft's collector for Microsoft.Testing.Platform)?": "{0} have no code coverage collector. Add {1} (Microsoft's collector for Microsoft.Testing.Platform)?",
+  "The version of Microsoft.Testing.Platform of {0} is not known (restore the project).": "The version of Microsoft.Testing.Platform of {0} is not known (restore the project).",
+  "No version of {0} fits Microsoft.Testing.Platform {1} of {2}.": "No version of {0} fits Microsoft.Testing.Platform {1} of {2}.",
+  "{0} was not found in the package sources.": "{0} was not found in the package sources.",
+  "{0} could not be added to {1}: {2}": "{0} could not be added to {1}: {2}",
+  "{0}: running without coverage.": "{0}: running without coverage.",
+  "No coverage report was written for {0}.": "No coverage report was written for {0}.",
+  "dotnet test ended with exit code {0} and reported no results.": "dotnet test ended with exit code {0} and reported no results."
 }

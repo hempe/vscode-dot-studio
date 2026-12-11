@@ -18,7 +18,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Options tab (the settings grouped like Visual Studio's Tools > Options) | Done, 1.3.0: Visual Studio's page names in a tree, User or Workspace, where each value comes from, live with VS Code's settings | [Settings](settings.md#the-options-tab) |
 | Test output verbosity | Done, 1.3.0 | [Tests](tests.md#output-verbosity) |
 | Test Run Dashboard: only its time estimate, in the status bar during a run (VS Code's Testing view already shows the rest) | Done, 1.3.0 | [Tests](tests.md#time-left) |
-| Code coverage | Planned | |
+| Code coverage | Done, 1.3.0: Run with Coverage with the collector the project references (coverlet, Microsoft's), the target frameworks merged, cleared when the code changes; a script's reports shown too | [Tests](tests.md#code-coverage) |
 | Status bar: startup project and launch profile | Done, 1.3.0: one item (the profile after the project, as Visual Studio's start button), a click opens one picker | [Run & Debug](run-and-debug.md#startup-project) |
 | Debugging in an external terminal with netcoredbg | Planned | |
 | Own debugger when no C# extension is installed | Planned | |

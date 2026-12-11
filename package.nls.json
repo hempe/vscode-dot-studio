@@ -108,6 +108,7 @@
   "config.shinobi.tests.verbosity.enumDescription.2": "The build lists every project it builds",
   "config.shinobi.tests.verbosity.enumDescription.3": "The build lists every step, and the test app writes its debug messages",
   "config.shinobi.tests.verbosity.enumDescription.4": "Everything the build and the test app can say, including the test app's trace messages",
+  "config.shinobi.tests.coverageReports.markdownDescription": "Cobertura files written by a coverage script run by hand (`dotnet test --collect \"XPlat Code Coverage\" --results-directory ./TestResults`, as a glob in the workspace): when they appear or change, the Test Coverage view and the editors show them, merged. Empty: not watched.",
   "configuration.6.title": "NuGet",
   "config.shinobi.nuget.includePrerelease.markdownDescription": "Open the NuGet Package Manager with *Include prerelease* checked; completion of versions in project files lists prerelease versions too.",
   "config.shinobi.nuget.checkForUpdates.markdownDescription": "Dependencies > Packages notes when a package has a newer stable version (\"4.3.0 available\"), from the package sources the NuGet manager uses; asked when Packages opens. Update... on the package opens the manager at it. In project files and `Directory.*.props`, an outdated version is underlined and its hover names the newer one.",

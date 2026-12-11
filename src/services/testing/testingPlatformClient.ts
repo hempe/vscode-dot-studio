@@ -63,33 +63,47 @@ export const EXIT_GRACE_MS = 500;
 /** A connected test app in server mode */
 export interface TestSession {
     discover(): Promise<void>;
-    /** Runs the given tests, or all of them */
-    run(tests?: { uid: string; 'display-name': string }[]): Promise<void>;
+    /** Runs the given tests, or all of them; the files the run attached (the coverage report of Microsoft's collector) */
+    run(tests?: { uid: string; 'display-name': string }[]): Promise<string[]>;
     onUpdate(listener: (nodes: TestNode[]) => void): void;
     onLog(listener: (level: string, message: string) => void): void;
     /** Ends the session: `exit`, then the process is killed if it doesn't end on its own */
     close(): Promise<void>;
 }
 
+/** How long a test host controller (code coverage) may take to write its report and end after the test host ended */
+const CONTROLLER_EXIT_MS = 15000;
+
 /**
  * Listens on a local port, starts the test app with the server arguments (`--server --client-host ... --client-port ...`)
  * and resolves once it has connected and answered `initialize`.
+ *
+ * With a test host controller (the `--coverage` of Microsoft.Testing.Extensions.CodeCoverage, coverlet.MTP's `--coverlet`),
+ * the process started is the controller: it connects, answers `initialize` without discovery (`supportsDiscovery: false`)
+ * and starts the test host, which connects again. The session is the test host's; the controller's connection stays open,
+ * and closing waits (bounded) for the controller to end, which writes the coverage report.
  */
 export function connectTestApp(start: (args: string[]) => Promise<TestApp>, timeoutMs = 30000): Promise<TestSession> {
     return new Promise((resolve, reject) => {
         const server = net.createServer();
         let app: TestApp | undefined;
+        /** A session is there (or failed): later connections and the exit no longer count */
         let connected = false;
+        let exited = false;
+        const exitListeners: (() => void)[] = [];
+        const controllers: net.Socket[] = [];
         const timer = setTimeout(() => {
             server.close();
+            controllers.forEach(controller => controller.destroy());
             app?.kill();
             reject(new Error(`The test app did not connect within ${Math.round(timeoutMs / 1000)} s.\n${app?.output() ?? ''}`));
         }, timeoutMs);
 
-        server.once('connection', socket => {
-            connected = true;
-            clearTimeout(timer);
-            server.close();
+        server.on('connection', socket => {
+            if (connected) {
+                socket.destroy();
+                return;
+            }
             const reader = new MessageReader();
             const pending = new Map<number, { resolve(result: unknown): void; reject(error: Error): void }>();
             const updateListeners: ((nodes: TestNode[]) => void)[] = [];
@@ -130,7 +144,10 @@ export function connectTestApp(start: (args: string[]) => Promise<TestApp>, time
 
             const session: TestSession = {
                 discover: async () => { await request('testing/discoverTests', { runId: crypto.randomUUID() }); },
-                run: async tests => { await request('testing/runTests', { runId: crypto.randomUUID(), ...(tests ? { tests } : {}) }); },
+                run: async tests => {
+                    const result = await request('testing/runTests', { runId: crypto.randomUUID(), ...(tests ? { tests } : {}) }) as { attachments?: { uri?: unknown }[] } | null;
+                    return (result?.attachments ?? []).map(attachment => attachment?.uri).filter((uri): uri is string => typeof uri === 'string');
+                },
                 onUpdate: listener => { updateListeners.push(listener); },
                 onLog: listener => { logListeners.push(listener); },
                 close: async () => {
@@ -139,6 +156,14 @@ export function connectTestApp(start: (args: string[]) => Promise<TestApp>, time
                     }
                     await Promise.race([closed, new Promise(resolveWait => setTimeout(resolveWait, 2000))]);
                     socket.destroy();
+                    if (controllers.length > 0 && !exited) {
+                        // The controller writes the coverage report once the test host ended, then ends
+                        await new Promise<void>(resolveExit => {
+                            const wait = setTimeout(resolveExit, CONTROLLER_EXIT_MS);
+                            exitListeners.push(() => { clearTimeout(wait); resolveExit(); });
+                        });
+                    }
+                    controllers.forEach(controller => controller.destroy());
                     app?.kill();
                 },
             };
@@ -147,8 +172,22 @@ export function connectTestApp(start: (args: string[]) => Promise<TestApp>, time
                 processId: process.pid,
                 clientInfo: { name: 'shinobi-dotnet', version: '1' },
                 capabilities: { testing: { debuggerProvider: false } },
-            }).then(() => resolve(session), error => {
+            }).then(result => {
+                if ((result as { capabilities?: { testing?: { supportsDiscovery?: boolean } } } | null)?.capabilities?.testing?.supportsDiscovery === false) {
+                    // A test host controller: the test host connects next
+                    controllers.push(socket);
+                    return;
+                }
+                connected = true;
+                clearTimeout(timer);
+                server.close();
+                resolve(session);
+            }, error => {
+                connected = true;
+                clearTimeout(timer);
+                server.close();
                 socket.destroy();
+                controllers.forEach(controller => controller.destroy());
                 app?.kill();
                 reject(error);
             });
@@ -159,14 +198,20 @@ export function connectTestApp(start: (args: string[]) => Promise<TestApp>, time
             start(['--server', '--client-host', '127.0.0.1', '--client-port', String(port)])
                 .then(started => {
                     app = started;
-                    // An app that ends before it connected (a crash on start, a wrong argument) is not waited for until the timeout
-                    started.onExit?.(code => setTimeout(() => {
-                        if (!connected) {
-                            clearTimeout(timer);
-                            server.close();
-                            reject(new Error(`The test app ended (exit code ${code}) before it connected.\n${started.output()}`));
-                        }
-                    }, EXIT_GRACE_MS));
+                    started.onExit?.(code => {
+                        exited = true;
+                        exitListeners.splice(0).forEach(listener => listener());
+                        // An app that ends before it connected (a crash on start, a wrong argument) is not waited for until the timeout
+                        setTimeout(() => {
+                            if (!connected) {
+                                connected = true;
+                                clearTimeout(timer);
+                                server.close();
+                                controllers.forEach(controller => controller.destroy());
+                                reject(new Error(`The test app ended (exit code ${code}) before it connected.\n${started.output()}`));
+                            }
+                        }, EXIT_GRACE_MS);
+                    });
                 }, error => {
                     clearTimeout(timer);
                     server.close();

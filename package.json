@@ -312,6 +312,11 @@
             ],
             "default": "minimal",
             "markdownDescription": "%config.shinobi.tests.verbosity.markdownDescription%"
+          },
+          "shinobi.tests.coverageReports": {
+            "type": "string",
+            "default": "**/TestResults/**/coverage.cobertura.xml",
+            "markdownDescription": "%config.shinobi.tests.coverageReports.markdownDescription%"
           }
         }
       },

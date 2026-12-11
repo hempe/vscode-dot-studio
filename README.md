@@ -69,7 +69,7 @@ An Error List like Visual Studio's: a sortable, filterable table of errors, warn
 
 ### Tests
 
-xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace.
+xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace. **Run with Coverage** shows covered and missed lines with the collector your test project references (coverlet or Microsoft's, your `.runsettings` exclusions included), all target frameworks merged; coverage written by your own script shows too.
 
 ![Test results next to the tests](docs/images/tests.png)
 

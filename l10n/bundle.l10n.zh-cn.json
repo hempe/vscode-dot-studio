@@ -1207,5 +1207,19 @@
   "latest stable": "最新稳定版",
   "Open in NuGet Package Manager": "在 NuGet 包管理器中打开",
   "Update {0} in NuGet Package Manager...": "在 NuGet 包管理器中更新 {0}...",
-  "Update to {0}": "更新到 {0}"
+  "Update to {0}": "更新到 {0}",
+  "Code coverage reports": "代码覆盖率报告",
+  "Run with Coverage": "运行并收集覆盖率",
+  "Coverage from TestResults": "来自 TestResults 的覆盖率",
+  "Add {0}": "添加 {0}",
+  "Run without coverage": "不收集覆盖率运行",
+  "{0} has no code coverage collector. Add {1} (Microsoft's collector for Microsoft.Testing.Platform)?": "{0} 没有代码覆盖率收集器。是否添加 {1}（Microsoft 为 Microsoft.Testing.Platform 提供的收集器）？",
+  "{0} have no code coverage collector. Add {1} (Microsoft's collector for Microsoft.Testing.Platform)?": "{0} 没有代码覆盖率收集器。是否添加 {1}（Microsoft 为 Microsoft.Testing.Platform 提供的收集器）？",
+  "The version of Microsoft.Testing.Platform of {0} is not known (restore the project).": "{0} 的 Microsoft.Testing.Platform 版本未知（请还原该项目）。",
+  "No version of {0} fits Microsoft.Testing.Platform {1} of {2}.": "{0} 没有适合 {2} 的 Microsoft.Testing.Platform {1} 的版本。",
+  "{0} was not found in the package sources.": "在包源中找不到 {0}。",
+  "{0} could not be added to {1}: {2}": "无法将 {0} 添加到 {1}：{2}",
+  "{0}: running without coverage.": "{0}：不收集覆盖率运行。",
+  "No coverage report was written for {0}.": "未为 {0} 写出覆盖率报告。",
+  "dotnet test ended with exit code {0} and reported no results.": "dotnet test 以退出代码 {0} 结束，未报告任何结果。"
 }

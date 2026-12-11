@@ -68,6 +68,7 @@ A new setting of the extension shows in the tab without further work: the page c
 | Setting | Default | |
 |---|---|---|
 | `shinobi.tests.discoverAfterBuild` | `true` | Discover tests again after every build. Turn it off for very large solutions and use the Test Explorer's refresh button |
+| `shinobi.tests.coverageReports` | `**/TestResults/**/coverage.cobertura.xml` | Cobertura files written by a coverage script run by hand (a glob in the workspace): when they appear or change, VS Code's Test Coverage view and the editors show them, merged. Empty: not watched. See [Code coverage](tests.md#code-coverage) |
 | `shinobi.tests.verbosity` | `minimal` | How much a test run writes to the Test Results output, like `dotnet test --verbosity`: `quiet`, `minimal`, `normal`, `detailed` or `diagnostic`. It sets the MSBuild verbosity of the build before the run (`minimal` is the build's default) and which log messages of Microsoft.Testing.Platform test apps show (`quiet` hides information, `detailed` adds debug, `diagnostic` adds trace). Build errors and failed tests always show |
 
 ### NuGet

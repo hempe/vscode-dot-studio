@@ -67,6 +67,8 @@ export interface TestProject {
     readonly netFramework?: boolean;
     /** Not restored when it was evaluated: the test packages' props were missing, so testingPlatform is a guess until it is built */
     readonly notRestored?: true;
+    /** `ProjectAssetsFile`: the packages a restore resolved (which coverage collector the project has) */
+    readonly assetsFile?: string;
 }
 
 /** The command and arguments that start the test app: a .NET Framework exe is its own program (Windows) or runs under Mono; else `dotnet app.dll` */
@@ -78,7 +80,7 @@ export function testAppCommand(project: TestProject, args: string[], platform: N
     return platform === 'win32' ? { command: project.targetPath, args } : { command: 'mono', args: [project.targetPath, ...args] };
 }
 
-export function parseTestProperties(msbuildJson: string, exists: (file: string) => boolean = fs.existsSync): { testingPlatform: boolean; notTestProject?: true; notRestored?: true; targetPath?: string; vstestConsolePath?: string; runSettingsPath?: string } {
+export function parseTestProperties(msbuildJson: string, exists: (file: string) => boolean = fs.existsSync): { testingPlatform: boolean; notTestProject?: true; notRestored?: true; targetPath?: string; vstestConsolePath?: string; runSettingsPath?: string; assetsFile?: string } {
     try {
         const properties = JSON.parse(msbuildJson).Properties ?? {};
         const testingPlatform = String(properties.IsTestingPlatformApplication).toLowerCase() === 'true';
@@ -93,6 +95,7 @@ export function parseTestProperties(msbuildJson: string, exists: (file: string) 
             ...(properties.TargetPath ? { targetPath: properties.TargetPath } : {}),
             ...(properties.VSTestConsolePath ? { vstestConsolePath: properties.VSTestConsolePath } : {}),
             ...(properties.RunSettingsFilePath ? { runSettingsPath: properties.RunSettingsFilePath } : {}),
+            ...(assets ? { assetsFile: assets } : {}),
         };
     } catch {
         return { testingPlatform: false };
@@ -195,7 +198,7 @@ function getTestProperties(projectPath: string, configuration: string, extra: st
  * a relative `RunSettingsFilePath` is relative to the project folder
  */
 export function testProjectFrom(projectPath: string, msbuildJson: string, framework?: string, choice?: { framework: string; reason: string }, exists?: (file: string) => boolean): TestProject | undefined {
-    const { testingPlatform, notTestProject, notRestored, targetPath, vstestConsolePath, runSettingsPath } = parseTestProperties(msbuildJson, exists);
+    const { testingPlatform, notTestProject, notRestored, targetPath, vstestConsolePath, runSettingsPath, assetsFile } = parseTestProperties(msbuildJson, exists);
     return targetPath && !notTestProject
         ? {
             projectPath, targetPath, testingPlatform,
@@ -204,6 +207,7 @@ export function testProjectFrom(projectPath: string, msbuildJson: string, framew
             ...(choice ? { targetFramework: choice.framework, frameworkReason: choice.reason } : {}),
             ...(isNetFrameworkTarget(framework) ? { netFramework: true } : {}),
             ...(notRestored ? { notRestored: true } : {}),
+            ...(assetsFile ? { assetsFile } : {}),
         }
         : undefined;
 }

@@ -46,7 +46,28 @@ A project's `.runsettings` file is used when MSBuild names it in `RunSettingsFil
 | **VSTest** | Everything in the file except data collectors and loggers: `RunConfiguration` (`MaxCpuCount`, `EnvironmentVariables`, `TestSessionTimeout`...), `TestRunParameters` and the sections of the adapters (`NUnit`, `MSTest`, `xUnit`). VSTest projects that use the same file run in one VSTest session, so `MaxCpuCount` runs their test assemblies in parallel (.NET Framework projects run under Mono outside Windows get a session of their own) |
 | **Microsoft.Testing.Platform** | MSTest and NUnit runner projects get the file (`--settings`) and its environment variables; xUnit v3 and TUnit do not read run settings files. `MaxCpuCount` does not apply there (the platform says so in the test output) |
 
-Code coverage stays a script (`dotnet test --collect "XPlat Code Coverage"`): the data collectors in the file are not run from the Testing view. A file that is missing or not a run settings file is skipped with a line in the test output.
+Data collectors in the file run only with **Run with Coverage** (see [Code coverage](#code-coverage)). A file that is missing or not a run settings file is skipped with a line in the test output.
+
+## Code coverage
+
+**Run with Coverage** is the third run profile next to Run and Debug: in the Testing view (the ▷ menu of a test, class or project, or **Test: Run All Tests with Coverage**), and in the editor gutter's menu. Normal runs stay as fast as before; only this profile collects coverage. When the run ends, VS Code shows the coverage: the **Test Coverage** view lists the files with their covered lines and branches, and the editors mark covered and missed lines in the gutter (**Test: Toggle Inline Coverage** for more).
+
+The collector is the one the test project already references; nothing is added without asking:
+
+| The project references | Kind | How its coverage is collected |
+|---|---|---|
+| `coverlet.collector` | VSTest | `dotnet test <project> --collect "XPlat Code Coverage" --settings <run settings>` into a temporary results folder, as a coverage script does |
+| `coverlet.collector` and `Microsoft.NET.Test.Sdk` (xUnit v3 with `xunit.runner.visualstudio`) | Microsoft.Testing.Platform | The same `dotnet test` through VSTest, as the team's coverage script runs it; the results are matched to the tests by their names |
+| nothing for coverage | VSTest | Microsoft's collector that comes with `Microsoft.NET.Test.Sdk`: `--collect "Code Coverage;Format=Cobertura"` |
+| `Microsoft.Testing.Extensions.CodeCoverage` (MSTest brings it) | Microsoft.Testing.Platform | `--coverage --coverage-output-format cobertura`, in the same server-mode run as Run |
+| `coverlet.MTP` | Microsoft.Testing.Platform | `--coverlet --coverlet-output-format cobertura` |
+| nothing for coverage | Microsoft.Testing.Platform | One question for the projects of the run: **Add Microsoft.Testing.Extensions.CodeCoverage** (the newest version made for the project's Microsoft.Testing.Platform major version: another major version crashes the test app) or **Run without coverage**; Cancel skips them |
+
+- **Run settings:** VSTest projects get their `RunSettingsFilePath` file, else the `.runsettings` next to the solution (or the only `*.runsettings` there), with its data collector settings: coverlet's `Exclude`, `Include`, `ExcludeByFile`, `ExcludeByAttribute` and so on work as in a script. The file's `Format` must include `cobertura` (coverlet's default).
+- **A selection** (a test, a class) runs with `--filter "FullyQualifiedName=..."` on VSTest projects; the results come from the run's TRX file and show per test, as in a normal run.
+- **Several target frameworks and projects:** the reports of all of them are merged as a union, as ReportGenerator does: a line run on any framework is covered (code tested only under `net10.0` shows covered).
+- **Clearing:** coverage that no longer fits the code goes away (VS Code's **Test: Clear Coverage**): on every build, rebuild and clean (the Solution Explorer, Ctrl+Shift+B), when debugging or running starts (F5, Ctrl+F5, Start with Hot Reload, Debug Tests), at a normal test run, and when source files change on disk (a pull, a branch switch). Editing and saving in the editor does not clear it.
+- **Coverage from a script:** Cobertura files a coverage script writes (for example `dotnet test --collect "XPlat Code Coverage" --results-directory ./TestResults` followed by ReportGenerator) show in the same view when they appear: `shinobi.tests.coverageReports` is their glob (default `**/TestResults/**/coverage.cobertura.xml`; empty turns it off). The reports of one script run are merged and shown as the test run *Coverage from TestResults*. The same clearing applies.
 
 ## When tests appear
 

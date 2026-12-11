@@ -23,6 +23,11 @@ import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
 import { showsTestAppLog, testBuildVerbosityArgs, type TestVerbosity } from './testVerbosity';
 import { DurationStore, memoryDurationStore, TestRunStatus } from './testRunStatus';
+import type { CoverageDeps } from './codeCoverage/coverageDeps';
+import type { CoverageSink } from './codeCoverage/coverageView';
+import { CoverageReport, mergeCoverage, parseCobertura } from './codeCoverage/cobertura';
+import { assetsPackages, chooseCoverageCollector, CODE_COVERAGE_PACKAGE, CoverageCollector, testingPlatformCoverageArgs, testingPlatformVersion, vstestCoverageArgs, vstestFilter } from './codeCoverage/coverageCollector';
+import { parseTrx } from './codeCoverage/trx';
 
 const log = logger('TestExplorer');
 
@@ -56,6 +61,8 @@ export interface TestExplorerDeps {
     writeRunSettings(content: string): string;
     /** The durations of the last runs, for the time estimate in the status bar (the workspace state) */
     durations: DurationStore;
+    /** Run with Coverage (the profile is there only with it) */
+    coverage?: CoverageDeps;
 }
 
 function startProcess(project: TestProject, args: string[], environment: Readonly<Record<string, string>>): Promise<TestApp> {
@@ -210,6 +217,29 @@ interface ProjectRun {
     readonly items: vscode.TestItem[] | undefined;
 }
 
+/** A Run with Coverage: the reports of its projects so far, and the projects that run without coverage (or not at all) */
+interface CoverageRun {
+    readonly deps: CoverageDeps;
+    readonly reports: CoverageReport[];
+    /** By project file, what the user answered: run without coverage, skipped (Cancel), or the collector was added */
+    readonly answers: Map<string, 'without' | 'skip' | 'added'>;
+}
+
+/** How a project's run collects coverage */
+interface ProjectCoverage {
+    readonly collector: Exclude<CoverageCollector, 'none'>;
+    /** The project's own, empty results folder */
+    readonly directory: string;
+    readonly signal: AbortSignal;
+}
+
+/** `Namespace.Class.Method` of a Microsoft.Testing.Platform test, as VSTest's filter and TRX name it */
+function fullyQualifiedName(node: TestNode): string {
+    return node['location.type'] && node['location.method']
+        ? `${node['location.type']}.${node['location.method'].replace(/\(.*$/, '')}`
+        : node['display-name'].replace(/\(.*$/, '');
+}
+
 /** The ".NET Tests" controller: the tests of the active solution in the Test Explorer, Microsoft.Testing.Platform and VSTest projects */
 export class TestExplorer implements vscode.Disposable {
     readonly controller: vscode.TestController;
@@ -220,6 +250,7 @@ export class TestExplorer implements vscode.Disposable {
     private readonly vstestCases = new Map<string, VsTestCase>();
     private readonly disposables: vscode.Disposable[] = [];
     private refreshing: Promise<void> | undefined;
+    private readonly coverage: CoverageSink | undefined;
 
     constructor(deps: Partial<TestExplorerDeps> = {}) {
         this.deps = { ...defaultDeps, durations: memoryDurationStore(), ...deps };
@@ -232,6 +263,11 @@ export class TestExplorer implements vscode.Disposable {
         this.controller.refreshHandler = () => this.refresh(true);
         this.controller.createRunProfile('Run', vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
         this.controller.createRunProfile('Debug', vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
+        if (this.deps.coverage) {
+            const profile = this.controller.createRunProfile(t('Run with Coverage'), vscode.TestRunProfileKind.Coverage, (request, token) => this.run(request, token, false, true), true);
+            this.coverage = this.deps.coverage.view(this.controller, profile);
+            this.disposables.push(this.coverage);
+        }
 
         this.disposables.push(
             this.controller,
@@ -480,7 +516,11 @@ export class TestExplorer implements vscode.Disposable {
         return result;
     }
 
-    private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean): Promise<void> {
+    private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean, withCoverage = false): Promise<void> {
+        // Coverage shown so far was measured on other code or tests than this run's
+        if (!withCoverage) {
+            this.coverage?.clear('a test run started');
+        }
         // The refresh on load may still be adding test projects: run all of them, not those found so far
         await this.refreshing;
         if (this.states.size === 0) {
@@ -519,8 +559,12 @@ export class TestExplorer implements vscode.Disposable {
         // Cancel stops the build that is running, not only the ones that follow
         const cancelled = new AbortController();
         const cancelListener = token.onCancellationRequested(() => cancelled.abort());
+        const coverage: CoverageRun | undefined = withCoverage && this.deps.coverage ? { deps: this.deps.coverage, reports: [], answers: new Map() } : undefined;
         try {
             await this.deps.saveAll?.();
+            if (coverage) {
+                await this.offerCodeCoverage([...byProject.keys()].filter(state => this.collectorOf(state.project, coverage) === 'none'), coverage);
+            }
             for (const [state, { items, all }] of byProject) {
                 if (token.isCancellationRequested) {
                     break;
@@ -548,7 +592,9 @@ export class TestExplorer implements vscode.Disposable {
                     status?.expect(leaves.map(item => item.id));
                 }
                 const projectRun: ProjectRun = { state, items: all ? undefined : [...items] };
-                if (state.project.testingPlatform) {
+                if (coverage) {
+                    await this.runWithCoverage(projectRun, run, token, status, coverage, cancelled.signal);
+                } else if (state.project.testingPlatform) {
                     await this.runProjects([projectRun], run, token, debug, status);
                 } else {
                     const vstestConsole = needsMono(state.project, this.deps.platform()) ? 'mono' : state.project.vstestConsolePath;
@@ -562,6 +608,9 @@ export class TestExplorer implements vscode.Disposable {
                 }
                 await this.runProjects(group, run, token, debug, status);
             }
+            if (coverage && coverage.reports.length > 0 && !token.isCancellationRequested) {
+                this.coverage?.add(run, mergeCoverage(coverage.reports));
+            }
         } finally {
             cancelListener.dispose();
             status?.end();
@@ -569,11 +618,94 @@ export class TestExplorer implements vscode.Disposable {
         }
     }
 
+    /** The collector of a project from its restored packages (none known before the first restore) */
+    private collectorOf(project: TestProject, coverage: CoverageRun): CoverageCollector {
+        const assets = coverage.deps.readAssets(project);
+        return chooseCoverageCollector(project.testingPlatform, assets === undefined ? undefined : assetsPackages(assets, project.targetFramework));
+    }
+
+    /**
+     * Microsoft.Testing.Platform projects without a collector: one question whether to add Microsoft.Testing.Extensions.CodeCoverage
+     * (in the version their platform needs) or to run them without coverage; never added without asking
+     */
+    private async offerCodeCoverage(states: readonly ProjectState[], coverage: CoverageRun): Promise<void> {
+        const projects = [...new Map(states.filter(state => !coverage.answers.has(state.project.projectPath)).map(state => [state.project.projectPath, state.project])).values()];
+        if (projects.length === 0) {
+            return;
+        }
+        const answer = await coverage.deps.offerCodeCoverage(projects.map(project => path.parse(project.projectPath).name));
+        for (const project of projects) {
+            if (answer !== 'add') {
+                coverage.answers.set(project.projectPath, answer ?? 'skip');
+                continue;
+            }
+            const assets = coverage.deps.readAssets(project);
+            const problem = await coverage.deps.addCodeCoverage(project.projectPath, testingPlatformVersion(assets === undefined ? undefined : assetsPackages(assets, project.targetFramework)));
+            if (problem) {
+                void vscode.window.showErrorMessage(t('{0} could not be added to {1}: {2}', CODE_COVERAGE_PACKAGE, path.basename(project.projectPath), problem));
+                coverage.answers.set(project.projectPath, 'without');
+            } else {
+                coverage.answers.set(project.projectPath, 'added');
+            }
+        }
+    }
+
+    /** Runs a project's tests with the collector it references, and keeps its coverage reports for the run's merged one */
+    private async runWithCoverage(projectRun: ProjectRun, run: vscode.TestRun, token: vscode.CancellationToken, status: TestRunStatus | undefined, coverage: CoverageRun, signal: AbortSignal): Promise<void> {
+        const { project } = projectRun.state;
+        let collector = this.collectorOf(project, coverage);
+        // Not restored before this run's build: asked now
+        if (collector === 'none' && !coverage.answers.has(project.projectPath)) {
+            await this.offerCodeCoverage([projectRun.state], coverage);
+            if (coverage.answers.get(project.projectPath) === 'added') {
+                // Added after this run's build: built again with it
+                await this.deps.build(project.projectPath, BuildConfiguration.active, text => run.appendOutput(terminal(text)), project.targetFramework, signal);
+                collector = this.collectorOf(project, coverage);
+            }
+        }
+        const answer = coverage.answers.get(project.projectPath);
+        if (answer === 'skip') {
+            (projectRun.items ?? this.leaves(projectRun.state.item, [])).forEach(item => { run.skipped(item); status?.result(item.id, 0); });
+            return;
+        }
+        if (collector === 'none' || answer === 'without') {
+            run.appendOutput(terminal(`${t('{0}: running without coverage.', path.basename(project.projectPath))}\n`));
+            await this.runProjects([projectRun], run, token, false, status);
+            return;
+        }
+        const directory = coverage.deps.directory();
+        try {
+            const attachments = await this.runProjects([projectRun], run, token, false, status, { collector, directory, signal });
+            if (token.isCancellationRequested) {
+                return;
+            }
+            // Microsoft's collector names its report in the run's answer, coverlet writes it to the results folder; a file found both ways counts once
+            const files = [...new Set([...attachments, ...coverage.deps.findReports(directory)].map(file => path.normalize(file)))];
+            const reports = files.flatMap(file => {
+                const xml = coverage.deps.readFile(file);
+                return xml === undefined ? [] : [parseCobertura(xml, fs.existsSync)];
+            });
+            if (reports.length === 0) {
+                run.appendOutput(terminal(`${t('No coverage report was written for {0}.', path.basename(project.projectPath))}\n`));
+            }
+            coverage.reports.push(...reports);
+        } finally {
+            coverage.deps.removeDirectory(directory);
+        }
+    }
+
     /**
      * Runs the projects' tests (one Microsoft.Testing.Platform project, or VSTest projects sharing a vstest.console
      * session) and reports the results
      */
-    private async runProjects(projects: readonly ProjectRun[], run: vscode.TestRun, token: vscode.CancellationToken, debug: boolean, status?: TestRunStatus): Promise<void> {
+    private async runProjects(
+        projects: readonly ProjectRun[],
+        run: vscode.TestRun,
+        token: vscode.CancellationToken,
+        debug: boolean,
+        status?: TestRunStatus,
+        withCoverage?: ProjectCoverage
+    ): Promise<string[]> {
         const byUid = new Map<string, vscode.TestItem>();
         const collect = (item: vscode.TestItem) => {
             const node = this.nodes.get(item);
@@ -639,18 +771,23 @@ export class TestExplorer implements vscode.Disposable {
         // A VSTest session runs its projects together; its results come in batches, so its estimate is held back
         const vstest = !projects[0].state.project.testingPlatform;
         projects.forEach(() => status?.projectStarted(vstest));
+        let attachments: string[] = [];
         try {
-            if (vstest) {
+            if (withCoverage?.collector === 'coverlet.collector' || withCoverage?.collector === 'vstest') {
+                await this.runVsTestCoverage(projects[0], run, report, fail, withCoverage);
+            } else if (vstest) {
                 await this.runVsTestProjects(projects, run, token, debug, report, fail);
             } else {
-                await this.runTestingPlatformProject(projects[0], run, token, debug, report, fail);
+                const coverageArgs = withCoverage?.collector === 'codecoverage' || withCoverage?.collector === 'coverlet.mtp'
+                    ? testingPlatformCoverageArgs(withCoverage.collector, withCoverage.directory) : [];
+                attachments = await this.runTestingPlatformProject(projects[0], run, token, debug, report, fail, coverageArgs);
             }
         } finally {
             projects.forEach(() => status?.projectEnded(vstest));
         }
 
         if (unmatched.size === 0) {
-            return;
+            return attachments;
         }
         // Results of tests the tree doesn't have (discovered from another build, or not at all): discover again
         // so they get their items, and say so for any that still have none rather than dropping them
@@ -672,6 +809,62 @@ export class TestExplorer implements vscode.Disposable {
             const of = projects.map(({ state }) => path.basename(state.project.projectPath)).join(', ');
             run.appendOutput(terminal(`${unmatched.size} result(s) of ${of} could not be matched to a test in the Testing view: ${names}\n`));
         }
+        return attachments;
+    }
+
+    /**
+     * Runs a VSTest project's tests with coverage as a team's script does: `dotnet test --collect` (coverlet's "XPlat Code Coverage"
+     * or Microsoft's "Code Coverage") with the run settings file; the results come from its TRX file
+     */
+    private async runVsTestCoverage(
+        { state, items }: ProjectRun,
+        run: vscode.TestRun,
+        report: (node: TestNode) => void,
+        fail: (error: unknown) => void,
+        withCoverage: ProjectCoverage
+    ): Promise<void> {
+        const coverageDeps = this.deps.coverage!;
+        const project = state.project;
+        // The tests' names: VSTest's test cases, or the type and method of a Microsoft.Testing.Platform app's tests (xUnit v3 run by dotnet test)
+        const tests = (items ?? this.leaves(state.item, [])).map(item => {
+            const node = this.nodes.get(item)!;
+            return { node, name: this.vstestCases.get(node.uid)?.FullyQualifiedName ?? fullyQualifiedName(node) };
+        });
+        const trxFileName = 'results.trx';
+        const args = vstestCoverageArgs({
+            projectPath: project.projectPath,
+            configuration: BuildConfiguration.active,
+            targetFramework: project.targetFramework,
+            collector: withCoverage.collector === 'coverlet.collector' ? 'coverlet.collector' : 'vstest',
+            settingsFile: project.runSettingsPath ?? coverageDeps.solutionRunSettings(),
+            resultsDirectory: withCoverage.directory,
+            trxFileName,
+            filter: items ? vstestFilter(tests.map(test => test.name)) : undefined,
+        });
+        run.appendOutput(terminal(`> dotnet ${args.map(arg => /[\s;]/.test(arg) ? `"${arg}"` : arg).join(' ')}\n`));
+        const code = await coverageDeps.dotnetTest(args, path.dirname(project.projectPath), text => run.appendOutput(terminal(text)), withCoverage.signal);
+        if (withCoverage.signal.aborted) {
+            return;
+        }
+        const trx = coverageDeps.readFile(path.join(withCoverage.directory, trxFileName));
+        const results = trx === undefined ? [] : parseTrx(trx);
+        if (results.length === 0) {
+            fail(t('dotnet test ended with exit code {0} and reported no results.', String(code)));
+            return;
+        }
+        // By VSTest's test case id, as in a normal run; else by the display name, else by the method's name, when only one test has it
+        const uids = new Set(tests.map(test => test.node.uid));
+        const unique = (key: (test: { node: TestNode; name: string }) => string) => {
+            const found = new Map<string, string | undefined>();
+            tests.forEach(test => found.set(key(test), found.has(key(test)) ? undefined : test.node.uid));
+            return found;
+        };
+        const byDisplayName = unique(test => test.node['display-name']);
+        const byName = unique(test => test.name);
+        for (const { node, fullyQualifiedName: name } of results) {
+            const uid = uids.has(node.uid) ? node.uid : byDisplayName.get(node['display-name']) ?? byName.get(name);
+            report(uid ? { ...node, uid } : node);
+        }
     }
 
     /** Runs or debugs the tests of a Microsoft.Testing.Platform project through its server mode */
@@ -681,15 +874,16 @@ export class TestExplorer implements vscode.Disposable {
         token: vscode.CancellationToken,
         debug: boolean,
         report: (node: TestNode) => void,
-        fail: (error: unknown) => void
-    ): Promise<void> {
+        fail: (error: unknown) => void,
+        coverageArgs: readonly string[] = []
+    ): Promise<string[]> {
         const settings = this.testingPlatformSettings(state.project, text => run.appendOutput(terminal(text)));
         let session: TestSession;
         try {
-            session = await connectTestApp(args => this.deps.start(state.project, [...args, ...settings.args], debug, settings.environment));
+            session = await connectTestApp(args => this.deps.start(state.project, [...args, ...settings.args, ...coverageArgs], debug, settings.environment));
         } catch (error) {
             fail(error);
-            return;
+            return [];
         }
         const cancel = token.onCancellationRequested(() => void session.close());
 
@@ -700,15 +894,17 @@ export class TestExplorer implements vscode.Disposable {
         });
         session.onUpdate(nodes => nodes.forEach(report));
 
+        let attachments: string[] = [];
         try {
             const tests = items?.map(item => this.nodes.get(item)!).map(node => ({ uid: node.uid, 'display-name': node['display-name'] }));
-            await session.run(tests);
+            attachments = await session.run(tests);
         } catch (error) {
             run.appendOutput(terminal(`${error instanceof Error ? error.message : error}\n`));
         } finally {
             cancel.dispose();
             await session.close();
         }
+        return attachments;
     }
 
     /**

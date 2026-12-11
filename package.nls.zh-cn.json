@@ -113,6 +113,7 @@
   "config.shinobi.tests.verbosity.enumDescription.2": "生成列出它生成的每个项目",
   "config.shinobi.tests.verbosity.enumDescription.3": "生成列出每一步，测试应用写出其调试消息",
   "config.shinobi.tests.verbosity.enumDescription.4": "生成和测试应用能输出的全部内容，包括测试应用的跟踪消息",
+  "config.shinobi.tests.coverageReports.markdownDescription": "手动运行的覆盖率脚本写出的 Cobertura 文件（`dotnet test --collect \"XPlat Code Coverage\" --results-directory ./TestResults`，工作区中的 glob）：文件出现或更改时，“测试覆盖率”视图和编辑器会合并显示它们。为空：不监视。",
   "configuration.6.title": "NuGet",
   "config.shinobi.nuget.includePrerelease.markdownDescription": "打开 NuGet 包管理器时勾选*包括预览版*；项目文件中的版本补全也会列出预览版。",
   "config.shinobi.nuget.checkForUpdates.markdownDescription": "当包有更新的稳定版本时，在“依赖项 > 包”中注明（“4.3.0 可用”），来源与 NuGet 管理器使用的包源相同；在展开“包”时查询。在包上选择“更新...”会在管理器中打开该包。在项目文件和 `Directory.*.props` 中，过时的版本会带下划线，悬停时显示更新的版本。",

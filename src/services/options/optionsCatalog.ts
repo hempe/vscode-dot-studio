@@ -54,6 +54,7 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.codeCleanup.severity': 'Style fixes to apply',
     'shinobi.tests.discoverAfterBuild': 'Discover tests after a build',
     'shinobi.tests.verbosity': 'Logging verbosity',
+    'shinobi.tests.coverageReports': 'Code coverage reports',
     'shinobi.refactorings.disabled': 'Refactorings turned off',
 };
 

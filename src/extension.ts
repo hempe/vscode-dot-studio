@@ -54,6 +54,7 @@ import { registerRenameSync } from './services/code/renameSync';
 import { ExtractMethodChecked, EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED } from './services/refactoring/extractMethodChecked';
 import { runCodeCleanupOnActiveFile } from './services/code/codeCleanup/activeFileCleanup';
 import { TestExplorer } from './services/testing/testExplorer';
+import { defaultCoverageDeps } from './services/testing/codeCoverage/coverageDeps';
 import { setFeedSources } from './services/nuget/feedAuth';
 import { PackageBrowseService } from './services/nuget/packageBrowseService';
 import { NuGetV3Service } from './services/nuget/nugetV3Service';
@@ -193,6 +194,7 @@ export function activate(context: vscode.ExtensionContext) {
     const testDurationsKey = 'shinobi.tests.durations';
     const testExplorer = new TestExplorer({
         durations: { get: () => context.workspaceState.get(testDurationsKey), update: value => context.workspaceState.update(testDurationsKey, value) },
+        coverage: defaultCoverageDeps,
     });
     context.subscriptions.push(
         testExplorer,
