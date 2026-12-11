@@ -146,6 +146,8 @@ The extension opens the solution of the folder you opened: a `.sln` or `.slnx` d
 
 In a **multi-root workspace**, every folder is searched; the folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
 
+**Options...** in the toolbar's `...` menu opens the extension's settings on Visual Studio's Tools > Options pages ([Settings](settings.md#the-options-tab)).
+
 **Open Solution...** in the toolbar's `...` menu (or **.NET: Open Solution...**), like Visual Studio's File > Open > Solution, lists the solutions and [solution filters](#solution-filters) of the workspace and offers **Browse...** for any other `.sln`, `.slnx` or `.slnf`. The solution you open is the one that opens next time.
 
 In Visual Studio one solution is open for everything; in VS Code the C# language server (IntelliSense, rename, references) picks its own, from the setting `dotnet.defaultSolution`. When the workspace has several solutions and you open another one here (Open Solution..., or Open in Solution Explorer), a question offers to **Load** it in the language server too: that sets `dotnet.defaultSolution` in the workspace settings (`.vscode/settings.json`, often shared with your team, hence the question) and restarts the server. **Not Now** leaves the language server as it is. Not asked with a single solution (the C# extension opens it anyway), with OmniSharp, or for a temporary solution.

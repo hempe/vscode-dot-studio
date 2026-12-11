@@ -575,6 +575,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.options.open",
+        "title": "%command.shinobi.options.open.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.codeCleanup.file",
         "title": "%command.shinobi.codeCleanup.file.title%",
         "category": ".NET"

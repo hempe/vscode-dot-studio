@@ -15,7 +15,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Dependencies tree: a note when a package has a newer version | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#dependencies) |
 | Update to Latest Version on a package in the tree | On request: updating is the NuGet manager's job (Update... opens it at the package) | [Roadmap](roadmap.md#on-request) |
 | Build options (parallel project builds, MSBuild node reuse) | Done, 1.2.0 | [Settings](settings.md) |
-| Options tab (the settings grouped like Visual Studio's Tools > Options) | Planned | |
+| Options tab (the settings grouped like Visual Studio's Tools > Options) | Done, 1.3.0: Visual Studio's page names in a tree, User or Workspace, where each value comes from, live with VS Code's settings | [Settings](settings.md#the-options-tab) |
 | Test output verbosity | Done, 1.3.0 | [Tests](tests.md#output-verbosity) |
 | Test Run Dashboard: only its time estimate, in the status bar during a run (VS Code's Testing view already shows the rest) | Planned | |
 | Code coverage | Planned | |

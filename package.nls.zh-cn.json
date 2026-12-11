@@ -133,6 +133,7 @@
   "command.shinobi.debug.trustDevCertificate.title": "信任 HTTPS 开发证书",
   "command.shinobi.debug.startWithHotReload.title": "使用热重载启动",
   "command.shinobi.configurationManager.open.title": "配置管理器...",
+  "command.shinobi.options.open.title": "选项...",
   "command.shinobi.codeCleanup.file.title": "代码清理",
   "command.shinobi.solution.debug.title": "启动调试",
   "command.shinobi.solution.startWithoutDebugging.title": "在不调试的情况下启动",

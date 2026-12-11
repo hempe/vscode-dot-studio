@@ -22,7 +22,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Publish](publish.md) | The Publish tab and Folder profiles |
 | [Entity Framework](entity-framework.md) | Add Migration, Update Database (also to a picked migration), Generate SQL Script and Remove Last Migration from a project's context menu |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |
-| [Settings](settings.md) | This extension's settings and the C# extension defaults it changes |
+| [Settings](settings.md) | This extension's settings, the Options tab (Visual Studio's Tools > Options pages for them) and the C# extension defaults it changes |
 | [Troubleshooting](troubleshooting.md) | The log, common problems, reporting a bug |
 
 ## Getting started

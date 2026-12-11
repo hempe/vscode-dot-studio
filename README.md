@@ -185,7 +185,7 @@ The [Visual Studio comparison](docs/visual-studio-comparison.md) lists what is s
 
 ## Settings
 
-File nesting, Track Active Item, where the Solution Explorer sits, which diagnostics show, test discovery and more: [Settings](docs/settings.md).
+File nesting, Track Active Item, where the Solution Explorer sits, which diagnostics show, test discovery and more: [Settings](docs/settings.md). **.NET: Options...** shows them on Visual Studio's Tools > Options pages (Projects and Solutions, NuGet Package Manager, Test, ...), with where each value comes from and User or Workspace as the place to write.
 
 ## Privacy
 

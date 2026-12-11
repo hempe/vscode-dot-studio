@@ -128,6 +128,7 @@
   "command.shinobi.debug.trustDevCertificate.title": "Trust HTTPS Development Certificate",
   "command.shinobi.debug.startWithHotReload.title": "Start with Hot Reload",
   "command.shinobi.configurationManager.open.title": "Configuration Manager...",
+  "command.shinobi.options.open.title": "Options...",
   "command.shinobi.codeCleanup.file.title": "Code Cleanup",
   "command.shinobi.solution.debug.title": "Start Debugging",
   "command.shinobi.solution.startWithoutDebugging.title": "Start Without Debugging",
