@@ -83,7 +83,11 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 - [ ] NuGet manager: Update and Consolidate restore the whole solution once when more than one project changed; a project of the solution that cannot restore for its own reasons then shows as a failed update. To check on Acme.Core, and restore only the projects that changed if it gets in the way
 
-## 1.4 (proposed 2026-12-11, scope to confirm)
+## 1.4 (stable)
+
+1.3.0 is released as a pre-release (odd minor). 1.4.0 is 1.3 plus the bugs found in it, released as stable with the website (`site/`, GitHub Pages from master). No new features in 1.4.
+
+## 1.5 (proposed 2026-12-11, scope to confirm)
 
 Visual Studio features people still open Visual Studio for; each starts by checking what exists, measuring first where marked.
 
@@ -100,7 +104,7 @@ Visual Studio features people still open Visual Studio for; each starts by check
 
 7. [ ] **Test Explorer follows test project changes without a build** (S-M, [#9](https://github.com/hempe/vscode-dot-studio/issues/9)): a changed test project file (a framework taken out of `TargetFrameworks`, a new test package) re-discovers that project, as jomblebee's does; and a missing runtime (`net8.0` not installed) gets a plain message naming the runtime instead of `dotnet`'s error
 
-Not in 1.4: Docker support / F5 inside a container (stays On request below: the team runs integration tests with Podman through Testcontainers, transparently), DotRush (#27, own branch).
+Not in 1.5: Docker support / F5 inside a container (stays On request below: the team runs integration tests with Podman through Testcontainers, transparently), DotRush (#27, own branch).
 
 ## On request
 
