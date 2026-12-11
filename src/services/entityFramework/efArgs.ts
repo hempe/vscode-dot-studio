@@ -1,5 +1,5 @@
 /** The `dotnet ef` actions of the Entity Framework menu */
-export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration';
+export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration' | 'generateScript' | 'updateDatabaseToMigration';
 
 export interface EfTarget {
     /** The project with the DbContext and the migrations */
@@ -10,18 +10,89 @@ export interface EfTarget {
     readonly context?: string;
 }
 
-/** `dotnet` arguments of an action (run in the project's folder) */
-export function efArgs(action: EfAction, target: EfTarget, migrationName?: string): string[] {
-    const options = [
+/** The options that say which project, startup project and DbContext */
+function targetOptions(target: EfTarget): string[] {
+    return [
         '--project', target.project,
         ...(target.startupProject ? ['--startup-project', target.startupProject] : []),
         ...(target.context ? ['--context', target.context] : []),
     ];
+}
+
+/** `dotnet` arguments of an action (run in the project's folder); `migrationName`: the new migration, or the one to update to */
+export function efArgs(action: Exclude<EfAction, 'generateScript'>, target: EfTarget, migrationName?: string): string[] {
+    const options = targetOptions(target);
     switch (action) {
         case 'addMigration': return ['ef', 'migrations', 'add', migrationName ?? '', ...options];
         case 'updateDatabase': return ['ef', 'database', 'update', ...options];
+        case 'updateDatabaseToMigration': return ['ef', 'database', 'update', migrationName ?? '', ...options];
         case 'removeMigration': return ['ef', 'migrations', 'remove', ...options];
     }
+}
+
+/** The "migration" that stands for the empty database, before the first migration */
+export const INITIAL_MIGRATION = '0';
+
+/** A migration of `dotnet ef migrations list --json`; `applied` is undefined when the database could not be read */
+export interface EfMigration {
+    readonly id: string;
+    readonly name: string;
+    readonly applied?: boolean;
+}
+
+/**
+ * `dotnet ef migrations list` as JSON. `--prefix-output` marks the JSON lines with `data:`, so build messages and
+ * warnings (`info:`, `warn:`) can be told apart; `connect: false` (`--no-connect`) skips the database (whether a
+ * migration is applied is then unknown); `build: false` when the project was just built.
+ */
+export function efMigrationsListArgs(target: EfTarget, how: { connect: boolean; build: boolean }): string[] {
+    return ['ef', 'migrations', 'list', '--json', '--prefix-output',
+        ...(how.connect ? [] : ['--no-connect']), ...(how.build ? [] : ['--no-build']), ...targetOptions(target)];
+}
+
+/** The migrations in the output of `efMigrationsListArgs`, oldest first; empty when there is no JSON in it */
+export function parseMigrations(output: string): EfMigration[] {
+    const json = output.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice('data:'.length)).join('\n');
+    try {
+        const parsed: unknown = JSON.parse(json);
+        if (!Array.isArray(parsed)) {
+            return [];
+        }
+        return parsed
+            .filter((m): m is { id: string; name?: unknown; applied?: unknown } => typeof m?.id === 'string')
+            .map(m => ({ id: m.id, name: typeof m.name === 'string' ? m.name : m.id, applied: typeof m.applied === 'boolean' ? m.applied : undefined }));
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * `dotnet ef migrations script <from> <to>` into a file: the script applies the migrations after `from` up to and
+ * including `to` (`0`: from the empty database). An idempotent script checks the migrations history table before
+ * each migration, for a database at any of them (SQLite cannot). `--no-build`: listing the migrations just built the
+ * project; `--prefix-output`: a failure is an `error:` line (else only a stack trace says why).
+ */
+export function efScriptArgs(target: EfTarget, from: string, to: string, idempotent: boolean, output: string): string[] {
+    return ['ef', 'migrations', 'script', from, to, ...(idempotent ? ['--idempotent'] : []), '--output', output, '--no-build', '--prefix-output', ...targetOptions(target)];
+}
+
+/**
+ * Whether updating to `to` reverts applied migrations (their Down methods run; the data of their tables and columns
+ * may be lost). When the database could not be read, anything but the last migration may go back.
+ */
+export function revertsDatabase(migrations: readonly EfMigration[], to: string): boolean {
+    const target = to === INITIAL_MIGRATION ? -1 : migrations.findIndex(m => m.id === to);
+    if (migrations.some(m => m.applied === undefined)) {
+        return target < migrations.length - 1;
+    }
+    let lastApplied = -1;
+    migrations.forEach((m, i) => { if (m.applied) { lastApplied = i; } });
+    return target < lastApplied;
+}
+
+/** The file name of a generated script: the project and the migrations it goes between */
+export function scriptFileName(project: string, from: string, to: string): string {
+    return `${project}-${from}-${to}.sql`;
 }
 
 /** Why a migration name cannot be used (it becomes a C# class name), or undefined */

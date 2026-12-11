@@ -13,6 +13,8 @@ Unreleased.
 - **Add New Item on the solution and solution folders:** as in Visual Studio, Add New Item... (Ctrl+Shift+A) on the solution or a solution folder creates a file next to the solution (Text File, JSON File, `.editorconfig`, `.gitignore`, `global.json`, `nuget.config`, `Directory.Build.props`, `Directory.Packages.props`, ...), adds it to that solution folder (on the solution: to Solution Items) and opens it (asked for in vscode-solution-explorer's #226).
 - **Test output verbosity:** `shinobi.tests.verbosity` (`quiet` to `diagnostic`, like `dotnet test --verbosity`) sets how much a test run writes to the Test Results output: the MSBuild verbosity of the build before the run, and the debug and trace messages of Microsoft.Testing.Platform test apps (their idea from jomblebee's C# Solution Explorer).
 
+- **Entity Framework: Generate SQL Script... and Update Database to Migration...:** as Visual Studio's `Script-Migration` and `Update-Database -Migration`, in a project's Entity Framework submenu. Generate SQL Script... picks From and To migrations (default: the empty database to the last migration) and idempotent or not, and opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations with which are applied, also "(initial)", and asks before going back (idea from DotNav).
+
 ### Fixed
 
 - **`shinobi.solutionExplorer.location`:** `secondary-sidebar` did not move the Solution Explorer to the right side bar (the move named the view container without its full id, which VS Code ignores), and `sidebar` only reset the container's place, so a view moved elsewhere stayed there. `sidebar` now moves the view back into its own container, from the secondary side bar or the Explorer, right away.

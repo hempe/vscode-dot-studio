@@ -6,6 +6,14 @@ jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWor
 import { EfDeps, runEfAction } from '../../../../services/entityFramework/efCommands';
 
 const calls: string[] = [];
+const migrationsJson = [
+    'info:    Build started...',
+    'data:    [',
+    'data:      { "id": "1_Initial", "name": "Initial", "safeName": "Initial", "applied": true },',
+    'data:      { "id": "2_AddTitle", "name": "AddTitle", "safeName": "AddTitle", "applied": true },',
+    'data:      { "id": "3_AddRating", "name": "AddRating", "safeName": "AddRating", "applied": false }',
+    'data:    ]',
+].join('\n');
 const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     hasTool: async () => true,
     offerToolInstall: async () => { calls.push('offerInstall'); },
@@ -17,6 +25,11 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     confirm: async () => true,
     run: async (args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${args.join(' ')}`); },
     warn: message => { calls.push(`warn ${message}`); },
+    listMigrations: async args => { calls.push(`list ${args.join(' ')}`); return migrationsJson; },
+    pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => i.label).join(', ')}`); return items[0].value; },
+    scriptPath: fileName => `/tmp/ef/${fileName}`,
+    script: async (args, cwd, file) => { calls.push(`script ${file} in ${cwd}: ${args.join(' ')}`); },
+    fail: (message, error) => { calls.push(`fail ${message} ${String(error)}`); },
     ...overrides,
 });
 beforeEach(() => { calls.length = 0; });
@@ -71,5 +84,78 @@ describe('runEfAction', () => {
     it('stops when no name is entered', async () => {
         await runEfAction('addMigration', '/w/Web/Web.csproj', deps({ askName: async () => undefined }));
         expect(calls).toEqual([]);
+    });
+});
+
+describe('Generate SQL Script...', () => {
+    it('scripts from the empty database to the last migration by default, without asking the database', async () => {
+        await runEfAction('generateScript', '/w/Data/Data.csproj', deps());
+        expect(calls).toEqual([
+            'list ef migrations list --json --prefix-output --no-connect --no-build --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'pick From which migration? (the script starts after it): (initial), Initial, AddTitle, AddRating',
+            'pick To which migration? (the script ends with it): AddRating, AddTitle, Initial',
+            'pick Idempotent script?: No, Yes',
+            'script /tmp/ef/Data-0-3_AddRating.sql in /w/Data: ef migrations script 0 3_AddRating --output /tmp/ef/Data-0-3_AddRating.sql --no-build --prefix-output --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('scripts between the picked migrations, idempotent when chosen', async () => {
+        const answers = ['1_Initial', '2_AddTitle', 'idempotent'];
+        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ pickItem: async () => answers.shift() }));
+        expect(calls[calls.length - 1]).toBe('script /tmp/ef/Web-1_Initial-2_AddTitle.sql in /w/Web: ef migrations script 1_Initial 2_AddTitle --idempotent --output /tmp/ef/Web-1_Initial-2_AddTitle.sql --no-build --prefix-output --project /w/Web/Web.csproj');
+    });
+
+    it('builds while listing when the DbContexts could not be listed (the build error shows)', async () => {
+        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ listContexts: async () => { throw new Error('build failed'); } }));
+        expect(calls[0]).toBe('list ef migrations list --json --prefix-output --no-connect --project /w/Web/Web.csproj');
+    });
+
+    it('stops when a pick is cancelled', async () => {
+        for (const cancelAt of [0, 1, 2]) {
+            calls.length = 0;
+            let n = 0;
+            await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ pickItem: async items => n++ === cancelAt ? undefined : items[0].value }));
+            expect(calls.filter(c => c.startsWith('script'))).toEqual([]);
+        }
+    });
+
+    it('says when the project has no migrations', async () => {
+        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ listMigrations: async () => 'data:    []' }));
+        expect(calls).toEqual(['warn Web has no migrations.']);
+    });
+
+    it('reports a failing list or script with the reason', async () => {
+        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ listMigrations: async () => { throw new Error('Build failed.'); } }));
+        expect(calls).toEqual(['fail Could not read the migrations of Web. Error: Build failed.']);
+
+        calls.length = 0;
+        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ script: async () => { throw new Error('No DbContext'); } }));
+        expect(calls[calls.length - 1]).toBe('fail Generate SQL Script failed for Web. Error: No DbContext');
+    });
+});
+
+describe('Update Database to Migration...', () => {
+    it('lists the migrations with the database (applied or not) and updates forward without asking again', async () => {
+        const answer = deps({ pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => `${i.label} [${i.description}]`).join(', ')}`); return '3_AddRating'; } });
+        await runEfAction('updateDatabaseToMigration', '/w/Data/Data.csproj', answer);
+        expect(calls).toEqual([
+            'list ef migrations list --json --prefix-output --no-build --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'pick Update the database of Data to which migration?: (initial) [remove all migrations], Initial [applied], AddTitle [applied], AddRating [not applied]',
+            'run Update Database to AddRating (Data) in /w/Data: ef database update 3_AddRating --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('asks before going back, and does nothing when declined', async () => {
+        const asked: string[] = [];
+        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({
+            pickItem: async () => '1_Initial',
+            confirm: async message => { asked.push(message); return false; },
+        }));
+        expect(asked).toEqual(['This reverts the database to Initial; the data of later migrations may be lost. Continue?']);
+        expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
+
+        calls.length = 0;
+        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({ pickItem: async () => '0' }));
+        expect(calls[calls.length - 1]).toBe('run Update Database to (initial) (Web) in /w/Web: ef database update 0 --project /w/Web/Web.csproj');
     });
 });

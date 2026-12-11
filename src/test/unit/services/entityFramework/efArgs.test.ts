@@ -1,4 +1,6 @@
-import { efArgs, efStartup, migrationNameProblem, parseDbContexts } from '../../../../services/entityFramework/efArgs';
+import {
+    efArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+} from '../../../../services/entityFramework/efArgs';
 
 describe('Entity Framework tool arguments', () => {
     const target = { project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', context: 'Shop.Data.ShopContext' };
@@ -27,5 +29,71 @@ describe('Entity Framework tool arguments', () => {
         expect(efStartup('/w/Data.csproj', false, '/w/Web.csproj')).toEqual({ startupProject: '/w/Web.csproj', needed: false });
         expect(efStartup('/w/Data.csproj', false, null)).toEqual({ needed: true });
         expect(efStartup('/w/Data.csproj', false, '/w/Data.csproj')).toEqual({ needed: true });
+    });
+});
+
+describe('Entity Framework migrations: list, script, update to a migration', () => {
+    const target = { project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', context: 'Shop.Data.ShopContext' };
+    const options = ['--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj', '--context', 'Shop.Data.ShopContext'];
+
+    it('lists the migrations as JSON with prefixed output, without the database or the build when asked', () => {
+        expect(efMigrationsListArgs(target, { connect: true, build: true })).toEqual(['ef', 'migrations', 'list', '--json', '--prefix-output', ...options]);
+        expect(efMigrationsListArgs({ project: '/w/Web/Web.csproj' }, { connect: false, build: false }))
+            .toEqual(['ef', 'migrations', 'list', '--json', '--prefix-output', '--no-connect', '--no-build', '--project', '/w/Web/Web.csproj']);
+    });
+
+    it('reads the migrations from the data lines and leaves the build messages out', () => {
+        const output = [
+            'info:    Build started...',
+            'info:    Build succeeded.',
+            'warn:    An error occurred while accessing the database. Continuing without the information provided by the database.',
+            'data:    [',
+            'data:      { "id": "20261211165409_Initial", "name": "Initial", "safeName": "Initial", "applied": true },',
+            'data:      { "id": "20261211165412_AddTitle", "name": "AddTitle", "safeName": "AddTitle", "applied": false },',
+            'data:      { "id": "20261211165415_AddRating", "name": "AddRating", "safeName": "AddRating", "applied": null }',
+            'data:    ]',
+        ].join('\r\n');
+        expect(parseMigrations(output)).toEqual([
+            { id: '20261211165409_Initial', name: 'Initial', applied: true },
+            { id: '20261211165412_AddTitle', name: 'AddTitle', applied: false },
+            { id: '20261211165415_AddRating', name: 'AddRating', applied: undefined },
+        ]);
+        expect(parseMigrations('data:    []')).toEqual([]);
+        expect(parseMigrations('info:    Build failed.')).toEqual([]);
+        expect(parseMigrations('data:    [ { "broken"')).toEqual([]);
+    });
+
+    it('builds the script command: from, to, idempotent, into a file, without building again', () => {
+        expect(efScriptArgs(target, '0', '20261211165415_AddRating', true, '/tmp/s.sql')).toEqual([
+            'ef', 'migrations', 'script', '0', '20261211165415_AddRating', '--idempotent', '--output', '/tmp/s.sql', '--no-build', '--prefix-output', ...options]);
+        expect(efScriptArgs({ project: '/w/Web/Web.csproj' }, 'Initial', 'AddTitle', false, '/tmp/s.sql'))
+            .toEqual(['ef', 'migrations', 'script', 'Initial', 'AddTitle', '--output', '/tmp/s.sql', '--no-build', '--prefix-output', '--project', '/w/Web/Web.csproj']);
+    });
+
+    it('updates the database to a migration, 0 for none', () => {
+        expect(efArgs('updateDatabaseToMigration', target, '20261211165412_AddTitle')).toEqual(['ef', 'database', 'update', '20261211165412_AddTitle', ...options]);
+        expect(efArgs('updateDatabaseToMigration', { project: '/w/Web/Web.csproj' }, '0')).toEqual(['ef', 'database', 'update', '0', '--project', '/w/Web/Web.csproj']);
+    });
+
+    it('knows when an update goes back and may lose data', () => {
+        const migrations = (a: boolean | undefined, b: boolean | undefined, c: boolean | undefined) =>
+            [{ id: '1_A', name: 'A', applied: a }, { id: '2_B', name: 'B', applied: b }, { id: '3_C', name: 'C', applied: c }];
+        const twoApplied = migrations(true, true, false);
+        expect(revertsDatabase(twoApplied, '2_B')).toBe(false);
+        expect(revertsDatabase(twoApplied, '3_C')).toBe(false);
+        expect(revertsDatabase(twoApplied, '1_A')).toBe(true);
+        expect(revertsDatabase(twoApplied, '0')).toBe(true);
+        const noneApplied = migrations(false, false, false);
+        expect(revertsDatabase(noneApplied, '0')).toBe(false);
+        expect(revertsDatabase(noneApplied, '1_A')).toBe(false);
+        // the database could not be read: anything but the last migration may go back
+        const unknown = migrations(undefined, undefined, undefined);
+        expect(revertsDatabase(unknown, '3_C')).toBe(false);
+        expect(revertsDatabase(unknown, '2_B')).toBe(true);
+        expect(revertsDatabase(unknown, '0')).toBe(true);
+    });
+
+    it('names the script file after the migrations', () => {
+        expect(scriptFileName('Data', '0', '20261211165415_AddRating')).toBe('Data-0-20261211165415_AddRating.sql');
     });
 });

@@ -65,6 +65,6 @@ Checked 2026-12-04, ideas only (no code taken):
 
 | Feature | From | State | Ours |
 |---|---|---|---|
-| Entity Framework: Generate SQL Script..., Update Database to Migration... | [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT) | Planned | [Entity Framework](entity-framework.md) |
+| Entity Framework: Generate SQL Script..., Update Database to Migration... | [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT) | Done, 1.3.0 | [Entity Framework](entity-framework.md) |
 | Entity Framework: List Migrations, Bundle Migrations, Optimize DbContext | DotNav | On request | [Roadmap](roadmap.md#on-request) |
 | Projects outside the opened folder as workspace folders | [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer) (MIT, a fork of C# Solution Explorer) | On request | [Roadmap](roadmap.md#on-request) |

@@ -190,5 +190,7 @@
   "command.shinobi.solutionExplorer.loadEntireDependencyTree.title": "Load Entire Dependency Tree",
   "command.shinobi.solutionExplorer.showUnloadedProjects.title": "Show Unloaded Projects",
   "command.shinobi.solutionExplorer.hideUnloadedProjects.title": "Hide Unloaded Projects",
-  "command.shinobi.solutionExplorer.saveAsSolutionFilter.title": "Save As Solution Filter..."
+  "command.shinobi.solutionExplorer.saveAsSolutionFilter.title": "Save As Solution Filter...",
+  "command.shinobi.solutionExplorer.updateDatabaseToMigration.title": "Update Database to Migration...",
+  "command.shinobi.solutionExplorer.generateScript.title": "Generate SQL Script..."
 }

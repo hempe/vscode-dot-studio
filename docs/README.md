@@ -20,7 +20,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Enhanced refactorings](enhanced-refactorings.md) | Extract Interface, Extract Members to Partial Class, Extract Superclass, Extract Class, Pull Members Up, Push Members Down, Use Base Type, Convert Abstract Class ↔ Interface, Move Type to Namespace and checked Extract Method, added to the C# language server's refactorings; hide the ones you never use |
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |
 | [Publish](publish.md) | The Publish tab and Folder profiles |
-| [Entity Framework](entity-framework.md) | Add Migration, Update Database and Remove Last Migration from a project's context menu |
+| [Entity Framework](entity-framework.md) | Add Migration, Update Database (also to a picked migration), Generate SQL Script and Remove Last Migration from a project's context menu |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |
 | [Settings](settings.md) | This extension's settings and the C# extension defaults it changes |
 | [Troubleshooting](troubleshooting.md) | The log, common problems, reporting a bug |

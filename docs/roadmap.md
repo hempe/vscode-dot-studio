@@ -24,6 +24,7 @@ Checks and tests first, because they find the bugs:
   - [ ] Add New Item on the solution and solution folders: the picker
   - [ ] Build events in Project Properties (Build > Events)
   - [ ] Extract Class and Extract Superclass forms: GIFs (see the next line)
+  - [ ] Entity Framework > Generate SQL Script... and Update Database to Migration...: a short GIF (the From/To picks, the script with `CREATE TABLE` in an unsaved SQL editor); needs a DbContext with migrations in the screenshot sample
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
 - [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Parts 1 (the Project Properties editor) and 2 (nested project references, newer package versions in the tree) are done; the parts and their state are in [Credits](credits.md). Code coverage (part 7) was on Not Planned until 2026-12-08 ("teams run coverage from a script"); the port brings it, Visual Studio-style in the Test Explorer, with the script way still documented.
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
@@ -41,7 +42,7 @@ Checks and tests first, because they find the bugs:
   4. ~~Add New Item on the solution and solution folders (S, their #226)~~ done, 1.3.0
   5. Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind
   6. Pre-build and post-build events in Project Properties (S-M)
-  7. Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)
+  7. ~~Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)~~ done, 1.3.0
   8. Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)
   9. F# compile order (M)
   10. The tree follows the active solution configuration (M)
@@ -51,7 +52,7 @@ Checks and tests first, because they find the bugs:
   14. Test Run Dashboard (M-L)
   15. Code coverage (L, after 14)
   16. DotRush decision, then own debugger, then debugging in an external terminal with netcoredbg, then own C# language server (L-XL, may come from DotRush)
-- [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
+- [x] ~~Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console~~ done, 1.3.0
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:

@@ -242,6 +242,8 @@ describe('project actions with the project path', () => {
         ['addMigration', 'runEfAction', ['addMigration', project]],
         ['updateDatabase', 'runEfAction', ['updateDatabase', project]],
         ['removeMigration', 'runEfAction', ['removeMigration', project]],
+        ['updateDatabaseToMigration', 'runEfAction', ['updateDatabaseToMigration', project]],
+        ['generateScript', 'runEfAction', ['generateScript', project]],
     ];
     it.each(byPath)('%s', async (action, handler, args) => {
         await run(action, projectNode);

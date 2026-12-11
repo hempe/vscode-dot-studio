@@ -177,6 +177,8 @@ describe('contextMenus', () => {
         expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.addMigration',
             'shinobi.solutionExplorer.updateDatabase',
+            'shinobi.solutionExplorer.updateDatabaseToMigration',
+            'shinobi.solutionExplorer.generateScript',
             'shinobi.solutionExplorer.removeMigration',
         ]);
     });
