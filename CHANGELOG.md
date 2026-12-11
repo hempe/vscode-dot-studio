@@ -15,6 +15,7 @@ Unreleased.
 
 ### Fixed
 
+- **MSBuild worker processes left behind:** the queries the extension runs by itself (the analyzers of a project with several project references, what a project contains, test projects) left MSBuild worker processes idling for 15 minutes; they now end with the query, as after Visual Studio's design-time builds. Builds you start follow `shinobi.build.reuseNodes` as before (reported in C# Solution Explorer's pull requests).
 - **Delete where there is no trash** (WSL, Remote-SSH, containers): Delete only showed an error (and Delete on a project had already removed it from the solution); now it asks "'Program.cs' cannot be moved to the trash. Delete it permanently?", as VS Code's Explorer does, once for several nodes (reported in vscode-solution-explorer's #298 and #155).
 - **`shinobi.solutionExplorer.location`:** `secondary-sidebar` did not move the Solution Explorer to the right side bar (the move named the view container without its full id, which VS Code ignores), and `sidebar` only reset the container's place, so a view moved elsewhere stayed there. `sidebar` now moves the view back into its own container, from the secondary side bar or the Explorer, right away.
 

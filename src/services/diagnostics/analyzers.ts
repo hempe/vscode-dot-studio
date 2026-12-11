@@ -4,12 +4,30 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { logger } from '../../core/logger';
 import { platformProperty } from '../build/configurationManager/configurationManager';
+import { BACKGROUND_MSBUILD_ARGS } from '../build/buildOptions';
 
 const execFileAsync = promisify(execFile);
 const log = logger('Analyzers');
 
 /** Build property that makes the compiler write the source generators' output to `CompilerGeneratedFilesOutputPath` */
 export const EMIT_GENERATED_FILES = '-property:EmitCompilerGeneratedFiles=true';
+
+/** The `dotnet msbuild` arguments of the analyzer query of a project (a background run: no worker nodes stay alive) */
+export function analyzerQueryArgs(projectPath: string, configuration: string, framework: string | undefined, platform: string | undefined): string[] {
+    return [
+        'msbuild', projectPath, '-nologo',
+        // Analyzers of packages (also transitive ones), of the framework, and of projects referenced with
+        // OutputItemType="Analyzer" (resolved without building them)
+        '-target:ResolveLockFileAnalyzers;ResolveTargetingPackAssets;ResolveProjectReferences',
+        '-property:BuildProjectReferences=false',
+        '-getItem:Analyzer', '-getProperty:CompilerGeneratedFilesOutputPath',
+        EMIT_GENERATED_FILES,
+        `-property:Configuration=${configuration}`,
+        ...platformProperty(platform),
+        ...(framework ? [`-property:TargetFramework=${framework}`] : []),
+        ...BACKGROUND_MSBUILD_ARGS,
+    ];
+}
 
 export interface ProjectAnalyzers {
     /** Where the last build wrote the generated files, `obj/<configuration>/<framework>/generated` by default */
@@ -109,18 +127,7 @@ export function queryAnalyzers(projectPath: string, configuration: string, frame
         generatedDir: path.join(projectDir, 'obj', configuration, ...(framework ? [framework] : []), 'generated'),
         analyzers: [],
     };
-    const result = execFileAsync('dotnet', [
-        'msbuild', projectPath, '-nologo',
-        // Analyzers of packages (also transitive ones), of the framework, and of projects referenced with
-        // OutputItemType="Analyzer" (resolved without building them)
-        '-target:ResolveLockFileAnalyzers;ResolveTargetingPackAssets;ResolveProjectReferences',
-        '-property:BuildProjectReferences=false',
-        '-getItem:Analyzer', '-getProperty:CompilerGeneratedFilesOutputPath',
-        EMIT_GENERATED_FILES,
-        `-property:Configuration=${configuration}`,
-        ...platformProperty(platform),
-        ...(framework ? [`-property:TargetFramework=${framework}`] : []),
-    ], { cwd: projectDir, timeout: 60000, maxBuffer: 16 * 1024 * 1024 })
+    const result = execFileAsync('dotnet', analyzerQueryArgs(projectPath, configuration, framework, platform), { cwd: projectDir, timeout: 60000, maxBuffer: 16 * 1024 * 1024 })
         .then(({ stdout }) => parseAnalyzerQuery(stdout, projectDir))
         .catch(error => {
             log.warn(`Could not ask MSBuild for the analyzers of ${projectPath} (not restored yet?):`, error);

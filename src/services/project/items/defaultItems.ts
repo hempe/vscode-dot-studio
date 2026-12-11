@@ -2,6 +2,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { ITEM_TYPES, crossTargetingFramework, parseMsbuildJson, pathKey } from './projectItems';
+import { BACKGROUND_MSBUILD_ARGS } from '../../build/buildOptions';
 
 const execFileAsync = promisify(execFile);
 
@@ -22,7 +23,7 @@ export interface NewItem {
 export type RunMsbuildWith = (projectPath: string, args: readonly string[]) => Promise<string>;
 
 const runDotnetMsbuild: RunMsbuildWith = async (projectPath, args) => (await execFileAsync('dotnet',
-    ['msbuild', projectPath, '-nologo', ...args],
+    ['msbuild', projectPath, '-nologo', ...args, ...BACKGROUND_MSBUILD_ARGS],
     { cwd: path.dirname(projectPath), timeout: 120000, maxBuffer: 64 * 1024 * 1024 })).stdout;
 
 /**

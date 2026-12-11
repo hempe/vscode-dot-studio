@@ -6,6 +6,7 @@ import { logger } from '../../../core/logger';
 import { ConcurrencyLimit, SingleFlight } from '../../shared/singleFlight';
 import { FRAMEWORK_ITEM_TYPE, ITEM_TYPES, ProjectItems, crossTargetingFramework, parseMsbuildItems } from './projectItems';
 import { PACKAGE_ITEM_TYPES, PACKAGE_PROPERTIES, ProjectPackages, packagesEqual, parseMsbuildPackages } from '../../nuget/centralPackages';
+import { BACKGROUND_MSBUILD_ARGS } from '../../build/buildOptions';
 
 const execFileAsync = promisify(execFile);
 const log = logger('ProjectItems');
@@ -19,7 +20,7 @@ export type RunMsbuild = (projectPath: string) => Promise<string>;
 export const runMsbuild: RunMsbuild = async projectPath => {
     const run = async (...extra: string[]) => (await execFileAsync('dotnet',
         ['msbuild', projectPath, '-nologo', `-getItem:${[...ITEM_TYPES, ...PACKAGE_ITEM_TYPES, FRAMEWORK_ITEM_TYPE].join(',')}`,
-            `-getProperty:${['TargetFramework', 'TargetFrameworks', ...PACKAGE_PROPERTIES].join(',')}`, ...extra],
+            `-getProperty:${['TargetFramework', 'TargetFrameworks', ...PACKAGE_PROPERTIES].join(',')}`, ...extra, ...BACKGROUND_MSBUILD_ARGS],
         { cwd: path.dirname(projectPath), timeout: 120000, maxBuffer: 64 * 1024 * 1024 })).stdout;
     const stdout = await run();
     // A multi-targeted project has its items only per target framework

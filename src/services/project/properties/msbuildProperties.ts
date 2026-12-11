@@ -3,6 +3,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { parseMsbuildJson } from '../../project/items/projectItems';
 import { EVALUATED_TAGS } from './propertyCatalog';
+import { BACKGROUND_MSBUILD_ARGS } from '../../build/buildOptions';
 
 const execFileAsync = promisify(execFile);
 
@@ -31,6 +32,7 @@ export function propertyArgs(projectPath: string, options: QueryOptions): string
         'msbuild', projectPath, '-nologo', `-getProperty:${tags.join(',')}`,
         ...(options.configuration ? [`-p:Configuration=${options.configuration}`] : []),
         ...(options.framework ? [`-p:TargetFramework=${options.framework}`] : []),
+        ...BACKGROUND_MSBUILD_ARGS,
     ];
 }
 

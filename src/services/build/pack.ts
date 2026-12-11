@@ -7,6 +7,7 @@ import { logger } from '../../core/logger';
 import { activeProjectBuild } from './activeBuild';
 import { platformProperty } from './configurationManager/configurationManager';
 import { t } from '../../core/i18n';
+import { BACKGROUND_MSBUILD_ARGS } from './buildOptions';
 
 const execFileAsync = promisify(execFile);
 const log = logger('Pack');
@@ -39,6 +40,7 @@ async function packageOutputDirectory(projectPath: string, configuration: string
     try {
         const { stdout } = await execFileAsync('dotnet', [
             'msbuild', projectPath, '-nologo', '-getProperty:PackageOutputPath', `-property:Configuration=${configuration}`, ...platformProperty(platform),
+            ...BACKGROUND_MSBUILD_ARGS,
         ], { cwd: projectDir, timeout: 60000 });
         const dir = (JSON.parse(stdout) as { Properties?: { PackageOutputPath?: string } }).Properties?.PackageOutputPath;
         if (dir) {

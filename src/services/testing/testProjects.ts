@@ -3,6 +3,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { RequestQueue } from '../../core/requestQueue';
 import { isNetFrameworkTarget } from '../../parsers/targetFrameworks';
+import { BACKGROUND_MSBUILD_ARGS } from '../build/buildOptions';
 
 const TEST_PACKAGES = ['xunit.v3', 'xunit', 'MSTest', 'MSTest.TestFramework', 'TUnit', 'NUnit', 'Microsoft.Testing.Platform', 'Microsoft.NET.Test.Sdk'];
 
@@ -43,7 +44,7 @@ const msbuildQueue = new RequestQueue(4);
  */
 export function confirmTestProject(projectPath: string): Promise<boolean> {
     return msbuildQueue.next(() => new Promise<boolean>(resolve => {
-        execFile('dotnet', ['msbuild', projectPath, '-nologo', '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:ProjectAssetsFile'],
+        execFile('dotnet', ['msbuild', projectPath, '-nologo', '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:ProjectAssetsFile', ...BACKGROUND_MSBUILD_ARGS],
             { cwd: path.dirname(projectPath), timeout: 60000 }, (_error, stdout) => resolve(!parseTestProperties(stdout ?? '').notTestProject));
     }));
 }
@@ -184,7 +185,7 @@ function getTestProperties(projectPath: string, configuration: string, extra: st
             'msbuild', projectPath, '-nologo',
             '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:TargetPath', '-getProperty:VSTestConsolePath', '-getProperty:RunSettingsFilePath',
             '-getProperty:ProjectAssetsFile',
-            `-property:Configuration=${configuration}`, ...extra,
+            `-property:Configuration=${configuration}`, ...extra, ...BACKGROUND_MSBUILD_ARGS,
         ], { cwd: path.dirname(projectPath), timeout: 60000 }, (_error, stdout) => resolve(stdout ?? ''));
     });
 }
