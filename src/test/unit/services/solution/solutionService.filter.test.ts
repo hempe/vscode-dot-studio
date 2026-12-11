@@ -216,4 +216,28 @@ describe('SolutionService.openSolution with a solution filter', () => {
             SolutionDiscovery.initialize(new Memento() as never);
         }
     });
+
+    it('a tree refresh while a filter is opening (no active solution yet) does not reopen the remembered one', async () => {
+        const vscode = require('vscode');
+        const shop = path.join(dir, 'Shop.slnf');
+        fs.writeFileSync(shop, JSON.stringify({ solution: { path: 'App.slnx', projects: ['Api\\Api.csproj'] } }, null, 2));
+        const state = new Memento();
+        await state.update('shinobi.solution.selected', shop);
+        SolutionDiscovery.initialize(state as never);
+        vscode.workspace.workspaceFolders = [{ uri: { fsPath: dir } }];
+        try {
+            await SolutionService.openSolution(shop);
+            // Save As Solution Filter opens the new filter; the Show/Hide reset refreshes the tree meanwhile, which finds no active solution
+            const opening = SolutionService.openSolution(filter);
+            const discovered = SolutionService.discoverAndInitializeSolution();
+            await Promise.all([opening, discovered]);
+
+            expect(UnloadedProjects.activeFilter(slnx)?.filterPath).toBe(filter);
+            expect(UnloadedProjects.list(slnx)).toEqual([api]);
+            expect(SolutionService.getActiveSolution()).toBe(await opening);
+        } finally {
+            vscode.workspace.workspaceFolders = undefined;
+            SolutionDiscovery.initialize(new Memento() as never);
+        }
+    });
 });

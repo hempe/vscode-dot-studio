@@ -32,6 +32,8 @@ const samePath = (a: string, b: string) => pathKey(path.normalize(a)) === pathKe
  */
 export class SolutionService {
     private static activeSolution?: Solution;
+    /** The solution or filter being opened now (`openSolution`), until it is open or failed */
+    private static opening: Promise<Solution | null> | undefined;
     private static readonly activeSolutionListeners = new Set<() => void>();
     /** Last load error shown, so repeated refreshes don't show the same error again */
     private static lastLoadError?: string;
@@ -123,6 +125,14 @@ export class SolutionService {
      * multiple solutions prompt user selection, no solution offers creation
      */
     static async discoverAndInitializeSolution(): Promise<Solution | null> {
+        // A solution or filter is being opened (Save As Solution Filter, Open Solution...): that one, not the remembered one. A tree
+        // refresh meanwhile finds no active solution and would otherwise open the remembered file over it
+        if (this.opening) {
+            await this.opening.catch(() => undefined);
+            if (this.activeSolution) {
+                return this.activeSolution;
+            }
+        }
         try {
             // First dispose any existing active solution
             if (this.activeSolution) {
@@ -162,6 +172,18 @@ export class SolutionService {
      * the filter's projects loaded (Visual Studio's), and is what VS Code reopens next time; anything else closes the filter.
      */
     static async openSolution(requested: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
+        const opening = this.openSolutionNow(requested, options);
+        this.opening = opening;
+        try {
+            return await opening;
+        } finally {
+            if (this.opening === opening) {
+                this.opening = undefined;
+            }
+        }
+    }
+
+    private static async openSolutionNow(requested: string, options: { temporary?: boolean }): Promise<Solution | null> {
         let filter: SolutionFilter | undefined;
         let filterHash = '';
         if (isSolutionFilter(requested)) {
