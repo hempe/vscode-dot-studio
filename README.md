@@ -47,7 +47,7 @@ Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add Ne
 
 ### Project Properties
 
-Right-click a project > **Properties** (Alt+Enter) for Visual Studio's project pages in a tab: Application, Build, Package and Debug. Each value shows where it comes from (the project, a `Directory.Build.props`, the SDK's default), inherited ones can be overridden in the project and declared ones cleared, and the launch profiles of `launchSettings.json` are edited as a form. The project file is changed in place, keeping its formatting.
+Right-click a project > **Properties** (Alt+Enter) for Visual Studio's project pages in a tab: Application, Build (with **pre-build and post-build events**), Package and Debug. Each value shows where it comes from (the project, a `Directory.Build.props`, the SDK's default), inherited ones can be overridden in the project and declared ones cleared, and the launch profiles of `launchSettings.json` are edited as a form. The project file is changed in place, keeping its formatting.
 
 ![The Build page of a project: Nullable set in the project, Language version inherited from Directory.Build.props](docs/images/project-properties.png)
 

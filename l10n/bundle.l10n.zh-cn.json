@@ -1089,5 +1089,20 @@
   "Text File": "文本文件",
   "An empty text file": "空的文本文件",
   "JSON File": "JSON 文件",
-  "An empty JSON file": "空的 JSON 文件"
+  "An empty JSON file": "空的 JSON 文件",
+  "Events": "事件",
+  "Pre-build event": "预生成事件",
+  "Post-build event": "后期生成事件",
+  "When to run the post-build event": "运行后期生成事件的时间",
+  "Always": "始终",
+  "When the build updates the project output": "在生成更新项目输出时",
+  "On successful build": "生成成功时",
+  "Specifies under which condition the post-build event runs.": "指定在何种条件下运行后期生成事件。",
+  "Commands to run before the build starts, one per line. A command that fails (exit code other than 0) fails the build.": "生成开始前运行的命令，每行一条。命令失败（退出代码不为 0）会使生成失败。",
+  "Commands to run after the build, one per line. When to run the post-build event decides whether they also run when the build fails. A command that fails (exit code other than 0) fails the build.": "生成后运行的命令，每行一条。“运行后期生成事件的时间”决定生成失败时是否也运行。命令失败（退出代码不为 0）会使生成失败。",
+  "MSBuild properties (macros) can be used: `$(ProjectDir)`, `$(ProjectPath)`, `$(SolutionDir)`, `$(Configuration)`, `$(TargetDir)`, `$(TargetPath)`, `$(TargetName)`, `$(OutDir)`.": "可以使用 MSBuild 属性（宏）：`$(ProjectDir)`、`$(ProjectPath)`、`$(SolutionDir)`、`$(Configuration)`、`$(TargetDir)`、`$(TargetPath)`、`$(TargetName)`、`$(OutDir)`。",
+  "The build event runs under a condition. Edit the project file.": "该生成事件在条件下运行。请编辑项目文件。",
+  "The build event runs under a condition ({0}). Edit the project file.": "该生成事件在条件 ({0}) 下运行。请编辑项目文件。",
+  "The build event is more than one command line in the project file. Edit the project file.": "项目文件中的该生成事件不止一条命令行。请编辑项目文件。",
+  "The project runs this build event twice, from a target and from a property. Edit the project file.": "项目会运行此生成事件两次：一次来自目标，一次来自属性。请编辑项目文件。"
 }

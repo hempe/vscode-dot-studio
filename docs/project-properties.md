@@ -19,7 +19,7 @@ Pages are listed on the left, like Visual Studio's project designer. Arrow keys 
 | Page | Settings |
 |---|---|
 | **Application** | Assembly name, Default namespace, Target framework, Output type, Implicit global usings |
-| **Build** | Nullable, Treat warnings as errors, Suppress specific warnings (`NoWarn`), Language version |
+| **Build** | Nullable, Treat warnings as errors, Suppress specific warnings (`NoWarn`), the [build events](#build-events) (Pre-build event, Post-build event, When to run the post-build event), Language version |
 | **Package** | Generate NuGet package on build, Package ID, Package version, Authors, Description, Repository URL, License expression |
 | **Debug** | The launch profiles of `launchSettings.json` (see below) |
 
@@ -55,6 +55,28 @@ A declared value that uses properties (`$(Foo)`) shows what it evaluates to belo
 - When the file is not open, it is written to disk directly.
 - A change that cannot be made safely is refused with the reason next to the field, for example a value that spans several lines, a property declared under a condition, or a project file that cannot be read. When the refusal points at a line, **Show in project file** opens it. Edit the file by hand in that case: **Edit Project File** is always there.
 - A field writes when you leave it or press Enter; Escape puts the old value back. Writing the same value again after a refusal tries again.
+
+## Build events
+
+Build > **Events** has Visual Studio's pre-build and post-build events:
+
+- **Pre-build event**: command lines that run before the build starts.
+- **Post-build event**: command lines that run after the build.
+- **When to run the post-build event**: **On successful build** (the default), **Always**, or **When the build updates the project output** (written as the `RunPostBuildEvent` property). MSBuild applies **When the build updates the project output** to the older `PostBuildEvent` property only: the `PostBuild` target Visual Studio writes also runs when the output did not change, in Visual Studio too.
+
+Type one command per line; Enter adds a line, and the event is written when you leave the field. The commands run in the system's shell (`cmd` on Windows, `/bin/sh` elsewhere), from the project's folder. MSBuild properties (Visual Studio calls them macros) are replaced before they run: `$(ProjectDir)`, `$(ProjectPath)`, `$(SolutionDir)`, `$(Configuration)`, `$(TargetDir)`, `$(TargetPath)`, `$(TargetName)`, `$(OutDir)` and any other property of the project. A command that fails (exit code other than 0) fails the build. The output is in the build's terminal.
+
+The events are written the way Visual Studio writes them, as targets before `</Project>`, with several lines in one command (the line breaks as `&#xD;&#xA;`):
+
+```xml
+<Target Name="PostBuild" AfterTargets="PostBuildEvent">
+  <Exec Command="echo built $(TargetPath)" />
+</Target>
+```
+
+- Emptying the field removes the target.
+- A project that has the older `PreBuildEvent` / `PostBuildEvent` property keeps it: the property is changed (or removed), and no target is added.
+- An event the field cannot show as it is stays read only, with **Show in project file**: a target or `Exec` with a `Condition` (an event for one configuration only), a target that does more than one `Exec` or other tasks, and a project with both the target and the property set (both run). Edit those in the project file (**Edit Project File**).
 
 ## Debug: launch profiles
 

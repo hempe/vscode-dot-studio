@@ -1089,5 +1089,20 @@
   "Text File": "Text File",
   "An empty text file": "An empty text file",
   "JSON File": "JSON File",
-  "An empty JSON file": "An empty JSON file"
+  "An empty JSON file": "An empty JSON file",
+  "Events": "Events",
+  "Pre-build event": "Pre-build event",
+  "Post-build event": "Post-build event",
+  "When to run the post-build event": "When to run the post-build event",
+  "Always": "Always",
+  "When the build updates the project output": "When the build updates the project output",
+  "On successful build": "On successful build",
+  "Specifies under which condition the post-build event runs.": "Specifies under which condition the post-build event runs.",
+  "Commands to run before the build starts, one per line. A command that fails (exit code other than 0) fails the build.": "Commands to run before the build starts, one per line. A command that fails (exit code other than 0) fails the build.",
+  "Commands to run after the build, one per line. When to run the post-build event decides whether they also run when the build fails. A command that fails (exit code other than 0) fails the build.": "Commands to run after the build, one per line. When to run the post-build event decides whether they also run when the build fails. A command that fails (exit code other than 0) fails the build.",
+  "MSBuild properties (macros) can be used: `$(ProjectDir)`, `$(ProjectPath)`, `$(SolutionDir)`, `$(Configuration)`, `$(TargetDir)`, `$(TargetPath)`, `$(TargetName)`, `$(OutDir)`.": "MSBuild properties (macros) can be used: `$(ProjectDir)`, `$(ProjectPath)`, `$(SolutionDir)`, `$(Configuration)`, `$(TargetDir)`, `$(TargetPath)`, `$(TargetName)`, `$(OutDir)`.",
+  "The build event runs under a condition. Edit the project file.": "The build event runs under a condition. Edit the project file.",
+  "The build event runs under a condition ({0}). Edit the project file.": "The build event runs under a condition ({0}). Edit the project file.",
+  "The build event is more than one command line in the project file. Edit the project file.": "The build event is more than one command line in the project file. Edit the project file.",
+  "The project runs this build event twice, from a target and from a property. Edit the project file.": "The project runs this build event twice, from a target and from a property. Edit the project file."
 }

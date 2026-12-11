@@ -32,7 +32,7 @@ Checks and tests first, because they find the bugs:
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] The tree follows the active solution configuration
-  - [ ] Pre-build and post-build events in Project Properties (Build > Events)
+  - [x] ~~Pre-build and post-build events in Project Properties (Build > Events)~~ done, 1.3.0
   - [ ] F# compile order: Add Above/Below, Move Up/Down
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page: checked 2026-12-11 without a Chinese Windows, not affected as far as the SDK goes. Builds, tests and runs go through VS Code's terminals, which decode the console's code page. Where we read `dotnet` output through a pipe, the SDK (7.0.3xx and later) writes UTF-8 when its UI language is not English on Windows 10 1909 or later (`UILanguageOverride` in dotnet/sdk); `DOTNET_CLI_FORCE_UTF8_ENCODING` only matters before Windows 10 1909 and the .NET 10 SDK no longer reads it, so we don't set it. The template list already gets `DOTNET_CLI_UI_LANGUAGE`. Still to try on a real Windows: an English UI on a system with a Chinese or Japanese code page and a project path with such characters (the paths MSBuild gives back in `-getProperty` JSON)
 - [ ] **Order of the remaining port work** (2026-12-11: what depends on something comes after it, the rest smallest first; S about a day, M a few, L more):
@@ -41,7 +41,7 @@ Checks and tests first, because they find the bugs:
   3. ~~Test output verbosity (S)~~ done, 1.3.0
   4. ~~Add New Item on the solution and solution folders (S, their #226)~~ done, 1.3.0
   5. ~~Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind~~ done, 1.3.0
-  6. Pre-build and post-build events in Project Properties (S-M)
+  6. ~~Pre-build and post-build events in Project Properties (S-M)~~ done, 1.3.0
   7. ~~Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)~~ done, 1.3.0
   8. Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)
   9. F# compile order (M)

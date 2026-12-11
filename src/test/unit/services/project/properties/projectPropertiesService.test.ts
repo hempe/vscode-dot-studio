@@ -239,6 +239,42 @@ describe('ProjectPropertiesService', () => {
                 .toEqual({ ok: false, message: 'There is no profile named {0}.', messageArgs: ['Gone'] });
         });
     });
+
+    describe('build events', () => {
+        const withPostBuild = project.replace('</Project>', '\n  <Target Name="PostBuild" AfterTargets="PostBuildEvent">\n    <Exec Command="echo old" />\n  </Target>\n</Project>');
+
+        it('reads the pre-build and post-build events into the state', async () => {
+            const state = await new ProjectPropertiesService(projectPath, io({ [projectPath]: withPostBuild })).read();
+            expect(state.buildEvents).toEqual({ pre: { command: '', form: 'none' }, post: { command: 'echo old', form: 'target', line: 6 } });
+        });
+
+        it("writes a new post-build event as Visual Studio's target", async () => {
+            const files = io({ [projectPath]: project });
+            expect(await new ProjectPropertiesService(projectPath, files).setBuildEvent('post', 'echo shinobi-post-build')).toEqual({ ok: true });
+            expect(files.written[projectPath]).toContain('  <Target Name="PostBuild" AfterTargets="PostBuildEvent">\n    <Exec Command="echo shinobi-post-build" />\n  </Target>\n</Project>');
+        });
+
+        it('an empty event removes the target', async () => {
+            const files = io({ [projectPath]: withPostBuild });
+            expect(await new ProjectPropertiesService(projectPath, files).setBuildEvent('post', '')).toEqual({ ok: true });
+            expect(files.written[projectPath]).toBe(project);
+        });
+
+        it('refuses a conditioned event with its condition and line', async () => {
+            const conditioned = withPostBuild.replace('AfterTargets="PostBuildEvent"', `AfterTargets="PostBuildEvent" Condition="'$(OS)' == 'Windows_NT'"`);
+            const files = io({ [projectPath]: conditioned });
+            expect(await new ProjectPropertiesService(projectPath, files).setBuildEvent('post', 'echo x'))
+                .toEqual({ ok: false, message: 'The build event runs under a condition ({0}). Edit the project file.', messageArgs: ["'$(OS)' == 'Windows_NT'"], line: 6 });
+            expect(files.written[projectPath]).toBeUndefined();
+        });
+
+        it('refuses a target it cannot represent', async () => {
+            const two = withPostBuild.replace('<Exec Command="echo old" />', '<Exec Command="echo a" />\n    <Exec Command="echo b" />');
+            const files = io({ [projectPath]: two });
+            expect(await new ProjectPropertiesService(projectPath, files).setBuildEvent('post', ''))
+                .toEqual({ ok: false, message: 'The build event is more than one command line in the project file. Edit the project file.', line: 6 });
+        });
+    });
 });
 
 function deferred<T>() {

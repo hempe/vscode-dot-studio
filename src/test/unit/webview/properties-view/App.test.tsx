@@ -12,6 +12,7 @@ const zh = JSON.parse(text('l10n/bundle.l10n.zh-cn.json')) as Record<string, str
 
 const state = (overrides: Partial<ProjectPropertiesState> = {}): ProjectPropertiesState => ({
     projectName: 'App', projectPath: '/repo/App/App.csproj', launchSettingsPath: '/repo/App/Properties/launchSettings.json', configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', evaluation: 'done', profiles: [],
+    buildEvents: { pre: { command: '', form: 'none' }, post: { command: 'echo old', form: 'target', line: 12 } },
     properties: [
         { tag: 'Nullable', origin: 'declared', value: 'enable', editable: true, canOverride: false, declaredLine: 3 },
         { tag: 'Authors', origin: 'inherited', value: 'Contoso', editable: false, canOverride: true, inheritedFrom: { file: '/repo/Directory.Build.props', line: 2 }, note: 'Inherited from {0}.', noteArgs: ['Directory.Build.props'] },
@@ -226,6 +227,59 @@ describe('Properties tab', () => {
         expect(screen.queryByText(/MSBuild did not answer/)).toBeNull();
     });
 
+    describe('Build > Events', () => {
+        it("shows Visual Studio's pre-build and post-build events and when to run the post-build event, in that order", () => {
+            setup(state({ properties: [{ tag: 'RunPostBuildEvent', origin: 'default', value: '', editable: true, canOverride: false }] }));
+            page('Build');
+            const group = screen.getByRole('heading', { name: 'Events' }).closest('section')!;
+            expect([...group.querySelectorAll('.pp-label label')].map(label => label.textContent)).toEqual(['Pre-build event', 'Post-build event', 'When to run the post-build event']);
+            expect((screen.getByLabelText('Pre-build event') as HTMLTextAreaElement).value).toBe('');
+            expect((screen.getByLabelText('Post-build event') as HTMLTextAreaElement).value).toBe('echo old');
+            // Not set: the default Visual Studio shows
+            expect(screen.getByRole('button', { name: 'When to run the post-build event' }).textContent).toContain('On successful build');
+            expect(group.textContent).toContain('$(TargetPath)');
+        });
+
+        it('writes an event of several lines when the field is left, not on Enter', () => {
+            const sent = setup();
+            page('Build');
+            const field = screen.getByLabelText('Pre-build event');
+            fireEvent.focus(field);
+            fireEvent.change(field, { target: { value: 'echo one\necho two\n' } });
+            fireEvent.keyDown(field, { key: 'Enter' });
+            expect(sent.filter(r => r.type === 'setBuildEvent')).toEqual([]);
+            fireEvent.blur(field);
+            expect(sent).toContainEqual({ type: 'setBuildEvent', event: 'pre', command: 'echo one\necho two' });
+        });
+
+        it('an emptied event is written as empty (the target is removed)', () => {
+            const sent = setup();
+            page('Build');
+            const field = screen.getByLabelText('Post-build event');
+            fireEvent.focus(field);
+            fireEvent.change(field, { target: { value: '' } });
+            fireEvent.blur(field);
+            expect(sent).toContainEqual({ type: 'setBuildEvent', event: 'post', command: '' });
+        });
+
+        it('a conditioned event is read only, with its condition and the line in the project file', () => {
+            const sent = setup(state({ buildEvents: { pre: { command: '', form: 'none' }, post: { command: 'echo win', form: 'target', line: 12, readOnly: 'conditioned', conditions: ["'$(OS)' == 'Windows_NT'"] } } }));
+            page('Build');
+            expect((screen.getByLabelText('Post-build event') as HTMLTextAreaElement).readOnly).toBe(true);
+            expect(screen.getByText("Condition: '$(OS)' == 'Windows_NT'")).toBeTruthy();
+            expect(screen.getByText('The build event runs under a condition. Edit the project file.')).toBeTruthy();
+            fireEvent.click(screen.getByRole('button', { name: 'Show Post-build event in project file' }));
+            expect(sent).toContainEqual({ type: 'openFile', file: '/repo/App/App.csproj', line: 12 });
+        });
+
+        it('shows a refused event write next to the field', () => {
+            setup();
+            page('Build');
+            send({ type: 'writeResult', tag: 'buildEvent:post', ok: false, message: 'The project file changed while saving. Try again.' });
+            expect(screen.getByLabelText('Post-build event').closest('.pp-field')?.textContent).toContain('The project file changed while saving. Try again.');
+        });
+    });
+
     it('a refused write with a line offers it in the project file', () => {
         const sent = setup();
         page('Build');
@@ -264,7 +318,7 @@ describe('Properties tab translations', () => {
     it('has every page, group, label, description and placeholder of the catalog in both bundles', () => {
         expect(missing([
             ...PROPERTY_PAGES.flatMap(p => [p.title, ...p.groups.map(g => g.title)]),
-            ...PROPERTY_CATALOG.flatMap(d => [d.label, d.description, d.placeholder].filter((s): s is string => !!s)),
+            ...PROPERTY_CATALOG.flatMap(d => [d.label, d.description, d.placeholder, ...Object.values(d.valueLabels ?? {})].filter((s): s is string => !!s)),
         ])).toEqual([]);
     });
 
