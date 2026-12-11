@@ -51,3 +51,7 @@ obj/
 
 # Working notes of agent sessions (plans, specs, reviews): local only
 docs/superpowers/
+
+# Claude Code: local settings and the worktrees of parallel agents
+.claude/settings.local.json
+.claude/worktrees/
