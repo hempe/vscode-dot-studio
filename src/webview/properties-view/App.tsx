@@ -7,6 +7,7 @@ import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
 import { PropertyField } from './PropertyField';
 import { ProfilesPage } from './ProfilesPage';
+import { BuildEventField } from './BuildEventField';
 
 export interface ProjectPropertiesApi {
     postMessage(message: ProjectPropertiesRequest): void;
@@ -72,6 +73,8 @@ function resultTag(request: ProjectPropertiesRequest): string | undefined {
         case 'overrideProperty':
         case 'clearProperty':
             return request.tag;
+        case 'setBuildEvent':
+            return `buildEvent:${request.event}`;
         case 'addProfile':
         case 'renameProfile':
         case 'duplicateProfile':
@@ -166,6 +169,10 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
             return (
                 <section key={group.id} className="pp-group" aria-labelledby={`group-${group.id}`}>
                     <h2 id={`group-${group.id}`}>{t(group.title)}</h2>
+                    {group.id === 'events' && (['pre', 'post'] as const).map(event => (
+                        <BuildEventField key={event} event={event} status={state.buildEvents[event]} projectPath={state.projectPath}
+                            error={results[`buildEvent:${event}`]} errorLine={lines[`buildEvent:${event}`]} post={post} />
+                    ))}
                     {definitions.map(definition => (
                         <PropertyField key={definition.tag} definition={definition} status={status(definition.tag)} projectPath={state.projectPath}
                             error={results[definition.tag]} errorLine={lines[definition.tag]} post={post} />

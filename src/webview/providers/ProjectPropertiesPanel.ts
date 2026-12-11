@@ -27,6 +27,8 @@ function resultTag(request: ProjectPropertiesRequest): string {
         case 'overrideProperty':
         case 'clearProperty':
             return request.tag;
+        case 'setBuildEvent':
+            return `buildEvent:${request.event}`;
         case 'addProfile':
         case 'renameProfile':
         case 'duplicateProfile':
@@ -272,6 +274,8 @@ export class ProjectPropertiesPanel {
                 return this.service.overrideProperty(request.tag, request.value);
             case 'clearProperty':
                 return this.service.clearProperty(request.tag);
+            case 'setBuildEvent':
+                return this.service.setBuildEvent(request.event, request.command);
             case 'addProfile':
                 return this.service.addProfile(request.name);
             case 'renameProfile':

@@ -31,7 +31,7 @@ Checks and tests first, because they find the bugs:
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] The tree follows the active solution configuration
-  - [ ] Pre-build and post-build events in Project Properties (Build > Events)
+  - [x] ~~Pre-build and post-build events in Project Properties (Build > Events)~~ done, 1.3.0
   - [ ] F# compile order: Add Above/Below, Move Up/Down
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] **Order of the remaining port work** (2026-12-11: what depends on something comes after it, the rest smallest first; S about a day, M a few, L more):
@@ -40,7 +40,7 @@ Checks and tests first, because they find the bugs:
   3. ~~Test output verbosity (S)~~ done, 1.3.0
   4. ~~Add New Item on the solution and solution folders (S, their #226)~~ done, 1.3.0
   5. Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind
-  6. Pre-build and post-build events in Project Properties (S-M)
+  6. ~~Pre-build and post-build events in Project Properties (S-M)~~ done, 1.3.0
   7. Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)
   8. Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)
   9. F# compile order (M)

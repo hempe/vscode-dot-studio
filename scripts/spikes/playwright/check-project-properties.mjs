@@ -3,12 +3,13 @@
 // changing Nullable is a one-line diff of the .csproj; Authors from Directory.Build.props is read only with the file named, Override here adds it to the
 // project file and Clear removes it again; with the project file open in an editor a change lands there unsaved (tab dirty, file on disk unchanged, the
 // page says the project file has unsaved changes), Ctrl+Z undoes it, and after Ctrl+S MSBuild evaluates again; Debug page: a new profile typed in the
-// page, renamed and deleted with the page's own question reach Properties/launchSettings.json.
+// page, renamed and deleted with the page's own question reach Properties/launchSettings.json. Build > Events: a post-build event typed in the page
+// becomes Visual Studio's PostBuild target, building Shop.Web from its menu shows the event's output in the terminal, emptying the field removes it.
 // Not covered: the palette command (.NET: Project Properties), the framework picker (Shop.Web has one framework), Edit anyway, Directory.Build.targets.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, runCommand, findFrame, editorTabs, part, check,
+    prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, runCommand, findFrame, editorTabs, terminalText, part, check,
 } from './lib.mjs';
 
 const ws = prepareWorkspace({}, {
@@ -95,6 +96,37 @@ try {
         await authorsField().getByRole('button', { name: 'Clear Authors' }).click();
         check('Clear removes Authors from the project file', await until(() => !/<Authors>/.test(csproj())), csproj());
         check('and the field is inherited again', await until(async () => /Inherited/.test(await authorsField().innerText())), await authorsField().innerText());
+    });
+
+    await part('build events', async () => {
+        const before = csproj();
+        await page.getByRole('tab', { name: 'Build' }).click();
+        const postBuild = page.getByLabel('Post-build event', { exact: true });
+        check('Build > Events shows Pre-build event, Post-build event and When to run the post-build event',
+            await until(async () => await postBuild.count() === 1) && await page.getByLabel('Pre-build event', { exact: true }).count() === 1 && await page.locator('#property-RunPostBuildEvent').count() === 1);
+        check('When to run the post-build event shows On successful build (not set)',
+            await until(async () => /On successful build/.test(await page.locator('#property-RunPostBuildEvent').innerText().catch(() => ''))), await page.locator('#property-RunPostBuildEvent').innerText().catch(() => ''));
+        await postBuild.click();
+        await postBuild.fill('echo shinobi-post-build');
+        // Written when the field is left (Enter adds a line)
+        await page.getByLabel('Pre-build event', { exact: true }).click();
+        const target = '  <Target Name="PostBuild" AfterTargets="PostBuildEvent">\n    <Exec Command="echo shinobi-post-build" />\n  </Target>\n';
+        check("the .csproj has Visual Studio's PostBuild target", await until(() => csproj().replace(/\r\n/g, '\n').includes(target)), csproj());
+        const old = before.split(/\r?\n/), now = csproj().split(/\r?\n/);
+        check('and nothing else changed', now.filter(line => !old.includes(line)).length === 3 && old.every(line => now.includes(line)), csproj());
+
+        await contextMenu(win, tree, 'Shop.Web', ['Build']);
+        // Everything the terminal showed while polling (the output scrolls)
+        let text = '';
+        const built = await until(async () => { text += '\n' + await terminalText(win); return /shinobi-post-build/.test(text.replace(/echo shinobi-post-build/g, '')); }, 300);
+        check('building Shop.Web runs the post-build event (its output shows shinobi-post-build)', !!built, text.slice(-800));
+        await win.locator('.tabs-container .tab').filter({ hasText: TAB }).click();
+        await win.waitForTimeout(500);
+
+        await postBuild.click();
+        await postBuild.fill('');
+        await page.getByLabel('Pre-build event', { exact: true }).click();
+        check('emptying the field removes the target: the .csproj is as before', await until(() => csproj() === before), csproj());
     });
 
     await part('open project file', async () => {
