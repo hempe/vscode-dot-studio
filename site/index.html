@@ -139,9 +139,9 @@
   details p { margin-top: 10px; font-size: 15.5px; line-height: 1.6; color: var(--light-2); }
 
   .install { text-align: center; }
-  .shrine { position: relative; width: 250px; height: 170px; margin: 0 auto 18px; }
-  .shrine svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--shu); }
-  .shrine img { position: absolute; left: 50%; bottom: 2px; width: 84px; height: 84px; transform: translateX(-50%); }
+  .shrine { position: relative; width: 260px; height: 217px; margin: 0 auto 18px; }
+  .shrine svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #f70303; } /* the red of the logo's sun */
+  .shrine img { position: absolute; left: 50%; bottom: 0; width: 72px; height: 72px; transform: translateX(-50%); }
   .install h2 { font-size: clamp(30px, 3.2vw, 46px); }
   .install p { margin-top: 12px; font-size: 17px; color: var(--light-2); }
   .cmds { display: inline-grid; gap: 10px; margin-top: 24px; text-align: left; max-width: 100%; }
@@ -399,7 +399,7 @@
 
 <section id="install" class="dark block install" style="padding-top:40px">
   <div class="wrap">
-    <div class="shrine"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="#torii"/></svg><img src="assets/icon.png" alt="" width="84" height="84"></div>
+    <div class="shrine"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="#torii"/></svg><img src="assets/icon.png" alt="" width="72" height="72"></div>
     <h2>Install</h2>
     <p>Search for “Shinobi” in the Extensions view, or run:</p>
     <div class="cmds"><code>code --install-extension shinobi.dotnet-studio</code><code>codium --install-extension shinobi.dotnet-studio</code></div>
