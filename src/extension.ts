@@ -33,6 +33,7 @@ import { initializeTemplates } from './services/templates/templateService';
 import { openNewSolutionWizard, TemplateWizardPanel } from './webview/providers/TemplateWizardPanel';
 import { PublishPanel } from './webview/providers/PublishPanel';
 import { ConfigurationManagerPanel } from './webview/providers/ConfigurationManagerPanel';
+import { OptionsPanel } from './webview/providers/OptionsPanel';
 import { StartupProjectsPanel } from './webview/providers/StartupProjectsPanel';
 import { ProjectPropertiesPanel } from './webview/providers/ProjectPropertiesPanel';
 import { RefactoringPanel } from './webview/providers/RefactoringPanel';
@@ -172,6 +173,9 @@ export function activate(context: vscode.ExtensionContext) {
     PublishPanel.extensionUri = context.extensionUri;
     PublishPanel.state = context.workspaceState;
     ConfigurationManagerPanel.extensionUri = context.extensionUri;
+    OptionsPanel.extensionUri = context.extensionUri;
+    OptionsPanel.manifest = context.extension.packageJSON;
+    OptionsPanel.nls = OptionsPanel.loadNls(context.extensionUri.fsPath, vscode.env.language);
     StartupProjectsPanel.extensionUri = context.extensionUri;
     ProjectPropertiesPanel.extensionUri = context.extensionUri;
     RefactoringPanel.extensionUri = context.extensionUri;
@@ -458,6 +462,7 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),
+        vscode.commands.registerCommand('shinobi.options.open', () => OptionsPanel.show()),
         vscode.commands.registerCommand('shinobi.startupProjects.open', () => StartupProjectsPanel.show()),
         vscode.commands.registerCommand('shinobi.projectProperties.open', () => ProjectPropertiesPanel.showForActiveEditorOrPick()),
         ...checkedExtractions.flatMap(extraction => [

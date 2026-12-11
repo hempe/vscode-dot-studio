@@ -28,6 +28,7 @@ const startItems = (): readonly MenuItem[] => [
 const moreItems = (): readonly MenuItem[] => [
     { id: 'openSolution', label: t('Open Solution...') },
     { id: 'newSolution', label: t('Create New Project...') },
+    { id: 'options', label: t('Options...'), separatorBefore: true },
 ];
 
 /** The configuration menu like Visual Studio's dropdown: the solution's configurations, the platforms when there are several, and the rest */

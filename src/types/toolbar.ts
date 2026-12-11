@@ -2,7 +2,7 @@
 
 export const TOOLBAR_ACTIONS = [
     'debug', 'startWithoutDebugging', 'startWithHotReload', 'attachToProcess',
-    'sync', 'refresh', 'showAllFiles', 'previewSelectedItems', 'collapseAll', 'openSolution', 'newSolution', 'configurationManager', 'startupProfile',
+    'sync', 'refresh', 'showAllFiles', 'previewSelectedItems', 'collapseAll', 'openSolution', 'newSolution', 'configurationManager', 'startupProfile', 'options',
 ] as const;
 export type ToolbarAction = typeof TOOLBAR_ACTIONS[number];
 
@@ -25,6 +25,7 @@ export const TOOLBAR_COMMANDS: Readonly<Record<ToolbarAction, string>> = {
     newSolution: 'shinobi.solution.new',
     configurationManager: 'shinobi.configurationManager.open',
     startupProfile: 'shinobi.solution.selectStartupProfile',
+    options: 'shinobi.options.open',
 };
 
 export interface ToolbarState {
