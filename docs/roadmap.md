@@ -97,6 +97,8 @@ Visual Studio features people still open Visual Studio for; each starts by check
    - [ ] **Two quick checks** (S each, build only if missing): Roslyn's "configure severity" code actions in VS Code; inline values while debugging with both C# extensions
    - Wait for an issue: Go to Base for members, Value Tracking (through our server extension), live source-generator output, test-data inlay hints. Skip: postfix templates, smart completion, `.DotSettings`, JetBrains annotations, ReSharper Build
 
+7. [ ] **Test Explorer follows test project changes without a build** (S-M, [#9](https://github.com/hempe/vscode-dot-studio/issues/9)): a changed test project file (a framework taken out of `TargetFrameworks`, a new test package) re-discovers that project, as jomblebee's does; and a missing runtime (`net8.0` not installed) gets a plain message naming the runtime instead of `dotnet`'s error
+
 Not in 1.4: Docker support / F5 inside a container (stays On request below: the team runs integration tests with Podman through Testcontainers, transparently), DotRush (#27, own branch).
 
 ## On request
