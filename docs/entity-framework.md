@@ -10,6 +10,8 @@ Projects that reference Entity Framework Core (any `Microsoft.EntityFrameworkCor
 | **Generate SQL Script...** | `dotnet ef migrations script <from> <to>`, for deployments: pick **From** (default **(initial)**, the empty database), **To** (default the last migration) and whether the script is **idempotent** (it checks the migrations history table before each migration, so it can run against a database at any migration; SQLite cannot do that). The script opens in an unsaved SQL editor; save it where your deployment wants it |
 | **Remove Last Migration** | `dotnet ef migrations remove`, after asking; fails when the migration is already applied to the database |
 
+![Entity Framework on Shop.Web: Generate SQL Script... (From, To, not idempotent) opens the script with CREATE TABLE in an unsaved SQL editor; Update Database to Migration... lists the migrations as not applied, updates to InitialCreate in the terminal, and then shows it as applied](images/entity-framework.gif)
+
 **Startup project:** EF reads the connection string and services from a project that can start. A web or console project is its own startup project; for a library with the DbContext (the usual layout) the solution's [startup project](run-and-debug.md) is used, passed as `--startup-project`. When there is none, the extension asks you to set one.
 
 **DbContext:** found with `dotnet ef dbcontext list`; with more than one you pick which (`--context`).

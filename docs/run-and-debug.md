@@ -6,6 +6,8 @@ Right-click a project > **Set as Startup Project**. It is offered on projects th
 
 The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started. To hide it, right-click the status bar and untick **Startup Project**.
 
+![The startup project in the status bar (Shop.Web: http, at the left) and its picker: the projects that can start and Launch Profile...](images/startup-project.png)
+
 Setting it writes two entries, keeping your other configurations and comments:
 - a `Startup` configuration in `.vscode/launch.json` (the program, its working folder, the launch profile, the browser), and
 - a `StartupPreBuild` task in `.vscode/tasks.json` that builds the project before each start.

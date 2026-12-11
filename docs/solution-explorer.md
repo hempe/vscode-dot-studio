@@ -15,6 +15,8 @@ The solution as Visual Studio shows it: solution folders, projects, their files 
 
 **Solution items** are added as in Visual Studio. Right-click the solution or a solution folder > **Add New Item...** (Ctrl+Shift+A) creates a file next to the solution: a Text File or JSON File with the name you type, or a `dotnet new` config file (`.editorconfig`, `.gitignore`, `.gitattributes`, `global.json`, `nuget.config`, the tool manifest, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`). The file goes in the solution's folder on disk also for a solution folder, is added to that solution folder (on the solution: to **Solution Items**, created when there is none), and opens in the editor. A file of that name already there: it asks before replacing it. **Add Solution Item...** (Shift+Alt+A, Visual Studio's Add Existing Item) adds a file that already exists, without copying it.
 
+![Add New Item on the solution: the files it can add as solution items, EditorConfig file selected](images/add-new-item-solution.png)
+
 Solution folders next to each other cannot share a name (upper and lower case count as the same, as MSBuild requires): Add and Rename Solution Folder say so. Remove Solution Folder removes everything in it, projects of every type included.
 
 **File nesting** works like Visual Studio's: `Index.cshtml.cs` sits under `Index.cshtml`, `Form1.Designer.cs` under `Form1.cs`, `appsettings.Development.json` under `appsettings.json`, `Order.Part.cs` (a part of a partial class, as Extract Members to Partial Class names it) under `Order.cs`. Renaming the parent renames the nested files with it. The setting `shinobi.solutionExplorer.fileNesting` switches it off or adds Visual Studio's web rules (`site.min.js` under `site.js` under `site.ts`), like Visual Studio's File Nesting button.
@@ -90,6 +92,8 @@ F# compiles the files of a project in the order of the `<Compile Include>` items
 - **Drag and drop** and **Cut** / **Paste** to another folder of the project keep the file's place in the compile order: only the `Include` gets the new path (a folder's files each keep theirs), its metadata stays. Visual Studio moves the item to the end of that folder's files, which can put a type below the files that use it and break the build; here the build stays as it was, and Move Up / Move Down change the order. **Copy** / **Paste** (Ctrl+drag) within the project puts the copy right below the original, in the same folder ("Report - Copy.fs") or another; a copied folder's files go right below the original folder's last file. Moved or copied to another F# project, a file leaves the first project file (when moved) and is added after the last file of its folder in the other (of the project, when the folder has none); from a C# project, it is added there. C# and Visual Basic projects are not edited (their SDK takes in what is on disk).
 
 Moving a file below a file that uses it breaks the build, as in Visual Studio (`error FS0039: The pattern discriminator 'Circle' is not defined`); Move Up puts it back.
+
+![F# compile order: Move Down on Types.fs (Area.fs comes first in the tree and the project file), the build fails with FS0039, Alt+Up moves it back, Add Below > New Item... puts Shapes.fs right below it](images/fsharp-order.gif)
 
 ## Keyboard
 
@@ -224,6 +228,8 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
 
 Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the solution lists (a file ending in `proj`): a SQL database project (`.sqlproj`), the JavaScript project of Visual Studio's "ASP.NET Core with React" (Angular, Vue) templates (`.esproj`), shared projects (`.shproj`), Docker Compose (`.dcproj`), WiX installers (`.wixproj`), C++ (`.vcxproj`), Python (`.pyproj`) and others (asked for in vscode-solution-explorer's #327). They show with their files and can be built, and that is all: no Dependencies, NuGet, references, Properties or run.
 
+![Other project types: a SQL database project (Db, database icon) and a JavaScript project (web.client, braces) open with their files, Docker Compose and a shared project with the plain project icon](images/any-project-types.png)
+
 - **Icons:** a database for a SQL database project, braces in JavaScript yellow for a JavaScript project, the plain project icon for the others (unless your file icon theme has one for the file type).
 - **Files:** what MSBuild says the project contains, as for .NET projects (an SDK-style `.sqlproj` lists its `.sql` files, an `.esproj` everything but `node_modules`). A project MSBuild cannot read here (a shared project or a C++ project needs Visual Studio's MSBuild, which `dotnet msbuild` does not have) shows the files in its folder, without `bin`, `obj` and `node_modules`, and its tooltip says so. A shared project shows its files, not its `.projitems`.
 - **Menu:** Edit Project File, Unload Project, Add Existing Item, Add File, Add Folder, Cut and Paste, Rename (F2: the project file and its solution entry), Remove and Delete, Build, Rebuild, Clean, Copy Full Path, Reveal in File Explorer, Open in Terminal ([Context menus](context-menus.md)).
@@ -242,6 +248,8 @@ There is no offer when a `.slnx` of the same name already exists.
 ## Unload and reload projects
 
 **Unload Project** on a project (like Visual Studio's) leaves it out of solution builds: the project stays in the tree, greyed out as "(unloaded)", collapsed and without files, and its menu shrinks to Reload Project, Edit Project File, Remove, Delete and the path commands. Build, Rebuild, Clean and Restore on the solution (and Ctrl+Shift+B) then run through a solution filter of the other projects, which the extension writes to your temp folder. **Reload Project** takes it back.
+
+![Unload Project on two projects at once (Ctrl+click): the question about the unsaved file in Shop.Worker, Don't Save, both greyed out as (unloaded); then Reload Project](images/unload-reload.gif)
 
 As in Visual Studio, an unloaded project is gone for IntelliSense too: with the C# extension, the language server opens a solution filter of the other projects (`.vs/<solution>/<solution>.slnf`, with a `.gitignore` of `*` next to it, so it never reaches git), named in `dotnet.defaultSolution` in the workspace settings; no squiggles in the unloaded project's files, and rename and other refactorings leave it alone. Reload Project puts the setting back (the solution itself when the workspace has several, else no setting). After a manual restart of the language server (.NET: Restart Language Server) it opens the whole solution again until the next Unload or the next start of VS Code.
 
@@ -283,3 +291,5 @@ A folder with a solution and a filter still opens the solution: as in Visual Stu
 - `manual`: the extension does not move it; it stays where you drag it.
 
 The change applies right away, no reload.
+
+![The Solution Explorer in VS Code's Explorer, under the files (location: explorer); no icon of its own in the activity bar](images/explorer-location.png)
