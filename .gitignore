@@ -55,3 +55,6 @@ docs/superpowers/
 # Claude Code: local settings and the worktrees of parallel agents
 .claude/settings.local.json
 .claude/worktrees/
+
+# Throwaway Playwright probes (kept locally to rerun an investigation)
+scripts/spikes/playwright/*.tmp.mjs
