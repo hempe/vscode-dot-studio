@@ -93,7 +93,7 @@ export class UnloadedProjects {
      */
     private static unloadedOf(open: OpenFilter, projects: readonly string[]): string[] {
         const inFilter = keys(open.filterProjects);
-        const session = this.sessions()[key(open.filterPath)];
+        const session = this.sessionOf(open.filterPath);
         // Spelled as the solution has them
         const normalized = projects.map(p => path.normalize(p));
         if (session && session.hash === open.hash) {
@@ -137,12 +137,11 @@ export class UnloadedProjects {
 
     /** The filter file was rewritten by us (its solution was renamed): its session stays the one of the new content */
     static async keepSession(filterPath: string, hashBefore: string, hashAfter: string): Promise<void> {
-        const sessions = this.sessions();
-        const session = sessions[key(filterPath)];
+        const session = this.sessionOf(filterPath);
         if (session?.hash !== hashBefore) {
             return;
         }
-        this.sessionCache = { ...sessions, [key(filterPath)]: { ...session, hash: hashAfter } };
+        this.sessionCache = { ...this.otherSessions(filterPath), [path.normalize(filterPath)]: { ...session, hash: hashAfter } };
         await this.state?.update(SESSIONS_KEY, this.sessionCache);
     }
 
@@ -162,15 +161,29 @@ export class UnloadedProjects {
         return open && { filterPath: open.filterPath, filterProjects: open.filterProjects, hash: open.hash };
     }
 
+    /**
+     * The session of a filter. Stored under the filter path as it was opened; found also under another case where case does not count
+     */
+    private static sessionOf(filterPath: string): FilterSession | undefined {
+        const wanted = key(filterPath);
+        return Object.entries(this.sessions()).find(([stored]) => key(stored) === wanted)?.[1];
+    }
+
+    /** The sessions of the other filters */
+    private static otherSessions(filterPath: string): Record<string, FilterSession> {
+        const wanted = key(filterPath);
+        return Object.fromEntries(Object.entries(this.sessions()).filter(([stored]) => key(stored) !== wanted));
+    }
+
     private static sessions(): Record<string, FilterSession> {
         this.sessionCache ??= this.state?.get<Record<string, FilterSession>>(SESSIONS_KEY) ?? {};
         return this.sessionCache;
     }
 
     private static async writeSession(open: OpenFilter, unloaded: string[]): Promise<void> {
-        // The sessions of filters whose file is gone are dropped (the key is the filter path, lower-cased where case does not count)
-        const kept = Object.entries(this.sessions()).filter(([filterKey]) => fs.existsSync(filterKey));
-        const next = { ...Object.fromEntries(kept), [key(open.filterPath)]: { hash: open.hash, unloaded, known: open.known ?? [] } };
+        // The sessions of filters whose file is gone are dropped
+        const kept = Object.entries(this.otherSessions(open.filterPath)).filter(([filterPath]) => fs.existsSync(filterPath));
+        const next = { ...Object.fromEntries(kept), [path.normalize(open.filterPath)]: { hash: open.hash, unloaded, known: open.known ?? [] } };
         this.sessionCache = next;
         await this.state?.update(SESSIONS_KEY, next);
     }
@@ -183,7 +196,7 @@ export class UnloadedProjects {
     static list(solutionPath: string): string[] {
         const open = this.openFilters.get(key(solutionPath));
         if (open) {
-            return open.known ? this.sessions()[key(open.filterPath)]?.unloaded ?? [] : [];
+            return open.known ? this.sessionOf(open.filterPath)?.unloaded ?? [] : [];
         }
         // Stored under the solution's own spelling
         return this.all()[path.normalize(solutionPath)] ?? [];

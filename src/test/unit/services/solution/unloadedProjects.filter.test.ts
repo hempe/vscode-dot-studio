@@ -73,9 +73,9 @@ describe('UnloadedProjects with a solution filter open', () => {
         expect(Object.keys(state.get<Record<string, unknown>>('shinobi.filterSessions')!).sort()).toEqual([__filename, filter].sort());
     });
 
-    describe('on Windows, where paths are compared without case', () => {
+    describe('on Windows and macOS, where paths are compared without case', () => {
         const platform = process.platform;
-        beforeEach(() => { Object.defineProperty(process, 'platform', { value: 'win32' }); });
+        beforeEach(() => { Object.defineProperty(process, 'platform', { value: 'darwin' }); });
         afterEach(() => { Object.defineProperty(process, 'platform', { value: platform }); });
 
         it('a filter project in another case is loaded; the unloaded ones are spelled as the solution has them', () => {
@@ -83,6 +83,23 @@ describe('UnloadedProjects with a solution filter open', () => {
             expect(UnloadedProjects.list(sln)).toEqual([tests]);
             expect(UnloadedProjects.isUnloaded(sln, tests.toLowerCase())).toBe(true);
             expect(UnloadedProjects.activeFilter(sln.toLowerCase())?.filterPath).toBe(filter);
+        });
+
+        it('forgets the sessions of filters whose file is gone, keeps the others under their own spelling', async () => {
+            const kept = { hash: 'x', unloaded: [], known: [] };
+            await state.update('shinobi.filterSessions', { [path.resolve('/gone/Old.slnf')]: kept, [__filename]: kept });
+            UnloadedProjects.initialize(state as never);
+            UnloadedProjects.openFilter(sln, filter, [web], [web, core], 'h1');
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(Object.keys(state.get<Record<string, unknown>>('shinobi.filterSessions')!).sort()).toEqual([__filename, filter].sort());
+        });
+
+        it('finds a session written under another case of the filter path', async () => {
+            UnloadedProjects.openFilter(sln, filter, [web], [web, core, tests], 'h1');
+            await UnloadedProjects.setUnloadedMany(sln, [core], false);
+            UnloadedProjects.closeFilter(sln);
+            UnloadedProjects.openFilter(sln, filter.toUpperCase(), [web], [web, core, tests], 'h1');
+            expect(UnloadedProjects.list(sln)).toEqual([tests]);
         });
 
         it('a project reloaded in another case is reloaded', async () => {
