@@ -17,6 +17,7 @@ import { isExcluded } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
+import { activeProjectBuild } from './services/build/activeBuild';
 import { SlnxMigration } from './services/solution/slnxMigration';
 import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
@@ -151,6 +152,8 @@ export function activate(context: vscode.ExtensionContext) {
     void updateDotnetContext();
 
     BuildConfiguration.initialize(context.workspaceState);
+    // The tree evaluates each project in the configuration it builds in for the toolbar's solution configuration
+    ProjectItemsService.instance.useBuild(activeProjectBuild);
     StartupChoice.initialize(context.workspaceState);
     SlnxMigration.initialize(context.workspaceState);
     LegacyConfigOffer.initialize(context.workspaceState);

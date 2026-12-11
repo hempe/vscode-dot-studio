@@ -10,6 +10,7 @@ import { DebugConfigService } from '../services/debug/debugConfigService';
 import { StartupChoice } from '../services/debug/startupProfiles/startupChoice';
 import { configurationProjectsOf, readConfigurationModel } from '../services/build/configurationManager/configurationManager';
 import { ConfigurationModel } from '../services/build/configurationManager/model';
+import { BuildConfiguration } from '../services/build/buildConfiguration';
 import { Project } from './Project';
 import { logger } from './logger';
 import { SimpleDebounceManager } from '../services/shared/debounceManager';
@@ -190,11 +191,10 @@ export class Solution {
             this.setupLaunchJsonWatcher();
 
             // A reloaded project was not evaluated by MSBuild while unloaded (the others return their cached list)
-            this._disposables.push(UnloadedProjects.onDidChange(() => {
-                for (const project of this._projects.values()) {
-                    void project.evaluateItems();
-                }
-            }));
+            this._disposables.push(UnloadedProjects.onDidChange(() => this.evaluateProjects()));
+            // Items and packages can be conditional on the configuration: the tree follows the active one (a pair
+            // evaluated before is cached, so switching back costs no MSBuild run)
+            this._disposables.push(BuildConfiguration.onDidChange(() => this.showConfiguration()));
 
             // Parse the solution file initially
             await this.parseSolutionFile();
@@ -278,12 +278,28 @@ export class Solution {
         }
     }
 
+    /** Asks each project for its items again: those already evaluated for what they are asked now return their cached list */
+    private evaluateProjects(): void {
+        for (const project of this._projects.values()) {
+            void project.evaluateItems();
+        }
+    }
+
+    /** Shows each project's items in the active configuration (cached ones at once) */
+    private showConfiguration(): void {
+        for (const project of this._projects.values()) {
+            void project.showConfiguration();
+        }
+    }
+
     private async handleSolutionFileChanged(): Promise<void> {
         log.debug('Solution file changed, reparsing...');
 
         try {
             await this.parseSolutionFile();
             await this.initializeProjects(true);
+            // Configuration Manager may have mapped the active configuration to another project configuration
+            this.showConfiguration();
 
             // Notify UI that solution has changed
             this._changeEmitter.fire();

@@ -50,7 +50,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Move projects and solution folders with Cut and Paste | Done, 1.2.0 | [Solution Explorer](solution-explorer.md#drag-and-drop) |
 | Update... on a package in the tree | Done, 1.2.0 | [NuGet](nuget.md) |
 | Refresh button | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
-| The tree follows the active solution configuration | Planned | |
+| The tree follows the active solution configuration | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#toolbar) |
 | Pre-build and post-build events in Project Properties (asked for in their issues, #17) | Done, 1.3.0 | [Project Properties](project-properties.md#build-events) |
 | The Solution Explorer inside VS Code's Explorer | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#moving-the-solution-explorer) |
 | F# compile order: Add Above/Below, Move Up/Down (asked for in their issues, #131, #270, #282) | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#f-compile-order) |

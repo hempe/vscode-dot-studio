@@ -43,6 +43,8 @@ On the left, two dropdowns for what is built and run, like Visual Studio's: the 
 | Collapse All | Collapses everything; the solution keeps showing its top level |
 | ... More | **Open Solution...** and **Create New Project...** |
 
+**The tree follows the configuration.** Files and packages that a project has in one configuration only (`<Compile Include="DebugOnly.cs" Condition="'$(Configuration)' == 'Debug'" />`, `<None Include="appsettings.Release.json" Condition="'$(Configuration)'=='Release'" />`, a `PackageReference` in a conditional `ItemGroup`, the same with `$(Platform)`) show in the tree and under Dependencies > Packages when the configuration chosen in the dropdown has them, in the project configuration and platform the [Configuration Manager](configuration-manager.md) maps it to, as the build uses. Switching asks MSBuild once per project and configuration (a moment); switching back is instant, and open folders stay open. Visual Studio's classic Solution Explorer shows such items in every configuration.
+
 ## Show All Files and linked files
 
 The toolbar's Show All Files button works like Visual Studio's. It is off by default and remembered for each solution.

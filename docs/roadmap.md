@@ -34,7 +34,7 @@ Checks and tests first, because they find the bugs:
   - [x] ~~Any MSBuild project (`*proj`) in the solution shows with its files and builds, no per-type features (their #327; covers `.dcproj`, `.shproj`, `.wixproj`); extras only for `.esproj` (icon, the npm build in the build output) and SDK-style `.sqlproj` (icon). Not `.njsproj` (replaced by `.esproj`)~~ done, 1.3.0
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
-  - [ ] The tree follows the active solution configuration
+  - [x] ~~The tree follows the active solution configuration~~ done, 1.3.0
   - [x] ~~Pre-build and post-build events in Project Properties (Build > Events)~~ done, 1.3.0
   - [x] ~~F# compile order: Add Above/Below, Move Up/Down~~ done, 1.3.0
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page: checked 2026-12-11 without a Chinese Windows, not affected as far as the SDK goes. Builds, tests and runs go through VS Code's terminals, which decode the console's code page. Where we read `dotnet` output through a pipe, the SDK (7.0.3xx and later) writes UTF-8 when its UI language is not English on Windows 10 1909 or later (`UILanguageOverride` in dotnet/sdk); `DOTNET_CLI_FORCE_UTF8_ENCODING` only matters before Windows 10 1909 and the .NET 10 SDK no longer reads it, so we don't set it. The template list already gets `DOTNET_CLI_UI_LANGUAGE`. Still to try on a real Windows: an English UI on a system with a Chinese or Japanese code page and a project path with such characters (the paths MSBuild gives back in `-getProperty` JSON)
@@ -48,7 +48,7 @@ Checks and tests first, because they find the bugs:
   7. ~~Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)~~ done, 1.3.0
   8. ~~Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)~~ done, 1.3.0
   9. ~~F# compile order (M)~~ done, 1.3.0
-  10. The tree follows the active solution configuration (S; not Visual Studio's classic behaviour — Microsoft's docs say Solution Explorer ignores item conditions — but used in the team's projects, decided 2026-12-11)
+  10. ~~The tree follows the active solution configuration (S; not Visual Studio's classic behaviour — Microsoft's docs say Solution Explorer ignores item conditions — but used in the team's projects, decided 2026-12-11)~~ done, 1.3.0
   11. Convert to Central Package Management (M)
   12. NuGet versions and completion in project files and `Directory.*.props` (M, after 11): completion of ids and versions from the solution's `nuget.config` feeds (with credentials, like the NuGet manager), hover "4.3.0 available", an outdated version gets a yellow wavy underline as an editor decoration (not a diagnostic: no Problems/Error List noise), quick fix opens the NuGet manager at the package (decided 2026-12-11)
   13. ~~Options tab (M, once most settings exist)~~ done, 1.3.0
