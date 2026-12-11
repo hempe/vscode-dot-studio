@@ -48,10 +48,10 @@ Checks and tests first, because they find the bugs:
   9. F# compile order (M)
   10. The tree follows the active solution configuration (S; not Visual Studio's classic behaviour — Microsoft's docs say Solution Explorer ignores item conditions — but used in the team's projects, decided 2026-12-11)
   11. Convert to Central Package Management (M)
-  12. NuGet versions and completion in project files and `Directory.*.props` (M, after 11)
+  12. NuGet versions and completion in project files and `Directory.*.props` (M, after 11): completion of ids and versions from the solution's `nuget.config` feeds (with credentials, like the NuGet manager), hover "4.3.0 available", an outdated version gets a yellow wavy underline as an editor decoration (not a diagnostic: no Problems/Error List noise), quick fix opens the NuGet manager at the package (decided 2026-12-11)
   13. Options tab (M, once most settings exist)
-  14. Test Run Dashboard (M-L)
-  15. Code coverage (L, after 14)
+  14. Test Run Dashboard (M-L): the user looks at jomblebee's first ([description](https://github.com/Jomblebee/csharp-solution-explorer/blob/HEAD/docs/test-explorer.md#test-run-dashboard): progress over all projects, live counts, time left from earlier durations, failures, slowest tests, re-run buttons) and decides whether it is worth it next to VS Code's Test Results
+  15. Code coverage (L, needs more thinking): only as a separate "Run with Coverage" profile (Visual Studio's coverage slows everything; a normal run must stay as fast); open: which collector — jomblebee picks by platform (MTP: `Microsoft.Testing.Extensions.CodeCoverage`, version matched to MTP; VSTest: `coverlet.collector`), the team uses its own script — maybe read the Cobertura file a script writes (path in a setting) instead of collecting; shown with VS Code's coverage API
   16. DotRush decision, then own debugger, then debugging in an external terminal with netcoredbg, then own C# language server (L-XL, may come from DotRush)
 - [x] ~~Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console~~ done, 1.3.0
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
