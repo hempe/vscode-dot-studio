@@ -20,6 +20,17 @@ try {
         hit: await win.locator('.monaco-editor .coverage-deco-gutter.coverage-deco-hit').count(),
         miss: await win.locator('.monaco-editor .coverage-deco-gutter.coverage-deco-miss').count(),
     });
+    /** The first and last line number the active editor draws */
+    const linesOnScreen = async () => {
+        const numbers = (await win.locator('.monaco-editor .margin .line-numbers').allInnerTexts().catch(() => [])).map(Number).filter(n => n > 0);
+        return numbers.length ? `${Math.min(...numbers)}-${Math.max(...numbers)}` : 'none';
+    };
+    const goToLine = async line => {
+        await win.keyboard.press('Control+g');
+        await win.keyboard.type(String(line));
+        await win.keyboard.press('Enter');
+        await win.waitForTimeout(800);
+    };
     const shown = async () => { const g = await gutter(); return g.hit + g.miss > 0; };
     const waitFor = async (condition, seconds) => {
         for (let i = 0; i < seconds * 2; i++) {
@@ -51,10 +62,15 @@ try {
         check('Run All Tests with Coverage ends', await runAll('Test: Run All Tests with Coverage'));
         check('the editor marks covered and missed lines', await waitFor(shown, 60));
         const g = await gutter();
-        console.log(`      gutter: ${JSON.stringify(g)}`);
+        console.log(`      gutter: ${JSON.stringify(g)}, lines on screen ${await linesOnScreen()}`);
         check('9 lines covered: Add, Subtract and Multiply (tested on net10.0 only, merged with net8.0)', g.hit === 9, JSON.stringify(g));
+        // The editor draws only the lines on screen: a smaller window (Windows CI) ends above Divide
+        await goToLine(27);
+        const divide = await gutter();
+        console.log(`      at Divide: ${JSON.stringify(divide)}, lines on screen ${await linesOnScreen()}`);
         // VS Code draws some missed lines of Divide (its branch line) differently: not counted one by one
-        check('Divide\'s lines missed', g.miss > 0, JSON.stringify(g));
+        check('Divide\'s lines missed', divide.miss > 0, JSON.stringify(divide));
+        await goToLine(1);
         await win.keyboard.press('Control+Shift+p');
         await win.keyboard.type('Focus on Test Coverage View');
         await pickQuick(win, /Focus on Test Coverage View/);

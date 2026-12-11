@@ -89,6 +89,18 @@ export function mergeCoverage(reports: readonly CoverageReport[]): CoverageRepor
     return merged;
 }
 
+/** A source file's lines, without their line endings (CRLF or LF) */
+export function sourceLines(text: string): string[] {
+    return text.split(/\r?\n/);
+}
+
+/** The columns of a line's code (1-based) in sourceLines, without its indentation; undefined for an empty or missing line */
+export function statementSpan(lines: readonly string[], line: number): { start: number; end: number } | undefined {
+    const content = lines[line - 1] ?? '';
+    const end = content.trimEnd().length;
+    return end > 0 ? { start: content.length - content.trimStart().length, end } : undefined;
+}
+
 /** Covered and coverable lines and branches of a file */
 export function coverageCounts(lines: ReadonlyMap<number, LineCoverage>): { covered: number; total: number; branchesCovered: number; branches: number } {
     let covered = 0;

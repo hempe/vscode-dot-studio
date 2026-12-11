@@ -4,7 +4,7 @@ import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { t } from '../../../core/i18n';
 import { Settings } from '../../shared/settings';
-import { CoverageReport, coverageCounts, LineCoverage, mergeCoverage, parseCobertura } from './cobertura';
+import { CoverageReport, coverageCounts, LineCoverage, mergeCoverage, parseCobertura, sourceLines, statementSpan } from './cobertura';
 import { clearsCoverageForFileChange, clearsCoverageForTask, isHotReloadTerminal } from './coverageClearing';
 import { isCoverageReport, reportFolderName, reportWatchGlob } from './reportFiles';
 
@@ -145,14 +145,13 @@ export class CoverageView implements CoverageSink {
         }
         let text: string[] = [];
         try {
-            text = fs.readFileSync(file.uri.fsPath, 'utf8').split(/\r?\n/);
+            text = sourceLines(fs.readFileSync(file.uri.fsPath, 'utf8'));
         } catch {
             // Gone since the run: whole lines without their lengths
         }
         return [...lines].sort(([a], [b]) => a - b).map(([number, line]) => {
-            const content = text[number - 1] ?? '';
-            const start = content.length - content.trimStart().length;
-            const location = content ? new vscode.Range(number - 1, start, number - 1, content.trimEnd().length) : new vscode.Position(number - 1, 0);
+            const span = statementSpan(text, number);
+            const location = span ? new vscode.Range(number - 1, span.start, number - 1, span.end) : new vscode.Position(number - 1, 0);
             const branches = line.branches
                 ? Array.from({ length: line.branches.total }, (_, index) => new vscode.BranchCoverage(index < line.branches!.covered ? 1 : 0))
                 : undefined;

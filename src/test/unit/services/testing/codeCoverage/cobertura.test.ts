@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { coverageCounts, mergeCoverage, parseCobertura } from '../../../../../services/testing/codeCoverage/cobertura';
+import { coverageCounts, mergeCoverage, parseCobertura, sourceLines, statementSpan } from '../../../../../services/testing/codeCoverage/cobertura';
 
 /** coverlet.collector's shape: sources `/`, file names relative to it, the lines once per method and once per class */
 const net8 = `<?xml version="1.0" encoding="utf-8"?>
@@ -107,6 +107,24 @@ describe('parseCobertura', () => {
 
     it('reads nothing from a file that is not Cobertura', () => {
         expect(parseCobertura('<RunSettings />').size).toBe(0);
+    });
+});
+
+describe('statementSpan', () => {
+    // Calculator.cs of the fixture as a Windows checkout has it (CRLF)
+    const crlf = ['namespace Calc;', '', 'public static class Calculator', '{', '    public static int Divide(int a, int b)', '    {', '        if (b == 0)', '        {',
+        '            throw new System.DivideByZeroException();', '        }', '        return a / b;', '    }', '}', ''].join('\r\n');
+
+    it('the code of a line without its indentation and without the \\r of CRLF', () => {
+        expect(statementSpan(sourceLines(crlf), 6)).toEqual({ start: 4, end: 5 });
+        expect(statementSpan(sourceLines(crlf), 7)).toEqual({ start: 8, end: 19 });
+        expect(statementSpan(sourceLines(crlf), 9)).toEqual({ start: 12, end: 53 });
+        expect(statementSpan(sourceLines(crlf.replace(/\r\n/g, '\n')), 9)).toEqual({ start: 12, end: 53 });
+    });
+
+    it('none for an empty line or one past the end (the whole line is marked then)', () => {
+        expect(statementSpan(sourceLines(crlf), 2)).toBeUndefined();
+        expect(statementSpan(sourceLines(crlf), 40)).toBeUndefined();
     });
 });
 
