@@ -10,6 +10,7 @@ import { DebugConfigService } from '../debug/debugConfigService';
 import { TemplateInfo, WizardInit, WizardTemplate } from '../../types/templateWizard';
 import { optionArgs, readTemplates } from './templateCache';
 import { BUILTIN_ITEMS, builtinItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
+import { PLAIN_FILES, plainFileName, solutionItemFileName, solutionItemTemplates } from './solutionItemTemplates';
 import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommonFramework, solutionLayout } from './newProject';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
@@ -190,6 +191,53 @@ export async function newItemWizard(folder: string, projectPath: string): Promis
         location: folder,
         preferredValues: namespace ? { namespace } : {},
     };
+}
+
+/** The templates of Add New Item on the solution or a solution folder: plain files, then the solution-level `dotnet new` items */
+export async function solutionItemWizardTemplates(): Promise<WizardTemplate[]> {
+    const shown = {
+        text: { name: t('Text File'), description: t('An empty text file') },
+        json: { name: t('JSON File'), description: t('An empty JSON file') },
+    };
+    const plain: WizardTemplate[] = PLAIN_FILES.map(file => ({
+        id: `${BUILTIN_PREFIX}${file.kind}`, ...shown[file.kind], tags: ['General'],
+        defaultName: file.defaultName, needsName: true, options: [],
+    }));
+    return [...plain, ...solutionItemTemplates(await templates()).map(template => wizardTemplate(template))];
+}
+
+/** The file a solution item will be written to in `folder`, to ask before it replaces one; undefined for an unknown template */
+export function solutionItemPath(templateId: string, folder: string, name: string): string | undefined {
+    const plain = PLAIN_FILES.find(file => `${BUILTIN_PREFIX}${file.kind}` === templateId);
+    if (plain) {
+        return path.join(folder, plainFileName(plain, name));
+    }
+    const template = cachedTemplates.find(t => t.identity === templateId);
+    const fileName = template && solutionItemFileName(template.shortName);
+    return fileName ? path.join(folder, ...fileName.split('/')) : undefined;
+}
+
+/** Writes a solution item into `folder` (a plain file, or `dotnet new` of the template); `replace` overwrites a file that is there */
+export async function createSolutionItemFile(
+    templateId: string, folder: string, name: string, values: Record<string, string | boolean>, replace: boolean
+): Promise<{ file?: string; error?: string }> {
+    const plain = PLAIN_FILES.find(file => `${BUILTIN_PREFIX}${file.kind}` === templateId);
+    if (plain) {
+        const filePath = path.join(folder, plainFileName(plain, name));
+        await fs.promises.writeFile(filePath, plain.content, { flag: replace ? 'w' : 'wx' });
+        return { file: filePath };
+    }
+    const template = cachedTemplates.find(t => t.identity === templateId);
+    const target = solutionItemPath(templateId, folder, name);
+    if (!template || !target) {
+        return { error: 'Unknown template.' };
+    }
+    const args = ['new', template.shortName, '-o', folder, ...optionArgs(template.options, values), ...(replace ? ['--force'] : [])];
+    const result = await dotnet(args, folder);
+    if (result.code !== 0 || !fs.existsSync(target)) {
+        return { error: failure(`Adding ${template.name}`, result) };
+    }
+    return { file: target };
 }
 
 /** Creates the project and adds it to the solution (folder); returns an error message for the wizard */

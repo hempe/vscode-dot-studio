@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
+import type { Solution } from '../../../core/Solution';
 import { NodeId } from '../nodeIdService';
 import { deleteProjectPlan } from '../../project/deleteProject';
 import { t } from '../../../core/i18n';
@@ -157,6 +158,25 @@ export async function handleRemoveSolutionFolder(nodeId: NodeId): Promise<void> 
     }
 }
 
+/**
+ * The solution folder a new solution item goes in: the folder clicked, or for the solution node
+ * the "Solution Items" folder, created when there is none (as Visual Studio does)
+ */
+export async function solutionItemFolderGuid(solution: Solution, nodeId: NodeId): Promise<string | undefined> {
+    if (nodeId.type === 'solutionFolder') {
+        return nodeId.guid;
+    }
+    if (nodeId.type !== 'solution') {
+        return undefined;
+    }
+    const solutionItemsFolderName = 'Solution Items';
+    if (!solution.getSolutionFolders().some(folder => folder.name === solutionItemsFolderName)) {
+        log.info(`Creating "${solutionItemsFolderName}" folder for solution items`);
+        await solution.addSolutionFolder(solutionItemsFolderName);
+    }
+    return solution.findSolutionFolderGuid(solutionItemsFolderName) ?? undefined;
+}
+
 export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
     try {
         const folderPath = nodeId.path;
@@ -185,25 +205,7 @@ export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
         }
 
         if (fileUri && fileUri[0]) {
-            // Check if we're adding to the solution root or to a specific folder
-            let targetFolderGuid: string | null | undefined;
-
-            if (nodeId.type === 'solution') {
-                // Adding to solution root - ensure "Solution Items" folder exists
-                const solutionItemsFolderName = 'Solution Items';
-                // Check if "Solution Items" folder already exists
-                const existingFolders = solution.getSolutionFolders();
-                const solutionItemsExists = existingFolders.some(folder => folder.name === solutionItemsFolderName);
-
-                if (!solutionItemsExists) {
-                    log.info(`Creating "${solutionItemsFolderName}" folder for solution items`);
-                    await solution.addSolutionFolder(solutionItemsFolderName);
-                }
-                targetFolderGuid = solution.findSolutionFolderGuid(solutionItemsFolderName);
-            } else if (nodeId.type == 'solutionFolder') {
-                // Adding to an existing solution folder
-                targetFolderGuid = nodeId.guid;
-            }
+            const targetFolderGuid = await solutionItemFolderGuid(solution, nodeId);
 
             log.info(`Adding solution item to folder: guid="${targetFolderGuid}"`);
 

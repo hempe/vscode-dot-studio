@@ -1065,5 +1065,9 @@
   "Launch Profile...": "启动配置文件...",
   "The solution has no project that can be started.": "解决方案中没有可启动的项目。",
   "Startup project": "启动项目",
-  "Startup Project": "启动项目"
+  "Startup Project": "启动项目",
+  "Text File": "文本文件",
+  "An empty text file": "空的文本文件",
+  "JSON File": "JSON 文件",
+  "An empty JSON file": "空的 JSON 文件"
 }

@@ -8,7 +8,7 @@ import { logger } from '../../../core/logger';
 import { NodeIdString } from '../../../types/nodeId';
 import { sendToUi } from '../../nuget-view/shared';
 import { projectForPath } from '../../../services/templates/templateService';
-import { openNewItemWizard } from '.././TemplateWizardPanel';
+import { openNewItemWizard, openNewSolutionItemWizard } from '.././TemplateWizardPanel';
 import { t } from '../../../core/i18n';
 
 const log = logger('newItemHandlers');
@@ -32,11 +32,14 @@ export function getContainerDirectory(nodeId: NodeIdString): string | undefined 
     }
 }
 
-/**
- * Handles the addFile action by creating a temporary node in edit mode
- */
-/** "Add New Item...": the template wizard for the folder (or project root) */
+/** "Add New Item...": the template wizard for the folder (or project root), or for the solution's items */
 export async function handleAddNewItemAction(parentNodeId: NodeIdString): Promise<void> {
+    // On the solution or a solution folder: a file next to the solution that becomes a solution item
+    const type = NodeIdService.parse(parentNodeId)?.type;
+    if (type === 'solution' || type === 'solutionFolder') {
+        await openNewSolutionItemWizard(parentNodeId);
+        return;
+    }
     const parentDir = getContainerDirectory(parentNodeId);
     const projectPath = parentDir && projectForPath(parentDir);
     if (!parentDir || !projectPath) {
@@ -46,6 +49,9 @@ export async function handleAddNewItemAction(parentNodeId: NodeIdString): Promis
     openNewItemWizard(parentDir, projectPath);
 }
 
+/**
+ * Handles the addFile action by creating a temporary node in edit mode
+ */
 export async function handleAddFileAction(parentNodeId: NodeIdString, host: NewItemHost): Promise<void> {
     try {
         const parentDir = getContainerDirectory(parentNodeId);

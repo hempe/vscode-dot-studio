@@ -26,8 +26,10 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 
 // The template wizard is a webview panel of its own
 const wizards: { folder: string; projectPath: string }[] = [];
+const solutionItemWizards: string[] = [];
 jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
     openNewItemWizard: (folder: string, projectPath: string) => { wizards.push({ folder, projectPath }); },
+    openNewSolutionItemWizard: async (nodeId: string) => { solutionItemWizards.push(nodeId); },
     openNewProjectWizard: async () => undefined,
 }));
 
@@ -51,6 +53,7 @@ beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => { });
     ui.errors = [];
     wizards.length = 0;
+    solutionItemWizards.length = 0;
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'new-item-')));
     projectPath = at('App', 'App.csproj');
     fs.mkdirSync(at('App', 'Models'), { recursive: true });
@@ -94,6 +97,15 @@ describe('Add New Item...', () => {
     it('opens the wizard at the project folder for a project node', async () => {
         await handleAddNewItemAction(NodeIdService.generateProjectId(projectPath));
         expect(wizards).toEqual([{ folder: at('App'), projectPath }]);
+    });
+
+    it('on the solution and on a solution folder: the wizard for a solution item, as in Visual Studio', async () => {
+        const solutionId = NodeIdService.generateSolutionId(at('App.sln'));
+        const folderId = NodeIdService.generateSolutionFolderId('Tools', at('App.sln'), '{99999999-9999-9999-9999-999999999999}');
+        await handleAddNewItemAction(solutionId);
+        await handleAddNewItemAction(folderId);
+        expect(solutionItemWizards).toEqual([solutionId, folderId]);
+        expect(wizards).toEqual([]);
     });
 
     it('opens nothing for a folder outside every project', async () => {

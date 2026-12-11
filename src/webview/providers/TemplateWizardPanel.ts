@@ -7,6 +7,8 @@ import { createItem, createNewSolution, createProject, newItemWizard, newProject
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
 import { SolutionService } from '../../services/solution/solutionService';
+import { createSolutionItem, newSolutionItemTarget, newSolutionItemWizard } from '../../services/solution/actions/newSolutionItem';
+import { NodeIdString } from '../../types/nodeId';
 
 const log = logger('TemplateWizard');
 
@@ -117,6 +119,26 @@ export function openNewItemWizard(folder: string, projectPath: string): void {
             }
             return result.error;
         });
+}
+
+/** "Add New Item..." on the solution or a solution folder: a file next to the solution, added as a solution item and opened */
+export async function openNewSolutionItemWizard(nodeId: NodeIdString): Promise<void> {
+    // A temporary solution is saved first: the file goes in the solution's folder
+    const solution = SolutionService.getActiveSolution();
+    if (solution?.isTemporary) {
+        try {
+            await solution.ensureSavedForNewProject();
+        } catch (error) {
+            if (isSaveCancelled(error)) {
+                return;
+            }
+            throw error;
+        }
+    }
+    TemplateWizardPanel.open(
+        t('Add New Item: {0}', newSolutionItemTarget(nodeId)),
+        () => newSolutionItemWizard(nodeId),
+        async request => (await createSolutionItem(nodeId, request.templateId, request.name, request.values)).error);
 }
 
 /** Visual Studio's "Create a new project": a new solution with its first project, which then opens */

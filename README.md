@@ -39,7 +39,7 @@ No solution yet? Open a folder of projects, or double-click a `.csproj`, `.sln` 
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](docs/images/temporary-solution.png)
 
-Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
+Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A, also **on the solution and solution folders** for `.editorconfig`, `Directory.Build.props` and other solution items), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
 
 ![The context menu of a web project](docs/images/context-menu.png)
 

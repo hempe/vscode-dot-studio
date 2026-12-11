@@ -1035,9 +1035,14 @@
           "group": "01_group@3"
         },
         {
-          "command": "shinobi.solutionExplorer.addSolutionItem",
+          "command": "shinobi.solutionExplorer.addNewItem",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
           "group": "01_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addSolutionItem",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "group": "01_group@5"
         },
         {
           "command": "shinobi.solutionExplorer.manageNuGetPackagesForSolution",
@@ -1135,9 +1140,14 @@
           "group": "01_group@3"
         },
         {
-          "command": "shinobi.solutionExplorer.addSolutionItem",
+          "command": "shinobi.solutionExplorer.addNewItem",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
           "group": "01_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addSolutionItem",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
+          "group": "01_group@5"
         },
         {
           "command": "shinobi.solutionExplorer.cut",
@@ -2148,7 +2158,7 @@
         "command": "shinobi.solutionExplorer.addNewItem",
         "key": "ctrl+shift+a",
         "mac": "cmd+shift+a",
-        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project|folder)$/"
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(solution|solutionFolder|project|folder)$/"
       },
       {
         "command": "shinobi.solutionExplorer.addExistingItem",
