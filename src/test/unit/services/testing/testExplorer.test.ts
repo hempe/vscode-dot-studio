@@ -48,8 +48,19 @@ jest.mock('vscode', () => {
         dispose: () => { },
     };
     const disposable = { dispose: () => { } };
+    const statusItems: any[] = [];
+    const createStatusBarItem = (id: string) => {
+        const item: any = {
+            id, texts: [] as string[], visible: false, disposed: false,
+            set text(value: string) { item.texts.push(value); }, get text() { return item.texts.at(-1); },
+            show() { item.visible = true; }, hide() { item.visible = false; }, dispose() { item.disposed = true; item.visible = false; },
+        };
+        statusItems.push(item);
+        return item;
+    };
     return {
-        controller, runs, TestMessage,
+        controller, runs, TestMessage, statusItems,
+        StatusBarAlignment: { Left: 1, Right: 2 },
         tests: { createTestController: () => controller },
         TestRunProfileKind: { Run: 1, Debug: 2 },
         Uri: { file: (p: string) => ({ fsPath: require('path').normalize(p) }) },
@@ -59,7 +70,7 @@ jest.mock('vscode', () => {
         debug: { onDidStartDebugSession: () => disposable },
         workspace: { workspaceFolders: undefined, saveAll: async () => true },
         commands: { executeCommand: async () => undefined },
-        window: { showInformationMessage: async (message: string) => { messages.push(message); } },
+        window: { showInformationMessage: async (message: string) => { messages.push(message); }, createStatusBarItem },
         messages,
         TestRunRequest: class { constructor(public include?: any[], public exclude?: any[]) { } },
         CancellationTokenSource: class {
@@ -126,6 +137,7 @@ describe('TestExplorer', () => {
         mock.controller.profiles.length = 0;
         mock.runs.length = 0;
         mock.messages.length = 0;
+        mock.statusItems.length = 0;
     });
 
     it('shows the discovered tests of test projects only', async () => {
@@ -170,6 +182,54 @@ describe('TestExplorer', () => {
         const message = testRun.messages.get('Fails');
         expect(message.message).toMatch(/^Assert.Equal\(\) Failure: Values differ[\s\S]*at X3.Math.MathTests.Fails\(\)/);
         expect(message.location.range.startLine).toBe(4);
+    });
+
+    describe('the time estimate in the status bar', () => {
+        const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
+        const durationStore = () => {
+            let value: unknown;
+            const saved: any[] = [];
+            return { saved, get: () => value, update: (next: unknown) => { value = next; saved.push(next); } };
+        };
+        const texts = (item: any) => item.texts.map((text: string) => text.replace(/^\$\(loading~spin\) /, ''));
+
+        it('counts the results of a run, gone at its end, which stores the durations', async () => {
+            const durations = durationStore();
+            await explorer({ durations }).refresh(false);
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            const [item] = mock.statusItems;
+            expect(texts(item)[0]).toMatch(/^Tests: 0\/\d+ · estimating…$/);
+            expect(texts(item)).toContainEqual(expect.stringMatching(/^Tests: [1-9]\d*\/\d+ · /));
+            expect(item.disposed).toBe(true);
+            expect(durations.saved).toHaveLength(1);
+            expect(Object.keys(durations.saved[0].tests).length).toBeGreaterThan(2);
+        });
+
+        it('estimates the next run from the durations of the last one', async () => {
+            const durations = durationStore();
+            await explorer({ durations }).refresh(false);
+            const [run] = mock.controller.profiles;
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(texts(mock.statusItems[1])[0]).toMatch(/^Tests: 0\/\d+ · less than a minute left$/);
+            expect(durations.saved[1].run).toBe(2);
+        });
+
+        it('is not shown for Debug (a breakpoint is no test time)', async () => {
+            const durations = durationStore();
+            await explorer({ durations, start: async (_project: unknown, args: string[]) => replayApp(args) }).refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(mock.statusItems).toEqual([]);
+            expect(durations.saved).toEqual([]);
+        });
     });
 
     it('saves open edits before it builds, once per run, as Visual Studio does (their #329)', async () => {
@@ -443,6 +503,19 @@ describe('TestExplorer', () => {
             expect(testRun.events).toEqual(expect.arrayContaining(['passed NoDiscountBelowTen', 'failed FailsOnPurpose', 'passed quantity: 10, expected: 10', 'passed quantity: 20, expected: 20']));
             expect(testRun.messages.get('FailsOnPurpose').message).toMatch(/^Assert.Equal\(\) Failure[\s\S]*BulkDiscountTests.cs:line 17/);
             expect(testRun.messages.get('FailsOnPurpose').location.range.startLine).toBe(15);
+        });
+
+        it('holds the time estimate back while they run (their results come in batches)', async () => {
+            const tests = vstestExplorer('XUnit2Tests-discover');
+            await tests.refresh(false);
+            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('XUnit2Tests-run')(port);
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [mock.controller.items.get(xunit2)], exclude: [] }, token);
+
+            const [item] = mock.statusItems;
+            expect(item.texts.map((text: string) => text.replace(/^\$\(loading~spin\) /, ''))).toContainEqual(expect.stringMatching(/^Tests: \d+\/\d+ · running…$/));
+            expect(item.disposed).toBe(true);
         });
 
         it('runs the selected tests only, passing VSTest their test cases', async () => {

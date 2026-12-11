@@ -188,7 +188,11 @@ export function activate(context: vscode.ExtensionContext) {
     registerRenameSync(context);
     // The expired-token message needs the configured sources to know which feed a request went to
     setFeedSources(() => PackageBrowseService.getPackageSources());
-    const testExplorer = new TestExplorer();
+    // The durations of the last test runs, for the time estimate in the status bar
+    const testDurationsKey = 'shinobi.tests.durations';
+    const testExplorer = new TestExplorer({
+        durations: { get: () => context.workspaceState.get(testDurationsKey), update: value => context.workspaceState.update(testDurationsKey, value) },
+    });
     context.subscriptions.push(
         testExplorer,
         // The Solution Explorer calls this once the solution is loaded: tests of built projects show right away
