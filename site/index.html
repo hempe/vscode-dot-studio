@@ -111,6 +111,7 @@
   td { color: var(--light-2); } td.us { color: #fff; background: rgba(255, 255, 255, .07); }
   tbody tr:last-child td.us { border-bottom: 2px solid var(--light); }
   .compare-wrap { overflow-x: auto; }
+  .compare { table-layout: fixed; width: 100%; }
   .fine { margin-top: 16px; font-size: 13px; line-height: 1.6; color: var(--light-dim); }
   .fine a { color: var(--light-2); }
 
@@ -294,6 +295,7 @@
     </div>
     <div class="compare-wrap">
     <table class="compare">
+      <colgroup><col style="width:16%"><col style="width:28%"><col style="width:28%"><col style="width:28%"></colgroup>
       <caption class="sr-only">Shinobi .NET Studio with the C# extension compared with C# Dev Kit and ReSharper for VS Code, as of December 2026</caption>
       <thead><tr><th scope="col">Feature</th><th scope="col" class="us"><img src="assets/icon.png" alt="">Shinobi + C# extension</th><th scope="col">C# Dev Kit</th><th scope="col">ReSharper for VS Code</th></tr></thead>
       <tbody>
