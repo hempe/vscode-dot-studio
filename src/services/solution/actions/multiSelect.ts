@@ -13,6 +13,7 @@ import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
 import { loadDependencies, reloadProjects, unloadProjects } from './loadActions';
 import { UnloadedProjects } from '../unloadedProjects';
+import { deleteToTrash } from '../../shared/deleteToTrash';
 
 const log = logger('multiSelect');
 
@@ -35,9 +36,7 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
             case 'deleteFile':
                 if (await confirm(multiDeleteQuestion(nodes.length,
                     nodes.filter(node => node.type === 'file' && projectsLinking(node.path).length > 0).map(node => node.path)), t('Delete'))) {
-                    for (const node of nodes) {
-                        await vscode.workspace.fs.delete(vscode.Uri.file(node.path), { recursive: true, useTrash: true });
-                    }
+                    await deleteToTrash(nodes.map(node => vscode.Uri.file(node.path)));
                 }
                 break;
             case 'removeProject':

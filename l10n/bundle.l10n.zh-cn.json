@@ -104,6 +104,8 @@
   "Delete the linked file '{0}'?": "是否删除链接文件“{0}”？",
   "Delete the folder '{0}'? Everything in it is moved to the trash.": "是否删除文件夹“{0}”？其中的所有内容都会被移到回收站。",
   "Delete the file '{0}'? It is moved to the trash.": "是否删除文件“{0}”？它将被移到回收站。",
+  "'{0}' cannot be moved to the trash. Delete it permanently?": "无法将“{0}”移到回收站。是否永久删除？",
+  "Delete Permanently": "永久删除",
   "Error deleting: {0}": "删除时出错：{0}",
   "{0} is not a linked file of a project.": "{0} 不是项目的链接文件。",
   "The link to {0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.": "从 {0} 到 {1} 的链接不是独立项：通配符或其他文件（Directory.Build.props、导入文件）添加了它。请在那里移除。",

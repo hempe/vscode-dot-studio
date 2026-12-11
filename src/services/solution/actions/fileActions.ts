@@ -16,6 +16,7 @@ import { NodeIdString } from '../../../types/nodeId';
 import { copyName } from './copyName';
 import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
+import { deleteToTrash } from '../../shared/deleteToTrash';
 
 const log = logger('fileActions');
 
@@ -65,8 +66,9 @@ export async function handleDeleteFile(nodeId: NodeId): Promise<void> {
             if (choice === t('Remove Link')) {
                 await handleRemoveLink(nodeId);
             } else if (choice === t('Delete')) {
-                await vscode.workspace.fs.delete(vscode.Uri.file(filePath), { recursive: false, useTrash: true });
-                log.info(`linked file deleted: ${filePath}`);
+                if (await deleteToTrash([vscode.Uri.file(filePath)], () => false)) {
+                    log.info(`linked file deleted: ${filePath}`);
+                }
             }
             return;
         }
@@ -80,10 +82,10 @@ export async function handleDeleteFile(nodeId: NodeId): Promise<void> {
         );
 
         if (answer === t('Delete')) {
-            const uri = vscode.Uri.file(filePath);
             // To the trash, like VS Code's explorer, so a mistake can be undone
-            await vscode.workspace.fs.delete(uri, { recursive: isDirectory, useTrash: true });
-            log.info(`${itemType} deleted: ${filePath}`);
+            if (await deleteToTrash([vscode.Uri.file(filePath)], () => isDirectory)) {
+                log.info(`${itemType} deleted: ${filePath}`);
+            }
         }
     } catch (error) {
         log.error('Error deleting file/folder:', error);

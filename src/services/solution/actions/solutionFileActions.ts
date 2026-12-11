@@ -7,6 +7,7 @@ import { NodeId } from '../nodeIdService';
 import { deleteProjectPlan } from '../../project/deleteProject';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
+import { deleteToTrash } from '../../shared/deleteToTrash';
 
 const log = logger('solutionFileActions');
 
@@ -288,9 +289,9 @@ export async function handleDeleteProject(nodeId: NodeId): Promise<void> {
             // First remove from solution
             await solution.removeProject(projectPath);
 
-            await vscode.workspace.fs.delete(vscode.Uri.file(plan.path), { recursive: plan.kind === 'folder', useTrash: true });
-
-            log.info(`Project deleted: ${projectPath}`);
+            if (await deleteToTrash([vscode.Uri.file(plan.path)], () => plan.kind === 'folder')) {
+                log.info(`Project deleted: ${projectPath}`);
+            }
         }
     } catch (error) {
         // The temporary solution was not saved: nothing changed, nothing to report

@@ -104,6 +104,8 @@
   "Delete the linked file '{0}'?": "Delete the linked file '{0}'?",
   "Delete the folder '{0}'? Everything in it is moved to the trash.": "Delete the folder '{0}'? Everything in it is moved to the trash.",
   "Delete the file '{0}'? It is moved to the trash.": "Delete the file '{0}'? It is moved to the trash.",
+  "'{0}' cannot be moved to the trash. Delete it permanently?": "'{0}' cannot be moved to the trash. Delete it permanently?",
+  "Delete Permanently": "Delete Permanently",
   "Error deleting: {0}": "Error deleting: {0}",
   "{0} is not a linked file of a project.": "{0} is not a linked file of a project.",
   "The link to {0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.": "The link to {0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.",

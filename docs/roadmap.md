@@ -53,7 +53,8 @@ Checks and tests first, because they find the bugs:
   16. DotRush decision, then own debugger, then debugging in an external terminal with netcoredbg, then own C# language server (L-XL, may come from DotRush)
 - [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
-  - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
+  - [x] Delete without a trash (WSL, Remote-SSH, containers; their #298, #155): done, 1.3.0 (Delete only showed an error, and Delete Project had already removed the project from the solution; now it asks to delete permanently, as VS Code's Explorer does)
+  - [ ] To check: a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
