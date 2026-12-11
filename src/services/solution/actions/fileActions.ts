@@ -17,6 +17,8 @@ import { copyName } from './copyName';
 import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
 import { deleteToTrash } from '../../shared/deleteToTrash';
+import { Placement } from '../../project/items/fsharpOrder';
+import { addToFsharpProject, owningProject, removeFromFsharpProject } from './compileOrderActions';
 
 const log = logger('fileActions');
 
@@ -85,6 +87,7 @@ export async function handleDeleteFile(nodeId: NodeId): Promise<void> {
             // To the trash, like VS Code's explorer, so a mistake can be undone
             if (await deleteToTrash([vscode.Uri.file(filePath)], () => isDirectory)) {
                 log.info(`${itemType} deleted: ${filePath}`);
+                await removeFromFsharpProject(owningProject(nodeId), filePath);
             }
         }
     } catch (error) {
@@ -186,9 +189,12 @@ export async function handleRevealInExplorer(nodeId: NodeId): Promise<void> {
     }
 }
 
-/** "Add Existing Item...": copies the picked files into the project or folder */
-export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
-    const targetDir = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+/**
+ * "Add Existing Item...": copies the picked files into the project or folder. In an F# project they also get their items:
+ * at the end of the folder, or (Add Above / Add Below on a file) right above or below the file, in its folder.
+ */
+export async function handleAddExistingItem(nodeId: NodeId, placement?: Placement): Promise<void> {
+    const targetDir = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.type === 'file' ? path.dirname(nodeId.path) : nodeId.path;
     const files = await vscode.window.showOpenDialog({
         canSelectMany: true,
         canSelectFiles: true,
@@ -201,7 +207,7 @@ export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
         return;
     }
     try {
-        await copyExistingItems(files.map(file => file.fsPath), targetDir, async fileName => {
+        const added = await copyExistingItems(files.map(file => file.fsPath), targetDir, async fileName => {
             const replace = await vscode.window.showWarningMessage(
                 t('A file with the name \'{0}\' already exists. Do you want to replace it?', fileName),
                 { modal: true },
@@ -209,6 +215,7 @@ export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
             );
             return replace === t('Replace');
         });
+        await addToFsharpProject(owningProject(nodeId), added, placement ?? { position: 'end', folder: targetDir });
     } catch (error) {
         log.error('Error adding existing items:', error);
         vscode.window.showErrorMessage(t('Error adding existing items: {0}', error instanceof Error ? error.message : error));

@@ -27,6 +27,7 @@ More templates: `dotnet new install <package>`, e.g. `dotnet new install Microso
 Right-click a project or folder > **Add New Item...**:
 
 - **Built in:** Class, Interface, Record, Enum, Struct, with the namespace of the folder.
+- **Built in, F# projects:** Source File (`.fs`, a module named after the file), Signature File (`.fsi`), Script File (`.fsx`). The project file gets the file's item at the end of the folder in the compile order; Add Above / Add Below on a file put it right above or below that file, see [F# compile order](solution-explorer.md#f-compile-order).
 - **From `dotnet new`:** API controllers, Razor pages and components, test classes, config files (`.gitignore`, `.editorconfig`, `global.json`, ...) and your own item templates, with their settings.
 
 The new file opens in the editor. **Add File...** creates an empty file instead; **Add Existing Item...** copies files in.

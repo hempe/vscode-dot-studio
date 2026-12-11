@@ -13,6 +13,7 @@ import { DebugConfigService } from '../../debug/debugConfigService';
 import { dependentRenames } from '../../templates/dependentRenames';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
+import { owningProject, renameInFsharpProject } from './compileOrderActions';
 
 const log = logger('renameActions');
 
@@ -114,11 +115,14 @@ export async function handleRename(nodeId: NodeId, newName: string, itemType?: s
                         continue;
                     }
                     await vscode.workspace.fs.rename(vscode.Uri.file(from), vscode.Uri.file(to));
+                    await renameInFsharpProject(owningProject(nodeId), from, to);
                 }
             } else {
                 await vscode.workspace.fs.rename(vscode.Uri.file(oldPath), vscode.Uri.file(newPath));
             }
             log.info(`File/folder renamed from ${oldPath} to ${newPath}`);
+            // F#: the project file lists every file; the renamed one keeps its place in the compile order
+            await renameInFsharpProject(owningProject(nodeId), oldPath, newPath);
 
             // Check if namespace updates are needed after rename
             await updateNamespacesAfterMove([newPath], nodeId.type === 'folder' ? 'Folder renamed' : 'File renamed');

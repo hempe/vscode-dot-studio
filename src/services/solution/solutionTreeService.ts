@@ -351,6 +351,7 @@ export class SolutionTreeService {
                 contextValue: child.contextValue,
                 itemState: child.itemState,
                 ...(child.newerVersion ? { newerVersion: child.newerVersion } : {}),
+                ...(child.compileOrder ? { compileOrder: child.compileOrder } : {}),
                 isLoaded: child.isLoaded,
                 hasChildren: child.hasChildren || !!child.children?.length,
                 expanded: child.expanded,

@@ -88,7 +88,7 @@ export class ProjectFileEditor {
      * (`<Compile Remove="x"></Compile>`, an Include with metadata children); `end` is after the closing tag.
      * Only opening tags are matched, so an ItemGroup (or an item with children) does not hide the items in it.
      */
-    private static findItemElements(content: string, attribute: 'Include' | 'Remove'): { itemType: string; value: string; start: number; end: number }[] {
+    static findItemElements(content: string, attribute: 'Include' | 'Remove'): { itemType: string; value: string; start: number; end: number }[] {
         const attributeRe = new RegExp(`\\b${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
         const ignored = this.ignoredRanges(content);
         const items: { itemType: string; value: string; start: number; end: number }[] = [];

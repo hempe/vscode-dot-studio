@@ -192,5 +192,13 @@
   "command.shinobi.solutionExplorer.loadEntireDependencyTree.title": "加载整个依赖关系树",
   "command.shinobi.solutionExplorer.showUnloadedProjects.title": "显示已卸载的项目",
   "command.shinobi.solutionExplorer.hideUnloadedProjects.title": "隐藏已卸载的项目",
-  "command.shinobi.solutionExplorer.saveAsSolutionFilter.title": "将解决方案另存为筛选器..."
+  "command.shinobi.solutionExplorer.saveAsSolutionFilter.title": "将解决方案另存为筛选器...",
+  "command.shinobi.solutionExplorer.addNewItemAbove.title": "新建项...",
+  "command.shinobi.solutionExplorer.addExistingItemAbove.title": "现有项...",
+  "command.shinobi.solutionExplorer.addNewItemBelow.title": "新建项...",
+  "command.shinobi.solutionExplorer.addExistingItemBelow.title": "现有项...",
+  "command.shinobi.solutionExplorer.moveUp.title": "上移",
+  "command.shinobi.solutionExplorer.moveDown.title": "下移",
+  "submenu.shinobi.solutionExplorer.addAbove.label": "在上方添加",
+  "submenu.shinobi.solutionExplorer.addBelow.label": "在下方添加"
 }

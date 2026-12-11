@@ -27,6 +27,7 @@ import { runEfAction } from '../entityFramework/efCommands';
 import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
 import { handleRename } from './actions/renameActions';
+import { handleMoveInCompileOrder } from './actions/compileOrderActions';
 import { handleAddAssemblyReference, handleAddProjectReference, handleManageNuGetPackages, handleManageNuGetPackagesForSolution, handleRemoveDependency, handleRestoreDependencies } from './actions/referenceActions';
 import { createFile, createFolder } from './actions/fileActions';
 import { moveNodes } from './actions/dragDrop';
@@ -84,6 +85,16 @@ export class SolutionActionService {
 
             case 'addExistingItem':
                 await handleAddExistingItem(nodeId);
+                break;
+
+            case 'addExistingItemAbove':
+            case 'addExistingItemBelow':
+                await handleAddExistingItem(nodeId, { position: cmd.action === 'addExistingItemAbove' ? 'above' : 'below', anchor: nodeId.path });
+                break;
+
+            case 'moveUp':
+            case 'moveDown':
+                await handleMoveInCompileOrder(nodeId, cmd.action === 'moveUp' ? 'up' : 'down');
                 break;
 
             case 'addExistingItemAsLink':
@@ -364,6 +375,8 @@ export class SolutionActionService {
             case 'addFile':
             case 'addFolder':
             case 'addNewItem':
+            case 'addNewItemAbove':
+            case 'addNewItemBelow':
             case 'cancelTemporaryNode':
             case 'showDiagnostics':
                 // These actions are handled by the webview provider, not here

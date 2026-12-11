@@ -10,6 +10,7 @@ import { sendToUi } from '../../nuget-view/shared';
 import { projectForPath } from '../../../services/templates/templateService';
 import { openNewItemWizard, openNewSolutionItemWizard } from '.././TemplateWizardPanel';
 import { t } from '../../../core/i18n';
+import { addToFsharpProject } from '../../../services/solution/actions/compileOrderActions';
 
 const log = logger('newItemHandlers');
 
@@ -32,21 +33,26 @@ export function getContainerDirectory(nodeId: NodeIdString): string | undefined 
     }
 }
 
-/** "Add New Item...": the template wizard for the folder (or project root), or for the solution's items */
-export async function handleAddNewItemAction(parentNodeId: NodeIdString): Promise<void> {
+/**
+ * "Add New Item...": the template wizard for the folder (or project root), or for the solution's items. With a placement (F#'s
+ * Add Above / Add Below > New Item... on a file): the wizard for the file's folder, the new file goes above or below it.
+ */
+export async function handleAddNewItemAction(parentNodeId: NodeIdString, position?: 'above' | 'below'): Promise<void> {
     // On the solution or a solution folder: a file next to the solution that becomes a solution item
     const type = NodeIdService.parse(parentNodeId)?.type;
     if (type === 'solution' || type === 'solutionFolder') {
         await openNewSolutionItemWizard(parentNodeId);
         return;
     }
-    const parentDir = getContainerDirectory(parentNodeId);
-    const projectPath = parentDir && projectForPath(parentDir);
+    const node = NodeIdService.parse(parentNodeId);
+    const anchor = position && node.type === 'file' ? node.path : undefined;
+    const parentDir = anchor ? path.dirname(anchor) : getContainerDirectory(parentNodeId);
+    const projectPath = parentDir && ((node.type === 'file' || node.type === 'folder' ? node.project : undefined) ?? projectForPath(parentDir));
     if (!parentDir || !projectPath) {
         log.error('Add New Item: no project for', parentNodeId);
         return;
     }
-    openNewItemWizard(parentDir, projectPath);
+    openNewItemWizard(parentDir, projectPath, anchor && position ? { position, anchor } : undefined);
 }
 
 /**
@@ -134,6 +140,8 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         log.info(`Creating actual file: ${fileName} in ${parentPath}`);
         const fullPath = path.join(parentPath, fileName);
         await SolutionActionService.createFile(fullPath);
+        // F#: the project file lists every file, a new one goes at the end of its folder
+        await addToFsharpProject(projectForPath(parentPath), [fullPath], { position: 'end', folder: path.dirname(fullPath) });
 
         log.info(`File created successfully: ${fullPath}`);
         // Send message to remove all temporary nodes for this parent

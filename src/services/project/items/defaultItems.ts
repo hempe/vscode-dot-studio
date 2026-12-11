@@ -104,10 +104,13 @@ export function newItemFor(file: string, items: ReadonlyMap<string, NewItem> | u
     return items?.get(pathKey(path.normalize(file))) ?? { itemType: fallbackItemType(file), metadata: {} };
 }
 
-/** C# files are compiled, resources embedded, everything else `None`: the SDK's choice outside the Web SDK */
+/** C#, F# and Visual Basic files are compiled, resources embedded, everything else `None`: the SDK's choice outside the Web SDK */
 function fallbackItemType(file: string): string {
     switch (path.extname(file).toLowerCase()) {
-        case '.cs': return 'Compile';
+        case '.cs':
+        case '.vb':
+        case '.fs':
+        case '.fsi': return 'Compile';
         case '.resx': return 'EmbeddedResource';
         default: return 'None';
     }

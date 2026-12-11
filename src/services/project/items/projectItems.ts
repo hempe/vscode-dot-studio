@@ -177,6 +177,11 @@ export class ProjectItems {
         return result;
     }
 
+    /** The Compile items as the tree shows them (linked ones at their link path), in evaluation order: in F# the compile order */
+    compileOrder(): string[] {
+        return this.entries.filter(entry => entry.itemType === 'Compile').map(entry => entry.virtualPath);
+    }
+
     /** Every linked file: the file on disk (outside the project folder) and where the tree shows it */
     linkedEntries(): LinkedItem[] {
         const seen = new Set<string>();
