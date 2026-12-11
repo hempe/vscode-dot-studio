@@ -201,5 +201,6 @@
   "command.shinobi.solutionExplorer.moveUp.title": "上移",
   "command.shinobi.solutionExplorer.moveDown.title": "下移",
   "submenu.shinobi.solutionExplorer.addAbove.label": "在上方添加",
-  "submenu.shinobi.solutionExplorer.addBelow.label": "在下方添加"
+  "submenu.shinobi.solutionExplorer.addBelow.label": "在下方添加",
+  "command.shinobi.solutionExplorer.convertToCentralPackageManagement.title": "转换为中央包管理..."
 }

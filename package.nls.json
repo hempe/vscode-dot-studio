@@ -201,5 +201,6 @@
   "command.shinobi.solutionExplorer.moveUp.title": "Move Up",
   "command.shinobi.solutionExplorer.moveDown.title": "Move Down",
   "submenu.shinobi.solutionExplorer.addAbove.label": "Add Above",
-  "submenu.shinobi.solutionExplorer.addBelow.label": "Add Below"
+  "submenu.shinobi.solutionExplorer.addBelow.label": "Add Below",
+  "command.shinobi.solutionExplorer.convertToCentralPackageManagement.title": "Convert to Central Package Management..."
 }
