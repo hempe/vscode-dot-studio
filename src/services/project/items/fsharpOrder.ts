@@ -221,28 +221,18 @@ function withInclude(text: string, projectDir: string, file: string): string {
 }
 
 /**
- * Visual Studio's drag (or Cut and Paste) of a file or folder to another folder of the same F# project: its items (a folder's,
- * in their order) name the new path, leave their place and go after the last Compile item of the folder they went to (of the
- * project when that folder has none). Metadata stays. A file the project does not list changes nothing.
+ * Drag (or Cut and Paste) of a file or folder to another folder of the same F# project: its items (a folder's) keep their place in
+ * the compile order and only name the new path, metadata and all. Visual Studio moves them to the end of the folder, which can put
+ * a type below the files that use it; here the build stays as it was. A file the project does not list changes nothing.
  */
 export function moveFsharpItems(content: string, projectDir: string, oldPath: string, newPath: string): string {
-    const moving = elements(content, projectDir).filter(element => within(oldPath, element.file));
-    if (moving.length === 0) {
+    if (!elements(content, projectDir).some(element => within(oldPath, element.file))) {
         return content;
     }
-    const texts = moving.map(item => withInclude(content.slice(item.start, item.end), projectDir, path.join(newPath, path.relative(oldPath, item.file))));
     // A replaced file at the new path keeps no item of its own (the moved one takes its place)
-    const leaving = elements(content, projectDir).filter(element => within(oldPath, element.file) || within(newPath, element.file));
     let result = content;
-    for (const item of leaving.reverse()) {
+    for (const item of elements(content, projectDir).filter(element => within(newPath, element.file) && !within(oldPath, element.file)).reverse()) {
         result = Xml.deleteElement(result, item.start, item.end);
     }
-    const nl = result.includes('\r\n') ? '\r\n' : '\n';
-    const compiled = elements(result, projectDir, 'Compile');
-    const last = compiled.filter(item => within(path.dirname(newPath), item.shown)).pop() ?? compiled.pop();
-    if (!last) {
-        return Xml.appendItemGroup(result, indent => texts.map(text => `${indent}${text}`));
-    }
-    const indent = Xml.lineIndent(result, last.start);
-    return result.slice(0, last.end) + texts.map(text => nl + indent + text).join('') + result.slice(last.end);
+    return renameFsharpItems(result, projectDir, oldPath, newPath);
 }

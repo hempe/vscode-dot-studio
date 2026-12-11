@@ -122,7 +122,7 @@ describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fs
     });
 
     const dragReportIntoGeometry = () => SolutionActionService.moveNodes([fileNode('FsOrder', 'Report.fs')], dirNode('FsOrder', 'Geometry'), false);
-    test('a file dragged into a folder: its Compile item moves to the end of the folder\'s files', async () => {
+    test('a file dragged into a folder: its Compile item keeps its place, only the Include changes', async () => {
         await dragReportIntoGeometry();
         expect(fs.existsSync(at('FsOrder', 'Geometry', 'Report.fs'))).toBe(true);
         expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Geometry\\Area.fs', 'Compile Geometry\\Report.fs', 'None README.md']);
@@ -130,6 +130,18 @@ describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fs
     });
     withDotnet('a file dragged into a folder: the project builds', async () => {
         await dragReportIntoGeometry();
+        expectBuilds(fsOrder());
+    }, TIMEOUT);
+
+    // The point of keeping the place: Types.fs defines what Area.fs uses; below it, the build would fail with FS0039
+    const dragTypesIntoGeometry = () => SolutionActionService.moveNodes([fileNode('FsOrder', 'Types.fs')], dirNode('FsOrder', 'Geometry'), false);
+    test('Types.fs dragged into Geometry stays first in the compile order, above the file that uses it', async () => {
+        await dragTypesIntoGeometry();
+        expect(fs.existsSync(at('FsOrder', 'Geometry', 'Types.fs'))).toBe(true);
+        expect(items(fsOrder())).toEqual(['Compile Geometry\\Types.fs', 'Compile Geometry\\Area.fs', 'Compile Report.fs', 'None README.md']);
+    });
+    withDotnet('Types.fs dragged into Geometry: the project still builds', async () => {
+        await dragTypesIntoGeometry();
         expectBuilds(fsOrder());
     }, TIMEOUT);
 
@@ -157,7 +169,7 @@ describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fs
         // The copy defines the same module: the user renames it, as in Visual Studio
         fs.writeFileSync(at('FsOrder', 'Report - Copy.fs'), fs.readFileSync(at('FsOrder', 'Report - Copy.fs'), 'utf8').replace('module FsOrder.Report', 'module FsOrder.ReportCopy'));
     };
-    test('Copy and Paste in the same folder: "Report - Copy.fs" is added after the folder\'s last file', async () => {
+    test('Copy and Paste in the same folder: "Report - Copy.fs" is added right below Report.fs', async () => {
         await copyReportInPlace();
         expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Geometry\\Area.fs', 'Compile Report.fs', 'Compile Report - Copy.fs', 'None README.md']);
     });
@@ -166,16 +178,26 @@ describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fs
         expectBuilds(fsOrder());
     }, TIMEOUT);
 
-    test('Copy and Paste into a folder: the copy goes after the folder\'s last file, the original stays', async () => {
+    test('Copy and Paste of the first file in its folder: "Types - Copy.fs" right below Types.fs, not at the end', async () => {
+        await paste('copy', fileNode('FsOrder', 'Types.fs'), at('FsOrder', 'Types.fs'));
+        expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Types - Copy.fs', 'Compile Geometry\\Area.fs', 'Compile Report.fs', 'None README.md']);
+    });
+
+    test('Copy and Paste into another folder of the project: the copy goes right below the original', async () => {
         await paste('copy', dirNode('FsOrder', 'Geometry'), at('FsOrder', 'Types.fs'));
-        expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Geometry\\Area.fs', 'Compile Geometry\\Types.fs', 'Compile Report.fs', 'None README.md']);
+        expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Geometry\\Types.fs', 'Compile Geometry\\Area.fs', 'Compile Report.fs', 'None README.md']);
+    });
+
+    test('Copy and Paste of a folder in place: its copies right below the folder\'s last item', async () => {
+        await paste('copy', NodeIdService.generateProjectId(fsOrder()), at('FsOrder', 'Geometry'));
+        expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Geometry\\Area.fs', 'Compile Geometry - Copy\\Area.fs', 'Compile Report.fs', 'None README.md']);
     });
 
     const cutReportIntoReports = async () => {
         fs.mkdirSync(at('FsOrder', 'Reports'));
         await paste('cut', dirNode('FsOrder', 'Reports'), at('FsOrder', 'Report.fs'));
     };
-    test('Cut and Paste into a folder: the Include names the new path, after the last file (the folder has none: the project\'s)', async () => {
+    test('Cut and Paste into a folder: the Include names the new path, in the same place', async () => {
         await cutReportIntoReports();
         expect(fs.existsSync(at('FsOrder', 'Reports', 'Report.fs'))).toBe(true);
         expect(items(fsOrder())).toEqual(['Compile Types.fs', 'Compile Geometry\\Area.fs', 'Compile Reports\\Report.fs', 'None README.md']);

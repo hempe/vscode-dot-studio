@@ -100,9 +100,10 @@ export async function removeAllFromFsharpProject(projectPath: string | undefined
 }
 
 /**
- * A file or folder was pasted or dropped (`source` copied or moved to `destination`): the F# projects' items follow, as in
- * Visual Studio. Moved within a project, its items take the new path and go after the last file of the folder it went to;
- * moved to another project, they leave the first and are added to the other; a copy is added after the last file of its folder.
+ * A file or folder was pasted or dropped (`source` copied or moved to `destination`): the F# projects' items follow, breaking as
+ * little as can be. Moved within a project, its items keep their place in the compile order and take the new path; copied within
+ * a project, the copies go right below the original (a folder's below its last item); moved or copied to another project, they
+ * leave the first (moved) and are added after the last file of their folder in the other.
  * What is added to an F# project is what the source F# project listed (in its order), or, from another project, the files.
  * Other projects are left alone.
  */
@@ -118,13 +119,18 @@ export async function pastedInFsharpProjects(source: string, destination: string
             await editProjectFile(from, content => moveFsharpItems(content, path.dirname(from), source, destination));
             return;
         }
+        const originals = fromFsharp ? fsharpItemsUnder(await fs.promises.readFile(from, 'utf8'), path.dirname(from), source) : [];
         const files = fromFsharp
-            ? fsharpItemsUnder(await fs.promises.readFile(from, 'utf8'), path.dirname(from), source).map(file => path.join(destination, path.relative(source, file)))
+            ? originals.map(file => path.join(destination, path.relative(source, file)))
             : (await fs.promises.stat(destination)).isDirectory() ? (await listFilesUnder(destination)).sort() : [destination];
         if (operation === 'cut' && fromFsharp) {
             await removeFromFsharpProject(from, source);
         }
-        await addToFsharpProject(to, files, { position: 'end', folder: path.dirname(destination) });
+        // A copy within the project: right below the original (its last item), the next ones below it, in order
+        const placement: Placement = from === to && originals.length > 0
+            ? { position: 'below', anchor: originals[originals.length - 1] }
+            : { position: 'end', folder: path.dirname(destination) };
+        await addToFsharpProject(to, files, placement);
     } catch (error) {
         log.error(`Could not update the F# project for ${source} -> ${destination}:`, error);
         vscode.window.showErrorMessage(t('Could not change the compile order: {0}', error instanceof Error ? error.message : String(error)));
