@@ -54,7 +54,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Pre-build and post-build events in Project Properties (asked for in their issues, #17) | Done, 1.3.0 | [Project Properties](project-properties.md#build-events) |
 | The Solution Explorer inside VS Code's Explorer | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#moving-the-solution-explorer) |
 | F# compile order: Add Above/Below, Move Up/Down (asked for in their issues, #131, #270, #282) | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#f-compile-order) |
-| `dotnet` output on Windows with a non-UTF-8 code page | Planned (to check) | |
+| `dotnet` output on Windows with a non-UTF-8 code page | Done, 1.3.0: not affected, checked on a Windows runner (code page 437) with a project in `Projekt-測試-ü` | |
 | Several solutions side by side in one tree | Not planned: Visual Studio has one solution open; Open Solution switches | [Solution Explorer](solution-explorer.md) |
 | Custom terminal commands for each action | Not planned: Visual Studio has no such thing; build settings belong in `Directory.Build.props` and publish profiles | |
 | Per-repository file templates (handlebars) | Not planned: custom item templates are `dotnet new` templates, as in Visual Studio | [Templates](templates.md) |
