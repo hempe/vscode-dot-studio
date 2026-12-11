@@ -877,6 +877,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
+        "title": "%command.shinobi.solutionExplorer.updateDatabaseToMigration.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.generateScript",
+        "title": "%command.shinobi.solutionExplorer.generateScript.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.removeMigration",
         "title": "%command.shinobi.solutionExplorer.removeMigration.title%",
         "category": ".NET"
@@ -1991,6 +2001,14 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.generateScript",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.removeMigration",
           "when": "false"
         },
@@ -2119,8 +2137,16 @@
           "group": "01_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.removeMigration",
+          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
           "group": "01_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.generateScript",
+          "group": "01_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeMigration",
+          "group": "01_group@5"
         }
       ]
     },

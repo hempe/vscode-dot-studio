@@ -110,6 +110,8 @@ export const menuCommands = {
     clean: { title: 'Clean', description: 'Deletes the build output (`dotnet clean`).' },
     addMigration: { title: 'Add Migration...', description: 'Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it.' },
     updateDatabase: { title: 'Update Database', description: 'Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking.' },
+    updateDatabaseToMigration: { title: 'Update Database to Migration...', description: 'Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost.' },
+    generateScript: { title: 'Generate SQL Script...', description: 'Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it.' },
     removeMigration: { title: 'Remove Last Migration', description: 'Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking.' },
     pack: { title: 'Pack', description: "Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went." },
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
@@ -143,7 +145,7 @@ export type MenuCommandAction = keyof typeof menuCommands;
 /** Submenus of the context menus, e.g. Visual Studio's "Debug >" on projects */
 export const submenus = {
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", items: ['startNewInstance', 'startWithoutDebugging', 'startWithHotReload'] },
-    entityFramework: { label: 'Entity Framework', description: 'Migrations of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'updateDatabase', 'removeMigration'] },
+    entityFramework: { label: 'Entity Framework', description: 'Migrations of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'removeMigration'] },
 } as const satisfies Record<string, { readonly label: string; readonly description: string; readonly items: readonly MenuCommandAction[] }>;
 
 export type SubmenuId = keyof typeof submenus;

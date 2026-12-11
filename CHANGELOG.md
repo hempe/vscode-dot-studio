@@ -13,6 +13,8 @@ Unreleased.
 - **Add New Item on the solution and solution folders:** as in Visual Studio, Add New Item... (Ctrl+Shift+A) on the solution or a solution folder creates a file next to the solution (Text File, JSON File, `.editorconfig`, `.gitignore`, `global.json`, `nuget.config`, `Directory.Build.props`, `Directory.Packages.props`, ...), adds it to that solution folder (on the solution: to Solution Items) and opens it (asked for in vscode-solution-explorer's #226).
 - **Test output verbosity:** `shinobi.tests.verbosity` (`quiet` to `diagnostic`, like `dotnet test --verbosity`) sets how much a test run writes to the Test Results output: the MSBuild verbosity of the build before the run, and the debug and trace messages of Microsoft.Testing.Platform test apps (their idea from jomblebee's C# Solution Explorer).
 
+- **Entity Framework: Generate SQL Script... and Update Database to Migration...:** as Visual Studio's `Script-Migration` and `Update-Database -Migration`, in a project's Entity Framework submenu. Generate SQL Script... picks From and To migrations (default: the empty database to the last migration) and idempotent or not, and opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations with which are applied, also "(initial)", and asks before going back (idea from DotNav).
+
 ### Fixed
 
 - **MSBuild worker processes left behind:** the queries the extension runs by itself (the analyzers of a project with several project references, what a project contains, test projects) left MSBuild worker processes idling for 15 minutes; they now end with the query, as after Visual Studio's design-time builds. Builds you start follow `shinobi.build.reuseNodes` as before (reported in C# Solution Explorer's pull requests).

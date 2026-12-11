@@ -161,6 +161,8 @@ export class SolutionActionService {
             case 'addMigration':
             case 'updateDatabase':
             case 'removeMigration':
+            case 'updateDatabaseToMigration':
+            case 'generateScript':
                 await runEfAction(cmd.action, nodeId.path);
                 break;
 

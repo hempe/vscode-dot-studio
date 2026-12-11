@@ -315,6 +315,16 @@ export declare type RemoveMigrationActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type UpdateDatabaseToMigrationActionCmd = {
+    readonly action: 'updateDatabaseToMigration';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type GenerateScriptActionCmd = {
+    readonly action: 'generateScript';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UnloadProjectActionCmd = {
     readonly action: 'unloadProject';
     readonly nodeId: NodeIdString;
@@ -450,6 +460,8 @@ export type ProjectActionCmd =
     | AddMigrationActionCmd
     | UpdateDatabaseActionCmd
     | RemoveMigrationActionCmd
+    | UpdateDatabaseToMigrationActionCmd
+    | GenerateScriptActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
     | LoadDirectDependenciesActionCmd

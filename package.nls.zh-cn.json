@@ -37,6 +37,8 @@
   "command.shinobi.solutionExplorer.clean.title": "清理",
   "command.shinobi.solutionExplorer.addMigration.title": "添加迁移...",
   "command.shinobi.solutionExplorer.updateDatabase.title": "更新数据库",
+  "command.shinobi.solutionExplorer.updateDatabaseToMigration.title": "将数据库更新到迁移...",
+  "command.shinobi.solutionExplorer.generateScript.title": "生成 SQL 脚本...",
   "command.shinobi.solutionExplorer.removeMigration.title": "移除最后一个迁移",
   "command.shinobi.solutionExplorer.pack.title": "打包",
   "command.shinobi.solutionExplorer.publish.title": "发布...",
