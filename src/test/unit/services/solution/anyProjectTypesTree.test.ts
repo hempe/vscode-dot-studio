@@ -87,6 +87,24 @@ describe.each(['AnyProjectTypes.sln', 'AnyProjectTypes.slnx'])('other project ty
         expect(await rootNames('Shared/Shared.shproj')).toEqual(['Helper.cs']);
     });
 
+    it('Rename renames a .sqlproj: the file, the solution entry and the tree', async () => {
+        const newPath = await solution.renameProject(path.join(dir, 'Db/Db.sqlproj'), 'DbRenamed');
+        expect(newPath).toBe(path.join(dir, 'Db/DbRenamed.sqlproj'));
+        expect(fs.existsSync(newPath)).toBe(true);
+        expect(fs.existsSync(path.join(dir, 'Db/Db.sqlproj'))).toBe(false);
+        const text = fs.readFileSync(path.join(dir, solutionFile), 'utf8');
+        expect(text).toContain(solutionFile.endsWith('.slnx') ? 'Db/DbRenamed.sqlproj' : '"DbRenamed", "Db\\DbRenamed.sqlproj"');
+        expect(text).not.toMatch(/Db[\\/]Db\.sqlproj/);
+        for (const project of solution.projects.values()) {
+            while (!project.isInitialized) {
+                await new Promise(resolve => setTimeout(resolve, 5));
+            }
+        }
+        const renamed = (await projectNodes()).find(node => node.name === 'DbRenamed');
+        expect(renamed).toEqual(expect.objectContaining({ projectKind: 'sql', contextValue: MSBUILD_PROJECT }));
+        expect((await projectNodes()).some(node => node.name === 'Db')).toBe(false);
+    });
+
     it('without an MSBuild evaluation the tree shows the files in the project\'s folder and the node says so', async () => {
         jest.spyOn(ProjectItemsService.instance, 'failed').mockImplementation(projectPath => projectPath.endsWith('.dcproj'));
         expect(await rootNames('Compose/docker-compose.dcproj')).toContain('docker-compose.yml');

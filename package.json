@@ -1410,14 +1410,19 @@
           "group": "03_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.removeProject",
+          "command": "shinobi.solutionExplorer.rename",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'msbuild'",
           "group": "04_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.deleteProject",
+          "command": "shinobi.solutionExplorer.removeProject",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'msbuild'",
           "group": "04_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.deleteProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'msbuild'",
+          "group": "04_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.build",

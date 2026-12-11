@@ -231,7 +231,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['editProjectFile', 'unloadProject'],
         ['addExistingItem', 'addFile', 'addFolder'],
         ['cut', 'paste'],
-        ['removeProject', 'deleteProject'],
+        ['rename', 'removeProject', 'deleteProject'],
         ['build', 'rebuild', 'clean'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],

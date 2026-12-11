@@ -360,4 +360,9 @@ describe('MSBuild projects that are not .NET projects (.sqlproj, .esproj, .shpro
         expect(msbuildProjectOffers('addExistingItem')).toBe(true);
         expect(msbuildProjectOffers('build')).toBe(true);
     });
+
+    test('Rename is on them, as on every project in Visual Studio, and F2 gets through', () => {
+        expect(commandsFor(MSBUILD_PROJECT)).toContain('rename');
+        expect(msbuildProjectOffers('rename')).toBe(true);
+    });
 });

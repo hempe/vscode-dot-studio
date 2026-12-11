@@ -4,7 +4,7 @@
 // menu (Build, no Manage NuGet Packages), and Build on the .sqlproj and the .esproj runs `dotnet build` in the terminal: Db.dacpac, and npm's build
 // script writing dist/main.js. The shared project needs Visual Studio's targets, which `dotnet msbuild` lacks: the tree shows its folder's files and
 // its tooltip says so. Needs node and npm (the .esproj's build runs npm). About a minute per solution format.
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, contextMenu, menuLabels, terminalText, settle, part, check } from './lib.mjs';
 
@@ -64,6 +64,22 @@ for (const format of ['slnx', 'sln']) {
             const npm = await terminalText(win);
             check(`[${format}] Build on web.client runs npm's build (dist/main.js)`, existsSync(dist), npm.slice(-400));
             check(`[${format}] and npm's output is in the build output`, /web\.client: built dist\/main\.js/.test(npm), npm.slice(-400));
+        });
+        await part(`[${format}] F2 renames the sqlproj`, async () => {
+            await rowByName(tree, 'Db').click();
+            await win.waitForTimeout(600);
+            await win.keyboard.press('F2');
+            const input = tree.locator('input[type="text"]').first();
+            await input.waitFor({ timeout: 8000 });
+            await input.fill('DbRenamed');
+            await input.press('Enter');
+            const renamed = join(ws.folder, 'Db/DbRenamed.sqlproj');
+            for (let i = 0; i < 20 && !existsSync(renamed); i++) await win.waitForTimeout(500);
+            await settle(win, tree);
+            const solution = readFileSync(join(ws.folder, `AnyProjectTypes.${format}`), 'utf8');
+            check(`[${format}] F2 on Db -> DbRenamed: the file, the solution entry and the row`,
+                existsSync(renamed) && !existsSync(join(ws.folder, 'Db/Db.sqlproj')) && /DbRenamed\.sqlproj/.test(solution) && !!await rowInfo(tree, 'DbRenamed') && !await rowInfo(tree, 'Db'),
+                solution.split('\n').filter(line => /sqlproj/.test(line)).join(' | '));
         });
     } finally { await app.close(); }
 }

@@ -172,6 +172,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add Folder... |  | Creates a folder; type its name in the tree. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
+| Rename | F2 | Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent. |
 | Remove from Solution |  | Removes the project from the solution; its files stay on disk. |
 | Delete |  | Removes the project from the solution and moves its folder to the trash, after asking; when the folder also holds the solution, another project of the solution or a git repository, only the project file goes to the trash and the question says so. |
 | Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
