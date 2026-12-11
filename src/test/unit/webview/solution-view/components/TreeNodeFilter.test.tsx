@@ -29,6 +29,11 @@ describe('the solution row with a solution filter open', () => {
         expect(container.querySelector('.node-note')?.textContent).toBe('Web (2 of 3 projects)');
     });
 
+    it('one project in the solution: "project", not "projects"', () => {
+        const { container } = render(<TreeNode {...props} node={{ ...node, loadedProjects: 1, totalProjects: 1 }} />);
+        expect(container.querySelector('.node-note')?.textContent).toBe('Web (1 of 1 project)');
+    });
+
     it('puts the filter flags in the context', () => {
         const { container } = render(<TreeNode {...props} node={node} />);
         const ctx = contextOf(container);

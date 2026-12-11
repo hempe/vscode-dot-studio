@@ -1054,5 +1054,8 @@
   "Don't Save": "不保存",
   "Save All": "全部保存",
   "{0} projects have unsaved changes in {1} file. Save them before unloading?": "{0} 个项目有 {1} 个文件未保存更改。卸载前是否保存？",
-  "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} 个项目有 {1} 个文件未保存更改。卸载前是否保存？"
+  "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} 个项目有 {1} 个文件未保存更改。卸载前是否保存？",
+  "{0} ({1} of {2} project)": "{0}（{1}/{2} 个项目）",
+  "{0} has no solution.path": "{0} 没有 solution.path",
+  "{0}: {1} not found": "{0}：未找到 {1}"
 }

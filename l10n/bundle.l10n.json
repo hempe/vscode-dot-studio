@@ -1054,5 +1054,8 @@
   "Don't Save": "Don't Save",
   "Save All": "Save All",
   "{0} projects have unsaved changes in {1} file. Save them before unloading?": "{0} projects have unsaved changes in {1} file. Save them before unloading?",
-  "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} projects have unsaved changes in {1} files. Save them before unloading?"
+  "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} projects have unsaved changes in {1} files. Save them before unloading?",
+  "{0} ({1} of {2} project)": "{0} ({1} of {2} project)",
+  "{0} has no solution.path": "{0} has no solution.path",
+  "{0}: {1} not found": "{0}: {1} not found"
 }

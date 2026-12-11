@@ -443,7 +443,8 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                         {node.type === 'solution' && node.filterName && (
                             // A solution filter is open: its name and how much of the solution it loads
                             <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>
-                                {t('{0} ({1} of {2} projects)', node.filterName, node.loadedProjects ?? 0, node.totalProjects ?? 0)}
+                                {t(node.totalProjects === 1 ? '{0} ({1} of {2} project)' : '{0} ({1} of {2} projects)',
+                                    node.filterName, node.loadedProjects ?? 0, node.totalProjects ?? 0)}
                             </span>
                         )}
                         {node.newerVersion && (

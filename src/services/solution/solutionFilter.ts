@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import { t } from '../../core/i18n';
 
 /** A solution filter (`.slnf`): the solution it filters and the projects it loads (absolute, normalized) */
 export interface SolutionFilter {
@@ -32,11 +33,11 @@ export async function readSolutionFilter(
     const json = JSON.parse(await read(filterPath)) as { solution?: { path?: unknown; projects?: unknown } };
     const relative = json.solution?.path;
     if (typeof relative !== 'string' || !relative) {
-        throw new Error(`${path.basename(filterPath)} has no solution.path`);
+        throw new Error(t('{0} has no solution.path', path.basename(filterPath)));
     }
     const solutionPath = path.resolve(path.dirname(filterPath), toNative(relative));
     if (!exists(solutionPath)) {
-        throw new Error(`${path.basename(filterPath)}: ${relative} not found`);
+        throw new Error(t('{0}: {1} not found', path.basename(filterPath), relative));
     }
     const projects = Array.isArray(json.solution?.projects) ? json.solution!.projects as unknown[] : [];
     return {
@@ -70,7 +71,7 @@ export async function retargetSolutionFilter(filterPath: string, newSolutionPath
     const json = JSON.parse(before) as { solution?: { path?: unknown } };
     const old = json.solution?.path;
     if (!json.solution || typeof old !== 'string') {
-        throw new Error(`${path.basename(filterPath)} has no solution.path`);
+        throw new Error(t('{0} has no solution.path', path.basename(filterPath)));
     }
     const separator = old.includes('\\') ? '\\' : '/';
     json.solution.path = path.isAbsolute(toNative(old))

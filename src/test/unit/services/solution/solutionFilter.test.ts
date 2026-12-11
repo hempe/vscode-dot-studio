@@ -1,4 +1,9 @@
 import * as path from 'path';
+
+// The messages go through VS Code's l10n: marked here, so a test sees that they are translated
+jest.mock('vscode', () => ({
+    l10n: { t: (message: string, ...args: string[]) => 'T:' + message.replace(/\{(\d+)\}/g, (_m, i: string) => args[Number(i)]) },
+}), { virtual: true });
 import { isSolutionFilter, readSolutionFilter, solutionFilterContent } from '../../../../services/solution/solutionFilter';
 
 const root = path.resolve('/repo');
@@ -27,6 +32,12 @@ describe('readSolutionFilter', () => {
     it('takes an absolute solution path as it is', async () => {
         const content = JSON.stringify({ solution: { path: sln, projects: [] } });
         expect((await readSolutionFilter(filter, files({ [filter]: content }), exists(sln))).solutionPath).toBe(sln);
+    });
+
+    it('says why it refuses a filter in the user\'s language', async () => {
+        await expect(readSolutionFilter(filter, files({ [filter]: '{"solution":{}}' }), exists(sln))).rejects.toThrow('T:Web.slnf has no solution.path');
+        const content = JSON.stringify({ solution: { path: 'Gone.sln', projects: [] } });
+        await expect(readSolutionFilter(filter, files({ [filter]: content }), exists(sln))).rejects.toThrow('T:Web.slnf: Gone.sln not found');
     });
 
     it('refuses a filter without a solution path, with invalid JSON, or whose solution is missing', async () => {
