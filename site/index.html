@@ -175,8 +175,13 @@
   .shot.img::before { content: none; }
   .shot.img img { display: block; width: 100%; height: auto; }
   /* side by side: one height per row, so the headings below line up; the crop stays whole, on the editor's colour */
-  .tiles .shot.img { aspect-ratio: 4 / 3; } .halves .shot.img { aspect-ratio: 3 / 2; }
-  .tiles .shot.img img, .halves .shot.img img { height: 100%; object-fit: contain; object-position: left top; }
+  /* one feature per row: heading and text, then the crop at its real size (up to 1:1), so the UI text stays readable */
+  .rows { display: grid; gap: 64px; }
+  .row h3 { font-weight: 500; font-size: 21px; letter-spacing: -.01em; margin-bottom: 6px; }
+  .row p { font-size: 15.5px; line-height: 1.55; max-width: 72ch; }
+  .paper .row p { color: var(--paper-ink-2); } .dark .row p { color: var(--light-2); }
+  .row .shot.img { margin-top: 20px; width: fit-content; max-width: 100%; }
+  .row .shot.img img { width: auto; max-width: 100%; height: auto; }
 </style>
 </head>
 <body>
@@ -241,11 +246,11 @@
     <div class="lead"><h2>NuGet Package Manager</h2>
       <p>Browse, Installed, Updates and Consolidate, per project or for the solution. Transitive packages, private feeds, Central Package Management. Outdated versions are underlined in <code>.csproj</code> and <code>Directory.Packages.props</code>, with an update quick fix.</p>
     </div>
-    <div class="halves">
-      <div><div class="shot img" data-shot="nuget"><img src="assets/images/nuget.png" width="1092" height="720" alt="The NuGet manager for the solution on the Updates tab, filtered to NUnit: three packages with newer versions, NUnit selected, its version list open" loading="lazy"></div>
-        <div class="tile"><h3>The NuGet Package Manager</h3><p>Search, install, update and consolidate across your feeds, including Azure DevOps. An expired token names the feed.</p></div></div>
-      <div><div class="shot img" data-shot="csproj"><img src="assets/images/csproj.gif" width="990" height="400" alt="Shop.Core.csproj with Serilog 4.1.0 underlined: the hover says 4.4.2 is available, then Ctrl+. offers Update Serilog in NuGet Package Manager... and Update to 4.4.2" loading="lazy"></div>
-        <div class="tile"><h3>Central Package Management</h3><p><code>Directory.Packages.props</code>, <code>VersionOverride</code>, global packages. Convert to Central Package Management, with a preview.</p></div></div>
+    <div class="rows">
+      <div class="row"><h3>The NuGet Package Manager</h3><p>Search, install, update and consolidate across your feeds, including Azure DevOps. An expired token names the feed.</p>
+        <div class="shot img" data-shot="nuget"><img src="assets/images/nuget.png" width="1092" height="720" alt="The NuGet manager for the solution on the Updates tab, filtered to NUnit: three packages with newer versions, NUnit selected, its version list open" loading="lazy"></div></div>
+      <div class="row"><h3>Versions in the project file</h3><p>An outdated version in <code>.csproj</code> or <code>Directory.Packages.props</code> is underlined; the hover names the newer version and Ctrl+. updates it. Central Package Management: <code>Directory.Packages.props</code>, <code>VersionOverride</code>, global packages, and Convert to Central Package Management with a preview.</p>
+        <div class="shot img" data-shot="csproj"><img src="assets/images/csproj.gif" width="990" height="400" alt="Shop.Core.csproj with Serilog 4.1.0 underlined: the hover says 4.4.2 is available, then Ctrl+. offers Update Serilog in NuGet Package Manager... and Update to 4.4.2" loading="lazy"></div></div>
     </div>
   </div>
 </section>
@@ -272,10 +277,13 @@
     <div class="lead"><h2>Build, run and debug</h2>
       <p>Startup project and launch profiles, multiple startup projects, Hot Reload (without the debugger), Configuration Manager, Project Properties, Publish. Multiple startup projects (<code>.slnLaunch</code>), configurations (<code>.sln</code>/<code>.slnx</code>), project properties (<code>.csproj</code>) and publish profiles (<code>.pubxml</code>) are stored in the files Visual Studio uses. The single startup project is stored in <code>.vscode/</code>.</p>
     </div>
-    <div class="tiles">
-      <div class="tile"><div class="shot img" data-shot="startup"><img src="assets/images/startup.png" width="860" height="565" alt="Configure Startup Projects: Multiple startup projects, Shop.Web and Shop.Worker set to Start" loading="lazy"></div><h3>Multiple startup projects</h3><p>Several startup projects in <code>.slnLaunch</code>. The status bar shows what F5 starts.</p></div>
-      <div class="tile"><div class="shot img" data-shot="properties"><img src="assets/images/properties.png" width="915" height="520" alt="The Build page of Shop.Web's Project Properties: a post-build event of two commands, and the language version inherited from Directory.Build.props" loading="lazy"></div><h3>Project Properties</h3><p>Application, Build, Package and Debug pages. Shows where each value comes from. Pre- and post-build events.</p></div>
-      <div class="tile"><div class="shot img" data-shot="hotreload"><img src="assets/images/hotreload.gif" width="1130" height="935" alt="Start with Hot Reload: Index.cshtml edited and saved, the Shop.Web (watch) terminal reports the hot reload, and the page in the browser shows the new heading after a reload" loading="lazy"></div><h3>Hot Reload, attach, publish</h3><p><code>dotnet watch</code> without the debugger, Attach to Process, Configuration Manager, folder Publish with <code>.pubxml</code> profiles.</p></div>
+    <div class="rows">
+      <div class="row"><h3>Multiple startup projects</h3><p>Several startup projects in <code>.slnLaunch</code>. The status bar shows what F5 starts.</p>
+        <div class="shot img" data-shot="startup"><img src="assets/images/startup.png" width="860" height="565" alt="Configure Startup Projects: Multiple startup projects, Shop.Web and Shop.Worker set to Start" loading="lazy"></div></div>
+      <div class="row"><h3>Project Properties</h3><p>Application, Build, Package and Debug pages. Shows where each value comes from. Pre- and post-build events.</p>
+        <div class="shot img" data-shot="properties"><img src="assets/images/properties.png" width="915" height="520" alt="The Build page of Shop.Web's Project Properties: a post-build event of two commands, and the language version inherited from Directory.Build.props" loading="lazy"></div></div>
+      <div class="row"><h3>Hot Reload, attach, publish</h3><p><code>dotnet watch</code> without the debugger, Attach to Process, Configuration Manager, folder Publish with <code>.pubxml</code> profiles.</p>
+        <div class="shot img" data-shot="hotreload"><img src="assets/images/hotreload.gif" width="1130" height="935" alt="Start with Hot Reload: Index.cshtml edited and saved, the Shop.Web (watch) terminal reports the hot reload, and the page in the browser shows the new heading after a reload" loading="lazy"></div></div>
     </div>
     <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md">Run and debug in detail →</a>
   </div>
@@ -286,11 +294,11 @@
     <div class="lead"><h2>Test Explorer and code coverage</h2>
       <p>xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's own Testing view.</p>
     </div>
-    <div class="halves">
-      <div><div class="shot img" data-shot="tests"><img src="assets/images/tests.gif" width="1052" height="964" alt="A test run: the status bar counts the tests and estimates the time left, OrderTests has one failure, FailsOnPurpose, and its message shows Expected 2, Actual 1" loading="lazy"></div>
-        <div class="tile"><h3>Test Explorer</h3><p>Run and debug tests from the editor gutter or the Solution Explorer. Failures with message, expected/actual values and stack trace. Estimated time left.</p></div></div>
-      <div><div class="shot img" data-shot="coverage"><img src="assets/images/coverage.png" width="1062" height="440" alt="Run with Coverage on Shop.Core.Tests: covered and missed lines in the gutter of PriceCalculator.cs and the Test Coverage view with the files" loading="lazy"></div>
-        <div class="tile"><h3>Code coverage</h3><p>Run with Coverage is a third run profile next to Run and Debug. It uses the collector the test project references (coverlet, Microsoft.Testing.Extensions.CodeCoverage or Microsoft's collector) and, on VSTest, the run settings file (coverlet's exclusions apply). Covered and missed lines show in VS Code's Test Coverage view and the editor gutter; Cobertura files a coverage script writes into <code>TestResults</code> show there too.</p></div></div>
+    <div class="rows">
+      <div class="row"><h3>Test Explorer</h3><p>Run and debug tests from the editor gutter or the Solution Explorer. Failures with message, expected/actual values and stack trace. Estimated time left.</p>
+        <div class="shot img" data-shot="tests"><img src="assets/images/tests.gif" width="1052" height="964" alt="A test run: the status bar counts the tests and estimates the time left, OrderTests has one failure, FailsOnPurpose, and its message shows Expected 2, Actual 1" loading="lazy"></div></div>
+      <div class="row"><h3>Code coverage</h3><p>Run with Coverage is a third run profile next to Run and Debug. It uses the collector the test project references (coverlet, Microsoft.Testing.Extensions.CodeCoverage or Microsoft's collector) and, on VSTest, the run settings file (coverlet's exclusions apply). Covered and missed lines show in VS Code's Test Coverage view and the editor gutter; Cobertura files a coverage script writes into <code>TestResults</code> show there too.</p>
+        <div class="shot img" data-shot="coverage"><img src="assets/images/coverage.png" width="1062" height="440" alt="Run with Coverage on Shop.Core.Tests: covered and missed lines in the gutter of PriceCalculator.cs and the Test Coverage view with the files" loading="lazy"></div></div>
     </div>
     <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/tests.md">Tests and coverage in detail →</a>
   </div>
