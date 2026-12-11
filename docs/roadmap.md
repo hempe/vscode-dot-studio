@@ -25,11 +25,10 @@ Checks and tests first, because they find the bugs:
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] The tree follows the active solution configuration
   - [ ] Pre-build and post-build events in Project Properties (Build > Events)
-  - [ ] The Solution Explorer inside VS Code's Explorer (`location`)
   - [ ] F# compile order: Add Above/Below, Move Up/Down
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] **Order of the remaining port work** (2026-12-11: what depends on something comes after it, the rest smallest first; S about a day, M a few, L more):
-  1. The Solution Explorer inside VS Code's Explorer (S)
+  1. ~~The Solution Explorer inside VS Code's Explorer (S)~~ done, 1.3.0
   2. Status bar: startup project and launch profile (S)
   3. Test output verbosity (S)
   4. Add New Item on the solution and solution folders (S, their #226)
@@ -53,6 +52,15 @@ Checks and tests first, because they find the bugs:
 - [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
+  - Soft, never a hard dependency (decided 2026-12-11): Open VSX `nromanov.dotrush` (MIT). `extensionDependencies` is out: most users have Microsoft's C# extension, and two C# servers side by side give double completions and errors. Like today (`csharpExtensionCheck.ts` only warns), each feature asks a small "which C# extension is active" module (from the `CSHARP_EXTENSIONS` list) what it can do, and menus hide what is missing (context keys such as `shinobi.csharp.refactorings`):
+    - Debugging (F5, test debugging, attach): `coreclr` with Microsoft's or Muhammad's, DotRush's own debug type with DotRush; none: not offered, Run without debugging (`dotnet run`) stays
+    - Our refactorings: only where the server loads them (Microsoft's Roslyn server today); with DotRush hidden with one note until its server can load them (contribute an extension point, or ask its maintainer)
+    - The server follows the open solution and unloaded projects: `dotnet.defaultSolution` / `solution/open` with Microsoft's or Muhammad's, DotRush's own setting with DotRush
+    - Tree, NuGet, build, tests, Project Properties: `dotnet` CLI, work with any or none
+    - Several installed: the active one wins; two active at once: warn once, follow Microsoft's or Muhammad's (more of our features work there)
+    - DotRush has its own test explorer and solution handling: switch them off or work alongside, so two trees do not fight
+  - First a probe (about a day, measuring): our Playwright checks with DotRush instead of the C# extension in a test profile (what breaks); Razor (`.cshtml`, `.razor`: completions and errors; for C# web apps this alone can decide it); debugging (F5, tests, attach, with our Hot Reload); whether its server can load our refactoring DLL. Then: support it as the third choice
+  - Once it works like the other two: think about what it could offer us that they cannot (an open server and debugger we can change, every editor, no licence limits)
 
 Then the small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)):
 
