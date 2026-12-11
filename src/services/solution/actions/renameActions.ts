@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
+import { UnloadedProjects } from '../unloadedProjects';
+import { filterHash, retargetSolutionFilter } from '../solutionFilter';
 import { NodeId } from '../nodeIdService';
 import { updateNamespacesAfterMove } from '../../code/namespaceAfterMove';
 import { renameFileAndType } from '../../code/typeRename';
@@ -41,8 +43,22 @@ export async function renameSolution(solutionPath: string, newName: string): Pro
     if (fs.existsSync(newPath) && newPath.toLowerCase() !== solutionPath.toLowerCase()) {
         throw new Error(`${path.basename(newPath)} already exists`);
     }
+    const filter = UnloadedProjects.activeFilter(solutionPath);
     await fs.promises.rename(solutionPath, newPath);
-    await SolutionService.openSolution(newPath);
+    // The unloaded projects are the solution's: they follow it
+    await UnloadedProjects.rename(solutionPath, newPath);
+    let reopen = newPath;
+    if (filter) {
+        // A solution filter open: it names the new file and stays open, with what the user loaded and unloaded
+        try {
+            const { before, after } = await retargetSolutionFilter(filter.filterPath, newPath);
+            await UnloadedProjects.keepSession(filter.filterPath, filterHash(before), filterHash(after));
+            reopen = filter.filterPath;
+        } catch (error) {
+            log.warn(`Could not point ${filter.filterPath} at ${newPath}, opening the solution:`, error);
+        }
+    }
+    await SolutionService.openSolution(reopen);
     await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
 }
 

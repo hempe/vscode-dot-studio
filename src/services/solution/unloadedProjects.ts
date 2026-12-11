@@ -132,6 +132,17 @@ export class UnloadedProjects {
         }
     }
 
+    /** The filter file was rewritten by us (its solution was renamed): its session stays the one of the new content */
+    static async keepSession(filterPath: string, hashBefore: string, hashAfter: string): Promise<void> {
+        const sessions = this.sessions();
+        const session = sessions[key(filterPath)];
+        if (session?.hash !== hashBefore) {
+            return;
+        }
+        this.sessionCache = { ...sessions, [key(filterPath)]: { ...session, hash: hashAfter } };
+        await this.state?.update(SESSIONS_KEY, this.sessionCache);
+    }
+
     /** Whether a filter was open; does not notify (see `openFilter`) */
     static closeFilter(solutionPath: string): boolean {
         return this.openFilters.delete(key(solutionPath));

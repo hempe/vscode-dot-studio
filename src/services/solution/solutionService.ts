@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as crypto from 'crypto';
 import { SolutionFileParser } from '../../parsers/solutionFileParser';
 import { SolutionFile } from '../../types/solution';
 import { t } from '../../core/i18n';
@@ -18,7 +17,7 @@ import { tempSolutionPath, tempSolutionXml } from './tempSolution';
 import { createSolutionFileWithProjects } from './saveSolution';
 import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility } from './unloadedVisibility';
-import { isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
+import { filterHash as hashOf, isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
 import { FrameworkChoice } from '../project/frameworkChoice';
 import { pathKey } from '../project/items/projectItems';
 
@@ -158,7 +157,7 @@ export class SolutionService {
                 // Read once: the hash is of the content parsed
                 const content = await fs.promises.readFile(requested, 'utf8');
                 filter = await readSolutionFilter(requested, async () => content);
-                filterHash = crypto.createHash('sha1').update(content).digest('hex');
+                filterHash = hashOf(content);
             } catch (error) {
                 this.reportLoadError(path.basename(requested), error);
                 return null;

@@ -40,3 +40,13 @@ describe('unloadSetting: what dotnet.defaultSolution should become', () => {
         expect(unloadSetting({ folder, solution: nested, unloaded: 0, configured: '.vs/App/App.slnf', severalSolutions: true })).toEqual({ value: 'src/App.sln' });
     });
 });
+
+describe('unloadSetting after the solution was renamed', () => {
+    it("replaces the filter of the solution's old name while projects are unloaded", () => {
+        expect(unloadSetting({ folder, solution, unloaded: 1, configured: '.vs/Old/Old.slnf', severalSolutions: false })).toEqual({ value: filter });
+    });
+
+    it("takes back the filter of the solution's old name after the last reload", () => {
+        expect(unloadSetting({ folder, solution, unloaded: 0, configured: '.vs/Old/Old.slnf', severalSolutions: true })).toEqual({ value: 'Contoso.slnx' });
+    });
+});

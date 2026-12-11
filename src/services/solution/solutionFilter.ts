@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
 
 /** A solution filter (`.slnf`): the solution it filters and the projects it loads (absolute, normalized) */
 export interface SolutionFilter {
@@ -9,6 +10,11 @@ export interface SolutionFilter {
 
 export function isSolutionFilter(file: string): boolean {
     return /\.slnf$/i.test(file);
+}
+
+/** What tells one version of a filter file from another (a session is remembered per version) */
+export function filterHash(content: string): string {
+    return crypto.createHash('sha1').update(content).digest('hex');
 }
 
 /** Paths in a filter use `\\` (Visual Studio) or `/`; either works on every system */
@@ -53,4 +59,27 @@ export function solutionFilterContent(solutionPath: string, projectPaths: readon
             projects: projectPaths.map(project => slash(path.relative(solutionDir, project))),
         },
     }, null, 2) + '\n';
+}
+
+/**
+ * The solution of a filter was renamed: `solution.path` names the new file (relative as before, with the separator it used), the rest of
+ * the filter stays (Visual Studio writes it as 2-space JSON). Returns the content before and after.
+ */
+export async function retargetSolutionFilter(filterPath: string, newSolutionPath: string): Promise<{ before: string; after: string }> {
+    const before = await fs.promises.readFile(filterPath, 'utf8');
+    const json = JSON.parse(before) as { solution?: { path?: unknown } };
+    const old = json.solution?.path;
+    if (!json.solution || typeof old !== 'string') {
+        throw new Error(`${path.basename(filterPath)} has no solution.path`);
+    }
+    const separator = old.includes('\\') ? '\\' : '/';
+    json.solution.path = path.isAbsolute(toNative(old))
+        ? newSolutionPath
+        : path.relative(path.dirname(filterPath), newSolutionPath).split(path.sep).join(separator);
+    let after = JSON.stringify(json, null, 2) + (/\r?\n$/.test(before) ? '\n' : '');
+    if (before.includes('\r\n')) {
+        after = after.replace(/\n/g, '\r\n');
+    }
+    await fs.promises.writeFile(filterPath, after, 'utf8');
+    return { before, after };
 }
