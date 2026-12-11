@@ -116,10 +116,16 @@ try {
         check('and nothing else changed', now.filter(line => !old.includes(line)).length === 3 && old.every(line => now.includes(line)), csproj());
 
         await contextMenu(win, tree, 'Shop.Web', ['Build']);
-        // Everything the terminal showed while polling (the output scrolls)
-        let text = '';
-        const built = await until(async () => { text += '\n' + await terminalText(win); return /shinobi-post-build/.test(text.replace(/echo shinobi-post-build/g, '')); }, 300);
-        check('building Shop.Web runs the post-build event (its output shows shinobi-post-build)', !!built, text.slice(-800));
+        // The terminal draws only the rows in view and the build's warnings scroll the echo out of it: once the task has
+        // ended, its whole buffer through Select All and Copy
+        const ended = await until(async () => /Terminal will be reused|press any key to close/i.test(await terminalText(win)), 300);
+        check('the build task ends', !!ended, (await terminalText(win)).slice(-400));
+        await runCommand(win, 'Terminal: Select All');
+        await win.waitForTimeout(500);
+        await runCommand(win, 'Terminal: Copy Selection');
+        await win.waitForTimeout(500);
+        const output = await app.evaluate(({ clipboard }) => clipboard.readText());
+        check('building Shop.Web runs the post-build event (its output shows shinobi-post-build)', /^\s*shinobi-post-build\s*$/m.test(output), output.slice(-800));
         await win.locator('.tabs-container .tab').filter({ hasText: TAB }).click();
         await win.waitForTimeout(500);
 
