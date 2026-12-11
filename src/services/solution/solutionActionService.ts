@@ -23,6 +23,7 @@ import { openNewProjectWizard } from '../../webview/providers/TemplateWizardPane
 import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
 import { runEfAction } from '../entityFramework/efCommands';
+import { handleConvertToCentralPackageManagement } from '../nuget/convertToCentralCommand';
 
 import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
@@ -247,6 +248,10 @@ export class SolutionActionService {
 
             case 'manageNuGetPackagesForSolution':
                 await handleManageNuGetPackagesForSolution(nodeId);
+                break;
+
+            case 'convertToCentralPackageManagement':
+                await handleConvertToCentralPackageManagement(nodeId);
                 break;
 
             case 'addProjectReference':

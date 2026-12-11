@@ -77,7 +77,7 @@ xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS C
 
 ### NuGet Package Manager
 
-Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages). Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio.
+Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio.
 
 ![The NuGet Package Manager](docs/images/nuget.gif)
 

@@ -25,12 +25,13 @@ Checks and tests first, because they find the bugs:
   - [ ] Build events in Project Properties (Build > Events)
   - [ ] Extract Class and Extract Superclass forms: GIFs (see the next line)
   - [ ] Other project types: the tree of `src/__fixtures__/any-project-types` with the database, JavaScript and plain project icons, Db and web.client open (a screenshot)
+  - [ ] Convert to Central Package Management...: a short GIF (the solution's menu, the differing-versions question, the preview, `Directory.Packages.props` in Solution Items and a project file without versions); the Contoso sample has Microsoft.NET.Test.Sdk in two versions
   - [ ] Entity Framework > Generate SQL Script... and Update Database to Migration...: a short GIF (the From/To picks, the script with `CREATE TABLE` in an unsaved SQL editor); needs a DbContext with migrations in the screenshot sample
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
 - [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Parts 1 (the Project Properties editor) and 2 (nested project references, newer package versions in the tree) are done; the parts and their state are in [Credits](credits.md). Code coverage (part 7) was on Not Planned until 2026-12-08 ("teams run coverage from a script"); the port brings it, Visual Studio-style in the Test Explorer, with the script way still documented.
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
   - [x] ~~Any MSBuild project (`*proj`) in the solution shows with its files and builds, no per-type features (their #327; covers `.dcproj`, `.shproj`, `.wixproj`); extras only for `.esproj` (icon, the npm build in the build output) and SDK-style `.sqlproj` (icon). Not `.njsproj` (replaced by `.esproj`)~~ done, 1.3.0
-  - [ ] Convert to Central Package Management (`Directory.Packages.props`)
+  - [x] ~~Convert to Central Package Management (`Directory.Packages.props`)~~ done, 1.3.0
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] The tree follows the active solution configuration
   - [x] ~~Pre-build and post-build events in Project Properties (Build > Events)~~ done, 1.3.0
@@ -47,7 +48,7 @@ Checks and tests first, because they find the bugs:
   8. ~~Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)~~ done, 1.3.0
   9. F# compile order (M)
   10. The tree follows the active solution configuration (S; not Visual Studio's classic behaviour — Microsoft's docs say Solution Explorer ignores item conditions — but used in the team's projects, decided 2026-12-11)
-  11. Convert to Central Package Management (M)
+  11. ~~Convert to Central Package Management (M)~~ done, 1.3.0
   12. NuGet versions and completion in project files and `Directory.*.props` (M, after 11): completion of ids and versions from the solution's `nuget.config` feeds (with credentials, like the NuGet manager), hover "4.3.0 available", an outdated version gets a yellow wavy underline as an editor decoration (not a diagnostic: no Problems/Error List noise), quick fix opens the NuGet manager at the package (decided 2026-12-11)
   13. Options tab (M, once most settings exist)
   14. Test run time estimate instead of jomblebee's Test Run Dashboard (S; decided 2026-12-11: VS Code's Testing view already has progress, counts, failures, Sort by Duration and re-run; only the estimate is missing): during a run the status bar progress shows "Tests: 48/120 · about 1 min left" — remaining tests' durations from the last run (cached per test in workspace state, written at the end of each run) divided by the projects running in parallel; early in a first run the pace since the first result; "estimating…" without a basis; VSTest projects (results only at the end) hold it back ([theirs](https://github.com/Jomblebee/csharp-solution-explorer/blob/HEAD/docs/test-explorer.md#test-run-dashboard))

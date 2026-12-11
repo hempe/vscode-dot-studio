@@ -48,6 +48,28 @@ Packages from a `GlobalPackageReference` carry a **global** badge in the lists. 
 
 A project that turns CPM off (`<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>`) keeps the versions in its project file, as before. When the .NET SDK cannot evaluate a project, its versions show as not known and are never offered as updates. A project that targets several frameworks is evaluated for its first target framework only: packages that only another framework uses are not shown, updated or counted. Updates of pinned transitive packages (`CentralPackageTransitivePinningEnabled`) are not offered; change them in `Directory.Packages.props`.
 
+### Convert to Central Package Management
+
+**Convert to Central Package Management...** on the solution (right-click the solution, next to Manage NuGet Packages...) moves a solution that keeps its versions in the project files onto CPM. Visual Studio has no such command (NuGet's documentation says to write the file by hand, and `dotnet new packagesprops` creates an empty one); this does what that documentation describes:
+
+1. It creates `Directory.Packages.props` next to the solution with `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` and one `<PackageVersion Include="..." Version="..." />` per package, sorted, and adds it to the solution's Solution Items.
+2. It removes `Version` from every `<PackageReference>` of the solution's projects, and of the `Directory.Build.props` / `.targets` in the solution's folder that they import. Everything else stays: other attributes (`PrivateAssets`, ...), metadata elements, comments, indentation and line endings. A `<Version>` element is removed too; a reference left empty becomes `<PackageReference Include="X" />`.
+3. It restores the solution (`dotnet restore`) and says whether that worked, with a button that opens the new file.
+
+**Packages with different versions** in different projects: you are asked first, with the versions listed. **Use the Highest Version** (the default) puts the highest version in `Directory.Packages.props` for every project; **Keep Them as VersionOverride** puts the version most projects use there and gives each other project its own version as `VersionOverride="..."`, so nothing changes for any project.
+
+**A preview** lists what will change before anything is written: the new file with its versions, the project files, the versions raised to the central one, those kept as `VersionOverride`, and the projects that keep their own versions. Cancel leaves everything as it was.
+
+What keeps working as before, without a question:
+
+- **Per-framework and other conditional references** (a `Condition` on the reference or its `ItemGroup`, or a `Choose`): when their version differs from the central one, they keep it as `VersionOverride`, also with Use the Highest Version; raising `net8.0`'s 8.0.0 to `net10.0`'s 10.0.0 would break that framework.
+- **Versions that cannot be compared** (a `$(Property)`, a range): kept as written. All projects with the same `$(SerilogVersion)` get `<PackageVersion Include="Serilog" Version="$(SerilogVersion)" />` (MSBuild reads it per project, as before); otherwise they keep it as `VersionOverride`.
+- **Projects that CPM cannot take as they are** (a floating version such as `3.1.*`, which CPM refuses without `CentralPackageFloatingVersionsEnabled`; a reference without a version; a `PackageReference Update` that sets a version) keep their versions and get `<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>`; the preview names them and why.
+- **Projects outside the solution's folder** do not see the new file and are not changed.
+- **Projects that are not C#, Visual Basic or F#** (`.sqlproj`, `.esproj`, ...) are not NuGet projects here, as in the NuGet manager, and are not changed.
+
+It does not run (and says why) when a `Directory.Packages.props` already exists next to the solution or above a project, when a project or `Directory.Build.props` is on CPM already (`ManagePackageVersionsCentrally`, `PackageVersion`, `VersionOverride`), when a `Directory.Build.props` above the solution's folder sets package versions, or when no reference has a version. The files are written together: when one cannot be written, the others get their old content back and the new file is removed.
+
 ### What Install, Update and Uninstall change
 
 The extension edits `Directory.Packages.props` itself (the `dotnet` CLI refuses imported props files and global packages), as text edits that keep your formatting and comments, in the file that defines the entry. New elements never go into an `ItemGroup` with a `Condition`. A `<PackageVersion Update="X" Version="..." />` in the same file gets the new version too, since MSBuild applies it over the `Include`.
