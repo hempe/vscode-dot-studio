@@ -186,7 +186,7 @@ describe('NuGet manager: refresh and package source', () => {
             expect(screen.queryByText('Serilog')).toBeNull();
             expect(screen.getByText('Acme.Logging')).toBeTruthy();
             fireEvent.click(screen.getByText('Select all'));
-            fireEvent.click(screen.getByText('Update Selected'));
+            fireEvent.click(screen.getByText('Update Selected (2)'));
 
             const update = sent.find(message => message.type === 'bulkUpdatePackages');
             expect(update.payload.packages.map((p: { id: string }) => p.id).sort()).toEqual(['Acme.Core', 'Acme.Logging']);
@@ -211,6 +211,75 @@ describe('NuGet manager: refresh and package source', () => {
             expect(screen.getAllByText('Serilog')).toHaveLength(1);
             choose('All');
             expect(screen.getAllByText('Serilog')).toHaveLength(1);
+        });
+
+        describe('selected is selected: a filter does not change what was ticked (#10)', () => {
+            const rowBox = (id: string) => screen.getAllByText(id).map(element => element.closest('div[style*="cursor: pointer"]')).find(Boolean)!.querySelector('input[type="checkbox"]') as HTMLInputElement;
+            const filter = (text: string) => fireEvent.change(screen.getByTestId('tf'), { target: { value: text } });
+
+            it('Update Selected updates every ticked package, also one the text filter hides, and the button counts them', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+                fireEvent.click(rowBox('Serilog'));
+                fireEvent.click(rowBox('Acme.Core'));
+                filter('Serilog');
+                expect(screen.queryByText('Acme.Core')).toBeNull();
+                expect(screen.getByText('Update Selected (2)')).toBeTruthy();
+                sent.length = 0;
+
+                fireEvent.click(screen.getByText('Update Selected (2)'));
+
+                const request = sent.find(message => message.type === 'bulkUpdatePackages');
+                expect(request.payload.packages.map((p: { id: string }) => p.id).sort()).toEqual(['Acme.Core', 'Serilog']);
+            });
+
+            it('also a package the source filter hides, and the button is enabled when only hidden ones are ticked', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+                fireEvent.click(rowBox('Acme.Logging'));
+                choose('nuget.org');
+                expect(screen.queryAllByText('Acme.Logging').filter(element => element.closest('div[style*="cursor: pointer"]'))).toEqual([]);
+                const button = screen.getByText('Update Selected (1)') as HTMLButtonElement;
+                expect(button.disabled).toBe(false);
+                sent.length = 0;
+
+                fireEvent.click(button);
+
+                expect(sent.find(message => message.type === 'bulkUpdatePackages').payload.packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Logging']);
+            });
+
+            it('Select all ticks only what is shown and keeps the ticks of hidden rows', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+                fireEvent.click(rowBox('Serilog'));
+                filter('Acme');
+                fireEvent.click(screen.getByText('Select all'));
+                filter('');
+                expect(rowBox('Serilog').checked).toBe(true);
+                expect(rowBox('Acme.Core').checked).toBe(true);
+                expect(rowBox('Acme.Logging').checked).toBe(true);
+                expect(screen.getByText('Update Selected (3)')).toBeTruthy();
+
+                // unticking all of what is shown leaves the hidden tick
+                filter('Acme');
+                fireEvent.click(screen.getByText('Select all'));
+                expect(screen.getByText('Update Selected (1)')).toBeTruthy();
+            });
+
+            it('Consolidate keeps the ticks a filter hides, too', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));
+                post({ type: 'consolidatePackages', payload: { consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')] } });
+                fireEvent.click(rowBox('Serilog'));
+                fireEvent.click(rowBox('Acme.Logging'));
+                filter('Serilog');
+                sent.length = 0;
+
+                fireEvent.click(screen.getByText('Consolidate (2)'));
+
+                const request = sent.find(message => message.type === 'bulkConsolidatePackages');
+                expect(request.payload.packages.map((p: { id: string }) => p.id).sort()).toEqual(['Acme.Logging', 'Serilog']);
+            });
         });
 
         it('All shows every package again; Consolidate has the filter too', () => {

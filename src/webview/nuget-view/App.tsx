@@ -616,9 +616,12 @@ export const App: React.FC = () => {
         return selectedCount === filteredUpdates.length;
     };
 
+    const selectedUpdatesCount = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected).length;
+    const selectedConsolidateCount = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected).length;
+
     const handleBulkUpdate = () => {
-        // What is shown: a package the filter hides is not updated
-        const selectedPackages = filteredUpdates.filter(pkg => pkg.selected);
+        // Selected is selected: a ticked package a filter hides is updated too
+        const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
             setLoading(true);
             sendToBackend({
@@ -654,7 +657,8 @@ export const App: React.FC = () => {
     };
 
     const handleBulkConsolidate = () => {
-        const selectedPackages = filteredConsolidate.filter(pkg => pkg.selected);
+        // Selected is selected: a ticked package a filter hides is consolidated too
+        const selectedPackages = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
             setLoading(true);
             sendToBackend({
@@ -1009,11 +1013,11 @@ export const App: React.FC = () => {
                         disabled={
                             initializing ||
                             loading ||
-                            !filteredUpdates.some(pkg => pkg.selected)
+                            selectedUpdatesCount === 0
                         }
                         appearance="primary"
                     >
-                        {t('Update Selected')}
+                        {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -1236,11 +1240,11 @@ export const App: React.FC = () => {
                             initializing ||
                             loading ||
                             consolidateLoading ||
-                            !filteredConsolidate.some(pkg => pkg.selected)
+                            selectedConsolidateCount === 0
                         }
                         appearance="primary"
                     >
-                        {t('Consolidate')}
+                        {selectedConsolidateCount > 0 ? t('Consolidate ({0})', selectedConsolidateCount) : t('Consolidate')}
                     </Button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>

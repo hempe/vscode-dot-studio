@@ -25,6 +25,7 @@ Unreleased.
 
 ### Fixed
 
+- **NuGet manager: Update Selected and Consolidate ignored ticked packages a filter hides** (the search text or the source filter): the button only took what the list showed. Selected is selected now: every ticked package is updated, shown or not, and the button counts them ("Update Selected (5)"); Select all still ticks only what is shown (#10).
 - **NuGet manager: the feed filter of Updates and Consolidate** put a package under the first of your sources that has it; a package on both nuget.org and your own feed now shows under each, and once under All; Package Source Mapping still restricts it to the sources it names (#11).
 - **Rename Symbol from the context menu or the command palette** now offers to rename the file too when it is named after the renamed type, as F2 did (and as Visual Studio does however the rename starts); the extension watches for the rename's edit instead of registering a rename provider, which would compete with the C# extension's (#19).
 - **F# projects: new, renamed and deleted files** were not written to the `.fsproj` (the F# SDK adds no files by itself): a file made with Add New Item, Add File or Add Existing Item was not built, a renamed one dropped out of the build and a deleted one stayed in the project file; Include In Project wrote a `.fs` file as `None`. Now the project file follows, keeping the compile order (#25).

@@ -120,6 +120,24 @@ try {
     await manager.getByRole('option', { name: 'All', exact: true }).click();
     await win.waitForTimeout(1000);
     check('All shows PrivLib once', await updatesCount() === 11, String(await updatesCount()));
+    // #10: selected is selected, a filter does not change what was ticked (nothing is updated here, only the button is read)
+    const updateButton = () => manager.getByRole('button', { name: /^Update Selected/ });
+    await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
+    check('ticking PrivLib counts it on the button', await wait(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
+    await win.waitForTimeout(1000);
+    check('PrivLib is hidden by the source filter', await updatesCount() === 10, String(await updatesCount()));
+    check('the hidden tick still counts and enables Update Selected (1)', /Update Selected \(1\)/.test(await updateButton().innerText()) && await updateButton().isEnabled(), await updateButton().innerText());
+    await manager.getByText('Select all', { exact: true }).click();
+    check('Select all ticks only what is shown: 10 + the hidden one', await wait(async () => /Update Selected \(11\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    await manager.getByText('Select all', { exact: true }).click();
+    check('Select all again unticks what is shown, the hidden tick stays', await wait(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'All', exact: true }).click();
+    await win.waitForTimeout(1000);
+    await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
+    check('unticking PrivLib by hand ends the selection', await wait(async () => (await updateButton().innerText()).trim() === 'Update Selected' && !(await updateButton().isEnabled()), 10), await updateButton().innerText());
     await pack('3.0.0');
     await manager.locator('span[title="Refresh"] button').click();
     check('after Refresh the new version shows', await wait(async () => /3\.0\.0/.test(await body()), 40), (await body()).slice(0, 400));
