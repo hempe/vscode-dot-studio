@@ -60,6 +60,15 @@ export async function renameSymbol(): Promise<void> {
         return;
     }
     const uri = editor.document.uri;
+    f2Running++;
+    try {
+        await renameAndOfferFile(uri, named);
+    } finally {
+        f2Running--;
+    }
+}
+
+async function renameAndOfferFile(uri: vscode.Uri, named: { start: vscode.Position; oldName: string }): Promise<void> {
     log.info(`F2 on the type ${named.oldName} of ${path.basename(uri.fsPath)}: the file is offered the new name after the rename`);
     // the command may return before the rename box closes (and the box may stay open for a while): the file is watched
     const renamed = watchTypeRename(uri, named.start, named.oldName);
@@ -73,6 +82,86 @@ export async function renameSymbol(): Promise<void> {
         await offerFileRename(uri, newName);
     } catch (error) {
         log.warn(`Renaming the file of ${uri.fsPath} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+}
+
+/** F2 runs (it offers the file rename itself): the watch for renames made by VS Code's own Rename Symbol stays quiet meanwhile */
+let f2Running = 0;
+
+const declaration = /\b(?:class|struct|interface|enum|record(?:\s+(?:class|struct))?)\s+$/;
+
+/**
+ * Rename Symbol from the editor's context menu or the palette is VS Code's own command (the C# extension owns the rename provider,
+ * so we register none): the file is watched instead. A rename is one edit that turns the name in the declaration of a type
+ * of the file's name (`class Foo` in Foo.cs) into another identifier; typing changes one character at a time, so it never looks like one.
+ * The language server has to confirm that a type of the new name starts there, then the file is offered the new name like after F2.
+ */
+export function watchSymbolRenames(): vscode.Disposable {
+    const asked = new Set<string>();
+    return vscode.workspace.onDidChangeTextDocument(event => {
+        const document = event.document;
+        // undo and redo of a rename are no new rename
+        if (f2Running > 0 || event.reason !== undefined || document.languageId !== 'csharp' || document.uri.scheme === 'untitled') {
+            return;
+        }
+        const oldName = path.basename(document.uri.fsPath, path.extname(document.uri.fsPath));
+        const renamed = event.contentChanges.map(c => renamedDeclaration(oldName, document.lineAt(c.range.start.line).text, c)).find(r => r);
+        if (!renamed) {
+            return;
+        }
+        const key = `${document.uri.toString()}|${renamed.newName}`;
+        if (asked.has(key)) {
+            return;
+        }
+        asked.add(key);
+        void confirmSymbolRename(document.uri, new vscode.Position(renamed.line, renamed.start), oldName, renamed.newName)
+            .catch(error => log.warn(`Renaming the file of ${document.uri.fsPath} failed: ${error instanceof Error ? error.message : String(error)}`))
+            .finally(() => asked.delete(key));
+    });
+}
+
+const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const identifierChar = /[A-Za-z0-9_]/;
+
+/**
+ * The type declaration an edit of the file `oldName.cs` renamed, from the line after the edit: VS Code applies a rename as the smallest edit
+ * (Gadget to Widget replaces "Ga" with "Wi"), so the identifier is read around the change and has to be `oldName` with just that part replaced.
+ * A single character typed or deleted is typing (and a rename of one character is left to F2); a name that is not behind class, struct, interface, enum or record is a use.
+ */
+export function renamedDeclaration(oldName: string, line: string, change: { range: vscode.Range; rangeLength: number; text: string }): { newName: string; start: number; line: number } | undefined {
+    if (change.range.start.line !== change.range.end.line || change.text.length + change.rangeLength <= 1) {
+        return undefined;
+    }
+    const from = change.range.start.character;
+    const to = from + change.text.length;
+    let start = from;
+    while (start > 0 && identifierChar.test(line[start - 1])) { start--; }
+    let end = to;
+    while (end < line.length && identifierChar.test(line[end])) { end++; }
+    const newName = line.slice(start, end);
+    const fits = newName !== oldName && identifier.test(newName)
+        && (from - start) + change.rangeLength + (end - to) === oldName.length
+        && oldName.startsWith(line.slice(start, from)) && oldName.endsWith(line.slice(to, end));
+    return fits && declaration.test(line.slice(0, start)) ? { newName, start, line: change.range.start.line } : undefined;
+}
+
+async function confirmSymbolRename(uri: vscode.Uri, start: vscode.Position, oldName: string, newName: string): Promise<void> {
+    for (let check = 0; check < CHECKS; check++) {
+        await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+        if (f2Running > 0) {
+            return;
+        }
+        const type = typeStartingAt(await symbolsOf(uri), start);
+        if (type?.name === newName) {
+            const newPath = path.join(path.dirname(uri.fsPath), newName + path.extname(uri.fsPath));
+            // a rename of ours (the Solution Explorer's) moves the file with the type: nothing to ask, and the old file is gone
+            if (isOwnRename(newPath) || !await exists(uri)) {
+                return;
+            }
+            log.info(`Rename Symbol renamed the type ${oldName} of ${path.basename(uri.fsPath)} to ${newName}: the file is offered the new name`);
+            await offerFileRename(uri, newName);
+            return;
+        }
     }
 }
 
@@ -150,6 +239,7 @@ async function exists(uri: vscode.Uri): Promise<boolean> {
 export function registerRenameSync(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         vscode.workspace.onDidRenameFiles(event => void typeFollowsRenamedFiles(event.files)),
+        watchSymbolRenames(),
         vscode.commands.registerCommand(RENAME_SYMBOL_COMMAND, () => renameSymbol())
     );
 }
