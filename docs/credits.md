@@ -19,7 +19,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Test output verbosity | Planned | |
 | Test Run Dashboard | Planned | |
 | Code coverage | Planned | |
-| Status bar: startup project and launch profile | Planned | |
+| Status bar: startup project and launch profile | Done, 1.3.0: one item (the profile after the project, as Visual Studio's start button), a click opens one picker | [Run & Debug](run-and-debug.md#startup-project) |
 | Debugging in an external terminal with netcoredbg | Planned | |
 | Own debugger when no C# extension is installed | Planned | |
 | Own C# language server when no C# extension is installed | Planned | |

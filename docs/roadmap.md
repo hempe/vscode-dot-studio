@@ -29,7 +29,7 @@ Checks and tests first, because they find the bugs:
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
 - [ ] **Order of the remaining port work** (2026-12-11: what depends on something comes after it, the rest smallest first; S about a day, M a few, L more):
   1. ~~The Solution Explorer inside VS Code's Explorer (S)~~ done, 1.3.0
-  2. Status bar: startup project and launch profile (S)
+  2. ~~Status bar: startup project and launch profile (S)~~ done, 1.3.0
   3. Test output verbosity (S)
   4. Add New Item on the solution and solution folders (S, their #226)
   5. Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind

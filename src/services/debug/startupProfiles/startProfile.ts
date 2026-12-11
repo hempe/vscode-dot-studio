@@ -104,18 +104,24 @@ export interface StartableProjects {
  * solution file, even a library that then cannot start; the first one that can start is what that is meant to be.
  */
 export function defaultStartupProject(solution: StartableProjects): string | undefined {
+    return startableProjects(solution)[0];
+}
+
+/** The projects that can be started (not a library, a test project or an unloaded project), in the solution file's order */
+export function startableProjects(solution: StartableProjects): string[] {
     const solutionDir = path.dirname(solution.solutionPath);
     const same = (a: string, b: string) => process.platform === 'win32' || process.platform === 'darwin'
         ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase()
         : path.normalize(a) === path.normalize(b);
+    const startable: string[] = [];
     for (const entry of solution.configurationProjects) {
         const projectPath = path.resolve(solutionDir, entry.path);
         const project = [...solution.projects].find(([candidate]) => same(candidate, projectPath))?.[1];
         if (project?.isExecutable && !project.isTestProject && !UnloadedProjects.isUnloaded(solution.solutionPath, projectPath)) {
-            return projectPath;
+            startable.push(projectPath);
         }
     }
-    return undefined;
+    return startable;
 }
 
 let lastWarning = '';

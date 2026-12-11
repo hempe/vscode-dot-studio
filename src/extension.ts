@@ -63,6 +63,7 @@ import { startWithHotReload } from './services/debug/hotReload/startWithHotReloa
 import { initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
+import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { t } from './core/i18n';
 import { sln } from './core/utils';
 import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution';
@@ -542,6 +543,9 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Launch profiles: the startup configuration follows its launchSettings.json, and the tree shows
     // "Set Launch Profile..." only while the startup project has several profiles
+    // The startup project (and launch profile) in the status bar, like Visual Studio's start button
+    const startupStatusBar = registerStartupStatusBar();
+    context.subscriptions.push(startupStatusBar);
     const launchSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
         if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
@@ -553,6 +557,7 @@ export function activate(context: vscode.ExtensionContext) {
             await refreshStartup();
         }
         solutionWebviewProvider.refresh();
+        startupStatusBar.refresh();
     };
     launchSettingsWatcher.onDidCreate(handleLaunchSettingsChange);
     launchSettingsWatcher.onDidChange(handleLaunchSettingsChange);
