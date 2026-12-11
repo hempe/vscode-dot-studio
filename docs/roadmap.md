@@ -45,7 +45,7 @@ Checks and tests first, because they find the bugs:
   7. ~~Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)~~ done, 1.3.0
   8. Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)
   9. F# compile order (M)
-  10. The tree follows the active solution configuration (M)
+  10. The tree follows the active solution configuration (S; not Visual Studio's classic behaviour — Microsoft's docs say Solution Explorer ignores item conditions — but used in the team's projects, decided 2026-12-11)
   11. Convert to Central Package Management (M)
   12. NuGet versions and completion in project files and `Directory.*.props` (M, after 11)
   13. Options tab (M, once most settings exist)
