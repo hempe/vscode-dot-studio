@@ -1056,5 +1056,14 @@
   "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} projects have unsaved changes in {1} files. Save them before unloading?",
   "{0} ({1} of {2} project)": "{0} ({1} of {2} project)",
   "{0} has no solution.path": "{0} has no solution.path",
-  "{0}: {1} not found": "{0}: {1} not found"
+  "{0}: {1} not found": "{0}: {1} not found",
+  "Startup profile: {0} — click to change": "Startup profile: {0} — click to change",
+  "Startup project: {0}, launch profile {1} — click to change": "Startup project: {0}, launch profile {1} — click to change",
+  "Startup project: {0} — click to change": "Startup project: {0} — click to change",
+  "Set Startup Project": "Set Startup Project",
+  "No startup project — click to choose one": "No startup project — click to choose one",
+  "Launch Profile...": "Launch Profile...",
+  "The solution has no project that can be started.": "The solution has no project that can be started.",
+  "Startup project": "Startup project",
+  "Startup Project": "Startup Project"
 }

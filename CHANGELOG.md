@@ -7,6 +7,7 @@ Unreleased.
 ### Added
 
 - **Solution filters (`.slnf`):** as in Visual Studio, Open Solution... (and Browse...), Open in Solution Explorer, or a `.slnf` opened without a folder opens its solution with only the filter's projects loaded; the others are hidden, and the solution row shows a funnel and "Shop (2 of 7 projects)". Show/Hide Unloaded Projects on the solution, **Save As Solution Filter...** to save the loaded projects as a filter, **Load Direct Dependencies** and **Load Entire Dependency Tree** on a project. What you load or unload stays in the session, remembered per filter, never written to the `.slnf`; builds and the C# language server get only the loaded projects (asked for in vscode-solution-explorer's #288).
+- **Startup project in the status bar:** like the start button of Visual Studio's toolbar, the status bar shows what F5 starts, `Shop.Web` or `Shop.Web: https` (the launch profile when the project has several), or the startup profile; a click picks another startup project, launch profile or startup profile (from C# Solution Explorer).
 - **Unload and Reload like Visual Studio's:** both act on all selected projects; Reload Project asks to save an unsaved project file first; Unload Project closes the project's editors and asks once to save changed ones; Show All Files shows unloaded projects; Sync with Active Document on a file of an unloaded project says so.
 
 ## 1.2.0

@@ -1056,5 +1056,14 @@
   "{0} projects have unsaved changes in {1} files. Save them before unloading?": "{0} 个项目有 {1} 个文件未保存更改。卸载前是否保存？",
   "{0} ({1} of {2} project)": "{0}（{1}/{2} 个项目）",
   "{0} has no solution.path": "{0} 没有 solution.path",
-  "{0}: {1} not found": "{0}：未找到 {1}"
+  "{0}: {1} not found": "{0}：未找到 {1}",
+  "Startup profile: {0} — click to change": "启动配置文件：{0} — 单击以更改",
+  "Startup project: {0}, launch profile {1} — click to change": "启动项目：{0}，启动配置文件 {1} — 单击以更改",
+  "Startup project: {0} — click to change": "启动项目：{0} — 单击以更改",
+  "Set Startup Project": "设置启动项目",
+  "No startup project — click to choose one": "没有启动项目 — 单击以选择",
+  "Launch Profile...": "启动配置文件...",
+  "The solution has no project that can be started.": "解决方案中没有可启动的项目。",
+  "Startup project": "启动项目",
+  "Startup Project": "启动项目"
 }
