@@ -23,6 +23,7 @@ import { layoutFolder, ItemState, BUILD_OUTPUT_FOLDERS } from '../services/proje
 import { ShowAllFiles } from '../services/solution/showAllFiles';
 import { holdsProject, inNestedProject } from '../services/project/items/projectItemEdits';
 import { ProjectItems } from '../services/project/items/projectItems';
+import { inCompileOrder, isFsharpProject, moveAvailability, orderByCompile } from '../services/project/items/fsharpOrder';
 import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
 import { ProjectPackages } from '../services/nuget/centralPackages';
@@ -477,6 +478,14 @@ export class Project {
 
             children.push(...convertNestedFiles(nestedFiles));
 
+            // F#: the compile order is the order of the project file, and the tree shows it, as Visual Studio does
+            const compileOrder = isFsharpProject(this._projectPath) ? items?.compileOrder() : undefined;
+            if (compileOrder?.length) {
+                const descendants = (node: ProjectFileNode): string[] => (node.children ?? []).flatMap(child => [child.path, ...descendants(child)]);
+                const ordered = orderByCompile(children.map(node => ({ node, path: node.path, isFolder: node.type === 'folder', nested: descendants(node) })), compileOrder, folderPath);
+                children.splice(0, children.length, ...ordered.map(entry => entry.node));
+            }
+
             log.debug(`Loaded ${children.length} children for folder: ${folderPath} (with nesting)`);
             return children;
         } catch (error) {
@@ -709,9 +718,14 @@ export class Project {
         const folderValue = isFolder ? this.folderContextValue(node.path) : undefined;
         // In a nested project's folder the path alone names that project: the id says this tree shows the node
         const owner = inNestedProject(node.path, this._projectPath, this._solutionProjects()) ? this._projectPath : undefined;
+        // F#: files and folders in the compile order move up and down in it, and get new items above and below them
+        const compileOrder = isFsharpProject(this._projectPath) && node.itemState !== 'missing' && node.itemState !== 'excluded'
+            ? ProjectItemsService.instance.get(this._projectPath)?.compileOrder() : undefined;
+        const moves = compileOrder && inCompileOrder(compileOrder, node.path) ? moveAvailability(compileOrder, node.path) : undefined;
         return {
             type: node.type,
             name: node.name,
+            ...(moves ? { compileOrder: moves } : {}),
             // Connected Services also lists the gRPC references
             hasChildren: node.hasChildren || (folderValue === 'connectedServices' && grpcReferenceNodes(this._projectPath).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),

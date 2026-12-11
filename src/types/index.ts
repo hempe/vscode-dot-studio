@@ -26,6 +26,14 @@ export interface ProjectChild {
     readonly itemState?: 'excluded' | 'linked' | 'missing';
     /** Packages under Dependencies: a newer stable version (shown muted after the name) */
     readonly newerVersion?: string;
+    /** F# files and folders in the compile order: whether they can move up and down in it (Move Up / Move Down, Add Above / Below) */
+    readonly compileOrder?: CompileOrderMoves;
+}
+
+/** Where an F# file or folder can move in the compile order: up, down (both false when it is alone in its folder) */
+export interface CompileOrderMoves {
+    readonly up: boolean;
+    readonly down: boolean;
 }
 
 /**
@@ -77,6 +85,8 @@ export interface ProjectNode {
     readonly projectKind?: 'javascript' | 'sql' | 'msbuild';
     /** Such a project MSBuild could not evaluate here: the tree shows the files in its folder, the tooltip says so */
     readonly filesFromDisk?: boolean;
+    /** F# files and folders in the compile order: Add Above / Below, and Move Up / Down where they can move */
+    readonly compileOrder?: CompileOrderMoves;
     /** Project nodes that reference Entity Framework Core: their menu has the Entity Framework submenu */
     readonly usesEntityFramework?: boolean;
     readonly nodeId: NodeIdString;

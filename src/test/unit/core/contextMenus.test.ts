@@ -159,6 +159,8 @@ describe('contextMenus', () => {
         expect(generated).toEqual([
             { id: 'shinobi.solutionExplorer.debug', label: '%submenu.shinobi.solutionExplorer.debug.label%' },
             { id: 'shinobi.solutionExplorer.entityFramework', label: '%submenu.shinobi.solutionExplorer.entityFramework.label%' },
+            { id: 'shinobi.solutionExplorer.addAbove', label: '%submenu.shinobi.solutionExplorer.addAbove.label%' },
+            { id: 'shinobi.solutionExplorer.addBelow', label: '%submenu.shinobi.solutionExplorer.addBelow.label%' },
         ]);
         expect(submenuItems['shinobi.solutionExplorer.debug'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.startNewInstance',
@@ -290,12 +292,41 @@ describe('Exclude From Project and Include In Project', () => {
             .filter(entry => entry.command === `shinobi.solutionExplorer.${command}` && entry.when.includes(`nodeType == '${nodeType}'`))
             .map(entry => entry.group);
         for (const nodeType of ['file', 'folder']) {
-            expect(group(nodeType, 'paste')).toEqual(['02_group@3']);
-            expect(group(nodeType, 'excludeFromProject')).toEqual(['03_group@1']);
-            expect(group(nodeType, 'includeInProject')).toEqual(['03_group@1']);
-            expect(group(nodeType, 'rename')).toEqual(['04_group@1']);
-            expect(group(nodeType, 'deleteFile')).toEqual(['04_group@2']);
+            // Group 2 is F#'s Add Above / Add Below / Move Up / Move Down
+            expect(group(nodeType, 'paste')).toEqual(['03_group@3']);
+            expect(group(nodeType, 'excludeFromProject')).toEqual(['04_group@1']);
+            expect(group(nodeType, 'includeInProject')).toEqual(['04_group@1']);
+            expect(group(nodeType, 'rename')).toEqual(['05_group@1']);
+            expect(group(nodeType, 'deleteFile')).toEqual(['05_group@2']);
         }
+    });
+});
+
+describe('F# compile order', () => {
+    const entries = () => buildMenuContributions().webviewContext;
+    const of = (key: string, nodeType: string) => entries()
+        .filter(entry => (entry.command ?? entry.submenu) === `shinobi.solutionExplorer.${key}` && entry.when.includes(`nodeType == '${nodeType}'`))
+        .map(entry => ({ group: entry.group, when: entry.when.replace(/^.*nodeType == '[^']+' && /, '') }));
+
+    test('compiled F# files have Add Above, Add Below, Move Up and Move Down in one group below Open, as in Visual Studio', () => {
+        expect(of('addAbove', 'file')).toEqual([{ group: '02_group@1', when: 'inCompileOrder' }]);
+        expect(of('addBelow', 'file')).toEqual([{ group: '02_group@2', when: 'inCompileOrder' }]);
+        expect(of('moveUp', 'file')).toEqual([{ group: '02_group@3', when: 'canMoveUp' }]);
+        expect(of('moveDown', 'file')).toEqual([{ group: '02_group@4', when: 'canMoveDown' }]);
+    });
+
+    test('folders of F# projects move up and down (with all their files)', () => {
+        expect(of('moveUp', 'folder')).toEqual([{ group: '02_group@1', when: 'canMoveUp' }]);
+        expect(of('moveDown', 'folder')).toEqual([{ group: '02_group@2', when: 'canMoveDown' }]);
+        expect(of('addAbove', 'folder')).toEqual([]);
+    });
+
+    test('Alt+Up and Alt+Down act on the focused file or folder', () => {
+        const keys = buildMenuContributions().keybindings.filter(binding => /move(Up|Down)$/.test(binding.command));
+        expect(keys).toEqual([
+            { command: 'shinobi.solutionExplorer.moveUp', key: 'alt+up', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(file|folder)$/' },
+            { command: 'shinobi.solutionExplorer.moveDown', key: 'alt+down', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(file|folder)$/' },
+        ]);
     });
 });
 
@@ -315,7 +346,7 @@ describe('docs/keyboard-shortcuts.md', () => {
     test('lists every key binding the extension contributes', () => {
         const page = fs.readFileSync(path.join(__dirname, '../../../../docs/keyboard-shortcuts.md'), 'utf8');
         const keyName = (key: string) => key.split(' ').map(chord => chord.split('+').map(part =>
-            ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter' } as Record<string, string>)[part]
+            ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter', up: 'Up', down: 'Down' } as Record<string, string>)[part]
             ?? part.toUpperCase()).join('+')).join(', ');
         const missing = (packageJson.contributes.keybindings as { key: string; mac?: string }[])
             .flatMap(binding => [binding.key, ...(binding.mac && binding.mac !== binding.key ? [binding.mac] : [])])

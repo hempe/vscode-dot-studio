@@ -10,7 +10,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
 | Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for all projects of the solution, with Consolidate. |
 | Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
@@ -67,7 +67,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
 | Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
@@ -90,7 +90,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add File... |  | Creates an empty file; type its name in the tree. |
@@ -217,7 +217,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add File... |  | Creates an empty file; type its name in the tree. |
@@ -265,6 +265,18 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
 
+**On files and folders of F# projects that can move up in the compile order (not the first of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Up | Alt+Up | F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder. |
+
+**On files and folders of F# projects that can move down in the compile order (not the last of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Down | Alt+Down | F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder. |
+
 ## File
 
 | Command | Key | What it does |
@@ -310,6 +322,27 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
+
+**On compiled files of F# projects (the order of the project file is the compile order)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Add Above > New Item... |  | F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one). |
+| Add Above > Existing Item... |  | F# projects: copies files from anywhere into the folder of the file and puts them right above it in the compile order. |
+| Add Below > New Item... |  | F# projects: like Add Above > New Item..., the new file goes right below the clicked one. |
+| Add Below > Existing Item... |  | F# projects: like Add Above > Existing Item..., the files go right below the clicked one. |
+
+**On files and folders of F# projects that can move up in the compile order (not the first of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Up | Alt+Up | F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder. |
+
+**On files and folders of F# projects that can move down in the compile order (not the last of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Down | Alt+Down | F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder. |
 
 ## Connected Services (of a project with gRPC references and no such folder on disk)
 

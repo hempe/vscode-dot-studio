@@ -67,6 +67,10 @@ export const SHOWS_UNLOADED = 'showsUnloaded';
 export const SHOWS_ALL_FILES = 'showsAllFiles';
 /** Key of loaded project rows whose references include unloaded projects */
 export const HAS_UNLOADED_DEPENDENCIES = 'hasUnloadedDependencies';
+/** Keys of F# files and folders in the compile order (Add Above / Below) and of those that can move up or down in it */
+export const IN_COMPILE_ORDER = 'inCompileOrder';
+export const CAN_MOVE_UP = 'canMoveUp';
+export const CAN_MOVE_DOWN = 'canMoveDown';
 
 export const FOCUSED_NODE_TYPE_CONTEXT = 'shinobi.solutionExplorer.focusedNodeType';
 
@@ -86,9 +90,15 @@ export const menuCommands = {
     saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
     addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add Existing Item on the solution.', key: 'shift+alt+a' },
     addFile: { title: 'Add File...', description: 'Creates an empty file; type its name in the tree.' },
-    addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
+    addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
     addExistingItem: { title: 'Add Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
     addExistingItemAsLink: { title: 'Add Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
+    addNewItemAbove: { title: 'New Item...', description: 'F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one).' },
+    addExistingItemAbove: { title: 'Existing Item...', description: 'F# projects: copies files from anywhere into the folder of the file and puts them right above it in the compile order.' },
+    addNewItemBelow: { title: 'New Item...', description: 'F# projects: like Add Above > New Item..., the new file goes right below the clicked one.' },
+    addExistingItemBelow: { title: 'Existing Item...', description: 'F# projects: like Add Above > Existing Item..., the files go right below the clicked one.' },
+    moveUp: { title: 'Move Up', description: "F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder.", key: 'alt+up' },
+    moveDown: { title: 'Move Down', description: 'F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder.', key: 'alt+down' },
     addFolder: { title: 'Add Folder...', description: 'Creates a folder; type its name in the tree.' },
     addProjectReference: { title: 'Add Project Reference...', description: 'Adds a reference to another project of the solution.' },
     addAssemblyReference: { title: 'Add Assembly Reference...', description: 'Adds a reference to a `.dll` file (with its hint path).' },
@@ -151,6 +161,8 @@ export type MenuCommandAction = keyof typeof menuCommands;
 export const submenus = {
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", items: ['startNewInstance', 'startWithoutDebugging', 'startWithHotReload'] },
     entityFramework: { label: 'Entity Framework', description: 'Migrations of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'removeMigration'] },
+    addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", items: ['addNewItemAbove', 'addExistingItemAbove'] },
+    addBelow: { label: 'Add Below', description: "F# projects: Visual Studio's Add Below, new or existing files right below the clicked file in the compile order.", items: ['addNewItemBelow', 'addExistingItemBelow'] },
 } as const satisfies Record<string, { readonly label: string; readonly description: string; readonly items: readonly MenuCommandAction[] }>;
 
 export type SubmenuId = keyof typeof submenus;
@@ -259,11 +271,11 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         [], ['updateGrpcReference'],
     ],
     // In the empty slot of the file and folder menus: own group above Rename and Delete, as in Visual Studio
-    [`file.${INCLUDED_ITEM}`]: [[], [], ['excludeFromProject']],
-    [`folder.${INCLUDED_ITEM}`]: [[], [], ['excludeFromProject']],
-    [`file.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
-    [`folder.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
-    [`file.${LINKED_ITEM}`]: [[], [], ['removeLink']],
+    [`file.${INCLUDED_ITEM}`]: [[], [], [], ['excludeFromProject']],
+    [`folder.${INCLUDED_ITEM}`]: [[], [], [], ['excludeFromProject']],
+    [`file.${EXCLUDED_ITEM}`]: [[], [], [], ['includeInProject']],
+    [`folder.${EXCLUDED_ITEM}`]: [[], [], [], ['includeInProject']],
+    [`file.${LINKED_ITEM}`]: [[], [], [], ['removeLink']],
     // The file is gone: only what works without it (instead of the file menu)
     [`file.${MISSING_ITEM}`]: [
         ['removeFromProject'],
@@ -271,6 +283,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     folder: [
         ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder'],
+        [], // moveUp, moveDown in F# projects
         ['copy', 'cut', 'paste'],
         [], // excludeFromProject or includeInProject (SDK-style projects)
         ['rename', 'deleteFile'],
@@ -281,6 +294,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     // The menu can't tell C# files from others: Code Cleanup says so for the others
     file: [
         ['openFile'],
+        [], // addAbove, addBelow, moveUp, moveDown in F# projects
         ['copy', 'cut', 'paste'],
         [], // excludeFromProject or includeInProject (SDK-style projects), removeLink on linked files
         ['rename', 'deleteFile'],
@@ -333,8 +347,8 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
 /** Items added to the menus of rows in test projects (the project, its folders and files), in the empty slots above */
 export const testProjectMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
     project: [[], [], [], [], [], [], [], [], [], ['runTests', 'debugTests']],
-    folder: [[], [], [], [], ['runTests', 'debugTests']],
-    file: [[], [], [], [], ['runTests', 'debugTests']],
+    folder: [[], [], [], [], [], ['runTests', 'debugTests']],
+    file: [[], [], [], [], [], ['runTests', 'debugTests']],
 };
 
 /** Items added to the menus of projects that reference Entity Framework Core */
@@ -344,9 +358,14 @@ export const entityFrameworkMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
 
 /**
  * Items added to menus by flags in a row's `data-vscode-context`: all `flags` must hold (`!flag`: must not).
- * The items come after those of the same group in the node type menu. On projects, only loaded ones.
+ * The items come after those of the same group in the node type menu, and after `after` items other flag menus put there. On projects, only loaded ones.
  */
-export type FlagMenu = { readonly flags: readonly string[]; readonly name: string; readonly menus: Readonly<Partial<Record<NodeType, Menu>>> };
+export type FlagMenu = {
+    readonly flags: readonly string[];
+    readonly name: string;
+    readonly menus: Readonly<Partial<Record<NodeType, Menu>>>;
+    readonly after?: Readonly<Partial<Record<NodeType, number>>>;
+};
 
 export const flagMenus: readonly FlagMenu[] = [
     {
@@ -373,6 +392,25 @@ export const flagMenus: readonly FlagMenu[] = [
         flags: [HAS_UNLOADED_DEPENDENCIES],
         name: 'On loaded projects that reference unloaded projects',
         menus: { project: [['loadDirectDependencies', 'loadEntireDependencyTree']] },
+    },
+    {
+        flags: [IN_COMPILE_ORDER],
+        name: 'On compiled files of F# projects (the order of the project file is the compile order)',
+        menus: { file: [[], ['addAbove', 'addBelow']] },
+    },
+    {
+        flags: [CAN_MOVE_UP],
+        name: 'On files and folders of F# projects that can move up in the compile order (not the first of their folder)',
+        menus: { file: [[], ['moveUp']], folder: [[], ['moveUp']] },
+        // after Add Above and Add Below
+        after: { file: 2 },
+    },
+    {
+        flags: [CAN_MOVE_DOWN],
+        name: 'On files and folders of F# projects that can move down in the compile order (not the last of their folder)',
+        menus: { file: [[], ['moveDown']], folder: [[], ['moveDown']] },
+        // after Add Above, Add Below and Move Up
+        after: { file: 3, folder: 1 },
     },
 ];
 
@@ -425,7 +463,7 @@ const conditionNames: Readonly<Record<string, string>> = {
 };
 
 const keyName = (key: string) => key.split('+').map(part =>
-    ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter' } as Record<string, string>)[part]
+    ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter', up: 'Up', down: 'Down' } as Record<string, string>)[part]
     ?? part.toUpperCase()).join('+');
 
 /** docs/context-menus.md: every Solution Explorer context menu, written by `npm run generate:menus` */
@@ -525,7 +563,7 @@ const LOADED_PROJECT = ` && contextValue != '${UNLOADED_PROJECT}' && contextValu
  * All menus with the node type and the condition they apply to (context value or flags such as being in a test project);
  * `afterBase`: the items are numbered after those of the same group in the node type menu
  */
-function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; afterBase?: boolean }[] {
+function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; afterBase?: boolean; after?: number }[] {
     return [
         ...Object.entries(contextMenus).map(([key, menu]) => {
             const [nodeType, contextValue] = key.split('.') as [NodeType, string | undefined];
@@ -539,11 +577,12 @@ function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; aft
             ({ nodeType: nodeType as NodeType, condition: ` && ${IN_TEST_PROJECT}`, menu: menu as Menu })),
         ...Object.entries(entityFrameworkMenus).map(([nodeType, menu]) =>
             ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT}${LOADED_PROJECT}`, menu: menu as Menu })),
-        ...flagMenus.flatMap(({ flags, menus }) => Object.entries(menus).map(([nodeType, menu]) => ({
+        ...flagMenus.flatMap(({ flags, menus, after }) => Object.entries(menus).map(([nodeType, menu]) => ({
             nodeType: nodeType as NodeType,
             condition: flags.map(flag => ` && ${flag}`).join('') + (nodeType === 'project' ? LOADED_PROJECT : ''),
             menu: menu as Menu,
             afterBase: true,
+            after: after?.[nodeType as NodeType],
         }))),
     ];
 }
@@ -562,9 +601,9 @@ export function buildMenuContributions() {
     }));
 
     // Group names sort as text: two digits keep group 10 after group 9 (the project menu has more than nine)
-    const webviewContext = menuEntries().flatMap(({ nodeType, condition, menu, afterBase }) =>
+    const webviewContext = menuEntries().flatMap(({ nodeType, condition, menu, afterBase, after }) =>
         menu.flatMap((group, groupIndex) => {
-            const first = (afterBase ? contextMenus[nodeType][groupIndex]?.length ?? 0 : 0) + 1;
+            const first = (afterBase ? contextMenus[nodeType][groupIndex]?.length ?? 0 : 0) + (after ?? 0) + 1;
             return group.map((item, index): { command?: string; submenu?: string; when: string; group: string } => ({
                 ...(isSubmenu(item) ? { submenu: submenuId(item) } : { command: COMMAND_PREFIX + item }),
                 when: `${webviewWhen} && nodeType == '${nodeType}'${condition}`,

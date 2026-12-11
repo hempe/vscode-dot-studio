@@ -235,6 +235,12 @@ export declare type AddExistingItemActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** F# compile order: Move Up / Move Down, Add Above / Add Below > New Item... / Existing Item... on a compiled file or a folder */
+export declare type CompileOrderActionCmd = {
+    readonly action: 'moveUp' | 'moveDown' | 'addNewItemAbove' | 'addNewItemBelow' | 'addExistingItemAbove' | 'addExistingItemBelow';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type RemoveFromProjectActionCmd = {
     readonly action: 'removeFromProject';
     readonly nodeId: NodeIdString;
@@ -448,6 +454,7 @@ export type ProjectActionCmd =
     | AddExistingItemAsLinkActionCmd
     | UpdatePackageActionCmd
     | RemoveFromProjectActionCmd
+    | CompileOrderActionCmd
     | StartNewInstanceActionCmd
     | StartWithoutDebuggingActionCmd
     | StartWithHotReloadActionCmd

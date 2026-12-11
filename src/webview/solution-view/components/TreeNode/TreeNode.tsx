@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -349,6 +349,9 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     ...(node.showsUnloaded && { [SHOWS_UNLOADED]: true }),
                     ...(node.showsAllFiles && { [SHOWS_ALL_FILES]: true }),
                     ...(node.hasUnloadedDependencies && { [HAS_UNLOADED_DEPENDENCIES]: true }),
+                    ...(node.compileOrder && { [IN_COMPILE_ORDER]: true }),
+                    ...(node.compileOrder?.up && { [CAN_MOVE_UP]: true }),
+                    ...(node.compileOrder?.down && { [CAN_MOVE_DOWN]: true }),
                     nodeId: nodeIdentifier,
                     preventDefaultContextMenuItems: true
                 })}

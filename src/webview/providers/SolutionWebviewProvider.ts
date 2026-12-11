@@ -387,6 +387,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         }
                     } else if (message.payload.action === 'addNewItem') {
                         await handleAddNewItemAction(message.payload.nodeId);
+                    } else if (message.payload.action === 'addNewItemAbove' || message.payload.action === 'addNewItemBelow') {
+                        await handleAddNewItemAction(message.payload.nodeId, message.payload.action === 'addNewItemAbove' ? 'above' : 'below');
 
                     } else if (message.payload.action === 'addFolder') {
                         if (message.payload.data?.confirmed) {
@@ -414,7 +416,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         }
 
                         // Trigger immediate tree refresh for file/folder operations that affect the filesystem
-                        const operationsThatAffectTree = ['deleteFile', 'rename', 'removeProject', 'deleteProject', 'addExistingItem'];
+                        const operationsThatAffectTree = ['deleteFile', 'rename', 'removeProject', 'deleteProject', 'addExistingItem', 'addExistingItemAbove', 'addExistingItemBelow'];
                         if (operationsThatAffectTree.includes(message.payload.action)) {
                             const nodeId = NodeIdService.parse(message.payload.nodeId);
                             if (!nodeId.path) {

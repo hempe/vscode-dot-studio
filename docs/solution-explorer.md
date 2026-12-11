@@ -75,6 +75,19 @@ The project is evaluated again afterwards, so the tree changes at once. When the
 
 ![Show All Files, Include In Project and Exclude From Project](images/show-all-files.gif)
 
+## F# compile order
+
+F# compiles the files of a project in the order of the `<Compile Include>` items in the `.fsproj`: a file sees only what the files above it define. The F# SDK adds no files by itself (`EnableDefaultCompileItems` and `EnableDefaultNoneItems` are false), so every file is listed in the project file. The tree works like Visual Studio's F# projects:
+
+- **Order:** an F# project shows its compiled files in compile order, not alphabetically. A folder sits where its first file is in the project file (its files listed in their order inside it); files that are not compiled (`None`, `Content`: a README, a script) and folders without compiled files come after them, as before.
+- **Move Up / Move Down** (Alt+Up / Alt+Down while the file has focus) on a compiled file: it changes places with the file or folder above or below it in the project file. A file moves within its folder, as in Visual Studio; on a folder, Move Up and Move Down move all its files past the neighbour. The first item of a folder has no Move Up, the last no Move Down. Only the `<Compile>` lines change places; the rest of the project file (comments, metadata, other `ItemGroup`s) stays as it is.
+- **Add Above** and **Add Below** on a compiled file, each with **New Item...** and **Existing Item...**: the new file (or the copied ones) goes in the file's folder, right above or below it in the compile order.
+- **Add New Item...**, **Add File...** and **Add Existing Item...** on the project or a folder put the new file after the last file of that folder (of the project, when the folder has none yet), where Visual Studio puts it. Before, a new file was only on disk and not part of the build.
+- Add New Item offers Visual Studio's F# items: **Source File** (`.fs`, a module named after the file), **Signature File** (`.fsi`) and **Script File** (`.fsx`, not compiled: a `None` item).
+- **Rename** keeps the file in its place in the compile order (the `Include` gets the new name), also for a folder and its files; **Delete** takes the file's item (a folder's items) out of the project file. **Include In Project** on a `.fs` or `.fsi` file writes a `Compile` item.
+
+Moving a file below a file that uses it breaks the build, as in Visual Studio (`error FS0039: The pattern discriminator 'Circle' is not defined`); Move Up puts it back.
+
 ## Keyboard
 
 Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses or goes to the parent, Enter opens a file or expands a node, Home/End go to the first/last node. Type a name to jump to it, like in Visual Studio.
@@ -86,6 +99,7 @@ Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses 
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut and paste files and folders; a copy pasted into its own folder is named like in Visual Studio (`Program - Copy.cs`, then `Program - Copy (2).cs`) |
 | Ctrl+[, S | Sync with Active Document (not while the cursor is in a text editor or the terminal, where Ctrl+[ is VS Code's Outdent Line and Escape; use the ⇄ button or the command palette there) |
 | Ctrl+K, Ctrl+E | [Code Cleanup](code-cleanup.md) of the open C# file (in the editor; the tree menu has it on solution, project, folder and file) |
+| Alt+Up / Alt+Down | Move Up / Move Down in the [F# compile order](#f-compile-order) (F# projects) |
 | Ctrl+Shift+B | Build the solution |
 | F5 / Ctrl+F5 | Start with / without debugging |
 

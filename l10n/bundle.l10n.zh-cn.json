@@ -1105,5 +1105,13 @@
   "The build event runs under a condition ({0}). Edit the project file.": "该生成事件在条件 ({0}) 下运行。请编辑项目文件。",
   "The build event is more than one command line in the project file. Edit the project file.": "项目文件中的该生成事件不止一条命令行。请编辑项目文件。",
   "The project runs this build event twice, from a target and from a property. Edit the project file.": "项目会运行此生成事件两次：一次来自目标，一次来自属性。请编辑项目文件。",
-  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件"
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件",
+  "Source File": "源文件",
+  "An F# source file: a module named after the file": "F# 源文件：以文件名命名的模块",
+  "Signature File": "签名文件",
+  "An F# signature file (.fsi): put it above the source file it describes": "F# 签名文件 (.fsi)：放在它所描述的源文件上方",
+  "Script File": "脚本文件",
+  "An F# script (.fsx) to run with dotnet fsi; not compiled into the project": "用 dotnet fsi 运行的 F# 脚本 (.fsx)；不编译到项目中",
+  "Could not change the compile order: {0}": "无法更改编译顺序：{0}",
+  "Could not add the file to {0}: {1}": "无法将文件添加到 {0}：{1}"
 }

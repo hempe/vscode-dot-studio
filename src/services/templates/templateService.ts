@@ -9,11 +9,12 @@ import { NamespaceService } from '../code/namespaceService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { TemplateInfo, WizardInit, WizardTemplate } from '../../types/templateWizard';
 import { optionArgs, readTemplates } from './templateCache';
-import { BUILTIN_ITEMS, builtinItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
+import { BUILTIN_ITEMS, FSHARP_ITEMS, builtinItemContent, fsharpItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
 import { PLAIN_FILES, plainFileName, solutionItemFileName, solutionItemTemplates } from './solutionItemTemplates';
 import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommonFramework, solutionLayout } from './newProject';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
+import { itemNameProblem } from '../project/itemNames';
 
 const log = logger('Templates');
 const RECENT_PROJECT_TEMPLATES = 'shinobi.recentProjectTemplates';
@@ -176,6 +177,7 @@ export async function newItemWizard(folder: string, projectPath: string): Promis
             id: `${BUILTIN_PREFIX}${item.kind}`, name: item.label, description: t('An empty {0}', item.kind), language: 'C#',
             tags: ['Code'], defaultName: item.defaultName, needsName: true, options: [],
         }))
+        : language === 'F#' ? fsharpBuiltins()
         : [];
     const builtinKinds = new Set<string>(BUILTIN_ITEMS.map(item => item.kind));
     const itemTemplates = (await templates())
@@ -191,6 +193,19 @@ export async function newItemWizard(folder: string, projectPath: string): Promis
         location: folder,
         preferredValues: namespace ? { namespace } : {},
     };
+}
+
+/** Visual Studio's F# items: source, signature and script files */
+function fsharpBuiltins(): WizardTemplate[] {
+    const shown = {
+        fsSource: { name: t('Source File'), description: t('An F# source file: a module named after the file') },
+        fsSignature: { name: t('Signature File'), description: t('An F# signature file (.fsi): put it above the source file it describes') },
+        fsScript: { name: t('Script File'), description: t('An F# script (.fsx) to run with dotnet fsi; not compiled into the project') },
+    };
+    return FSHARP_ITEMS.map(item => ({
+        id: `${BUILTIN_PREFIX}${item.kind}`, ...shown[item.kind], language: 'F#',
+        tags: ['Code'], defaultName: item.defaultName, needsName: true, options: [],
+    }));
 }
 
 /** The templates of Add New Item on the solution or a solution folder: plain files, then the solution-level `dotnet new` items */
@@ -393,7 +408,21 @@ function listFiles(folder: string): string[] {
  */
 export async function createItem(
     templateId: string, folder: string, name: string, projectPath: string, values: Record<string, string | boolean>
-): Promise<{ file?: string; error?: string }> {
+): Promise<{ file?: string; files?: string[]; error?: string }> {
+    const fsharp = FSHARP_ITEMS.find(item => `${BUILTIN_PREFIX}${item.kind}` === templateId);
+    if (fsharp) {
+        const fileName = name.toLowerCase().endsWith(fsharp.extension) ? name : `${name}${fsharp.extension}`;
+        const problem = itemNameProblem(fileName);
+        if (problem) {
+            return { error: problem };
+        }
+        const filePath = path.join(folder, fileName);
+        if (fs.existsSync(filePath)) {
+            return { error: `${fileName} already exists.` };
+        }
+        await fs.promises.writeFile(filePath, fsharpItemContent(fsharp.kind, path.parse(fileName).name));
+        return { file: filePath, files: [filePath] };
+    }
     if (templateId.startsWith(BUILTIN_PREFIX)) {
         const kind = BUILTIN_ITEMS.find(item => `${BUILTIN_PREFIX}${item.kind}` === templateId)!.kind;
         const fileName = /\.cs$/i.test(name) ? name : `${name}.cs`;
@@ -406,7 +435,7 @@ export async function createItem(
         }
         const namespace = await NamespaceService.calculateExpectedNamespace(filePath, projectPath) ?? path.parse(projectPath).name;
         await fs.promises.writeFile(filePath, builtinItemContent(kind, path.parse(fileName).name, namespace));
-        return { file: filePath };
+        return { file: filePath, files: [filePath] };
     }
 
     const template = cachedTemplates.find(t => t.identity === templateId);
@@ -432,5 +461,5 @@ export async function createItem(
             }
         }
     }
-    return { file: created.find(file => /\.(razor|cshtml)$/i.test(file)) ?? created.find(file => file.endsWith('.cs')) ?? created[0] };
+    return { file: created.find(file => /\.(razor|cshtml)$/i.test(file)) ?? created.find(file => file.endsWith('.cs')) ?? created[0], files: created };
 }

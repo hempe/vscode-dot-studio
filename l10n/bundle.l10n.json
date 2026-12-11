@@ -1105,5 +1105,13 @@
   "The build event runs under a condition ({0}). Edit the project file.": "The build event runs under a condition ({0}). Edit the project file.",
   "The build event is more than one command line in the project file. Edit the project file.": "The build event is more than one command line in the project file. Edit the project file.",
   "The project runs this build event twice, from a target and from a property. Edit the project file.": "The project runs this build event twice, from a target and from a property. Edit the project file.",
-  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder"
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder",
+  "Source File": "Source File",
+  "An F# source file: a module named after the file": "An F# source file: a module named after the file",
+  "Signature File": "Signature File",
+  "An F# signature file (.fsi): put it above the source file it describes": "An F# signature file (.fsi): put it above the source file it describes",
+  "Script File": "Script File",
+  "An F# script (.fsx) to run with dotnet fsi; not compiled into the project": "An F# script (.fsx) to run with dotnet fsi; not compiled into the project",
+  "Could not change the compile order: {0}": "Could not change the compile order: {0}",
+  "Could not add the file to {0}: {1}": "Could not add the file to {0}: {1}"
 }
