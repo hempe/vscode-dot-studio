@@ -12,8 +12,12 @@ import { planRequest, toEntry } from '../../services/debug/startupProfiles/reque
 import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, StartupProjectsState } from '../../types/startupProjects';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { t } from '../../core/i18n';
+import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 
 const log = logger('StartupProjectsPanel');
+
+/** How long the tab waits for more solution changes before it sends the state again */
+const SOLUTION_CHANGE_DEBOUNCE_MS = 100;
 
 /** Visual Studio's Configure Startup Projects (Solution Properties), in an editor tab */
 export class StartupProjectsPanel {
@@ -64,6 +68,7 @@ export class StartupProjectsPanel {
         this.panel.onDidDispose(() => {
             StartupProjectsPanel.current = undefined;
             this.solutionWatchers.forEach(watcher => watcher.dispose());
+            this.solutionChanged.dispose();
             this.subscriptions.forEach(subscription => subscription.dispose());
         });
     }
@@ -80,8 +85,14 @@ export class StartupProjectsPanel {
         const watcher = vscode.workspace.createFileSystemWatcher(
             new vscode.RelativePattern(path.dirname(files.shared), `${path.basename(files.shared)}*`));
         const changed = () => void this.postState();
-        this.solutionWatchers = [solution.onDidChange(changed), watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed)];
+        this.solutionWatchers = [solution.onDidChange(() => this.solutionChanged.trigger()), watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed)];
     }
+
+    /**
+     * The solution fires for every file a project's open folders see change: a branch switch gives hundreds at once.
+     * The state is sent once they stop.
+     */
+    private readonly solutionChanged = new SimpleDebounceManager(() => this.postState(), SOLUTION_CHANGE_DEBOUNCE_MS);
 
     /** What listens to the solution that is open now; replaced when another solution is opened */
     private solutionWatchers: { dispose(): void }[] = [];

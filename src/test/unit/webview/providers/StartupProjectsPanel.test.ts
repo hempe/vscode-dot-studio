@@ -135,7 +135,7 @@ const profile = (name: string, projects: Array<[string, string, string?]>) => ({
 
 const panel = () => mockPanels[mockPanels.length - 1];
 const lastState = () => [...panel().posted].reverse().find(message => message.type === 'state')?.state;
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = () => new Promise(resolve => setTimeout(resolve, 150));
 
 beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
@@ -286,6 +286,15 @@ describe('Configure Startup Projects tab', () => {
         fire('choice');
         await settle();
         expect(panel().posted.map(message => message.type)).toEqual(['state', 'state', 'state', 'state', 'state']);
+    });
+
+    it('sends the state once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
+        StartupProjectsPanel.show();
+        for (let i = 0; i < 500; i++) {
+            fire('solution:Shop');
+        }
+        await settle();
+        expect(panel().posted.map(message => message.type)).toEqual(['state']);
     });
 
     it('follows a solution opened instead, and stops watching the old one', async () => {

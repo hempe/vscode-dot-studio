@@ -12,8 +12,12 @@ import { ConfigurationManagerMessage, ConfigurationManagerProject, Configuration
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
+import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 
 const log = logger('ConfigurationManagerPanel');
+
+/** How long the tab waits for more solution changes before it sends the grid again */
+const SOLUTION_CHANGE_DEBOUNCE_MS = 100;
 
 /** Visual Studio's Configuration Manager, in an editor tab */
 export class ConfigurationManagerPanel {
@@ -70,6 +74,7 @@ export class ConfigurationManagerPanel {
         this.panel.onDidDispose(() => {
             ConfigurationManagerPanel.current = undefined;
             this.solutionChanges?.dispose();
+            this.solutionChanged.dispose();
             this.subscriptions.forEach(subscription => subscription.dispose());
         });
     }
@@ -79,8 +84,14 @@ export class ConfigurationManagerPanel {
         this.solutionChanges?.dispose();
         this.solutionChanges = undefined;
         this.solution = SolutionService.getActiveSolution();
-        this.solutionChanges = this.solution?.onDidChange(() => void this.postState());
+        this.solutionChanges = this.solution?.onDidChange(() => this.solutionChanged.trigger());
     }
+
+    /**
+     * The solution fires for every file a project's open folders see change: a branch switch gives hundreds at once,
+     * and the grid reads every project file. It is sent once they stop.
+     */
+    private readonly solutionChanged = new SimpleDebounceManager(() => this.postState(), SOLUTION_CHANGE_DEBOUNCE_MS);
 
     private solutionChanges: { dispose(): void } | undefined;
 
