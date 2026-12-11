@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
 import { NodeIdService } from '../nodeIdService';
@@ -14,6 +15,7 @@ import { isSaveCancelled } from '../../../core/saveCancelled';
 import { loadDependencies, reloadProjects, unloadProjects } from './loadActions';
 import { UnloadedProjects } from '../unloadedProjects';
 import { deleteToTrash } from '../../shared/deleteToTrash';
+import { owningProject, removeAllFromFsharpProject } from './compileOrderActions';
 
 const log = logger('multiSelect');
 
@@ -37,6 +39,17 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
                 if (await confirm(multiDeleteQuestion(nodes.length,
                     nodes.filter(node => node.type === 'file' && projectsLinking(node.path).length > 0).map(node => node.path)), t('Delete'))) {
                     await deleteToTrash(nodes.map(node => vscode.Uri.file(node.path)));
+                    // F# projects list every file: the items of what is gone leave them, one edit per project (#26)
+                    const deleted = new Map<string, string[]>();
+                    for (const node of nodes.filter(node => (node.type === 'file' || node.type === 'folder') && !fs.existsSync(node.path))) {
+                        const project = owningProject(node);
+                        if (project) {
+                            deleted.set(project, [...deleted.get(project) ?? [], node.path]);
+                        }
+                    }
+                    for (const [project, targets] of deleted) {
+                        await removeAllFromFsharpProject(project, targets);
+                    }
                 }
                 break;
             case 'removeProject':

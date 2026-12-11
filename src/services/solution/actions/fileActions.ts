@@ -18,7 +18,7 @@ import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
 import { deleteToTrash } from '../../shared/deleteToTrash';
 import { Placement } from '../../project/items/fsharpOrder';
-import { addToFsharpProject, owningProject, removeFromFsharpProject } from './compileOrderActions';
+import { addToFsharpProject, owningProject, pastedInFsharpProjects, removeFromFsharpProject } from './compileOrderActions';
 
 const log = logger('fileActions');
 
@@ -472,6 +472,8 @@ export async function pasteOne(sourcePath: string, pasteTargetPath: string, oper
         await vscode.workspace.fs.rename(sourceUri, destinationUri);
         log.info(`Moved ${sourcePath} to ${destinationPath}`);
     }
+    // F# lists every file in the project file: the items follow (#26)
+    await pastedInFsharpProjects(sourcePath, destinationPath, operation);
 
     // Force refresh the solution tree to ensure UI updates
     const solution = SolutionService.getActiveSolution();

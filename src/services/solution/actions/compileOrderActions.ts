@@ -7,8 +7,9 @@ import { SolutionService } from '../solutionService';
 import { NodeId } from '../nodeIdService';
 import { projectForPath } from '../../templates/templateService';
 import {
-    insertFsharpItem, isFsharpProject, moveCompileItem, Placement, removeFsharpItems, renameFsharpItems,
+    fsharpItemsUnder, insertFsharpItem, isFsharpProject, moveCompileItem, moveFsharpItems, Placement, removeFsharpItems, renameFsharpItems,
 } from '../../project/items/fsharpOrder';
+import { listFilesUnder } from '../../project/items/projectItemEdits';
 
 const log = logger('CompileOrder');
 
@@ -86,8 +87,46 @@ export async function renameInFsharpProject(projectPath: string | undefined, old
 
 /** A file or folder of an F# project was deleted: its items leave the project file (or the build would miss the file) */
 export async function removeFromFsharpProject(projectPath: string | undefined, target: string): Promise<void> {
-    if (!projectPath || !isFsharpProject(projectPath)) {
+    await removeAllFromFsharpProject(projectPath, [target]);
+}
+
+/** Several deleted files or folders of one project (Delete on a multi-selection): one edit of the project file */
+export async function removeAllFromFsharpProject(projectPath: string | undefined, targets: readonly string[]): Promise<void> {
+    if (!projectPath || !isFsharpProject(projectPath) || targets.length === 0) {
         return;
     }
-    await editProjectFile(projectPath, content => removeFsharpItems(content, path.dirname(projectPath), target));
+    const projectDir = path.dirname(projectPath);
+    await editProjectFile(projectPath, content => targets.reduce((edited, target) => removeFsharpItems(edited, projectDir, target), content));
+}
+
+/**
+ * A file or folder was pasted or dropped (`source` copied or moved to `destination`): the F# projects' items follow, as in
+ * Visual Studio. Moved within a project, its items take the new path and go after the last file of the folder it went to;
+ * moved to another project, they leave the first and are added to the other; a copy is added after the last file of its folder.
+ * What is added to an F# project is what the source F# project listed (in its order), or, from another project, the files.
+ * Other projects are left alone.
+ */
+export async function pastedInFsharpProjects(source: string, destination: string, operation: 'copy' | 'cut'): Promise<void> {
+    const from = projectForPath(source);
+    const to = projectForPath(destination);
+    const fromFsharp = !!from && isFsharpProject(from);
+    if (!fromFsharp && !(to && isFsharpProject(to))) {
+        return;
+    }
+    try {
+        if (operation === 'cut' && fromFsharp && from === to) {
+            await editProjectFile(from, content => moveFsharpItems(content, path.dirname(from), source, destination));
+            return;
+        }
+        const files = fromFsharp
+            ? fsharpItemsUnder(await fs.promises.readFile(from, 'utf8'), path.dirname(from), source).map(file => path.join(destination, path.relative(source, file)))
+            : (await fs.promises.stat(destination)).isDirectory() ? (await listFilesUnder(destination)).sort() : [destination];
+        if (operation === 'cut' && fromFsharp) {
+            await removeFromFsharpProject(from, source);
+        }
+        await addToFsharpProject(to, files, { position: 'end', folder: path.dirname(destination) });
+    } catch (error) {
+        log.error(`Could not update the F# project for ${source} -> ${destination}:`, error);
+        vscode.window.showErrorMessage(t('Could not change the compile order: {0}', error instanceof Error ? error.message : String(error)));
+    }
 }

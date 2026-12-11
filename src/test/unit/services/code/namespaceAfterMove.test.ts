@@ -85,6 +85,8 @@ describe('namespaces after a move', () => {
         // NamespaceService finds a file's project through the active solution
         (SolutionService as any).activeSolution = {
             getDotNetProjects: () => [{ projectPath: path.join(project, 'App.csproj'), name: 'App' }],
+            // A paste looks up the projects of the files (an F# project's items follow, #26)
+            projects: new Map([[path.join(project, 'App.csproj'), {}]]),
             forceRefreshAllProjects: async () => { },
         };
     });

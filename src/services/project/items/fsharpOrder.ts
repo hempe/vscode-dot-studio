@@ -175,10 +175,7 @@ export function insertFsharpItem(content: string, projectDir: string, file: stri
 export function renameFsharpItems(content: string, projectDir: string, oldPath: string, newPath: string): string {
     let result = content;
     for (const item of elements(content, projectDir).filter(element => within(oldPath, element.file)).reverse()) {
-        const renamed = path.join(newPath, path.relative(oldPath, item.file));
-        const value = escapeMsbuild(path.relative(projectDir, renamed).replace(/\//g, '\\'));
-        const text = result.slice(item.start, item.end)
-            .replace(/(\bInclude\s*=\s*)(?:"[^"]*"|'[^']*')/, (_all, prefix: string) => `${prefix}"${Xml.escape(value)}"`);
+        const text = withInclude(result.slice(item.start, item.end), projectDir, path.join(newPath, path.relative(oldPath, item.file)));
         result = result.slice(0, item.start) + text + result.slice(item.end);
     }
     return result;
@@ -210,4 +207,42 @@ export function orderByCompile<T extends OrderedNode>(nodes: readonly T[], order
         ...ranked.filter(entry => entry.rank === undefined && entry.node.isFolder).map(entry => entry.node),
         ...ranked.filter(entry => entry.rank === undefined && !entry.node.isFolder).map(entry => entry.node),
     ];
+}
+
+/** The files of the items of a file or folder (of the files in it), in the order of the project file: what a copy or a move to another project takes along */
+export function fsharpItemsUnder(content: string, projectDir: string, target: string): string[] {
+    return elements(content, projectDir).filter(element => within(target, element.file)).map(element => element.file);
+}
+
+/** The text of an item with its Include naming `file` (relative to the project), the rest (metadata) as it was */
+function withInclude(text: string, projectDir: string, file: string): string {
+    const value = escapeMsbuild(path.relative(projectDir, file).replace(/\//g, '\\'));
+    return text.replace(/(\bInclude\s*=\s*)(?:"[^"]*"|'[^']*')/, (_all, prefix: string) => `${prefix}"${Xml.escape(value)}"`);
+}
+
+/**
+ * Visual Studio's drag (or Cut and Paste) of a file or folder to another folder of the same F# project: its items (a folder's,
+ * in their order) name the new path, leave their place and go after the last Compile item of the folder they went to (of the
+ * project when that folder has none). Metadata stays. A file the project does not list changes nothing.
+ */
+export function moveFsharpItems(content: string, projectDir: string, oldPath: string, newPath: string): string {
+    const moving = elements(content, projectDir).filter(element => within(oldPath, element.file));
+    if (moving.length === 0) {
+        return content;
+    }
+    const texts = moving.map(item => withInclude(content.slice(item.start, item.end), projectDir, path.join(newPath, path.relative(oldPath, item.file))));
+    // A replaced file at the new path keeps no item of its own (the moved one takes its place)
+    const leaving = elements(content, projectDir).filter(element => within(oldPath, element.file) || within(newPath, element.file));
+    let result = content;
+    for (const item of leaving.reverse()) {
+        result = Xml.deleteElement(result, item.start, item.end);
+    }
+    const nl = result.includes('\r\n') ? '\r\n' : '\n';
+    const compiled = elements(result, projectDir, 'Compile');
+    const last = compiled.filter(item => within(path.dirname(newPath), item.shown)).pop() ?? compiled.pop();
+    if (!last) {
+        return Xml.appendItemGroup(result, indent => texts.map(text => `${indent}${text}`));
+    }
+    const indent = Xml.lineIndent(result, last.start);
+    return result.slice(0, last.end) + texts.map(text => nl + indent + text).join('') + result.slice(last.end);
 }

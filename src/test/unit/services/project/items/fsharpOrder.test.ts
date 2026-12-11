@@ -1,7 +1,7 @@
 import * as path from 'path';
 import {
-    compileOrderOf, fsharpItemType, inCompileOrder, insertFsharpItem, isFsharpProject, moveAvailability, moveCompileItem, orderByCompile,
-    removeFsharpItems, renameFsharpItems,
+    compileOrderOf, fsharpItemsUnder, fsharpItemType, inCompileOrder, insertFsharpItem, isFsharpProject, moveAvailability, moveCompileItem,
+    moveFsharpItems, orderByCompile, removeFsharpItems, renameFsharpItems,
 } from '../../../../../services/project/items/fsharpOrder';
 
 const dir = path.resolve('/work/Lib');
@@ -220,6 +220,45 @@ describe('renameFsharpItems and removeFsharpItems', () => {
         expect(removeFsharpItems(project, dir, at('TreeUtils.fs'))).not.toContain('TreeUtils.fs');
         const withoutFolder = removeFsharpItems(project, dir, at('Nya'));
         expect(compileLines(withoutFolder)).toEqual(['<Compile Include="TreeUtils.fs" />', '<Compile Include="EquatableDictionary.fs" />', '<Compile Include="NoteModel.fs">']);
+    });
+});
+
+describe('moveFsharpItems (drag or Cut and Paste in the same project, #26)', () => {
+    test('a file dragged into a folder leaves its place and goes after the folder\'s last file', () => {
+        const moved = moveFsharpItems(project, dir, at('TreeUtils.fs'), at('Nya', 'TreeUtils.fs'));
+        expect(compileLines(moved)).toEqual([
+            '<Compile Include="Nya\\StringExtensions.fs" />', '<Compile Include="Nya\\ListExtensions.fs" />', '<Compile Include="Nya\\TreeUtils.fs" />',
+            '<Compile Include="EquatableDictionary.fs" />', '<Compile Include="NoteModel.fs">',
+        ]);
+    });
+
+    test('a file dragged out of a folder to the project goes after the project\'s last file, keeping its metadata', () => {
+        const withMetadata = project.replace('<Compile Include="Nya\\ListExtensions.fs" />',
+            '<Compile Include="Nya\\ListExtensions.fs">\n      <Visible>true</Visible>\n    </Compile>');
+        const moved = moveFsharpItems(withMetadata, dir, at('Nya', 'ListExtensions.fs'), at('ListExtensions.fs'));
+        expect(compileLines(moved).slice(-2)).toEqual(['<Compile Include="NoteModel.fs">', '<Compile Include="ListExtensions.fs">']);
+        expect(moved).toContain('<Compile Include="ListExtensions.fs">\n      <Visible>true</Visible>\n    </Compile>\n    <None Include="README.md" />');
+        expect(moved).not.toContain('Nya\\ListExtensions.fs');
+    });
+
+    test('a folder takes all its files along, in their order', () => {
+        const moved = moveFsharpItems(project, dir, at('Nya'), at('Sub', 'Nya'));
+        expect(compileLines(moved)).toEqual([
+            '<Compile Include="TreeUtils.fs" />', '<Compile Include="EquatableDictionary.fs" />', '<Compile Include="NoteModel.fs">',
+            '<Compile Include="Sub\\Nya\\StringExtensions.fs" />', '<Compile Include="Sub\\Nya\\ListExtensions.fs" />',
+        ]);
+    });
+
+    test('a file the project does not list changes nothing', () => {
+        expect(moveFsharpItems(project, dir, at('Other.fs'), at('Nya', 'Other.fs'))).toBe(project);
+    });
+});
+
+describe('fsharpItemsUnder (what a copy or a move to another project takes along)', () => {
+    test('the files of a folder\'s items in project file order; of a file, the file', () => {
+        expect(fsharpItemsUnder(project, dir, at('Nya'))).toEqual([at('Nya', 'StringExtensions.fs'), at('Nya', 'ListExtensions.fs')]);
+        expect(fsharpItemsUnder(project, dir, at('README.md'))).toEqual([at('README.md')]);
+        expect(fsharpItemsUnder(project, dir, at('Other.fs'))).toEqual([]);
     });
 });
 

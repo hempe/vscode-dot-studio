@@ -5,10 +5,12 @@
 // - Move Down on Types.fs: the tree shows Geometry, Types.fs, Report.fs, and the .fsproj lists Geometry\Area.fs first
 // - Alt+Up on the focused Types.fs moves it back: the .fsproj is byte-identical to the start
 // - Add Below > New Item... on Types.fs, Source File "Shapes": Shapes.fs right below Types.fs in the tree and in the .fsproj, a module
+// - Cut on Report.fs, Paste on Geometry (#26): the file moves, the .fsproj lists Geometry\Report.fs after Geometry\Area.fs
+// - Shapes.fs and Geometry selected, Delete (#26): both gone, the .fsproj lists Types.fs only
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, menuLabels, findFrame, settle, part, check, screenshotFailure,
+    prepareFixture, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, menuLabels, findFrame, modal, settle, part, check, screenshotFailure,
 } from './lib.mjs';
 
 const ws = prepareFixture('fsharp-order');
@@ -83,6 +85,39 @@ try {
         check('the .fsproj has Shapes.fs right below Types.fs', await until(() => JSON.stringify(compileItems()) === JSON.stringify(['Types.fs', 'Shapes.fs', 'Geometry\\Area.fs', 'Report.fs'])), JSON.stringify(compileItems()));
         const shown = await until(async () => JSON.stringify(await files()) === JSON.stringify(['Types.fs', 'Shapes.fs', 'Geometry', 'Report.fs', 'README.md']));
         check('the tree shows Shapes.fs right below Types.fs', shown, JSON.stringify(await files()));
+    });
+
+    await part('cut and paste into a folder (#26)', async () => {
+        await rowByName(tree, 'Report.fs').click();
+        await win.waitForTimeout(1000);
+        await win.keyboard.press('Control+x');
+        await win.waitForTimeout(800);
+        await rowByName(tree, 'Geometry').click();
+        await win.waitForTimeout(1000);
+        await win.keyboard.press('Control+v');
+        const report = join(ws.folder, 'FsOrder', 'Geometry', 'Report.fs');
+        check('Report.fs is moved into Geometry on disk', await until(() => existsSync(report)));
+        check('the .fsproj lists it as Geometry\\Report.fs, after Geometry\\Area.fs', await until(() => JSON.stringify(compileItems()) === JSON.stringify(['Types.fs', 'Shapes.fs', 'Geometry\\Area.fs', 'Geometry\\Report.fs'])), JSON.stringify(compileItems()));
+        const shown = await until(async () => JSON.stringify(await files()) === JSON.stringify(['Types.fs', 'Shapes.fs', 'Geometry', 'README.md']));
+        check('the tree shows Types.fs, Shapes.fs, Geometry, README.md', shown, JSON.stringify(await files()));
+    });
+
+    await part('delete several (#26)', async () => {
+        await rowByName(tree, 'Shapes.fs').click();
+        await win.waitForTimeout(800);
+        await rowByName(tree, 'Geometry').click({ modifiers: ['Control'] });
+        await win.waitForTimeout(800);
+        await win.keyboard.press('Delete');
+        const ask = await modal(win);
+        check('Delete on Shapes.fs and Geometry asks once', !!ask && /2/.test(ask.text), ask?.text);
+        if (ask) await ask.press('Delete');
+        // Without a trash (Xvfb, CI) VS Code's question to delete permanently
+        const permanently = await modal(win, 3);
+        if (permanently && /Delete it permanently/.test(permanently.text)) await permanently.press('Delete Permanently');
+        check('both are gone from disk', await until(() => !existsSync(join(ws.folder, 'FsOrder', 'Shapes.fs')) && !existsSync(join(ws.folder, 'FsOrder', 'Geometry'))));
+        check('the .fsproj lists Types.fs only', await until(() => JSON.stringify(compileItems()) === JSON.stringify(['Types.fs'])), JSON.stringify(compileItems()));
+        const shown = await until(async () => JSON.stringify(await files()) === JSON.stringify(['Types.fs', 'README.md']));
+        check('the tree shows Types.fs, README.md', shown, JSON.stringify(await files()));
     });
 } catch (e) {
     await screenshotFailure(win);
