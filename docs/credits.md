@@ -16,7 +16,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Update to Latest Version on a package in the tree | On request: updating is the NuGet manager's job (Update... opens it at the package) | [Roadmap](roadmap.md#on-request) |
 | Build options (parallel project builds, MSBuild node reuse) | Done, 1.2.0 | [Settings](settings.md) |
 | Options tab (the settings grouped like Visual Studio's Tools > Options) | Planned | |
-| Test output verbosity | Planned | |
+| Test output verbosity | Done, 1.3.0 | [Tests](tests.md#output-verbosity) |
 | Test Run Dashboard | Planned | |
 | Code coverage | Planned | |
 | Status bar: startup project and launch profile | Done, 1.3.0: one item (the profile after the project, as Visual Studio's start button), a click opens one picker | [Run & Debug](run-and-debug.md#startup-project) |

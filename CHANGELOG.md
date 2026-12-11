@@ -10,6 +10,7 @@ Unreleased.
 - **Startup project in the status bar:** like the start button of Visual Studio's toolbar, the status bar shows what F5 starts, `Shop.Web` or `Shop.Web: https` (the launch profile when the project has several), or the startup profile; a click picks another startup project, launch profile or startup profile (from C# Solution Explorer).
 - **Unload and Reload like Visual Studio's:** both act on all selected projects; Reload Project asks to save an unsaved project file first; Unload Project closes the project's editors and asks once to save changed ones; Show All Files shows unloaded projects; Sync with Active Document on a file of an unloaded project says so.
 - **The Solution Explorer inside VS Code's Explorer:** `shinobi.solutionExplorer.location: "explorer"` shows it as a section of the Explorer, under the files; Ctrl+Alt+L focuses it there (from vscode-solution-explorer).
+- **Test output verbosity:** `shinobi.tests.verbosity` (`quiet` to `diagnostic`, like `dotnet test --verbosity`) sets how much a test run writes to the Test Results output: the MSBuild verbosity of the build before the run, and the debug and trace messages of Microsoft.Testing.Platform test apps (their idea from jomblebee's C# Solution Explorer).
 
 ### Fixed
 

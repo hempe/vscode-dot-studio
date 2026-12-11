@@ -715,4 +715,11 @@ describe('testBuildArgs (the build before a test run)', () => {
         expect(testBuildArgs('/repo/X3/X3.csproj', 'Debug', 'net10.0', false, ['-maxCpuCount:2', '-nodeReuse:false'])).toEqual(
             ['build', '/repo/X3/X3.csproj', '--configuration', 'Debug', '--framework', 'net10.0', '-nologo', '-consoleLoggerParameters:NoSummary', '-maxCpuCount:2', '-nodeReuse:false']);
     });
+
+    it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'detailed')).toEqual(
+            ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed']);
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal')).not.toContain('-verbosity:minimal');
+    });
 });
