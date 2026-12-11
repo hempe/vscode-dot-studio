@@ -153,9 +153,10 @@ export class UnloadedProjects {
         this.listeners.forEach(listener => listener());
     }
 
-    static activeFilter(solutionPath: string): { filterPath: string; filterProjects: string[] } | undefined {
+    /** The open filter of the solution; `hash`: of the content it was opened with */
+    static activeFilter(solutionPath: string): { filterPath: string; filterProjects: string[]; hash: string } | undefined {
         const open = this.openFilters.get(key(solutionPath));
-        return open && { filterPath: open.filterPath, filterProjects: open.filterProjects };
+        return open && { filterPath: open.filterPath, filterProjects: open.filterProjects, hash: open.hash };
     }
 
     private static sessions(): Record<string, FilterSession> {

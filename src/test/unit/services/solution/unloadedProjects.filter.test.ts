@@ -22,7 +22,7 @@ describe('UnloadedProjects with a solution filter open', () => {
     it("unloads every project that is not in the filter, also ones the solution got later", () => {
         UnloadedProjects.openFilter(sln, filter, [web, core], [web, core, tests], 'h1');
         expect(UnloadedProjects.list(sln)).toEqual([tests]);
-        expect(UnloadedProjects.activeFilter(sln)).toEqual({ filterPath: filter, filterProjects: [web, core] });
+        expect(UnloadedProjects.activeFilter(sln)).toEqual({ filterPath: filter, filterProjects: [web, core], hash: 'h1' });
     });
 
     it("changes the session, not the plain solution's unloaded projects, and remembers it per filter", async () => {

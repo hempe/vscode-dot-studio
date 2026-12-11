@@ -36,10 +36,12 @@ jest.mock('../../../../webview/providers/views/SolutionWebview', () => ({ Soluti
 
 let mockSolution: any;
 const mockDiscover = jest.fn();
+const mockOpenSolution = jest.fn(async (_path: string) => null);
 jest.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         discoverAndInitializeSolution: () => mockDiscover(),
+        openSolution: (p: string) => mockOpenSolution(p),
     },
 }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
@@ -146,6 +148,11 @@ import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionW
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { FOCUSED_NODE_TYPE_CONTEXT } from '../../../../core/contextMenus';
 import { NodeIdString } from '../../../../types/nodeId';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
+import { filterHash } from '../../../../services/solution/solutionFilter';
 
 const fileA = NodeIdService.generateFileId('/repo/App/A.cs', '/repo/App/App.csproj');
 const fileB = NodeIdService.generateFileId('/repo/App/B.cs', '/repo/App/App.csproj');
@@ -715,6 +722,51 @@ describe('title bar commands and file changes', () => {
         provider.handleFileChange('/repo/App/A.cs', 'created');
         await rebuild();
         expect(view.ofType('solutionData')).toHaveLength(1);
+    });
+
+    describe('the open solution filter changes on disk', () => {
+        let dir: string;
+        let filter: string;
+        const original = '{ "solution": { "path": "Shop.sln", "projects": [] } }';
+        beforeEach(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), 'provider-slnf-'));
+            filter = path.join(dir, 'Web.slnf');
+            fs.writeFileSync(filter, original);
+            UnloadedProjects.openFilter('/repo/Shop.sln', filter, [], [], filterHash(original));
+        });
+        afterEach(() => {
+            UnloadedProjects.closeFilter('/repo/Shop.sln');
+            fs.rmSync(dir, { recursive: true, force: true });
+        });
+
+        it('opens the filter again when its content changed (a pull)', async () => {
+            const { provider } = await loaded();
+            fs.writeFileSync(filter, '{ "solution": { "path": "Shop.sln", "projects": ["App/App.csproj"] } }');
+            provider.handleFileChange(filter, 'changed');
+            expect(mockOpenSolution).toHaveBeenCalledWith(filter);
+        });
+
+        it('not when the content is the same (the extension wrote it, or only the time changed)', async () => {
+            const { provider } = await loaded();
+            provider.handleFileChange(filter, 'changed');
+            expect(mockOpenSolution).not.toHaveBeenCalled();
+        });
+
+        it('keeps the session when the filter is deleted', async () => {
+            const { provider } = await loaded();
+            fs.rmSync(filter);
+            provider.handleFileChange(filter, 'deleted');
+            expect(mockOpenSolution).not.toHaveBeenCalled();
+            expect(UnloadedProjects.activeFilter('/repo/Shop.sln')?.filterPath).toBe(filter);
+        });
+
+        it('another filter changing does nothing', async () => {
+            const { provider } = await loaded();
+            const other = path.join(dir, 'Other.slnf');
+            fs.writeFileSync(other, original.replace('[]', '["X/X.csproj"]'));
+            provider.handleFileChange(other, 'changed');
+            expect(mockOpenSolution).not.toHaveBeenCalled();
+        });
     });
 
     it('stops listening when disposed', async () => {

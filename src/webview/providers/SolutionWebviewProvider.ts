@@ -17,6 +17,10 @@ import { sendToUi } from '../nuget-view/shared';
 import { BackendCmd } from '../../types/commands/backend';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
+import * as fs from 'fs';
+import { UnloadedProjects } from '../../services/solution/unloadedProjects';
+import { filterHash, isSolutionFilter } from '../../services/solution/solutionFilter';
+import { pathKey } from '../../services/project/items/projectItems';
 import { FOCUSED_NODE_TYPE_CONTEXT, MenuCommandAction, menuCommands, nodeTypesWithAction } from '../../core/contextMenus';
 import { DiagnosticsService } from '../../services/diagnostics/diagnosticsService';
 import { computeMarkers, scopeOf } from '../../services/diagnostics/diagnosticsRollup';
@@ -615,7 +619,9 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         const fileName = path.basename(filePath);
 
         // Handle different types of file changes
-        if (sln(filePath)) {
+        if (isSolutionFilter(filePath)) {
+            this.solutionFilterChanged(filePath, changeType);
+        } else if (sln(filePath)) {
             if (changeType === 'deleted' && filePath === SolutionService.getActiveSolution()?.solutionPath) {
                 // Solution file was deleted - clear everything
                 sendToUi(this.webview, {
@@ -633,6 +639,30 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             log.debug(`File ${changeType}: ${fileName}`);
             this._updateViewDebouncer.trigger(); // Simple full refresh
         }
+    }
+
+    /**
+     * The open solution filter changed on disk (a pull): it opens again, as Visual Studio reloads a changed filter. Not when the content
+     * is what it was opened with (the extension wrote it). Deleted: the session stays as it is.
+     */
+    private solutionFilterChanged(filePath: string, changeType: 'created' | 'changed' | 'deleted'): void {
+        const active = SolutionService.getActiveSolution()?.solutionPath;
+        const open = active ? UnloadedProjects.activeFilter(active) : undefined;
+        if (!open || changeType === 'deleted' || pathKey(path.normalize(filePath)) !== pathKey(open.filterPath)) {
+            return;
+        }
+        let content: string;
+        try {
+            content = fs.readFileSync(filePath, 'utf8');
+        } catch (error) {
+            log.warn(`Could not read ${filePath}:`, error);
+            return;
+        }
+        if (filterHash(content) === open.hash) {
+            return;
+        }
+        log.info(`${path.basename(filePath)} changed, opening it again`);
+        void SolutionService.openSolution(open.filterPath).then(() => this._updateViewDebouncer.trigger());
     }
 
     /**
