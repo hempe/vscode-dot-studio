@@ -14,7 +14,7 @@ Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does 
 | Ctrl+X | Cut the file or folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
 | Ctrl+V | Paste into the project or folder (macOS: Cmd+V) | Solution Explorer |
 | F2 | Rename | Solution Explorer |
-| F2 | Rename Symbol; when the file is named after the type renamed, offers to rename the file too | C# editor |
+| F2 | Rename Symbol; when the file is named after the type renamed, offers to rename the file too (also from the context menu and the palette) | C# editor |
 | Delete | Delete a file or folder; remove a solution folder, solution item or reference (macOS: Cmd+Backspace) | Solution Explorer |
 | Ctrl+Shift+A | Add New Item... (macOS: Cmd+Shift+A); on the solution or a solution folder, a new solution item | Solution Explorer, on the solution, a solution folder, a project or folder |
 | Shift+Alt+A | Add Existing Item... | Solution Explorer, on a project or folder |
