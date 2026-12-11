@@ -54,6 +54,8 @@ jest.mock('vscode', () => {
         controller, runs, TestMessage,
         tests: { createTestController: () => controller },
         TestRunProfileKind: { Run: 1, Debug: 2 },
+        StatusBarAlignment: { Left: 1, Right: 2 },
+        window: { createStatusBarItem: () => ({ text: '', show() { }, hide() { }, dispose() { } }) },
         Uri: { file: (p: string) => ({ fsPath: p }) },
         Range: class { constructor(public startLine: number, public startCharacter: number, public endLine: number, public endCharacter: number) { } },
         Location: class { constructor(public uri: unknown, public range: unknown) { } },

@@ -31,6 +31,10 @@ On Windows they run like any other VSTest project. On Linux and macOS they run u
 
 Each run saves your open edits and builds the project first, as in Visual Studio. Results show the failure message, the stack trace and, where the framework reports them, expected and actual values; the message links to the failing line.
 
+### Time left
+
+While tests run, the status bar shows how far the run is and about how long it still takes: `Tests: 48/120 · about 1 min left` (`less than a minute left`, `about 1 h 5 min left`). The estimate adds up how long each test still to run took last time (the durations are kept per workspace and updated at the end of every run). In the first run, before tests have durations, it follows the pace of the run since its first result, so the build doesn't count; until there is any basis it says `estimating…`. While a VSTest project runs it says `running…`: VSTest reports results in batches, so its count says little about the time left. The item goes when the run ends or is cancelled. Debug runs don't show it (time at a breakpoint is no test time). The tests' count, failures and durations are in VS Code's Testing view and Test Results as before.
+
 **Debugging** stops at breakpoints in tests and in the code they test. For VSTest projects, VSTest starts the test host paused and the debugger attaches to it before the tests run.
 
 ## Run settings

@@ -22,6 +22,7 @@ import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
 import { showsTestAppLog, testBuildVerbosityArgs, type TestVerbosity } from './testVerbosity';
+import { DurationStore, memoryDurationStore, TestRunStatus } from './testRunStatus';
 
 const log = logger('TestExplorer');
 
@@ -53,6 +54,8 @@ export interface TestExplorerDeps {
     hasVsTestBridge(targetPath: string): boolean;
     /** Writes run settings for `--settings` to a temporary file and gives its path */
     writeRunSettings(content: string): string;
+    /** The durations of the last runs, for the time estimate in the status bar (the workspace state) */
+    durations: DurationStore;
 }
 
 function startProcess(project: TestProject, args: string[], environment: Readonly<Record<string, string>>): Promise<TestApp> {
@@ -125,7 +128,7 @@ export function testBuildArgs(projectPath: string, configuration: string, target
         '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity), ...buildOptions];
 }
 
-const defaultDeps: TestExplorerDeps = {
+const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     saveAll: async () => { await vscode.workspace.saveAll(false); },
     projects: () => [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])],
     readProject: projectPath => projectTextWithBuildProps(projectPath),
@@ -219,7 +222,7 @@ export class TestExplorer implements vscode.Disposable {
     private refreshing: Promise<void> | undefined;
 
     constructor(deps: Partial<TestExplorerDeps> = {}) {
-        this.deps = { ...defaultDeps, ...deps };
+        this.deps = { ...defaultDeps, durations: memoryDurationStore(), ...deps };
         this.controller = vscode.tests.createTestController('shinobi-dotnet-tests', '.NET Tests');
         this.controller.resolveHandler = async item => {
             if (!item) {
@@ -506,6 +509,8 @@ export class TestExplorer implements vscode.Disposable {
         }
 
         const run = this.controller.createTestRun(request);
+        // The time left in the status bar; not for Debug, where breakpoints are no test time
+        const status = debug ? undefined : new TestRunStatus(this.deps.durations, [...byProject.values()].flatMap(({ items }) => [...items].map(item => item.id)));
         const configuration = BuildConfiguration.active;
         // VSTest projects with the same vstest.console and run settings file run in one session, as in Visual Studio:
         // that is where the run settings' MaxCpuCount runs test assemblies in parallel. Projects that run through
@@ -527,7 +532,7 @@ export class TestExplorer implements vscode.Disposable {
                     break;
                 }
                 if (!built) {
-                    items.forEach(item => run.errored(item, new vscode.TestMessage(buildFailure(output))));
+                    items.forEach(item => { run.errored(item, new vscode.TestMessage(buildFailure(output))); status?.result(item.id); });
                     continue;
                 }
                 // Evaluated before its first restore: how its tests run (Microsoft.Testing.Platform or VSTest) is known now
@@ -538,11 +543,13 @@ export class TestExplorer implements vscode.Disposable {
                 // so the results have tests to go to and the tree fills in
                 await this.discoverIfChanged(state);
                 if (all && items.size === 0) {
-                    this.leaves(state.item, []).forEach(item => run.enqueued(item));
+                    const leaves = this.leaves(state.item, []);
+                    leaves.forEach(item => run.enqueued(item));
+                    status?.expect(leaves.map(item => item.id));
                 }
                 const projectRun: ProjectRun = { state, items: all ? undefined : [...items] };
                 if (state.project.testingPlatform) {
-                    await this.runProjects([projectRun], run, token, debug);
+                    await this.runProjects([projectRun], run, token, debug, status);
                 } else {
                     const vstestConsole = needsMono(state.project, this.deps.platform()) ? 'mono' : state.project.vstestConsolePath;
                     const key = JSON.stringify([vstestConsole, state.project.runSettingsPath ?? '']);
@@ -553,10 +560,11 @@ export class TestExplorer implements vscode.Disposable {
                 if (token.isCancellationRequested) {
                     break;
                 }
-                await this.runProjects(group, run, token, debug);
+                await this.runProjects(group, run, token, debug, status);
             }
         } finally {
             cancelListener.dispose();
+            status?.end();
             run.end();
         }
     }
@@ -565,7 +573,7 @@ export class TestExplorer implements vscode.Disposable {
      * Runs the projects' tests (one Microsoft.Testing.Platform project, or VSTest projects sharing a vstest.console
      * session) and reports the results
      */
-    private async runProjects(projects: readonly ProjectRun[], run: vscode.TestRun, token: vscode.CancellationToken, debug: boolean): Promise<void> {
+    private async runProjects(projects: readonly ProjectRun[], run: vscode.TestRun, token: vscode.CancellationToken, debug: boolean, status?: TestRunStatus): Promise<void> {
         const byUid = new Map<string, vscode.TestItem>();
         const collect = (item: vscode.TestItem) => {
             const node = this.nodes.get(item);
@@ -596,8 +604,8 @@ export class TestExplorer implements vscode.Disposable {
             }
             switch (outcome.state) {
                 case 'started': run.started(item); break;
-                case 'passed': run.passed(item, outcome.duration); break;
-                case 'skipped': run.skipped(item); break;
+                case 'passed': run.passed(item, outcome.duration); status?.result(item.id, outcome.duration); break;
+                case 'skipped': run.skipped(item); status?.result(item.id, 0); break;
                 case 'failed':
                 case 'errored': {
                     const text = outcome.stackTrace ? `${outcome.message}\n\n${outcome.stackTrace}` : outcome.message;
@@ -612,6 +620,7 @@ export class TestExplorer implements vscode.Disposable {
                     } else {
                         run.errored(item, message, outcome.duration);
                     }
+                    status?.result(item.id, outcome.duration);
                     break;
                 }
             }
@@ -623,14 +632,21 @@ export class TestExplorer implements vscode.Disposable {
             const message = new vscode.TestMessage(text);
             for (const { state, items } of projects) {
                 const failed = items ?? this.leaves(state.item, []);
-                (failed.length > 0 ? failed : [state.item]).forEach(item => run.errored(item, message));
+                (failed.length > 0 ? failed : [state.item]).forEach(item => { run.errored(item, message); status?.result(item.id); });
             }
         };
 
-        if (projects[0].state.project.testingPlatform) {
-            await this.runTestingPlatformProject(projects[0], run, token, debug, report, fail);
-        } else {
-            await this.runVsTestProjects(projects, run, token, debug, report, fail);
+        // A VSTest session runs its projects together; its results come in batches, so its estimate is held back
+        const vstest = !projects[0].state.project.testingPlatform;
+        projects.forEach(() => status?.projectStarted(vstest));
+        try {
+            if (vstest) {
+                await this.runVsTestProjects(projects, run, token, debug, report, fail);
+            } else {
+                await this.runTestingPlatformProject(projects[0], run, token, debug, report, fail);
+            }
+        } finally {
+            projects.forEach(() => status?.projectEnded(vstest));
         }
 
         if (unmatched.size === 0) {

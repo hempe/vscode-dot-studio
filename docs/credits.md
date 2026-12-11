@@ -17,7 +17,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Build options (parallel project builds, MSBuild node reuse) | Done, 1.2.0 | [Settings](settings.md) |
 | Options tab (the settings grouped like Visual Studio's Tools > Options) | Planned | |
 | Test output verbosity | Done, 1.3.0 | [Tests](tests.md#output-verbosity) |
-| Test Run Dashboard: only its time estimate, in the status bar during a run (VS Code's Testing view already shows the rest) | Planned | |
+| Test Run Dashboard: only its time estimate, in the status bar during a run (VS Code's Testing view already shows the rest) | Done, 1.3.0 | [Tests](tests.md#time-left) |
 | Code coverage | Planned | |
 | Status bar: startup project and launch profile | Done, 1.3.0: one item (the profile after the project, as Visual Studio's start button), a click opens one picker | [Run & Debug](run-and-debug.md#startup-project) |
 | Debugging in an external terminal with netcoredbg | Planned | |

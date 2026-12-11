@@ -1105,5 +1105,14 @@
   "The build event runs under a condition ({0}). Edit the project file.": "该生成事件在条件 ({0}) 下运行。请编辑项目文件。",
   "The build event is more than one command line in the project file. Edit the project file.": "项目文件中的该生成事件不止一条命令行。请编辑项目文件。",
   "The project runs this build event twice, from a target and from a property. Edit the project file.": "项目会运行此生成事件两次：一次来自目标，一次来自属性。请编辑项目文件。",
-  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件"
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件",
+  "Test Run Time Estimate": "测试运行剩余时间",
+  "Time left of the test run, from how long its tests took last time": "测试运行的剩余时间，根据其测试上次所用的时间估算",
+  "less than a minute left": "剩余不到 1 分钟",
+  "about {0} min left": "剩余约 {0} 分钟",
+  "about {0} h left": "剩余约 {0} 小时",
+  "about {0} h {1} min left": "剩余约 {0} 小时 {1} 分钟",
+  "running…": "正在运行…",
+  "estimating…": "正在估算…",
+  "Tests: {0}/{1} · {2}": "测试：{0}/{1} · {2}"
 }

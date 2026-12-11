@@ -1105,5 +1105,14 @@
   "The build event runs under a condition ({0}). Edit the project file.": "The build event runs under a condition ({0}). Edit the project file.",
   "The build event is more than one command line in the project file. Edit the project file.": "The build event is more than one command line in the project file. Edit the project file.",
   "The project runs this build event twice, from a target and from a property. Edit the project file.": "The project runs this build event twice, from a target and from a property. Edit the project file.",
-  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder"
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder",
+  "Test Run Time Estimate": "Test Run Time Estimate",
+  "Time left of the test run, from how long its tests took last time": "Time left of the test run, from how long its tests took last time",
+  "less than a minute left": "less than a minute left",
+  "about {0} min left": "about {0} min left",
+  "about {0} h left": "about {0} h left",
+  "about {0} h {1} min left": "about {0} h {1} min left",
+  "running…": "running…",
+  "estimating…": "estimating…",
+  "Tests: {0}/{1} · {2}": "Tests: {0}/{1} · {2}"
 }
