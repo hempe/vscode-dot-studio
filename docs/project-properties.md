@@ -64,6 +64,8 @@ Build > **Events** has Visual Studio's pre-build and post-build events:
 - **Post-build event**: command lines that run after the build.
 - **When to run the post-build event**: **On successful build** (the default), **Always**, or **When the build updates the project output** (written as the `RunPostBuildEvent` property). MSBuild applies **When the build updates the project output** to the older `PostBuildEvent` property only: the `PostBuild` target Visual Studio writes also runs when the output did not change, in Visual Studio too.
 
+![Build > Events of Shop.Web: a pre-build event and a post-build event of three lines, When to run the post-build event](images/build-events.png)
+
 Type one command per line; Enter adds a line, and the event is written when you leave the field. The commands run in the system's shell (`cmd` on Windows, `/bin/sh` elsewhere), from the project's folder. MSBuild properties (Visual Studio calls them macros) are replaced before they run: `$(ProjectDir)`, `$(ProjectPath)`, `$(SolutionDir)`, `$(Configuration)`, `$(TargetDir)`, `$(TargetPath)`, `$(TargetName)`, `$(OutDir)` and any other property of the project. A command that fails (exit code other than 0) fails the build. The output is in the build's terminal.
 
 The events are written the way Visual Studio writes them, as targets before `</Project>`, with several lines in one command (the line breaks as `&#xD;&#xA;`):

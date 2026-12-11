@@ -57,6 +57,8 @@ The form has the **name of the part** (`Part` by default; the file is `Order.Par
 
 Put the cursor on the name of a class and press Ctrl+. > **Extract superclass (choose members)...** The server's own *Extract base class...* stays in the menu; it takes no choices and can produce code that does not compile (on a partial class with an interface it rewrote a whole file with dozens of duplicate `using` lines). Prefer this one.
 
+![Extract Superclass from Order: _lines, Lines and Total move up to OrderBase; Add stays, so _lines becomes protected](images/extract-superclass.gif)
+
 The form has the **name of the base class** (`<Type>Base`), **Generate into** (a new file next to the type, or the same file above it), and the members to move up (none are checked at first). Methods and properties have an **abstract** box: the base class then only declares the member abstract and the type keeps its body as an `override`. A preview shows the base class.
 
 What it does:
@@ -125,6 +127,8 @@ What it does: the chosen members are copied (with their comments) to the end of 
 ## Extract Class
 
 Rider's refactoring. Put the cursor on a class's name and press Ctrl+. > **Extract class (choose members)...**. It is offered for classes that are not generic, nested, partial or static, and have no primary constructor.
+
+![Extract Class from Order: _lines, Lines and Total move to OrderLines, Order keeps forwarding members](images/extract-class.gif)
 
 The form has:
 - **Name of the new class** (`<Type>Helper` at the start) and **Generate into:** a new file next to the type, or the same file above it.

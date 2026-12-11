@@ -15,6 +15,8 @@ The solution as Visual Studio shows it: solution folders, projects, their files 
 
 **Solution items** are added as in Visual Studio. Right-click the solution or a solution folder > **Add New Item...** (Ctrl+Shift+A) creates a file next to the solution: a Text File or JSON File with the name you type, or a `dotnet new` config file (`.editorconfig`, `.gitignore`, `.gitattributes`, `global.json`, `nuget.config`, the tool manifest, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`). The file goes in the solution's folder on disk also for a solution folder, is added to that solution folder (on the solution: to **Solution Items**, created when there is none), and opens in the editor. A file of that name already there: it asks before replacing it. **Add Solution Item...** (Shift+Alt+A, Visual Studio's Add Existing Item) adds a file that already exists, without copying it.
 
+![Add New Item on the solution: the files it can add as solution items, EditorConfig file selected](images/add-new-item-solution.png)
+
 Solution folders next to each other cannot share a name (upper and lower case count as the same, as MSBuild requires): Add and Rename Solution Folder say so. Remove Solution Folder removes everything in it, projects of every type included.
 
 **File nesting** works like Visual Studio's: `Index.cshtml.cs` sits under `Index.cshtml`, `Form1.Designer.cs` under `Form1.cs`, `appsettings.Development.json` under `appsettings.json`, `Order.Part.cs` (a part of a partial class, as Extract Members to Partial Class names it) under `Order.cs`. Renaming the parent renames the nested files with it. The setting `shinobi.solutionExplorer.fileNesting` switches it off or adds Visual Studio's web rules (`site.min.js` under `site.js` under `site.ts`), like Visual Studio's File Nesting button.
@@ -243,6 +245,8 @@ There is no offer when a `.slnx` of the same name already exists.
 
 **Unload Project** on a project (like Visual Studio's) leaves it out of solution builds: the project stays in the tree, greyed out as "(unloaded)", collapsed and without files, and its menu shrinks to Reload Project, Edit Project File, Remove, Delete and the path commands. Build, Rebuild, Clean and Restore on the solution (and Ctrl+Shift+B) then run through a solution filter of the other projects, which the extension writes to your temp folder. **Reload Project** takes it back.
 
+![Unload Project on two projects at once (Ctrl+click): the question about the unsaved file in Shop.Worker, Don't Save, both greyed out as (unloaded); then Reload Project](images/unload-reload.gif)
+
 As in Visual Studio, an unloaded project is gone for IntelliSense too: with the C# extension, the language server opens a solution filter of the other projects (`.vs/<solution>/<solution>.slnf`, with a `.gitignore` of `*` next to it, so it never reaches git), named in `dotnet.defaultSolution` in the workspace settings; no squiggles in the unloaded project's files, and rename and other refactorings leave it alone. Reload Project puts the setting back (the solution itself when the workspace has several, else no setting). After a manual restart of the language server (.NET: Restart Language Server) it opens the whole solution again until the next Unload or the next start of VS Code.
 
 A project the solution lists but whose file is missing (a branch without it, a project not cloned) shows as **(unavailable)**, greyed out, as in Visual Studio: its menu has only Remove from Solution and Copy Full Path, and solution builds leave it out instead of failing.
@@ -283,3 +287,5 @@ A folder with a solution and a filter still opens the solution: as in Visual Stu
 - `manual`: the extension does not move it; it stays where you drag it.
 
 The change applies right away, no reload.
+
+![The Solution Explorer in VS Code's Explorer, under the files (location: explorer); no icon of its own in the activity bar](images/explorer-location.png)

@@ -8,6 +8,8 @@ Settings > Extensions > Shinobi .NET Studio, grouped as below, or the **Options*
 
 **.NET: Options...** (or **Options...** in the Solution Explorer toolbar's `...` menu) opens this extension's settings in a tab, on the pages of Visual Studio's Tools > Options: a tree on the left (Projects and Solutions > General and Build and Run, Debugging > General, Error List, NuGet Package Manager > General and Package Sources, Test > General, Text Editor > Code Cleanup and C# > Refactorings), the page's options on the right. Each option shows its title, its key, its description and a control by its kind: a checkbox, a dropdown (with the description of the value picked), a number or a text box; lists (`shinobi.refactorings.disabled`) have **Edit in settings.json**.
 
+![The Options tab on Projects and Solutions > General: Preview Selected Items unchecked in the user settings (the User badge), the other options at their defaults](images/options.png)
+
 The tab is a view on VS Code's settings, not a second store: a change is written to `settings.json` at once, and a change made in VS Code's Settings editor or in `settings.json` (or with a toolbar button such as Preview Selected Items) shows in the tab right away.
 
 - **Settings to change: User / Workspace** at the top picks where a change is written: your user settings (the default) or the workspace's `.vscode/settings.json` (only with a folder open). A setting that VS Code keeps only in the user settings says so in Workspace and cannot be changed there.

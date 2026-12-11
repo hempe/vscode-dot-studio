@@ -30,6 +30,8 @@ When you edit a project file (`.csproj`, `.vbproj`, `.fsproj`), `Directory.Build
 
 With `shinobi.nuget.checkForUpdates` off, nothing is underlined and the hover has no newer version (and asks no feed); completion still asks the feeds as you type.
 
+![NuGet in a project file: Serilog 4.1.0 underlined, its hover with the newer version, Ctrl+Space lists the versions inside Version="", Ctrl+. > Update Serilog in NuGet Package Manager... opens Shop.Core's manager on Updates](images/nuget-in-project-files.gif)
+
 ## Package sources and Package Source Mapping
 
 With the setting **`shinobi.nuget.packageSources`** (off by default) the manager manages package sources like Visual Studio's options page, and follows Package Source Mapping.
@@ -70,6 +72,8 @@ A project that turns CPM off (`<ManagePackageVersionsCentrally>false</ManagePack
 **Packages with different versions** in different projects: you are asked first, with the versions listed. **Use the Highest Version** (the default) puts the highest version in `Directory.Packages.props` for every project; **Keep Them as VersionOverride** puts the version most projects use there and gives each other project its own version as `VersionOverride="..."`, so nothing changes for any project.
 
 **A preview** lists what will change before anything is written: the new file with its versions, the project files, the versions raised to the central one, those kept as `VersionOverride`, and the projects that keep their own versions. Cancel leaves everything as it was.
+
+![Convert to Central Package Management... on the solution: the question about Microsoft.NET.Test.Sdk in two versions, the preview, Directory.Packages.props in Solution Items and a project file without versions](images/convert-cpm.gif)
 
 What keeps working as before, without a question:
 
