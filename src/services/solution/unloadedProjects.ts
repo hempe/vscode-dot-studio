@@ -25,8 +25,6 @@ interface OpenFilter {
     known: string[] | undefined;
 }
 
-export { solutionFilterContent };
-
 /**
  * Projects the user unloaded, like Visual Studio's Unload Project: they stay in the tree, greyed out,
  * and solution builds skip them (through a solution filter) until they are reloaded. Remembered per
@@ -69,6 +67,11 @@ export class UnloadedProjects {
         const open = this.openFilters.get(key(solutionPath));
         if (!open) {
             return;
+        }
+        const inSolution = keys(allProjects);
+        const missing = open.filterProjects.filter(p => !inSolution.has(key(p)));
+        if (missing.length > 0) {
+            log.warn(`${path.basename(open.filterPath)} lists projects the solution does not have: ${missing.join(', ')}`);
         }
         const unloaded = this.unloadedOf(open, allProjects);
         open.known = allProjects.map(p => path.normalize(p));
@@ -165,7 +168,9 @@ export class UnloadedProjects {
     }
 
     private static async writeSession(open: OpenFilter, unloaded: string[]): Promise<void> {
-        const next = { ...this.sessions(), [key(open.filterPath)]: { hash: open.hash, unloaded, known: open.known ?? [] } };
+        // The sessions of filters whose file is gone are dropped (the key is the filter path, lower-cased where case does not count)
+        const kept = Object.entries(this.sessions()).filter(([filterKey]) => fs.existsSync(filterKey));
+        const next = { ...Object.fromEntries(kept), [key(open.filterPath)]: { hash: open.hash, unloaded, known: open.known ?? [] } };
         this.sessionCache = next;
         await this.state?.update(SESSIONS_KEY, next);
     }
@@ -190,10 +195,6 @@ export class UnloadedProjects {
             return this.unloadedOf(open, [projectPath]).length > 0;
         }
         return keys(this.list(solutionPath)).has(key(projectPath));
-    }
-
-    static async setUnloaded(solutionPath: string, projectPath: string, unloaded: boolean): Promise<void> {
-        await this.setUnloadedMany(solutionPath, [projectPath], unloaded);
     }
 
     /** Several projects at once (a multi-selection), one notification */

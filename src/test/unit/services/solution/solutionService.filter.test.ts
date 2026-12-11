@@ -199,4 +199,21 @@ describe('SolutionService.openSolution with a solution filter', () => {
         expect(SolutionService.getActiveSolution()).toBeUndefined();
         expect(remembered).toEqual([]);
     });
+
+    it('a remembered filter that no longer opens: the folder\'s solution opens instead, and the filter is not remembered', async () => {
+        const vscode = require('vscode');
+        fs.writeFileSync(filter, '{');
+        const state = new Memento();
+        await state.update('shinobi.solution.selected', filter);
+        SolutionDiscovery.initialize(state as never);
+        vscode.workspace.workspaceFolders = [{ uri: { fsPath: dir } }];
+        try {
+            const solution = await SolutionService.discoverAndInitializeSolution();
+            expect(solution?.solutionPath).toBe(slnx);
+            expect(state.get('shinobi.solution.selected')).toBeUndefined();
+        } finally {
+            vscode.workspace.workspaceFolders = undefined;
+            SolutionDiscovery.initialize(new Memento() as never);
+        }
+    });
 });

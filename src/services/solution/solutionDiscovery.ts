@@ -58,6 +58,11 @@ export class SolutionDiscovery {
         return this.offerSolution();
     }
 
+    /** Nothing remembered: the next discovery looks in the folders again (a remembered filter that no longer opens) */
+    static async forget(): Promise<void> {
+        await this.state?.update(SELECTED_KEY, undefined);
+    }
+
     /** The solution to open next time (chosen from several, or with Open Solution...) */
     static async remember(solutionPath: string): Promise<void> {
         await this.state?.update(SELECTED_KEY, solutionPath);

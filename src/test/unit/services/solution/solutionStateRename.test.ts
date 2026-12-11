@@ -17,7 +17,7 @@ describe('per-solution state of a saved temporary solution', () => {
         UnloadedProjects.initialize(state);
         FrameworkChoice.initialize(state);
         ShowAllFiles.initialize(state);
-        await UnloadedProjects.setUnloaded('/t/App.slnx', '/r/A.csproj', true);
+        await UnloadedProjects.setUnloadedMany('/t/App.slnx', ['/r/A.csproj'], true);
         await FrameworkChoice.set('/t/App.slnx', 'net8.0');
         ShowAllFiles.setSolution('/t/App.slnx');
         await ShowAllFiles.toggle();

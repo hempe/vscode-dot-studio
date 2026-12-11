@@ -105,7 +105,7 @@ describe('the tree with a solution filter open', () => {
 
     it('a plain solution keeps showing its unloaded projects and has no filter label', async () => {
         UnloadedProjects.closeFilter(solutionPath);
-        await UnloadedProjects.setUnloaded(solutionPath, project('Tests'), true);
+        await UnloadedProjects.setUnloadedMany(solutionPath, [project('Tests')], true);
         const root = await tree();
         expect(names(root.children)).toEqual(['test', 'Tests', 'Core', 'Web']);
         expect(root.filterName).toBeUndefined();
@@ -115,7 +115,7 @@ describe('the tree with a solution filter open', () => {
 
     it('Hide Unloaded Projects hides them in a plain solution too', async () => {
         UnloadedProjects.closeFilter(solutionPath);
-        await UnloadedProjects.setUnloaded(solutionPath, project('Tests'), true);
+        await UnloadedProjects.setUnloadedMany(solutionPath, [project('Tests')], true);
         UnloadedVisibility.set(false);
         expect(names((await tree()).children)).toEqual(['test', 'Core', 'Web']);
     });
@@ -129,5 +129,11 @@ describe('the tree with a solution filter open', () => {
         UnloadedProjects.closeFilter(solutionPath);
         await UnloadedProjects.setUnloadedMany(solutionPath, [project('Gone')], true);
         expect((await tree()).hasUnloadedProjects).toBe(false);
+    });
+
+    it('names a filter whose extension is in capitals without it', async () => {
+        UnloadedProjects.closeFilter(solutionPath);
+        UnloadedProjects.openFilter(solutionPath, path.join(dir, 'Web.SLNF'), [project('Web')], ['Web', 'Core', 'Tests'].map(project), 'h1');
+        expect((await tree()).filterName).toBe('Web');
     });
 });

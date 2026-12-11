@@ -75,7 +75,7 @@ export class SolutionTreeService {
             fileName: path.basename(solutionPath),
             nodeId: NodeIdService.generateSolutionId(solutionPath),
             ...(solution.isTemporary ? { unsaved: true, contextValue: UNSAVED_SOLUTION } : {}),
-            ...(filter && { filterName: path.basename(filter.filterPath, '.slnf'), loadedProjects: total - unloadedCount, totalProjects: total }),
+            ...(filter && { filterName: path.basename(filter.filterPath, path.extname(filter.filterPath)), loadedProjects: total - unloadedCount, totalProjects: total }),
             hasUnloadedProjects: unloadedCount > 0,
             showsUnloaded: !hide,
             // Show All Files shows the unloaded projects anyway: no Show/Hide Unloaded Projects then

@@ -132,9 +132,21 @@ export class SolutionService {
 
             // Use the new discovery logic
             // Every folder of a multi-root workspace
-            const found = await SolutionDiscovery.discover((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
+            const roots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+            const found = await SolutionDiscovery.discover(roots);
             if (!found) {
                 return null;
+            }
+            if (found.kind === 'solution' && isSolutionFilter(found.solutionPath)) {
+                // A filter that no longer opens (broken, its solution gone): the folder's solution, as if none was remembered
+                const opened = await this.openSolution(found.solutionPath);
+                if (opened) {
+                    return opened;
+                }
+                await SolutionDiscovery.forget();
+                const instead = await SolutionDiscovery.discover(roots);
+                return instead?.kind === 'solution' && !isSolutionFilter(instead.solutionPath) ? await this.openSolution(instead.solutionPath)
+                    : instead?.kind === 'temporary' ? await this.openTemporary(instead.key, instead.name, instead.projects) : null;
             }
             return found.kind === 'solution'
                 ? await this.openSolution(found.solutionPath)

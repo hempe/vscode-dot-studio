@@ -72,13 +72,13 @@ describe('Solution with unloaded projects', () => {
 
     it('does not evaluate an unloaded project, and evaluates it when it is reloaded', async () => {
         const api = path.join(dir, 'Api', 'Api.csproj');
-        await UnloadedProjects.setUnloaded(file, api, true);
+        await UnloadedProjects.setUnloadedMany(file, [api], true);
         solution = new Solution(file);
         await solution.ready;
         await settle();
         expect(evaluate).not.toHaveBeenCalled();
 
-        await UnloadedProjects.setUnloaded(file, api, false);
+        await UnloadedProjects.setUnloadedMany(file, [api], false);
         await settle();
         expect(evaluate).toHaveBeenCalledWith(api);
     });

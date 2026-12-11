@@ -75,7 +75,7 @@ describe('hasUnloadedDependencies on project nodes', () => {
         .map((node: ProjectNode) => [node.name, node.hasUnloadedDependencies]));
 
     it('the loaded projects that need an unloaded one, directly or through others', async () => {
-        await UnloadedProjects.setUnloaded(solutionPath, project('Data'), true);
+        await UnloadedProjects.setUnloadedMany(solutionPath, [project('Data')], true);
         expect(await flags()).toEqual({ Core: true, Data: undefined, Tools: undefined, Web: true });
     });
 
@@ -89,7 +89,7 @@ describe('hasUnloadedDependencies on project nodes', () => {
     });
 
     it('from the references the projects have read, not the project files again', async () => {
-        await UnloadedProjects.setUnloaded(solutionPath, project('Data'), true);
+        await UnloadedProjects.setUnloadedMany(solutionPath, [project('Data')], true);
         const parse = jest.spyOn(ProjectFileParser.prototype, 'parseDependencies');
         await flags();
         expect(parse).not.toHaveBeenCalled();

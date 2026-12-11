@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { solutionFilterContent, UnloadedProjects } from '../../../../services/solution/unloadedProjects';
+import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
+import { solutionFilterContent } from '../../../../services/solution/solutionFilter';
 
 class Memento {
     private values = new Map<string, unknown>();
@@ -29,20 +30,20 @@ describe('UnloadedProjects', () => {
     });
 
     it('remembers unloaded projects per solution until they are reloaded', async () => {
-        await UnloadedProjects.setUnloaded(solution, web, true);
+        await UnloadedProjects.setUnloadedMany(solution, [web], true);
         expect(UnloadedProjects.isUnloaded(solution, web)).toBe(true);
         expect(UnloadedProjects.isUnloaded(solution, core)).toBe(false);
         expect(UnloadedProjects.isUnloaded(path.join(dir, 'Other.slnx'), web)).toBe(false);
 
-        await UnloadedProjects.setUnloaded(solution, web, false);
+        await UnloadedProjects.setUnloadedMany(solution, [web], false);
         expect(UnloadedProjects.list(solution)).toEqual([]);
     });
 
     it('notifies when a project is unloaded or reloaded', async () => {
         const changed = jest.fn();
         const subscription = UnloadedProjects.onDidChange(changed);
-        await UnloadedProjects.setUnloaded(solution, web, true);
-        await UnloadedProjects.setUnloaded(solution, web, false);
+        await UnloadedProjects.setUnloadedMany(solution, [web], true);
+        await UnloadedProjects.setUnloadedMany(solution, [web], false);
         expect(changed).toHaveBeenCalledTimes(2);
         subscription.dispose();
     });
@@ -52,7 +53,7 @@ describe('UnloadedProjects', () => {
     });
 
     it('builds through a solution filter without the unloaded projects', async () => {
-        await UnloadedProjects.setUnloaded(solution, web, true);
+        await UnloadedProjects.setUnloadedMany(solution, [web], true);
         const target = UnloadedProjects.buildTarget(solution, [web, core]);
 
         expect(target).toBe(UnloadedProjects.filterPath(solution));
