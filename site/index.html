@@ -55,6 +55,7 @@
   /* hero: the sun, the gate in front of it, the product */
   .hero { position: relative; overflow: hidden; padding-bottom: 70px; }
   .sun { position: absolute; width: 640px; height: 640px; border-radius: 50%; right: -40px; top: 96px; z-index: 0; background: var(--shu); }
+  .sun::before { content: ""; position: absolute; inset: -30%; border-radius: 50%; background: radial-gradient(closest-side, rgba(214, 64, 43, .45) 62%, rgba(214, 64, 43, .14) 78%, rgba(214, 64, 43, 0) 100%); -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 80%); mask-image: linear-gradient(180deg, #000 45%, transparent 80%); } /* the sun's light: the gate's roof shows against it and fades with distance */
   .sun::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(180deg, rgba(13, 14, 17, 0) 55%, var(--ink) 96%); }
   .hero .gate { position: absolute; right: 40px; top: 150px; width: 480px; height: 400px; z-index: 1; }
   .hero .gate svg { width: 100%; height: 100%; fill: var(--ink); }
