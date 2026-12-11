@@ -82,6 +82,19 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 - [ ] NuGet manager: Update and Consolidate restore the whole solution once when more than one project changed; a project of the solution that cannot restore for its own reasons then shows as a failed update. To check on Acme.Core, and restore only the projects that changed if it gets in the way
 
+## 1.4 (proposed 2026-12-11, scope to confirm)
+
+Visual Studio features people still open Visual Studio for; each starts by checking what exists, measuring first where marked.
+
+1. [ ] **Container publish** (S-M): a publish profile option for the SDK's container publish (`dotnet publish -t:PublishContainer`: image name, tag, registry, base image; no Docker needed to build the image). Today profiles made in Visual Studio for a container registry only say "publish from Visual Studio"
+2. [ ] **.NET Aspire** (S-M, check first): the AppHost is recognised as a startup project and F5 starts it — check whether the debugger attaches to the services and the dashboard link is offered; "Add .NET Aspire Orchestration" / ServiceDefaults through `dotnet new` templates
+3. [ ] **Exception settings** (M, check first): VS Code's Breakpoints section has the debugger's exception filters (thrown / user-unhandled); check what `coreclr` supports per exception type (`exceptionOptions`) for each backend (Microsoft's debugger, netcoredbg in the fork, DotRush's later), then a Visual Studio-like Exception Settings UI on top
+4. [ ] **`.resx` editor, small** (S-M): a table of name / value / comment with add, remove and rename; culture files (`X.de.resx`) side by side; the generated `Designer.cs` comes from the build. The team uses `.resx` a little (local test tools); moved out of Not Planned 2026-12-11
+5. [ ] **Out of scope, with reasons in the docs** (S): add the missing ones to Not Planned (Parallel Stacks / Tasks windows, IntelliTrace, Snapshot Debugger, Live Unit Testing, Settings.settings designer and T4 "Run Custom Tool" — legacy)
+6. [ ] **From the ReSharper for VS Code comparison** (pending: `docs/superpowers/plans/2026-12-11-resharper-vsc-comparison.md`, local)
+
+Not in 1.4: Docker support / F5 inside a container (stays On request below: the team runs integration tests with Podman through Testcontainers, transparently), DotRush (#27, own branch).
+
 ## On request
 
 Ideas and small things, one line each:
@@ -141,7 +154,6 @@ The extension needs a C# extension for the language server and the debugger (`co
 - `packages.config` and old-style project files
 - Code navigation features that the C# extension already provides (Go to Definition, Find References, symbol search)
 - Diagnostic Tools / profiler UI (the `dotnet-trace`, `dotnet-counters` and `dotnet-gcdump` CLI tools cover it)
-- A `.resx` resource editor
 - Task List (`// TODO` comments)
 - Visual Studio's Git integration (also git status in the Solution Explorer): VS Code's Source Control view and Explorer cover it
 - The other publish targets of Visual Studio, with the `.pubxml` format it writes for each: Azure App Service (ZIP deploy through the Azure CLI), container registry (the SDK's container publish), FTP/FTPS, IIS Web Deploy (Windows only); folder publishing exists and profiles for the other targets are listed but publish from Visual Studio; to be built if someone opens an issue
