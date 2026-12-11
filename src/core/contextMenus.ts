@@ -38,6 +38,11 @@ export const LIBRARY_PROJECT = 'library';
 export const UNLOADED_PROJECT = 'unloaded';
 /** A project whose file is missing on disk (Visual Studio: "unavailable") */
 export const UNAVAILABLE_PROJECT = 'unavailable';
+/**
+ * `contextValue` of an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...):
+ * its own menu, build and the project file, without the .NET items (NuGet, references, Properties, run)
+ */
+export const MSBUILD_PROJECT = 'msbuild';
 /** `contextValue` of a temporary solution (a folder or project opened without a solution), not saved yet */
 export const UNSAVED_SOLUTION = 'unsaved';
 /** `contextValue` of files and folders the project contains (SDK-style projects): they can be excluded */
@@ -221,6 +226,15 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['removeProject', 'deleteProject'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],
+    // An MSBuild project that is not a .NET project (.sqlproj, .esproj, .shproj, .dcproj...): its files and Build, nothing per type
+    [`project.${MSBUILD_PROJECT}`]: [
+        ['editProjectFile', 'unloadProject'],
+        ['addExistingItem', 'addFile', 'addFolder'],
+        ['cut', 'paste'],
+        ['rename', 'removeProject', 'deleteProject'],
+        ['build', 'rebuild', 'clean'],
+        ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
+    ],
     // The file is missing: only what works without it, as in Visual Studio
     [`project.${UNAVAILABLE_PROJECT}`]: [
         ['removeProject'],
@@ -390,6 +404,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
     [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
+    [`project.${MSBUILD_PROJECT}`]: 'On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above',
     [`project.${STARTUP_PROJECT}`]: 'On the startup project',
     [`project.${STARTUP_PROJECT_WITH_PROFILES}`]: 'On the startup project, when it has several launch profiles',
     [`file.${INCLUDED_ITEM}`]: 'On files the project contains (SDK-style projects)',
@@ -489,6 +504,14 @@ function mergeSubmenuEntries(entries: WebviewContextEntry[]): WebviewContextEntr
     return merged;
 }
 
+/**
+ * Whether an MSBuild project that is not a .NET project offers the command. Key bindings know only the node type, so Alt+Enter (Properties) or
+ * Ctrl+Shift+A (Add New Item) on such a project must be turned away where they arrive.
+ */
+export function msbuildProjectOffers(action: string): boolean {
+    return (contextMenus[`project.${MSBUILD_PROJECT}`] ?? []).some(group => (group as readonly string[]).includes(action));
+}
+
 /** The node types whose menus (including the conditional ones) offer the command */
 export function nodeTypesWithAction(action: MenuCommandAction): NodeType[] {
     return [...new Set(menuEntries()
@@ -506,9 +529,9 @@ function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; aft
     return [
         ...Object.entries(contextMenus).map(([key, menu]) => {
             const [nodeType, contextValue] = key.split('.') as [NodeType, string | undefined];
-            // The plain project menu is replaced by the unloaded project one
+            // The plain project menu is replaced by the unloaded project one, and by the MSBuild project one on projects that are not .NET
             const condition = contextValue ? ` && contextValue == '${contextValue}'`
-                : nodeType === 'project' ? LOADED_PROJECT
+                : nodeType === 'project' ? ` && contextValue != '${MSBUILD_PROJECT}'${LOADED_PROJECT}`
                     : nodeType === 'file' ? ` && contextValue != '${MISSING_ITEM}'` : '';
             return { nodeType, condition, menu: menu as Menu };
         }),

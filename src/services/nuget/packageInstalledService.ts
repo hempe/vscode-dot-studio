@@ -7,6 +7,7 @@ import { PackageSharedService } from './packageSharedService';
 import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { ProjectPackages } from './centralPackages';
+import { projectFileKind } from '../../parsers/projectKind';
 
 const log = logger('PackageInstalledService');
 
@@ -176,7 +177,8 @@ export class PackageInstalledService {
             log.debug('Getting project info from active solution...');
 
             const projectInfos: ProjectInfo[] = [];
-            const projects = Array.from(activeSolution.projects.values());
+            // NuGet's projects: C#, Visual Basic and F# (a JavaScript or SQL project is not one)
+            const projects = Array.from(activeSolution.projects.values()).filter(project => projectFileKind(project.projectPath) === 'dotnet');
             // Versions come from MSBuild (Directory.Packages.props, VersionOverride, global packages): one evaluation
             // per project, usually done already for the tree (unloaded projects are skipped)
             await Promise.all(projects.map(project => project.evaluateItems()));

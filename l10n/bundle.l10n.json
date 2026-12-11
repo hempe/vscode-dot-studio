@@ -1104,5 +1104,6 @@
   "The build event runs under a condition. Edit the project file.": "The build event runs under a condition. Edit the project file.",
   "The build event runs under a condition ({0}). Edit the project file.": "The build event runs under a condition ({0}). Edit the project file.",
   "The build event is more than one command line in the project file. Edit the project file.": "The build event is more than one command line in the project file. Edit the project file.",
-  "The project runs this build event twice, from a target and from a property. Edit the project file.": "The project runs this build event twice, from a target and from a property. Edit the project file."
+  "The project runs this build event twice, from a target and from a property. Edit the project file.": "The project runs this build event twice, from a target and from a property. Edit the project file.",
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder"
 }

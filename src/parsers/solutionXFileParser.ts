@@ -203,12 +203,7 @@ export class SolutionXFileParser {
 
         const projectPath = rawPath.replace(/\\/g, '/');
 
-        let typeGuid: string = PROJECT_TYPE_GUIDS.CSHARP_PROJECT;
-        if (/\.vbproj$/i.test(projectPath)) {
-            typeGuid = PROJECT_TYPE_GUIDS.VB_PROJECT;
-        } else if (/\.fsproj$/i.test(projectPath)) {
-            typeGuid = PROJECT_TYPE_GUIDS.FSHARP_PROJECT;
-        }
+        const typeGuid = this.projectTypeGuid(projectPath, projectXml.$.Type);
 
         const project: SolutionProject = {
             typeGuid,
@@ -245,10 +240,33 @@ export class SolutionXFileParser {
         return items;
     }
 
+    /**
+     * The project type GUID: the `Type` attribute when there is one (a GUID or a name like `C#`; only GUIDs are kept), else what the
+     * file extension says, as the .slnx format does it
+     */
+    private static projectTypeGuid(projectPath: string, type: string | undefined): string {
+        const guid = type?.trim().replace(/^\{|\}$/g, '');
+        if (guid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(guid)) {
+            return `{${guid.toUpperCase()}}`;
+        }
+        const byExtension: Record<string, string> = {
+            '.csproj': PROJECT_TYPE_GUIDS.CSHARP_PROJECT,
+            '.vbproj': PROJECT_TYPE_GUIDS.VB_PROJECT,
+            '.fsproj': PROJECT_TYPE_GUIDS.FSHARP_PROJECT,
+            '.esproj': PROJECT_TYPE_GUIDS.JAVASCRIPT_PROJECT,
+            '.sqlproj': PROJECT_TYPE_GUIDS.SQL_SDK_PROJECT,
+            '.shproj': PROJECT_TYPE_GUIDS.SHARED_PROJECT,
+            '.dcproj': PROJECT_TYPE_GUIDS.DOCKER_COMPOSE_PROJECT,
+            '.vcxproj': PROJECT_TYPE_GUIDS.CPP_PROJECT,
+        };
+        const extension = /\.\w+$/.exec(projectPath)?.[0].toLowerCase() ?? '';
+        return byExtension[extension] ?? (/proj$/.test(extension) ? PROJECT_TYPE_GUIDS.CPS_PROJECT : PROJECT_TYPE_GUIDS.CSHARP_PROJECT);
+    }
+
     private static getProjectName(projectPath: string): string {
         const parts = projectPath.split(/[\/\\]/);
         const fileName = parts[parts.length - 1];
-        return fileName.replace(/\.(csproj|vbproj|fsproj)$/i, '');
+        return fileName.replace(/\.\w*proj$/i, '');
     }
 
     /**

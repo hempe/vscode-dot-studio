@@ -24,11 +24,12 @@ Checks and tests first, because they find the bugs:
   - [ ] Add New Item on the solution and solution folders: the picker
   - [ ] Build events in Project Properties (Build > Events)
   - [ ] Extract Class and Extract Superclass forms: GIFs (see the next line)
+  - [ ] Other project types: the tree of `src/__fixtures__/any-project-types` with the database, JavaScript and plain project icons, Db and web.client open (a screenshot)
   - [ ] Entity Framework > Generate SQL Script... and Update Database to Migration...: a short GIF (the From/To picks, the script with `CREATE TABLE` in an unsaved SQL editor); needs a DbContext with migrations in the screenshot sample
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
 - [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Parts 1 (the Project Properties editor) and 2 (nested project references, newer package versions in the tree) are done; the parts and their state are in [Credits](credits.md). Code coverage (part 7) was on Not Planned until 2026-12-08 ("teams run coverage from a script"); the port brings it, Visual Studio-style in the Test Explorer, with the script way still documented.
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
-  - [ ] Any MSBuild project (`*proj`) in the solution shows with its files and builds, no per-type features (their #327; covers `.dcproj`, `.shproj`, `.wixproj`); extras only for `.esproj` (icon, the npm build in the build output) and SDK-style `.sqlproj` (icon). Not `.njsproj` (replaced by `.esproj`)
+  - [x] ~~Any MSBuild project (`*proj`) in the solution shows with its files and builds, no per-type features (their #327; covers `.dcproj`, `.shproj`, `.wixproj`); extras only for `.esproj` (icon, the npm build in the build output) and SDK-style `.sqlproj` (icon). Not `.njsproj` (replaced by `.esproj`)~~ done, 1.3.0
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] The tree follows the active solution configuration
@@ -43,7 +44,7 @@ Checks and tests first, because they find the bugs:
   5. ~~Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind~~ done, 1.3.0
   6. ~~Pre-build and post-build events in Project Properties (S-M)~~ done, 1.3.0
   7. ~~Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)~~ done, 1.3.0
-  8. Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)
+  8. ~~Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)~~ done, 1.3.0
   9. F# compile order (M)
   10. The tree follows the active solution configuration (S; not Visual Studio's classic behaviour — Microsoft's docs say Solution Explorer ignores item conditions — but used in the team's projects, decided 2026-12-11)
   11. Convert to Central Package Management (M)

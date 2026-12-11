@@ -5,7 +5,7 @@ import { Solution } from '../../core/Solution';
 import { Mutable, ProjectChild, ProjectNode } from '../../types';
 import { NodeId, NodeIdService, SolutionFolderNodeId } from './nodeIdService';
 import { logger } from '../../core/logger';
-import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION } from '../../core/contextMenus';
+import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION, MSBUILD_PROJECT } from '../../core/contextMenus';
 import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
 import { ShowAllFiles } from './showAllFiles';
@@ -204,6 +204,18 @@ export class SolutionTreeService {
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        if (projectInstance.kind !== 'dotnet') {
+                            // An MSBuild project that is not a .NET project: its files and Build, nothing per type (their #327)
+                            itemNode.projectKind = projectInstance.kind;
+                            itemNode.contextValue = MSBUILD_PROJECT;
+                            itemNode.isStartupProject = false;
+                            itemNode.isTestProject = false;
+                            itemNode.isWebProject = false;
+                            itemNode.usesEntityFramework = false;
+                            if (projectInstance.filesFromDisk) {
+                                itemNode.filesFromDisk = true;
+                            }
+                        }
                         if (needsUnloaded.has(path.normalize(absolutePath))) {
                             itemNode.hasUnloadedDependencies = true;
                         }

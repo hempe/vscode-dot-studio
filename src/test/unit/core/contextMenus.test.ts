@@ -1,4 +1,4 @@
-import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, flagMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM } from '../../../core/contextMenus';
+import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, flagMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM, MSBUILD_PROJECT, msbuildProjectOffers } from '../../../core/contextMenus';
 import { NodeType } from '../../../types';
 
 const packageJson = require('../../../../package.json');
@@ -41,7 +41,7 @@ describe('contextMenus', () => {
 
     test('menu entries keep the order and separators of the node type menu', () => {
         const projectEntries = buildMenuContributions().webviewContext
-            .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'unloaded' && contextValue != 'unavailable'`));
+            .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'`));
 
         expect(projectEntries.slice(0, 6)).toEqual([
             expect.objectContaining({ command: 'shinobi.solutionExplorer.editProjectFile', group: '01_group@1' }),
@@ -62,7 +62,7 @@ describe('contextMenus', () => {
         const projectEntries = buildMenuContributions().webviewContext.filter(entry => entry.when.includes(`nodeType == 'project'`));
         const unavailable = projectEntries.filter(entry => entry.when.includes(`contextValue == 'unavailable'`)).map(entry => entry.command);
         expect(unavailable).toEqual(['shinobi.solutionExplorer.removeProject', 'shinobi.solutionExplorer.copyFullPath']);
-        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build')
+        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build' && !entry.when.includes("contextValue == 'msbuild'"))
             .every(entry => entry.when.includes(`contextValue != 'unavailable'`))).toBe(true);
     });
 
@@ -79,7 +79,7 @@ describe('contextMenus', () => {
             'shinobi.solutionExplorer.revealInExplorer',
             'shinobi.solutionExplorer.openInTerminal',
         ]);
-        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build')
+        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build' && !entry.when.includes("contextValue == 'msbuild'"))
             .every(entry => entry.when.endsWith(`contextValue != 'unloaded' && contextValue != 'unavailable'`))).toBe(true);
     });
 
@@ -111,7 +111,7 @@ describe('contextMenus', () => {
         expect(contextMenus.project[contextMenus.project.length - 1]).toEqual(['properties']);
         expect(menuCommands.properties.key).toBe('alt+enter');
         const entries = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.properties');
-        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'unloaded' && contextValue != 'unavailable'$/) })]);
+        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'$/) })]);
         const groups = buildMenuContributions().webviewContext
             .filter(entry => entry.when.includes(`nodeType == 'project'`)).map(entry => entry.group);
         expect(groups.every(group => group <= entries[0].group)).toBe(true);
@@ -331,5 +331,38 @@ describe('docs/settings.md', () => {
         const settings = (packageJson.contributes.configuration as { properties: Record<string, unknown> }[]).flatMap(group => Object.keys(group.properties));
         const defaults = Object.keys(packageJson.contributes.configurationDefaults);
         expect([...settings, ...defaults].filter(setting => !page.includes(`\`${setting}\``))).toEqual([]);
+    });
+});
+
+describe('MSBuild projects that are not .NET projects (.sqlproj, .esproj, .shproj, .dcproj...)', () => {
+    const projectEntries = () => buildMenuContributions().webviewContext.filter(entry => entry.when.includes(`nodeType == 'project'`));
+    const commandsFor = (contextValue: string) => projectEntries()
+        .filter(entry => entry.when.includes(`contextValue == '${contextValue}'`))
+        .map(entry => entry.command?.replace('shinobi.solutionExplorer.', ''));
+
+    test('get their own menu: build, the project file, unload and remove, the terminal; no NuGet, references, properties or run', () => {
+        const menu = commandsFor(MSBUILD_PROJECT);
+        expect(menu).toEqual(expect.arrayContaining(['editProjectFile', 'unloadProject', 'build', 'rebuild', 'clean', 'removeProject', 'openInTerminal', 'copyFullPath', 'revealInExplorer']));
+        for (const absent of ['manageNuGetPackages', 'properties', 'pack', 'publish', 'setStartupProject', 'debug', 'addNewItem', 'manageUserSecrets', 'syncNamespaces', 'codeCleanup']) {
+            expect(menu).not.toContain(absent);
+        }
+    });
+
+    test('the .NET project menu is not offered on them', () => {
+        const nuget = projectEntries().filter(entry => entry.command === 'shinobi.solutionExplorer.manageNuGetPackages');
+        expect(nuget.length).toBeGreaterThan(0);
+        expect(nuget.every(entry => entry.when.includes(`contextValue != '${MSBUILD_PROJECT}'`))).toBe(true);
+    });
+
+    test('key bindings of .NET project commands are turned away on them (Alt+Enter Properties, Ctrl+Shift+A Add New Item)', () => {
+        expect(msbuildProjectOffers('properties')).toBe(false);
+        expect(msbuildProjectOffers('addNewItem')).toBe(false);
+        expect(msbuildProjectOffers('addExistingItem')).toBe(true);
+        expect(msbuildProjectOffers('build')).toBe(true);
+    });
+
+    test('Rename is on them, as on every project in Visual Studio, and F2 gets through', () => {
+        expect(commandsFor(MSBUILD_PROJECT)).toContain('rename');
+        expect(msbuildProjectOffers('rename')).toBe(true);
     });
 });

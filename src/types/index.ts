@@ -73,6 +73,10 @@ export interface ProjectNode {
     readonly newerVersion?: string;
     /** Project nodes of web projects (the web SDK): a web icon, as in Visual Studio */
     readonly isWebProject?: boolean;
+    /** Project nodes of MSBuild projects that are not .NET projects: JavaScript (`.esproj`), SQL (`.sqlproj`), any other; their icon */
+    readonly projectKind?: 'javascript' | 'sql' | 'msbuild';
+    /** Such a project MSBuild could not evaluate here: the tree shows the files in its folder, the tooltip says so */
+    readonly filesFromDisk?: boolean;
     /** Project nodes that reference Entity Framework Core: their menu has the Entity Framework submenu */
     readonly usesEntityFramework?: boolean;
     readonly nodeId: NodeIdString;

@@ -80,6 +80,7 @@ import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
+import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 
 const logger = loggerFn('Extensions');
 
@@ -527,9 +528,9 @@ export function activate(context: vscode.ExtensionContext) {
     // Show/Hide Unloaded Projects: only the tree changes (what is loaded stays)
     context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
 
-    // Watch only .NET solution and project files to reduce load
+    // Watch only solution and project files (any MSBuild project: `*.*proj`) to reduce load
     const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.sln*');
-    const projectWatcher = vscode.workspace.createFileSystemWatcher('**/*.{csproj,vbproj,fsproj}');
+    const projectWatcher = vscode.workspace.createFileSystemWatcher(PROJECT_FILE_GLOB);
 
     // Set up handlers for both watchers
     solutionWatcher.onDidCreate((uri) => handleFileChange(uri, 'created'));

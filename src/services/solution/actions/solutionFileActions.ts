@@ -8,6 +8,7 @@ import { deleteProjectPlan } from '../../project/deleteProject';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
 import { deleteToTrash } from '../../shared/deleteToTrash';
+import { isMsbuildProjectFile, PROJECT_FILE_EXTENSIONS } from '../../../parsers/projectKind';
 
 const log = logger('solutionFileActions');
 
@@ -48,9 +49,6 @@ export async function handleRemoveSolutionItem(nodeId: NodeId): Promise<void> {
     }
 }
 
-/** Matches the project files `dotnet sln add` accepts */
-export const projectFile = /\.(cs|vb|fs)proj$/i;
-
 /** `dotnet sln add --solution-folder` path of a solution folder node; undefined for the solution root */
 export function solutionFolderPathOf(nodeId: NodeId): string | undefined {
     return nodeId.type === 'solutionFolder'
@@ -71,7 +69,8 @@ export async function handleAddExistingProject(nodeId: NodeId): Promise<void> {
             canSelectFiles: true,
             canSelectFolders: false,
             filters: {
-                [t('Project Files')]: ['csproj', 'vbproj', 'fsproj']
+                // Any MSBuild project, not only C#, Visual Basic and F# (their #327)
+                [t('Project Files')]: [...PROJECT_FILE_EXTENSIONS]
             },
             openLabel: t('Add Project')
         });
@@ -200,7 +199,7 @@ export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
         });
 
         // A project file belongs in the solution as a project, not as a plain item
-        if (fileUri?.[0] && projectFile.test(fileUri[0].fsPath)) {
+        if (fileUri?.[0] && isMsbuildProjectFile(fileUri[0].fsPath)) {
             await solution.addProject(fileUri[0].fsPath, solutionFolderPathOf(nodeId));
             return;
         }

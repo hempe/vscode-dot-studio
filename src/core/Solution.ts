@@ -352,7 +352,7 @@ export class Solution {
 
         const wanted = new Map<string, string>();
         for (const solutionProject of this._solutionFile.projects) {
-            if (SolutionFileParser.isDotNetProject(solutionProject)) {
+            if (SolutionFileParser.isProject(solutionProject)) {
                 wanted.set(path.resolve(path.dirname(this._solutionPath), solutionProject.path), solutionProject.name);
             }
         }
@@ -368,7 +368,7 @@ export class Solution {
         const projectPromises: Promise<void>[] = [];
 
         for (const solutionProject of this._solutionFile.projects) {
-            if (SolutionFileParser.isDotNetProject(solutionProject)) {
+            if (SolutionFileParser.isProject(solutionProject)) {
                 const absolutePath = path.resolve(path.dirname(this._solutionPath), solutionProject.path);
                 if (this._projects.has(absolutePath)) {
                     continue; // kept

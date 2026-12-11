@@ -161,6 +161,27 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
 | Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
 
+**On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above**
+
+| Command | Key | What it does |
+|---|---|---|
+| Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
+| Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
+| Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
+| Add File... |  | Creates an empty file; type its name in the tree. |
+| Add Folder... |  | Creates a folder; type its name in the tree. |
+| Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
+| Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
+| Rename | F2 | Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent. |
+| Remove from Solution |  | Removes the project from the solution; its files stay on disk. |
+| Delete |  | Removes the project from the solution and moves its folder to the trash, after asking; when the folder also holds the solution, another project of the solution or a git repository, only the project file goes to the trash and the question says so. |
+| Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
+| Rebuild |  | Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`). |
+| Clean |  | Deletes the build output (`dotnet clean`). |
+| Copy Full Path |  | Copies the full path of the item to the clipboard. |
+| Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
+| Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
+
 **On an unavailable project: its file is missing (instead of the menu above)**
 
 | Command | Key | What it does |

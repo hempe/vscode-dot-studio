@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Compose/docker-compose.dcproj" Type="e53339b2-1760-4266-bcc7-ca923cbcf16c" />
+  <Project Path="Db/Db.sqlproj" Type="42ea0dbd-9cf1-443e-919e-be9c484e4577" />
+  <Project Path="Shared/Shared.shproj" />
+  <Project Path="web.client/web.client.esproj" Type="54a90642-561a-4bb1-a94e-469adee60c69" />
+</Solution>

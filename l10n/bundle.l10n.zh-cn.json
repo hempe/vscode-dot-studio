@@ -1104,5 +1104,6 @@
   "The build event runs under a condition. Edit the project file.": "该生成事件在条件下运行。请编辑项目文件。",
   "The build event runs under a condition ({0}). Edit the project file.": "该生成事件在条件 ({0}) 下运行。请编辑项目文件。",
   "The build event is more than one command line in the project file. Edit the project file.": "项目文件中的该生成事件不止一条命令行。请编辑项目文件。",
-  "The project runs this build event twice, from a target and from a property. Edit the project file.": "项目会运行此生成事件两次：一次来自目标，一次来自属性。请编辑项目文件。"
+  "The project runs this build event twice, from a target and from a property. Edit the project file.": "项目会运行此生成事件两次：一次来自目标，一次来自属性。请编辑项目文件。",
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件"
 }
