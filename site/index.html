@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shinobi .NET Studio — Solution Explorer, NuGet and project tools for .NET in VS Code</title>
+<meta name="description" content="A VS Code extension for .NET solutions: Solution Explorer, NuGet Package Manager, Project Properties, Test Explorer with code coverage, Error List and refactorings, with Visual Studio's context menus, dialogs and keys. MIT licensed; no C# Dev Kit needed.">
+<meta property="og:title" content="Shinobi .NET Studio">
+<meta property="og:description" content="A VS Code extension for .NET solutions. Context menus, dialogs and keys follow Visual Studio. Needs the C# extension; C# Dev Kit is not needed. MIT licensed.">
+<meta name="theme-color" content="#0d0e11">
+<link rel="icon" href="assets/icon.png">
+<style>
+  :root {
+    --ink: #0d0e11; --ink-2: #14161b;
+    --paper: #ffffff; --paper-ink: #111214; --paper-ink-2: #50545b;
+    --light: #f1f2f4; --light-2: #b9bcc2; --light-dim: #9a9ea5;
+    --shu: #d6402b; --shu-deep: #b3321f;
+    --line-d: rgba(255, 255, 255, .14); --line-p: rgba(17, 18, 20, .12);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--ink); color: var(--light); font-family: var(--sans); overflow-x: hidden; }
+  a { color: inherit; }
+  a:focus-visible, summary:focus-visible, .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 3px; }
+  .paper a:focus-visible { outline-color: var(--shu-deep); }
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 10; padding: 10px 14px; border-radius: 6px; background: #fff; color: var(--paper-ink); font-size: 14px; }
+  .skip:focus { top: 12px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .wrap { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 0 40px; }
+  h1, h2, h3 { font-weight: 650; letter-spacing: -.02em; }
+  em { font-style: normal; color: var(--shu); }
+  code { font-family: var(--mono); font-size: .86em; padding: 1px 5px; border-radius: 4px; background: rgba(128, 132, 140, .18); }
+
+  /* placeholders for the coming crops */
+  .shot {
+    position: relative; border-radius: 10px; overflow: hidden;
+    background: linear-gradient(180deg, #2a2d33 0 28px, transparent 28px), repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 22px), #1e1f22;
+    border: 1px solid rgba(0, 0, 0, .5); box-shadow: 0 30px 70px rgba(0, 0, 0, .45);
+    display: grid; place-items: center; text-align: center;
+  }
+  .shot::before { content: "● ● ●"; position: absolute; top: 7px; left: 12px; font-size: 9px; letter-spacing: 3px; color: #5a5e66; }
+  .shot span { font-family: var(--mono); font-size: 12.5px; line-height: 1.6; color: #8d929b; max-width: 34ch; padding: 40px 20px 20px; }
+  .shot span b { display: block; color: #d8dbe0; font-weight: 400; margin-bottom: 4px; }
+  .paper .shot { box-shadow: 0 24px 50px rgba(17, 18, 20, .22); }
+
+  header { position: relative; z-index: 3; }
+  nav { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 24px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand img { width: 36px; height: 36px; }
+  .brand span { font-size: 15px; font-weight: 600; color: var(--light); }
+  nav .menu { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; list-style: none; padding: 0; }
+  nav .menu a { text-decoration: none; color: var(--light); } nav .menu a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+
+  /* hero: the sun, the gate in front of it, the product */
+  .hero { position: relative; overflow: hidden; padding-bottom: 70px; }
+  .sun { position: absolute; width: 640px; height: 640px; border-radius: 50%; right: -40px; top: 96px; z-index: 0; background: var(--shu); }
+  .sun::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(180deg, rgba(13, 14, 17, 0) 55%, var(--ink) 96%); }
+  .hero .gate { position: absolute; right: 40px; top: 150px; width: 480px; height: 400px; z-index: 1; }
+  .hero .gate svg { width: 100%; height: 100%; fill: var(--ink); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 48px; align-items: start; padding-top: 40px; z-index: 2; }
+  h1 { font-size: clamp(34px, 3.4vw, 50px); line-height: 1.1; }
+  .lede { font-size: 18px; line-height: 1.58; color: var(--light-2); max-width: 46ch; margin-top: 22px; }
+  .for { font-size: 14.5px; line-height: 1.55; color: var(--light-2); max-width: 52ch; margin-top: 14px; }
+  .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .btn { font-size: 14px; text-decoration: none; padding: 12px 18px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .22); background: var(--ink-2); color: var(--light); }
+  .btn:hover { border-color: #fff; color: #fff; }
+  .btn.primary { background: var(--shu-deep); border-color: var(--shu-deep); color: #fff; }
+  .btn.primary:hover { background: #9c2a19; border-color: #fff; }
+  .works { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; line-height: 1.5; color: var(--light-dim); }
+  .works b { color: var(--light-2); font-weight: 400; }
+  .hero .shot { aspect-ratio: 16 / 11; margin-right: min(-40px, calc((100vw - 1160px) / -2)); margin-top: 400px; }
+  @media (max-width: 1200px) { .sun { width: 520px; height: 520px; } .hero .gate { width: 400px; height: 333px; } .hero .shot { margin-top: 334px; } }
+
+  .paper { background: var(--paper); color: var(--paper-ink); }
+  .paper em { color: var(--shu-deep); }
+  .paper code { background: rgba(17, 18, 20, .06); }
+  section.block { padding: 110px 0; }
+  .lead { margin-bottom: 44px; max-width: 760px; }
+  .lead h2 { font-size: clamp(30px, 3.2vw, 46px); line-height: 1.1; }
+  .lead p { font-size: 18px; line-height: 1.6; margin-top: 14px; }
+  .paper .lead p, .paper .points p, .paper .tile p { color: var(--paper-ink-2); }
+  .dark .lead p, .dark .points p, .dark .tile p { color: var(--light-2); }
+  .big { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 44px; align-items: start; }
+  .big .shot { aspect-ratio: 16 / 10; }
+  .points { list-style: none; padding: 0; }
+  .points li { padding: 18px 0; border-top: 1px solid var(--line-p); }
+  .points li:first-child { border-top: 0; padding-top: 4px; }
+  .points h3, .tile h3 { font-weight: 500; font-size: 21px; letter-spacing: -.01em; margin-bottom: 6px; }
+  .points p { font-size: 15.5px; line-height: 1.55; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
+  .tiles .shot { aspect-ratio: 4 / 3; }
+  .tile h3 { margin-top: 18px; }
+  .tile p { font-size: 15.5px; line-height: 1.55; }
+  .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .halves .shot { aspect-ratio: 4 / 3; }
+  .types { margin-top: 34px; font-size: 15.5px; line-height: 1.9; color: var(--paper-ink-2); }
+  .types a { color: var(--paper-ink); text-decoration: underline; text-decoration-color: rgba(17, 18, 20, .3); text-underline-offset: 3px; }
+  .types a:hover { color: var(--shu-deep); text-decoration-color: currentColor; }
+  .more { display: inline-block; margin-top: 30px; font-size: 14px; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .more:hover { color: var(--shu-deep); }
+  .dark .more:hover { color: #fff; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  caption { text-align: left; }
+  th, td { text-align: left; padding: 13px 14px; border-bottom: 1px solid var(--line-d); vertical-align: top; }
+  thead th { font-size: 14px; color: var(--light-2); font-weight: 600; }
+  thead th.us { color: var(--light); background: rgba(255, 255, 255, .07); border-top: 2px solid var(--light); border-radius: 8px 8px 0 0; }
+  thead th.us img { width: 22px; height: 22px; vertical-align: -6px; margin-right: 8px; }
+  tbody th { color: var(--light); font-weight: 600; width: 16%; }
+  td { color: var(--light-2); } td.us { color: #fff; background: rgba(255, 255, 255, .07); }
+  tbody tr:last-child td.us { border-bottom: 2px solid var(--light); }
+  .compare-wrap { overflow-x: auto; }
+  .fine { margin-top: 16px; font-size: 13px; line-height: 1.6; color: var(--light-dim); }
+  .fine a { color: var(--light-2); }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .two h3, h3.sub { font-size: 20px; margin-bottom: 10px; }
+  h3.sub { margin-top: 56px; }
+  .list { padding-left: 20px; font-size: 16.5px; line-height: 1.6; color: var(--paper-ink-2); }
+  .list li { margin: 6px 0; }
+  .note { font-size: 15px; color: var(--paper-ink-2); margin-bottom: 12px; }
+  .keys { max-width: 900px; font-size: 15px; }
+  .keys th, .keys td { border-bottom: 1px solid var(--line-p); color: var(--paper-ink-2); padding: 9px 12px; }
+  .keys thead th { color: var(--paper-ink); }
+  .keys td:first-child, .keys td:nth-child(2) { font-family: var(--mono); font-size: 13.5px; color: var(--paper-ink); white-space: nowrap; }
+  .keys tr.diff td:nth-child(2) { font-weight: 700; }
+  .links-plain { margin-top: 36px; font-size: 15.5px; }
+  .links-plain a { text-decoration-color: rgba(17, 18, 20, .35); text-underline-offset: 3px; }
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; }
+  details { border-top: 1px solid var(--line-d); padding: 18px 0; }
+  summary { cursor: pointer; font-size: 18px; font-weight: 600; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; flex: none; font-size: 20px; line-height: 1; color: var(--light-2); }
+  summary:hover { color: #fff; }
+  details[open] summary::after { content: "–"; }
+  details p { margin-top: 10px; font-size: 15.5px; line-height: 1.6; color: var(--light-2); }
+
+  .install { text-align: center; }
+  .shrine { position: relative; width: 250px; height: 170px; margin: 0 auto 18px; }
+  .shrine svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--shu); }
+  .shrine img { position: absolute; left: 50%; bottom: 2px; width: 84px; height: 84px; transform: translateX(-50%); }
+  .install h2 { font-size: clamp(30px, 3.2vw, 46px); }
+  .install p { margin-top: 12px; font-size: 17px; color: var(--light-2); }
+  .cmds { display: inline-grid; gap: 10px; margin-top: 24px; text-align: left; max-width: 100%; }
+  .cmds code { display: block; font-size: 14px; padding: 12px 16px; border: 1px solid var(--line-d); border-radius: 8px; background: var(--ink-2); user-select: all; overflow-wrap: anywhere; }
+  .install .links { justify-content: center; }
+  footer { border-top: 1px solid var(--line-d); }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding-top: 26px; padding-bottom: 34px; font-size: 13px; color: var(--light-dim); }
+
+  @media (max-width: 980px) {
+    .wrap { padding: 0 22px; }
+    nav { flex-wrap: wrap; }
+    nav .menu { width: 100%; gap: 6px 20px; }
+    .hero-grid, .big, .halves, .faq, .two { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: 1fr; }
+    .hero .shot { margin-right: 0; margin-top: 0; }
+    /* art below the text: the sun sits behind the screenshot, the gate stays on desktop only */
+    .hero .gate { display: none; }
+    .sun { width: 320px; height: 320px; right: -90px; top: auto; bottom: 20px; }
+    .keys { table-layout: fixed; }
+    .keys td:first-child, .keys td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+    .keys th, .keys td { padding: 9px 6px; font-size: 13px; }
+    .compare { min-width: 720px; font-size: 13.5px; }
+    .compare th, .compare td { padding: 10px 8px; }
+    .compare tbody th, .compare thead th:first-child { position: sticky; left: 0; background: var(--ink); z-index: 1; }
+    section.block { padding: 80px 0; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="torii" viewBox="0 0 120 100">
+    <path d="M0 3 Q60 13 120 3 L118 11 Q60 19 2 11 Z"/>
+    <rect x="8" y="14" width="104" height="4"/>
+    <rect x="56" y="18" width="8" height="12"/>
+    <rect x="13" y="30" width="94" height="6"/>
+    <path d="M28 18 H36 L37.5 100 H27 Z"/>
+    <path d="M84 18 H92 L93 100 H82.5 Z"/>
+  </symbol>
+</svg>
+
+<div class="hero">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="gate" aria-hidden="true"><svg viewBox="0 0 120 100" preserveAspectRatio="none"><use href="#torii"/></svg></div>
+  <header class="wrap">
+    <nav aria-label="Main">
+      <a class="brand" href="#"><img src="assets/icon.png" alt=""><span>Shinobi .NET Studio</span></a>
+      <ul class="menu"><li><a href="#switch">From Visual Studio</a></li><li><a href="#solution">Features</a></li><li><a href="#compare">Compare</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://github.com/hempe/vscode-dot-studio">GitHub</a></li></ul>
+    </nav>
+  </header>
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Solution Explorer, NuGet and project tools for .NET in VS Code</h1>
+      <p class="lede">A VS Code extension for .NET solutions. Context menus, dialogs and keys follow Visual Studio. Solution, project and launch files stay in Visual Studio's format, so teammates can keep using Visual Studio. Needs the C# extension; C# Dev Kit is not needed. MIT licensed.</p>
+      <p class="for">For SDK-style .NET 8+ solutions: ASP.NET Core, Blazor, Web API, workers, libraries, tests. Not for WinForms/WPF designers or old-style .NET Framework projects.</p>
+      <div class="links">
+        <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=shinobi.dotnet-studio">Install for VS Code</a>
+        <a class="btn" href="https://open-vsx.org/extension/shinobi/dotnet-studio">Open VSX</a>
+        <a class="btn" href="https://github.com/hempe/vscode-dot-studio">GitHub</a>
+      </div>
+      <div class="works"><span>This extension sends no telemetry</span><span><b>VS Code</b> and <b>VSCodium</b>; loads in Cursor and Windsurf (not tried past their login screens)</span><span><b>Linux · macOS · Windows</b></span><span><b>.sln · .slnx · .slnf</b></span></div>
+    </div>
+    <div class="shot" data-shot="hero"><span><b>HERO · tree + C# file + context menu</b>A real crop at full size: the Solution Explorer with a web project's menu open, a C# file beside it. Starts on the menu, never on an empty editor.</span></div>
+  </div>
+</div>
+
+<main id="main">
+<section id="solution" class="paper block">
+  <div class="wrap">
+    <div class="lead"><h2>Solution Explorer</h2>
+      <p>Solution folders and items, Dependencies, file nesting, Visual Studio's context menus and keys. Solution filters, Unload and Reload Project.</p>
+    </div>
+    <div class="big">
+      <div class="shot" data-shot="solution"><span><b>SOLUTION · filter + unloaded projects</b>Crop of the tree: a .slnf open, "(2 of 7 projects)", Show Unloaded Projects in the solution's menu.</span></div>
+      <ul class="points">
+        <li><h3>.sln, .slnx and .slnf</h3><p>Solution filters, Unload / Reload Project, Load Direct Dependencies, Load Entire Dependency Tree, Save As Solution Filter.</p></li>
+        <li><h3>Project types</h3><p>SDK-style C#, F# (in compile order) and VB projects, plus any other MSBuild project the solution lists (SQL, the JavaScript project of the React and Angular templates, Docker Compose, shared projects), with its files and Build.</p></li>
+        <li><h3>File and project operations</h3><p>Add New Item on projects and the solution, Add As Link, drag and drop, Cut and Paste, Ctrl+Shift+A.</p></li>
+      </ul>
+    </div>
+    <p class="types">Project types: <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">ASP.NET Core</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Blazor</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Razor Pages</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Web API</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#startup-project">Worker</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#startup-project">Console</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/templates.md#add-new-project">Class libraries</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">React / Angular (.esproj)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">SQL (.sqlproj)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">Docker Compose (shown and built)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#f-compile-order">F#</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#the-tree">VB</a></p>
+    <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md">The Solution Explorer in detail →</a>
+  </div>
+</section>
+
+<section class="dark block">
+  <div class="wrap">
+    <div class="lead"><h2>NuGet Package Manager</h2>
+      <p>Browse, Installed, Updates and Consolidate, per project or for the solution. Transitive packages, private feeds, Central Package Management. Outdated versions are underlined in <code>.csproj</code> and <code>Directory.Packages.props</code>, with an update quick fix.</p>
+    </div>
+    <div class="halves">
+      <div><div class="shot" data-shot="nuget"><span><b>PACKAGES · the NuGet manager</b>Crop of the Updates tab for the solution: three outdated packages, one selected, its details with the version picker.</span></div>
+        <div class="tile"><h3>The NuGet Package Manager</h3><p>Search, install, update and consolidate across your feeds, including Azure DevOps. An expired token names the feed.</p></div></div>
+      <div><div class="shot" data-shot="csproj"><span><b>PACKAGES · in the .csproj</b>Crop of a project file: an old version with the wavy underline, the hover "4.3.0 available", Ctrl+. offering the update.</span></div>
+        <div class="tile"><h3>Central Package Management</h3><p><code>Directory.Packages.props</code>, <code>VersionOverride</code>, global packages. Convert to Central Package Management, with a preview.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="paper block">
+  <div class="wrap">
+    <div class="lead"><h2>Refactorings, Code Cleanup, Error List</h2>
+      <p>Refactorings the C# language server lacks, and Visual Studio's Extract Interface dialog, in the Ctrl+. menu.</p>
+    </div>
+    <div class="big">
+      <div class="shot" data-shot="refactor"><span><b>CODE · Change Signature</b>Crop of the dialog over the method: two parameters swapped, then the call site following. Short loop.</span></div>
+      <ul class="points">
+        <li><h3>Refactorings</h3><p>Change Signature, Extract Class, Extract Superclass, Pull Up / Push Down, Use Base Type, Move Type to Namespace; Extract Interface with Visual Studio's dialog, next to the server's own.</p></li>
+        <li><h3>Code Cleanup</h3><p>Formatting, unused usings and <code>.editorconfig</code> fixes (<code>dotnet format</code>) from the context menu of a file, folder, project or solution; Ctrl+K, Ctrl+E for the open file.</p></li>
+        <li><h3>Error List</h3><p>Build and language-server diagnostics in one sortable table, with links to each rule's docs. It shows the last build's errors plus live errors for open files.</p></li>
+      </ul>
+    </div>
+    <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/enhanced-refactorings.md">All refactorings →</a>
+  </div>
+</section>
+
+<section class="dark block">
+  <div class="wrap">
+    <div class="lead"><h2>Build, run and debug</h2>
+      <p>Startup project and launch profiles, multiple startup projects, Hot Reload (without the debugger), Configuration Manager, Project Properties, Publish. Multiple startup projects (<code>.slnLaunch</code>), configurations (<code>.sln</code>/<code>.slnx</code>), project properties (<code>.csproj</code>) and publish profiles (<code>.pubxml</code>) are stored in the files Visual Studio uses. The single startup project is stored in <code>.vscode/</code>.</p>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="shot" data-shot="startup"><span><b>RUN · Configure Startup Projects</b>Crop of the dialog: Shop.Web and Shop.Worker set to Start.</span></div><h3>Multiple startup projects</h3><p>Several startup projects in <code>.slnLaunch</code>. The status bar shows what F5 starts.</p></div>
+      <div class="tile"><div class="shot" data-shot="properties"><span><b>BUILD · Project Properties</b>Crop of the Build page: a value inherited from Directory.Build.props, a post-build event.</span></div><h3>Project Properties</h3><p>Application, Build, Package and Debug pages. Shows where each value comes from. Pre- and post-build events.</p></div>
+      <div class="tile"><div class="shot" data-shot="hotreload"><span><b>RUN · Hot Reload</b>Crop: the "(watch)" terminal and the browser updating after a save.</span></div><h3>Hot Reload, attach, publish</h3><p><code>dotnet watch</code> without the debugger, Attach to Process, Configuration Manager, folder Publish with <code>.pubxml</code> profiles.</p></div>
+    </div>
+    <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md">Run and debug in detail →</a>
+  </div>
+</section>
+
+<section class="paper block">
+  <div class="wrap">
+    <div class="lead"><h2>Test Explorer and code coverage</h2>
+      <p>xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's own Testing view.</p>
+    </div>
+    <div class="halves">
+      <div><div class="shot" data-shot="tests"><span><b>TESTS · a failing test</b>Crop: the test tree with one failure, its message with expected and actual, the status bar "Tests: 48/120 · about 1 min left".</span></div>
+        <div class="tile"><h3>Test Explorer</h3><p>Run and debug tests from the editor gutter or the Solution Explorer. Failures with message, expected/actual values and stack trace. Estimated time left.</p></div></div>
+      <div><div class="shot" data-shot="coverage"><span><b>TESTS · Run with Coverage</b>Crop: covered and missed lines in the editor gutter, the Test Coverage view with the files.</span></div>
+        <div class="tile"><h3>Code coverage</h3><p>Run with Coverage is a third run profile next to Run and Debug. It uses the collector the test project references (coverlet, Microsoft.Testing.Extensions.CodeCoverage or Microsoft's collector) and, on VSTest, the run settings file (coverlet's exclusions apply). Covered and missed lines show in VS Code's Test Coverage view and the editor gutter; Cobertura files a coverage script writes into <code>TestResults</code> show there too.</p></div></div>
+    </div>
+    <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/tests.md">Tests and coverage in detail →</a>
+  </div>
+</section>
+
+<section id="compare" class="dark block">
+  <div class="wrap">
+    <div class="lead"><h2>Compared with C# Dev Kit and ReSharper for VS Code</h2>
+      <p>If something here is wrong or out of date, <a href="https://github.com/hempe/vscode-dot-studio/issues">open an issue</a>.</p>
+    </div>
+    <div class="compare-wrap">
+    <table class="compare">
+      <caption class="sr-only">Shinobi .NET Studio with the C# extension compared with C# Dev Kit and ReSharper for VS Code, as of December 2026</caption>
+      <thead><tr><th scope="col">Feature</th><th scope="col" class="us"><img src="assets/icon.png" alt="">Shinobi + C# extension</th><th scope="col">C# Dev Kit</th><th scope="col">ReSharper for VS Code</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">License</th><td class="us">MIT</td><td>Visual Studio Community's terms: free for individuals, academia, open source and small organizations; other organizations need a Visual Studio Professional or Enterprise subscription</td><td>Free for non-commercial use; paid for companies</td></tr>
+        <tr><th scope="row">Editors</th><td class="us">VS Code, VSCodium; loads in Cursor and Windsurf (not tried past their login screens)</td><td>Microsoft's VS Code only (and Codespaces)</td><td>VS Code and Open VSX editors</td></tr>
+        <tr><th scope="row">Solution Explorer</th><td class="us">Tree, context menus and keys as in Visual Studio; .slnf; Unload/Reload</td><td>Its own: solution folders, add project or file, build, rebuild, clean; solution filters and unloading not documented</td><td>Yes</td></tr>
+        <tr><th scope="row">NuGet</th><td class="us">Browse, Installed, Updates, Consolidate; CPM; private feeds</td><td>Add, update and remove commands in the Command Palette; no manager UI</td><td>Add / update / remove from the tree</td></tr>
+        <tr><th scope="row">Project Properties</th><td class="us">Application, Build, Package and Debug pages</td><td>Not documented (selecting a project opens its project file)</td><td>—</td></tr>
+        <tr><th scope="row">Refactorings</th><td class="us">Roslyn's plus Change Signature, Extract Class, Pull Up…</td><td>Roslyn's</td><td>Rename, Extract Method, Introduce Variable, ~350 context actions</td></tr>
+        <tr><th scope="row">Code analysis</th><td class="us">Roslyn and your analyzers, in an Error List</td><td>Roslyn and your analyzers</td><td>2,500+ inspections of its own</td></tr>
+        <tr><th scope="row">Tests &amp; coverage</th><td class="us">Test Explorer (xUnit, NUnit, MSTest, TUnit), Run with Coverage</td><td>Test Explorer (xUnit, NUnit, MSTest), Run with Coverage</td><td>Test runner, no coverage</td></tr>
+        <tr><th scope="row">Debugger</th><td class="us">The C# extension's (netcoredbg with its open-source fork in Open VSX editors)</td><td>The C# extension's</td><td>Its own (Rider's engine), also in Open VSX editors</td></tr>
+        <tr><th scope="row">Telemetry</th><td class="us">This extension sends no telemetry (the C# extension and the dotnet CLI have their own)</td><td>Yes; follows VS Code's <code>telemetry.telemetryLevel</code></td><td>Yes</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine">As of December 2026. C# Dev Kit from its <a href="https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csdevkit">Marketplace page</a>, <a href="https://learn.microsoft.com/visualstudio/subscriptions/vs-c-sharp-dev-kit">Microsoft Learn</a> and the VS Code docs on <a href="https://code.visualstudio.com/docs/csharp/project-management">project management</a>, <a href="https://code.visualstudio.com/docs/csharp/package-management">NuGet</a> and <a href="https://code.visualstudio.com/docs/csharp/testing">testing</a>.</p>
+  </div>
+</section>
+
+<section id="switch" class="paper block">
+  <div class="wrap">
+    <div class="lead"><h2>Moving from Visual Studio</h2>
+      <p>The solution opens as it is; nothing is converted.</p>
+    </div>
+    <div class="two">
+      <div><h3>Stays the same</h3><ul class="list">
+        <li><code>.sln</code> / <code>.slnx</code>, project files, <code>Directory.Build.props</code>, <code>nuget.config</code>, <code>launchSettings.json</code>, <code>.editorconfig</code>, <code>.runsettings</code></li>
+        <li>Publish profiles (<code>.pubxml</code>), multiple startup projects (<code>.slnLaunch</code>), service references</li>
+        <li>Context menus, dialogs and most keys of the Solution Explorer, NuGet manager and Project Properties</li>
+        <li>Edits keep the files' formatting</li>
+      </ul></div>
+      <div><h3>Different</h3><ul class="list">
+        <li>C# editing and the debugger come from the C# extension (Microsoft's, or the open-source fork)</li>
+        <li>Set as Startup Project writes <code>launch.json</code> and <code>tasks.json</code> in <code>.vscode/</code>. Unloaded projects are kept in <code>.vs/</code>, ignored by git, and the C# server's solution goes in <code>.vscode/settings.json</code> (after Unload, or with several solutions). Everything else is written only when you ask for it (<code>.slnLaunch</code>, <code>launchSettings.json</code>, …)</li>
+        <li>The Error List shows the last build's errors plus live errors for open files</li>
+        <li>Hot Reload runs without the debugger</li>
+        <li>No WinForms or XAML designers</li>
+      </ul></div>
+    </div>
+    <h3 class="sub">Keyboard shortcuts</h3>
+    <p class="note">With the C# extension. Different keys in bold.</p>
+    <table class="keys">
+      <caption class="sr-only">Visual Studio keys and their VS Code equivalents</caption>
+      <thead><tr><th scope="col">Visual Studio</th><th scope="col">VS Code</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+            <tr><td>F5 · Ctrl+F5</td><td>F5 · Ctrl+F5</td><td>Debug · run without debugging</td></tr>
+            <tr><td>Shift+F5 · Ctrl+Shift+F5</td><td>the same</td><td>Stop · restart debugging</td></tr>
+            <tr><td>F9 · F10 · F11 · Shift+F11</td><td>the same</td><td>Breakpoint · step over / into / out</td></tr>
+            <tr><td>Ctrl+Shift+B</td><td>Ctrl+Shift+B</td><td>Build the solution</td></tr>
+            <tr><td>F12 · Ctrl+F12</td><td>F12 · Ctrl+F12</td><td>Go to definition · implementation</td></tr>
+            <tr class="diff"><td>Shift+F12</td><td>Shift+Alt+F12</td><td>Find all references (Shift+F12 peeks at them)</td></tr>
+            <tr><td>Ctrl+.</td><td>Ctrl+.</td><td>Quick actions and refactorings</td></tr>
+            <tr class="diff"><td>Ctrl+R, Ctrl+R</td><td>F2</td><td>Rename symbol</td></tr>
+            <tr><td>Ctrl+K, Ctrl+C · Ctrl+K, Ctrl+U</td><td>the same</td><td>Comment · uncomment lines</td></tr>
+            <tr class="diff"><td>Ctrl+K, Ctrl+D</td><td>Ctrl+Shift+I (Windows: Shift+Alt+F)</td><td>Format document</td></tr>
+            <tr class="diff"><td>Ctrl+T · Ctrl+,</td><td>Ctrl+P (files) · Ctrl+T (symbols)</td><td>Go to all</td></tr>
+            <tr class="diff"><td>Ctrl+R, T · Ctrl+R, Ctrl+T</td><td>Ctrl+; C · Ctrl+; Ctrl+C</td><td>Run · debug the test at the cursor</td></tr>
+            <tr class="diff"><td>Ctrl+R, A</td><td>Ctrl+; A</td><td>Run all tests</td></tr>
+            <tr><td>Ctrl+K, Ctrl+E</td><td>Ctrl+K, Ctrl+E</td><td>Code Cleanup</td></tr>
+            <tr><td>Ctrl+[, S</td><td>Ctrl+[, S</td><td>Sync with Active Document</td></tr>
+            <tr><td>Ctrl+Alt+L</td><td>Ctrl+Alt+L</td><td>Solution Explorer</td></tr>
+            <tr><td>Ctrl+Shift+A · Shift+Alt+A</td><td>the same</td><td>Add New Item · Add Existing Item</td></tr>
+            <tr><td>Alt+Enter</td><td>Alt+Enter</td><td>Project Properties</td></tr>
+            <tr class="diff"><td>Ctrl+\, E</td><td>.NET: Show Error List (no key)</td><td>Error List</td></tr>
+      </tbody>
+    </table>
+    <h3 class="sub">Getting started</h3>
+    <ol class="list">
+      <li>Install this extension and a C# extension.</li>
+      <li>Open the folder that contains the solution. The Solution Explorer opens it (Ctrl+Alt+L).</li>
+      <li>Right-click a project › Set as Startup Project, then F5.</li>
+      <li>Right-click a project › Manage NuGet Packages.</li>
+      <li>Right-click the solution › Run Tests.</li>
+    </ol>
+    <p class="links-plain"><a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/visual-studio-comparison.md">Feature-by-feature comparison with Visual Studio</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/keyboard-shortcuts.md">All keyboard shortcuts</a></p>
+  </div>
+</section>
+
+<section id="faq" class="dark block">
+  <div class="wrap">
+    <div class="lead"><h2>FAQ</h2></div>
+    <div class="faq">
+      <div>
+        <details><summary>Is it free for companies?</summary><p>Yes, for any company size. No subscription, no account.</p></details>
+        <details><summary>Do I need C# Dev Kit?</summary><p>No. You need a C# extension for editing and debugging: Microsoft's C# extension in VS Code, or its open-source fork in VSCodium and other Open VSX editors.</p></details>
+        <details><summary>Can my teammates stay on Visual Studio?</summary><p>Yes. See <a href="#switch">Moving from Visual Studio</a> for which files are shared and which stay in <code>.vscode/</code>.</p></details>
+        <details><summary>Which .NET versions and editors?</summary><p>The .NET SDK 8 or later; <code>.slnx</code> needs 9.0.200 or later. SDK-style projects, including .NET Framework targets, which on Linux and macOS run and debug with Mono. VS Code 1.106 or later, or VSCodium. The extension loads in Cursor and Windsurf, but was not tried past their login screens.</p></details>
+      </div>
+      <div>
+        <details><summary>Does it work with ReSharper for VS Code?</summary><p>JetBrains recommend turning off Microsoft's C# extension while using ReSharper — then debugging and this extension's refactorings stop working. Using both together is not tested yet.</p></details>
+        <details><summary>Does it send anything home?</summary><p>This extension sends no telemetry. It goes online for NuGet (your package sources; package icons, readmes and vulnerability data from nuget.org), for service and gRPC references you add, and to install <code>dotnet-ef</code> or <code>dotnet-svcutil</code> when you ask for them. Microsoft's C# extension and the <code>dotnet</code> CLI have their own telemetry: the C# extension follows VS Code's <code>telemetry.telemetryLevel</code>; the CLI's is turned off with the environment variable <code>DOTNET_CLI_TELEMETRY_OPTOUT=1</code>.</p></details>
+        <details><summary>Interface languages?</summary><p>English and Simplified Chinese, following VS Code's display language. Translations: see <a href="https://github.com/hempe/vscode-dot-studio/blob/master/CONTRIBUTING.md#translations">CONTRIBUTING.md</a>.</p></details>
+        <details><summary>Where do I report bugs or request features?</summary><p>On <a href="https://github.com/hempe/vscode-dot-studio/issues">GitHub issues</a>.</p></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install" class="dark block install" style="padding-top:40px">
+  <div class="wrap">
+    <div class="shrine"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="#torii"/></svg><img src="assets/icon.png" alt="" width="84" height="84"></div>
+    <h2>Install</h2>
+    <p>Search for “Shinobi” in the Extensions view, or run:</p>
+    <div class="cmds"><code>code --install-extension shinobi.dotnet-studio</code><code>codium --install-extension shinobi.dotnet-studio</code></div>
+    <div class="links">
+      <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=shinobi.dotnet-studio">VS Code Marketplace</a>
+      <a class="btn" href="https://open-vsx.org/extension/shinobi/dotnet-studio">Open VSX</a>
+      <a class="btn" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/README.md">Documentation</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>This extension sends no telemetry</span>
+    <span>Builds on ideas from C# Solution Explorer and vscode-solution-explorer — <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/credits.md">credits</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
