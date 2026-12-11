@@ -23,6 +23,7 @@ import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyFrameworkContext } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
+import { applySolutionExplorerLocation as moveSolutionExplorer } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
@@ -254,30 +255,16 @@ export function activate(context: vscode.ExtensionContext) {
         )
     );
 
-    // The view is contributed once, to the activity bar container; only "vscode.moveViews" can put it in the secondary
-    // sidebar (hosts whose VS Code core has no secondary-sidebar containers, e.g. Trae, would otherwise warn about the
-    // view's container not existing and fall back to the Explorer)
+    // The view is contributed once, to the activity bar container; "vscode.moveViews" puts it in the secondary sidebar or VS Code's
+    // Explorer (hosts whose VS Code core has no secondary-sidebar containers, e.g. Trae, would otherwise warn about the view's
+    // container not existing and fall back to the Explorer), and back into its own container for "sidebar".
     // Where a view container sits is workbench state, not something the manifest sets: a container can be left in the
-    // panel (moved there once), which hides it away from the left and right sidebars. Resetting it puts it back in its
-    // default place, the activity bar, i.e. the left sidebar; the reset also opens the container, so the editor takes
-    // the focus back afterwards.
-    const resetSolutionExplorerContainer = () => Promise.resolve(
-        vscode.commands.executeCommand('workbench.view.extension.shinobi-solution-explorer.resetViewContainerLocation')
-    ).then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
+    // panel (moved there once), which hides it away from the left and right sidebars. "sidebar" also resets it to its
+    // default place, the activity bar, i.e. the left sidebar. The commands: services/solution/solutionExplorerLocation.ts
     const applySolutionExplorerLocation = () => {
         const location = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
-        if (location === 'manual') {
-            return;
-        }
-        const secondarySidebar = location === 'secondary-sidebar';
-        void (secondarySidebar
-            ? Promise.resolve(vscode.commands.executeCommand('vscode.moveViews', {
-                viewIds: [SolutionWebviewProvider.viewType],
-                destinationId: 'shinobi-solution-explorer-secondary-sidebar'
-            // No right sidebar in this host: the view belongs in the left one
-            })).catch(resetSolutionExplorerContainer)
-            : resetSolutionExplorerContainer()
-        ).catch(() => { /* host without these commands: the view stays where it is */ });
+        void moveSolutionExplorer(location, SolutionWebviewProvider.viewType, (command, ...args) => vscode.commands.executeCommand(command, ...args))
+            .catch(() => { /* host without these commands: the view stays where it is */ });
     };
     applySolutionExplorerLocation();
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {

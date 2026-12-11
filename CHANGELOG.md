@@ -8,6 +8,11 @@ Unreleased.
 
 - **Solution filters (`.slnf`):** as in Visual Studio, Open Solution... (and Browse...), Open in Solution Explorer, or a `.slnf` opened without a folder opens its solution with only the filter's projects loaded; the others are hidden, and the solution row shows a funnel and "Shop (2 of 7 projects)". Show/Hide Unloaded Projects on the solution, **Save As Solution Filter...** to save the loaded projects as a filter, **Load Direct Dependencies** and **Load Entire Dependency Tree** on a project. What you load or unload stays in the session, remembered per filter, never written to the `.slnf`; builds and the C# language server get only the loaded projects (asked for in vscode-solution-explorer's #288).
 - **Unload and Reload like Visual Studio's:** both act on all selected projects; Reload Project asks to save an unsaved project file first; Unload Project closes the project's editors and asks once to save changed ones; Show All Files shows unloaded projects; Sync with Active Document on a file of an unloaded project says so.
+- **The Solution Explorer inside VS Code's Explorer:** `shinobi.solutionExplorer.location: "explorer"` shows it as a section of the Explorer, under the files; Ctrl+Alt+L focuses it there (from vscode-solution-explorer).
+
+### Fixed
+
+- **`shinobi.solutionExplorer.location`:** `secondary-sidebar` did not move the Solution Explorer to the right side bar (the move named the view container without its full id, which VS Code ignores), and `sidebar` only reset the container's place, so a view moved elsewhere stayed there. `sidebar` now moves the view back into its own container, from the secondary side bar or the Explorer, right away.
 
 ## 1.2.0
 

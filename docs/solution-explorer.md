@@ -243,4 +243,11 @@ A folder with a solution and a filter still opens the solution: as in Visual Stu
 
 ## Moving the Solution Explorer
 
-`shinobi.solutionExplorer.location`: `sidebar` (default) or `secondary-sidebar`, the side bar on the right, like Visual Studio's.
+`shinobi.solutionExplorer.location`:
+
+- `sidebar` (default): its own icon in the activity bar, the side bar on the left. Choosing it brings the Solution Explorer back from wherever another value put it.
+- `secondary-sidebar`: the side bar on the right, like Visual Studio's.
+- `explorer`: a section of VS Code's Explorer, under the files (as vscode-solution-explorer has it); the activity bar icon goes away. Expand it from the Explorer, or press Ctrl+Alt+L.
+- `manual`: the extension does not move it; it stays where you drag it.
+
+The change applies right away, no reload.

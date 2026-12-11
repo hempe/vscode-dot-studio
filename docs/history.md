@@ -280,3 +280,8 @@ What the server offers already, by the same probe: at a class name *Extract inte
 - [x] Show/Hide Unloaded Projects, Save As Solution Filter..., Load Direct Dependencies, Load Entire Dependency Tree
 - [x] Unload and Reload on several selected projects; Reload asks to save an unsaved project file; Unload closes the project's editors and asks once to save changed ones
 - [x] Strings in English and Simplified Chinese; unit tests, and `scripts/spikes/playwright/check-solution-filters.mjs` drives the real editor
+
+## The Solution Explorer inside VS Code's Explorer (done 2026-12-11, for 1.3.0)
+
+- [x] `shinobi.solutionExplorer.location: "explorer"` (from vscode-solution-explorer): the view moved into VS Code's Explorer with `vscode.moveViews`; `sidebar` moves it back into its own container, which also fixed `secondary-sidebar` (the move needs the container's full id, `workbench.view.extension.<id>`)
+- [x] The commands per location in `services/solution/solutionExplorerLocation.ts` (unit tests); `scripts/spikes/playwright/check-explorer-location.mjs` drives the real editor through all four moves

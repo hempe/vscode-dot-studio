@@ -51,7 +51,7 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 | Refresh button | Done, 1.2.0 | [Solution Explorer](solution-explorer.md) |
 | The tree follows the active solution configuration | Planned | |
 | Pre-build and post-build events in Project Properties (asked for in their issues) | Planned | |
-| The Solution Explorer inside VS Code's Explorer | Planned | |
+| The Solution Explorer inside VS Code's Explorer | Done, 1.3.0 | [Solution Explorer](solution-explorer.md#moving-the-solution-explorer) |
 | F# compile order: Add Above/Below, Move Up/Down | Planned | |
 | `dotnet` output on Windows with a non-UTF-8 code page | Planned (to check) | |
 | Several solutions side by side in one tree | Not planned: Visual Studio has one solution open; Open Solution switches | [Solution Explorer](solution-explorer.md) |

@@ -8,7 +8,7 @@ Settings > Extensions > Shinobi .NET Studio, grouped as below.
 
 | Setting | Default | |
 |---|---|---|
-| `shinobi.solutionExplorer.location` | `sidebar` | The Solution Explorer in the primary or the secondary side bar (`secondary-sidebar`), or `manual`: it is not moved on activation, it stays where you drag it |
+| `shinobi.solutionExplorer.location` | `sidebar` | The Solution Explorer in its own container in the primary side bar (`sidebar`), in the secondary side bar (`secondary-sidebar`), in VS Code's Explorer as a section under the files (`explorer`), or `manual`: it is not moved on activation, it stays where you drag it |
 | `shinobi.solutionExplorer.fileNesting` | `default` | Visual Studio's File Nesting: `off` (every file in its folder), `default` (code-behind, designer files, `appsettings.*.json`, resources, parts of a partial class: `Order.Lines.cs` under `Order.cs`) or `web` (also `site.ts` > `site.js` > `site.min.js`, `.map` files, `.scss` > `.css`) |
 | `shinobi.solutionExplorer.trackActiveItem` | `false` | Select the active editor's file in the tree whenever you switch files, like Visual Studio's "Track Active Item in Solution Explorer". It doesn't move the keyboard focus. Without it, use Sync with Active Document (Ctrl+[, S) |
 | `shinobi.solutionExplorer.previewSelectedItems` | `true` | Show the file the Solution Explorer's focus is on (a click, the arrow keys) in the preview tab while the focus stays in the tree, like Visual Studio's "Preview Selected Items"; the toolbar button turns it on and off |

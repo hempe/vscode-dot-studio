@@ -99,11 +99,13 @@
             "enum": [
               "sidebar",
               "secondary-sidebar",
+              "explorer",
               "manual"
             ],
             "enumDescriptions": [
               "%config.shinobi.solutionExplorer.location.enumDescription.0%",
               "%config.shinobi.solutionExplorer.location.enumDescription.1%",
+              "%config.shinobi.solutionExplorer.location.enumDescription.3%",
               "%config.shinobi.solutionExplorer.location.enumDescription.2%"
             ],
             "default": "sidebar",
