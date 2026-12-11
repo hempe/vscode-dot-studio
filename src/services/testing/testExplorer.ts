@@ -21,6 +21,7 @@ import { MONO_DEBUG_UNSUPPORTED, monoVsTestConsole, needsMono } from './monoVsTe
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
+import { showsTestAppLog, testBuildVerbosityArgs, type TestVerbosity } from './testVerbosity';
 
 const log = logger('TestExplorer');
 
@@ -119,9 +120,9 @@ async function attachToTestHost(project: TestProject, processId: number): Promis
 }
 
 /** The build before a test run: the project, for one framework of a multi-targeted one, with the build options */
-export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[]): string[] {
+export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[], verbosity: TestVerbosity = 'minimal'): string[] {
     return ['build', projectPath, '--configuration', configuration, ...(targetFramework ? ['--framework', targetFramework] : []),
-        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...buildOptions];
+        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity), ...buildOptions];
 }
 
 const defaultDeps: TestExplorerDeps = {
@@ -132,7 +133,7 @@ const defaultDeps: TestExplorerDeps = {
     evaluate: evaluateTestProject,
     platform: () => process.platform,
     build: (projectPath, configuration, output, targetFramework, signal) => new Promise(resolve => {
-        execFile('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions())),
+        execFile('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
             // maxBuffer: thousands of warnings are more than the 1 MiB default, which would kill the build and report it as failed
             { cwd: path.dirname(projectPath), timeout: 600000, maxBuffer: 256 * 1024 * 1024, signal }, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);
@@ -677,7 +678,7 @@ export class TestExplorer implements vscode.Disposable {
         const cancel = token.onCancellationRequested(() => void session.close());
 
         session.onLog((level, message) => {
-            if (!['Trace', 'Debug'].includes(level)) {
+            if (showsTestAppLog(Settings.testVerbosity(), level)) {
                 run.appendOutput(terminal(message.endsWith('\n') ? message : `${message}\n`));
             }
         });

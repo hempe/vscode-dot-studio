@@ -293,6 +293,25 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.shinobi.tests.discoverAfterBuild.markdownDescription%"
+          },
+          "shinobi.tests.verbosity": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "minimal",
+              "normal",
+              "detailed",
+              "diagnostic"
+            ],
+            "enumDescriptions": [
+              "%config.shinobi.tests.verbosity.enumDescription.0%",
+              "%config.shinobi.tests.verbosity.enumDescription.1%",
+              "%config.shinobi.tests.verbosity.enumDescription.2%",
+              "%config.shinobi.tests.verbosity.enumDescription.3%",
+              "%config.shinobi.tests.verbosity.enumDescription.4%"
+            ],
+            "default": "minimal",
+            "markdownDescription": "%config.shinobi.tests.verbosity.markdownDescription%"
           }
         }
       },
