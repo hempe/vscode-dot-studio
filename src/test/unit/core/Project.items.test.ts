@@ -206,6 +206,19 @@ describe('Project file tree with the item overlay', () => {
         expect(load).not.toHaveBeenCalled();
     });
 
+    test('another configuration redraws the open folders even when its list was cached (the version is already the new one)', async () => {
+        const items = withItems();
+        const project = await newProject();
+        await project.getRootChildren();
+        (ProjectItemsService.instance.evaluate as jest.Mock).mockResolvedValue(items.getMockImplementation()!(projectPath));
+        jest.spyOn(ProjectItemsService.instance, 'version').mockReturnValue(7);
+        const load = jest.spyOn(project, 'loadFolderChildren');
+        fired(project).mockClear();
+        await project.showConfiguration();
+        expect(load).toHaveBeenCalledWith(dir);
+        expect(fired(project)).toHaveBeenCalledTimes(1);
+    });
+
     type Created = { handleFileCreated(uri: { fsPath: string }): Promise<void> };
     const create = async (project: Project, name: string) => {
         fs.writeFileSync(path.join(dir, name), '');

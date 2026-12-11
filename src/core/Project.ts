@@ -788,6 +788,24 @@ export class Project {
         this._changeEmitter.fire();
     }
 
+    /**
+     * The active configuration changed (or its mapping): the items are those of the new one, from the cache or
+     * evaluated now. A cached list already has its version, so `evaluateItems` would see no change: the open
+     * folders are read again either way (they stay open).
+     */
+    async showConfiguration(): Promise<void> {
+        if (this._isUnloaded()) {
+            return;
+        }
+        await ProjectItemsService.instance.evaluate(this._projectPath);
+        this.scheduleRetry();
+        const anyExpanded = Array.from(this._collapsedState.values()).some(isCollapsed => !isCollapsed);
+        if (this._fileTree?.isLoaded || anyExpanded) {
+            await this.reloadLoadedFolders();
+        }
+        this._changeEmitter.fire();
+    }
+
     /** The project file or a props file changed, or the items were edited: evaluate again */
     async reevaluateItems(): Promise<void> {
         this._evaluatedProjectFile = this.projectFileStamp();
