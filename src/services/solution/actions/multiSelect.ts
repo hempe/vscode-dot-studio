@@ -12,6 +12,7 @@ import { removeDependencyFromCsproj } from './referenceActions';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
 import { loadDependencies, reloadProjects, unloadProjects } from './loadActions';
+import { UnloadedProjects } from '../unloadedProjects';
 
 const log = logger('multiSelect');
 
@@ -66,14 +67,19 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
             case 'unloadProject':
             case 'reloadProject':
                 if (solution) {
-                    const projects = nodes.map(node => node.path);
-                    await (action === 'unloadProject' ? unloadProjects : reloadProjects)(solution.solutionPath, projects);
+                    // Each on the projects that offer it: Unload on the loaded ones, Reload on the unloaded ones
+                    const reload = action === 'reloadProject';
+                    const projects = nodes.map(node => node.path)
+                        .filter(project => UnloadedProjects.isUnloaded(solution.solutionPath, project) === reload);
+                    await (reload ? reloadProjects : unloadProjects)(solution.solutionPath, projects);
                 }
                 break;
             case 'loadDirectDependencies':
             case 'loadEntireDependencyTree':
                 if (solution) {
-                    await loadDependencies(solution.solutionPath, nodes.map(node => node.path), action === 'loadDirectDependencies' ? 'direct' : 'tree');
+                    // From the loaded projects (an unloaded one does not offer them)
+                    const loaded = nodes.map(node => node.path).filter(project => !UnloadedProjects.isUnloaded(solution.solutionPath, project));
+                    await loadDependencies(solution.solutionPath, loaded, action === 'loadDirectDependencies' ? 'direct' : 'tree');
                 }
                 break;
             case 'copy':

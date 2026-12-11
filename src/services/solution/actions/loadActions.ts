@@ -105,11 +105,14 @@ async function closeEditorsOf(solutionPath: string, projects: readonly string[])
     if (dirty.length > 0) {
         const saveAll = t('Save All');
         const dontSave = t("Don't Save");
-        const name = path.basename(projects[0], path.extname(projects[0]));
-        const question = projects.length > 1
-            ? (dirty.length === 1
-                ? t('{0} projects have unsaved changes in {1} file. Save them before unloading?', projects.length, dirty.length)
-                : t('{0} projects have unsaved changes in {1} files. Save them before unloading?', projects.length, dirty.length))
+        // The projects that have changed files (of those unloaded): one is named, several are counted
+        const owners = [...new Set(dirty.map(document => owningProject(document.uri.fsPath, candidates))
+            .filter((owner): owner is string => owner !== undefined).map(owner => key(owner)))];
+        const named = projects.find(project => key(project) === owners[0]) ?? projects[0];
+        const name = path.basename(named, path.extname(named));
+        // Several projects with changed files have at least as many files: the plural
+        const question = owners.length > 1
+            ? t('{0} projects have unsaved changes in {1} files. Save them before unloading?', owners.length, dirty.length)
             : (dirty.length === 1
                 ? t('{0} has unsaved changes in {1} file. Save them before unloading?', name, dirty.length)
                 : t('{0} has unsaved changes in {1} files. Save them before unloading?', name, dirty.length));

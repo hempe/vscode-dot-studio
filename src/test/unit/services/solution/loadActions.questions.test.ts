@@ -206,11 +206,20 @@ describe('Unload and Reload ask like Visual Studio', () => {
             expect(UnloadedProjects.list(solutionPath).sort()).toEqual([core, web].sort());
         });
 
-        it('several projects with one changed file: the singular', async () => {
+        it('several projects, changed files in one of them: names that project', async () => {
             open(path.join(root, 'Web', 'Program.cs'), true);
+            open(path.join(root, 'Core', 'Service.cs'));
             mockUi.answer = 'Save All';
             await unloadProjects(solutionPath, [web, core]);
-            expect(mockUi.warnings[0][0]).toBe('2 projects have unsaved changes in 1 file. Save them before unloading?');
+            expect(mockUi.warnings[0][0]).toBe('Web has unsaved changes in 1 file. Save them before unloading?');
+        });
+
+        it('counts only the projects that have changed files', async () => {
+            open(path.join(root, 'Web', 'Program.cs'), true);
+            open(path.join(root, 'Core', 'Service.cs'), true);
+            mockUi.answer = 'Save All';
+            await unloadProjects(solutionPath, [web, core, plugin]);
+            expect(mockUi.warnings[0][0]).toBe('2 projects have unsaved changes in 2 files. Save them before unloading?');
         });
     });
 });

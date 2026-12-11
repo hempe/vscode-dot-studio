@@ -205,6 +205,12 @@ describe('the Load actions', () => {
             expect(multiSelectActions).toEqual(expect.arrayContaining(['loadDirectDependencies', 'loadEntireDependencyTree']));
         });
 
+        it('Load Direct Dependencies starts from the selected projects that are loaded only', async () => {
+            await UnloadedProjects.setUnloadedMany(solutionPath, [project('Core'), project('Data')], true);
+            await handleMultiAction('loadDirectDependencies', ids());
+            expect(UnloadedProjects.list(solutionPath)).toEqual([project('Data')]);
+        });
+
         it('Reload reloads every selected project in one change', async () => {
             await UnloadedProjects.setUnloadedMany(solutionPath, [project('Web'), project('Core')], true);
             const many = jest.spyOn(UnloadedProjects, 'setUnloadedMany');
