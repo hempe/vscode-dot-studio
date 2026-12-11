@@ -147,7 +147,10 @@ debug_shot() { [ -z "${DEBUG_SHOTS:-}" ] || { mkdir -p "$DEBUG_SHOTS"; import -w
 open_folder() {
     "${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --reuse-window "$1" >>"$WORK/code.log" 2>&1
     pause 15
-    xdotool windowfocus "$WINDOW"
+    # (the window again: placed, sized and focused as at the start)
+    WINDOW="$(xdotool search --onlyvisible --class code | tail -1)"
+    xdotool windowmove "$WINDOW" 0 0 windowsize "$WINDOW" "$WIDTH" "$HEIGHT"
+    xdotool windowfocus "$WINDOW"; pause 1
 }
 
 # --- the sample: a copy of sample/ (Contoso), built ----------------------------------------------------------------
@@ -1039,19 +1042,20 @@ CS
     # From (initial), To the last migration, not idempotent: the script opens in an unsaved SQL editor
     key Return; pause 1.5
     key Return; pause 1.5
-    key Return; pause 5
+    key Return; pause 3.5
     # Update Database to Migration...: the migrations with applied / not applied; InitialCreate runs in the terminal
     click 165 "$y" 3; pause 1.5
     click 260 616; pause 1.5
     click 560 665; pause 1
     record_pause; sleep 8; record_start
     pause 1.5
-    key Down; pause 1; key Return; pause 9
-    # Again: InitialCreate is applied now
+    key Down; pause 1; key Return; pause 6
+    # Again (the menu left out): InitialCreate is applied now
+    record_pause
     click 165 "$y" 3; pause 1.5
     click 260 616; pause 1.5
-    click 560 665; pause 1
-    record_pause; sleep 8; record_start
+    click 560 665; sleep 9
+    record_start
     pause 3
     record_stop entity-framework
     key Escape; pause 1
@@ -1165,14 +1169,19 @@ if wants any-project-types; then
     cp -r "$REPO/src/__fixtures__/any-project-types" "$WORK/AnyProjectTypes"
     rm -f "$WORK/AnyProjectTypes/AnyProjectTypes.sln"
     open_folder "$WORK/AnyProjectTypes"
-    tree_click_empty
-    tree_select Db; key Right; pause 2
-    tree_select Tables; key Right; pause 1.5
-    tree_select Customer.sql; key Return; pause 2
-    tree_select web.client; key Right; pause 2
-    tree_select src; key Right; pause 1.5
+    # MSBuild reads the four projects first
+    pause 10
+    # A click opens the solution, a project or a folder (the solution starts closed). Rows: 0 AnyProjectTypes, 1 Db; once
+    # open 2 Tables, 3 Customer.sql, 4 docker-compose, 5 Shared, 6 web.client; once open 7 src, 8 main.js
+    click 200 "$TREE_TOP"; pause 3
+    click 200 "$(row_y 1)"; pause 3
+    click 200 "$(row_y 2)"; pause 2
+    click 200 "$(row_y 6)"; pause 3
+    click 200 "$(row_y 7)"; pause 2
+    # Customer.sql in the editor
+    click 200 "$(row_y 3)"; key Return; pause 2
     xdotool mousemove 1000 900; pause 1
-    shot any-project-types 1100x400+0+0
+    shot any-project-types 1100x330+0+0
     command "View: Close All Editors" 1
     open_folder "$SOLUTION"
 fi
@@ -1187,13 +1196,16 @@ if wants gif-fsharp-order; then
     printf '{\n  "shinobi.solutionExplorer.previewSelectedItems": false\n}\n' > "$WORK/FsOrder/.vscode/settings.json"
     (cd "$WORK/FsOrder" && dotnet build Order.slnx -v q -nologo >/dev/null)
     open_folder "$WORK/FsOrder"
-    close_panel
-    tree_click_empty
-    tree_select FsOrder; key Right; pause 3
-    tree_select Geometry; key Right; pause 1.5
+    pause 5
+    # The solution, FsOrder and Geometry opened with clicks (the solution starts closed)
+    click 200 "$TREE_TOP"; pause 3
+    click 200 "$(row_y 1)"; pause 3
+    click 200 "$(row_y 4)"; pause 2
     key ctrl+p; type_text "FsOrder.fsproj"; pause 1.5; key Return; pause 2
+    # (the folder's shell terminal opens in the panel)
+    close_panel_button
     # Rows: 0 Order, 1 FsOrder, 2 Dependencies, 3 Types.fs, 4 Geometry, 5 Area.fs, 6 Report.fs, 7 README.md
-    xdotool mousemove 1000 900; pause 1
+    xdotool mousemove 1000 350; pause 1
     record_start
     pause 1.5
     # Move Down on Types.fs (below Add Above and Add Below): Geometry\Area.fs now comes first, in the tree and the project file
@@ -1212,7 +1224,7 @@ if wants gif-fsharp-order; then
     click 1100 515; key ctrl+a; type_text "Shapes.fs"; pause 1
     click 1551 562; pause 4
     # The project file: Shapes.fs between Types.fs and Geometry\Area.fs
-    click 540 52; xdotool mousemove 1000 900; pause 3
+    click 540 52; xdotool mousemove 1000 350; pause 3
     record_stop fsharp-order
     command "View: Close All Editors" 1
     close_panel

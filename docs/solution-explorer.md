@@ -93,6 +93,8 @@ F# compiles the files of a project in the order of the `<Compile Include>` items
 
 Moving a file below a file that uses it breaks the build, as in Visual Studio (`error FS0039: The pattern discriminator 'Circle' is not defined`); Move Up puts it back.
 
+![F# compile order: Move Down on Types.fs (Area.fs comes first in the tree and the project file), the build fails with FS0039, Alt+Up moves it back, Add Below > New Item... puts Shapes.fs right below it](images/fsharp-order.gif)
+
 ## Keyboard
 
 Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses or goes to the parent, Enter opens a file or expands a node, Home/End go to the first/last node. Type a name to jump to it, like in Visual Studio.
@@ -225,6 +227,8 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
 ## Other project types
 
 Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the solution lists (a file ending in `proj`): a SQL database project (`.sqlproj`), the JavaScript project of Visual Studio's "ASP.NET Core with React" (Angular, Vue) templates (`.esproj`), shared projects (`.shproj`), Docker Compose (`.dcproj`), WiX installers (`.wixproj`), C++ (`.vcxproj`), Python (`.pyproj`) and others (asked for in vscode-solution-explorer's #327). They show with their files and can be built, and that is all: no Dependencies, NuGet, references, Properties or run.
+
+![Other project types: a SQL database project (Db, database icon) and a JavaScript project (web.client, braces) open with their files, Docker Compose and a shared project with the plain project icon](images/any-project-types.png)
 
 - **Icons:** a database for a SQL database project, braces in JavaScript yellow for a JavaScript project, the plain project icon for the others (unless your file icon theme has one for the file type).
 - **Files:** what MSBuild says the project contains, as for .NET projects (an SDK-style `.sqlproj` lists its `.sql` files, an `.esproj` everything but `node_modules`). A project MSBuild cannot read here (a shared project or a C++ project needs Visual Studio's MSBuild, which `dotnet msbuild` does not have) shows the files in its folder, without `bin`, `obj` and `node_modules`, and its tooltip says so. A shared project shows its files, not its `.projitems`.
