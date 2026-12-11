@@ -5,11 +5,16 @@ import * as crypto from 'crypto';
 import { logger } from '../../core/logger';
 import { privateTempDir } from '../../core/privateTemp';
 import { solutionFilterContent } from './solutionFilter';
+import { pathKey } from '../project/items/projectItems';
 
 const log = logger('UnloadedProjects');
 
 const STATE_KEY = 'shinobi.unloadedProjects';
 const SESSIONS_KEY = 'shinobi.filterSessions';
+
+/** Paths compare without case where the file system ignores it (Windows, macOS) */
+const key = (p: string) => pathKey(path.normalize(p));
+const keys = (paths: readonly string[]) => new Set(paths.map(key));
 
 interface FilterSession { readonly hash: string; readonly unloaded: string[]; readonly known?: string[] }
 interface OpenFilter {
@@ -53,7 +58,7 @@ export class UnloadedProjects {
      */
     static prepareFilter(solutionPath: string, filterPath: string, filterProjects: readonly string[], hash: string): void {
         const open: OpenFilter = { filterPath: path.normalize(filterPath), filterProjects: filterProjects.map(p => path.normalize(p)), hash, known: undefined };
-        this.openFilters.set(path.normalize(solutionPath), open);
+        this.openFilters.set(key(solutionPath), open);
     }
 
     /**
@@ -61,7 +66,7 @@ export class UnloadedProjects {
      * the user changed since, if the filter file is still the same), the plain per-solution list stays as it was.
      */
     static completeFilter(solutionPath: string, allProjects: readonly string[]): void {
-        const open = this.openFilters.get(path.normalize(solutionPath));
+        const open = this.openFilters.get(key(solutionPath));
         if (!open) {
             return;
         }
@@ -84,15 +89,16 @@ export class UnloadedProjects {
      * got after the session was written that the filter does not have, like Visual Studio's; without a session, all the filter does not have
      */
     private static unloadedOf(open: OpenFilter, projects: readonly string[]): string[] {
-        const inFilter = new Set(open.filterProjects);
-        const session = this.sessions()[open.filterPath];
+        const inFilter = keys(open.filterProjects);
+        const session = this.sessions()[key(open.filterPath)];
+        // Spelled as the solution has them
         const normalized = projects.map(p => path.normalize(p));
         if (session && session.hash === open.hash) {
-            const before = new Set(session.known ?? []);
-            const unloaded = new Set(session.unloaded);
-            return normalized.filter(p => unloaded.has(p) || (!before.has(p) && !inFilter.has(p)));
+            const before = keys(session.known ?? []);
+            const unloaded = keys(session.unloaded);
+            return normalized.filter(p => unloaded.has(key(p)) || (!before.has(key(p)) && !inFilter.has(key(p))));
         }
-        return normalized.filter(p => !inFilter.has(p));
+        return normalized.filter(p => !inFilter.has(key(p)));
     }
 
     /**
@@ -101,18 +107,17 @@ export class UnloadedProjects {
      * `notify`: the listeners hear of it (not while the solution is still loading)
      */
     static syncProjects(solutionPath: string, projects: readonly string[], notify: boolean): void {
-        const key = path.normalize(solutionPath);
         const current = projects.map(p => path.normalize(p));
-        const inSolution = new Set(current);
-        const before = this.list(key);
-        const unloaded = before.filter(p => inSolution.has(p));
-        const open = this.openFilters.get(key);
+        const inSolution = keys(current);
+        const before = this.list(solutionPath);
+        const unloaded = before.filter(p => inSolution.has(key(p)));
+        const open = this.openFilters.get(key(solutionPath));
         let changed = unloaded.length !== before.length;
         if (open) {
             if (!open.known) {
                 return; // completeFilter decides
             }
-            const knownChanged = open.known.length !== current.length || open.known.some(p => !inSolution.has(p));
+            const knownChanged = open.known.length !== current.length || open.known.some(p => !inSolution.has(key(p)));
             if (!changed && !knownChanged) {
                 return;
             }
@@ -120,7 +125,7 @@ export class UnloadedProjects {
             open.known = current;
             this.writeSession(open, unloaded).catch(error => log.warn('Could not remember the filter session:', error));
         } else if (changed) {
-            this.writePlain(key, unloaded).catch(error => log.warn('Could not remember the unloaded projects:', error));
+            this.writePlain(solutionPath, unloaded).catch(error => log.warn('Could not remember the unloaded projects:', error));
         }
         if (changed && notify) {
             this.notify();
@@ -129,7 +134,7 @@ export class UnloadedProjects {
 
     /** Whether a filter was open; does not notify (see `openFilter`) */
     static closeFilter(solutionPath: string): boolean {
-        return this.openFilters.delete(path.normalize(solutionPath));
+        return this.openFilters.delete(key(solutionPath));
     }
 
     /** Tells the listeners the unloaded projects changed (after `openFilter` / `closeFilter`, once the solution is active) */
@@ -138,7 +143,7 @@ export class UnloadedProjects {
     }
 
     static activeFilter(solutionPath: string): { filterPath: string; filterProjects: string[] } | undefined {
-        const open = this.openFilters.get(path.normalize(solutionPath));
+        const open = this.openFilters.get(key(solutionPath));
         return open && { filterPath: open.filterPath, filterProjects: open.filterProjects };
     }
 
@@ -148,7 +153,7 @@ export class UnloadedProjects {
     }
 
     private static async writeSession(open: OpenFilter, unloaded: string[]): Promise<void> {
-        const next = { ...this.sessions(), [open.filterPath]: { hash: open.hash, unloaded, known: open.known ?? [] } };
+        const next = { ...this.sessions(), [key(open.filterPath)]: { hash: open.hash, unloaded, known: open.known ?? [] } };
         this.sessionCache = next;
         await this.state?.update(SESSIONS_KEY, next);
     }
@@ -157,21 +162,22 @@ export class UnloadedProjects {
         return this.state?.get<Record<string, string[]>>(STATE_KEY) ?? {};
     }
 
+    /** The unloaded projects, spelled as the solution has them */
     static list(solutionPath: string): string[] {
-        const key = path.normalize(solutionPath);
-        const open = this.openFilters.get(key);
+        const open = this.openFilters.get(key(solutionPath));
         if (open) {
-            return open.known ? this.sessions()[open.filterPath]?.unloaded ?? [] : [];
+            return open.known ? this.sessions()[key(open.filterPath)]?.unloaded ?? [] : [];
         }
-        return this.all()[key] ?? [];
+        // Stored under the solution's own spelling
+        return this.all()[path.normalize(solutionPath)] ?? [];
     }
 
     static isUnloaded(solutionPath: string, projectPath: string): boolean {
-        const open = this.openFilters.get(path.normalize(solutionPath));
+        const open = this.openFilters.get(key(solutionPath));
         if (open && !open.known) {
             return this.unloadedOf(open, [projectPath]).length > 0;
         }
-        return this.list(solutionPath).includes(path.normalize(projectPath));
+        return keys(this.list(solutionPath)).has(key(projectPath));
     }
 
     static async setUnloaded(solutionPath: string, projectPath: string, unloaded: boolean): Promise<void> {
@@ -180,25 +186,25 @@ export class UnloadedProjects {
 
     /** Several projects at once (a multi-selection), one notification */
     static async setUnloadedMany(solutionPath: string, projectPaths: readonly string[], unloaded: boolean): Promise<void> {
-        const key = path.normalize(solutionPath);
-        const changed = new Set(projectPaths.map(p => path.normalize(p)));
-        const rest = this.list(key).filter(p => !changed.has(p));
-        const next = unloaded ? [...rest, ...changed] : rest;
-        const open = this.openFilters.get(key);
+        const changed = keys(projectPaths);
+        const rest = this.list(solutionPath).filter(p => !changed.has(key(p)));
+        const added = [...new Map(projectPaths.map(p => [key(p), path.normalize(p)])).values()];
+        const next = unloaded ? [...rest, ...added] : rest;
+        const open = this.openFilters.get(key(solutionPath));
         if (open) {
             await this.writeSession(open, next);
         } else {
-            await this.writePlain(key, next);
+            await this.writePlain(solutionPath, next);
         }
         this.listeners.forEach(listener => listener());
     }
 
-    private static async writePlain(key: string, unloaded: readonly string[]): Promise<void> {
+    private static async writePlain(solutionPath: string, unloaded: readonly string[]): Promise<void> {
         const all = { ...this.all() };
         if (unloaded.length > 0) {
-            all[key] = [...unloaded];
+            all[path.normalize(solutionPath)] = [...unloaded];
         } else {
-            delete all[key];
+            delete all[path.normalize(solutionPath)];
         }
         await this.state?.update(STATE_KEY, all);
     }
@@ -228,14 +234,14 @@ export class UnloadedProjects {
     static buildTarget(solutionPath: string, projectPaths: Iterable<string>): string {
         const projects = [...projectPaths];
         // Unloaded, or unavailable (the project file is missing, Visual Studio skips such a project): left out of the build
-        const skipped = new Set([...this.list(solutionPath), ...projects.filter(project => !fs.existsSync(project)).map(project => path.normalize(project))]);
+        const skipped = keys([...this.list(solutionPath), ...projects.filter(project => !fs.existsSync(project))]);
         if (skipped.size === 0) {
             return solutionPath;
         }
         let filterPath = '';
         try {
             filterPath = this.filterPath(solutionPath);
-            const loaded = projects.filter(project => !skipped.has(path.normalize(project)));
+            const loaded = projects.filter(project => !skipped.has(key(project)));
             const content = solutionFilterContent(solutionPath, loaded);
             if (!fs.existsSync(filterPath) || fs.readFileSync(filterPath, 'utf8') !== content) {
                 fs.mkdirSync(path.dirname(filterPath), { recursive: true });

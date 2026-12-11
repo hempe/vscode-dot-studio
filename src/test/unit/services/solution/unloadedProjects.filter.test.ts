@@ -63,4 +63,23 @@ describe('UnloadedProjects with a solution filter open', () => {
         UnloadedProjects.openFilter(sln, filter, [web], [web, core, tests, extra], 'h1');
         expect(UnloadedProjects.list(sln).sort()).toEqual([core, extra].sort());
     });
+
+    describe('on Windows, where paths are compared without case', () => {
+        const platform = process.platform;
+        beforeEach(() => { Object.defineProperty(process, 'platform', { value: 'win32' }); });
+        afterEach(() => { Object.defineProperty(process, 'platform', { value: platform }); });
+
+        it('a filter project in another case is loaded; the unloaded ones are spelled as the solution has them', () => {
+            UnloadedProjects.openFilter(sln, filter, [web.toLowerCase(), core], [web, core, tests], 'h1');
+            expect(UnloadedProjects.list(sln)).toEqual([tests]);
+            expect(UnloadedProjects.isUnloaded(sln, tests.toLowerCase())).toBe(true);
+            expect(UnloadedProjects.activeFilter(sln.toLowerCase())?.filterPath).toBe(filter);
+        });
+
+        it('a project reloaded in another case is reloaded', async () => {
+            await UnloadedProjects.setUnloadedMany(sln, [web], true);
+            await UnloadedProjects.setUnloadedMany(sln, [web.toLowerCase()], false);
+            expect(UnloadedProjects.list(sln)).toEqual([]);
+        });
+    });
 });

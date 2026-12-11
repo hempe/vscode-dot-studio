@@ -145,6 +145,21 @@ describe('SolutionService.openSolution with a solution filter', () => {
         expect(UnloadedVisibility.get()).toBeUndefined();
     });
 
+    it('on Windows the same filter in another case keeps Show/Hide Unloaded Projects', async () => {
+        const platform = process.platform;
+        const sameInOtherCase = path.join(dir, 'web.slnf');
+        fs.copyFileSync(filter, sameInOtherCase);
+        try {
+            Object.defineProperty(process, 'platform', { value: 'win32' });
+            await SolutionService.openSolution(filter);
+            UnloadedVisibility.set(true);
+            await SolutionService.openSolution(sameInOtherCase);
+            expect(UnloadedVisibility.get()).toBe(true);
+        } finally {
+            Object.defineProperty(process, 'platform', { value: platform });
+        }
+    });
+
     it('tells the listeners of unloaded projects (the C# language server) once the solution is active, also when the filter closes', async () => {
         const seen: (string | undefined)[] = [];
         const listening = UnloadedProjects.onDidChange(() => seen.push(SolutionService.getActiveSolution()?.solutionPath));

@@ -137,6 +137,22 @@ describe('the Load actions', () => {
         });
     });
 
+    describe('on Windows, where paths are compared without case', () => {
+        const platform = process.platform;
+        beforeEach(() => { Object.defineProperty(process, 'platform', { value: 'win32' }); });
+        afterEach(() => { Object.defineProperty(process, 'platform', { value: platform }); });
+
+        it('Load Direct Dependencies uses the active solution also when the path differs in case', async () => {
+            await UnloadedProjects.setUnloadedMany(solutionPath, [project('Core'), project('Data')], true);
+            mockSolutionService.active = {
+                solutionPath: solutionPath.toUpperCase(),
+                projects: new Map([[project('Web'), { projectReferences: [project('Data')] }]]),
+            };
+            await loadDependencies(solutionPath, [project('Web')], 'direct');
+            expect(UnloadedProjects.list(solutionPath)).toEqual([project('Core')]);
+        });
+    });
+
     describe('Save As Solution Filter', () => {
         beforeEach(async () => {
             await UnloadedProjects.setUnloadedMany(solutionPath, [project('Core'), project('Data')], true);

@@ -20,8 +20,12 @@ import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility } from './unloadedVisibility';
 import { isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
 import { FrameworkChoice } from '../project/frameworkChoice';
+import { pathKey } from '../project/items/projectItems';
 
 const log = logger('SolutionService');
+
+/** Paths compare without case where the file system ignores it (Windows, macOS) */
+const samePath = (a: string, b: string) => pathKey(path.normalize(a)) === pathKey(path.normalize(b));
 
 /**
  * Centralized service for solution file operations
@@ -167,11 +171,11 @@ export class SolutionService {
             const previous = this.activeSolution?.solutionPath;
             // Show/Hide Unloaded Projects is for the session of one solution or filter: another one starts with the default
             const previousOpened = previous && (UnloadedProjects.activeFilter(previous)?.filterPath ?? previous);
-            if (UnloadedVisibility.get() !== undefined && (!previousOpened || path.normalize(previousOpened) !== path.normalize(requested))) {
+            if (UnloadedVisibility.get() !== undefined && (!previousOpened || !samePath(previousOpened, requested))) {
                 UnloadedVisibility.set(undefined);
             }
             // The previous solution's filter is closed (its state is not left behind)
-            let unloadedChanged = !!previous && path.normalize(previous) !== path.normalize(solutionPath) && UnloadedProjects.closeFilter(previous);
+            let unloadedChanged = !!previous && !samePath(previous, solutionPath) && UnloadedProjects.closeFilter(previous);
             if (this.activeSolution) {
                 this.activeSolution.dispose();
                 this.setActiveSolution(undefined);

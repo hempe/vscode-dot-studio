@@ -138,7 +138,7 @@ async function closeEditorsOf(solutionPath: string, projects: readonly string[])
 /** Load Direct Dependencies / Load Entire Dependency Tree: reloads the unloaded projects the given ones need */
 export async function loadDependencies(solutionPath: string, projects: readonly string[], depth: 'direct' | 'tree'): Promise<void> {
     const active = SolutionService.getActiveSolution();
-    const referencesOf = solutionReferencesOf(active && path.normalize(active.solutionPath) === path.normalize(solutionPath) ? active.projects : undefined);
+    const referencesOf = solutionReferencesOf(active && key(active.solutionPath) === key(solutionPath) ? active.projects : undefined);
     const toLoad = await dependenciesToLoad(projects, depth, referencesOf, new Set(UnloadedProjects.list(solutionPath)));
     if (toLoad.length === 0) {
         log.info(`No unloaded dependencies of ${projects.length} project(s)`);
@@ -172,8 +172,7 @@ export async function saveAsSolutionFilter(solution: Solution): Promise<void> {
     if (!target) {
         return;
     }
-    const unloaded = new Set(UnloadedProjects.list(solutionPath));
-    const loaded = [...solution.projects.keys()].filter(project => !unloaded.has(path.normalize(project)));
+    const loaded = [...solution.projects.keys()].filter(project => !UnloadedProjects.isUnloaded(solutionPath, project));
     await fs.promises.writeFile(target.fsPath, solutionFilterContent(solutionPath, loaded, target.fsPath));
     // Show/Hide Unloaded Projects starts over with another filter; this one is the same view under a name
     const visibility = UnloadedVisibility.get();

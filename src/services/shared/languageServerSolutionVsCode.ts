@@ -83,7 +83,7 @@ export async function applyUnloadedToLanguageServer(solutionPath: string, projec
         let filterChanged = false;
         if (unloaded.length > 0) {
             const filter = languageServerFilterPath(folder, solutionPath);
-            const content = solutionFilterContent(solutionPath, projectPaths.filter(project => !unloaded.includes(path.normalize(project))));
+            const content = solutionFilterContent(solutionPath, projectPaths.filter(project => !UnloadedProjects.isUnloaded(solutionPath, project)));
             const before = await fs.promises.readFile(filter, 'utf8').catch(() => '');
             if (before !== content) {
                 await fs.promises.mkdir(path.dirname(filter), { recursive: true });

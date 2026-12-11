@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { dependenciesToLoad, projectReferencesOf } from '../../../../services/solution/projectDependencies';
+import { dependenciesToLoad, projectReferencesOf, projectsNeedingUnloaded, solutionReferencesOf } from '../../../../services/solution/projectDependencies';
 
 const p = (name: string) => path.resolve(`/r/${name}/${name}.csproj`);
 // Web → Core → Data; Core → Shared; Data → Core (a cycle)
@@ -37,5 +37,26 @@ describe('projectReferencesOf', () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+});
+
+describe('on Windows, where paths are compared without case', () => {
+    const platform = process.platform;
+    beforeEach(() => { Object.defineProperty(process, 'platform', { value: 'win32' }); });
+    afterEach(() => { Object.defineProperty(process, 'platform', { value: platform }); });
+    const lower = (name: string) => p(name).toLowerCase();
+
+    it('dependenciesToLoad finds an unloaded project referenced in another case, spelled as the solution has it', async () => {
+        const refsInOtherCase = async (project: string) => project === p('Web') ? [lower('Core')] : [];
+        expect(await dependenciesToLoad([p('Web')], 'direct', refsInOtherCase, new Set([p('Core')]))).toEqual([p('Core')]);
+    });
+
+    it('projectsNeedingUnloaded sees a reference in another case', () => {
+        expect([...projectsNeedingUnloaded(new Map([[p('Web'), [lower('Core')]]]), new Set([p('Core')]))]).toEqual([p('Web')]);
+    });
+
+    it('solutionReferencesOf finds the solution\'s project in another case', async () => {
+        const known = new Map([[p('Web'), { projectReferences: [p('Core')] }]]);
+        expect(await solutionReferencesOf(known)(lower('Web'))).toEqual([p('Core')]);
     });
 });
