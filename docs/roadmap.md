@@ -20,7 +20,7 @@ Checks and tests first, because they find the bugs:
 - [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
 - [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Parts 1 (the Project Properties editor) and 2 (nested project references, newer package versions in the tree) are done; the parts and their state are in [Credits](credits.md). Code coverage (part 7) was on Not Planned until 2026-12-08 ("teams run coverage from a script"); the port brings it, Visual Studio-style in the Test Explorer, with the script way still documented.
 - [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
-  - [ ] More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj`
+  - [ ] Any MSBuild project (`*proj`) in the solution shows with its files and builds, no per-type features (their #327; covers `.dcproj`, `.shproj`, `.wixproj`); extras only for `.esproj` (icon, the npm build in the build output) and SDK-style `.sqlproj` (icon). Not `.njsproj` (replaced by `.esproj`)
   - [ ] Convert to Central Package Management (`Directory.Packages.props`)
   - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
   - [ ] The tree follows the active solution configuration
@@ -33,7 +33,7 @@ Checks and tests first, because they find the bugs:
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)
-- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226); any MSBuild project type (their #327)
+- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
 - [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
 
@@ -45,7 +45,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Ideas and small things, one line each:
 
-- [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects are planned with the other project types
+- [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects show and build as generic MSBuild projects (see the port line above); the Docker launch itself stays on request
 - [ ] Scaffolding, Visual Studio's "New Scaffolded Item" (controllers with EF, Identity) (was Not Planned; asked for in vscode-solution-explorer's #229)
 - [ ] Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
 - [ ] Entity Framework: List Migrations, Bundle Migrations (`dotnet ef migrations bundle`), Optimize DbContext (compiled model) (from DotNav; Visual Studio has them as `Get-Migration`, `Bundle-Migration`, `Optimize-DbContext` in the Package Manager Console)
