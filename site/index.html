@@ -123,8 +123,9 @@
   .keys { max-width: 900px; font-size: 15px; }
   .keys th, .keys td { border-bottom: 1px solid var(--line-p); color: var(--paper-ink-2); padding: 9px 12px; }
   .keys thead th { color: var(--paper-ink); }
-  .keys td:first-child, .keys td:nth-child(2) { font-family: var(--mono); font-size: 13.5px; color: var(--paper-ink); white-space: nowrap; }
-  .keys tr.diff td:nth-child(2) { font-weight: 700; }
+  .keys kbd, .keys .cmd { font-family: var(--mono); font-size: 13.5px; color: var(--paper-ink); white-space: nowrap; }
+  .keys .same { color: var(--paper-ink-2); }
+  .keys tr.diff td:nth-child(2) kbd, .keys tr.diff td:nth-child(2) .cmd { font-weight: 700; }
   .links-plain { margin-top: 36px; font-size: 15.5px; }
   .links-plain a { text-decoration-color: rgba(17, 18, 20, .35); text-underline-offset: 3px; }
   .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; }
@@ -159,7 +160,8 @@
     .hero .gate { display: none; }
     .sun { width: 320px; height: 320px; right: -90px; top: auto; bottom: 20px; }
     .keys { table-layout: fixed; }
-    .keys td:first-child, .keys td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+    .keys kbd, .keys .cmd { font-size: 12.5px; }
+    .keys .cmd { white-space: normal; }
     .keys th, .keys td { padding: 9px 6px; font-size: 13px; }
     .compare { min-width: 720px; font-size: 13.5px; }
     .compare th, .compare td { padding: 10px 8px; }
@@ -326,37 +328,39 @@
       </ul></div>
       <div><h3>Different</h3><ul class="list">
         <li>C# editing and the debugger come from the C# extension (Microsoft's, or the open-source fork)</li>
-        <li>Set as Startup Project writes <code>launch.json</code> and <code>tasks.json</code> in <code>.vscode/</code>. Unloaded projects are kept in <code>.vs/</code>, ignored by git, and the C# server's solution goes in <code>.vscode/settings.json</code> (after Unload, or with several solutions). Everything else is written only when you ask for it (<code>.slnLaunch</code>, <code>launchSettings.json</code>, …)</li>
+        <li>Set as Startup Project writes <code>launch.json</code> and <code>tasks.json</code> in <code>.vscode/</code></li>
+        <li>Unloaded projects are kept in <code>.vs/</code> (ignored by git). After Unload, or with several solutions, the C# server's solution goes in <code>.vscode/settings.json</code></li>
+        <li>Other files (<code>.slnLaunch</code>, <code>launchSettings.json</code>, …) are written only when you ask for it</li>
         <li>The Error List shows the last build's errors plus live errors for open files</li>
         <li>Hot Reload runs without the debugger</li>
         <li>No WinForms or XAML designers</li>
       </ul></div>
     </div>
     <h3 class="sub">Keyboard shortcuts</h3>
-    <p class="note">With the C# extension. Different keys in bold.</p>
+    <p class="note">With the C# extension. Keys that differ are in bold.</p>
     <table class="keys">
       <caption class="sr-only">Visual Studio keys and their VS Code equivalents</caption>
       <thead><tr><th scope="col">Visual Studio</th><th scope="col">VS Code</th><th scope="col">Action</th></tr></thead>
       <tbody>
-            <tr><td>F5 · Ctrl+F5</td><td>F5 · Ctrl+F5</td><td>Debug · run without debugging</td></tr>
-            <tr><td>Shift+F5 · Ctrl+Shift+F5</td><td>the same</td><td>Stop · restart debugging</td></tr>
-            <tr><td>F9 · F10 · F11 · Shift+F11</td><td>the same</td><td>Breakpoint · step over / into / out</td></tr>
-            <tr><td>Ctrl+Shift+B</td><td>Ctrl+Shift+B</td><td>Build the solution</td></tr>
-            <tr><td>F12 · Ctrl+F12</td><td>F12 · Ctrl+F12</td><td>Go to definition · implementation</td></tr>
-            <tr class="diff"><td>Shift+F12</td><td>Shift+Alt+F12</td><td>Find all references (Shift+F12 peeks at them)</td></tr>
-            <tr><td>Ctrl+.</td><td>Ctrl+.</td><td>Quick actions and refactorings</td></tr>
-            <tr class="diff"><td>Ctrl+R, Ctrl+R</td><td>F2</td><td>Rename symbol</td></tr>
-            <tr><td>Ctrl+K, Ctrl+C · Ctrl+K, Ctrl+U</td><td>the same</td><td>Comment · uncomment lines</td></tr>
-            <tr class="diff"><td>Ctrl+K, Ctrl+D</td><td>Ctrl+Shift+I (Windows: Shift+Alt+F)</td><td>Format document</td></tr>
-            <tr class="diff"><td>Ctrl+T · Ctrl+,</td><td>Ctrl+P (files) · Ctrl+T (symbols)</td><td>Go to all</td></tr>
-            <tr class="diff"><td>Ctrl+R, T · Ctrl+R, Ctrl+T</td><td>Ctrl+; C · Ctrl+; Ctrl+C</td><td>Run · debug the test at the cursor</td></tr>
-            <tr class="diff"><td>Ctrl+R, A</td><td>Ctrl+; A</td><td>Run all tests</td></tr>
-            <tr><td>Ctrl+K, Ctrl+E</td><td>Ctrl+K, Ctrl+E</td><td>Code Cleanup</td></tr>
-            <tr><td>Ctrl+[, S</td><td>Ctrl+[, S</td><td>Sync with Active Document</td></tr>
-            <tr><td>Ctrl+Alt+L</td><td>Ctrl+Alt+L</td><td>Solution Explorer</td></tr>
-            <tr><td>Ctrl+Shift+A · Shift+Alt+A</td><td>the same</td><td>Add New Item · Add Existing Item</td></tr>
-            <tr><td>Alt+Enter</td><td>Alt+Enter</td><td>Project Properties</td></tr>
-            <tr class="diff"><td>Ctrl+\, E</td><td>.NET: Show Error List (no key)</td><td>Error List</td></tr>
+            <tr><td><kbd>F5</kbd> · <kbd>Ctrl+F5</kbd></td><td><span class="same">same</span></td><td>Debug · run without debugging</td></tr>
+            <tr><td><kbd>Shift+F5</kbd> · <kbd>Ctrl+Shift+F5</kbd></td><td><span class="same">same</span></td><td>Stop · restart debugging</td></tr>
+            <tr><td><kbd>F9</kbd> · <kbd>F10</kbd> · <kbd>F11</kbd> · <kbd>Shift+F11</kbd></td><td><span class="same">same</span></td><td>Breakpoint · step over / into / out</td></tr>
+            <tr><td><kbd>Ctrl+Shift+B</kbd></td><td><span class="same">same</span></td><td>Build the solution</td></tr>
+            <tr><td><kbd>F12</kbd> · <kbd>Ctrl+F12</kbd></td><td><span class="same">same</span></td><td>Go to definition · implementation</td></tr>
+            <tr class="diff"><td><kbd>Shift+F12</kbd></td><td><kbd>Shift+Alt+F12</kbd></td><td>Find all references (Shift+F12 peeks at them)</td></tr>
+            <tr><td><kbd>Ctrl+.</kbd></td><td><span class="same">same</span></td><td>Quick actions and refactorings</td></tr>
+            <tr class="diff"><td><kbd>Ctrl+R, Ctrl+R</kbd></td><td><kbd>F2</kbd></td><td>Rename symbol</td></tr>
+            <tr><td><kbd>Ctrl+K, Ctrl+C</kbd> · <kbd>Ctrl+K, Ctrl+U</kbd></td><td><span class="same">same</span></td><td>Comment · uncomment lines</td></tr>
+            <tr class="diff"><td><kbd>Ctrl+K, Ctrl+D</kbd></td><td><kbd>Ctrl+Shift+I</kbd> <span class="same">(Windows: <kbd>Shift+Alt+F</kbd>)</span></td><td>Format document</td></tr>
+            <tr class="diff"><td><kbd>Ctrl+T</kbd> · <kbd>Ctrl+,</kbd></td><td><kbd>Ctrl+P</kbd> <span class="same">(files)</span> · <kbd>Ctrl+T</kbd> <span class="same">(symbols)</span></td><td>Go to all</td></tr>
+            <tr class="diff"><td><kbd>Ctrl+R, T</kbd> · <kbd>Ctrl+R, Ctrl+T</kbd></td><td><kbd>Ctrl+; C</kbd> · <kbd>Ctrl+; Ctrl+C</kbd></td><td>Run · debug the test at the cursor</td></tr>
+            <tr class="diff"><td><kbd>Ctrl+R, A</kbd></td><td><kbd>Ctrl+; A</kbd></td><td>Run all tests</td></tr>
+            <tr><td><kbd>Ctrl+K, Ctrl+E</kbd></td><td><span class="same">same</span></td><td>Code Cleanup</td></tr>
+            <tr><td><kbd>Ctrl+[, S</kbd></td><td><span class="same">same</span></td><td>Sync with Active Document</td></tr>
+            <tr><td><kbd>Ctrl+Alt+L</kbd></td><td><span class="same">same</span></td><td>Solution Explorer</td></tr>
+            <tr><td><kbd>Ctrl+Shift+A</kbd> · <kbd>Shift+Alt+A</kbd></td><td><span class="same">same</span></td><td>Add New Item · Add Existing Item</td></tr>
+            <tr><td><kbd>Alt+Enter</kbd></td><td><span class="same">same</span></td><td>Project Properties</td></tr>
+            <tr class="diff"><td><kbd>Ctrl+\, E</kbd></td><td><span class="cmd">.NET: Show Error List</span> <span class="same">(no key)</span></td><td>Error List</td></tr>
       </tbody>
     </table>
     <h3 class="sub">Getting started</h3>
