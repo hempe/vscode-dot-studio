@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as xml2js from 'xml2js';
 import { isSystemPath } from '../core/constants';
 import { logger } from '../core/logger';
+import { isMsbuildProjectFile } from './projectKind';
 import {
     SolutionFile,
     SolutionProject,
@@ -299,6 +300,11 @@ export class SolutionFileParser {
 
     public static isDotNetProject(project: SolutionProject): boolean {
         return project.path.match(/\.(csproj|vbproj|fsproj)$/) !== null;
+    }
+
+    /** Any MSBuild project (`*proj`): .NET, JavaScript (`.esproj`), SQL (`.sqlproj`), shared, Docker Compose... not a solution folder */
+    public static isProject(project: SolutionProject): boolean {
+        return !this.isSolutionFolder(project) && isMsbuildProjectFile(project.path);
     }
 
     public static getSolutionItems(project: SolutionProject): string[] {

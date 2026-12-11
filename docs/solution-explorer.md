@@ -9,7 +9,7 @@ The solution as Visual Studio shows it: solution folders, projects, their files 
 | Solution | The `.sln` / `.slnx` file |
 | Solution folder | A virtual folder in the solution file (not on disk); holds projects, other solution folders and solution items |
 | Solution item | A file listed in a solution folder, e.g. a README or `Directory.Build.props` |
-| Project | A `.csproj`, `.vbproj` or `.fsproj`. The **startup project** is shown in **bold** |
+| Project | A `.csproj`, `.vbproj` or `.fsproj`. The **startup project** is shown in **bold**. Any other MSBuild project (`*proj`) the solution lists shows too, see [Other project types](#other-project-types) |
 | Folder, file | What is in the project's folder. SDK-style projects include files by location, and so does the tree (`bin`, `obj` and similar are left out) |
 | Dependencies | The project's references, see below |
 
@@ -200,6 +200,16 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
   ```
 
   Restart the file manager to see the icons (`thunar -q`, `nautilus -q`). To undo: delete what they wrote (`visual-studio-solution.xml`, the `-solution.desktop` launcher and the four `text-x-vs-*.svg` icons) and run the three `update-` commands again.
+
+## Other project types
+
+Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the solution lists (a file ending in `proj`): a SQL database project (`.sqlproj`), the JavaScript project of Visual Studio's "ASP.NET Core with React" (Angular, Vue) templates (`.esproj`), shared projects (`.shproj`), Docker Compose (`.dcproj`), WiX installers (`.wixproj`), C++ (`.vcxproj`), Python (`.pyproj`) and others (asked for in vscode-solution-explorer's #327). They show with their files and can be built, and that is all: no Dependencies, NuGet, references, Properties or run.
+
+- **Icons:** a database for a SQL database project, braces in JavaScript yellow for a JavaScript project, the plain project icon for the others (unless your file icon theme has one for the file type).
+- **Files:** what MSBuild says the project contains, as for .NET projects (an SDK-style `.sqlproj` lists its `.sql` files, an `.esproj` everything but `node_modules`). A project MSBuild cannot read here (a shared project or a C++ project needs Visual Studio's MSBuild, which `dotnet msbuild` does not have) shows the files in its folder, without `bin`, `obj` and `node_modules`, and its tooltip says so. A shared project shows its files, not its `.projitems`.
+- **Menu:** Edit Project File, Unload Project, Add Existing Item, Add File, Add Folder, Cut and Paste, Remove and Delete, Build, Rebuild, Clean, Copy Full Path, Reveal in File Explorer, Open in Terminal ([Context menus](context-menus.md)).
+- **Build** runs `dotnet build` on the project, as for any project. An SDK-style `.sqlproj` (Microsoft.Build.Sql) builds its `.dacpac`; an `.esproj` (Microsoft.VisualStudio.JavaScript.Sdk) runs `npm install` and the `build` script of its `package.json`, and npm's output is in the build's terminal, so node and npm must be installed. Both SDKs come from NuGet on the first build. A project whose SDK needs Visual Studio fails with MSBuild's message saying so. Building the solution builds them with the rest, as `dotnet build` of the solution does (a shared project is never built by itself: its files are built with the projects that import it).
+- **Add Existing Project...** offers these project files too; `dotnet sln add` adds them (it refuses a `.shproj` on Linux and macOS, where it cannot read it).
 
 ## .sln and .slnx
 

@@ -1089,5 +1089,6 @@
   "Text File": "文本文件",
   "An empty text file": "空的文本文件",
   "JSON File": "JSON 文件",
-  "An empty JSON file": "空的 JSON 文件"
+  "An empty JSON file": "空的 JSON 文件",
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件"
 }

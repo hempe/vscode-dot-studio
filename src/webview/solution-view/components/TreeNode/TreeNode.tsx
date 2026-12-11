@@ -184,6 +184,11 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     color: '#d8ac6a' // Folder color
                 };
             case 'project': {
+                // MSBuild projects that are not .NET projects: braces in JavaScript yellow for a JavaScript project (.esproj; the codicons
+                // have no JavaScript logo), a database for a SQL database project, the plain project icon for the others
+                if (node.projectKind === 'javascript') return { icon: 'json', color: '#F1E05A', border: true };
+                if (node.projectKind === 'sql') return { icon: 'database', color: '#D7BA7D', border: true };
+                if (node.projectKind === 'msbuild') return { icon: 'project', color: '#C5C5C5', border: true };
                 // As in Visual Studio: the kind of project by its icon (web, test, else code), the language by its colour
                 const fileName = (node.fileName || '').toLowerCase();
                 const color = fileName.endsWith('.vbproj') ? '#68217A' // Visual Basic purple
@@ -293,7 +298,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
 
     // Memoize icon configuration to prevent multiple calls during render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    const iconConfig = React.useMemo(() => getIconConfig(), [node.type, node.name, node.fileName, node.isTestProject, node.isWebProject, nodeIdentifier, node.expanded]);
+    const iconConfig = React.useMemo(() => getIconConfig(), [node.type, node.name, node.fileName, node.isTestProject, node.isWebProject, node.projectKind, nodeIdentifier, node.expanded]);
 
     // Files and folders use the user's file icon theme when it has an icon for them; solutions and
     // projects only when the theme has one for their file type, otherwise the built-in icons are nicer
@@ -437,7 +442,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     <>
                         <span
                             className={`node-name ${node.isStartupProject ? 'startup-project' : ''} ${marker ? `diagnostic-${marker.severity}` : ''}`}
-                            {...(marker ? markerProps : { title: node.name })}
+                            {...(marker ? markerProps : { title: node.filesFromDisk ? t('{0}: MSBuild could not read this project here, so the tree shows the files in its folder', node.name) : node.name })}
                         
                         >{node.isUnavailable ? `${node.name} ${t('(unavailable)')}` : node.isUnloaded ? `${node.name} ${t('(unloaded)')}` : node.unsaved ? `${node.name} ${t('(not saved)')}` : node.name}</span>
                         {node.type === 'solution' && node.filterName && (

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.Build.Sql/2.4.0">
+  <PropertyGroup>
+    <Name>Db</Name>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider</DSP>
+    <ModelCollation>1033, CI</ModelCollation>
+  </PropertyGroup>
+</Project>

@@ -16,6 +16,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Files follow the project's items, Show All Files, Exclude From Project | From MSBuild's evaluation; linked files with a badge. SDK-style projects only | ✅ |
 | Nested files (`Index.cshtml` › `.cs`), file icon themes | Visual Studio's nesting rules (Off / Default / Web); your VS Code file icon theme | ✅ |
 | Unload / Reload Project | Remembered per workspace; the solution builds without it | ✅ |
+| Other project types (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...) | Shown with their files and built with `dotnet build`, SQL and JavaScript projects with their own icons; none of their designers or type-specific commands (schema compare, publish to a database, npm scripts, Docker launch) | ≈ |
 | Multiple startup projects, launch profiles | Set as Startup Project, profile choice, `.slnLaunch` profiles shared with Visual Studio. The choice lives in `.vscode/` | ≈ |
 | Configuration Manager | Configurations, platforms and each project's mapping, written to `.sln` and `.slnx` | ✅ |
 | Sync with Active Document, Collapse All | Both, in the toolbar and on keys | ✅ |

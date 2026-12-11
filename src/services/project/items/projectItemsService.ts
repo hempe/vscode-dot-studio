@@ -90,6 +90,11 @@ export class ProjectItemsService {
         return this.cache.get(projectPath) ?? undefined;
     }
 
+    /** Whether MSBuild could not evaluate the project and there is no earlier list: the tree shows the files on disk */
+    failed(projectPath: string): boolean {
+        return this.cache.get(projectPath) === null;
+    }
+
     /** Changes whenever the result `get` returns changes, to tell whether a tree needs redrawing */
     version(projectPath: string): number {
         return this.versions.get(projectPath) ?? 0;

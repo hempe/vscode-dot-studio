@@ -1089,5 +1089,6 @@
   "Text File": "Text File",
   "An empty text file": "An empty text file",
   "JSON File": "JSON File",
-  "An empty JSON file": "An empty JSON file"
+  "An empty JSON file": "An empty JSON file",
+  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder"
 }

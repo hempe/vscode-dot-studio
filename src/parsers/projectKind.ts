@@ -44,3 +44,37 @@ export function isExecutableProject(xml: string): boolean {
 export function usesEntityFramework(projectText: string): boolean {
     return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Microsoft\.EntityFrameworkCore(?:\.[\w.]+)?["']/i.test(withoutComments(projectText));
 }
+
+/**
+ * What a project file is: a .NET project (C#, Visual Basic, F#: the full project menu), a JavaScript project (Visual Studio's
+ * JavaScript Project System, `.esproj`), a SQL database project (`.sqlproj`), or any other MSBuild project (`.shproj`, `.dcproj`,
+ * `.vcxproj`, `.wixproj`, `.proj`...: its files and Build, nothing per type; vscode-solution-explorer's #327)
+ */
+export type ProjectFileKind = 'dotnet' | 'javascript' | 'sql' | 'msbuild';
+
+/** MSBuild project files end in `proj` (`.csproj`, `.sqlproj`, `.proj`...); `.vdproj` (setup) and `.vcproj` (C++ before 2010) are not MSBuild */
+const MSBUILD_PROJECT_FILE = /\.\w*proj$/i;
+const NOT_MSBUILD = /\.(vdproj|vcproj)$/i;
+
+/** Every project file, for the file watchers (a `.projitems` is not one: its shared project is) */
+export const PROJECT_FILE_GLOB = '**/*.*proj';
+
+/** What Add Existing Project offers (a file dialog filters by extension, not by pattern) */
+export const PROJECT_FILE_EXTENSIONS: readonly string[] = [
+    'csproj', 'vbproj', 'fsproj', 'esproj', 'sqlproj', 'shproj', 'dcproj', 'vcxproj', 'wixproj', 'wapproj', 'pyproj', 'njsproj', 'proj',
+];
+
+export function projectFileKind(file: string): ProjectFileKind | undefined {
+    if (!MSBUILD_PROJECT_FILE.test(file) || NOT_MSBUILD.test(file)) {
+        return undefined;
+    }
+    return /\.(cs|vb|fs)proj$/i.test(file) ? 'dotnet'
+        : /\.esproj$/i.test(file) ? 'javascript'
+            : /\.sqlproj$/i.test(file) ? 'sql'
+                : 'msbuild';
+}
+
+/** Whether the file is an MSBuild project file the solution can hold as a project */
+export function isMsbuildProjectFile(file: string): boolean {
+    return projectFileKind(file) !== undefined;
+}

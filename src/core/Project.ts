@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
-import { isExecutableProject, isWebProject, usesEntityFramework } from '../parsers/projectKind';
+import { isExecutableProject, isWebProject, usesEntityFramework, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
@@ -154,6 +154,19 @@ export class Project {
     /** Whether the project uses the web SDK (its icon in the tree, as in Visual Studio) */
     get isWebProject(): boolean {
         return this._isWebProject;
+    }
+
+    /**
+     * What the project file is: a .NET project (C#, Visual Basic, F#), a JavaScript project (`.esproj`), a SQL database project (`.sqlproj`)
+     * or another MSBuild project. Only .NET projects have Dependencies, NuGet, references, Properties and run.
+     */
+    get kind(): ProjectFileKind {
+        return projectFileKind(this._projectPath) ?? 'msbuild';
+    }
+
+    /** Whether MSBuild could not evaluate the project (Visual Studio's targets on Linux, a missing SDK): the tree shows its folder's files */
+    get filesFromDisk(): boolean {
+        return !this._isUnloaded() && ProjectItemsService.instance.failed(this._projectPath);
     }
 
     /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
@@ -575,13 +588,16 @@ export class Project {
         const items: ProjectChild[] = [];
 
         try {
-            // Every project has Dependencies, also one without references (as in Visual Studio): its menu adds them
-            items.push({
-                type: 'dependencies',
-                name: 'Dependencies',
-                nodeId: NodeIdService.generateDependenciesId(this._projectPath),
-                hasChildren: true
-            });
+            // Every .NET project has Dependencies, also one without references (as in Visual Studio): its menu adds them. Other MSBuild
+            // projects have none: a JavaScript project's packages are npm's, the others show their files only
+            if (this.kind === 'dotnet') {
+                items.push({
+                    type: 'dependencies',
+                    name: 'Dependencies',
+                    nodeId: NodeIdService.generateDependenciesId(this._projectPath),
+                    hasChildren: true
+                });
+            }
 
             // Get root level files and folders
             const projectDir = path.dirname(this._projectPath);
@@ -610,11 +626,7 @@ export class Project {
                 // Then add all other files and folders
                 for (const child of this._fileTree.children) {
                     // Filter out project files
-                    if (child.type === 'file' && (
-                        child.name.endsWith('.csproj') ||
-                        child.name.endsWith('.vbproj') ||
-                        child.name.endsWith('.fsproj')
-                    )) {
+                    if (child.type === 'file' && this.isOwnProjectFile(child.name)) {
                         log.debug(`Filtering out project file: ${child.name}`);
                         continue;
                     }
@@ -646,6 +658,17 @@ export class Project {
             log.error(`Error getting root children for ${this.name}:`, error);
             return [];
         }
+    }
+
+    /**
+     * Files at the project's root the tree leaves out, as Visual Studio: the project file (and .NET project files next to it), and the
+     * `.projitems` of a shared project, whose items the tree shows instead
+     */
+    private isOwnProjectFile(name: string): boolean {
+        const own = path.basename(this._projectPath);
+        return name === own
+            || /\.(csproj|vbproj|fsproj)$/.test(name)
+            || (/\.shproj$/i.test(own) && name === `${path.basename(own, path.extname(own))}.projitems`);
     }
 
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
@@ -739,13 +762,16 @@ export class Project {
         const service = ProjectItemsService.instance;
         const before = service.version(this._projectPath);
         const packagesBefore = service.packagesVersion(this._projectPath);
+        const fromDiskBefore = this.filesFromDisk;
         await service.evaluate(this._projectPath);
         this.scheduleRetry();
-        // New package versions (Directory.Packages.props changed): Dependencies > Packages shows them
-        const packagesChanged = service.packagesVersion(this._projectPath) !== packagesBefore;
+        // New package versions (Directory.Packages.props changed): Dependencies > Packages shows them. An MSBuild project that is not
+        // a .NET project and could not be evaluated: its tooltip says the tree shows the folder's files
+        const nodeChanged = service.packagesVersion(this._projectPath) !== packagesBefore
+            || (this.kind !== 'dotnet' && this.filesFromDisk !== fromDiskBefore);
         // Same list, or a failure that keeps the last one (or still none): the tree shows what it showed
         if (service.version(this._projectPath) === before) {
-            if (packagesChanged) {
+            if (nodeChanged) {
                 this._changeEmitter.fire();
             }
             return;
@@ -753,7 +779,7 @@ export class Project {
         // Nothing of the tree is shown yet (collapsed project): it reads the list when it is first expanded
         const anyExpanded = Array.from(this._collapsedState.values()).some(isCollapsed => !isCollapsed);
         if (!this._fileTree?.isLoaded && !anyExpanded) {
-            if (packagesChanged) {
+            if (nodeChanged) {
                 this._changeEmitter.fire();
             }
             return;

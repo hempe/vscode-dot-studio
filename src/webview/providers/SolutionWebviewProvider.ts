@@ -21,7 +21,7 @@ import * as fs from 'fs';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { filterHash, isSolutionFilter } from '../../services/solution/solutionFilter';
 import { pathKey } from '../../services/project/items/projectItems';
-import { FOCUSED_NODE_TYPE_CONTEXT, MenuCommandAction, menuCommands, nodeTypesWithAction } from '../../core/contextMenus';
+import { FOCUSED_NODE_TYPE_CONTEXT, MenuCommandAction, menuCommands, nodeTypesWithAction, MSBUILD_PROJECT, msbuildProjectOffers } from '../../core/contextMenus';
 import { DiagnosticsService } from '../../services/diagnostics/diagnosticsService';
 import { computeMarkers, scopeOf } from '../../services/diagnostics/diagnosticsRollup';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
@@ -37,6 +37,7 @@ import { PreviewSelectedItems } from '../../services/solution/previewSelectedIte
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
 
 import { handleAddNewItemAction, handleAddFileAction, handleAddFolderAction, handleCreateFileAction, handleCreateFolderAction, NewItemHost } from './solution/newItemHandlers';
+import { isMsbuildProjectFile } from '../../parsers/projectKind';
 
 const log = logger('SolutionWebviewProvider');
 
@@ -214,6 +215,11 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (action === 'rename') {
             // Rename is an inline edit in the tree, so hand it back to the webview
             sendToUi(this.webview, { type: 'startRename', payload: { nodeId } });
+            return;
+        }
+        // A key binding on an MSBuild project that is not a .NET project (Alt+Enter, Ctrl+Shift+A): only what its menu offers
+        if (SolutionTreeService.findNodeById(nodeId, this._cachedSolutionData ?? [])?.contextValue === MSBUILD_PROJECT && !msbuildProjectOffers(action)) {
+            log.debug(`${action} is not offered on ${nodeId}`);
             return;
         }
         // On a node of a multi-selection, commands of Visual Studio's multi-select act on all selected nodes
@@ -631,7 +637,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             } else {
                 this._updateViewDebouncer.trigger(); // Full refresh with expansion state preservation
             }
-        } else if (fileName.endsWith('.csproj') || fileName.endsWith('.vbproj') || fileName.endsWith('.fsproj')) {
+        } else if (isMsbuildProjectFile(fileName)) {
             log.debug(`Project file ${changeType}: ${fileName}`);
             this._updateViewDebouncer.trigger(); // Simple full refresh
         } else {

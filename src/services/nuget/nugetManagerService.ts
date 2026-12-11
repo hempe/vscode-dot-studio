@@ -18,6 +18,7 @@ import { UnloadedProjects } from '../solution/unloadedProjects';
 import { LocalNuGetPackage } from '../../webview/nuget-view/shared';
 import { collectTransitivePackages, readPackageGraphs } from './packageGraph';
 import { foldTransitiveIntoInstalled } from './transitiveFold';
+import { projectFileKind } from '../../parsers/projectKind';
 
 const log = logger('NuGetManagerService');
 
@@ -345,7 +346,7 @@ export class NuGetManagerService {
         }
         const projects = context.type === 'project'
             ? [context.target]
-            : [...(solution?.projects.keys() ?? [])].filter(project => !UnloadedProjects.isUnloaded(solution!.solutionPath, project));
+            : [...(solution?.projects.keys() ?? [])].filter(project => projectFileKind(project) === 'dotnet' && !UnloadedProjects.isUnloaded(solution!.solutionPath, project));
         const all: PackageAdvisories[] = [];
         let complete = true;
         // A few at a time: each is two dotnet processes that ask the feeds
