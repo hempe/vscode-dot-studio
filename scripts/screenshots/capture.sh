@@ -16,6 +16,7 @@ set -euo pipefail
 THEME="${1:-Default Dark Modern}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$REPO/docs/images"
+SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
 SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass solution-filter any-project-types gif-fsharp-order temporary-solution}"
@@ -32,8 +33,10 @@ CODE_PID=""
 APP_PID=""
 # Stops the sample web app of the attach scene (it runs in its own process group, apphost child included)
 stop_app() { [ -n "$APP_PID" ] && { kill -- "-$APP_PID" 2>/dev/null || true; APP_PID=""; }; return 0; }
+FIREFOX_PID=""
 cleanup() {
     stop_app
+    [ -n "$FIREFOX_PID" ] && kill "$FIREFOX_PID" 2>/dev/null || true
     [ -n "$FFMPEG_PID" ] && kill "$FFMPEG_PID" 2>/dev/null || true
     [ -n "$CODE_PID" ] && kill "$CODE_PID" 2>/dev/null || true
     [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true
@@ -52,10 +55,12 @@ pause() { sleep "${1:-1}"; }
 # Runs a command from the command palette
 command() { key ctrl+shift+p; pause 0.8; type_text "$1"; pause 1; key Return; pause "${2:-2}"; }
 # Saves the screen as docs/images/<name>.png, cropped to WxH+X+Y; by default the whole screen, title bar (menus) included
+# (SHOT_DIR: another folder than docs/images, the website's images for the site-* scenes)
 shot() {
+    local dir="${SHOT_DIR:-$OUT}"
     import -window root "$WORK/$1.png"
-    magick "$WORK/$1.png" -crop "${2:-${WIDTH}x${HEIGHT}+0+0}" +repage "$OUT/$1.png"
-    echo "  $OUT/$1.png"
+    magick "$WORK/$1.png" -crop "${2:-${WIDTH}x${HEIGHT}+0+0}" +repage "$dir/$1.png"
+    echo "  $dir/$1.png ($(du -k "$dir/$1.png" | cut -f1) KB)"
 }
 # Screen recording for the GIFs: record_start before the steps, record_stop <name> after; the whole screen,
 # the result is docs/images/<name>.gif (palette per file, so the colours stay close to the screen).
@@ -77,10 +82,16 @@ record_stop() {
     for (( i = 1; i <= REC_PARTS; i++ )); do echo "file '$WORK/rec-$i.mp4'" >> "$WORK/rec.txt"; done
     ffmpeg -loglevel error -y -f concat -safe 0 -i "$WORK/rec.txt" -c copy "$WORK/rec.mp4"
     rm -f "$WORK"/rec-*.mp4 "$WORK/rec.txt"; REC_PARTS=0
+    # record_stop <name> [WxH+X+Y]: with a crop box the GIF is that part of the screen at full size (the website's
+    # zoomed crops), else the whole screen scaled to GIF_WIDTH
+    local dir="${SHOT_DIR:-$OUT}" size="scale=$GIF_WIDTH:-1:flags=lanczos"
+    if [ -n "${2:-}" ]; then
+        local w h x y; IFS='x+' read -r w h x y <<< "$2"; size="crop=$w:$h:$x:$y"
+    fi
     ffmpeg -loglevel error -y -i "$WORK/rec.mp4" \
-        -vf "fps=$GIF_FPS,scale=$GIF_WIDTH:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
-        "$OUT/$1.gif"
-    echo "  $OUT/$1.gif ($(du -k "$OUT/$1.gif" | cut -f1) KB)"
+        -vf "fps=$GIF_FPS,$size,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
+        "$dir/$1.gif"
+    echo "  $dir/$1.gif ($(du -k "$dir/$1.gif" | cut -f1) KB)"
 }
 wants() { [[ " $SCENES " == *" $1 "* ]]; }
 
@@ -169,7 +180,7 @@ NO_DESKTOP=(env -u DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=disabled:)
 
 # --- a throwaway profile ---------------------------------------------------------------------------------------
 
-mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT"
+mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT" "$SITE_OUT"
 [ -n "$CSHARP_EXT" ] && ln -s "$CSHARP_EXT" "$WORK/extensions/"
 RUNTIME_EXT="$(ls -d "$HOME"/.vscode-oss/extensions/ms-dotnettools.vscode-dotnet-runtime-* "$HOME"/.vscode/extensions/ms-dotnettools.vscode-dotnet-runtime-* 2>/dev/null | tail -1 || true)"
 [ -n "$RUNTIME_EXT" ] && ln -s "$RUNTIME_EXT" "$WORK/extensions/"
@@ -1229,6 +1240,292 @@ if wants gif-fsharp-order; then
     command "View: Close All Editors" 1
     close_panel
     open_folder "$SOLUTION"
+fi
+
+# --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
+# Each scene: SHOT_DIR points shot and record_stop at the website's folder; crops are WxH+X+Y of the 1600x1000 screen
+
+if wants site-hero; then
+    echo "Scene: site-hero"
+    SHOT_DIR="$SITE_OUT"
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 3
+    tree_focus; tree_open Contoso src
+    xdotool mousemove 1000 600; pause 1.5
+    # Shop.Web's menu, opened right of the name so the tree stays readable; the pointer rests on Manage NuGet Packages...
+    click 420 "$(shop_web_y)" 3; pause 1.5
+    xdotool mousemove 560 557; pause 1
+    debug_shot site-hero
+    shot hero 1130x964+48+36
+    key Escape
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-solution; then
+    echo "Scene: site-solution"
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # The solution filter of the solution-filter scene: Shop.Core and Shop.Web of the seven projects
+    cat > "$SOLUTION/Shop.slnf" <<'JSON'
+{
+  "solution": {
+    "path": "Contoso.slnx",
+    "projects": [
+      "src\\Shop.Core\\Shop.Core.csproj",
+      "src\\Shop.Web\\Shop.Web.csproj"
+    ]
+  }
+}
+JSON
+    command ".NET: Open Solution..." 2
+    type_text "Shop.slnf"; pause 1; key Return; pause 6
+    tree_focus
+    tree_open Contoso src
+    click 400 "$TREE_TOP" 3; pause 2
+    # the pointer on Show Unloaded Projects
+    xdotool mousemove 500 473; pause 1
+    debug_shot site-solution
+    shot solution 700x720+40+40
+    key Escape
+    command ".NET: Open Solution..." 2
+    type_text "Contoso.slnx"; pause 1; key Return; pause 6
+    rm -f "$SOLUTION/Shop.slnf"
+    unset SHOT_DIR
+fi
+
+if wants site-nuget; then
+    echo "Scene: site-nuget"
+    SHOT_DIR="$SITE_OUT"
+    reset
+    command "Open NuGet Package Manager for Solution" 20
+    close_panel_button
+    # Updates, filtered to NUnit: its three packages (NUnit, NUnit.Analyzers, NUnit3TestAdapter), the first selected, its
+    # version picker open
+    click 688 88; pause 8
+    click 1000 126; type_text "NUnit"; pause 4
+    click 700 240; pause 5
+    click 1300 566; pause 2
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot site-nuget
+    shot nuget 1092x720+488+70
+    key Escape
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-csproj; then
+    echo "Scene: site-csproj"
+    SHOT_DIR="$SITE_OUT"
+    # An old Serilog in Shop.Core.csproj of the work copy (put back afterwards); the hover, then Ctrl+.
+    cp "$SOLUTION/src/Shop.Core/Shop.Core.csproj" "$WORK/Shop.Core.csproj.orig"
+    sed -i '0,/<ItemGroup>/s//<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" \/>/' "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
+    sleep 3
+    reset
+    key ctrl+p; type_text "Shop.Core.csproj"; pause 1.5; key Return
+    pause 10
+    close_panel_button; pause 1
+    click 1000 600
+    key ctrl+g; type_text "10:50"; key Return; pause 1
+    xdotool mousemove 1000 700; pause 1
+    record_start
+    pause 1.5
+    xdotool mousemove 960 272; pause 0.3; xdotool mousemove 975 272; pause 4
+    xdotool mousemove 1000 700; pause 1
+    key ctrl+period; pause 4
+    record_stop csproj 990x400+470+60
+    key Escape
+    command "View: Close All Editors" 1
+    cp "$WORK/Shop.Core.csproj.orig" "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
+    sleep 3
+    unset SHOT_DIR
+fi
+
+if wants site-refactor; then
+    echo "Scene: site-refactor"
+    SHOT_DIR="$SITE_OUT"
+    # The steps of gif-change-signature, cropped to the editor
+    reset
+    key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    key ctrl+g; type_text "5:20"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    key Down; pause 1.2; key Return; pause 4
+    key shift+Tab; pause 1.2
+    key space; pause 2.5
+    key Tab; pause 0.6; key Tab; pause 1.5
+    key Return; pause 5
+    key ctrl+p; type_text "Worker.cs"; pause 1.5; key Return; pause 2
+    key ctrl+g; type_text "14:30"; key Return; pause 3
+    record_stop refactor 1020x525+470+35
+    command "View: Close All Editors" 1
+    cp "$REPO/scripts/screenshots/sample/src/Shop.Core/Pricing/PriceCalculator.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
+    cp "$REPO/scripts/screenshots/sample/src/Shop.Worker/Worker.cs" "$SOLUTION/src/Shop.Worker/Worker.cs"
+    sleep 3
+    unset SHOT_DIR
+fi
+
+if wants site-startup; then
+    echo "Scene: site-startup"
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # Multiple startup projects, Start for Shop.Web and Shop.Worker; not applied (nothing written)
+    command "Configure Startup Projects..." 4
+    click 502 195; pause 1.5
+    click 965 477; pause 1; click 900 521; pause 1
+    click 965 513; pause 1; click 900 561; pause 1
+    xdotool mousemove 1000 900; pause 1
+    debug_shot site-startup
+    shot startup 860x565+485+82
+    click 1300 52
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-properties; then
+    echo "Scene: site-properties"
+    SHOT_DIR="$SITE_OUT"
+    # LangVersion from a Directory.Build.props (Inherited) and a post-build event in Shop.Web.csproj; both put back
+    cat > "$SOLUTION/Directory.Build.props" <<'XML'
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
+XML
+    cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
+    sed -i '$d' "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    cat >> "$SOLUTION/src/Shop.Web/Shop.Web.csproj" <<'XML'
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="mkdir -p &quot;$(SolutionDir)artifacts&quot;&#xD;&#xA;cp &quot;$(TargetPath)&quot; &quot;$(SolutionDir)artifacts/&quot;" />
+  </Target>
+
+</Project>
+XML
+    sleep 4
+    reset
+    tree_focus
+    tree_open Contoso src
+    tree_select Shop.Web; key alt+Return; pause 6
+    close_panel_button
+    click 520 162; pause 3
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot site-properties
+    shot properties 915x520+675+412
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/Directory.Build.props"
+    cp "$WORK/Shop.Web.csproj.orig" "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    sleep 3
+    unset SHOT_DIR
+fi
+
+if wants site-hotreload; then
+    echo "Scene: site-hotreload"
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # Start with Hot Reload on Shop.Web (dotnet watch in the "Shop.Web (watch)" terminal), the page in Firefox (its own
+    # profile in the work folder, no session D-Bus), an edit of Index.cshtml saved, the page reloaded: the app was not
+    # restarted; the page refreshes by itself (dotnet watch's browser refresh)
+    cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
+    key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
+    tree_focus; tree_open Contoso src
+    # Debug > Start with Hot Reload (the long menu is moved up to fit: fixed positions)
+    click 165 "$(shop_web_y)" 3; pause 1.5
+    click 280 522; pause 1.5
+    click 560 571; xdotool mousemove 1000 400; pause 18
+    mkdir -p "$WORK/firefox"
+    cat > "$WORK/firefox/user.js" <<'JS'
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.toolbars.bookmarks.visibility", "never");
+user_pref("browser.translations.automaticallyPopup", false);
+JS
+    "${NO_DESKTOP[@]}" MOZ_ENABLE_WAYLAND=0 WAYLAND_DISPLAY= firefox --no-remote --new-instance --profile "$WORK/firefox" \
+        --width 630 --height 420 http://localhost:5184 >"$WORK/firefox.log" 2>&1 &
+    FIREFOX_PID=$!
+    pause 12
+    xdotool windowmove "$(xdotool search --onlyvisible --class firefox | tail -1)" 960 60
+    pause 1
+    xdotool windowfocus "$WINDOW"; click 700 300
+    record_start
+    pause 2
+    key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
+    # saved: dotnet watch applies the change and refreshes the page in the browser by itself
+    type_text " to Contoso"; key ctrl+s; pause 7
+    record_stop hotreload 1130x935+470+40
+    kill "$FIREFOX_PID" 2>/dev/null || true; FIREFOX_PID=""
+    xdotool windowfocus "$WINDOW"; click 1000 300
+    command "Terminal: Kill the Active Terminal Instance" 5
+    cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch|Shop[.]Web/bin" >/dev/null || break; sleep 1; done
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-tests; then
+    echo "Scene: site-tests"
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # A first run fills the tree (7 of the sample's 17 tests fail on purpose); then only Shop.Core.Tests > Orders >
+    # OrderTests is open, which has one failure, FailsOnPurpose, with its file in the editor
+    command "Testing: Focus on Test Explorer View" 3
+    command "Test: Run All Tests" 30
+    command "Test: Collapse All" 1
+    xdotool mousemove 250 400; pause 1
+    # rows after Collapse All: 142 NUnitTests, 164 Tests, 186 XUnit2Tests; Tests opens to Catalog, Orders, Pricing
+    click 200 164; pause 1.5
+    click 200 208; pause 1.5
+    click 200 230; pause 1.5
+    key ctrl+p; type_text "Shop.Core.Tests/Orders/OrderTests.cs"; pause 1.5; key Return; pause 3
+    xdotool mousemove 1000 900; pause 1
+    debug_shot site-tests-before
+    record_start
+    pause 1
+    # Run Tests in the view's toolbar: the status bar counts and estimates while it runs
+    click 342 52; pause 7
+    # the failure's message in the editor opens the peek: Expected 2, Actual 1
+    click 745 549; pause 4
+    record_stop tests 1052x965+48+35
+    key Escape
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-coverage; then
+    echo "Scene: site-coverage"
+    SHOT_DIR="$SITE_OUT"
+    # Run with Coverage on Shop.Core.Tests (xunit.v3 on Microsoft.Testing.Platform): the one question adds
+    # Microsoft.Testing.Extensions.CodeCoverage to the project of the work copy (put back afterwards). PriceCalculator.cs
+    # has a line that throws (the sample's warning), so the lines after it are missed
+    cp "$SOLUTION/tests/Shop.Core.Tests/Shop.Core.Tests.csproj" "$WORK/Shop.Core.Tests.csproj.orig"
+    reset
+    command "Testing: Focus on Test Explorer View" 3
+    command "Test: Collapse All" 1
+    xdotool mousemove 250 164; pause 1
+    # the row's Run with Coverage button (third of its buttons)
+    click 447 164; pause 4
+    debug_shot site-coverage-question
+    click_dialog_button 3 3; pause 90
+    key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 4
+    # Test Explorer folded, so the Test Coverage view starts at the top; the generated files (obj) folded:
+    # rows 125 Shop.Core, 147 Catalog, 169 Product.cs, 191 ProductMapper.cs, 213 obj
+    click 100 81; pause 1.5
+    click 75 213; pause 1.5
+    xdotool mousemove 1000 990; pause 1
+    debug_shot site-coverage
+    shot coverage 1062x440+48+35
+    command "View: Close All Editors" 1
+    cp "$WORK/Shop.Core.Tests.csproj.orig" "$SOLUTION/tests/Shop.Core.Tests/Shop.Core.Tests.csproj"
+    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
+    unset SHOT_DIR
 fi
 
 # Last: it moves the window to another folder, the scenes above need Contoso
