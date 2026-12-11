@@ -152,6 +152,11 @@ SOLUTION="$WORK/Contoso"
 # Recompile in VS Code, so the warnings come from its build (Error List, tree markers)
 touch "$SOLUTION/src/Shop.Core/Orders/Order.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
 
+# VS Code runs without the session D-Bus and with its own password store: a file chooser or a keyring prompt would
+# otherwise come from the desktop's portal, on the user's real screen, not in Xvfb. The file dialogs are VS Code's own
+# (files.simpleDialog.enable: in the page, answered by typing the path), and so are the message boxes (window.dialogStyle)
+NO_DESKTOP=(env -u DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=disabled:)
+
 # --- a throwaway profile ---------------------------------------------------------------------------------------
 
 mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT"
@@ -175,7 +180,9 @@ cat > "$WORK/profile/User/settings.json" <<EOF
   "window.restoreWindows": "none",
   "window.title": "\${rootName}",
   "testing.automaticallyOpenTestResults": "neverOpen",
-  "dotnet.server.useOmnisharp": false
+  "dotnet.server.useOmnisharp": false,
+  "files.simpleDialog.enable": true,
+  "window.dialogStyle": "custom"
 }
 EOF
 # --- VS Code in a virtual display ------------------------------------------------------------------------------
@@ -183,14 +190,14 @@ EOF
 # The extension is installed from a .vsix, so the window is not an Extension Development Host (its title bar would say so)
 echo "Packaging and installing the extension"
 (cd "$REPO" && npx --no-install vsce package --no-dependencies --skip-license -o "$WORK/shinobi.vsix" >"$WORK/vsce.log" 2>&1) || { cat "$WORK/vsce.log"; exit 1; }
-"$CODE" --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --install-extension "$WORK/shinobi.vsix" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; exit 1; }
+"${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --install-extension "$WORK/shinobi.vsix" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; exit 1; }
 
 echo "Starting VS Code ($THEME)"
 Xvfb "$DISPLAY" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp >/dev/null 2>&1 &
 XVFB_PID=$!
 pause 2
 # Webviews stay blank with GPU compositing in Xvfb. dotnet watch (the hot reload scene) opens no browser
-DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1 "$CODE" --disable-gpu --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" \
+"${NO_DESKTOP[@]}" DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1 "$CODE" --password-store=basic --disable-gpu --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" \
     --disable-workspace-trust --new-window "$SOLUTION" >"$WORK/code.log" 2>&1 &
 CODE_PID=$!
 pause 20
@@ -813,7 +820,7 @@ if wants temporary-solution; then
     # A folder with two projects and no solution (Shop.Web references ..\Shop.Core): Visual Studio's temporary solution
     mkdir -p "$WORK/Shop"
     cp -r "$SOLUTION/src/Shop.Core" "$SOLUTION/src/Shop.Web" "$WORK/Shop/"
-    "$CODE" --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --reuse-window "$WORK/Shop" >>"$WORK/code.log" 2>&1
+    "${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --reuse-window "$WORK/Shop" >>"$WORK/code.log" 2>&1
     pause 15
     xdotool windowfocus "$WINDOW"
     tree_focus
