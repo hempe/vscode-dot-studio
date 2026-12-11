@@ -28,6 +28,23 @@ Checks and tests first, because they find the bugs:
   - [ ] The Solution Explorer inside VS Code's Explorer (`location`)
   - [ ] F# compile order: Add Above/Below, Move Up/Down
   - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
+- [ ] **Order of the remaining port work** (2026-12-11: what depends on something comes after it, the rest smallest first; S about a day, M a few, L more):
+  1. The Solution Explorer inside VS Code's Explorer (S)
+  2. Status bar: startup project and launch profile (S)
+  3. Test output verbosity (S)
+  4. Add New Item on the solution and solution folders (S, their #226)
+  5. Checks from their issues (S each, fixes only if broken): non-UTF-8 code page, Delete without a trash, CPU after a branch switch, MSBuild worker processes left behind
+  6. Pre-build and post-build events in Project Properties (S-M)
+  7. Entity Framework: Generate SQL Script..., Update Database to Migration... (S-M)
+  8. Any MSBuild project in the solution, with `.esproj` and `.sqlproj` icons (M, their #327)
+  9. F# compile order (M)
+  10. The tree follows the active solution configuration (M)
+  11. Convert to Central Package Management (M)
+  12. NuGet versions and completion in project files and `Directory.*.props` (M, after 11)
+  13. Options tab (M, once most settings exist)
+  14. Test Run Dashboard (M-L)
+  15. Code coverage (L, after 14)
+  16. DotRush decision, then own debugger, then debugging in an external terminal with netcoredbg, then own C# language server (L-XL, may come from DotRush)
 - [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
   - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
