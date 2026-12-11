@@ -194,6 +194,25 @@ describe('NuGet manager: refresh and package source', () => {
             expect(sent.some(message => message.type === 'searchPackages' || message.type === 'getNuGetData')).toBe(false);
         });
 
+        it('a package on two feeds shows under each of them, and once under All (#11)', () => {
+            render(<App />);
+            post({
+                type: 'nugetData',
+                payload: {
+                    installedPackages: [], projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                    updatesAvailable: [{ ...update('Serilog', 'nuget.org'), sourceNames: ['nuget.org', 'birs'] }],
+                    consolidatePackages: [],
+                },
+            });
+            fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+            choose('birs');
+            expect(screen.getAllByText('Serilog')).toHaveLength(1);
+            choose('nuget.org');
+            expect(screen.getAllByText('Serilog')).toHaveLength(1);
+            choose('All');
+            expect(screen.getAllByText('Serilog')).toHaveLength(1);
+        });
+
         it('All shows every package again; Consolidate has the filter too', () => {
             openLists();
             fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));

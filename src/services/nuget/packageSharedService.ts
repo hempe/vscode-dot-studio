@@ -65,7 +65,8 @@ export class PackageSharedService {
                     totalDownloads: metadata.totalDownloads,
                     versions: metadata.versions,
                     source: metadata.source,
-                    sourceName: metadata.sourceName
+                    sourceName: metadata.sourceName,
+                    sourceNames: metadata.sourceNames
                 };
             }
             return pkg;

@@ -25,6 +25,7 @@ Unreleased.
 
 ### Fixed
 
+- **NuGet manager: the feed filter of Updates and Consolidate** put a package under the first of your sources that has it; a package on both nuget.org and your own feed now shows under each, and once under All; Package Source Mapping still restricts it to the sources it names (#11).
 - **F# projects: new, renamed and deleted files** were not written to the `.fsproj` (the F# SDK adds no files by itself): a file made with Add New Item, Add File or Add Existing Item was not built, a renamed one dropped out of the build and a deleted one stayed in the project file; Include In Project wrote a `.fs` file as `None`. Now the project file follows, keeping the compile order (#25).
 - **MSBuild worker processes left behind:** the queries the extension runs by itself (the analyzers of a project with several project references, what a project contains, test projects) left MSBuild worker processes idling for 15 minutes; they now end with the query, as after Visual Studio's design-time builds. Builds you start follow `shinobi.build.reuseNodes` as before (reported in C# Solution Explorer's pull requests).
 - **A branch switch with Configuration Manager or Configure Startup Projects open:** the tab sent its state again for every file the switch changed in the open folders of the Solution Explorer (the Configuration Manager reading every project file each time); now once, when the changes stop (checked after vscode-solution-explorer's #297; the tree itself already redrew once).

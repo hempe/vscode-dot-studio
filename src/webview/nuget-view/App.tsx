@@ -128,7 +128,7 @@ export const App: React.FC = () => {
     const transitiveShown = transitiveExpanded || advisoryFilterActive;
     // The feed Updates and Consolidate show packages of ('' = all): the ones to update from your own feed, say
     const [listSource, setListSource] = useState('');
-    const fromListSource = (pkg: LocalNuGetPackage) => !listSource || pkg.sourceName === listSource;
+    const fromListSource = (pkg: LocalNuGetPackage) => !listSource || (pkg.sourceNames ?? (pkg.sourceName ? [pkg.sourceName] : [])).includes(listSource);
     const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource);
 
     // Fetch data when includePrerelease changes

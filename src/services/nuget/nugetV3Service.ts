@@ -189,11 +189,29 @@ export class NuGetV3Service {
     ): Promise<NuGetPackage | null> {
 
         // What each source answered: one line when none of them had the package, not one per source (a private feed saying 404
-        // for a public package is the normal case, a source that cannot be reached is not)
-        const outcomes: string[] = [];
-        for (const packageSource of packageSources) {
+        // for a public package is the normal case, a source that cannot be reached is not). Every source is asked (at once), since
+        // the feed filter of Updates and Consolidate shows a package under each source that has it (#11); the answer is cached per package
+        const outcomeOf = new Map<PackageSource, string>();
+        const answers = await Promise.all(packageSources.map(async packageSource => ({
+            packageSource, details: await this.getDetailsFromSource(packageId, packageSource, outcomeOf)
+        })));
+        const outcomes = packageSources.filter(packageSource => outcomeOf.has(packageSource)).map(packageSource => `${packageSource.name}: ${outcomeOf.get(packageSource)}`);
+        const found = answers.filter((answer): answer is { packageSource: PackageSource; details: NuGetPackage } => !!answer.details);
+        if (found.length > 0) {
+            return { ...found[0].details, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name) };
+        }
+        if (outcomes.length === 0 && packageSources.some(packageSource => packageSource.enabled && !packageSource.isLocal)) {
+            return null;
+        }
+
+        throw Object.assign(new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`), { reason: outcomes.join('; ') });
+    }
+
+    /** The package from one source: null when the source does not have it (or no answer, then `outcomeOf` says why) */
+    private static async getDetailsFromSource(packageId: string, packageSource: PackageSource, outcomeOf: Map<PackageSource, string>): Promise<NuGetPackage | null> {
+        {
             // A folder of packages has no registration service: skipping it saves three tries and their waits
-            if (!packageSource.enabled || packageSource.isLocal) continue;
+            if (!packageSource.enabled || packageSource.isLocal) return null;
             const accessToken = await NuGetCredentialManager.getSourceToken(packageSource);
             let outcome = 'no answer';
 
@@ -259,7 +277,7 @@ export class NuGetV3Service {
                     }
 
                     const details = this.parsePackageDetails(allItems, packageUrl);
-                    return details && { ...details, sourceName: packageSource.name };
+                    return details;
 
                 } catch (error) {
                     outcome = errorReason(error);
@@ -267,10 +285,9 @@ export class NuGetV3Service {
                     await new Promise(res => setTimeout(res, 1000 * (i + 1))); // Exponential backoff
                 }
             }
-            outcomes.push(`${packageSource.name}: ${outcome}`);
+            outcomeOf.set(packageSource, outcome);
+            return null;
         }
-
-        throw Object.assign(new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`), { reason: outcomes.join('; ') });
     }
 
     private static serviceIndexCache: Map<string, { timestamp: number, request: Promise<any> }> = new Map();
