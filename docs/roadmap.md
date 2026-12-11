@@ -61,7 +61,7 @@ Checks and tests first, because they find the bugs:
 - [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
   - [x] Delete without a trash (WSL, Remote-SSH, containers; their #298, #155): done, 1.3.0 (Delete only showed an error, and Delete Project had already removed the project from the solution; now it asks to delete permanently, as VS Code's Explorer does)
   - [x] CPU after a branch switch (their #297): done, 1.3.0 (a test fires 1002 watcher events at a project with its folders open: 2 MSBuild runs, 2 parses of the project file, the tree redraws once; only the Configuration Manager and Configure Startup Projects tabs, when open, sent their state once per event, now once per burst)
-  - [ ] To check: a rename that only changes case on Windows and macOS (their #238)
+  - [x] A rename that only changes case on Windows and macOS (their #238): works, checked on Windows CI with the 1.2 work
 - [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
   - [x] MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds: done, 1.3.0 (the analyzer query of a project with several project references left 2 worker nodes idling for 15 minutes; all background queries now pass `-nodeReuse:false`, as Visual Studio's design-time builds leave none; the Test Explorer's builds are builds the user started and follow `shinobi.build.reuseNodes`)
 - [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
