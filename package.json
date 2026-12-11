@@ -1660,23 +1660,28 @@
         },
         {
           "command": "shinobi.solutionExplorer.showUnloadedProjects",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded && !showsAllFiles",
           "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.saveAsSolutionFilter",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded && !showsAllFiles",
           "group": "04_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.hideUnloadedProjects",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && showsUnloaded",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && showsUnloaded && !showsAllFiles",
           "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.saveAsSolutionFilter",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && showsUnloaded",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && showsUnloaded && !showsAllFiles",
           "group": "04_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.saveAsSolutionFilter",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && hasUnloadedProjects && showsAllFiles",
+          "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.saveAsSolutionFilter",

@@ -95,9 +95,12 @@ describe('the tree with a solution filter open', () => {
         expect(root.showsUnloaded).toBe(true);
     });
 
-    it('Show All Files shows them too', async () => {
+    it('Show All Files shows them too, and the solution says so (no Show/Hide Unloaded Projects then)', async () => {
+        expect((await tree()).showsAllFiles).toBeUndefined();
         await ShowAllFiles.toggle();
-        expect(names((await tree()).children)).toEqual(['test', 'Tests', 'Core', 'Web']);
+        const root = await tree();
+        expect(names(root.children)).toEqual(['test', 'Tests', 'Core', 'Web']);
+        expect(root.showsAllFiles).toBe(true);
     });
 
     it('a plain solution keeps showing its unloaded projects and has no filter label', async () => {

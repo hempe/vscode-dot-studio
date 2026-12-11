@@ -36,6 +36,12 @@ describe('the solution row with a solution filter open', () => {
         expect(ctx.hasUnloadedProjects).toBe(true);
         expect(ctx.showsUnloaded).toBe(true);
         expect(ctx.hasUnloadedDependencies).toBeUndefined();
+        expect(ctx.showsAllFiles).toBeUndefined();
+    });
+
+    it('says when Show All Files is on (no Show/Hide Unloaded Projects then)', () => {
+        const { container } = render(<TreeNode {...props} node={{ ...node, showsAllFiles: true }} />);
+        expect(contextOf(container).showsAllFiles).toBe(true);
     });
 
     it('without a filter: no funnel, no note, no filterOpen', () => {

@@ -47,6 +47,12 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Hide Unloaded Projects |  | Hides the unloaded projects, as Visual Studio does when it opens a solution filter. |
 | Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
 
+**On the solution, while it has unloaded projects and Show All Files shows them anyway**
+
+| Command | Key | What it does |
+|---|---|---|
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
 **On the solution, while a solution filter with all its projects loaded is open**
 
 | Command | Key | What it does |

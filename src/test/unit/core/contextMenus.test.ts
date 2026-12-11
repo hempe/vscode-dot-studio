@@ -207,18 +207,19 @@ describe('contextMenus', () => {
             .map(entry => ({ group: entry.group, when: entry.when.replace(/^.*webviewSection == 'node' && /, '') }));
 
         it('offers Show Unloaded Projects on a solution with hidden unloaded projects, Hide Unloaded Projects once they show', () => {
-            expect(entries('showUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded" }]);
-            expect(entries('hideUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded" }]);
+            expect(entries('showUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded && !showsAllFiles" }]);
+            expect(entries('hideUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded && !showsAllFiles" }]);
         });
 
-        it('offers Save As Solution Filter... on a solution with unloaded projects or an open filter, after Show/Hide', () => {
+        it('offers Save As Solution Filter... on a solution with unloaded projects or an open filter, after Show/Hide (none while Show All Files shows everything)', () => {
             const save = entries('saveAsSolutionFilter');
             expect(save.map(entry => entry.when)).toEqual([
-                "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded",
-                "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded",
+                "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded && !showsAllFiles",
+                "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded && !showsAllFiles",
+                "nodeType == 'solution' && hasUnloadedProjects && showsAllFiles",
                 "nodeType == 'solution' && filterOpen && !hasUnloadedProjects",
             ]);
-            expect(save.map(entry => entry.group)).toEqual(['04_group@2', '04_group@2', '04_group@1']);
+            expect(save.map(entry => entry.group)).toEqual(['04_group@2', '04_group@2', '04_group@1', '04_group@1']);
         });
 
         it('keeps the build group before the new group and Save Solution As... after the solution menu', () => {

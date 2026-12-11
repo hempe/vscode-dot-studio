@@ -58,6 +58,8 @@ export const IN_TEST_PROJECT = 'inTestProject';
 export const FILTER_OPEN = 'filterOpen';
 export const HAS_UNLOADED_PROJECTS = 'hasUnloadedProjects';
 export const SHOWS_UNLOADED = 'showsUnloaded';
+/** On the solution row: Show All Files is on (it shows the unloaded projects anyway) */
+export const SHOWS_ALL_FILES = 'showsAllFiles';
 /** Key of loaded project rows whose references include unloaded projects */
 export const HAS_UNLOADED_DEPENDENCIES = 'hasUnloadedDependencies';
 
@@ -332,14 +334,19 @@ export type FlagMenu = { readonly flags: readonly string[]; readonly name: strin
 
 export const flagMenus: readonly FlagMenu[] = [
     {
-        flags: [HAS_UNLOADED_PROJECTS, `!${SHOWS_UNLOADED}`],
+        flags: [HAS_UNLOADED_PROJECTS, `!${SHOWS_UNLOADED}`, `!${SHOWS_ALL_FILES}`],
         name: 'On the solution, while it has unloaded projects that are hidden',
         menus: { solution: [[], [], [], ['showUnloadedProjects', 'saveAsSolutionFilter']] },
     },
     {
-        flags: [HAS_UNLOADED_PROJECTS, SHOWS_UNLOADED],
+        flags: [HAS_UNLOADED_PROJECTS, SHOWS_UNLOADED, `!${SHOWS_ALL_FILES}`],
         name: 'On the solution, while it shows its unloaded projects',
         menus: { solution: [[], [], [], ['hideUnloadedProjects', 'saveAsSolutionFilter']] },
+    },
+    {
+        flags: [HAS_UNLOADED_PROJECTS, SHOWS_ALL_FILES],
+        name: 'On the solution, while it has unloaded projects and Show All Files shows them anyway',
+        menus: { solution: [[], [], [], ['saveAsSolutionFilter']] },
     },
     {
         flags: [FILTER_OPEN, `!${HAS_UNLOADED_PROJECTS}`],

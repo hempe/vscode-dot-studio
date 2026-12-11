@@ -61,6 +61,8 @@ export interface ProjectNode {
     readonly hasUnloadedProjects?: boolean;
     /** The solution node: unloaded projects are shown in the tree now (Hide Unloaded Projects in the menu, else Show) */
     readonly showsUnloaded?: boolean;
+    /** The solution node: Show All Files is on, which shows unloaded projects anyway (no Show/Hide Unloaded Projects then) */
+    readonly showsAllFiles?: boolean;
     /** Loaded project nodes: a project they reference (directly or not) is unloaded (Load Direct Dependencies / Entire Dependency Tree) */
     readonly hasUnloadedDependencies?: boolean;
     /** Files the project does not contain (greyed out) or contains from elsewhere (link overlay); undefined for ordinary items */

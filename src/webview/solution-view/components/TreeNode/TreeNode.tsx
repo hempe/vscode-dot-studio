@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -342,6 +342,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     ...(node.filterName && { [FILTER_OPEN]: true }),
                     ...(node.hasUnloadedProjects && { [HAS_UNLOADED_PROJECTS]: true }),
                     ...(node.showsUnloaded && { [SHOWS_UNLOADED]: true }),
+                    ...(node.showsAllFiles && { [SHOWS_ALL_FILES]: true }),
                     ...(node.hasUnloadedDependencies && { [HAS_UNLOADED_DEPENDENCIES]: true }),
                     nodeId: nodeIdentifier,
                     preventDefaultContextMenuItems: true

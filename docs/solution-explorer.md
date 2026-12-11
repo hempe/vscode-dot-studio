@@ -223,7 +223,7 @@ As in Visual Studio:
 - **Reload Project with an unsaved project file** asks first: "Shop.Web.csproj has unsaved changes. Save them before reloading?" **Save** saves and reloads, **Don't Save** reloads from the file on disk (the editor keeps your changes), **Cancel** does nothing.
 - **Unload Project closes the project's editors** (the project file itself stays open, for Edit Project File). With changed files among them it asks once: "Shop.Core has unsaved changes in 1 file. Save them before unloading?" **Save All** saves them, **Don't Save** drops the changes, **Cancel** keeps the project loaded and the editors open.
 - **Load Direct Dependencies** and **Load Entire Dependency Tree** on a loaded project reload the unloaded projects it references, directly or also through other projects. They show only when the project references an unloaded project.
-- **Show Unloaded Projects** / **Hide Unloaded Projects** on the solution's menu shows or hides the unloaded projects, for the session. They show by default, except with a [solution filter](#solution-filters) open. Show All Files always shows them.
+- **Show Unloaded Projects** / **Hide Unloaded Projects** on the solution's menu shows or hides the unloaded projects, for the session. They show by default, except with a [solution filter](#solution-filters) open. Show All Files always shows them; while it is on, neither command is offered.
 - **Sync with Active Document** on a file of an unloaded project says so ("Product.cs belongs to Shop.Core, which is unloaded.") instead of finding nothing.
 
 ## Solution filters
