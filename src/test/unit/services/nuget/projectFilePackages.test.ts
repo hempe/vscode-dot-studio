@@ -72,6 +72,24 @@ describe('findPackageEntries', () => {
         expect(findPackageEntries(text).map(entry => [entry.id, entry.conditional])).toEqual([['A', true], ['B', true], ['C', false]]);
     });
 
+    it('a > inside a quoted attribute does not end the tag (review)', () => {
+        const text = `<ItemGroup Condition="'$(LangVersion)' > '10'">
+  <PackageReference Include="X" Condition="'$(LangVersion)' > '10'" Version="1.2.3" />
+  <PackageReference Include="Y" Condition="'$(A)' > '1'">
+    <Version>2.0.0</Version>
+  </PackageReference>
+</ItemGroup>`;
+        const entries = findPackageEntries(text);
+        expect(entries.map(entry => [entry.id, entry.version?.text, entry.conditional])).toEqual([['X', '1.2.3', true], ['Y', '2.0.0', true]]);
+        expect(text.slice(entries[0].span.start, entries[0].span.end)).toBe(`<PackageReference Include="X" Condition="'$(LangVersion)' > '10'" Version="1.2.3" />`);
+        expect(text.slice(entries[1].span.end - 19, entries[1].span.end)).toBe('</PackageReference>');
+    });
+
+    it('marks a ItemGroup Condition with a > in it, also after a > in an attribute', () => {
+        const text = `<ItemGroup Label="a > b" Condition="'$(X)' == 'y'">\n  <PackageReference Include="A" Version="1.0.0" />\n</ItemGroup>`;
+        expect(findPackageEntries(text).map(entry => entry.conditional)).toEqual([true]);
+    });
+
     it('skips commented-out references', () => {
         const text = '<!-- <PackageReference Include="Old" Version="1.0.0" /> -->\n<PackageReference Include="New" Version="2.0.0" />';
         expect(findPackageEntries(text).map(entry => entry.id)).toEqual(['New']);

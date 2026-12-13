@@ -78,6 +78,14 @@ function attributesIn(text: string, from: number, to: number): Attribute[] {
     return found;
 }
 
+/** The `>` that ends the start tag opened at `from` (a `>` inside a quoted attribute value, as in a Condition, does not); -1 when none */
+export function startTagEnd(text: string, from: number): number {
+    const pattern = /(?:[^>"']|"[^"]*"|'[^']*')*>/y;
+    pattern.lastIndex = from;
+    const match = pattern.exec(text);
+    return match ? from + match[0].length - 1 : -1;
+}
+
 function firstOf(text: string, from: number, chars: readonly string[]): number {
     const at = chars.map(char => text.indexOf(char, from)).filter(index => index !== -1);
     return at.length ? Math.min(...at) : -1;
@@ -91,7 +99,7 @@ function inConditionalGroup(text: string, offset: number): boolean {
     if (open === -1 || text.lastIndexOf('</ItemGroup>', offset) > open) {
         return false;
     }
-    const end = text.indexOf('>', open);
+    const end = startTagEnd(text, open);
     return /\bCondition\s*=/.test(text.slice(open, end === -1 ? offset : end));
 }
 
@@ -103,7 +111,7 @@ export function findPackageEntries(source: string): PackageEntry[] {
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(text))) {
         const tag = match[1] as PackageTag;
-        const tagEnd = text.indexOf('>', match.index);
+        const tagEnd = startTagEnd(text, match.index);
         if (tagEnd === -1) {
             break;
         }
@@ -186,11 +194,11 @@ export function contextAt(source: string, offset: number): PositionContext | und
             return undefined;
         }
         const parent = TAGS.map(tag => ({ tag, at: text.lastIndexOf(`<${tag}`, open) })).sort((a, b) => b.at - a.at)[0];
-        if (parent.at === -1 || text.slice(parent.at, open).includes(`</${parent.tag}>`) || /\/\s*>/.test(text.slice(parent.at, text.indexOf('>', parent.at) + 1))) {
+        if (parent.at === -1 || text.slice(parent.at, open).includes(`</${parent.tag}>`) || /\/\s*>/.test(text.slice(parent.at, startTagEnd(text, parent.at) + 1))) {
             return undefined;
         }
         const stop = firstOf(text, offset, ['<', '\n']);
-        const parentEnd = text.indexOf('>', parent.at);
+        const parentEnd = startTagEnd(text, parent.at);
         const attributes = attributesIn(text, parent.at + parent.tag.length + 1, parentEnd);
         const id = (attribute(attributes, 'Include') ?? attribute(attributes, 'Update'))?.value.trim();
         return id ? { kind: 'version', tag: parent.tag, id, typed: text.slice(start, offset), span: { start, end: stop === -1 ? text.length : stop } } : undefined;

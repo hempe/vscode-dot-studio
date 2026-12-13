@@ -3,6 +3,7 @@ import { ProjectFileEditor as Xml } from '../../parsers/projectFileEditor';
 import { setProperty } from '../../parsers/projectPropertyWriter';
 import { VersionUtils } from '../shared/versionUtils';
 import { t } from '../../core/i18n';
+import { startTagEnd } from './projectFilePackages';
 
 /**
  * Convert a solution to Central Package Management (NuGet's `Directory.Packages.props`), on the texts of its files:
@@ -270,7 +271,8 @@ const newline = (content: string) => content.includes('\r\n') ? '\r\n' : '\n';
 
 function removeVersion(text: string, reference: Reference): string {
     if (reference.versionKind === 'attribute') {
-        const close = text.search(/\/?>/);
+        // The start tag (a > in a quoted Condition does not end it): Version is an attribute of it, not of a child
+        const close = startTagEnd(text, 0);
         return text.slice(0, close).replace(VERSION_ATTRIBUTE_RE, '') + text.slice(close);
     }
     const without = text.replace(/\r?\n[ \t]*<Version\s*>[^<]*<\/Version\s*>|<Version\s*>[^<]*<\/Version\s*>/i, '');
@@ -281,7 +283,8 @@ function removeVersion(text: string, reference: Reference): string {
 
 function toOverride(text: string, reference: Reference): string {
     if (reference.versionKind === 'attribute') {
-        const close = text.search(/\/?>/);
+        // The start tag (a > in a quoted Condition does not end it): Version is an attribute of it, not of a child
+        const close = startTagEnd(text, 0);
         return text.slice(0, close).replace(VERSION_ATTRIBUTE_RE, (_all, space: string, equals: string, double?: string, single?: string) =>
             `${space}VersionOverride${equals}${double !== undefined ? `"${double}"` : `'${single}'`}`) + text.slice(close);
     }

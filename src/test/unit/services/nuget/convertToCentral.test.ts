@@ -58,6 +58,15 @@ describe('convert to Central Package Management: same versions', () => {
         expect(plan.overrides).toEqual([]);
     });
 
+    it('a > inside a quoted attribute (a Condition) does not end the tag: Version is removed or becomes VersionOverride (review: NU1008)', () => {
+        const ref = (id: string, version: string) => `    <PackageReference Include="${id}" Condition="'$(LangVersion)' > '10'" Version="${version}" />`;
+        const plan = convert([project('App', sdk(ref('X', '1.2.3'))), project('Lib', sdk(ref('X', '1.2.3')))]);
+        expect(edited(plan, proj('App'))).toBe(sdk(`    <PackageReference Include="X" Condition="'$(LangVersion)' > '10'" />`));
+
+        const overrides = convert([project('App', sdk(ref('X', '1.0.0'))), project('Lib', sdk(ref('X', '2.0.0'))), project('Web', sdk(ref('X', '2.0.0')))], 'override');
+        expect(edited(overrides, proj('App'))).toBe(sdk(`    <PackageReference Include="X" Condition="'$(LangVersion)' > '10'" VersionOverride="1.0.0" />`));
+    });
+
     it('removes a Version child element; a reference left without children closes itself', () => {
         const plan = convert([project('App', sdk(`    <PackageReference Include="Serilog">
       <Version>3.1.1</Version>
