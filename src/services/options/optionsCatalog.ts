@@ -126,6 +126,7 @@ export function readOptionDefinitions(configuration: unknown): OptionDefinition[
                 control,
                 description: text(schema.markdownDescription) ?? text(schema.description) ?? '',
                 ...(choices ? { choices } : {}),
+                ...(control === 'number' && types(schema).includes('integer') ? { integer: true } : {}),
                 ...(number(schema.minimum) !== undefined ? { minimum: number(schema.minimum) } : {}),
                 ...(number(schema.maximum) !== undefined ? { maximum: number(schema.maximum) } : {}),
                 nullable: types(schema).includes('null'),

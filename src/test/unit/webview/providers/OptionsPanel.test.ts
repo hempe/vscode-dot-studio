@@ -142,6 +142,8 @@ test('values that do not fit the setting, other keys and workspace writes of use
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.location', value: 'nowhere', scope: 'user' });
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.previewSelectedItems', value: 'yes', scope: 'user' });
     await panel().receive({ type: 'set', key: 'shinobi.build.maxCpuCount', value: 0, scope: 'user' });
+    // An integer setting: 2.5 CPUs would reach settings.json and the build would ignore it
+    await panel().receive({ type: 'set', key: 'shinobi.build.maxCpuCount', value: 2.5, scope: 'user' });
     await panel().receive({ type: 'set', key: 'editor.fontSize', value: 40, scope: 'user' });
     await panel().receive({ type: 'set', key: 'shinobi.refactorings.disabled', value: [], scope: 'workspace' });
     expect(mockUpdate).not.toHaveBeenCalled();

@@ -15,7 +15,7 @@ const SETTINGS: OptionSetting[] = [
     },
     {
         key: 'shinobi.build.maxCpuCount', title: 'Maximum number of parallel project builds', page: ['Projects and Solutions', 'Build and Run'],
-        control: 'number', description: 'CPUs', minimum: 1, nullable: true, userOnly: false, default: null, inspect: { defaultValue: null },
+        control: 'number', integer: true, description: 'CPUs', minimum: 1, nullable: true, userOnly: false, default: null, inspect: { defaultValue: null },
     },
     {
         key: 'shinobi.refactorings.disabled', title: 'Refactorings turned off', page: ['Text Editor', 'C#', 'Refactorings'],
@@ -82,6 +82,12 @@ describe('Options App', () => {
         fireEvent.click(screen.getByLabelText('Solution Explorer location'));
         fireEvent.click(screen.getAllByRole('option').find(option => option.getAttribute('data-value') === 'sidebar')!);
         expect(last(sent)).toEqual({ type: 'set', key: 'shinobi.solutionExplorer.location', value: 'sidebar', scope: 'user' });
+    });
+
+    it('the box of an integer setting steps by whole numbers', () => {
+        setup();
+        fireEvent.click(screen.getByRole('treeitem', { name: 'Build and Run' }));
+        expect(screen.getByLabelText('Maximum number of parallel project builds').getAttribute('step')).toBe('1');
     });
 
     it('a number is written on Enter, empty is no value', () => {
