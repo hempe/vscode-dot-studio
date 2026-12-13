@@ -9,18 +9,9 @@
 //   Project Only writes VersionOverride into App.csproj without a question, OptOut keeps the central version
 // - a project the SDK cannot evaluate (an Import of a missing file) shows "version not known" and nothing in Updates
 // Not covered: the GIF docs/images/central-packages.gif (a person compares it).
-import { openSolutionExplorer, expandPath, rowInfo, rows, settle, openNuGetManager, modal, part, check } from './lib.mjs';
-import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, chooseVersion, button, projectVersions, text } from './cpm-lib.mjs';
+import { openSolutionExplorer, expandPath, settle, openNuGetManager, modal, part, check } from './lib.mjs';
+import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, chooseVersion, button, projectVersions, text, expandAfter, projectPackages, childrenOf, rowIndex } from './cpm-lib.mjs';
 
-const under = async (tree, parentName) => {
-    // The rows below a row (deeper than it, up to the next row of its depth)
-    const all = await rows(tree);
-    const at = all.findIndex(r => r.name === parentName || r.name.startsWith(`${parentName}`));
-    if (at < 0) return [];
-    const out = [];
-    for (const r of all.slice(at + 1)) { if (r.depth <= all[at].depth) break; out.push(r.name); }
-    return out;
-};
 
 await part('tree and solution manager', async () => {
     const cpm = await prepareCpm();
@@ -29,27 +20,23 @@ await part('tree and solution manager', async () => {
     try {
         const tree = await openSolutionExplorer(win);
         await settle(win, tree);
-        await expandPath(win, tree, ['Central', 'App', 'Dependencies', 'Packages']);
+        const has = async (project, name) => (await projectPackages(tree, project)).some(row => row.startsWith(name));
+        await expandAfter(win, tree, ['Central', 'App', 'Dependencies', 'Packages']);
         for (const name of ['Newtonsoft.Json (13.0.1)', 'Polly (8.1.0)', 'Serilog (3.1.1)', 'Microsoft.SourceLink.GitHub (8.0.0, global)']) {
-            check(`App's Packages show ${name}`, await until(win, async () => !!await rowInfo(tree, name), 30), JSON.stringify(await under(tree, 'Packages')));
+            check(`App's Packages show ${name}`, await until(win, () => has('App', name), 30), JSON.stringify(await projectPackages(tree, 'App')));
         }
-        await expandPath(win, tree, ['Override', 'Dependencies', 'Packages']);
-        check('Override shows Newtonsoft.Json (13.0.2, override)', await until(win, async () => !!await rowInfo(tree, 'Newtonsoft.Json (13.0.2, override)'), 30), JSON.stringify((await rows(tree)).map(r => r.name)));
-        // The other projects one at a time: closed again so that "Packages" names one row
-        await win.keyboard.press('ArrowLeft');
-        for (const name of ['App', 'Override']) { await tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${name}"]`) }).first().click(); await win.keyboard.press('ArrowLeft'); }
-        await expandPath(win, tree, ['GlobalOnly', 'Dependencies']);
-        const globalDeps = await under(tree, 'Dependencies');
+        await expandAfter(win, tree, ['Override', 'Dependencies', 'Packages']);
+        check('Override shows Newtonsoft.Json (13.0.2, override)', await until(win, () => has('Override', 'Newtonsoft.Json (13.0.2, override)'), 30), JSON.stringify(await projectPackages(tree, 'Override')));
+        await expandAfter(win, tree, ['GlobalOnly', 'Dependencies']);
+        const globalDeps = await childrenOf(tree, 'Dependencies', await rowIndex(tree, 'GlobalOnly'));
         check('GlobalOnly has a Dependencies node with Packages', globalDeps.some(n => n.startsWith('Packages')), JSON.stringify(globalDeps));
-        await expandPath(win, tree, ['Packages']);
+        await expandAfter(win, tree, ['GlobalOnly', 'Dependencies', 'Packages']);
         await settle(win, tree);
-        const globalOnly = (await under(tree, 'Packages')).filter(n => !/^(Analyzers|Frameworks)/.test(n));
+        const globalOnly = await projectPackages(tree, 'GlobalOnly');
         check('GlobalOnly\'s Packages has only the global package', globalOnly.length === 1 && /^Microsoft\.SourceLink\.GitHub \(8\.0\.0, global\)/.test(globalOnly[0]), JSON.stringify(globalOnly));
-        await tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="GlobalOnly"]') }).first().click();
-        await win.keyboard.press('ArrowLeft');
-        await expandPath(win, tree, ['OptOut', 'Dependencies', 'Packages']);
+        await expandAfter(win, tree, ['OptOut', 'Dependencies', 'Packages']);
         await settle(win, tree);
-        const optOut = await under(tree, 'Packages');
+        const optOut = await projectPackages(tree, 'OptOut');
         check('OptOut shows Serilog and no global package', optOut.some(n => n.startsWith('Serilog (3.1.1)')) && !optOut.some(n => /SourceLink/.test(n)), JSON.stringify(optOut));
 
         const manager = await openNuGetManager(win);

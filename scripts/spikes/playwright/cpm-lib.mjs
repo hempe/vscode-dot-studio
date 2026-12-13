@@ -1,12 +1,16 @@
 // Helpers of the Central Package Management checks (check-cpm-*.mjs): a copy of src/__fixtures__/central-packages/cpm whose packages come
 // from a local feed (packages packed with `dotnet pack` into a folder in the check's /tmp copy, served by startFeed), a throwaway HOME,
 // and the NuGet manager's controls (the version dropdown, the buttons, the lists).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { prepareFixture, isolateHome, sh, startFeed, findFrame, contextMenu, runCommand, launch as launchCode } from './lib.mjs';
+import { prepareFixture, isolateHome, sh, startFeed, findFrame, contextMenu, runCommand, expandPath, launch as launchCode } from './lib.mjs';
 
 /** lib.mjs's launch with the passwords kept in a file (no keyring asked for, also on a desktop without one) */
 export const launch = (ws, options = {}) => launchCode(ws, { ...options, args: ['--password-store=basic', ...(options.args ?? [])] });
+
+// The user's package cache, read before isolateHome changes HOME
+const realPackages = join(homedir(), '.nuget', 'packages');
 
 /** The versions on the local feed: SourceLink has no newer version (Updates must not list it), the others have */
 export const FEED = {
@@ -35,6 +39,15 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const built = await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
     const pack = (id, version) => sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:PackageId=${id} -p:Version=${version} -o "${feedDir}"`);
     for (const [id, versions] of Object.entries(packages)) for (const version of versions) await pack(id, version);
+    // A machine whose .NET 8 SDK lacks the ASP.NET Core targeting pack (seen on Arch) restores it as a package: its copies from the user's cache
+    // go on the feed (the CI runners have the pack and need none)
+    const aspnet = join(realPackages, 'microsoft.aspnetcore.app.ref');
+    if (existsSync(aspnet)) {
+        for (const version of readdirSync(aspnet).filter(v => v.startsWith('8.'))) {
+            const file = join(aspnet, version, `microsoft.aspnetcore.app.ref.${version}.nupkg`);
+            if (existsSync(file)) copyFileSync(file, join(feedDir, `microsoft.aspnetcore.app.ref.${version}.nupkg`));
+        }
+    }
     const feed = await startFeed(feedDir);
     writeFileSync(join(ws.folder, 'nuget.config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
     const restored = restore ? await sh(ws, `dotnet restore ${restore} --disable-build-servers`) : '';
@@ -60,6 +73,8 @@ export async function closeEditors(win) {
 
 /** Opens a project's NuGet manager from its context menu; returns the frame */
 export async function openProjectManager(win, tree, project) {
+    // The solution row opened first (left alone when it is open)
+    await expandPath(win, tree, ['Central']);
     await contextMenu(win, tree, project, ['Manage NuGet Packages...']);
     return findFrame(win, /Browse\s+Installed\s+Updates/, 60);
 }
@@ -171,4 +186,13 @@ export async function projectPackages(tree, project) {
     const p = await rowIndex(tree, project);
     const d = await rowIndex(tree, 'Dependencies', p);
     return childrenOf(tree, 'Packages', d);
+}
+
+/** Searches on the Browse tab (the text, then Enter) */
+export async function search(win, manager, query) {
+    await openTab(win, manager, 'Browse');
+    const box = manager.getByPlaceholder('Search for packages...');
+    await box.fill(query);
+    await box.press('Enter');
+    await until(win, async () => !/Browse \(0\)/.test(await text(manager)), 30);
 }

@@ -8,7 +8,7 @@
 // - the same on Legacy (CPM off): a PackageReference with a Version attribute
 import { openSolutionExplorer, settle, modal, part, check, clearToasts } from './lib.mjs';
 import {
-    prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, chooseVersion, button, text, expandAfter, projectPackages,
+    prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, chooseVersion, button, text, expandAfter, projectPackages, search,
 } from './cpm-lib.mjs';
 
 const PROPS = `<Project>
@@ -96,8 +96,7 @@ try {
 
     const installFromBrowse = async project => {
         const manager = await openProjectManager(win, tree, project);
-        await openTab(win, manager, 'Browse');
-        await manager.getByPlaceholder('Search for packages...').fill('Humanizer');
+        await search(win, manager, 'Humanizer');
         await selectPackage(win, manager, 'Humanizer.Core');
         await button(manager, 'Install').click();
     };

@@ -41,7 +41,9 @@ const override = `<Project Sdk="Microsoft.NET.Sdk">
 async function updateSerilog(win, manager) {
     await openTab(win, manager, 'Updates');
     await until(win, async () => await packageRow(manager, 'Serilog').count() > 0, 60);
-    await packageRow(manager, 'Serilog').getByRole('checkbox').evaluate(e => e.click());
+    // Ticked once: a tick stays after a cancelled update
+    const box = packageRow(manager, 'Serilog').getByRole('checkbox');
+    if (!await box.evaluate(e => e.checked)) await box.evaluate(e => e.click());
     await until(win, async () => /Update Selected \(1\)/.test(await text(manager)), 10);
     await button(manager, 'Update Selected (1)').click();
 }

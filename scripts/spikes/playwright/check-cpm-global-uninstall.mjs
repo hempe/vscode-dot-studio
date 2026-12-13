@@ -8,7 +8,7 @@
 // - Uninstall Polly from App asks whether to remove its now unused PackageVersion: Cancel keeps it in Packages.Extra.props; Uninstall of Serilog
 //   from OptOut and then App, answered with Remove, takes its PackageVersion out of Directory.Packages.props
 import { openSolutionExplorer, settle, modal, part, check, clearToasts, openNuGetManager } from './lib.mjs';
-import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, button, text, packageRow } from './cpm-lib.mjs';
+import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, button, text, packageRow, search } from './cpm-lib.mjs';
 
 const SOURCELINK = 'Microsoft.SourceLink.GitHub';
 const cpm = await prepareCpm();
@@ -67,8 +67,7 @@ try {
 
     await part('Install on OptOut takes its opt-out back', async () => {
         const manager = await openProjectManager(win, tree, 'OptOut');
-        await openTab(win, manager, 'Browse');
-        await manager.getByPlaceholder('Search for packages...').fill('SourceLink');
+        await search(win, manager, 'Humanizer');
         await selectPackage(win, manager, SOURCELINK);
         await button(manager, 'Install').click();
         const question = await modal(win, 5);

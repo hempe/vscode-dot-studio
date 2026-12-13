@@ -8,7 +8,7 @@
 //   tree and the manager
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openSolutionExplorer, settle, sh, modal, part, check, clearToasts, openNuGetManager, runCommand, editorTabs } from './lib.mjs';
+import { openSolutionExplorer, settle, sh, modal, part, check, clearToasts, openNuGetManager, runCommand, editorTabs, findFrame } from './lib.mjs';
 import {
     prepareCpm, launch, until, openTab, selectPackage, button, packageRow, projectVersions, expandAfter, projectPackages,
 } from './cpm-lib.mjs';
@@ -87,7 +87,12 @@ await part('a props file outside the folder', async () => {
         writeFileSync(shared, readFileSync(shared, 'utf8').replace('Version="8.1.0"', 'Version="8.2.0"'));
         await win.waitForTimeout(2000);
         await win.locator('.tabs-container .tab').filter({ hasText: /NuGet/ }).first().click();
-        check('clicking the manager\'s tab shows App v8.2.0', await until(win, async () => (await projectVersions(manager, ['App'])).App === 'v8.2.0', 60), JSON.stringify(await projectVersions(manager, ['App'])));
+        // The webview's page is built again when its tab comes back: the frame is a new one
+        await win.waitForTimeout(1500);
+        const shown = await findFrame(win, /Browse\s+Installed\s+Updates/, 30);
+        await openTab(win, shown, 'Installed');
+        await selectPackage(win, shown, 'Polly');
+        check('clicking the manager\'s tab shows App v8.2.0', await until(win, async () => (await projectVersions(shown, ['App'])).App === 'v8.2.0', 60), JSON.stringify(await projectVersions(shown, ['App'])));
     } finally { await app.close(); cpm.feed.close(); }
 });
 
