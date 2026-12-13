@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shinobi .NET Studio — Solution Explorer, NuGet and project tools for .NET in VS Code</title>
-<meta name="description" content="A VS Code extension for .NET solutions: Solution Explorer, NuGet Package Manager, Project Properties, Test Explorer with code coverage, Error List and refactorings, with Visual Studio's context menus and dialogs. MIT licence; no C# Dev Kit needed.">
+<meta name="description" content="A VS Code extension for .NET solutions: Solution Explorer, NuGet Package Manager, Project Properties, Test Explorer with code coverage, Error List and refactorings, with context menus and dialogs modelled on Visual Studio's. MIT licence; no C# Dev Kit needed.">
 <meta property="og:title" content="Shinobi .NET Studio">
 <meta property="og:description" content="A VS Code extension for .NET solutions. Context menus and dialogs follow Visual Studio's. Needs the C# extension; C# Dev Kit is not needed. MIT licence.">
 <meta name="theme-color" content="#0d0e11">
@@ -241,7 +241,7 @@
         <a class="btn" href="https://open-vsx.org/extension/shinobi/dotnet-studio">Open VSX</a>
         <a class="btn" href="https://github.com/hempe/vscode-dot-studio">GitHub</a>
       </div>
-      <div class="works"><span>This extension sends no telemetry</span><span><b>VS Code</b> and <b>VSCodium</b>; loads in Cursor and Windsurf (not tried past their login screens)</span><span><b>Linux · macOS · Windows</b></span><span><b>.sln · .slnx · .slnf</b></span></div>
+      <div class="works"><span>This extension sends no telemetry</span><span><b>VS Code</b> and <b>VSCodium</b>; loads in Cursor and Windsurf (not tried past their login screens)</span><span><b>Linux · Windows</b>; <b>macOS</b> (automated tests only)</span><span><b>.sln · .slnx · .slnf</b></span></div>
     </div>
     <div class="shot img" data-shot="hero"><img src="assets/images/hero.png" width="1130" height="964" alt="The Solution Explorer with the Contoso sample open, the context menu of the web project Shop.Web, and Order.cs in the editor"></div>
   </div>
@@ -253,7 +253,7 @@
     <div class="lead"><h2>For teams</h2></div>
     <ul class="list">
       <li><b>Licence and cost:</b> MIT. No cost, no account, no seat count, any company size. The C# extension it needs is free; Microsoft's build may be used only in VS Code and Visual Studio, and the open-source build (<code>muhammad-sammy.csharp</code>) works in VSCodium and other Open VSX editors. C# Dev Kit, which needs a Visual Studio subscription in larger companies, is not needed.</li>
-      <li><b>Mixed teams:</b> the solution and project files stay in Visual Studio's format and nothing is converted, so colleagues on Visual Studio and on VS Code work on the same branch. What VS Code adds is listed in <a href="#writes">What it writes</a>.</li>
+      <li><b>Mixed teams:</b> the solution and project files stay in Visual Studio's format and nothing is converted without asking (the extension offers <code>.sln</code> to <code>.slnx</code>, which you can decline), so colleagues on Visual Studio and on VS Code work on the same branch. What VS Code adds is listed in <a href="#writes">What it writes</a>.</li>
       <li><b>Telemetry:</b> none from this extension (<a href="#faq-privacy">what goes online</a>).</li>
       <li><b>Rollout:</b> add it to the repository's <code>.vscode/extensions.json</code>; VS Code then offers it to everyone who opens the folder. VSCodium users install <code>muhammad-sammy.csharp</code> instead of <code>ms-dotnettools.csharp</code>.
 <pre class="code"><code>{
@@ -272,17 +272,17 @@
 <section id="solution" class="paper block">
   <div class="wrap">
     <div class="lead"><h2>Solution Explorer</h2>
-      <p>Solution folders and items, Dependencies, file nesting, solution filters, Unload and Reload Project. Context menus as in Visual Studio; its Solution Explorer keys (<kbd>Ctrl+Shift+A</kbd>, <kbd>F2</kbd>, <kbd>Alt+Enter</kbd>, <kbd>Ctrl+[, S</kbd>).</p>
+      <p>Solution folders and items, Dependencies, file nesting, solution filters, Unload and Reload Project. Context menus modelled on Visual Studio's, and its Solution Explorer keys (<kbd>Ctrl+Shift+A</kbd>, <kbd>F2</kbd>, <kbd>Alt+Enter</kbd>, <kbd>Ctrl+[, S</kbd>).</p>
     </div>
     <div class="big">
       <div class="shot img" data-shot="solution"><img src="assets/images/solution.png" width="700" height="720" alt="A solution filter open: Contoso, Shop (2 of 7 projects), and the solution's menu with Show Unloaded Projects and Save As Solution Filter..." loading="lazy"></div>
       <ul class="points">
         <li><h3>.sln, .slnx and .slnf</h3><p>Solution filters, Unload / Reload Project, Load Direct Dependencies, Load Entire Dependency Tree, Save As Solution Filter.</p></li>
-        <li><h3>Project types</h3><p>SDK-style C#, F# (compile order) and VB, plus any other MSBuild project the solution lists, with its files and Build.</p></li>
+        <li><h3>Project types</h3><p>SDK-style C#, F# (compile order) and VB. Other MSBuild projects the solution lists (SQL, JavaScript, shared, Docker Compose…) show with their files and build with <code>dotnet build</code> where their SDK allows it; no designers, Dependencies or Properties for them.</p></li>
         <li><h3>File and project operations</h3><p>Add New Item on projects and the solution, Add As Link, drag and drop, Cut and Paste, <kbd>Ctrl+Shift+A</kbd>.</p></li>
       </ul>
     </div>
-    <p class="types">Project types: <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">ASP.NET Core</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Blazor</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Razor Pages</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Web API</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#startup-project">Worker</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#startup-project">Console</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/templates.md#add-new-project">Class libraries</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">React / Angular (.esproj)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">SQL (.sqlproj)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">Docker Compose (shown and built)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#f-compile-order">F#</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#the-tree">VB</a></p>
+    <p class="types">Project types: <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">ASP.NET Core</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Blazor (server-side debugging only)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Razor Pages</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#launch-profiles">Web API</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#startup-project">Worker</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/run-and-debug.md#startup-project">Console</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/templates.md#add-new-project">Class libraries</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">React / Angular (.esproj)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">SQL (.sqlproj)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#other-project-types">Docker Compose (files only)</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#f-compile-order">F#</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md#the-tree">VB</a></p>
     <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/solution-explorer.md">The Solution Explorer in detail →</a>
   </div>
 </section>
@@ -304,12 +304,12 @@
 <section class="paper block">
   <div class="wrap">
     <div class="lead"><h2>Refactorings, Code Cleanup, Error List</h2>
-      <p>Refactorings the C# language server lacks, and Visual Studio's Extract Interface dialog, in the <kbd>Ctrl+.</kbd> menu. They run inside the C# extension's language server as a small .NET assembly that ships with this extension; nothing else is installed.</p>
+      <p>Refactorings the C# language server lacks, and an Extract Interface dialog like Visual Studio's, in the <kbd>Ctrl+.</kbd> menu. They run inside the C# extension's language server as a small .NET assembly that ships with this extension; nothing else is installed.</p>
     </div>
     <div class="big">
       <div class="shot img" data-shot="refactor"><img src="assets/images/refactor.gif" width="1020" height="524" alt="Change Signature on PriceCalculator.Total: the parameters net and quantity swapped in the form, then the call in Worker.cs follows" loading="lazy"></div>
       <ul class="points">
-        <li><h3>Refactorings</h3><p>Change Signature, Extract Class, Extract Superclass, Extract Members to Partial Class, Pull Members Up / Push Members Down, Use Base Type Where Possible, Convert Abstract Class ↔ Interface, Move Type to Namespace, an Extract Method checked by the compiler; Extract Interface with Visual Studio's dialog, next to the server's own.</p></li>
+        <li><h3>Refactorings</h3><p>Change Signature, Extract Class, Extract Superclass, Extract Members to Partial Class, Pull Members Up / Push Members Down, Use Base Type Where Possible, Convert Abstract Class ↔ Interface, Move Type to Namespace, an Extract Method checked by the compiler; Extract Interface with a dialog like Visual Studio's, next to the server's own.</p></li>
         <li><h3>Code Cleanup</h3><p>Formatting, unused usings and <code>.editorconfig</code> fixes (<code>dotnet format</code>) from the context menu of a file, folder, project or solution; <kbd>Ctrl+K, Ctrl+E</kbd> for the open file.</p></li>
         <li><h3>Error List</h3><p>Build and language-server diagnostics in one sortable table, with links to each rule's docs. It shows the last build's errors plus live errors for open files.</p></li>
       </ul>
@@ -321,7 +321,7 @@
 <section class="dark block">
   <div class="wrap">
     <div class="lead"><h2>Build, run and debug</h2>
-      <p>Startup project and launch profiles, multiple startup projects, Hot Reload (without the debugger), Configuration Manager, Project Properties, Publish. Multiple startup projects (<code>.slnLaunch</code>), configurations (<code>.sln</code>/<code>.slnx</code>), project properties (<code>.csproj</code>) and publish profiles (<code>.pubxml</code>) are stored in the files Visual Studio uses. The single startup project is stored in <code>.vscode/</code>.</p>
+      <p>Startup project and launch profiles, multiple startup projects, Hot Reload (without the debugger), Configuration Manager, Project Properties, Publish to a folder. Multiple startup projects (<code>.slnLaunch</code>), configurations (<code>.sln</code>/<code>.slnx</code>), project properties (<code>.csproj</code>) and publish profiles (<code>.pubxml</code>) are stored in the files Visual Studio uses. The single startup project is stored in <code>.vscode/</code>.</p>
     </div>
     <div class="rows">
       <div class="row"><h3>Multiple startup projects</h3><p>Several startup projects in <code>.slnLaunch</code>. The status bar shows what F5 starts.</p>
@@ -365,7 +365,7 @@
         <tr><th scope="row">Licence</th><td class="us">MIT</td><td>Free for individuals, open source and education; other organizations: up to 5 users, unless they have more than 250 PCs or users or USD 1 million revenue, then a Visual Studio Professional or Enterprise subscription</td><td>Free for non-commercial use; commercial use needs a ReSharper, dotUltimate or All Products Pack subscription</td></tr>
         <tr><th scope="row">Backed by</th><td class="us">An independent open-source project (MIT); source on GitHub</td><td>Microsoft</td><td>JetBrains</td></tr>
         <tr><th scope="row">Editors</th><td class="us">VS Code, VSCodium; loads in Cursor and Windsurf (not tried past their login screens)</td><td>Microsoft's VS Code, vscode.dev and Codespaces only</td><td>VS Code and Open VSX editors</td></tr>
-        <tr><th scope="row">Solution Explorer</th><td class="us">.sln, .slnx, .slnf; tree, context menus and keys as in Visual Studio; Unload / Reload Project</td><td>Its own view (C# Project Details): add project, file and reference, build, rebuild, clean, publish; opens .slnf; no Unload Project</td><td>.sln, .slnx, .slnf, a folder of .csproj; Unload / Reload Project</td></tr>
+        <tr><th scope="row">Solution Explorer</th><td class="us">.sln, .slnx, .slnf; tree, context menus and keys modelled on Visual Studio's; Unload / Reload Project</td><td>Its own view (C# Project Details): add project, file and reference, build, rebuild, clean, publish; opens .slnf; no Unload Project</td><td>.sln, .slnx, .slnf, a folder of .csproj; Unload / Reload Project</td></tr>
         <tr><th scope="row">NuGet</th><td class="us">Browse, Installed, Updates, Consolidate; CPM; private feeds</td><td>Add, update and remove commands; no manager UI</td><td>Install, update and uninstall from the tree; no manager UI</td></tr>
         <tr><th scope="row">Project Properties</th><td class="us">Application, Build, Package and Debug pages</td><td>No property pages; selecting a project opens its project file</td><td>No property pages</td></tr>
         <tr><th scope="row">Refactorings</th><td class="us">Roslyn's plus Change Signature, Extract Class, Pull Members Up…</td><td>Roslyn's</td><td>Rename, Extract Method, Introduce Variable, context actions</td></tr>
@@ -384,7 +384,7 @@
 <section id="switch" class="paper block">
   <div class="wrap">
     <div class="lead"><h2>Moving from Visual Studio</h2>
-      <p>The solution opens as it is; nothing is converted. The context menus and dialogs of the Solution Explorer, NuGet manager and Project Properties follow Visual Studio's (<a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/context-menus.md">all menus</a>).</p>
+      <p>The solution opens as it is; nothing is converted unless you accept an offer (such as <code>.sln</code> to <code>.slnx</code>). The context menus and dialogs of the Solution Explorer, NuGet manager and Project Properties follow Visual Studio's (<a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/context-menus.md">all menus</a>).</p>
     </div>
     <div class="two">
       <div><h3>Stays the same</h3><ul class="list">
@@ -400,6 +400,7 @@
         <li>No WinForms or XAML designers</li>
         <li>Publish to Folder only; Azure, container, FTP and IIS profiles publish from Visual Studio</li>
         <li>No <code>packages.config</code> and no old-style (non-SDK) projects</li>
+        <li>NuGet reads a project that targets several frameworks for its first framework only</li>
         <li>NuGet passwords Visual Studio encrypted (Windows DPAPI) can't be read outside Windows; the NuGet manager stores a new token as clear text (<code>ClearTextPassword</code>), or use the Azure Artifacts Credential Provider</li>
       </ul>
       <p class="links-plain" style="margin-top:14px"><a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/troubleshooting.md#known-limitations">All known limitations →</a> · <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/roadmap.md">Roadmap →</a></p></div>
@@ -413,12 +414,12 @@
         <tr><td><code>.vscode/launch.json</code>, <code>.vscode/tasks.json</code></td><td>Set as Startup Project, a launch profile or framework chosen, a startup profile started</td><td>Your choice: commit to share the startup project, or ignore them to keep it personal</td></tr>
         <tr><td><code>.vscode/settings.json</code> (<code>dotnet.defaultSolution</code>)</td><td>Unload Project, or Load after a question when the folder has several solutions</td><td>Usually not</td></tr>
         <tr><td><code>.vs/&lt;solution&gt;/&lt;solution&gt;.slnf</code> and a <code>.gitignore</code> of <code>*</code></td><td>Unload Project</td><td>Ignored by git automatically</td></tr>
-        <tr><td><code>.slnLaunch</code></td><td>Configure Startup Projects</td><td>Yes, Visual Studio reads it</td></tr>
+        <tr><td><code>.slnLaunch</code></td><td>Configure Startup Projects</td><td>Yes; it is Visual Studio's file (2022 17.11+), not yet tried in Visual Studio itself</td></tr>
         <tr><td><code>.sln</code> / <code>.slnx</code>, <code>.csproj</code>, <code>Directory.Packages.props</code>, <code>.pubxml</code>, <code>launchSettings.json</code></td><td>Only by the command you run (add project, NuGet, properties, publish…); edits keep the formatting</td><td>Yes, as from Visual Studio</td></tr>
         <tr><td>A <code>PackageReference</code> to Microsoft.Testing.Extensions.CodeCoverage</td><td>Run with Coverage on a Microsoft.Testing.Platform project without a collector, after asking</td><td>Yes</td></tr>
       </tbody>
     </table>
-    <p class="note" style="margin-top:12px">Files change only through the commands above.</p>
+    <p class="note" style="margin-top:12px">Other files (C# sources, <code>NuGet.Config</code>, Connected Services, migrations, <code>.config/dotnet-tools.json</code>, a converted <code>.slnx</code>) change only when you run the command or accept the offer that changes them.</p>
     <h3 class="sub">Keyboard shortcuts</h3>
     <p class="note">With the C# extension. Keys for Windows and Linux; on macOS Cmd where VS Code uses it. Keys that differ are in bold.</p>
     <table class="keys">
@@ -462,11 +463,11 @@
   <div class="wrap">
     <div class="lead"><h2>How it is tested</h2></div>
     <ul class="list">
-      <li><b>Every push and pull request:</b> typecheck, lint, the unit and integration tests (over 350 test files, some with the real <code>dotnet</code> CLI), the refactorings' C# tests and the production build, on Linux, Windows and macOS. All three are gates. [<a href="https://github.com/hempe/vscode-dot-studio/blob/master/.github/workflows/ci.yml">ci.yml</a>]</li>
-      <li><b>Before each release, started by hand:</b> about 50 scripted checks drive the real VS Code through its UI (Playwright), on Linux and Windows. [<a href="https://github.com/hempe/vscode-dot-studio/tree/master/scripts/spikes/playwright">the checks</a>, <a href="https://github.com/hempe/vscode-dot-studio/blob/master/.github/workflows/playwright.yml">playwright.yml</a>]</li>
-      <li><b>Every night:</b> the refactorings are loaded into the language server of the newest Microsoft C# extension (stable and pre-release) and of the Open VSX one, and every handler is asked, so a server change is found before it reaches you. [<a href="https://github.com/hempe/vscode-dot-studio/blob/master/.github/workflows/csharp-server.yml">csharp-server.yml</a>]</li>
+      <li><b>Every pull request and every push to the main and release branches:</b> typecheck, lint, the unit and integration tests (over 350 test files, some with the real <code>dotnet</code> CLI), the refactorings' C# tests and the production build, on Linux, Windows and macOS. All three are gates. [<a href="https://github.com/hempe/vscode-dot-studio/blob/master/.github/workflows/ci.yml">ci.yml</a>]</li>
+      <li><b>Before each release, started by hand:</b> about 50 scripted checks drive the real VS Code through its UI (Playwright), on Linux and Windows. What they don't cover yet (the debugger, Hot Reload, the refactoring forms and more) is checked by hand and listed in <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/manual-testing.md">manual-testing.md</a>. [<a href="https://github.com/hempe/vscode-dot-studio/tree/master/scripts/spikes/playwright">the checks</a>, <a href="https://github.com/hempe/vscode-dot-studio/blob/master/.github/workflows/playwright.yml">playwright.yml</a>]</li>
+      <li><b>Every night:</b> the refactorings are loaded into the language server of the newest Microsoft C# extension (stable and pre-release) and of the Open VSX one, and every handler is asked, so a server update that breaks them is noticed within a day. [<a href="https://github.com/hempe/vscode-dot-studio/blob/master/.github/workflows/csharp-server.yml">csharp-server.yml</a>]</li>
       <li><b>Refactorings that write new types</b> (Extract Interface, Extract Superclass, Extract Class, Extract Members to Partial Class) compile the result in a copy of the solution first; if it would add compiler errors, nothing changes.</li>
-      <li><b>macOS:</b> the tests run there in CI, but the editor features are tried by hand on Linux and Windows only.</li>
+      <li><b>macOS:</b> the tests run there in CI, but the editor features are checked in a real VS Code on Linux and Windows only.</li>
     </ul>
   </div>
 </section>
@@ -479,11 +480,11 @@
         <details id="faq-free"><summary>Is it free for companies?</summary><p>Yes, for any company size. No subscription, no account. See <a href="#teams">For teams</a>.</p></details>
         <details id="faq-devkit"><summary>Do I need C# Dev Kit?</summary><p>No. You need a C# extension for editing and debugging: Microsoft's C# extension (<code>ms-dotnettools.csharp</code>) in VS Code, or its open-source fork (<code>muhammad-sammy.csharp</code>) in VSCodium and other Open VSX editors.</p></details>
         <details id="faq-vs"><summary>Can my teammates stay on Visual Studio?</summary><p>Yes. See <a href="#writes">What it writes to your repository</a> for which files are shared and which stay in <code>.vscode/</code>.</p></details>
-        <details id="faq-framework"><summary>.NET Framework projects?</summary><p>SDK-style projects that target .NET Framework (<code>net48</code>, or <code>net48;net10.0</code>) show in the tree, build and use the NuGet manager like any other. On Linux and macOS they run and debug with Mono and the Mono Debug extension; on Windows, and for ASP.NET on .NET Framework, use Visual Studio. Old-style project files are not supported.</p></details>
-        <details id="faq-large"><summary>Large solutions?</summary><p>The tree of a 300-project solution loads in about 0.4 s, and a refresh with 50 expanded projects takes 35 ms (measured on a developer machine, see the <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/history.md">history</a>). The C# language server is the C# extension's and has its own limits; its live errors cover open files by default. Solution filters (<code>.slnf</code>) and Unload Project keep the server to the projects you work on. For very large solutions, turn off <code>shinobi.tests.discoverAfterBuild</code>.</p></details>
+        <details id="faq-framework"><summary>.NET Framework projects?</summary><p>SDK-style projects that target .NET Framework (<code>net48</code>, or <code>net48;net10.0</code>) show in the tree, build and use the NuGet manager like any other. On Linux they run and debug with Mono and the Mono Debug extension (on macOS too, but not tried there); on Windows, and for ASP.NET on .NET Framework, use Visual Studio. Old-style project files are not supported.</p></details>
+        <details id="faq-large"><summary>Large solutions?</summary><p>In October 2026, on a generated 300-project solution, the tree loaded in about 0.4 s and a refresh with 50 expanded projects took 35 ms (a developer machine, see the <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/history.md">history</a>). That was before a project's files came from MSBuild: now expanding a project for the first time runs <code>dotnet msbuild</code> on it, which takes longer. The C# language server is the C# extension's and has its own limits; its live errors cover open files by default. Solution filters (<code>.slnf</code>) and Unload Project keep the server to the projects you work on. For very large solutions, turn off <code>shinobi.tests.discoverAfterBuild</code>.</p></details>
       </div>
       <div>
-        <details id="faq-privacy"><summary>Does it send anything home?</summary><p>The extension sends no telemetry. It goes online only for: NuGet (your package sources; icons, readmes and vulnerability data from nuget.org), service and gRPC references you add, installing <code>dotnet-ef</code> or <code>dotnet-svcutil</code> when you ask, and, once, Microsoft's test platform package for .NET Framework tests under Mono. At the earliest 14 days after installing and after use on 5 different days, it asks once whether you'd write a review (Later asks once more, 60 days later at the earliest; Don't Ask Again ends it); the count stays on your machine. Microsoft's C# extension follows VS Code's <code>telemetry.telemetryLevel</code>; the <code>dotnet</code> CLI's telemetry is turned off with <code>DOTNET_CLI_TELEMETRY_OPTOUT=1</code>.</p></details>
+        <details id="faq-privacy"><summary>Does it send anything home?</summary><p>The extension sends no telemetry. It goes online only for: NuGet (your package sources; icons, readmes and vulnerability data from nuget.org; images in a package's readme load from where the readme points), service and gRPC references you add, installing <code>dotnet-ef</code> or <code>dotnet-svcutil</code> when you ask, and, once, Microsoft's test platform package for .NET Framework tests under Mono. At the earliest 14 days after first use with a solution open and after use on 5 different days, it asks once whether you'd write a review (Later asks once more, 60 days later at the earliest; Don't Ask Again ends it); the count stays on your machine. Microsoft's C# extension follows VS Code's <code>telemetry.telemetryLevel</code>; the <code>dotnet</code> CLI's telemetry is turned off with <code>DOTNET_CLI_TELEMETRY_OPTOUT=1</code>.</p></details>
         <details id="faq-resharper"><summary>Does it work with ReSharper for VS Code?</summary><p>JetBrains recommend turning off Microsoft's C# extension while using ReSharper; then debugging and this extension's refactorings stop working. Using both together is not tested yet.</p></details>
         <details id="faq-languages"><summary>Interface languages?</summary><p>English and Simplified Chinese, following VS Code's display language. Translations: see <a href="https://github.com/hempe/vscode-dot-studio/blob/master/CONTRIBUTING.md#translations">CONTRIBUTING.md</a>.</p></details>
         <details id="faq-bugs"><summary>Where do I report bugs or request features?</summary><p>On <a href="https://github.com/hempe/vscode-dot-studio/issues">GitHub issues</a>.</p></details>
