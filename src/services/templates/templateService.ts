@@ -8,7 +8,7 @@ import { SolutionService } from '../solution/solutionService';
 import { NamespaceService } from '../code/namespaceService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { TemplateInfo, WizardInit, WizardTemplate } from '../../types/templateWizard';
-import { optionArgs, readTemplates } from './templateCache';
+import { cliLanguageEnv, optionArgs, readTemplates } from './templateCache';
 import { BUILTIN_ITEMS, FSHARP_ITEMS, builtinItemContent, fsharpItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
 import { PLAIN_FILES, plainFileName, solutionItemFileName, solutionItemTemplates } from './solutionItemTemplates';
 import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommonFramework, solutionLayout } from './newProject';
@@ -33,10 +33,14 @@ function outputChannel(): vscode.OutputChannel {
     return output ??= vscode.window.createOutputChannel('Shinobi .NET Studio: Templates');
 }
 
+/**
+ * Runs dotnet in VS Code's language, as `readTemplates` does: in another one, each `dotnet new` rewrote the whole template cache.
+ * Its output, shown under a translated message when it fails, is then in the wizard's language too.
+ */
 function dotnet(args: string[], cwd: string): Promise<{ code: number; output: string }> {
     outputChannel().appendLine(`> dotnet ${args.join(' ')}`);
     return new Promise(resolve => {
-        execFile('dotnet', args, { cwd, timeout: 300000 }, (error, stdout, stderr) => {
+        execFile('dotnet', args, { cwd, timeout: 300000, env: cliLanguageEnv(vscode.env?.language) }, (error, stdout, stderr) => {
             const result = { code: error ? 1 : 0, output: `${stdout}${stderr}` };
             outputChannel().appendLine(result.output);
             resolve(result);
