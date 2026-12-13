@@ -17,7 +17,7 @@ const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=b
 try {
     const tree = await openSolutionExplorer(win);
     await settle(win, tree);
-    const testingTab = win.locator('.activitybar [role=tab]:has(a[aria-label="Testing"])');
+    const testingTab = win.locator('.activitybar [role=tab]:has(a[aria-label^="Testing"])');
     const showTesting = async () => { if (await testingTab.getAttribute('aria-expanded') !== 'true') await testingTab.click(); await win.waitForTimeout(500); };
     await showTesting();
 
@@ -99,6 +99,33 @@ try {
         const locals = win.locator('.debug-variables .monaco-list-row[aria-expanded="false"]').filter({ hasText: /^\s*Locals\s*$/ }).first();
         if (await locals.count()) await locals.click().catch(() => {});
     };
+    /** Every row of the call stack: a virtual list where the stopped thread's frames can be below the rows on screen (a test host has a
+     *  dozen threads), so it is scrolled down with the mouse wheel while the rows are collected */
+    const allCallStack = async () => {
+        const list = win.locator('.debug-call-stack .monaco-list').first();
+        const box = await list.boundingBox().catch(() => null);
+        const seen = new Set(await texts(win.locator('.debug-call-stack .monaco-list-row')));
+        if (!box) return [...seen];
+        await win.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 40));
+        const stoppedThread = win.locator('.debug-call-stack .monaco-list-row').filter({ hasText: /paused on breakpoint/i }).first();
+        let opened = false;
+        for (let i = 0; i < 15; i++) {
+            // The thread that stopped can show collapsed (seen after a launch): selected by a click and opened with Right when it scrolls into view
+            if (!opened && await stoppedThread.isVisible().catch(() => false)) {
+                opened = true;
+                await stoppedThread.click().catch(() => {});
+                await win.keyboard.press('ArrowRight');
+                await win.waitForTimeout(1000);
+                console.log(`      the stopped thread's row: ${await stoppedThread.getAttribute('aria-expanded').catch(() => '?')}`);
+            }
+            for (const row of await texts(win.locator('.debug-call-stack .monaco-list-row'))) seen.add(row);
+            await win.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 40));
+            await win.mouse.wheel(0, 120);
+            await win.waitForTimeout(150);
+            for (const row of await texts(win.locator('.debug-call-stack .monaco-list-row'))) seen.add(row);
+        }
+        return [...seen];
+    };
     const hasFrame = (state, method) => [...state.selectedFrame, ...state.callStack].some(f => f.includes(method));
     const hasVariable = (state, variable) => state.variables.some(v => v.startsWith(variable));
     /** Waits for the stop at the breakpoint in `method` (on `line`), with `variable` in the Variables view */
@@ -109,9 +136,10 @@ try {
             // The Run and Debug view (its tab toggles the side bar: clicked only when it is not open)
             const debugTab = win.locator('.activitybar [role=tab]:has(a[aria-label^="Run and Debug"])');
             if (await debugTab.getAttribute('aria-expanded', { timeout: 3000 }).catch(() => 'true') !== 'true') await debugTab.click().catch(() => {});
-            await waitFor(async () => { await openLocals(); state = await pausedState(); return hasFrame(state, method) && hasVariable(state, variable); }, 30);
+            await waitFor(async () => { await openLocals(); state = await pausedState(); return hasVariable(state, variable); }, 30);
         }
         state = await pausedState();
+        if (!hasFrame(state, method)) state.callStack = await allCallStack();
         console.log(`      ${label}: ${JSON.stringify({ ...state, callStack: state.callStack.slice(0, 4), variables: state.variables.slice(0, 6) })}`);
         check(`${label}: the debugger stops (the debug toolbar with Continue, the paused line marked)`, stopped, JSON.stringify(state));
         check(`${label}: at the breakpoint's line ${line}`, state.cursorLine === line, `the editor is at line ${state.cursorLine}`);
@@ -177,8 +205,10 @@ try {
         await glyphs.nth(index).click({ button: 'right' });
         const menu = win.locator('.context-view .monaco-menu:visible');
         if (await menu.first().waitFor({ timeout: 5000 }).then(() => true, () => false)) {
-            console.log(`      the glyph's menu: ${JSON.stringify(await texts(menu.last().locator('.action-label')))}`);
-            await pickMenu(win, ['Debug Test']);
+            const labels = await texts(menu.last().locator('.action-label'));
+            console.log(`      the glyph's menu: ${JSON.stringify(labels)}`);
+            // The class's glyph shares the line of its first test's attribute: then the menu has a submenu per test
+            await pickMenu(win, labels.includes('Debug Test') ? ['Debug Test'] : ['SumsTheLines', 'Debug Test']);
         } else {
             check('MTP: the test glyph\'s right-click opens its menu', false, 'no menu: Debug Test at Cursor instead');
             await editor().locator('.view-lines').first().click({ position: { x: 300, y: 5 } }).catch(() => {});
@@ -218,6 +248,14 @@ try {
         const frame = await openSolutionExplorer(win);
         await expandPath(win, frame, ['Contoso', 'tests']);
         await contextMenu(win, frame, 'Shop.Core.XUnit2Tests', ['Debug Tests']);
+        // All tests of the project run: FailsOnPurpose's failed assertion stops first when it runs first (the C# debugger breaks on an
+        // exception that user code does not handle, as Visual Studio does); such stops are continued until the breakpoint
+        const paused = async seconds => waitFor(async () => { const s = await pausedState(); return s.paused && s.pausedLine > 0; }, seconds);
+        for (let other = 0; other < 4 && await paused(240) && (await pausedState()).cursorLine !== 25; other++) {
+            console.log(`      Solution Explorer: stopped at line ${(await pausedState()).cursorLine} first (${JSON.stringify((await pausedState()).selectedFrame)}), continued`);
+            await continueButton.click();
+            await win.waitForTimeout(2000);
+        }
         if (!await assertStopped('Solution Explorer', 'TenPercentFromTen', 25, 'quantity')) return;
         const { ended, stops } = await continueToEnd();
         check('Solution Explorer: Continue ends the debug session', ended, `continued ${stops} stops`);
