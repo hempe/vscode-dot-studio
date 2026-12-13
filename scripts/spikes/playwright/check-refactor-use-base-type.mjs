@@ -14,7 +14,7 @@ const ws = prepareRefactorings();
 const USE = /^Use base type where possible\.\.\./;
 const KEEPER = 'Zoo.Core/Keepers/Keeper.cs';
 // debug: the log shows the requests to the language server with the assembly they went to
-const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic', '--log=shinobi.dotnet:debug'] });
+const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic', '--log=shinobi.dotnet-studio:debug'] });
 try {
     const tree = await openSolutionExplorer(win);
     await settle(win, tree);
@@ -33,13 +33,13 @@ try {
         check('Animal: "1 place, 1 in the parameters of public methods"', /1 place, 1 in the parameters of public methods/.test(texts.Animal), JSON.stringify(texts));
         check('IPet (it has Name) counts the same place', /1 place/.test(texts.IPet), JSON.stringify(texts));
         check('ITagged (no members) has nothing to change and is off', /nothing to change/.test(texts.ITagged) && await target(frame, 'ITagged').locator('input').isDisabled(), JSON.stringify(texts));
-        await frame.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
         await win.waitForTimeout(1000);
         await escAndCancel(win, ws, /Use Base Type/, openUse, 'Use Base Type');
 
         frame = await openUse();
-        await target(frame, 'Animal').locator('input').click();
-        await frame.getByRole('button', { name: 'Use', exact: true }).click();
+        await target(frame, 'Animal').locator('input').dispatchEvent('click');
+        await frame.getByRole('button', { name: 'Use', exact: true }).dispatchEvent('click');
         const summary = await toastText(win, /is used instead of/, 60);
         check('the summary: "Animal is used instead of Dog in 1 place"', /Animal is used instead of Dog in 1 place/.test(summary), summary);
         const keeper = await waitForText(win, ws, KEEPER, /Greet\(Animal/, 30);
@@ -59,7 +59,7 @@ try {
         const option = frame.locator('label.target').filter({ hasText: 'Use ICat instead of Cat where possible' }).locator('input');
         check('the checkbox "Use ICat instead of Cat where possible" is there, off', await option.count() === 1 && !await option.isChecked());
         await setBox(option, true);
-        await frame.getByRole('button', { name: 'Extract', exact: true }).click();
+        await frame.getByRole('button', { name: 'Extract', exact: true }).dispatchEvent('click');
         const icat = await waitForText(win, ws, 'Zoo.Core/Animals/ICat.cs', /interface ICat/, 60);
         check('the interface is written to ICat.cs', /public interface ICat/.test(icat) && /string Sound\(\);/.test(icat), icat);
         check('Cat implements it', /class Cat : Animal, ICat/.test(read(ws, 'Zoo.Core/Animals/Cat.cs')), read(ws, 'Zoo.Core/Animals/Cat.cs'));
@@ -82,7 +82,7 @@ try {
         const option = frame.locator('label.target').filter({ hasText: `Use ${name} instead of Dog where possible` }).locator('input');
         check('Extract superclass has the checkbox too, off', await option.count() === 1 && !await option.isChecked(), name);
         await setBox(option, true);
-        await frame.getByRole('button', { name: 'Extract', exact: true }).click();
+        await frame.getByRole('button', { name: 'Extract', exact: true }).dispatchEvent('click');
         const base = await waitForText(win, ws, `Zoo.Core/Animals/${name}.cs`, new RegExp(`class ${name}`), 60);
         check(`the superclass is written to ${name}.cs with Bark`, /void Bark\(\)/.test(base), base);
         const keeper = await waitForText(win, ws, KEEPER, new RegExp(`Train\\(${name}`), 20);

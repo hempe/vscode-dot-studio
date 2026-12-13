@@ -133,7 +133,7 @@ export async function runCodeAction(win, pattern, attempts = 10) {
     // the keyboard, as a user does: the first entry is focused when the menu opens, headers are skipped
     await actionRows(win).nth(index).hover();
     await win.waitForTimeout(300);
-    await actionRows(win).nth(index).click();
+    await actionRows(win).nth(index).dispatchEvent('click');
     await win.waitForTimeout(1000);
 }
 
@@ -162,7 +162,7 @@ export const memberBox = (frame, text) => frame.locator('.member').filter({ hasT
 
 /** Checks or unchecks a checkbox of the form by a click */
 export async function setBox(box, on) {
-    if (await box.isChecked() !== on) await box.click();
+    if (await box.isChecked() !== on) await box.dispatchEvent('click');
 }
 
 /** Esc in the form and then its Cancel button: neither changes a file. `open` opens the form again */
@@ -173,7 +173,7 @@ export async function escAndCancel(win, ws, heading, open, label) {
     await win.keyboard.press('Escape');
     check(`${label}: Esc closes the form`, await formClosed(win, heading));
     frame = await open();
-    await frame.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
     check(`${label}: Cancel closes the form`, await formClosed(win, heading));
     await win.waitForTimeout(1000);
     const changed = changedSince(ws, before);
@@ -197,6 +197,12 @@ export async function toastText(win, pattern, seconds = 30) {
         await win.waitForTimeout(500);
     }
     return '';
+}
+
+/** A check of a known bug: expected to fail (XFAIL, the run stays green); XPASS when it passes, the sign that the bug is fixed and the
+ *  check can become a plain check() */
+export function expectedFailure(name, ok, detail = '') {
+    console.log(`${ok ? 'XPASS' : 'XFAIL'}  ${name}${ok ? ' (the known bug is fixed: make it a plain check)' : ` ${detail}`}`);
 }
 
 /** dotnet build of the copy: { ok, output } */

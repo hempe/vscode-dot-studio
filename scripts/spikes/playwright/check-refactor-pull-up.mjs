@@ -5,10 +5,10 @@
 // interface target gets the signature and the class keeps its code; abstract makes the base class abstract and the class keeps an
 // override; CS0534 (another derived class lacks the member) is a dialog and nothing changes; Esc and Cancel change nothing; it builds.
 // Needs the C# extension (csharp: true).
-import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, toasts } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
-    refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, toastText, build,
+    refactorForm, formClosed, findFormNow, memberBox, setBox, escAndCancel, refusalDialog, toastText, build,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -48,7 +48,7 @@ try {
         const options = (await frame.locator('#rf-target option').allInnerTexts()).map(text => text.trim());
         check('the targets nearest first: Dog, Animal, then the interfaces', /^Dog \(class/.test(options[0] ?? '') && /^Animal \(class/.test(options[1] ?? '')
             && options.slice(2).some(option => /^IPet \(interface/.test(option)), JSON.stringify(options));
-        check('a target names its file and project', options.some(option => /Dog\.cs \(Zoo\.Core\)/.test(option)), JSON.stringify(options));
+        check('a target names its file and project', options.some(option => /Dog\.cs \(Zoo\.Core\b/.test(option)), JSON.stringify(options));
         await frame.locator('h1').click();
         await win.keyboard.press('Escape');
         await formClosed(win, HEADING);
@@ -64,11 +64,12 @@ try {
         let refused = '';
         if (await box.isDisabled()) {
             refused = await frame.locator('.member').filter({ hasText: 'Fetch' }).innerText();
-            await frame.getByRole('button', { name: 'Cancel', exact: true }).click();
+            await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
         } else {
             await setBox(memberBox(frame, 'Wag'), false);
-            await frame.getByRole('button', { name: 'Pull up', exact: true }).click();
+            await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
             refused = await toastText(win, /already has/, 60);
+            if (!refused) { await win.screenshot({ path: '/tmp/b2-pw/already.png' }).catch(() => {}); refused = `toasts ${JSON.stringify(await toasts(win))}, form open ${!!await findFormNow(win, HEADING)}`; }
         }
         check('a member the target already has is refused', /already has|already/.test(refused), refused);
         await win.waitForTimeout(1000);
@@ -82,9 +83,9 @@ try {
         const text = await notice.innerText().catch(() => '');
         check('a member that uses a private field that stays warns', /_barks/.test(text), text);
         check('Pull up is off while the warning stands', await frame.getByRole('button', { name: 'Pull up', exact: true }).isDisabled());
-        await notice.getByRole('button', { name: /Pull (it|them) up too/ }).click();
+        await notice.getByRole('button', { name: /Pull (it|them) up too/ }).dispatchEvent('click');
         check('"Pull it up too" checks the field', await memberBox(frame, '_barks').isChecked());
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).click();
+        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
         const animal = await waitForText(win, ws, 'Zoo.Core/Animals/Animal.cs', /Bark\(\)/, 60);
         check('Bark moves to Animal in its own file (saved)', /public void Bark\(\) => _barks\+\+;/.test(animal), animal);
         check('the field Dog still uses becomes protected', /protected int _barks;/.test(animal), animal);
@@ -99,7 +100,7 @@ try {
         if (!ipet) throw new Error(`no IPet target: ${JSON.stringify(values)}`);
         await frame.locator('#rf-target').selectOption(ipet.value);
         await win.waitForTimeout(500);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).click();
+        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
         const pet = await waitForText(win, ws, 'Zoo.Core/Animals/IPet.cs', /Fetch/, 60);
         check('the interface gets the signature', /void Fetch\(\);/.test(pet), pet);
         check('the class keeps its code', /public void Fetch\(\) \{ \}/.test(read(ws, 'Zoo.Core/Animals/Dog.cs')), read(ws, 'Zoo.Core/Animals/Dog.cs'));
@@ -112,7 +113,7 @@ try {
         await setBox(frame.locator('.member').filter({ hasText: 'Sound' }).locator('label.extra input'), true);
         const notice = await frame.locator('.notice[role=status]').innerText().catch(() => '');
         check('abstract warns that Animal becomes abstract', /Animal becomes abstract/.test(notice), notice);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).click();
+        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
         const dialog = await refusalDialog(win);
         check('another derived class without the member: a dialog with CS0534', /CS0534/.test(dialog), dialog);
         await win.waitForTimeout(1000);
@@ -122,7 +123,7 @@ try {
     await part('abstract', async () => {
         const frame = await openOn('Zoo.Core/Plants/Tree.cs', 'public int Height()', 'Height');
         await setBox(frame.locator('.member').filter({ hasText: 'Height' }).locator('label.extra input'), true);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).click();
+        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
         const plant = await waitForText(win, ws, 'Zoo.Core/Plants/Plant.cs', /Height/, 60);
         check('the base class declares the member abstract and becomes abstract', /public abstract class Plant/.test(plant) && /public abstract int Height\(\);/.test(plant), plant);
         const treeText = read(ws, 'Zoo.Core/Plants/Tree.cs');

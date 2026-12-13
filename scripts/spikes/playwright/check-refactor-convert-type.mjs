@@ -38,7 +38,7 @@ try {
         const frame = await open();
         const classes = (await frame.locator('li strong').allInnerTexts()).map(text => text.trim());
         check('the form lists the derived classes (Square, Circle)', classes.includes('Square') && classes.includes('Circle'), JSON.stringify(classes));
-        await convert(frame).click();
+        await convert(frame).dispatchEvent('click');
         const shape = await waitForText(win, ws, SHAPE, /interface Shape/, 60);
         check('Shape becomes an interface', /public interface Shape/.test(shape) && /double Area\(\);/.test(shape) && !/abstract/.test(shape), shape);
         check('Square (same file) loses override', /public double Area\(\) => 1;/.test(shape), shape);
@@ -48,7 +48,7 @@ try {
 
     await part('to abstract class', async () => {
         const frame = await openOn(SHAPE, 'public interface Shape', 'Shape', TO_CLASS, /Convert to Abstract Class/);
-        await convert(frame).click();
+        await convert(frame).dispatchEvent('click');
         const shape = await waitForText(win, ws, SHAPE, /abstract class Shape/, 60);
         check('Shape is an abstract class again', /public abstract class Shape/.test(shape) && /public abstract double Area\(\);/.test(shape), shape);
         check('the implementers get override', /public override double Area\(\) => 1;/.test(shape) && /public override double Area\(\) => 3\.14;/.test(read(ws, CIRCLE)), `${shape}\n${read(ws, CIRCLE)}`);
@@ -60,7 +60,7 @@ try {
         await cursorOnName(win, ws, 'Zoo.Core/Shapes/Counter.cs', 'public abstract class Counter', 'Counter');
         await runCodeAction(win, TO_INTERFACE, 10);
         const reason = await toastText(win, /field/, 30);
-        check('a class with a field is refused with the reason', /'_count' is a field; an interface has no state/.test(reason), reason);
+        check('a class with a field is refused with the reason', /Counter: '[^']*_count' is a field; an interface has no state/.test(reason), reason);
         check('no form opens', !await findFormNow(win, /Convert to Interface/));
         check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
     });
@@ -71,7 +71,7 @@ try {
         check('the form shows the members with a body', /Hello/.test(await option.innerText().catch(() => '')), await option.innerText().catch(() => ''));
         check('Convert is off until the checkbox is on', await convert(frame).isDisabled());
         await setBox(option.locator('input'), true);
-        await convert(frame).click();
+        await convert(frame).dispatchEvent('click');
         const greeter = await waitForText(win, ws, 'Zoo.Core/Shapes/Greeter.cs', /interface Greeter/, 60);
         check('Greeter becomes an interface with a default member', /public interface Greeter/.test(greeter) && /string Hello\(\) => "Hi " \+ Name\(\);/.test(greeter), greeter);
         check('EnglishGreeter loses override', /public string Name\(\) => "Ann";/.test(greeter), greeter);

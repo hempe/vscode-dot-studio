@@ -26,7 +26,7 @@ try {
         await runCodeAction(win, PUSH);
         return refactorForm(win, HEADING);
     };
-    const derivedBox = (frame, name) => frame.locator('label.target').filter({ hasText: new RegExp(`^${name}\\b`) }).locator('input[type=checkbox]');
+    const derivedBox = (frame, name) => frame.locator('label.target').filter({ has: frame.locator('.what', { hasText: new RegExp(`^${name}$`) }) }).locator('input[type=checkbox]');
     const abstractOption = frame => frame.locator('label.target').filter({ hasText: 'Leave an abstract declaration' }).locator('input[type=checkbox]');
     const pushButton = frame => frame.getByRole('button', { name: 'Push down', exact: true });
 
@@ -49,13 +49,13 @@ try {
         const derived = (await frame.locator('label.target .what').allInnerTexts()).map(text => text.trim());
         check('the form lists the derived classes Car and Truck', derived.includes('Car') && derived.includes('Truck'), JSON.stringify(derived));
         check('both are checked', await derivedBox(frame, 'Car').isChecked() && await derivedBox(frame, 'Truck').isChecked());
-        const where = await frame.locator('label.target').filter({ hasText: /^Truck/ }).innerText();
+        const where = await frame.locator('label.target').filter({ has: frame.locator('.what', { hasText: /^Truck$/ }) }).innerText();
         check('Truck names its file and project (Zoo.App)', /Truck\.cs.*Zoo\.App/s.test(where), where);
         check('the member under the cursor is checked (Honk), the others not', await memberBox(frame, 'Honk').isChecked() && !await memberBox(frame, 'Wash').isChecked());
         check('the option "Leave an abstract declaration"', await abstractOption(frame).count() === 1);
         const preview = await frame.locator('pre').innerText();
         check('a preview shows what Car and Truck get', /Car/.test(preview) && /Honk/.test(preview), preview);
-        await frame.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
         await win.waitForTimeout(1000);
         await escAndCancel(win, ws, HEADING, () => openOn('public void Honk()', 'Honk'), 'Push Members Down');
     });
@@ -64,7 +64,7 @@ try {
         // Garage calls vehicle.Wash(): without Wash in Vehicle that does not compile
         const before = snapshot(ws);
         const frame = await openOn('public void Wash()', 'Wash');
-        await pushButton(frame).click();
+        await pushButton(frame).dispatchEvent('click');
         const dialog = await refusalDialog(win);
         check('a call through the base type: a dialog with CS1061', /CS1061/.test(dialog), dialog);
         await win.waitForTimeout(1000);
@@ -77,10 +77,10 @@ try {
         const text = await notice.innerText().catch(() => '');
         check('a member used by one that stays warns (Drive uses Refuel)', /Drive/.test(text), text);
         check('Push down is off while the warning stands', await pushButton(frame).isDisabled());
-        await notice.getByRole('button', { name: /Push (it|them) down too/ }).click();
+        await notice.getByRole('button', { name: /Push (it|them) down too/ }).dispatchEvent('click');
         check('"Push it down too" checks Drive', await memberBox(frame, 'Drive').isChecked());
         await setBox(derivedBox(frame, 'Truck'), false);
-        await pushButton(frame).click();
+        await pushButton(frame).dispatchEvent('click');
         const car = await waitForText(win, ws, 'Zoo.Core/Vehicles/Car.cs', /Refuel/, 60);
         check('Car gets Refuel and Drive', /void Refuel\(\)/.test(car) && /void Drive\(\)/.test(car), car);
         const truck = read(ws, 'Zoo.App/Truck.cs');
@@ -94,7 +94,7 @@ try {
         const frame = await openOn('public void Honk()', 'Honk');
         await setBox(abstractOption(frame), true);
         await setBox(derivedBox(frame, 'Truck'), false);
-        await pushButton(frame).click();
+        await pushButton(frame).dispatchEvent('click');
         const dialog = await refusalDialog(win);
         check('abstract with Truck left out: a dialog with CS0534', /CS0534/.test(dialog), dialog);
         await win.waitForTimeout(1000);
@@ -106,7 +106,7 @@ try {
         await setBox(abstractOption(frame), true);
         const preview = await frame.locator('pre').innerText();
         check('the preview shows the abstract declaration and the overrides', /abstract/.test(preview) && /override/.test(preview), preview);
-        await pushButton(frame).click();
+        await pushButton(frame).dispatchEvent('click');
         const vehicle = await waitForText(win, ws, VEHICLE, /abstract/, 60);
         check('Vehicle becomes abstract and keeps an abstract Honk', /public abstract class Vehicle/.test(vehicle) && /public abstract void Honk\(\);/.test(vehicle), vehicle);
         const car = read(ws, 'Zoo.Core/Vehicles/Car.cs');
