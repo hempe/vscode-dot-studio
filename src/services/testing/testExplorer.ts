@@ -665,7 +665,7 @@ export class TestExplorer implements vscode.Disposable {
         }
         const answer = coverage.answers.get(project.projectPath);
         if (answer === 'skip') {
-            (projectRun.items ?? this.leaves(projectRun.state.item, [])).forEach(item => { run.skipped(item); status?.result(item.id, 0); });
+            (projectRun.items ?? this.leaves(projectRun.state.item, [])).forEach(item => { run.skipped(item); status?.result(item.id); });
             return;
         }
         if (collector === 'none' || answer === 'without') {

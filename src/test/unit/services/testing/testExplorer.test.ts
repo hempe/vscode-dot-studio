@@ -970,6 +970,22 @@ describe('Run with Coverage', () => {
             expect(started.length).toBe(discoveries);
             expect(mock.runs[0].events).toEqual(expect.arrayContaining(['skipped Adds', 'skipped Fails']));
         });
+
+        it('without a collector: the tests Cancel skips keep the durations of their last run (0 ms would make the next estimate too low)', async () => {
+            let value: any;
+            const saved: any[] = [];
+            const durations = { get: () => value, update: (next: unknown) => { value = next; saved.push(next); } };
+            const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.Testing.Platform': '1.9.1' }), offerCodeCoverage: async () => undefined });
+            await explorer({ coverage: coverage.deps, durations, start: async (_project: unknown, args: string[]) => replayApp(args) }).refresh(false);
+            await profile(1).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+            const measured = JSON.parse(JSON.stringify(value.tests));
+            expect(Object.keys(measured).length).toBeGreaterThan(0);
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(mock.runs[1].events).toEqual(expect.arrayContaining(['skipped Adds']));
+            expect(value.tests).toEqual(measured);
+        });
     });
 });
 
