@@ -3,6 +3,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { refreshProjectForNewFile } from '../refactoring/newFileRefresh';
+import { executeRename } from './renameRelay';
 
 const log = logger('TypeRename');
 
@@ -127,7 +128,7 @@ export async function renameTypeOfFile(uri: vscode.Uri, oldName: string, newName
         return undefined;
     }
 
-    const edit = await vscode.commands.executeCommand<vscode.WorkspaceEdit | undefined>('vscode.executeDocumentRenameProvider', uri, type.selectionRange.start, newName);
+    const edit = await executeRename(uri, type.selectionRange.start, newName);
     if (!edit) {
         log.warn(`Language server returned no edit to rename '${oldName}' to '${newName}'`);
     } else {

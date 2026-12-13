@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
+import { registerRenameRelay, takeRename } from './renameRelay';
 import { dirtyDocuments, findType, refreshForRenamedFile, isOwnRename, ownRename, renameTypeOfFile, saveChanged, typeNamesOfRename, typeStartingAt } from './typeRename';
 
 const log = logger('RenameSync');
@@ -93,13 +94,14 @@ let f2Running = 0;
 const declaration = /\b(?:class|struct|interface|enum|record(?:\s+(?:class|struct))?)\s+$/;
 
 /**
- * Rename Symbol from the editor's context menu or the palette is VS Code's own command (the C# extension owns the rename provider,
- * so we register none): the file is watched instead. A rename is one edit that turns the name in the declaration of a type
- * of the file's name (`class Foo` in Foo.cs) into another identifier; typing changes one character at a time, so it never looks like one.
- * The language server has to confirm that a type of the new name starts there, then the file is offered the new name like after F2.
- * The same name pasted over the declaration is that one edit too, and it renames no references: a rename has to change other places
- * with it, in the same edit of the file (the constructor) or in other files at the same moment (VS Code applies a rename's workspace
- * edit in one go). A type without any reference renamed this way is not seen; F2 (our command) offers the file rename for it.
+ * Rename Symbol from the editor's context menu or the palette is VS Code's own command (the C# extension owns the rename): the file is
+ * watched instead. A rename is one edit that turns the name in the declaration of a type of the file's name (`class Foo` in Foo.cs)
+ * into another identifier; typing changes one character at a time, so it never looks like one. The language server has to confirm that
+ * a type of the new name starts there, then the file is offered the new name like after F2.
+ * The same name pasted over the declaration is that one edit too, and it renames no references. A rename is recognised by the rename relay
+ * (`renameRelay.ts`, in front of the C# extension's provider, which saw the rename to that name), or, should the relay not be asked first
+ * (the C# extension registered its provider again after ours), by changing other places with it: in the same edit of the file (the
+ * constructor) or in other files at the same moment (VS Code applies a rename's workspace edit in one go).
  */
 export function watchSymbolRenames(): vscode.Disposable {
     const asked = new Set<string>();
@@ -125,7 +127,8 @@ export function watchSymbolRenames(): vscode.Disposable {
         }
         const at = Date.now();
         const ownUri = document.uri.toString();
-        const severalPlaces = () => event.contentChanges.length > 1
+        const viaRenameSymbol = takeRename(renamed.newName);
+        const severalPlaces = () => viaRenameSymbol || event.contentChanges.length > 1
             || [...changedAt].some(([uri, time]) => uri !== ownUri && Math.abs(time - at) <= SAME_EDIT_MS);
         for (const [uri, time] of changedAt) {
             if (at - time > 10 * SAME_EDIT_MS) {
@@ -170,7 +173,7 @@ async function confirmSymbolRename(uri: vscode.Uri, start: vscode.Position, oldN
         if (f2Running > 0) {
             return;
         }
-        // Only the declaration changed: an edit by hand (a name pasted over it), the references still use the old name
+        // No rename the relay saw, and only the declaration changed: an edit by hand (a name pasted over it), the references still use the old name
         if (!severalPlaces()) {
             log.info(`${oldName} in ${path.basename(uri.fsPath)} was replaced by ${newName} without changing other places: no Rename Symbol, the file keeps its name`);
             return;
@@ -261,6 +264,7 @@ async function exists(uri: vscode.Uri): Promise<boolean> {
 }
 
 export function registerRenameSync(context: vscode.ExtensionContext): void {
+    registerRenameRelay(context, () => f2Running > 0);
     context.subscriptions.push(
         vscode.workspace.onDidRenameFiles(event => void typeFollowsRenamedFiles(event.files)),
         watchSymbolRenames(),
