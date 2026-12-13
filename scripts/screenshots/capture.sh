@@ -558,15 +558,20 @@ public static class ShippingCost
 CS
     sleep 2
     key ctrl+p; type_text "Shipment.cs"; pause 1.5; key Return; pause 25
+    # (the panel of an earlier build, which the command in reset does not always close)
+    close_panel_button
     tree_focus; tree_open Contoso src
+    # (the solution's tooltip from the focusing click goes once the mouse leaves)
+    xdotool mousemove 1000 600; pause 2
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Sync Namespaces is 553 px below the project row, under Code Cleanup
-    click 280 $(( $(project_y src Shop.Core) + 553 )); pause 0.3
-    # the confirmation (moved to the middle): Sync is the default button
+    # Sync Namespaces is 600 px below the project row, under Code Cleanup
+    click 280 $(( $(project_y src Shop.Core) + 600 )); pause 0.3
+    # The confirmation, drawn in the window: Sync, the second of two buttons (Cancel, Sync)
     center_dialog; pause 2.5
-    key Return; pause 15
+    debug_shot sync-namespaces-dialog
+    click_dialog_button 2; pause 15
     record_stop sync-namespaces
     rm -f "$SOLUTION/.editorconfig" "$SOLUTION/src/Shop.Core/Orders/Shipment.cs" "$SOLUTION/src/Shop.Core/Pricing/ShippingCost.cs"
     command "File: Save All" 1
@@ -615,8 +620,11 @@ if wants gif-drag-and-drop; then
     # In the work copy only (put back afterwards): a solution folder "tools" to drag Shop.Generators into, and a C# file
     # at the top of Shop.Core to drag into Pricing
     cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
-    sed -i 's|^</Solution>|  <Folder Name="/tools/" />\n</Solution>|' "$SOLUTION/Contoso.slnx"
+    # Rewritten in place: sed -i replaces the file, which the solution's watcher sees as deleted (the folder did not show)
+    slnx="$(sed 's|^</Solution>|  <Folder Name="/tools/" />\n</Solution>|' "$SOLUTION/Contoso.slnx")"
+    printf '%s\n' "$slnx" > "$SOLUTION/Contoso.slnx"
     sleep 3
+    close_panel_button
     tree_focus; tree_open Contoso src Shop.Core
     # Created while Shop.Core is open: the tree only sees new files of a project it shows (and then lists them once
     # MSBuild evaluated the project again)
@@ -624,13 +632,15 @@ if wants gif-drag-and-drop; then
     sleep 5
     # Rows now: 0 Contoso, 1 Solution Items, 2 src, 3 Shop.Core, 4 Dependencies, 5 Catalog, 6 Orders, 7 Pricing,
     # 8 Coupon.cs, 9 Shop.Generators, 10 Shop.Web, 11 Shop.Worker, 12 tests, 13 tools
+    xdotool mousemove 1000 600; pause 2
     record_start
     pause 1
-    # Coupon.cs onto Pricing (it opens while the pointer rests on it); the namespace question's default button is
-    # Update Namespace, which opens the file
+    # Coupon.cs onto Pricing (it opens while the pointer rests on it); the namespace question, drawn in the window:
+    # Update Namespace, the third of three buttons (Skip, Cancel, Update Namespace), which opens the file
     drag 70 "$(row_y 8)" 330 "$(row_y 7)" 1.5; pause 0.3
     center_dialog; pause 2.5
-    key Return; pause 2.5
+    debug_shot drag-and-drop-dialog
+    click_dialog_button 3 3; pause 2.5
     # Pricing is open now, Coupon.cs selected: 8 Discounts, 9 Coupon.cs, 10 PriceCalculator.cs, 11 Shop.Generators, ...,
     # 15 tools. Shop.Generators onto the collapsed tools solution folder, which opens with it selected
     drag 70 "$(row_y 11)" 330 "$(row_y 15)"; pause 3
@@ -681,11 +691,12 @@ XML
     reset
     command "Notifications: Clear All Notifications" 1
     # The C# extension warns while it reloads the edited projects: do not disturb (warnings and messages stay hidden,
-    # the confirmation is a dialog) until the end of the scene
+    # the confirmation is a modal dialog, drawn in the window) until the end of the scene
     command "Notifications: Toggle Do Not Disturb Mode" 1
     # The restore's task output reopens the panel, which squeezes the manager: close it with its own button
     close_panel_button; pause 1
     tree_focus
+    xdotool mousemove 1000 600; pause 2
     record_start
     # Dependencies > Packages: the override and the global package
     tree_open Contoso tests Shop.Core.NUnitTests Dependencies Packages
@@ -712,11 +723,13 @@ XML
     sleep 25
     record_start
     pause 2
-    # Consolidate (the fourth tab), Select all, the Consolidate button: the confirmation lists the edits
+    # Consolidate (the fourth tab), Select all, the Consolidate button: the confirmation, drawn in the window, lists
+    # the edits; Consolidate is the second of two buttons (Cancel, Consolidate)
     click 784 88; pause 4
-    click 507 156; pause 1
+    click 731 160; pause 1
     click 1524 126; pause 1
     center_dialog; pause 4
+    debug_shot central-packages-dialog
     click_dialog_button 2; pause 10
     xdotool mousemove 1000 700; pause 2
     record_stop central-packages
@@ -736,8 +749,10 @@ if wants gif-grpc; then
     cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
     reset
     command "Notifications: Clear All Notifications" 1
+    close_panel_button
     tree_focus; tree_open Contoso src
     y="$(shop_web_y)"
+    xdotool mousemove 1000 600; pause 2
     record_start
     pause 0.5
     # Add Service Reference...: the last item of the second group
@@ -762,10 +777,12 @@ if wants gif-grpc; then
     # Update gRPC Reference: second item, below Open and a separator
     click 200 $(( y + 40 )) 3; pause 1.5
     click 280 $(( y + 40 + 56 )); pause 4
-    # Remove gRPC Reference: third item, the confirmation's Remove button
+    # Remove gRPC Reference: third item; the confirmation, drawn in the window: Remove, the second of two buttons
+    # (Cancel, Remove)
     click 200 $(( y + 40 )) 3; pause 1.5
     click 280 $(( y + 40 + 88 )); pause 0.3
     center_dialog; pause 2.5
+    debug_shot grpc-dialog
     click_dialog_button 2; pause 3
     xdotool mousemove 1000 400; pause 1
     record_stop grpc
