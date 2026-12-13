@@ -7,7 +7,7 @@ const form: PullUpForm = {
     typeName: 'Dog',
     targets: [
         { id: 'Animal', name: 'Animal', kind: 'class', where: 'Animal.cs (Zoo)', isAbstract: false },
-        { id: 'IPet', name: 'IPet', kind: 'interface', where: 'IPet.cs (Zoo)', isAbstract: false },
+        { id: 'IPet', name: 'IPet', kind: 'interface', where: 'IPet.cs (Zoo)', isAbstract: false, refused: { fetch: "IPet already has 'void Fetch()'" } },
     ],
     members: [
         { id: 'barks', kind: 'field', signature: 'private int _barks' },
@@ -63,12 +63,23 @@ describe('refactoring form: Pull Members Up', () => {
         expect(box(/private int _barks/)).toBeDisabled();
         expect(screen.getAllByText('an interface cannot have it', { selector: '.why' })).toHaveLength(2);
         expect(screen.queryByRole('checkbox', { name: 'abstract' })).toBeNull();
-        expect(screen.getByLabelText('Preview').textContent).toContain('void Fetch();');
         // Bark uses _barks, which stays in the class: no problem for an interface
         fireEvent.click(box(/public void Bark/));
         expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByLabelText('Preview').textContent).toContain('void Bark();');
         fireEvent.click(screen.getByRole('button', { name: 'Pull up' }));
-        expect(sent[sent.length - 1]).toEqual({ type: 'submit', choice: { kind: 'pullUp', targetId: 'IPet', memberIds: ['bark', 'fetch'], abstractIds: [] } });
+        expect(sent[sent.length - 1]).toEqual({ type: 'submit', choice: { kind: 'pullUp', targetId: 'IPet', memberIds: ['bark'], abstractIds: [] } });
+    });
+
+    it('turns off a member the target already has, with the reason, and only for that target', () => {
+        setup();
+        expect(box(/public void Fetch/)).toBeEnabled();
+        fireEvent.change(screen.getByLabelText('Pull up to'), { target: { value: 'IPet' } });
+        expect(box(/public void Fetch/)).toBeDisabled();
+        expect(box(/public void Fetch/)).not.toBeChecked();
+        expect(screen.getByText("IPet already has 'void Fetch()'", { selector: '.why' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Preview').textContent).not.toContain('void Fetch();');
+        expect(screen.getByRole('button', { name: 'Pull up' })).toBeDisabled();
     });
 
     it('cancels with Esc', () => {
