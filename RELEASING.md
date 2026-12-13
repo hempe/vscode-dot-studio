@@ -56,6 +56,12 @@ No long-lived token is needed in the end: Open VSX supports *trusted publishing*
 - [ ] Not tried yet: this step (the locked `ovsx` 1.3.0 has `--trusted-publishing`) has never run. Check the Release run's summary after the second release; if the step fails, upload by hand and fix the workflow.
 - [ ] Fallback without trusted publishing: a token as the repository secret `OVSX_PAT` (`gh secret set OVSX_PAT`); the workflow then publishes with it. Check it with `npx ovsx verify-pat shinobi -p <token>`.
 
+**Website (GitHub Pages)**
+
+The website in `site/` is deployed by `.github/workflows/pages.yml` when a stable release is published (pre-releases leave it alone), or by hand (Actions > Pages > Run workflow).
+
+- [ ] Before the first stable release after the site was added (1.4): GitHub > the repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**. Without it the Pages run fails.
+
 **First release**
 
 - [ ] Until a secret exists, the workflow skips that store and still makes the GitHub release. The first releases (`0.1.0`, `0.1.1`) were pre-releases; upload the `.vsix` to the Marketplace by hand, look at both listings, and publish the first stable release when you are happy.
