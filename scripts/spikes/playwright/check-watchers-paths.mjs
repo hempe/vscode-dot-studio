@@ -1,0 +1,79 @@
+// docs/roadmap.md A1-12, the watchers of the open solution on Windows paths (drive letter, backslashes) and on folder names that are glob
+// syntax: the Solution watches its .sln and the workspace's .vscode/launch.json itself (the tree is built from what it parsed), so
+// - an outside edit of Contoso.sln (a solution folder added, then removed) shows in the tree
+// - an outside write of .vscode/launch.json and tasks.json (as a git checkout or another editor makes it) moves the startup project's mark
+//   in the tree; launch.json deleted takes the mark away
+// Each in two folders: a plain one (on Windows opened with a lower-case drive letter, as VS Code spells it; node writes C:) and one whose
+// name has glob characters ("Contoso [v2] {copy}"), which an absolute path used as a glob pattern does not match.
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, contextMenu, toSln, writeSln } from './lib.mjs';
+
+const folders = {
+    src: ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
+    tests: ['tests/Shop.Core.Tests/Shop.Core.Tests.csproj', 'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj', 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj'],
+};
+
+async function run(label, folderName, lowerDrive) {
+    const base = prepareWorkspace({});
+    let ws = base;
+    if (folderName !== 'Contoso') {
+        const folder = join(base.work, folderName);
+        cpSync(base.folder, folder, { recursive: true });
+        rmSync(base.folder, { recursive: true, force: true });
+        ws = { work: base.work, folder };
+    }
+    await toSln(ws);
+    const vscodeDir = join(ws.folder, '.vscode');
+    // VS Code spells a drive letter in lower case (Uri.fsPath); node and the shell write C:
+    const opened = lowerDrive && process.platform === 'win32' ? { ...ws, folder: ws.folder.replace(/^[A-Z]:/, d => d.toLowerCase()) } : ws;
+    console.log(`${label}: ${opened.folder}`);
+
+    const { app, win } = await launch(opened, { args: ['--password-store=basic'] });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const until = async (fn, seconds = 15) => { for (let i = 0; i < seconds * 4; i++) { if (await fn()) return true; await win.waitForTimeout(250); } return false; };
+        const shows = name => rowByName(tree, name).count().then(n => n > 0);
+        const startup = async () => (await tree.locator('.node-name.startup-project').allTextContents().catch(() => [])).map(t => t.trim());
+        await expandPath(win, tree, ['Contoso', 'src']);
+
+        await part(`${label}: .sln edited outside`, async () => {
+            check(`${label}: no tools folder at the start`, !await shows('tools'));
+            writeSln(ws, 'Contoso.sln', { ...folders, tools: [] });
+            check(`${label}: a solution folder written into Contoso.sln shows in the tree`, await until(() => shows('tools')));
+            check(`${label}: src stays open`, await shows('Shop.Core'));
+            writeSln(ws, 'Contoso.sln', folders);
+            check(`${label}: taken out again, it goes`, await until(async () => !await shows('tools')));
+        });
+
+        await part(`${label}: launch.json changed outside`, async () => {
+            const read = file => existsSync(join(vscodeDir, file)) ? readFileSync(join(vscodeDir, file), 'utf8') : undefined;
+            await contextMenu(win, tree, 'Shop.Worker', ['Set as Startup Project']);
+            check(`${label}: Set as Startup Project marks Shop.Worker`, await until(async () => (await startup()).includes('Shop.Worker'), 20), JSON.stringify(await startup()));
+            await win.waitForTimeout(1500);
+            const worker = { launch: read('launch.json'), tasks: read('tasks.json') };
+            check(`${label}: it wrote launch.json and tasks.json`, !!worker.launch && !!worker.tasks, JSON.stringify(Object.keys(worker)));
+            await contextMenu(win, tree, 'Shop.Web', ['Set as Startup Project']);
+            // Shop.Web has two launch profiles: the question which
+            const pick = win.locator('.quick-input-widget .quick-input-list .monaco-list-row', { hasText: 'http' }).first();
+            if (await pick.waitFor({ timeout: 5000 }).then(() => true, () => false)) await pick.click();
+            check(`${label}: then Shop.Web is marked`, await until(async () => (await startup()).includes('Shop.Web'), 20), JSON.stringify(await startup()));
+            await win.waitForTimeout(1500);
+
+            // Shop.Worker's files written back from outside: tasks.json first, launch.json (the watched file) last
+            writeFileSync(join(vscodeDir, 'tasks.json'), worker.tasks ?? '');
+            writeFileSync(join(vscodeDir, 'launch.json'), worker.launch ?? '');
+            const moved = await until(async () => { const marked = await startup(); return marked.length === 1 && marked[0] === 'Shop.Worker'; }, 20);
+            check(`${label}: launch.json written outside: the mark moves to Shop.Worker`, moved, JSON.stringify(await startup()));
+
+            rmSync(join(vscodeDir, 'launch.json'));
+            check(`${label}: launch.json deleted: no project is marked`, await until(async () => (await startup()).length === 0, 20), JSON.stringify(await startup()));
+        });
+    } finally {
+        await app.close();
+    }
+}
+
+await run('plain folder', 'Contoso', true);
+await run('glob characters in the folder', 'Contoso [v2] {copy}', false);
