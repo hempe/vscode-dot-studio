@@ -100,6 +100,11 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
   moving alone (a second start: after moves the open folders show no children, a known bug).
 - `check-test-explorer.mjs`: the Testing view (native, so plain DOM: `.pane-body .monaco-list-row`, state in the `testing-*-icon` class) with the three sample
   test projects: refresh builds and discovers, Test: Run All Tests from the palette, the states, messages, parameterized cases, double-click to the line.
+- `check-test-frameworks.mjs`: MSTest (MSTest.Sdk on Microsoft.Testing.Platform, and with its VSTest adapter) and TUnit on
+  `src/__fixtures__/test-frameworks`: discovery, Run All Tests (states, the failure's message in the Test Results panel, the status bar estimate), a
+  single test from the gutter glyph (on the attribute's line; the first test of a class shares its line with the class's glyph, so the check takes
+  the second), and Run with Coverage from each project's menu in the Testing view. The tree is walked with the list focused, not clicked: a click
+  on a row with children toggles it.
 - `check-namespace-after-move.mjs`: needs the installed C# extension, which `launch(ws, { csharp: true })` links into the profile (with the .NET runtime
   extension) and the language server needs ~20 s to load the projects. The modal question is an HTML dialog because `lib.mjs` sets
   `window.dialogStyle: custom` (a native dialog is invisible to Playwright); the per-file questions of Review Each are notifications. Found: the

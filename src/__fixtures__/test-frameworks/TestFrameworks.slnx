@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Numbers/Numbers.csproj" />
+  <Project Path="MSTestMtp/MSTestMtp.csproj" />
+  <Project Path="MSTestVsTest/MSTestVsTest.csproj" />
+  <Project Path="TUnitTests/TUnitTests.csproj" />
+</Solution>
