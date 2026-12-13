@@ -71,7 +71,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 |---|---|---|
 | Test Explorer | VS Code's Testing view for xUnit, NUnit, MSTest and TUnit on Microsoft.Testing.Platform and VSTest; run and debug from the gutter and from the tree | ≈ |
 | Run settings (`.runsettings`) | Used when MSBuild names the file (`RunSettingsFilePath`), with its environment variables and, for VSTest, parallelism; see [Tests](tests.md#run-settings) | ✅ |
-| Code coverage | Teams run it from a script (`dotnet test --collect`, ReportGenerator): an IDE's coverage is slow | ❌ |
+| Code coverage | **Run with Coverage** in VS Code's Testing view, with the collector the project references (coverlet or Microsoft's); covered and missed lines in the Test Coverage view and the editor gutter, and Cobertura files a coverage script writes show there too; see [Tests](tests.md#code-coverage) | ≈ |
 | One build for the whole selection | One build per test project | ≈ |
 
 ## Editing and refactoring

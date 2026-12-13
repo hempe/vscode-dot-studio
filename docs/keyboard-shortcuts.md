@@ -62,7 +62,7 @@ What a Visual Studio user reaches for, and what it is in VS Code (with the C# ex
 | Ctrl+. | Ctrl+. | Quick actions and refactorings |
 | Ctrl+R, Ctrl+R | **F2** (in the editor) | Rename symbol |
 | Ctrl+K, Ctrl+C / Ctrl+K, Ctrl+U | Ctrl+K Ctrl+C / Ctrl+K Ctrl+U | Comment / uncomment lines (also Ctrl+/) |
-| Ctrl+K, Ctrl+D | **Ctrl+Shift+I** (Windows: Shift+Alt+F) | Format document |
+| Ctrl+K, Ctrl+D | **Shift+Alt+F** (Linux: Ctrl+Shift+I) | Format document |
 | Ctrl+T / Ctrl+, | **Ctrl+P** (files), **Ctrl+T** (symbols) | Go to all |
 | Ctrl+R, T / Ctrl+R, Ctrl+T | **Ctrl+; C** / **Ctrl+; Ctrl+C** | Run / debug the test at the cursor |
 | Ctrl+R, A | **Ctrl+; A** | Run all tests |
