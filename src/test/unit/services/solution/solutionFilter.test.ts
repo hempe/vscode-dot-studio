@@ -52,8 +52,15 @@ describe('solutionFilterContent', () => {
     it("writes Visual Studio's format: the solution relative to the filter, the projects relative to the solution", () => {
         const sln = path.join(root, 'Contoso.sln');
         const content = solutionFilterContent(sln, [path.join(root, 'src', 'Web', 'Web.csproj')], path.join(root, 'filters', 'Web.slnf'));
-        expect(JSON.parse(content)).toEqual({ solution: { path: '../Contoso.sln', projects: ['src/Web/Web.csproj'] } });
+        expect(JSON.parse(content)).toEqual({ solution: { path: '../Contoso.sln', projects: ['src\\Web\\Web.csproj'] } });
         expect(content.endsWith('\n')).toBe(true);
+    });
+
+    it('writes the projects with backslashes on every system: MSBuild before 18.3 on Windows refuses / (MSB5028, review A1-13)', () => {
+        const sln = path.join(root, 'Contoso.sln');
+        const content = solutionFilterContent(sln, [path.join(root, 'src', 'Web', 'Web.csproj'), path.join(root, 'Core.csproj')]);
+        expect(JSON.parse(content).solution.projects).toEqual(['src\\Web\\Web.csproj', 'Core.csproj']);
+        expect(content).toContain('"src\\\\Web\\\\Web.csproj"');
     });
 
     it('without a filter path (the temporary build filter) keeps the absolute solution path', () => {

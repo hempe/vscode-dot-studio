@@ -54,10 +54,13 @@ export async function readSolutionFilter(
 export function solutionFilterContent(solutionPath: string, projectPaths: readonly string[], filterPath?: string): string {
     const solutionDir = path.dirname(solutionPath);
     const slash = (p: string) => p.split(path.sep).join('/');
+    // The projects with backslashes, as Visual Studio writes them: MSBuild before 18.3 (SDK 10.0.1xx, Visual Studio 2022) compares them
+    // with the solution's entries unchanged on Windows and refuses `src/App/App.csproj` (MSB5028); every MSBuild reads `\` on every system
+    const backslash = (p: string) => p.split(path.sep).join('\\');
     return JSON.stringify({
         solution: {
             path: filterPath ? slash(path.relative(path.dirname(filterPath), solutionPath)) : solutionPath,
-            projects: projectPaths.map(project => slash(path.relative(solutionDir, project))),
+            projects: projectPaths.map(project => backslash(path.relative(solutionDir, project))),
         },
     }, null, 2) + '\n';
 }

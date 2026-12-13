@@ -69,10 +69,16 @@ describe('Solution.onDidParse', () => {
         solution.onDidParse(() => seen.push(solution.configurationProjects.map(project => project.path)));
 
         fs.writeFileSync(file, '<Solution>\n  <Project Path="Api/Api.csproj" />\n  <Project Path="Worker/Worker.csproj" />\n</Solution>\n');
-        const handlers = watchers.filter(watcher => watcher.pattern === file).flatMap(watcher => watcher.change);
+        const handlers = watchers.filter(watcher => watchesFile(watcher.pattern, file)).flatMap(watcher => watcher.change);
         expect(handlers).toHaveLength(1);
         await Promise.all(handlers.map(handler => handler()));
 
         expect(seen).toEqual([['Api/Api.csproj', 'Worker/Worker.csproj']]);
     });
 });
+
+/** Whether a watcher's pattern is the solution file: a RelativePattern on its folder and its name */
+function watchesFile(pattern: unknown, file: string): boolean {
+    const relative = pattern as { base?: { fsPath?: string }; pattern?: string };
+    return pattern === file || (!!relative.base?.fsPath && !!relative.pattern && path.join(relative.base.fsPath, relative.pattern) === file);
+}
