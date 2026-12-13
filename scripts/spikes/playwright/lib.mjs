@@ -558,13 +558,9 @@ export async function renameRow(win, frame, name, newName) {
 /** The rows with this name, in tree order, each with its indentation (to tell apart rows of the same name) */
 export async function rowsNamed(frame, name) {
     const all = frame.locator('.tree-node').filter({ has: frame.locator(`xpath=.//*[normalize-space(.)="${name}"]`) });
-    const count = await all.count();
-    const out = [];
-    for (let i = 0; i < count; i++) {
-        const locator = all.nth(i);
-        out.push({ locator, depth: await locator.evaluate(e => parseFloat(getComputedStyle(e).paddingLeft) || 0) });
-    }
-    return out;
+    // read in one go: a row that goes away between counting and reading (the tree is rebuilt) made the read wait 30 s and fail
+    const depths = await all.evaluateAll(rows => rows.map(e => parseFloat(getComputedStyle(e).paddingLeft) || 0));
+    return depths.map((depth, i) => ({ locator: all.nth(i), depth }));
 }
 
 /** Right-clicks the given row (a locator) and picks the menu item */
