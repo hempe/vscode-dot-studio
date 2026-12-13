@@ -63,6 +63,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
     private _solutionChangeListener?: vscode.Disposable;
     private _solutionParseListener?: vscode.Disposable;
+    private _solutionCloseListener?: vscode.Disposable;
     /** The solution `_solutionChangeListener` listens to; another one is loaded e.g. after renaming the solution */
     private _listenedSolution?: Solution;
     private _activeEditorListener?: vscode.Disposable;
@@ -493,6 +494,13 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         // First check if we already have an active solution for the same workspace
         let solution = SolutionService.getActiveSolution();
 
+        // The solution closed because its file was deleted: the tree stays empty (no discovery, which could open another solution or
+        // ask which one) until the file comes back or a solution is opened
+        if (!solution && SolutionService.closedSolutionPath) {
+            log.debug('The solution file was deleted, showing no solution');
+            return [];
+        }
+
         // A loaded solution stays, also one opened from outside the workspace folder (Open Solution...)
         if (!solution || !solution.solutionPath) {
             log.debug('No active solution, discovering solution...');
@@ -515,6 +523,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (this._listenedSolution !== solution) {
             this._solutionChangeListener?.dispose();
             this._solutionParseListener?.dispose();
+            this._solutionCloseListener?.dispose();
             this._listenedSolution = solution;
             // Bring the startup configuration in line with the active configuration and the MSBuild
             // output path once per solution, e.g. when the configuration changed in another session
@@ -528,6 +537,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 log.debug('Solution changed (including launch.json), updating tree...');
                 this._updateViewDebouncer.trigger();
             });
+            // Its file was deleted and stayed gone: the tree empties (SolutionService no longer has it as the active solution)
+            this._solutionCloseListener = solution.onDidClose(() => this._updateViewDebouncer.trigger());
         }
 
         // Solution path available for potential future use
@@ -631,11 +642,14 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             this.solutionFilterChanged(filePath, changeType);
         } else if (sln(filePath)) {
             if (changeType === 'deleted' && filePath === SolutionService.getActiveSolution()?.solutionPath) {
-                // Solution file was deleted - clear everything
-                sendToUi(this.webview, {
-                    type: 'solutionData',
-                    payload: { projects: [] }
-                });
+                // The open solution's file was deleted: the tree stays as it is. A replaced file (git checkout, an editor's safe
+                // write) comes back at once and the Solution reloads; one that stays gone closes it (`onDidClose` above)
+                return;
+            }
+            const reopening = changeType === 'deleted' ? undefined : SolutionService.reopenIfReappeared(filePath);
+            if (reopening) {
+                // The file of the solution that closed when it was deleted is back: it opens again, then the tree follows
+                void reopening.then(() => this._updateViewDebouncer.trigger());
             } else {
                 this._updateViewDebouncer.trigger(); // Full refresh with expansion state preservation
             }
@@ -790,6 +804,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         }
         this._solutionParseListener?.dispose();
         this._solutionParseListener = undefined;
+        this._solutionCloseListener?.dispose();
+        this._solutionCloseListener = undefined;
         if (this._activeEditorListener) {
             this._activeEditorListener.dispose();
             this._activeEditorListener = undefined;

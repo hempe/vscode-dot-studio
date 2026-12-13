@@ -41,6 +41,13 @@ export class SolutionService {
     private static temporaryRoot: string | undefined;
     /** Where Save proposes to put the temporary solution: the folder of the opened project, or of the folder's first project */
     private static temporaryHome = '';
+    /**
+     * The solution that closed because its file was deleted and stayed gone: what was opened (the filter, when one was), so it opens
+     * again when the file comes back (a checkout of a branch that has it). Cleared when another solution opens.
+     */
+    private static closed: { solutionPath: string; requested: string; temporary: boolean } | undefined;
+    /** The solution file `reopenIfReappeared` is opening again now, and that opening */
+    private static reopening: { solutionPath: string; opening: Promise<Solution | null> } | undefined;
 
     /** Set at activation */
     static setTemporaryRoot(root: string): void {
@@ -184,6 +191,7 @@ export class SolutionService {
     }
 
     private static async openSolutionNow(requested: string, options: { temporary?: boolean }): Promise<Solution | null> {
+        this.closed = undefined;
         let filter: SolutionFilter | undefined;
         let filterHash = '';
         if (isSolutionFilter(requested)) {
@@ -223,6 +231,8 @@ export class SolutionService {
 
             // Create and initialize the Solution instance
             const solution = new Solution(solutionPath, options);
+            // Its file was deleted and stayed gone: no longer the active solution (nothing works on a disposed one); it opens again when the file is back
+            solution.onDidClose(() => this.solutionClosed(solution, requested, !!options.temporary));
             if (options.temporary) {
                 solution.saveGuard = () => this.saveTemporary(solution);
                 // Saved: the views, tasks and title follow the new file
@@ -283,6 +293,43 @@ export class SolutionService {
         }
     }
 
+    private static solutionClosed(solution: Solution, requested: string, temporary: boolean): void {
+        if (this.activeSolution !== solution) {
+            return;
+        }
+        log.info(`${path.basename(solution.solutionPath)} was deleted, the solution is closed`);
+        this.closed = { solutionPath: solution.solutionPath, requested, temporary };
+        this.setActiveSolution(undefined);
+    }
+
+    /** The file of the solution that closed because it was deleted, while no other solution is open */
+    static get closedSolutionPath(): string | undefined {
+        return this.activeSolution ? undefined : this.closed?.solutionPath;
+    }
+
+    /**
+     * A solution file was created or changed on disk: when it is the file of the solution that closed because it was deleted, that
+     * solution opens again (as it was opened: its filter, a temporary solution) and this returns it; otherwise undefined. A second
+     * event while it opens gets the same opening, so the solution opens once.
+     */
+    static reopenIfReappeared(filePath: string): Promise<Solution | null> | undefined {
+        if (this.reopening) {
+            return samePath(this.reopening.solutionPath, filePath) ? this.reopening.opening : undefined;
+        }
+        const closed = this.closed;
+        if (this.activeSolution || !closed || !samePath(closed.solutionPath, filePath) || !fs.existsSync(closed.solutionPath)) {
+            return undefined;
+        }
+        log.info(`${path.basename(closed.solutionPath)} is back, opening it again`);
+        const opening = this.openSolution(closed.requested, { temporary: closed.temporary }).finally(() => {
+            if (this.reopening?.opening === opening) {
+                this.reopening = undefined;
+            }
+        });
+        this.reopening = { solutionPath: closed.solutionPath, opening };
+        return opening;
+    }
+
     /** `name`: the file name shown, e.g. `App.slnx` or `Web.slnf (App.slnx)` */
     private static reportLoadError(name: string, error: unknown): void {
         const reason = error instanceof Error ? error.message : String(error);
@@ -327,6 +374,7 @@ export class SolutionService {
      * Disposes the active solution and clears cache
      */
     static dispose(): void {
+        this.closed = undefined;
         if (this.activeSolution) {
             this.activeSolution.dispose();
             this.setActiveSolution(undefined);
