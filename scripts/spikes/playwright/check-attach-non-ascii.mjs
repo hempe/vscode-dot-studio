@@ -10,7 +10,7 @@ import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, toasts } from './lib.mjs';
+import { prepareWorkspace, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, toasts } from './lib.mjs';
 
 const folderName = 'Prüfung-测试';
 const base = prepareWorkspace({});
@@ -19,7 +19,9 @@ cpSync(base.folder, ws.folder, { recursive: true });
 rmSync(base.folder, { recursive: true, force: true });
 
 const project = join(ws.folder, 'src', 'Shop.Web');
-const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Web.csproj')], { cwd: ws.folder, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+console.log('the copy is there:', existsSync(join(project, 'Shop.Web.csproj')));
+// No working directory in the folder: on the Windows runner a spawn with a cwd of non-ASCII characters failed with ENOENT (the first CI run)
+const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Web.csproj')], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     .then(r => ({ ok: true, output: r.stdout }), e => ({ ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` }));
 check('Shop.Web builds under the non-ASCII folder', build.ok, build.output.slice(-1500));
 const out = join(project, 'bin', 'Debug', 'net10.0');
@@ -28,7 +30,7 @@ check('its apphost is there', existsSync(apphost), apphost);
 
 const started = [];
 const start = (file, args) => {
-    const child = spawn(file, args, { cwd: out, env: { ...process.env, DOTNET_ENVIRONMENT: 'Development', ASPNETCORE_URLS: 'http://127.0.0.1:0' }, stdio: 'ignore', detached: process.platform !== 'win32' });
+    const child = spawn(file, args, { cwd: tempRoot, env: { ...process.env, DOTNET_ENVIRONMENT: 'Development', ASPNETCORE_URLS: 'http://127.0.0.1:0' }, stdio: 'ignore', detached: process.platform !== 'win32' });
     started.push(child);
     return child;
 };
