@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { prepareFixture, findFrame, modal, toasts, check } from './lib.mjs';
+import { prepareFixture, findFrame, modal, toasts, check, runCommand } from './lib.mjs';
 
 /** A copy of src/__fixtures__/refactorings in the temp folder, restored (the language server loads the projects faster) */
 export function prepareRefactorings(settings = {}, files = {}) {
@@ -213,4 +213,16 @@ export function build(ws) {
     } catch (e) {
         return { ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}`.trim().split('\n').slice(0, 8).join(' | ') };
     }
+}
+
+/** Waits for a notification whose text matches, as a toast or in the notification center (an error raised while the form's tab closes
+ *  went straight to the center, 2026-12-13); returns its text ('' when none). The center is closed again */
+export async function notificationText(win, pattern, seconds = 30) {
+    const found = await toastText(win, pattern, seconds);
+    if (found) return found;
+    await runCommand(win, 'Notifications: Show Notifications');
+    await win.waitForTimeout(1500);
+    const rows = (await win.locator('.notifications-center .notification-list-item').allInnerTexts().catch(() => [])).map(text => text.replace(/\s+/g, ' ').trim());
+    await runCommand(win, 'Notifications: Hide Notifications');
+    return rows.find(text => pattern.test(text)) ?? '';
 }
