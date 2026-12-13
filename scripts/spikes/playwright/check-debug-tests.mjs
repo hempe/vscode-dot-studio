@@ -8,7 +8,7 @@
 // - Debug Tests in the Solution Explorer's menu on Shop.Core.XUnit2Tests (runTestsAt, its own code path): stops at the same breakpoint,
 //   all of the project's tests report (FailsOnPurpose failed)
 import { execSync } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, pickMenu, settle, contextMenu } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, pickMenu, settle, contextMenu, expandPath, runCommand } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 // The restore before VS Code starts: the language server and the first build then find the packages
@@ -82,32 +82,48 @@ try {
 
     const toolbar = win.locator('.debug-toolbar');
     const continueButton = toolbar.locator('.codicon-debug-continue');
-    /** What shows while the debugger is paused: the toolbar, the call stack's frames, the paused line, the Variables view's names */
+    const texts = locator => locator.allInnerTexts().then(list => list.map(t => t.replace(/\s+/g, ' ').trim()), () => []);
+    /** What shows while the debugger is paused: the toolbar, the call stack (its rows, the thread that stopped, the selected frame), the
+     *  paused line (its decoration, the line the editor's cursor went to), the Variables view's rows */
     const pausedState = async () => ({
         toolbar: await toolbar.isVisible().catch(() => false),
-        callStack: (await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()),
+        paused: await continueButton.isVisible().catch(() => false),
+        callStack: await texts(win.locator('.debug-call-stack .monaco-list-row')),
+        selectedFrame: await texts(win.locator('.debug-call-stack .monaco-list-row.selected, .debug-call-stack .monaco-list-row.focused')),
         pausedLine: await win.locator('.monaco-editor .debug-top-stack-frame-line').count() + await win.locator('.monaco-editor .codicon-debug-stackframe').count(),
-        variables: (await win.locator('.debug-variables .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()),
+        cursorLine: Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0),
+        variables: await texts(win.locator('.debug-variables .monaco-list-row')),
     });
-    /** Waits for the stop at the breakpoint in `method` (its frame on top of the call stack) with `variable` in the Variables view */
-    const waitForStop = async (method, variable, seconds = 240) => {
-        let state;
-        const stopped = await waitFor(async () => {
-            state = await pausedState();
-            return state.toolbar && await continueButton.isVisible().catch(() => false)
-                && state.callStack.some(f => f.includes(method)) && state.variables.some(v => v.startsWith(variable));
-        }, seconds);
-        state = await pausedState();
-        return { stopped, state };
+    /** Opens the Locals scope when it shows collapsed (the Variables view opens the first scope by itself, but not always on CI) */
+    const openLocals = async () => {
+        const locals = win.locator('.debug-variables .monaco-list-row[aria-expanded="false"]').filter({ hasText: /^\s*Locals\s*$/ }).first();
+        if (await locals.count()) await locals.click().catch(() => {});
     };
-    const assertStopped = async (label, method, variable) => {
-        const { stopped, state } = await waitForStop(method, variable);
-        console.log(`      ${label}: ${JSON.stringify({ ...state, callStack: state.callStack.slice(0, 3), variables: state.variables.slice(0, 6) })}`);
-        check(`${label}: the debugger stops at the breakpoint (the debug toolbar with Continue)`, stopped && state.toolbar, JSON.stringify(state));
-        check(`${label}: the call stack shows ${method}`, state.callStack.some(f => f.includes(method)), JSON.stringify(state.callStack));
-        check(`${label}: the paused line is marked in the editor`, state.pausedLine > 0);
-        check(`${label}: the Variables view shows ${variable}`, state.variables.some(v => v.startsWith(variable)), JSON.stringify(state.variables));
+    const hasFrame = (state, method) => [...state.selectedFrame, ...state.callStack].some(f => f.includes(method));
+    const hasVariable = (state, variable) => state.variables.some(v => v.startsWith(variable));
+    /** Waits for the stop at the breakpoint in `method` (on `line`), with `variable` in the Variables view */
+    const assertStopped = async (label, method, line, variable, seconds = 240) => {
+        let state;
+        const stopped = await waitFor(async () => { state = await pausedState(); return state.paused && state.pausedLine > 0; }, seconds);
+        if (stopped) {
+            // The Run and Debug view (its tab toggles the side bar: clicked only when it is not open)
+            const debugTab = win.locator('.activitybar [role=tab]:has(a[aria-label^="Run and Debug"])');
+            if (await debugTab.getAttribute('aria-expanded', { timeout: 3000 }).catch(() => 'true') !== 'true') await debugTab.click().catch(() => {});
+            await waitFor(async () => { await openLocals(); state = await pausedState(); return hasFrame(state, method) && hasVariable(state, variable); }, 30);
+        }
+        state = await pausedState();
+        console.log(`      ${label}: ${JSON.stringify({ ...state, callStack: state.callStack.slice(0, 4), variables: state.variables.slice(0, 6) })}`);
+        check(`${label}: the debugger stops (the debug toolbar with Continue, the paused line marked)`, stopped, JSON.stringify(state));
+        check(`${label}: at the breakpoint's line ${line}`, state.cursorLine === line, `the editor is at line ${state.cursorLine}`);
+        check(`${label}: the call stack shows ${method}`, hasFrame(state, method), JSON.stringify(state));
+        check(`${label}: the Variables view shows ${variable}`, hasVariable(state, variable), JSON.stringify(state.variables));
         return stopped;
+    };
+    /** Ends a debug session a failed part left behind (Shift+F5), so the next part starts clean */
+    const stopLeftover = async () => {
+        if (!await toolbar.isVisible().catch(() => false)) return;
+        await runCommand(win, 'Debug: Stop');
+        await waitFor(async () => !await toolbar.isVisible().catch(() => false), 30);
     };
     /** Continue until the debug session ends (a theory stops once per case); the number of stops continued */
     const continueToEnd = async (seconds = 180) => {
@@ -142,6 +158,7 @@ try {
     });
 
     await part('Microsoft.Testing.Platform: Debug Test from the gutter', async () => {
+        await stopLeftover();
         // Line 13: Assert.Equal(5m, order.Total), with the local `order`
         await openFile('Shop.Core.Tests/Orders/OrderTests.cs', 13);
         check('MTP: the breakpoint is set (F9)', await setBreakpoint());
@@ -156,9 +173,21 @@ try {
         const index = above.length ? tops.indexOf(Math.max(...above)) : -1;
         check('MTP: the gutter has the test glyph of SumsTheLines', index >= 0, `line top ${lineTop}, glyph tops ${JSON.stringify(tops)}`);
         if (index < 0) return;
+        // The glyph's menu has Debug Test; the palette's Debug Test at Cursor (the cursor is in the test) when the menu does not open
         await glyphs.nth(index).click({ button: 'right' });
-        await pickMenu(win, ['Debug Test']);
-        if (!await assertStopped('MTP', 'SumsTheLines', 'order')) return;
+        const menu = win.locator('.context-view .monaco-menu:visible');
+        if (await menu.first().waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+            console.log(`      the glyph's menu: ${JSON.stringify(await texts(menu.last().locator('.action-label')))}`);
+            await pickMenu(win, ['Debug Test']);
+        } else {
+            check('MTP: the test glyph\'s right-click opens its menu', false, 'no menu: Debug Test at Cursor instead');
+            await editor().locator('.view-lines').first().click({ position: { x: 300, y: 5 } }).catch(() => {});
+            await win.keyboard.press('Control+g');
+            await win.keyboard.type('13');
+            await win.keyboard.press('Enter');
+            await runCommand(win, 'Test: Debug Test at Cursor');
+        }
+        if (!await assertStopped('MTP', 'SumsTheLines', 13, 'order')) return;
         const { ended, stops } = await continueToEnd();
         check('MTP: Continue ends the debug session', ended, `continued ${stops} stops`);
         const seen = await walk();
@@ -166,6 +195,7 @@ try {
     });
 
     await part('VSTest: Debug Test from the Testing view', async () => {
+        await stopLeftover();
         // Line 25: Assert.Equal(expected, ...) in the theory, with its parameter `quantity`
         await openFile('Shop.Core.XUnit2Tests/Pricing/BulkDiscountTests.cs', 25);
         check('VSTest: the breakpoint is set (F9)', await setBreakpoint());
@@ -174,7 +204,7 @@ try {
         await row.scrollIntoViewIfNeeded().catch(() => {});
         await row.click({ button: 'right' });
         await pickMenu(win, ['Debug Test']);
-        if (!await assertStopped('VSTest', 'TenPercentFromTen', 'quantity')) return;
+        if (!await assertStopped('VSTest', 'TenPercentFromTen', 25, 'quantity')) return;
         const { ended, stops } = await continueToEnd();
         check('VSTest: Continue ends the debug session', ended, `continued ${stops} stops`);
         check('VSTest: both theory cases stopped at the breakpoint', stops >= 2, `continued ${stops} stops`);
@@ -183,10 +213,12 @@ try {
     });
 
     await part('Debug Tests in the Solution Explorer', async () => {
+        await stopLeftover();
         // The breakpoint in TenPercentFromTen from the part before stays set
         const frame = await openSolutionExplorer(win);
+        await expandPath(win, frame, ['Contoso', 'tests']);
         await contextMenu(win, frame, 'Shop.Core.XUnit2Tests', ['Debug Tests']);
-        if (!await assertStopped('Solution Explorer', 'TenPercentFromTen', 'quantity')) return;
+        if (!await assertStopped('Solution Explorer', 'TenPercentFromTen', 25, 'quantity')) return;
         const { ended, stops } = await continueToEnd();
         check('Solution Explorer: Continue ends the debug session', ended, `continued ${stops} stops`);
         const seen = await walk();
