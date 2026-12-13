@@ -123,7 +123,9 @@ export function readTemplates(cwd?: string, language?: string): Promise<Template
         templates = (async () => {
             const version = (await run(['--version'], cwd, language)).trim();
             await run(['new', 'list'], cwd, language);
-            const cacheFile = path.join(os.homedir(), '.templateengine', 'dotnetcli', version, 'templatecache.json');
+            // Where the .NET CLI keeps it: under DOTNET_CLI_HOME when that is set (the dotnet-new tests give each file its own, #29)
+            const cliHome = process.env.DOTNET_CLI_HOME || os.homedir();
+            const cacheFile = path.join(cliHome, '.templateengine', 'dotnetcli', version, 'templatecache.json');
             try {
                 return parseTemplateCache(await fs.promises.readFile(cacheFile, 'utf8'));
             } catch {

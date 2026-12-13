@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { cliLanguage, optionArgs, parseTemplateCache, TemplateInfo } from '../../../../services/templates/templateCache';
 
@@ -93,6 +94,31 @@ describe('readTemplates (review A6-7)', () => {
 
         // Every call runs in its folder (no cache file exists here, so nothing is kept between calls)
         expect(calls.map(call => call.cwd)).toEqual(['/repo/sdk8', '/repo/sdk8', '/repo/sdk8', '/repo/sdk8', '/repo/sdk10', '/repo/sdk10']);
+    });
+
+    // The .NET CLI keeps the template engine's folder under DOTNET_CLI_HOME when it is set, under the home folder otherwise
+    it.each([
+        ['the home folder', undefined, path.join(os.homedir(), '.templateengine', 'dotnetcli', '10.0.100', 'templatecache.json')],
+        ['DOTNET_CLI_HOME when it is set', path.join(os.tmpdir(), 'cli-home'), path.join(os.tmpdir(), 'cli-home', '.templateengine', 'dotnetcli', '10.0.100', 'templatecache.json')],
+    ])('reads the cache that dotnet new list wrote, in %s', async (where, cliHome, expected) => {
+        const read: string[] = [];
+        const saved = process.env.DOTNET_CLI_HOME;
+        if (cliHome === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = cliHome;
+        jest.resetModules();
+        jest.doMock('child_process', () => ({
+            execFile: (_file: string, args: string[], _options: unknown, callback: (error: null, stdout: string) => void) =>
+                callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
+        }));
+        const readFile = jest.spyOn(fs.promises, 'readFile').mockImplementation(async file => { read.push(String(file)); return '{"TemplateInfo":[]}'; });
+        const { readTemplates } = require('../../../../services/templates/templateCache');
+        try {
+            await readTemplates(`/repo/home-${where}`);
+        } finally {
+            jest.dontMock('child_process');
+            readFile.mockRestore();
+            if (saved === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = saved;
+        }
+        expect(read).toEqual([expected]);
     });
 });
 

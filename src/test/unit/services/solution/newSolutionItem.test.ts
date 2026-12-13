@@ -37,6 +37,9 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
+// Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
+jest.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());
+
 // The parsers refuse paths under /tmp
 jest.mock('../../../../core/constants', () => ({
     ...jest.requireActual('../../../../core/constants'),
@@ -49,6 +52,9 @@ import { SolutionTreeService } from '../../../../services/solution/solutionTreeS
 import { createSolutionItem, newSolutionItemWizard } from '../../../../services/solution/actions/newSolutionItem';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { ProjectNode } from '../../../../types';
+import { ownDotnetCliHomePerFile } from '../../testSupport/dotnetCliHome';
+
+ownDotnetCliHomePerFile();
 
 beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 afterEach(() => jest.restoreAllMocks());
