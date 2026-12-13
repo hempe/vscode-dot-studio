@@ -20,6 +20,7 @@ import { readLaunchSettings, findProfile, isRunnableProfile, type ParsedLaunchSe
 import { applyLaunchSettingsEdit, LaunchSettingsUnreadableError } from '../../../parsers/launchSettingsEdit';
 import { buildAddEdit, buildDeleteEdit, buildDuplicateEdit, buildFieldChange, nameExists, snapshot, toEditable } from '../../debug/launch/launchProfileEdits';
 import { BuildConfiguration } from '../../build/buildConfiguration';
+import { writeFileRetrying } from '../../shared/writeFileRetrying';
 import { OwnWrites } from '../../shared/ownWrites';
 import { FRAMEWORKS_TAG, PROPERTY_CATALOG, sdkDefaultFor, type PropertyDefinition } from './propertyCatalog';
 import { classifyProperty, type PropertyStatus } from './propertyClassification';
@@ -90,7 +91,8 @@ export const vscodeIo: PropertiesIo = {
             return;
         }
         await fs.promises.mkdir(path.dirname(file), { recursive: true });
-        await fs.promises.writeFile(file, after, 'utf8');
+        // MSBuild may still be reading the file after the previous write (on Windows nobody may write it meanwhile)
+        await writeFileRetrying(file, after);
         OwnWrites.record(file);
     },
     query: (projectPath, options) => queryProperties(projectPath, options),
