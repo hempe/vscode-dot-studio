@@ -1,0 +1,13 @@
+<!-- MSTest on Microsoft.Testing.Platform: MSTest.Sdk (UseVSTest is false by default), which also brings Microsoft's code coverage extension -->
+<Project Sdk="MSTest.Sdk/4.5.3">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Numbers/Numbers.csproj" />
+  </ItemGroup>
+
+</Project>
