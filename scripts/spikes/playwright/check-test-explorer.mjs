@@ -4,7 +4,7 @@
 import { prepareWorkspace, launch, openSolutionExplorer, check } from './lib.mjs';
 
 const ws = prepareWorkspace({});
-const { app, win } = await launch(ws);
+const { app, win } = await launch(ws, { args: ['--password-store=basic'] });
 try {
     await openSolutionExplorer(win);
     await win.locator('.activitybar [role=tab]:has(a[aria-label="Testing"])').click();

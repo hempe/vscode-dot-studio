@@ -3,14 +3,15 @@
 // (TUnit, Microsoft.Testing.Platform only), three tests each, one failing on purpose; all test Numbers.Calculator.
 // - the refresh builds the projects and the Testing view lists their tests
 // - Run All Tests: two passed and one failed per project, the failed test's message in its row, the time estimate in the status bar
-// - a single test run from the editor's gutter: the estimate counts 1 test, the test passes
+// - the editor's gutter: the class's glyph is on its declaration line with the class's state (failed), the first test's glyph on its own
+//   line with its own state (passed); a click on the first test's glyph runs that test only (the estimate counts 1), the test passes
 // - Run with Coverage of each project (its row's menu in the Testing view): Calculator.cs shows the lines its tests cover
 import { prepareFixture, launch, openSolutionExplorer, check, part, runCommand, pickMenu } from './lib.mjs';
 
 const projects = [
-    { name: 'MSTestMtp', runner: 'MSTest on Microsoft.Testing.Platform', passing: ['MtpAdds', 'MtpSubtracts'], failing: 'MtpFailsOnPurpose', message: /Assertion failed\. Expected values to be equal/, single: 'MtpSubtracts', covered: 'Add and Subtract', hits: 6 },
-    { name: 'MSTestVsTest', runner: 'MSTest on VSTest', passing: ['VsTestAdds', 'VsTestDivides'], failing: 'VsTestFailsOnPurpose', message: /Assertion failed\. Expected values to be equal/, single: 'VsTestDivides', covered: 'Add and Divide without its b == 0 branch', hits: 7 },
-    { name: 'TUnitTests', runner: 'TUnit', passing: ['TUnitAdds', 'TUnitSubtracts'], failing: 'TUnitFailsOnPurpose', message: /Expected to be 5/, single: 'TUnitSubtracts', covered: 'Add and Subtract', hits: 6 },
+    { name: 'MSTestMtp', runner: 'MSTest on Microsoft.Testing.Platform', passing: ['MtpAdds', 'MtpSubtracts'], failing: 'MtpFailsOnPurpose', message: /Assertion failed\. Expected values to be equal/, single: 'MtpAdds', covered: 'Add and Subtract', hits: 6 },
+    { name: 'MSTestVsTest', runner: 'MSTest on VSTest', passing: ['VsTestAdds', 'VsTestDivides'], failing: 'VsTestFailsOnPurpose', message: /Assertion failed\. Expected values to be equal/, single: 'VsTestAdds', covered: 'Add and Divide without its b == 0 branch', hits: 7 },
+    { name: 'TUnitTests', runner: 'TUnit', passing: ['TUnitAdds', 'TUnitSubtracts'], failing: 'TUnitFailsOnPurpose', message: /Expected to be 5/, single: 'TUnitAdds', covered: 'Add and Subtract', hits: 6 },
 ];
 
 const ws = prepareFixture('test-frameworks');
@@ -120,26 +121,36 @@ try {
             await win.waitForTimeout(1000);
             await win.keyboard.press('Enter');
             await win.waitForTimeout(2000);
-            // The test's line: where its method is declared
+            // The test's line (where its method is declared) and the class's declaration line
             const editor = win.locator('.editor-group-container.active .monaco-editor').first();
-            const lineTop = await editor.locator('.view-line').evaluateAll((lines, name) => {
-                const line = lines.find(l => new RegExp(`\\b${name}\\(`).test(l.textContent));
+            const topOf = pattern => editor.locator('.view-line').evaluateAll((lines, source) => {
+                const line = lines.find(l => new RegExp(source).test(l.textContent));
                 return line ? parseFloat(line.style.top) : undefined;
-            }, project.single);
-            // The glyph of the test (it shows the last result's icon): on the line of its attribute, the nearest above the method's
+            }, pattern);
+            const lineTop = await topOf(`\\b${project.single}\\(`);
+            const classTop = await topOf('\\bclass\\s+CalculatorTests\\b');
+            // The glyphs show the last result's icon (testing-passed-icon, testing-failed-icon)
             const glyphs = editor.locator('.glyph-margin-widgets .cgmr[class*="testing-"]');
-            const tops = await glyphs.evaluateAll(list => list.map(g => parseFloat(g.style.top)));
-            const above = tops.filter(top => top <= lineTop);
+            const list = await glyphs.evaluateAll(all => all.map(g => ({ top: parseFloat(g.style.top), state: g.className.match(/testing-(passed|failed|error|skipped|unset|queued|running)-icon/)?.[1] ?? g.className })));
+            const tops = list.map(g => g.top);
+            // The class's glyph: on its declaration line (the editor draws spaces as no-break spaces: \s, not a space), with the class's state (one of its tests failed)
+            const classGlyph = list.find(g => g.top === classTop);
+            check(`${project.runner}: the class has its glyph on its declaration line, failed`, classGlyph?.state === 'failed', `class line top ${classTop}, glyphs ${JSON.stringify(list)}`);
+            // The test's glyph: on the line of its attribute or its method, the nearest above the method's, and below the class's line
+            const above = tops.filter(top => top <= lineTop && top > classTop);
             const index = above.length ? tops.indexOf(Math.max(...above)) : -1;
-            check(`${project.runner}: the gutter has a test glyph at ${project.single}`, index >= 0, `line top ${lineTop}, glyph tops ${JSON.stringify(tops)}`);
+            check(`${project.runner}: the gutter has a test glyph at ${project.single}, not shared with the class`, index >= 0, `line top ${lineTop}, class line top ${classTop}, glyphs ${JSON.stringify(list)}`);
             if (index < 0) continue;
+            check(`${project.runner}: ${project.single}'s glyph shows its own state (passed), not the class's`, list[index].state === 'passed', JSON.stringify(list[index]));
             const { texts, ended } = await collectRun(() => glyphs.nth(index).click());
             console.log(`      ${project.name} estimate: ${JSON.stringify(texts)}`);
-            check(`${project.runner}: the gutter runs one test (the estimate counts 1)`, texts.length > 0 && texts.every(t => /^Tests: \d\/1 · /.test(t)), JSON.stringify(texts));
+            check(`${project.runner}: ${project.single}'s glyph runs that test only (the estimate counts 1)`, texts.length > 0 && texts.every(t => /^Tests: \d\/1 · /.test(t)), JSON.stringify(texts));
             check(`${project.runner}: the run ends`, ended);
             const seen = await walk();
             check(`${project.runner}: ${project.single} passed`, seen.get(project.single)?.state === 'passed', JSON.stringify(seen.get(project.single)));
             check(`${project.runner}: the failed test kept its result`, seen.get(project.failing)?.state === 'failed', JSON.stringify(seen.get(project.failing)));
+            const other = project.passing.find(name => name !== project.single);
+            check(`${project.runner}: ${other} kept its result`, seen.get(other)?.state === 'passed', JSON.stringify(seen.get(other)));
         }
     });
 

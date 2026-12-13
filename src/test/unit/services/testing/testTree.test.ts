@@ -16,7 +16,7 @@ describe('buildTestTree', () => {
     it('xUnit v3: namespace, class, methods and theory cases', () => {
         expect(outline(buildTestTree(nodes('X3.jsonl', 'discovered')))).toEqual([
             'namespace X3.Math',
-            '  class MathTests :4',
+            '  class MathTests',
             '    method Adds :4',
             '    method Fails :5',
             '    method Positive :6',
@@ -28,7 +28,7 @@ describe('buildTestTree', () => {
     it('MSTest runner: data rows as cases', () => {
         expect(outline(buildTestTree(nodes('MR.jsonl', 'discovered')))).toEqual([
             'namespace MR',
-            '  class MathTests :5',
+            '  class MathTests',
             '    method Adds :5',
             '    method Positive :6',
             '      case 1 :6',
@@ -48,6 +48,23 @@ describe('buildTestTree', () => {
         expect(adds.file).toBe('/repo/X3/MathTests.cs');
         expect(positive.id).toBe('method:X3.Math.MathTests.Positive');
         expect(positive.children.map(c => c.id)).toEqual([discovered[2].uid, discovered[3].uid]);
+    });
+
+    it('a class has no line of its own (the test frameworks report the tests\' lines), but its type, file and first test line', () => {
+        const [ns] = buildTestTree(nodes('X3.jsonl', 'discovered'));
+        const [cls] = ns.children;
+        expect(cls.line).toBeUndefined();
+        expect(cls.type).toBe('X3.Math.MathTests');
+        expect(cls.file).toBe('/repo/X3/MathTests.cs');
+        expect(cls.testLine).toBe(4);
+    });
+
+    it('a partial class across files: the file of its first test, and the first test line in that file', () => {
+        const node = (uid: string, method: string, file: string, line: number) => ({ uid, 'display-name': method, 'location.type': 'N.T', 'location.method': method, 'location.file': file, 'location.line-start': line });
+        const [ns] = buildTestTree([node('a', 'A', '/b.cs', 20), node('b', 'B', '/a.cs', 3), node('c', 'C', '/b.cs', 12)]);
+        const [cls] = ns.children;
+        expect(cls.file).toBe('/b.cs');
+        expect(cls.testLine).toBe(12);
     });
 
     it('tests without a namespace sit right under the class', () => {

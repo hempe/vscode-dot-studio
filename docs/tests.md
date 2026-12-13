@@ -26,7 +26,7 @@ On Windows they run like any other VSTest project. On Linux and macOS they run u
 ## Running and debugging
 
 - In the **Testing view**: ▷ runs, the bug icon debugs a test, class, namespace or project; the refresh button builds and discovers again.
-- In the **editor gutter**: the ▷ next to a test or class. VS Code's **Test: Run Test at Cursor** (Ctrl+; C) and **Debug Test at Cursor** (Ctrl+; Ctrl+C) work too.
+- In the **editor gutter**: the ▷ on a test's line runs that test and shows its result; the one on the class declaration's line runs the whole class and shows its overall state. A class whose declaration can't be found in its tests' file has no gutter icon (run it from the Testing view). VS Code's **Test: Run Test at Cursor** (Ctrl+; C) and **Debug Test at Cursor** (Ctrl+; Ctrl+C) work too.
 - In the **Solution Explorer**: right-click the solution, a test project, or a folder or file in it > **Run Tests** / **Debug Tests**. The Testing view opens with the results.
 
 Each run saves your open edits and builds the project first, as in Visual Studio. Results show the failure message, the stack trace and, where the framework reports them, expected and actual values; the message links to the failing line.
