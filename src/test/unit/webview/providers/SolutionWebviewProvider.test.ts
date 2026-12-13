@@ -37,11 +37,15 @@ jest.mock('../../../../webview/providers/views/SolutionWebview', () => ({ Soluti
 let mockSolution: any;
 const mockDiscover = jest.fn();
 const mockOpenSolution = jest.fn(async (_path: string) => null);
+const mockClosed = { path: undefined as string | undefined };
+const mockReopen = jest.fn((_path: string): Promise<unknown> | undefined => undefined);
 jest.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         discoverAndInitializeSolution: () => mockDiscover(),
         openSolution: (p: string) => mockOpenSolution(p),
+        get closedSolutionPath() { return mockClosed.path; },
+        reopenIfReappeared: (p: string) => mockReopen(p),
     },
 }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
@@ -170,6 +174,7 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
         getProject: (_path: string) => undefined,
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
         onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
+        onDidClose: (listener: Listener) => mockOn(`solutionClose:${solutionPath}`)(listener),
     };
 }
 
@@ -231,6 +236,7 @@ beforeEach(() => {
     mockEditor.current = undefined;
     mockActiveTab.input = undefined;
     mockTrackActiveItem.on = false;
+    mockClosed.path = undefined;
     mockPreviewSelectedItems.on = false;
     mockShowAllFiles.on = false;
     iconTheme.themeRoot = undefined;
@@ -709,10 +715,44 @@ describe('title bar commands and file changes', () => {
         expect(view.ofType('toolbarState')[0].payload.showAllFiles).toBe(true);
     });
 
-    it('empties the tree when the open solution file is deleted', async () => {
+    it('keeps the tree when the open solution file is deleted: a replaced file comes back at once and the solution reloads', async () => {
         const { provider, view } = await loaded();
         provider.handleFileChange('/repo/Shop.sln', 'deleted');
-        expect(view.posted).toEqual([{ type: 'solutionData', payload: { projects: [] } }]);
+        await rebuild();
+        expect(view.posted).toEqual([]);
+    });
+
+    it('empties the tree, without discovering another solution, when the solution closes because its file stayed gone', async () => {
+        const { view } = await loaded();
+        mockSolution = undefined;
+        mockClosed.path = '/repo/Shop.sln';
+        fire('solutionClose:/repo/Shop.sln');
+        await rebuild();
+        expect(view.ofType('solutionData')).toEqual([{ type: 'solutionData', payload: { projects: [] } }]);
+        expect(mockDiscover).not.toHaveBeenCalled();
+    });
+
+    it('opens the closed solution again when its file comes back, then rebuilds the tree once', async () => {
+        const { provider, view } = await loaded();
+        mockSolution = undefined;
+        mockClosed.path = '/repo/Shop.sln';
+        fire('solutionClose:/repo/Shop.sln');
+        await rebuild();
+        view.posted.length = 0;
+
+        let opened: (value: unknown) => void = () => undefined;
+        mockReopen.mockReturnValueOnce(new Promise(resolve => { opened = resolve; }));
+        provider.handleFileChange('/repo/Shop.sln', 'created');
+        expect(mockReopen).toHaveBeenCalledWith('/repo/Shop.sln');
+        await rebuild();
+        expect(view.ofType('solutionData')).toHaveLength(0);
+
+        mockClosed.path = undefined;
+        mockSolution = fakeSolution();
+        opened(mockSolution);
+        await rebuild();
+        expect(view.ofType('solutionData')).toEqual([{ type: 'solutionData', payload: { projects: mockTree } }]);
+        expect(mockDiscover).not.toHaveBeenCalled();
     });
 
     it('rebuilds the tree when a solution, project or other file changes', async () => {

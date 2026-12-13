@@ -19,6 +19,7 @@ import { UnloadedProjects } from '../services/solution/unloadedProjects';
 import { pathKey } from '../services/project/items/projectItems';
 import { FrameworkChoice } from '../services/project/frameworkChoice';
 import { t } from './i18n';
+import { FILE_GONE_MS } from './fileGone';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
 import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
@@ -89,6 +90,14 @@ export class Solution {
     private _retargetEmitter = new vscode.EventEmitter<void>();
     /** Fires when the solution moved to another file (a temporary solution that was saved) */
     public readonly onDidRetarget = this._retargetEmitter.event;
+    private _closeEmitter = new vscode.EventEmitter<void>();
+    /** Fires when the solution closes because its file was deleted and stayed gone; the solution is disposed right after */
+    public readonly onDidClose = this._closeEmitter.event;
+    /** Runs while the solution file was deleted, until it comes back or the solution closes */
+    private _goneTimer: ReturnType<typeof setTimeout> | undefined;
+    private _reloading: Promise<void> | undefined;
+    private _reloadAgain = false;
+    private _disposed = false;
 
     constructor(private _solutionPath: string, options: { temporary?: boolean } = {}) {
         this._temporary = !!options.temporary;
@@ -221,6 +230,9 @@ export class Solution {
         // Watch the solution file for changes
         this._fileWatcher = vscode.workspace.createFileSystemWatcher(this._solutionPath);
 
+        // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
+        // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution
+        this._fileWatcher.onDidCreate(this.handleSolutionFileChanged, this, this._disposables);
         this._fileWatcher.onDidChange(this.handleSolutionFileChanged, this, this._disposables);
         this._fileWatcher.onDidDelete(this.handleSolutionFileDeleted, this, this._disposables);
 
@@ -296,11 +308,47 @@ export class Solution {
         }
     }
 
-    private async handleSolutionFileChanged(): Promise<void> {
+    /** The solution file was created or changed: reloads it (also one that was deleted a moment ago, see `handleSolutionFileDeleted`) */
+    private handleSolutionFileChanged(): Promise<void> {
+        if (this._disposed) {
+            return Promise.resolve();
+        }
+        if (!fs.existsSync(this._solutionPath)) {
+            // Gone again by now: its deletion's event comes next; wait for the file as after a deletion
+            this.handleSolutionFileDeleted();
+            return Promise.resolve();
+        }
+        this.cancelGoneTimer();
+        return this.reload();
+    }
+
+    /** Reads the solution file again; a reload asked for while one runs runs once after it (a burst of events, one reload more) */
+    private reload(): Promise<void> {
+        if (this._reloading) {
+            this._reloadAgain = true;
+            return this._reloading;
+        }
+        this._reloading = (async () => {
+            try {
+                do {
+                    this._reloadAgain = false;
+                    await this.reloadOnce();
+                } while (this._reloadAgain && !this._disposed);
+            } finally {
+                this._reloading = undefined;
+            }
+        })();
+        return this._reloading;
+    }
+
+    private async reloadOnce(): Promise<void> {
         log.debug('Solution file changed, reparsing...');
 
         try {
             await this.parseSolutionFile();
+            if (this._disposed) {
+                return;
+            }
             await this.initializeProjects(true);
             // Configuration Manager may have mapped the active configuration to another project configuration
             this.showConfiguration();
@@ -309,15 +357,47 @@ export class Solution {
             this._changeEmitter.fire();
 
         } catch (error) {
+            if (!fs.existsSync(this._solutionPath)) {
+                // Deleted while it was read (a replace in progress): waits for it as after a deletion, no warning
+                this.handleSolutionFileDeleted();
+                return;
+            }
             log.error('Error handling solution file change:', error);
             const reason = error instanceof Error ? error.message : String(error);
             vscode.window.showWarningMessage(t('Could not reload {0}: {1}', path.basename(this._solutionPath), reason));
         }
     }
 
+    /**
+     * The solution file was deleted. Visual Studio's way: a file replaced on disk (deleted and created again at once) reloads the
+     * solution; only one that stays gone for `FILE_GONE_MS` closes it.
+     */
     private handleSolutionFileDeleted(): void {
-        log.debug('Solution file deleted');
-        this.dispose();
+        if (this._disposed || this._goneTimer) {
+            return;
+        }
+        log.debug(`Solution file deleted, waiting ${FILE_GONE_MS} ms for it to come back`);
+        this._goneTimer = setTimeout(() => {
+            this._goneTimer = undefined;
+            if (this._disposed) {
+                return;
+            }
+            if (fs.existsSync(this._solutionPath)) {
+                // Back without an event for it (the watcher can drop one)
+                void this.reload();
+                return;
+            }
+            log.info(`${path.basename(this._solutionPath)} was deleted, closing the solution`);
+            this._closeEmitter.fire();
+            this.dispose();
+        }, FILE_GONE_MS);
+    }
+
+    private cancelGoneTimer(): void {
+        if (this._goneTimer) {
+            clearTimeout(this._goneTimer);
+            this._goneTimer = undefined;
+        }
     }
 
     private async parseSolutionFile(): Promise<void> {
@@ -789,7 +869,12 @@ export class Solution {
     }
 
     dispose(): void {
+        if (this._disposed) {
+            return;
+        }
+        this._disposed = true;
         log.debug(`Disposing solution: ${path.basename(this._solutionPath)}`);
+        this.cancelGoneTimer();
 
         // Dispose debounce manager
         this._launchJsonDebouncer.dispose();
@@ -804,6 +889,7 @@ export class Solution {
         this._changeEmitter.dispose();
         this._parseEmitter.dispose();
         this._retargetEmitter.dispose();
+        this._closeEmitter.dispose();
 
         // Dispose file watcher and other disposables
         for (const disposable of this._disposables) {

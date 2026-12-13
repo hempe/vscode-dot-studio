@@ -13,6 +13,7 @@ import { FileNestingService, NestedFile } from '../services/solution/fileNesting
 import { Settings } from '../services/shared/settings';
 import { NodeId, NodeIdService } from '../services/solution/nodeIdService';
 import { logger } from './logger';
+import { FILE_GONE_MS } from './fileGone';
 import { ProjectChild } from '../types';
 import { dependencyCategories, dependencyNodes, ProjectDependency } from './dependencyNodes';
 export { dependencyLabel } from './dependencyNodes';
@@ -100,6 +101,7 @@ export class Project {
     private _folderWatchers: Map<string, vscode.FileSystemWatcher> = new Map(); // Lazy folder watchers
     private _reevaluateTimer?: ReturnType<typeof setTimeout>; // New files: evaluate once a burst is over
     private _retryTimer?: ReturnType<typeof setTimeout>; // A failed evaluation: try again after its delay
+    private _goneTimer?: ReturnType<typeof setTimeout>; // The project file was deleted: waits for it to come back (a replaced file)
     private _evaluatedProjectFile?: string; // Stamp of the project file the last evaluation was asked for
     private _reevaluatedFor = new Set<string>(); // Unlisted entries (path and change time) that already asked for an evaluation
 
@@ -241,7 +243,8 @@ export class Project {
         log.debug(`File created: ${fileName}`);
 
         if (fileName === path.basename(this._projectPath)) {
-            // Project file itself changed
+            // Project file itself changed (also: back after a deletion, a replaced file)
+            this.cancelGoneTimer();
             await this.parseProjectFile();
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
@@ -266,6 +269,12 @@ export class Project {
 
         if (fileName === path.basename(this._projectPath)) {
             log.debug(`Project file changed: ${fileName}`);
+            if (!fs.existsSync(this._projectPath)) {
+                // Gone again by now: its deletion's event comes next
+                this.projectFileDeleted();
+                return;
+            }
+            this.cancelGoneTimer();
             await this.parseProjectFile();
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
@@ -284,12 +293,45 @@ export class Project {
         log.debug(`File deleted: ${path.basename(filePath)}`);
 
         if (filePath === this._projectPath) {
-            // Project file itself was deleted
-            log.debug(`Project file deleted: ${this.name}`);
-            this.dispose();
+            this.projectFileDeleted();
         } else {
             // Other file deleted - update file tree
             await this.handleFileSystemChange(filePath, 'deleted');
+        }
+    }
+
+    /**
+     * The project file was deleted. The project stays (the solution decides which projects it has) and keeps watching: a file replaced
+     * on disk (git checkout, `sed -i`, an editor's safe write) comes back at once and is read again; one that stays gone for
+     * `FILE_GONE_MS` shows as unavailable (the tree checks the file) until it comes back.
+     */
+    private projectFileDeleted(): void {
+        if (this._goneTimer || !this._isInitialized) {
+            return;
+        }
+        log.debug(`Project file deleted: ${this.name}, waiting ${FILE_GONE_MS} ms for it to come back`);
+        this._goneTimer = setTimeout(() => {
+            this._goneTimer = undefined;
+            if (!this._isInitialized) {
+                return;
+            }
+            if (fs.existsSync(this._projectPath)) {
+                // Back without an event for it
+                void this.parseProjectFile().then(() => {
+                    this._changeEmitter.fire();
+                    return this.reevaluateItemsIfProjectFileChanged();
+                });
+                return;
+            }
+            log.debug(`Project file of ${this.name} stayed gone: unavailable`);
+            this._changeEmitter.fire();
+        }, FILE_GONE_MS);
+    }
+
+    private cancelGoneTimer(): void {
+        if (this._goneTimer) {
+            clearTimeout(this._goneTimer);
+            this._goneTimer = undefined;
         }
     }
 
@@ -1061,6 +1103,7 @@ export class Project {
             clearTimeout(this._retryTimer);
             this._retryTimer = undefined;
         }
+        this.cancelGoneTimer();
 
         // Dispose event emitter
         this._changeEmitter.dispose();
