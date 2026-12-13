@@ -47,6 +47,8 @@ export async function typeFollowsRenamedFiles(files: readonly { oldUri: vscode.U
 const WATCH_MS = 120_000;
 const SETTLE_MS = 400;
 const CHECKS = 4;
+/** How close together the edits of one rename arrive in the documents it changes */
+const SAME_EDIT_MS = 100;
 
 /**
  * F2 on the type of a file named after it: the rename of VS Code runs as it always does, then the file is offered the new name.
@@ -95,11 +97,19 @@ const declaration = /\b(?:class|struct|interface|enum|record(?:\s+(?:class|struc
  * so we register none): the file is watched instead. A rename is one edit that turns the name in the declaration of a type
  * of the file's name (`class Foo` in Foo.cs) into another identifier; typing changes one character at a time, so it never looks like one.
  * The language server has to confirm that a type of the new name starts there, then the file is offered the new name like after F2.
+ * The same name pasted over the declaration is that one edit too, and it renames no references: a rename has to change other places
+ * with it, in the same edit of the file (the constructor) or in other files at the same moment (VS Code applies a rename's workspace
+ * edit in one go). A type without any reference renamed this way is not seen; F2 (our command) offers the file rename for it.
  */
 export function watchSymbolRenames(): vscode.Disposable {
     const asked = new Set<string>();
+    /** When each document last changed (not by undo or redo): the other files of a rename change at the same moment */
+    const changedAt = new Map<string, number>();
     return vscode.workspace.onDidChangeTextDocument(event => {
         const document = event.document;
+        if (event.reason === undefined && event.contentChanges.length > 0) {
+            changedAt.set(document.uri.toString(), Date.now());
+        }
         // undo and redo of a rename are no new rename
         if (f2Running > 0 || event.reason !== undefined || document.languageId !== 'csharp' || document.uri.scheme === 'untitled') {
             return;
@@ -113,8 +123,17 @@ export function watchSymbolRenames(): vscode.Disposable {
         if (asked.has(key)) {
             return;
         }
+        const at = Date.now();
+        const ownUri = document.uri.toString();
+        const severalPlaces = () => event.contentChanges.length > 1
+            || [...changedAt].some(([uri, time]) => uri !== ownUri && Math.abs(time - at) <= SAME_EDIT_MS);
+        for (const [uri, time] of changedAt) {
+            if (at - time > 10 * SAME_EDIT_MS) {
+                changedAt.delete(uri);
+            }
+        }
         asked.add(key);
-        void confirmSymbolRename(document.uri, new vscode.Position(renamed.line, renamed.start), oldName, renamed.newName)
+        void confirmSymbolRename(document.uri, new vscode.Position(renamed.line, renamed.start), oldName, renamed.newName, severalPlaces)
             .catch(error => log.warn(`Renaming the file of ${document.uri.fsPath} failed: ${error instanceof Error ? error.message : String(error)}`))
             .finally(() => asked.delete(key));
     });
@@ -145,10 +164,15 @@ export function renamedDeclaration(oldName: string, line: string, change: { rang
     return fits && declaration.test(line.slice(0, start)) ? { newName, start, line: change.range.start.line } : undefined;
 }
 
-async function confirmSymbolRename(uri: vscode.Uri, start: vscode.Position, oldName: string, newName: string): Promise<void> {
+async function confirmSymbolRename(uri: vscode.Uri, start: vscode.Position, oldName: string, newName: string, severalPlaces: () => boolean): Promise<void> {
     for (let check = 0; check < CHECKS; check++) {
         await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
         if (f2Running > 0) {
+            return;
+        }
+        // Only the declaration changed: an edit by hand (a name pasted over it), the references still use the old name
+        if (!severalPlaces()) {
+            log.info(`${oldName} in ${path.basename(uri.fsPath)} was replaced by ${newName} without changing other places: no Rename Symbol, the file keeps its name`);
             return;
         }
         const type = typeStartingAt(await symbolsOf(uri), start);
