@@ -16,7 +16,7 @@ const log = logger('CompileOrder');
 /** The project whose tree shows the file or folder (a nested project's node names it) */
 export function owningProject(nodeId: NodeId): string | undefined {
     const named = nodeId.type === 'file' || nodeId.type === 'folder' ? nodeId.project : undefined;
-    return named ?? (nodeId.path ? projectForPath(nodeId.path) : undefined);
+    return named ?? (nodeId.path ? projectForPath(nodeId.path, 'dotnet') : undefined);
 }
 
 /** Reads the project file, applies the edit and writes it when it changed; MSBuild then evaluates the project again (the tree follows) */
@@ -108,8 +108,8 @@ export async function removeAllFromFsharpProject(projectPath: string | undefined
  * Other projects are left alone.
  */
 export async function pastedInFsharpProjects(source: string, destination: string, operation: 'copy' | 'cut'): Promise<void> {
-    const from = projectForPath(source);
-    const to = projectForPath(destination);
+    const from = projectForPath(source, 'dotnet');
+    const to = projectForPath(destination, 'dotnet');
     const fromFsharp = !!from && isFsharpProject(from);
     if (!fromFsharp && !(to && isFsharpProject(to))) {
         return;

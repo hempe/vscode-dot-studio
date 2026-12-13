@@ -141,7 +141,7 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         const fullPath = path.join(parentPath, fileName);
         await SolutionActionService.createFile(fullPath);
         // F#: the project file lists every file, a new one goes at the end of its folder
-        await addToFsharpProject(projectForPath(parentPath), [fullPath], { position: 'end', folder: path.dirname(fullPath) });
+        await addToFsharpProject(projectForPath(parentPath, 'dotnet'), [fullPath], { position: 'end', folder: path.dirname(fullPath) });
 
         log.info(`File created successfully: ${fullPath}`);
         // Send message to remove all temporary nodes for this parent

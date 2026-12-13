@@ -22,7 +22,8 @@ import { ProjectItemsService } from '../services/project/items/projectItemsServi
 import { layoutFolder, ItemState, BUILD_OUTPUT_FOLDERS } from '../services/project/items/folderLayout';
 import { ShowAllFiles } from '../services/solution/showAllFiles';
 import { holdsProject, inNestedProject } from '../services/project/items/projectItemEdits';
-import { ProjectItems } from '../services/project/items/projectItems';
+import { ProjectItems, pathKey } from '../services/project/items/projectItems';
+import { declaredItems } from '../services/project/items/declaredItems';
 import { inCompileOrder, isFsharpProject, moveAvailability, orderByCompile } from '../services/project/items/fsharpOrder';
 import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
@@ -408,7 +409,10 @@ export class Project {
             }
 
             // A folder with a skipped name (build, packages, coverage...) still shows when the project includes files from it
-            const knownItems = ProjectItemsService.instance.get(this._projectPath);
+            const evaluated = ProjectItemsService.instance.get(this._projectPath);
+            // Not read by MSBuild (yet, or it cannot): an MSBuild project that is not a .NET project may show only what its file lists
+            const declared = evaluated ? undefined : await this.declaredItemsInsteadOfDisk();
+            const knownItems = evaluated ?? declared;
             const holdsItems = (name: string) => !HARD_SKIP_DIRECTORIES.includes(name) && !!knownItems?.hasIncludedUnder(path.join(folderPath, name));
             // A symbolic link (a junction on Windows) is what it points to, as for MSBuild; a dangling one is left out
             const kinds = await Promise.all(entries.map(entry => entryKind(folderPath, entry)));
@@ -427,9 +431,11 @@ export class Project {
             if (ProjectItemsService.instance.retryDue(this._projectPath) && !this._isUnloaded()) {
                 void this.evaluateItems();
             }
-            const items = ProjectItemsService.instance.get(this._projectPath);
-            const laidOut = layoutFolder(folderPath, disk, items, showAll, nonEmptyFolders);
-            if (items) {
+            const items = ProjectItemsService.instance.get(this._projectPath) ?? declared;
+            const laidOut = layoutFolder(folderPath, disk, items, showAll, nonEmptyFolders)
+                // What the project file lists is shown as plain files, as the folder's files were: no Exclude From Project on them
+                .map(entry => declared && entry.state === 'included' ? { ...entry, state: undefined } : entry);
+            if (items && items !== declared) {
                 await this.reevaluateIfNewerThanItems(folderPath, disk, items, nonEmptyFolders);
             }
 
@@ -492,6 +498,37 @@ export class Project {
             log.error(`Error loading folder children for ${folderPath}:`, error);
             return [];
         }
+    }
+
+    /**
+     * The items the project file lists, for an MSBuild project that is not a .NET project while MSBuild has not read it (it cannot
+     * read Visual Studio-only types here, or its SDK is missing): undefined where the folder's files are the better guess, an
+     * SDK-style project alone in its folder (its SDK includes what is there). A project without an SDK lists its files itself, and
+     * a project whose folder holds the solution or other projects (Visual Studio's docker-compose.dcproj next to the .sln) must
+     * not show the repository root.
+     */
+    private async declaredItemsInsteadOfDisk(): Promise<ProjectItems | undefined> {
+        if (this.kind === 'dotnet' || this._isUnloaded()) {
+            return undefined;
+        }
+        if (this._isSdkStyle && await this.ownsFolder()) {
+            return undefined;
+        }
+        return declaredItems(this._projectPath);
+    }
+
+    /** Whether the project's folder holds no solution file and no other project of the solution (in it or below) */
+    private async ownsFolder(): Promise<boolean> {
+        const projectDir = path.dirname(this._projectPath);
+        const names = await fs.promises.readdir(projectDir).catch(() => [] as string[]);
+        if (names.some(name => /\.(sln|slnx|slnf)$/i.test(name))) {
+            return false;
+        }
+        const inside = (file: string) => {
+            const relative = path.relative(projectDir, file);
+            return !!relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+        };
+        return !this._solutionProjects().some(project => pathKey(project) !== pathKey(this._projectPath) && inside(project));
     }
 
     /**

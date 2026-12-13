@@ -411,7 +411,7 @@ export class SolutionActionService {
         if (nodeId.type !== 'folder' && nodeId.type !== 'file') {
             return;
         }
-        const projectPath = projectForPath(nodeId.path);
+        const projectPath = projectForPath(nodeId.path, 'dotnet');
         if (!projectPath) {
             vscode.window.showInformationMessage(t('Code Cleanup works on files and folders of a project of the solution.'));
             return;
