@@ -10,7 +10,7 @@ import { DebugConfigService } from '../debug/debugConfigService';
 import { TemplateInfo, WizardInit, WizardTemplate } from '../../types/templateWizard';
 import { cliLanguageEnv, optionArgs, readTemplates } from './templateCache';
 import { BUILTIN_ITEMS, FSHARP_ITEMS, builtinItemContent, fsharpItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
-import { PLAIN_FILES, plainFileName, solutionItemFileName, solutionItemTemplates } from './solutionItemTemplates';
+import { PLAIN_FILES, plainFileName, solutionItemFile, solutionItemTemplates } from './solutionItemTemplates';
 import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommonFramework, solutionLayout } from './newProject';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
@@ -238,8 +238,7 @@ export function solutionItemPath(templateId: string, folder: string, name: strin
         return path.join(folder, plainFileName(plain, name));
     }
     const template = cachedTemplates.find(t => t.identity === templateId);
-    const fileName = template && solutionItemFileName(template.shortName);
-    return fileName ? path.join(folder, ...fileName.split('/')) : undefined;
+    return template && solutionItemFile(template.shortName, folder, fs.existsSync);
 }
 
 /** Writes a solution item into `folder` (a plain file, or `dotnet new` of the template); `replace` overwrites a file that is there */
@@ -259,10 +258,12 @@ export async function createSolutionItemFile(
     }
     const args = ['new', template.shortName, '-o', folder, ...optionArgs(template.options, values), ...(replace ? ['--force'] : [])];
     const result = await dotnet(args, folder);
-    if (result.code !== 0 || !fs.existsSync(target)) {
+    // looked for again: the SDK decides where some files go (the tool manifest)
+    const written = solutionItemFile(template.shortName, folder, fs.existsSync);
+    if (result.code !== 0 || !written || !fs.existsSync(written)) {
         return { error: failure(t('Adding {0} failed', template.name), result) };
     }
-    return { file: target };
+    return { file: written };
 }
 
 /** Creates the project and adds it to the solution (folder); returns an error message for the wizard */

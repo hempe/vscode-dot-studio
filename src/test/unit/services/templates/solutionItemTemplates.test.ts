@@ -1,6 +1,6 @@
 import { TemplateInfo } from '../../../../types/templateWizard';
 import {
-    PLAIN_FILES, plainFileName, solutionItemFileName, solutionItemTemplates,
+    PLAIN_FILES, plainFileName, solutionItemFile, solutionItemFileName, solutionItemTemplates,
 } from '../../../../services/templates/solutionItemTemplates';
 
 const template = (shortName: string, language?: string, type = 'item'): TemplateInfo => ({
@@ -26,11 +26,20 @@ describe('Add New Item on the solution: the templates', () => {
         expect(solutionItemFileName('gitignore')).toBe('.gitignore');
         expect(solutionItemFileName('globaljson')).toBe('global.json');
         expect(solutionItemFileName('nugetconfig')).toBe('nuget.config');
-        expect(solutionItemFileName('tool-manifest')).toBe('.config/dotnet-tools.json');
+        expect(solutionItemFileName('tool-manifest')).toBe('dotnet-tools.json');
         expect(solutionItemFileName('buildprops')).toBe('Directory.Build.props');
         expect(solutionItemFileName('buildtargets')).toBe('Directory.Build.targets');
         expect(solutionItemFileName('packagesprops')).toBe('Directory.Packages.props');
         expect(solutionItemFileName('class')).toBeUndefined();
+    });
+
+    it('finds the tool manifest where the SDK wrote it: at the root with .NET 10, in .config before', () => {
+        const at = (...files: string[]) => (file: string) => files.includes(file);
+        expect(solutionItemFile('tool-manifest', '/s', at())).toBe(require('path').join('/s', 'dotnet-tools.json'));
+        expect(solutionItemFile('tool-manifest', '/s', at(require('path').join('/s', '.config', 'dotnet-tools.json')))).toBe(require('path').join('/s', '.config', 'dotnet-tools.json'));
+        expect(solutionItemFile('tool-manifest', '/s', at(require('path').join('/s', 'dotnet-tools.json')))).toBe(require('path').join('/s', 'dotnet-tools.json'));
+        expect(solutionItemFile('globaljson', '/s', at())).toBe(require('path').join('/s', 'global.json'));
+        expect(solutionItemFile('class', '/s', at())).toBeUndefined();
     });
 
     it('also offers plain files, named like Visual Studio names them', () => {
