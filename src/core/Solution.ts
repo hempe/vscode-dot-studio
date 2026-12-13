@@ -768,22 +768,42 @@ export class Solution {
 
         await this.ensureSaved();
         await fs.promises.rename(projectPath, newPath);
-        await this.queueEdit(async () => {
-            const content = await this._handler.read();
-            await this._handler.write(this.isSlnx
-                ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
-                : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
-        });
+        // All or nothing: a solution file or project that cannot be written (read-only, locked by Visual Studio on Windows) puts back
+        // the file name and the text of every file written so far
+        let solutionBefore: string | undefined;
+        const projectsBefore: Array<{ file: string; text: string }> = [];
+        try {
+            await this.queueEdit(async () => {
+                const content = await this._handler.read();
+                await this._handler.write(this.isSlnx
+                    ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
+                    : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
+                solutionBefore = content;
+            });
 
-        for (const project of this.getDotNetProjects()) {
-            if (project.projectPath === projectPath || !fs.existsSync(project.projectPath)) {
-                continue;
+            for (const project of this.getDotNetProjects()) {
+                if (project.projectPath === projectPath || !fs.existsSync(project.projectPath)) {
+                    continue;
+                }
+                const xml = await fs.promises.readFile(project.projectPath, 'utf8');
+                const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
+                if (updated !== xml) {
+                    await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+                    projectsBefore.push({ file: project.projectPath, text: xml });
+                }
             }
-            const xml = await fs.promises.readFile(project.projectPath, 'utf8');
-            const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
-            if (updated !== xml) {
-                await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+        } catch (error) {
+            log.warn(`Renaming ${projectPath} failed, putting it back:`, error);
+            const undo = (what: string, step: () => Promise<unknown>) => step().catch(undoError => log.error(`Could not put back ${what}:`, undoError));
+            for (const { file, text } of projectsBefore.reverse()) {
+                await undo(file, () => fs.promises.writeFile(file, text, 'utf8'));
             }
+            const before = solutionBefore;
+            if (before !== undefined) {
+                await undo(this._solutionPath, () => this.queueEdit(() => this._handler.write(before)));
+            }
+            await undo(projectPath, () => fs.promises.rename(newPath, projectPath));
+            throw error;
         }
 
         log.debug(`Renamed project ${projectPath} to ${newPath}`);
