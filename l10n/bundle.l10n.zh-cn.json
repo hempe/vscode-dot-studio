@@ -1221,5 +1221,16 @@
   "{0} could not be added to {1}: {2}": "无法将 {0} 添加到 {1}：{2}",
   "{0}: running without coverage.": "{0}：不收集覆盖率运行。",
   "No coverage report was written for {0}.": "未为 {0} 写出覆盖率报告。",
-  "dotnet test ended with exit code {0} and reported no results.": "dotnet test 以退出代码 {0} 结束，未报告任何结果。"
+  "dotnet test ended with exit code {0} and reported no results.": "dotnet test 以退出代码 {0} 结束，未报告任何结果。",
+  "Adding {0} failed": "添加 {0} 失败",
+  "Creating {0} failed": "创建 {0} 失败",
+  "Creating the solution failed": "创建解决方案失败",
+  "Adding {0} to {1} failed": "将 {0} 添加到 {1} 失败",
+  "'{0}' is not a valid project name: use letters, digits, _ and .": "“{0}”不是有效的项目名称：请使用字母、数字、_ 和 .",
+  "'{0}' is not a valid solution name.": "“{0}”不是有效的解决方案名称。",
+  "{0} exists and is not empty.": "{0} 已存在且不为空。",
+  "{0} already exists.": "{0} 已存在。",
+  "'{0}' is not a valid type name.": "“{0}”不是有效的类型名称。",
+  "Unknown template.": "未知模板。",
+  "no solution folder": "没有解决方案文件夹"
 }

@@ -1221,5 +1221,16 @@
   "{0} could not be added to {1}: {2}": "{0} could not be added to {1}: {2}",
   "{0}: running without coverage.": "{0}: running without coverage.",
   "No coverage report was written for {0}.": "No coverage report was written for {0}.",
-  "dotnet test ended with exit code {0} and reported no results.": "dotnet test ended with exit code {0} and reported no results."
+  "dotnet test ended with exit code {0} and reported no results.": "dotnet test ended with exit code {0} and reported no results.",
+  "Adding {0} failed": "Adding {0} failed",
+  "Creating {0} failed": "Creating {0} failed",
+  "Creating the solution failed": "Creating the solution failed",
+  "Adding {0} to {1} failed": "Adding {0} to {1} failed",
+  "'{0}' is not a valid project name: use letters, digits, _ and .": "'{0}' is not a valid project name: use letters, digits, _ and .",
+  "'{0}' is not a valid solution name.": "'{0}' is not a valid solution name.",
+  "{0} exists and is not empty.": "{0} exists and is not empty.",
+  "{0} already exists.": "{0} already exists.",
+  "'{0}' is not a valid type name.": "'{0}' is not a valid type name.",
+  "Unknown template.": "Unknown template.",
+  "no solution folder": "no solution folder"
 }

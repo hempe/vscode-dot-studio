@@ -47,7 +47,7 @@ export async function createSolutionItem(
     const folder = path.dirname(solution.solutionPath);
     const target = solutionItemPath(templateId, folder, name.trim());
     if (!target) {
-        return { error: 'Unknown template.' };
+        return { error: t('Unknown template.') };
     }
     const fileName = path.basename(target);
     const problem = itemNameProblem(fileName);
@@ -74,7 +74,7 @@ export async function createSolutionItem(
 
     const folderGuid = await solutionItemFolderGuid(solution, NodeIdService.parse(nodeId));
     if (!folderGuid) {
-        return { error: t('Error adding solution item: {0}', 'no solution folder') };
+        return { error: t('Error adding solution item: {0}', t('no solution folder')) };
     }
     const folderProject = solution.solutionFile?.projects.find(p => p.guid.toUpperCase() === folderGuid.toUpperCase());
     if (!isItemOf(solution, folderProject, created.file)) {

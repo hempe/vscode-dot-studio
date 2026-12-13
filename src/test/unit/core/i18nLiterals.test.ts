@@ -28,6 +28,13 @@ const ALLOWED = new Set<string>([
     'src/services/nuget/feedAuth.ts: 403 Forbidden',
     'src/services/shared/ratingPromptVsCode.ts: Visual Studio Marketplace', // store names (product names)
     'src/services/shared/ratingPromptVsCode.ts: Open VSX',
+    'src/services/templates/templateService.ts: `${name}.cs`', // a file name (the C# extension), put into "{0} already exists."
+]);
+
+/** Files whose functions return `{ error }` objects that a wizard shows as they are (the New Item / Project / Solution wizards) */
+const RETURNED_ERRORS = new Set([
+    'src/services/templates/templateService.ts',
+    'src/services/solution/actions/newSolutionItem.ts',
 ]);
 
 /** Texts that carry no words: empty, punctuation, or only codicons like `$(gear)` and URLs */
@@ -263,6 +270,9 @@ function check(file: string): string[] {
     findWrappers(source);
 
     const visit = (node: ts.Node): void => {
+        if (RETURNED_ERRORS.has(file) && ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression)) {
+            properties(node.expression, new Set(['error']), new Set());
+        }
         if (isCall(node)) {
             const name = calleeName(node) ?? '';
             const shown = SHOWN.get(name) ?? wrappers.get(name);

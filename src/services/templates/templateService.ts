@@ -46,7 +46,7 @@ function dotnet(args: string[], cwd: string): Promise<{ code: number; output: st
 /** The first lines of dotnet's output, for the error shown in the wizard */
 function failure(what: string, result: { output: string }): string {
     const details = result.output.split(/\r?\n/).filter(line => line.trim()).slice(0, 6).join('\n');
-    return `${what} failed${details ? `:\n${details}` : '.'}`;
+    return `${what}${details ? `:\n${details}` : '.'}`;
 }
 
 /** The project a file or folder belongs to: the one with the deepest directory containing it */
@@ -245,12 +245,12 @@ export async function createSolutionItemFile(
     const template = cachedTemplates.find(t => t.identity === templateId);
     const target = solutionItemPath(templateId, folder, name);
     if (!template || !target) {
-        return { error: 'Unknown template.' };
+        return { error: t('Unknown template.') };
     }
     const args = ['new', template.shortName, '-o', folder, ...optionArgs(template.options, values), ...(replace ? ['--force'] : [])];
     const result = await dotnet(args, folder);
     if (result.code !== 0 || !fs.existsSync(target)) {
-        return { error: failure(`Adding ${template.name}`, result) };
+        return { error: failure(t('Adding {0} failed', template.name), result) };
     }
     return { file: target };
 }
@@ -285,7 +285,7 @@ export async function createProject(
     const projectFile = findProjectFile(projectDir);
     if (result.code !== 0 || !projectFile) {
         removeCreated(projectDir, projectDirExisted);
-        return failure(`Creating ${name}`, result);
+        return failure(t('Creating {0} failed', name), result);
     }
 
     const recent = globalState?.get<string[]>(RECENT_PROJECT_TEMPLATES) ?? [];
@@ -333,10 +333,10 @@ export async function createSolutionWithProject(
     template: TemplateInfo, name: string, location: string, solutionName: string, sameDirectory: boolean, values: Record<string, string | boolean>
 ): Promise<{ error?: string; solutionPath?: string }> {
     if (!isValidProjectName(name)) {
-        return { error: `'${name}' is not a valid project name: use letters, digits, _ and .` };
+        return { error: t("'{0}' is not a valid project name: use letters, digits, _ and .", name) };
     }
     if (!sameDirectory && (!solutionName.trim() || /[\\/:*?"<>|]/.test(solutionName))) {
-        return { error: `'${solutionName}' is not a valid solution name.` };
+        return { error: t("'{0}' is not a valid solution name.", solutionName) };
     }
     // "Blank Solution": the solution template makes the solution only. As a "project" it created a second
     // solution, findProjectFile found no project there and the undo then removed the whole folder
@@ -344,21 +344,21 @@ export async function createSolutionWithProject(
         const slnName = sameDirectory ? name : solutionName.trim() || name;
         const { solutionDir } = solutionLayout(location, name, solutionName.trim() || name, sameDirectory);
         if (fs.existsSync(solutionDir) && fs.readdirSync(solutionDir).length > 0) {
-            return { error: `${solutionDir} exists and is not empty.` };
+            return { error: t('{0} exists and is not empty.', solutionDir) };
         }
         const solutionDirExisted = fs.existsSync(solutionDir);
         fs.mkdirSync(solutionDir, { recursive: true });
         const file = await createSolutionFile(slnName, solutionDir, String(values.format ?? ''));
         if (!file.solutionPath) {
             removeCreated(solutionDir, solutionDirExisted);
-            return { error: failure('Creating the solution', file.created) };
+            return { error: failure(t('Creating the solution failed'), file.created) };
         }
         return { solutionPath: file.solutionPath };
     }
 
     const { solutionDir, projectDir } = solutionLayout(location, name, solutionName.trim() || name, sameDirectory);
     if (fs.existsSync(solutionDir) && fs.readdirSync(solutionDir).length > 0) {
-        return { error: `${solutionDir} exists and is not empty.` };
+        return { error: t('{0} exists and is not empty.', solutionDir) };
     }
     const solutionDirExisted = fs.existsSync(solutionDir);
     fs.mkdirSync(solutionDir, { recursive: true });
@@ -369,7 +369,7 @@ export async function createSolutionWithProject(
     const solution = await createSolutionFile(slnName, solutionDir);
     if (!solution.solutionPath) {
         undo();
-        return { error: failure('Creating the solution', solution.created) };
+        return { error: failure(t('Creating the solution failed'), solution.created) };
     }
     const solutionPath = solution.solutionPath;
 
@@ -381,12 +381,12 @@ export async function createSolutionWithProject(
     const projectFile = findProjectFile(projectDir);
     if (result.code !== 0 || !projectFile) {
         undo();
-        return { error: failure(`Creating ${name}`, result) };
+        return { error: failure(t('Creating {0} failed', name), result) };
     }
     const added = await dotnet(['sln', solutionPath, 'add', projectFile], solutionDir);
     if (added.code !== 0) {
         undo();
-        return { error: failure(`Adding ${name} to ${path.basename(solutionPath)}`, added) };
+        return { error: failure(t('Adding {0} to {1} failed', name, path.basename(solutionPath)), added) };
     }
     return { solutionPath };
 }
@@ -418,7 +418,7 @@ export async function createItem(
         }
         const filePath = path.join(folder, fileName);
         if (fs.existsSync(filePath)) {
-            return { error: `${fileName} already exists.` };
+            return { error: t('{0} already exists.', fileName) };
         }
         await fs.promises.writeFile(filePath, fsharpItemContent(fsharp.kind, path.parse(fileName).name));
         return { file: filePath, files: [filePath] };
@@ -428,10 +428,10 @@ export async function createItem(
         const fileName = /\.cs$/i.test(name) ? name : `${name}.cs`;
         const filePath = path.join(folder, fileName);
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(path.parse(fileName).name)) {
-            return { error: `'${path.parse(fileName).name}' is not a valid type name.` };
+            return { error: t("'{0}' is not a valid type name.", path.parse(fileName).name) };
         }
         if (fs.existsSync(filePath)) {
-            return { error: `${fileName} already exists.` };
+            return { error: t('{0} already exists.', fileName) };
         }
         const namespace = await NamespaceService.calculateExpectedNamespace(filePath, projectPath) ?? path.parse(projectPath).name;
         await fs.promises.writeFile(filePath, builtinItemContent(kind, path.parse(fileName).name, namespace));
@@ -440,7 +440,7 @@ export async function createItem(
 
     const template = cachedTemplates.find(t => t.identity === templateId);
     if (!template) {
-        return { error: 'Unknown template.' };
+        return { error: t('Unknown template.') };
     }
     const before = new Set(listFiles(folder));
     const args = ['new', template.shortName, '-o', folder, ...optionArgs(template.options, values)];
@@ -449,7 +449,7 @@ export async function createItem(
     }
     const result = await dotnet(args, folder);
     if (result.code !== 0) {
-        return { error: failure(`Adding ${template.name}`, result) };
+        return { error: failure(t('Adding {0} failed', template.name), result) };
     }
 
     const created = listFiles(folder).filter(file => !before.has(file));
