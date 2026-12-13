@@ -1223,5 +1223,6 @@
   "No coverage report was written for {0}.": "No coverage report was written for {0}.",
   "dotnet test ended with exit code {0} and reported no results.": "dotnet test ended with exit code {0} and reported no results.",
   "{0} is already in the solution.": "{0} is already in the solution.",
-  "Solution folder '{0}' not found.": "Solution folder '{0}' not found."
+  "Solution folder '{0}' not found.": "Solution folder '{0}' not found.",
+  "The solution has no C#, Visual Basic or F# projects.": "The solution has no C#, Visual Basic or F# projects."
 }

@@ -1223,5 +1223,6 @@
   "No coverage report was written for {0}.": "未为 {0} 写出覆盖率报告。",
   "dotnet test ended with exit code {0} and reported no results.": "dotnet test 以退出代码 {0} 结束，未报告任何结果。",
   "{0} is already in the solution.": "{0} 已在解决方案中。",
-  "Solution folder '{0}' not found.": "未找到解决方案文件夹“{0}”。"
+  "Solution folder '{0}' not found.": "未找到解决方案文件夹“{0}”。",
+  "The solution has no C#, Visual Basic or F# projects.": "解决方案中没有 C#、Visual Basic 或 F# 项目。"
 }

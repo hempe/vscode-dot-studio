@@ -7,6 +7,7 @@ import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { OwnWrites } from '../../services/shared/ownWrites';
 import { projectForPath } from '../../services/templates/templateService';
+import { projectFileKind } from '../../parsers/projectKind';
 import { ProjectPropertiesService, type WriteResult } from '../../services/project/properties/projectPropertiesService';
 import type { ProjectPropertiesMessage, ProjectPropertiesRequest, ProjectPropertiesState } from '../../types/projectProperties';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
@@ -79,16 +80,19 @@ export class ProjectPropertiesPanel {
             return;
         }
         const activeFile = vscode.window.activeTextEditor?.document.uri;
-        const projects = [...solution.projects.keys()];
+        // The properties editor is for .NET projects: the menu and Alt+Enter leave it out for SQL, JavaScript and other MSBuild projects
+        const projects = [...solution.projects.keys()].filter(project => projectFileKind(project) === 'dotnet');
         const fromEditor = activeFile?.scheme === 'file'
-            ? projects.find(project => sameFile(project, activeFile.fsPath)) ?? projectForPath(activeFile.fsPath)
+            ? projects.find(project => sameFile(project, activeFile.fsPath)) ?? projectForPath(activeFile.fsPath, 'dotnet')
             : undefined;
         if (fromEditor) {
             this.show(fromEditor);
             return;
         }
         if (projects.length === 0) {
-            void vscode.window.showInformationMessage(t('The solution has no projects.'));
+            void vscode.window.showInformationMessage(solution.projects.size === 0
+                ? t('The solution has no projects.')
+                : t('The solution has no C#, Visual Basic or F# projects.'));
             return;
         }
         const solutionDir = path.dirname(solution.solutionPath);
