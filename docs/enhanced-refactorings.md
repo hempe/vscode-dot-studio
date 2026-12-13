@@ -34,6 +34,8 @@ They were built in the order of their cost, cheapest first ([in the history](his
 
 Put the cursor on the name of a class, struct or record and press Ctrl+. > **Extract interface (choose members)...** (the server's own *Extract interface...* next to it takes every public member without asking).
 
+![Extract Interface from Order: IReadOnlyOrder with Lines and Total, Add left out; Order implements it](images/extract-interface.gif)
+
 The form has:
 - **New interface name:** `I` plus the type's name; it must be a C# identifier.
 - **Generate into:** a **new file** next to the type (`IOrder.cs`, with the usings and the namespace of the type's file; the default, like Visual Studio) or **the same file**, above the type.
@@ -48,6 +50,8 @@ Not covered yet: members with explicit interface implementations or `internal` v
 ## Extract Members to Partial Class
 
 Put the cursor on the name of a class, struct or record and press Ctrl+. > **Extract members to partial class...** to split a big type into files without changing it.
+
+![Extract Members to Partial Class from Order: the part Editing gets Add, in Order.Editing.cs](images/extract-partial.gif)
 
 The form has the **name of the part** (`Part` by default; the file is `Order.Part.cs`, next to the type, in the same namespace and namespace style), the members to move (fields, constructors, methods, properties, events and nested types, each with its kind; **Select all** and **Deselect all**), and a preview of the new part with the bodies folded.
 
@@ -93,6 +97,8 @@ What it does not repair: `ref` and `out` in `async` methods, iterators and lambd
 ## Pull Members Up
 
 Put the cursor on a member's name (or on the class's name) and press Ctrl+. > **Pull members up...**. It is offered for classes that have a base class or an interface declared in this solution's source (a base class from a NuGet package or the framework cannot be edited and is not listed).
+
+![Pull Members Up from BulkDiscount: Name and AppliesTo go to the interface IDiscount](images/pull-members-up.gif)
 
 The form has:
 - **Pull up to:** the base classes (nearest first) and the interfaces the class implements, with the file and project each is declared in. A target in another file or project is edited there.
@@ -149,6 +155,8 @@ Not covered: attributes of members that stay as forwarding members are dropped (
 ## Move Type to Namespace
 
 Visual Studio's *Move to namespace*, with the namespace of your choice (the C# server's own *Change namespace* cannot take one). Put the cursor on the name of a class, struct, record, interface or enum and press Ctrl+. > **Move type to namespace...**.
+
+![Move Type to Namespace: BulkDiscount moves to Shop.Core.Pricing.Discounts, Worker.cs in another project gets the using](images/move-type-to-namespace.gif)
 
 The form shows the namespace the type is in and an input for the new one; the namespaces your solution's source declares are suggested while you type. **Move** is off until the name is a valid, different namespace.
 
