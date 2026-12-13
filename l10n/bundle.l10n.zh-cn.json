@@ -1221,5 +1221,7 @@
   "{0} could not be added to {1}: {2}": "无法将 {0} 添加到 {1}：{2}",
   "{0}: running without coverage.": "{0}：不收集覆盖率运行。",
   "No coverage report was written for {0}.": "未为 {0} 写出覆盖率报告。",
-  "dotnet test ended with exit code {0} and reported no results.": "dotnet test 以退出代码 {0} 结束，未报告任何结果。"
+  "dotnet test ended with exit code {0} and reported no results.": "dotnet test 以退出代码 {0} 结束，未报告任何结果。",
+  "{0} is already in the solution.": "{0} 已在解决方案中。",
+  "Solution folder '{0}' not found.": "未找到解决方案文件夹“{0}”。"
 }
