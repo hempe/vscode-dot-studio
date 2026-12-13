@@ -30,6 +30,9 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
+// Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
+jest.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());
+
 // The parsers refuse paths under /tmp
 jest.mock('../../../../core/constants', () => ({
     ...jest.requireActual('../../../../core/constants'),
@@ -41,6 +44,9 @@ import { SolutionService } from '../../../../services/solution/solutionService';
 import { createItem, createProject, newItemWizard, newProjectWizard } from '../../../../services/templates/templateService';
 import { initialValues } from '../../../../webview/template-wizard/App';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
+import { ownDotnetCliHomePerFile } from '../../testSupport/dotnetCliHome';
+
+ownDotnetCliHomePerFile();
 
 // The Projects created here would ask MSBuild for their items (a `dotnet msbuild` per project): not in unit tests
 beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
