@@ -38,7 +38,7 @@ export const PullUpFormView: React.FC<{
     // a member that moves to a class can only use members that move with it; an interface takes a signature and the class keeps everything
     const unmet = (checked: ReadonlySet<string>) => !toClass ? [] : [...checked].flatMap(id => {
         const member = byId.get(id);
-        if (!member || isAbstract(id)) { return []; }
+        if (!member || isAbstract(id) || target?.refused?.[id]) { return []; }
         const missing = (member.deps ?? []).filter(dep => !checked.has(dep));
         return missing.length > 0 ? [{ member, missing }] : [];
     });
@@ -69,7 +69,8 @@ export const PullUpFormView: React.FC<{
             membersLabel={t('Members to pull up')}
             members={form.members}
             initiallyChecked={form.selected}
-            disabledReason={member => member.blocked && toClass ? member.blocked : !toClass && !member.interfaceSignature ? t('an interface cannot have it') : undefined}
+            disabledReason={member => target?.refused?.[member.id]
+                ?? (member.blocked && toClass ? member.blocked : !toClass && !member.interfaceSignature ? t('an interface cannot have it') : undefined)}
             memberExtra={member => toClass && member.canBeAbstract && (
                 <label className="extra" title={t('The base class only declares it abstract; the class keeps the body as an override')}>
                     <input type="checkbox" checked={abstractIds.has(member.id)} onChange={() => toggleAbstract(member.id)} /> {t('abstract')}
