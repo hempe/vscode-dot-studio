@@ -82,9 +82,12 @@ try {
         const option = frame.locator('label.target').filter({ hasText: `Use ${name} instead of Dog where possible` }).locator('input');
         check('Extract superclass has the checkbox too, off', await option.count() === 1 && !await option.isChecked(), name);
         await setBox(option, true);
+        // no member is checked at the start: Select all
+        await frame.getByRole('button', { name: 'Select all', exact: true }).dispatchEvent('click');
+        const state = `Extract ${await frame.getByRole('button', { name: 'Extract', exact: true }).isDisabled() ? 'off' : 'on'}; ${(await frame.locator('.notice').allInnerTexts()).join(' | ')}; ${(await frame.locator('form.rf').innerText()).replace(/\s+/g, ' ').slice(0, 600)}`;
         await frame.getByRole('button', { name: 'Extract', exact: true }).dispatchEvent('click');
         const base = await waitForText(win, ws, `Zoo.Core/Animals/${name}.cs`, new RegExp(`class ${name}`), 60);
-        check(`the superclass is written to ${name}.cs with Bark`, /void Bark\(\)/.test(base), base);
+        check(`the superclass is written to ${name}.cs with Bark`, /void Bark\(\)/.test(base), base || state);
         const keeper = await waitForText(win, ws, KEEPER, new RegExp(`Train\\(${name}`), 20);
         check(`with the option on, Train(Dog) uses ${name}`, new RegExp(`public void Train\\(${name} dog\\)`).test(keeper), keeper);
         check('the returned value keeps Dog', /public Dog Pick\(Dog dog\)/.test(keeper), keeper);

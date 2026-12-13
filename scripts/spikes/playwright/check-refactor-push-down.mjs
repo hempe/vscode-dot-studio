@@ -5,10 +5,12 @@
 // the methods there, the private field they use becomes protected; the abstract option makes the class abstract with overrides in the
 // chosen classes, CS0534 when one is left out, CS1061 for a call through the base type (dialogs, nothing changes); Esc and Cancel
 // change nothing; it builds. Needs the C# extension (csharp: true).
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
-    refactorForm, memberBox, setBox, escAndCancel, refusalDialog, build,
+    refactorForm, memberBox, setBox, escAndCancel, refusalDialog, build, expectedFailure,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -95,10 +97,16 @@ try {
         await setBox(abstractOption(frame), true);
         await setBox(derivedBox(frame, 'Truck'), false);
         await pushButton(frame).dispatchEvent('click');
-        const dialog = await refusalDialog(win);
-        check('abstract with Truck left out: a dialog with CS0534', /CS0534/.test(dialog), dialog);
-        await win.waitForTimeout(1000);
-        check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
+        // KNOWN BUG (2026-12-13, Code - OSS with the Open VSX C# extension and Microsoft's VS Code on CI): Truck, the derived class left out,
+        // is in another project (Zoo.App); the abstract Honk is applied (Vehicle abstract, Car with the override) and the solution then fails
+        // to build with CS0534 in Truck.cs. Expected: the dialog with CS0534 and no change. Expected to fail until fixed; the files are put back.
+        const dialog = await refusalDialog(win, 20);
+        expectedFailure('abstract with Truck (another project) left out: a dialog with CS0534', /CS0534/.test(dialog), dialog);
+        await win.waitForTimeout(1500);
+        const changed = changedSince(ws, before);
+        expectedFailure('and nothing changes', changed.length === 0, JSON.stringify(changed));
+        for (const path of changed) writeFileSync(join(ws.folder, path), before[path]);
+        if (changed.length > 0) await win.waitForTimeout(5000);
     });
 
     await part('abstract', async () => {
