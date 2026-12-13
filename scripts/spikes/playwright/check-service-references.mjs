@@ -6,7 +6,7 @@
 //   ConnectedService.json keeps messageContract (no dotnet-svcutil.params.json)
 // - remove: asks, the folder goes, the last one takes Connected Services and WCFMetadata away, the packages stay
 // Runs with a throwaway HOME (the tool and the packages are downloaded into it).
-import { existsSync, mkdirSync, copyFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerInput, modal, waitForToast, clearToasts, isolateHome, sh, part,
@@ -44,7 +44,10 @@ try {
         const ask = await modal(win, 30);
         check('without dotnet-svcutil it asks to install it', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
         await ask?.press('Install for this Repository');
-        check('Install for this Repository writes .config/dotnet-tools.json with dotnet-svcutil', await until(() => existsSync(join(ws.folder, '.config/dotnet-tools.json')) && /dotnet-svcutil/i.test(read('.config/dotnet-tools.json')), 180));
+        const seen = new Set();
+        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return existsSync(join(ws.folder, '.config/dotnet-tools.json')) && /dotnet-svcutil/i.test(read('.config/dotnet-tools.json')); }, 180);
+        const manifests = () => readdirSync(ws.folder, { recursive: true }).filter(f => /dotnet-tools\.json$/.test(f));
+        check('Install for this Repository writes .config/dotnet-tools.json with dotnet-svcutil', installed, `manifests ${JSON.stringify(manifests())}, toasts ${JSON.stringify([...seen])}`);
         check('the reference is added (message)', await waitForToast(win, /Service reference CardsApi added/, 400), await toastText());
         check('Reference.cs with the namespace', existsSync(join(ws.folder, refDir, 'Reference.cs')) && /namespace SoapClient\.CardsApi/.test(read(`${refDir}/Reference.cs`)));
         check('ConnectedService.json and the WSDL next to it', existsSync(join(ws.folder, refDir, 'ConnectedService.json')) && existsSync(join(ws.folder, refDir, 'CardOperations.wsdl')));
@@ -53,7 +56,8 @@ try {
         await expandPath(win, tree, ['Services', 'SoapClient', 'Connected Services']);
         check('the tree shows Connected Services > CardsApi', await until(async () => !!await rowInfo(tree, 'CardsApi'), 20));
         const build = await sh(ws, 'dotnet build SoapClient/SoapClient.csproj 2>&1');
-        check('dotnet build of SoapClient succeeds', /Build succeeded/.test(build) && !/error/i.test(build.split('Build succeeded')[1] ?? 'error'), build.slice(-1500));
+        // its summary says "0 Error(s)" when it succeeds
+        check('dotnet build of SoapClient succeeds', /Build succeeded/.test(build) && !/\b[1-9]\d* Error\(s\)/.test(build), build.slice(-1500));
         await clearToasts(win);
     });
 
