@@ -227,8 +227,10 @@ export class Solution {
     }
 
     private setupFileWatcher(): void {
-        // Watch the solution file for changes
-        this._fileWatcher = vscode.workspace.createFileSystemWatcher(this._solutionPath);
+        // Watch the solution file for changes: a pattern on its folder (its path as a string would be a glob, which a folder named
+        // "App [old]" or "{copy}" never matches, and VS Code drops events outside the workspace for string patterns)
+        this._fileWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), path.basename(this._solutionPath)));
 
         // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
         // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution
@@ -247,10 +249,9 @@ export class Solution {
             return;
         }
 
-        const launchJsonPath = path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json');
-
-        // Watch the launch.json file for changes
-        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(launchJsonPath);
+        // Watch the launch.json file for changes (a pattern on the folder, as for the solution file)
+        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(workspaceFolder.uri.fsPath), '.vscode/launch.json'));
 
         this._launchJsonWatcher.onDidChange(this.handleLaunchJsonChanged, this, this._disposables);
         this._launchJsonWatcher.onDidCreate(this.handleLaunchJsonChanged, this, this._disposables);

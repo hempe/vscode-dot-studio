@@ -58,7 +58,7 @@ describe('a replaced solution file', () => {
     let closed: number;
     let changed: number;
 
-    const watcher = () => watchers.find(entry => entry.pattern === file)!;
+    const watcher = () => watchers.find(entry => watchesFile(entry.pattern, file))!;
     const fire = async (list: Handler[]) => { await Promise.all(list.map(handler => handler())); };
     const folders = () => (solution.solutionFile?.projects ?? []).map(project => project.name).sort();
     /** Lets the reload's file reads finish (real I/O under fake timers) */
@@ -161,3 +161,9 @@ describe('a replaced solution file', () => {
         expect(solution.isInitialized).toBe(false);
     });
 });
+
+/** Whether a watcher's pattern is the solution file: a RelativePattern on its folder and its name */
+function watchesFile(pattern: unknown, file: string): boolean {
+    const relative = pattern as { base?: { fsPath?: string }; pattern?: string };
+    return pattern === file || (!!relative.base?.fsPath && !!relative.pattern && path.join(relative.base.fsPath, relative.pattern) === file);
+}
