@@ -19,7 +19,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass solution-filter any-project-types gif-fsharp-order temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER=97
@@ -82,11 +82,13 @@ record_stop() {
     for (( i = 1; i <= REC_PARTS; i++ )); do echo "file '$WORK/rec-$i.mp4'" >> "$WORK/rec.txt"; done
     ffmpeg -loglevel error -y -f concat -safe 0 -i "$WORK/rec.txt" -c copy "$WORK/rec.mp4"
     rm -f "$WORK"/rec-*.mp4 "$WORK/rec.txt"; REC_PARTS=0
-    # record_stop <name> [WxH+X+Y]: with a crop box the GIF is that part of the screen at full size (the website's
-    # zoomed crops), else the whole screen scaled to GIF_WIDTH
+    # record_stop <name> [WxH+X+Y [width]]: with a crop box the GIF is that part of the screen at full size (the website's
+    # zoomed crops), or scaled to the width given after it (a docs GIF of part of the screen); else the whole screen
+    # scaled to GIF_WIDTH
     local dir="${SHOT_DIR:-$OUT}" size="scale=$GIF_WIDTH:-1:flags=lanczos"
     if [ -n "${2:-}" ]; then
         local w h x y; IFS='x+' read -r w h x y <<< "$2"; size="crop=$w:$h:$x:$y"
+        [ -z "${3:-}" ] || size="$size,scale=$3:-1:flags=lanczos"
     fi
     ffmpeg -loglevel error -y -i "$WORK/rec.mp4" \
         -vf "fps=$GIF_FPS,$size,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
@@ -1237,6 +1239,45 @@ if wants gif-fsharp-order; then
     # The project file: Shapes.fs between Types.fs and Geometry\Area.fs
     click 540 52; xdotool mousemove 1000 350; pause 3
     record_stop fsharp-order
+    command "View: Close All Editors" 1
+    close_panel
+    open_folder "$SOLUTION"
+fi
+
+if wants gif-code-coverage; then
+    echo "Scene: gif-code-coverage"
+    reset
+    # A copy of src/__fixtures__/code-coverage (coverlet.collector, net8.0 and net10.0; Multiply is tested on net10.0
+    # only, Divide not at all), built beforehand; Calculator.cs in the editor. Run with Coverage on all tests: the Test
+    # Coverage view lists the file, the gutter marks Add, Subtract and Multiply covered (the union of both frameworks),
+    # Divide missed; a build clears it. Then the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/code-coverage" "$WORK/Coverage"
+    (cd "$WORK/Coverage" && dotnet build Coverage.slnx -v q -nologo >/dev/null)
+    open_folder "$WORK/Coverage"
+    pause 5
+    command "Testing: Focus on Test Explorer View" 3
+    # (the test projects are listed once MSBuild read them)
+    pause 10
+    key ctrl+p; type_text "Calculator.cs"; pause 1.5; key Return; pause 3
+    close_panel_button
+    xdotool mousemove 900 990; pause 1
+    debug_shot coverage-before
+    record_start
+    pause 1.5
+    # Run Tests with Coverage in the view's toolbar (the fourth button)
+    click 394 52; xdotool mousemove 900 990; pause 4
+    # The two frameworks run through dotnet test: the rest of the wait is left out of the GIF
+    record_pause
+    sleep 30
+    record_start
+    pause 4
+    debug_shot coverage-shown
+    # A build clears the coverage (the gutter and the Test Coverage view)
+    key ctrl+shift+b; pause 8
+    debug_shot coverage-cleared
+    # The Testing view, the editor and the build's output, without the title and status bars (the pointer rests on the
+    # status bar, out of the picture)
+    record_stop code-coverage 1600x945+0+35 960
     command "View: Close All Editors" 1
     close_panel
     open_folder "$SOLUTION"

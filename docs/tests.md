@@ -52,6 +52,8 @@ Data collectors in the file run only with **Run with Coverage** (see [Code cover
 
 **Run with Coverage** is the third run profile next to Run and Debug: in the Testing view (the ▷ menu of a test, class or project, or **Test: Run All Tests with Coverage**), and in the editor gutter's menu. Normal runs stay as fast as before; only this profile collects coverage. When the run ends, VS Code shows the coverage: the **Test Coverage** view lists the files with their covered lines and branches, and the editors mark covered and missed lines in the gutter (**Test: Toggle Inline Coverage** for more).
 
+![Run Tests with Coverage on a test project built for net8.0 and net10.0: the Test Coverage view lists Calculator.cs, the gutter marks Add, Subtract and Multiply covered (Multiply is tested on net10.0 only) and Divide missed; a build clears the coverage](images/code-coverage.gif)
+
 The collector is the one the test project already references; nothing is added without asking:
 
 | The project references | Kind | How its coverage is collected |
