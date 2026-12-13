@@ -27,7 +27,7 @@ describe('vstestClient', () => {
         const outline = (entry: any, indent = ''): string[] => [`${indent}${entry.label}${entry.line ? ` :${entry.line}` : ''}`, ...entry.children.flatMap((child: any) => outline(child, indent + '  '))];
         expect(outline(ns)).toEqual([
             'Shop.Core.XUnit2Tests.Pricing',
-            '  BulkDiscountTests :10',
+            '  BulkDiscountTests',
             '    NoDiscountBelowTen :10',
             '    FailsOnPurpose :16',
             '    TenPercentFromTen :24',

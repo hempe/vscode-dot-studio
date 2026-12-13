@@ -28,6 +28,7 @@ import type { CoverageSink } from './codeCoverage/coverageView';
 import { CoverageReport, mergeCoverage, parseCobertura } from './codeCoverage/cobertura';
 import { assetsPackages, chooseCoverageCollector, CODE_COVERAGE_PACKAGE, CoverageCollector, testingPlatformCoverageArgs, testingPlatformVersion, vstestCoverageArgs, vstestFilter } from './codeCoverage/coverageCollector';
 import { parseTrx } from './codeCoverage/trx';
+import { locateClass } from './classLocation';
 
 const log = logger('TestExplorer');
 
@@ -63,6 +64,31 @@ export interface TestExplorerDeps {
     durations: DurationStore;
     /** Run with Coverage (the profile is there only with it) */
     coverage?: CoverageDeps;
+    /** The language server's document symbols of a source file, to find a test class's line; undefined when there are none */
+    documentSymbols(file: string): Promise<readonly unknown[] | undefined>;
+    /** A source file's text, to find a test class's line; undefined when it can't be read */
+    readSource(file: string): string | undefined;
+}
+
+/**
+ * The document symbols of a file open in VS Code (C# extension). Files that are not open are read as text instead: asking for
+ * their symbols would open them, and the language server would then analyse every test file of the solution as an open document.
+ */
+async function openDocumentSymbols(file: string): Promise<readonly unknown[] | undefined> {
+    const document = (vscode.workspace.textDocuments ?? []).find(d => d.uri.scheme === 'file' && path.normalize(d.uri.fsPath) === path.normalize(file));
+    if (!document) {
+        return undefined;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 3000); });
+    try {
+        return await Promise.race([
+            Promise.resolve(vscode.commands.executeCommand<readonly unknown[] | undefined>('vscode.executeDocumentSymbolProvider', document.uri)),
+            timeout,
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 function startProcess(project: TestProject, args: string[], environment: Readonly<Record<string, string>>): Promise<TestApp> {
@@ -167,6 +193,14 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
             return undefined;
         }
     },
+    documentSymbols: openDocumentSymbols,
+    readSource: file => {
+        try {
+            return fs.readFileSync(file, 'utf8');
+        } catch {
+            return undefined;
+        }
+    },
     hasVsTestBridge: targetPath => fs.existsSync(path.join(path.dirname(targetPath), 'Microsoft.Testing.Extensions.VSTestBridge.dll')),
     writeRunSettings: content => {
         // One file per content: concurrent runs of projects with different settings don't overwrite each other
@@ -195,6 +229,19 @@ const buildQueue = new RequestQueue(1);
 export function buildFailure(output: string): string {
     const errors = output.split(/\r?\n/).filter(line => /:\s*error\s+\w+:/i.test(line)).map(line => line.trim());
     return errors.length > 0 ? `Build failed:\n${[...new Set(errors)].slice(0, 3).join('\n')}` : 'Build failed';
+}
+
+/** The lines of the tests below a tree entry in `file` (only the class's own tests and cases, not those of its nested classes) */
+function testLines(entry: TreeEntry, file: string): Set<number> {
+    const lines = new Set<number>();
+    const visit = (e: TreeEntry) => {
+        if (e.line !== undefined && e.file === file) {
+            lines.add(e.line);
+        }
+        e.children.forEach(visit);
+    };
+    entry.children.forEach(visit);
+    return lines;
 }
 
 const terminal = (text: string) => text.replace(/\r?\n/g, '\r\n');
@@ -468,8 +515,47 @@ export class TestExplorer implements vscode.Disposable {
         state.item.description = '';
         // The old tree goes: its items and their nodes would otherwise stay in the maps for good (one tree per discovery)
         this.forgetChildren(state.item);
-        state.item.children.replace(buildTestTree(discovered).map(entry => this.toItem(entry)));
+        const classes: { entry: TreeEntry; item: vscode.TestItem }[] = [];
+        const items = buildTestTree(discovered).map(entry => this.toItem(entry, classes));
+        await this.placeClasses(classes);
+        state.item.children.replace(items);
         return true;
+    }
+
+    /**
+     * Gives each class the line of its declaration, so its gutter glyph (its state, a run of the class) is on that line and not on its
+     * first test's. A class whose declaration isn't found gets no glyph, nor does one declared on a line of its tests (one glyph for both).
+     */
+    private async placeClasses(classes: readonly { entry: TreeEntry; item: vscode.TestItem }[]): Promise<void> {
+        const symbols = new Map<string, Promise<readonly unknown[] | undefined>>();
+        const texts = new Map<string, string | undefined>();
+        const sources = {
+            symbols: (file: string) => {
+                if (!symbols.has(file)) {
+                    symbols.set(file, this.deps.documentSymbols(file).catch(() => undefined));
+                }
+                return symbols.get(file)!;
+            },
+            text: (file: string) => {
+                if (!texts.has(file)) {
+                    texts.set(file, this.deps.readSource(file));
+                }
+                return texts.get(file);
+            },
+        };
+        await Promise.all(classes.map(async ({ entry, item }) => {
+            if (!entry.file || !entry.type) {
+                return;
+            }
+            try {
+                const line = await locateClass(entry.file, entry.type, entry.testLine, sources);
+                if (line !== undefined && !testLines(entry, entry.file).has(line)) {
+                    item.range = new vscode.Range(line - 1, 0, line - 1, 0);
+                }
+            } catch (error) {
+                log.warn(`Finding the declaration of ${entry.type} failed:`, error);
+            }
+        }));
     }
 
     /** Drops the nodes (and the VSTest cases) of the items below `item` from the maps */
@@ -484,7 +570,7 @@ export class TestExplorer implements vscode.Disposable {
         });
     }
 
-    private toItem(entry: TreeEntry): vscode.TestItem {
+    private toItem(entry: TreeEntry, classes: { entry: TreeEntry; item: vscode.TestItem }[]): vscode.TestItem {
         const item = this.controller.createTestItem(entry.id, entry.label, entry.file ? vscode.Uri.file(entry.file) : undefined);
         if (entry.line !== undefined) {
             item.range = new vscode.Range(entry.line - 1, 0, entry.line - 1, 0);
@@ -492,7 +578,10 @@ export class TestExplorer implements vscode.Disposable {
         if (entry.node) {
             this.nodes.set(item, entry.node);
         }
-        item.children.replace(entry.children.map(child => this.toItem(child)));
+        if (entry.kind === 'class') {
+            classes.push({ entry, item });
+        }
+        item.children.replace(entry.children.map(child => this.toItem(child, classes)));
         return item;
     }
 

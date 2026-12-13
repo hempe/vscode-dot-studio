@@ -127,9 +127,14 @@ function explorer(overrides: Record<string, unknown> = {}) {
         build: async () => true,
         start: async (_project, args) => replayApp(args),
         modified: () => 1,
+        documentSymbols: async () => undefined,
+        readSource: (file: string) => native(file) === native('/repo/X3/MathTests.cs') ? MATH_TESTS : undefined,
         ...overrides,
     });
 }
+
+/** The source of the recorded X3 tests: the class on line 3, its tests on lines 4 to 6 */
+const MATH_TESTS = ['namespace X3.Math;', '', 'public class MathTests {', '    [Fact] public void Adds() { }', '    [Fact] public void Fails() { }', '    [Theory] public void Positive(int x) { }', '}'].join('\n');
 
 const outline = (items: any, indent = ''): string[] => {
     const lines: string[] = [];
@@ -151,13 +156,27 @@ describe('TestExplorer', () => {
         expect(outline(mock.controller.items)).toEqual([
             'X3',
             '  X3.Math',
-            '    MathTests :4',
+            '    MathTests :3',
             '      Adds :4',
             '      Fails :5',
             '      Positive :6',
             '        x: 1 :6',
             '        x: 2 :6',
         ]);
+    });
+
+    it('gives a class the line of its declaration, not of its first test (one glyph each in the gutter)', async () => {
+        await explorer({ documentSymbols: async () => [{ name: 'MathTests', kind: 4, range: { start: { line: 1 }, end: { line: 7 } }, selectionRange: { start: { line: 1 } }, children: [] }] }).refresh(false);
+        expect(outline(mock.controller.items)).toContain('    MathTests :2');
+    });
+
+    it('gives a class no line when its declaration is not found, or is on a line of its tests', async () => {
+        await explorer({ readSource: () => 'public class Other { }' }).refresh(false);
+        expect(outline(mock.controller.items)).toContain('    MathTests');
+
+        await explorer({ readSource: () => ['', '', '', 'public class MathTests { [Fact] public void Adds() { }', '}'].join('\n') }).refresh(false);
+        expect(outline(mock.controller.items)).toContain('    MathTests');
+        expect(outline(mock.controller.items)).toContain('      Adds :4');
     });
 
     it('does not keep the test items of earlier discoveries (review A5-1)', async () => {
@@ -480,7 +499,7 @@ describe('TestExplorer', () => {
             expect(outline(mock.controller.items)).toEqual([
                 'Shop.Core.XUnit2Tests',
                 '  Shop.Core.XUnit2Tests.Pricing',
-                '    BulkDiscountTests :10',
+                '    BulkDiscountTests',
                 '      NoDiscountBelowTen :10',
                 '      FailsOnPurpose :16',
                 '      TenPercentFromTen :24',
@@ -488,7 +507,7 @@ describe('TestExplorer', () => {
                 '        quantity: 20, expected: 20 :24',
                 'Shop.Core.NUnitTests',
                 '  Shop.Core.NUnitTests.Orders',
-                '    OrderTests :10',
+                '    OrderTests',
                 '      CountsQuantities :25',
                 '        1 :25',
                 '        3 :25',
