@@ -4,7 +4,7 @@
 //   the `**/*.sln*` watcher and compares its path with the open filter's
 // - with a project unloaded, Build on the solution builds the temporary filter the extension writes: MSBuild accepts it (`dotnet restore`
 //   of that file: no MSB5028 "the filter contains a project that is not in the solution", which MSBuild on Windows reported for entries
-//   with / until MSBuild 18.3)
+//   with / until MSBuild 18.3; the filters are written with backslashes now, as Visual Studio writes them)
 // - Save As Solution Filter... writes a filter that MSBuild accepts too
 import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -80,6 +80,7 @@ for (const format of ['sln', 'slnx']) {
             if (!file) return;
             const text = readFileSync(file, 'utf8');
             console.log(`${format}: build filter ${text.replace(/\s+/g, ' ')}`);
+            check(`${format}: its projects are written with backslashes, as Visual Studio writes them`, /"src\\\\Shop\.Web\\\\Shop\.Web\.csproj"/.test(text), text);
             check(`${format}: it lists Shop.Web and Shop.Core, not Shop.Worker`, /Shop\.Web\.csproj/.test(text) && /Shop\.Core\.csproj/.test(text) && !/Shop\.Worker/.test(text), text);
             // Let the build in the terminal get ahead (it restores too); the restore below reads the same filter
             await win.waitForTimeout(5000);
@@ -91,9 +92,10 @@ for (const format of ['sln', 'slnx']) {
             const webFilter = join(ws.folder, 'Web.slnf');
             await contextMenu(win, tree, 'Contoso', ['Save As Solution Filter...']);
             await answerFileDialog(win, webFilter);
-            check(`${format}: Web.slnf is written`, await until(() => existsSync(webFilter)), webFilter);
+            check(`${format}: Web.slnf is written`, await until(() => existsSync(webFilter) && readFileSync(webFilter, 'utf8').includes('projects')), webFilter);
             if (!existsSync(webFilter)) return;
             console.log(`${format}: Web.slnf ${readFileSync(webFilter, 'utf8').replace(/\s+/g, ' ')}`);
+            check(`${format}: Web.slnf names its projects with backslashes`, /"src\\\\Shop\.Web\\\\Shop\.Web\.csproj"/.test(readFileSync(webFilter, 'utf8')), readFileSync(webFilter, 'utf8'));
             const restore = await dotnet(['restore', webFilter], ws.folder);
             check(`${format}: MSBuild accepts Web.slnf (dotnet restore, no MSB5028)`, restore.ok && !/MSB5028/.test(restore.output), restore.output.slice(-1500));
         });

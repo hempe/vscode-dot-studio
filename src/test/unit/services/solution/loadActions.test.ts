@@ -163,7 +163,7 @@ describe('the Load actions', () => {
             fs.mkdirSync(path.dirname(target));
             mockUi.saveTarget = target;
             await saveAsSolutionFilter(solution(['Web', 'Core', 'Data']));
-            expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ solution: { path: '../App.slnx', projects: ['Web/Web.csproj'] } });
+            expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ solution: { path: '../App.slnx', projects: ['Web\\Web.csproj'] } });
             expect(mockSolutionService.openSolution).toHaveBeenCalledWith(target);
             expect(mockUi.commands).toContainEqual(['shinobi.internal.refreshSolution']);
         });
