@@ -1,8 +1,10 @@
-// docs/roadmap.md A5-12, Attach to Process with a solution under a folder with non-ASCII characters ("Prüfung-测试"): Shop.Worker built
-// and started twice, as its apphost (Shop.Worker.exe on Windows) and as `dotnet Shop.Worker.dll`; .NET: Attach to Process... lists both
-// with their pid, as Shop.Worker of the solution, and their command line with the folder's name intact. On Windows the list comes from
+// docs/roadmap.md A5-12, Attach to Process with a solution under a folder with non-ASCII characters ("Prüfung-测试"): Shop.Web built
+// and started twice, as its apphost (Shop.Web.exe on Windows) and as `dotnet Shop.Web.dll`; .NET: Attach to Process... lists both
+// with their pid, as Shop.Web of the solution, and their command line with the folder's name intact. On Windows the list comes from
 // Windows PowerShell 5.1 (Get-CimInstance ... | ConvertTo-Json), whose redirected output is in the console's code page unless told
 // otherwise: read as UTF-8, "ü" and "测试" arrive broken, the apphost's path no longer exists and the process is not listed.
+// Shop.Web, not Shop.Worker: the sample's worker stops at once (its price calculation throws, on purpose for the debugger), and the
+// web app listens on a free port (ASPNETCORE_URLS ...:0), so the two copies do not fight over one.
 // Needs the C# extension (Attach to Process asks for its debugger first); the attach itself is not tried.
 import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, rmSync } from 'node:fs';
@@ -16,17 +18,17 @@ const ws = { work: base.work, folder: join(base.work, folderName, 'Contoso') };
 cpSync(base.folder, ws.folder, { recursive: true });
 rmSync(base.folder, { recursive: true, force: true });
 
-const project = join(ws.folder, 'src', 'Shop.Worker');
-const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Worker.csproj')], { cwd: ws.folder, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
-    .then(r => ({ ok: true, output: r.stdout }), e => ({ ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}` }));
-check('Shop.Worker builds under the non-ASCII folder', build.ok, build.output.slice(-1500));
+const project = join(ws.folder, 'src', 'Shop.Web');
+const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Web.csproj')], { cwd: ws.folder, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+    .then(r => ({ ok: true, output: r.stdout }), e => ({ ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` }));
+check('Shop.Web builds under the non-ASCII folder', build.ok, build.output.slice(-1500));
 const out = join(project, 'bin', 'Debug', 'net10.0');
-const apphost = join(out, process.platform === 'win32' ? 'Shop.Worker.exe' : 'Shop.Worker');
+const apphost = join(out, process.platform === 'win32' ? 'Shop.Web.exe' : 'Shop.Web');
 check('its apphost is there', existsSync(apphost), apphost);
 
 const started = [];
 const start = (file, args) => {
-    const child = spawn(file, args, { cwd: out, env: { ...process.env, DOTNET_ENVIRONMENT: 'Development' }, stdio: 'ignore', detached: process.platform !== 'win32' });
+    const child = spawn(file, args, { cwd: out, env: { ...process.env, DOTNET_ENVIRONMENT: 'Development', ASPNETCORE_URLS: 'http://127.0.0.1:0' }, stdio: 'ignore', detached: process.platform !== 'win32' });
     started.push(child);
     return child;
 };
@@ -38,7 +40,7 @@ const stopAll = () => {
 };
 
 const viaApphost = start(apphost, []);
-const viaDotnet = start('dotnet', [join(out, 'Shop.Worker.dll')]);
+const viaDotnet = start('dotnet', [join(out, 'Shop.Web.dll')]);
 const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
 try {
     const tree = await openSolutionExplorer(win);
@@ -51,12 +53,13 @@ try {
             await win.waitForTimeout(500);
             items = (await quickItems(win)).filter(item => / \(pid \d+\)/.test(item));
         }
+        console.log('still running:', JSON.stringify(started.map(child => ({ pid: child.pid, exit: child.exitCode }))));
         if (items.length === 0) console.log('no picker; notifications:', JSON.stringify(await toasts(win)));
         console.log('picker:', JSON.stringify(items, null, 1));
-        for (const [how, child] of [['the apphost', viaApphost], ['dotnet Shop.Worker.dll', viaDotnet]]) {
+        for (const [how, child] of [['the apphost', viaApphost], ['dotnet Shop.Web.dll', viaDotnet]]) {
             const item = items.find(entry => entry.includes(`(pid ${child.pid})`));
             check(`${how} (pid ${child.pid}) is listed`, !!item, JSON.stringify(items));
-            check(`${how}: as Shop.Worker of the solution`, !!item && /^Shop\.Worker \(pid \d+\).* Shop\.Worker /.test(item), item ?? '');
+            check(`${how}: as Shop.Web of the solution`, !!item && /^Shop\.Web \(pid \d+\).* Shop\.Web /.test(item), item ?? '');
             check(`${how}: its command line shows "${folderName}" intact`, !!item && item.includes(folderName), item ?? '');
         }
         await win.keyboard.press('Escape');

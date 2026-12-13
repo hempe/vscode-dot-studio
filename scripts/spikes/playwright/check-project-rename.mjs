@@ -95,13 +95,14 @@ for (const format of ['sln', 'slnx']) {
                     await renameRow(win, tree, 'Shop.Worker', 'Shop.Service');
                     check(`${format}: locked: an error says the rename failed`, !!await waitForToast(win, /Error renaming/, 15));
                     await win.waitForTimeout(1500);
-                    const after = snapshot();
-                    const changed = Object.keys(before).filter(key => before[key] !== after[key]);
-                    check(`${format}: locked: nothing changed on disk`, changed.length === 0, JSON.stringify(changed));
                 } finally {
                     holder.kill();
-                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    await new Promise(resolve => setTimeout(resolve, 1500));
                 }
+                // Compared once the lock is gone (the check cannot read the file while it is held either)
+                const after = snapshot();
+                const changed = Object.keys(before).filter(key => before[key] !== after[key]);
+                check(`${format}: locked: nothing changed on disk`, changed.length === 0, JSON.stringify(changed));
                 await clearToasts(win);
                 await renameRow(win, tree, 'Shop.Worker', 'Shop.Service');
                 check(`${format}: free again: the rename goes through`, await until(() => existsSync(file('src/Shop.Worker/Shop.Service.csproj'))) && /Shop\.Service\.csproj/.test(readFileSync(solution, 'utf8')));

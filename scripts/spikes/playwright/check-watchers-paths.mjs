@@ -54,18 +54,20 @@ async function run(label, folderName, lowerDrive) {
             await win.waitForTimeout(1500);
             const worker = { launch: read('launch.json'), tasks: read('tasks.json') };
             check(`${label}: it wrote launch.json and tasks.json`, !!worker.launch && !!worker.tasks, JSON.stringify(Object.keys(worker)));
-            await contextMenu(win, tree, 'Shop.Web', ['Set as Startup Project']);
-            // Shop.Web has two launch profiles: the question which
-            const pick = win.locator('.quick-input-widget .quick-input-list .monaco-list-row', { hasText: 'http' }).first();
-            if (await pick.waitFor({ timeout: 5000 }).then(() => true, () => false)) await pick.click();
-            check(`${label}: then Shop.Web is marked`, await until(async () => (await startup()).includes('Shop.Web'), 20), JSON.stringify(await startup()));
+            // The same files pointing at Shop.Web, written from outside (as a git checkout or another editor makes them): tasks.json first,
+            // launch.json (the watched file) last
+            const toWeb = text => (text ?? '').replace(/Shop\.Worker/g, 'Shop.Web');
+            writeFileSync(join(vscodeDir, 'tasks.json'), toWeb(worker.tasks));
+            writeFileSync(join(vscodeDir, 'launch.json'), toWeb(worker.launch));
+            const toWebMoved = await until(async () => { const marked = await startup(); return marked.length === 1 && marked[0] === 'Shop.Web'; }, 20);
+            check(`${label}: launch.json written outside for Shop.Web: the mark moves there`, toWebMoved, JSON.stringify(await startup()));
             await win.waitForTimeout(1500);
 
-            // Shop.Worker's files written back from outside: tasks.json first, launch.json (the watched file) last
+            // Shop.Worker's files written back from outside
             writeFileSync(join(vscodeDir, 'tasks.json'), worker.tasks ?? '');
             writeFileSync(join(vscodeDir, 'launch.json'), worker.launch ?? '');
             const moved = await until(async () => { const marked = await startup(); return marked.length === 1 && marked[0] === 'Shop.Worker'; }, 20);
-            check(`${label}: launch.json written outside: the mark moves to Shop.Worker`, moved, JSON.stringify(await startup()));
+            check(`${label}: written back for Shop.Worker: the mark moves back`, moved, JSON.stringify(await startup()));
 
             rmSync(join(vscodeDir, 'launch.json'));
             check(`${label}: launch.json deleted: no project is marked`, await until(async () => (await startup()).length === 0, 20), JSON.stringify(await startup()));
