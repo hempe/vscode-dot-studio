@@ -264,7 +264,7 @@
 }</code></pre></li>
       <li><b>Requirements:</b> VS Code 1.106 or later, or VSCodium; the .NET SDK 8 or later (9.0.200 or later for <code>.slnx</code>); Linux, Windows or macOS.</li>
       <li><b>Rolling back:</b> Extensions view › Shinobi .NET Studio › Install Specific Version…, or a <code>.vsix</code> from <a href="https://github.com/hempe/vscode-dot-studio/releases">GitHub Releases</a>. Uninstalling leaves only the files in <a href="#writes">What it writes</a>.</li>
-      <li><b>Support:</b> <a href="https://github.com/hempe/vscode-dot-studio/issues">GitHub issues</a>. One main maintainer since September 2025, with contributions from others (<a href="#faq-maintainer">who maintains it</a>).</li>
+      <li><b>Support:</b> <a href="https://github.com/hempe/vscode-dot-studio/issues">GitHub issues</a>.</li>
     </ul>
   </div>
 </section>
@@ -363,17 +363,17 @@
       <thead><tr><th scope="col">Feature</th><th scope="col" class="us"><img src="assets/icon.png" alt="">Shinobi (+ C# extension)</th><th scope="col">C# Dev Kit (+ C# extension)</th><th scope="col">ReSharper for VS Code</th></tr></thead>
       <tbody>
         <tr><th scope="row">Licence</th><td class="us">MIT</td><td>Free for individuals, open source and education; other organizations: up to 5 users, unless they have more than 250 PCs or users or USD 1 million revenue, then a Visual Studio Professional or Enterprise subscription</td><td>Free for non-commercial use; commercial use needs a ReSharper, dotUltimate or All Products Pack subscription</td></tr>
-        <tr><th scope="row">Backed by</th><td class="us">One main maintainer and contributors; source on GitHub</td><td>Microsoft</td><td>JetBrains</td></tr>
+        <tr><th scope="row">Backed by</th><td class="us">An independent open-source project (MIT); source on GitHub</td><td>Microsoft</td><td>JetBrains</td></tr>
         <tr><th scope="row">Editors</th><td class="us">VS Code, VSCodium; loads in Cursor and Windsurf (not tried past their login screens)</td><td>Microsoft's VS Code, vscode.dev and Codespaces only</td><td>VS Code and Open VSX editors</td></tr>
         <tr><th scope="row">Solution Explorer</th><td class="us">.sln, .slnx, .slnf; tree, context menus and keys as in Visual Studio; Unload / Reload Project</td><td>Its own view (C# Project Details): add project, file and reference, build, rebuild, clean, publish; opens .slnf; no Unload Project</td><td>.sln, .slnx, .slnf, a folder of .csproj; Unload / Reload Project</td></tr>
         <tr><th scope="row">NuGet</th><td class="us">Browse, Installed, Updates, Consolidate; CPM; private feeds</td><td>Add, update and remove commands; no manager UI</td><td>Install, update and uninstall from the tree; no manager UI</td></tr>
         <tr><th scope="row">Project Properties</th><td class="us">Application, Build, Package and Debug pages</td><td>No property pages; selecting a project opens its project file</td><td>No property pages</td></tr>
-        <tr><th scope="row">Refactorings</th><td class="us">Roslyn's plus Change Signature, Extract Class, Pull Members Up…</td><td>Roslyn's</td><td>Rename, Extract Method, Introduce Variable, ~350 context actions</td></tr>
-        <tr><th scope="row">Code analysis</th><td class="us">Roslyn and your analyzers, in an Error List</td><td>Roslyn and your analyzers</td><td>2,500+ inspections of its own</td></tr>
+        <tr><th scope="row">Refactorings</th><td class="us">Roslyn's plus Change Signature, Extract Class, Pull Members Up…</td><td>Roslyn's</td><td>Rename, Extract Method, Introduce Variable, context actions</td></tr>
+        <tr><th scope="row">Code analysis</th><td class="us">Roslyn and your analyzers, in an Error List</td><td>Roslyn and your analyzers</td><td>Its own inspections and quick-fixes</td></tr>
         <tr><th scope="row">Tests &amp; coverage</th><td class="us">Test Explorer (xUnit, NUnit, MSTest, TUnit; Microsoft.Testing.Platform and VSTest), Run with Coverage</td><td>Test Explorer (xUnit, NUnit, MSTest; TUnit on Microsoft.Testing.Platform, per TUnit's docs), Run with Coverage</td><td>Test runner (xUnit, NUnit, MSTest, Microsoft.Testing.Platform), no coverage</td></tr>
         <tr><th scope="row">Hot Reload</th><td class="us"><code>dotnet watch</code>, without the debugger</td><td>With or without the debugger; experimental, off by default (<code>csharp.experimental.debug.hotReload</code>)</td><td>No Hot Reload command or setting</td></tr>
         <tr><th scope="row">Debugger</th><td class="us">The C# extension's (netcoredbg with its open-source fork in Open VSX editors)</td><td>The C# extension's</td><td>Its own (Rider's engine), also in Open VSX editors</td></tr>
-        <tr><th scope="row">Telemetry</th><td class="us">None from this extension (the C# extension and the dotnet CLI have their own)</td><td>Yes; follows VS Code's <code>telemetry.telemetryLevel</code></td><td>Yes; always on with the free non-commercial licence</td></tr>
+        <tr><th scope="row">Telemetry</th><td class="us">None from this extension (the C# extension and the dotnet CLI have their own)</td><td>Yes; follows VS Code's <code>telemetry.telemetryLevel</code></td><td>Yes; with the free non-commercial licence, usage data cannot be turned off (only code data can)</td></tr>
       </tbody>
     </table>
     </div>
@@ -484,7 +484,6 @@
       </div>
       <div>
         <details id="faq-privacy"><summary>Does it send anything home?</summary><p>The extension sends no telemetry. It goes online only for: NuGet (your package sources; icons, readmes and vulnerability data from nuget.org), service and gRPC references you add, installing <code>dotnet-ef</code> or <code>dotnet-svcutil</code> when you ask, and, once, Microsoft's test platform package for .NET Framework tests under Mono. At the earliest 14 days after installing and after use on 5 different days, it asks once whether you'd write a review (Later asks once more, 60 days later at the earliest; Don't Ask Again ends it); the count stays on your machine. Microsoft's C# extension follows VS Code's <code>telemetry.telemetryLevel</code>; the <code>dotnet</code> CLI's telemetry is turned off with <code>DOTNET_CLI_TELEMETRY_OPTOUT=1</code>.</p></details>
-        <details id="faq-maintainer"><summary>Who maintains it?</summary><p>One main maintainer, since September 2025, with contributions from others. MIT, and the source is on <a href="https://github.com/hempe/vscode-dot-studio">GitHub</a>. Every release's <code>.vsix</code> is on <a href="https://github.com/hempe/vscode-dot-studio/releases">GitHub Releases</a>. Everything it writes is in Visual Studio's or VS Code's own format, so removing it leaves nothing to migrate.</p></details>
         <details id="faq-resharper"><summary>Does it work with ReSharper for VS Code?</summary><p>JetBrains recommend turning off Microsoft's C# extension while using ReSharper; then debugging and this extension's refactorings stop working. Using both together is not tested yet.</p></details>
         <details id="faq-languages"><summary>Interface languages?</summary><p>English and Simplified Chinese, following VS Code's display language. Translations: see <a href="https://github.com/hempe/vscode-dot-studio/blob/master/CONTRIBUTING.md#translations">CONTRIBUTING.md</a>.</p></details>
         <details id="faq-bugs"><summary>Where do I report bugs or request features?</summary><p>On <a href="https://github.com/hempe/vscode-dot-studio/issues">GitHub issues</a>.</p></details>
