@@ -19,7 +19,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER=97
@@ -155,6 +155,15 @@ tree_click_empty() { click 250 800; }
 # A file a scene changes, which may not exist: keep_copy <file> <copy> before, put_back <file> <copy> after (no copy: the file is deleted)
 keep_copy() { if [ -e "$1" ]; then cp "$1" "$2"; else rm -f "$2"; fi; }
 put_back() { if [ -e "$2" ]; then cp "$2" "$1"; else rm -f "$1"; fi; }
+# Puts the C# files of the work copy back as they are in sample/ (a refactoring scene changed some of them, in several
+# projects), and deletes the ones it added
+restore_sources() {
+    local sample="$REPO/scripts/screenshots/sample" f
+    while read -r f; do cmp -s "$sample/$f" "$SOLUTION/$f" || cp "$sample/$f" "$SOLUTION/$f"; done \
+        < <(cd "$sample" && find src tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
+    while read -r f; do [ -e "$sample/$f" ] || rm -f "$SOLUTION/$f"; done \
+        < <(cd "$SOLUTION" && find src tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
+}
 debug_shot() { [ -z "${DEBUG_SHOTS:-}" ] || { mkdir -p "$DEBUG_SHOTS"; import -window root "$DEBUG_SHOTS/$1.png"; }; }
 # Opens another folder in the window (a fixture), or the sample again: open_folder <dir>
 open_folder() {
@@ -1160,6 +1169,141 @@ if wants gif-extract-superclass; then
     sleep 3
 fi
 
+if wants gif-extract-interface; then
+    echo "Scene: gif-extract-interface"
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 2
+    # The language server loads the solution first
+    pause 25
+    close_panel_button; click 1000 500
+    key ctrl+g; type_text "5:15"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Extract interface (choose members)... is the last (sixth) entry of the Extract group
+    key ctrl+period; pause 2.5
+    debug_shot extract-interface-menu
+    key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot extract-interface-form
+    # The form (keys only): the proposed name is selected, IReadOnlyOrder replaces it; Tab past Generate into, Use ...
+    # instead, Select all, Deselect all, Lines and Total to Add, which Space unchecks; Enter extracts
+    type_text "IReadOnlyOrder"; pause 1
+    key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot extract-interface-choice
+    key Return; pause 5
+    # Order implements it; the interface in IReadOnlyOrder.cs
+    key ctrl+p; type_text "IReadOnlyOrder.cs"; pause 1.5; key Return; pause 3
+    record_stop extract-interface
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-pull-members-up; then
+    echo "Scene: gif-pull-members-up"
+    # BulkDiscount gets two members of its own in the work copy (put back afterwards); they move up to IDiscount
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : IDiscount
+{
+    public string Name => "Bulk discount";
+
+    public bool AppliesTo(int quantity) => quantity >= 10;
+
+    public decimal Amount(decimal total, int quantity) => AppliesTo(quantity) ? total * 0.1m : 0;
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel_button; click 1000 500
+    # The cursor on AppliesTo (checked in the form at the start)
+    key ctrl+g; type_text "8:20"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Pull members up... is the last entry, below the quick fixes (Use block body...), Extract base class... and Change signature...
+    key ctrl+period; pause 2.5
+    debug_shot pull-up-menu
+    key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot pull-up-form
+    # The form asks no name, so nothing in it has the focus: Ctrl+1 gives it to the form (Tab alone moved through the
+    # workbench and Space started the debugger). Tab to the target (IDiscount, the only one), Select all, Deselect all and
+    # Name, which Space checks; Enter pulls up
+    key ctrl+1; pause 0.5
+    debug_shot pull-up-focus
+    key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot pull-up-choice
+    key Return; pause 5
+    key ctrl+p; type_text "IDiscount.cs"; pause 1.5; key Return; pause 3
+    record_stop pull-members-up
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-move-type-to-namespace; then
+    echo "Scene: gif-move-type-to-namespace"
+    reset
+    # BulkDiscount is in the Discounts folder but in the namespace Shop.Core.Pricing: it moves to Shop.Core.Pricing.Discounts,
+    # and the files that use it (Worker.cs, two test files) get the using
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel_button; click 1000 500
+    key ctrl+g; type_text "4:16"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Move type to namespace... is the eighth entry: six of the Extract group, Use base type where possible...
+    key ctrl+period; pause 2.5
+    debug_shot move-type-menu
+    key Down; key Down; key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot move-type-form
+    # The form: the namespace is selected; End, then the rest typed (the solution's namespaces are suggested); Enter moves
+    key End; pause 0.5
+    type_text ".Discounts"; pause 2
+    debug_shot move-type-choice
+    key Return; pause 5
+    key ctrl+p; type_text "Worker.cs"; pause 1.5; key Return; pause 3
+    record_stop move-type-to-namespace
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-extract-partial; then
+    echo "Scene: gif-extract-partial"
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel_button; click 1000 500
+    key ctrl+g; type_text "5:15"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot extract-partial-menu
+    key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot extract-partial-form
+    # The form: the part's name Editing replaces the proposed one; Tab to Deselect all (Space), then to Add (Space): only
+    # Add moves to Order.Editing.cs; Enter moves it
+    type_text "Editing"; pause 1
+    key Tab; key Tab; pause 0.3; key space; pause 1.2
+    key Tab; key Tab; key Tab; key Tab; pause 0.3; key space; pause 2.5
+    debug_shot extract-partial-choice
+    key Return; pause 5
+    key ctrl+p; type_text "Order.Editing.cs"; pause 1.5; key Return; pause 3
+    record_stop extract-partial
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
 if wants solution-filter; then
     echo "Scene: solution-filter"
     reset
@@ -1488,6 +1632,10 @@ if wants site-hotreload; then
     # profile in the work folder, no session D-Bus), an edit of Index.cshtml saved, the page reloaded: the app was not
     # restarted; the page refreshes by itself (dotnet watch's browser refresh)
     cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
+    # The page's client libraries (Bootstrap, jQuery: wwwroot/lib, 9.5 MB, which the Razor Pages template brings and sample/
+    # leaves out) from the SDK's own template, for the work copy only (removed afterwards); without them the page is unstyled
+    (cd "$WORK" && dotnet new webapp -o webapp-template --no-restore >/dev/null)
+    cp -r "$WORK/webapp-template/wwwroot/lib" "$SOLUTION/src/Shop.Web/wwwroot/"
     key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
     tree_focus; tree_open Contoso src
     # Debug > Start with Hot Reload (the long menu is moved up to fit: fixed positions)
@@ -1523,6 +1671,7 @@ JS
     xdotool windowfocus "$WINDOW"; click 1000 300
     command "Terminal: Kill the Active Terminal Instance" 5
     cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
+    rm -rf "$SOLUTION/src/Shop.Web/wwwroot/lib" "$WORK/webapp-template"
     for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch|Shop[.]Web/bin" >/dev/null || break; sleep 1; done
     command "View: Close All Editors" 1
     unset SHOT_DIR
@@ -1560,29 +1709,35 @@ fi
 if wants site-coverage; then
     echo "Scene: site-coverage"
     SHOT_DIR="$SITE_OUT"
-    # Run with Coverage on Shop.Core.Tests (xunit.v3 on Microsoft.Testing.Platform): the one question adds
-    # Microsoft.Testing.Extensions.CodeCoverage to the project of the work copy (put back afterwards). PriceCalculator.cs
-    # has a line that throws (the sample's warning), so the lines after it are missed
-    cp "$SOLUTION/tests/Shop.Core.Tests/Shop.Core.Tests.csproj" "$WORK/Shop.Core.Tests.csproj.orig"
     reset
+    # The code-coverage fixture (as gif-code-coverage): Add, Subtract and Multiply have tests, Divide has none, so its
+    # lines are the missed ones. Its comment on Multiply (tested on net10.0 only) is left out of this copy and code lenses
+    # are off, so the whole file fits the crop. Then the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/code-coverage" "$WORK/CoverageSite"
+    sed -i '/Tested only on net10.0/d' "$WORK/CoverageSite/Calc/Calculator.cs"
+    mkdir -p "$WORK/CoverageSite/.vscode"
+    printf '{\n  "editor.codeLens": false\n}\n' > "$WORK/CoverageSite/.vscode/settings.json"
+    (cd "$WORK/CoverageSite" && dotnet build Coverage.slnx -v q -nologo >/dev/null)
+    open_folder "$WORK/CoverageSite"
+    pause 5
     command "Testing: Focus on Test Explorer View" 3
-    command "Test: Collapse All" 1
-    xdotool mousemove 250 164; pause 1
-    # the row's Run with Coverage button (third of its buttons)
-    click 447 164; pause 4
-    debug_shot site-coverage-question
-    click_dialog_button 3 3; pause 90
-    key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 4
-    # Test Explorer folded, so the Test Coverage view starts at the top; the generated files (obj) folded:
-    # rows 125 Shop.Core, 147 Catalog, 169 Product.cs, 191 ProductMapper.cs, 213 obj
+    # (the test projects are listed once MSBuild read them)
+    pause 10
+    key ctrl+p; type_text "Calculator.cs"; pause 1.5; key Return; pause 3
+    close_panel_button
+    # Run Tests with Coverage in the view's toolbar (the fourth button); both frameworks run through dotnet test
+    click 394 52; xdotool mousemove 900 990; pause 40
+    debug_shot site-coverage-run
+    # Test Explorer folded, so the Test Coverage view starts at the top; then a click in the editor, so that no row of the
+    # view is focused or selected
     click 100 81; pause 1.5
-    click 75 213; pause 1.5
+    click 1000 700; pause 1
     xdotool mousemove 1000 990; pause 1
     debug_shot site-coverage
-    shot coverage 1062x440+48+35
+    shot coverage 1062x620+48+35
     command "View: Close All Editors" 1
-    cp "$WORK/Shop.Core.Tests.csproj.orig" "$SOLUTION/tests/Shop.Core.Tests/Shop.Core.Tests.csproj"
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
+    close_panel
+    open_folder "$SOLUTION"
     unset SHOT_DIR
 fi
 
