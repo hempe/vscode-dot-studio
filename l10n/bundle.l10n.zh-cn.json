@@ -1107,7 +1107,7 @@
   "The build event runs under a condition ({0}). Edit the project file.": "该生成事件在条件 ({0}) 下运行。请编辑项目文件。",
   "The build event is more than one command line in the project file. Edit the project file.": "项目文件中的该生成事件不止一条命令行。请编辑项目文件。",
   "The project runs this build event twice, from a target and from a property. Edit the project file.": "项目会运行此生成事件两次：一次来自目标，一次来自属性。请编辑项目文件。",
-  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}：MSBuild 在此处无法读取此项目，因此树中显示其文件夹中的文件",
+  "{0}: MSBuild could not read this project here, so the tree shows its files without MSBuild": "{0}：MSBuild 在此处无法读取此项目，因此树中显示的文件未经 MSBuild 读取",
   "Source File": "源文件",
   "An F# source file: a module named after the file": "F# 源文件：以文件名命名的模块",
   "Signature File": "签名文件",
@@ -1232,5 +1232,8 @@
   "{0} already exists.": "{0} 已存在。",
   "'{0}' is not a valid type name.": "“{0}”不是有效的类型名称。",
   "Unknown template.": "未知模板。",
-  "no solution folder": "没有解决方案文件夹"
+  "no solution folder": "没有解决方案文件夹",
+  "{0} is already in the solution.": "{0} 已在解决方案中。",
+  "Solution folder '{0}' not found.": "未找到解决方案文件夹“{0}”。",
+  "The solution has no C#, Visual Basic or F# projects.": "解决方案中没有 C#、Visual Basic 或 F# 项目。"
 }

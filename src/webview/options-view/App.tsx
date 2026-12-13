@@ -79,7 +79,7 @@ const TextField: React.FC<{ setting: OptionSetting; value: unknown; disabled: bo
     };
     return (
         <input id={`setting-${setting.key}`} type={setting.control === 'number' ? 'number' : 'text'} value={draft} disabled={disabled}
-            min={setting.minimum} max={setting.maximum} placeholder={setting.nullable ? t('(not set)') : undefined}
+            min={setting.minimum} max={setting.maximum} step={setting.integer ? 1 : undefined} placeholder={setting.nullable ? t('(not set)') : undefined}
             onChange={event => setDraft(event.target.value)} onBlur={commit}
             onKeyDown={event => {
                 if (event.key === 'Enter') {

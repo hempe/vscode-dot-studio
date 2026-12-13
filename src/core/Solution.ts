@@ -21,6 +21,10 @@ import { FrameworkChoice } from '../services/project/frameworkChoice';
 import { t } from './i18n';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
+import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
+import { SolutionFileEditor } from '../parsers/solutionFileEditor';
+import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
+import * as crypto from 'crypto';
 
 export interface SolutionFileTreeNode {
     name: string;
@@ -589,8 +593,26 @@ export class Solution {
 
         try {
             const solutionDir = path.dirname(this._solutionPath);
-            await dotnetSlnAdd(this._solutionPath, [path.relative(solutionDir, projectPath)],
-                solutionFolderPath ? ['--solution-folder', solutionFolderPath] : ['--in-root'], solutionDir);
+            if (this.hasProjectFile(projectPath)) {
+                throw new Error(t('{0} is already in the solution.', path.basename(projectPath)));
+            }
+            if (dotnetSlnAddHandles(projectPath)) {
+                try {
+                    await dotnetSlnAdd(this._solutionPath, [path.relative(solutionDir, projectPath)],
+                        solutionFolderPath ? ['--solution-folder', solutionFolderPath] : ['--in-root'], solutionDir);
+                } catch (error) {
+                    // A .NET project it refuses is refused; another type may still be written by us below
+                    if (projectFileKind(projectPath) === 'dotnet') {
+                        throw error;
+                    }
+                    log.warn(`dotnet sln add failed for ${projectPath}, writing the entry:`, error);
+                }
+                await this.parseSolutionFile();
+            }
+            // A type dotnet sln add does not handle (it throws, or skips it with exit code 0): the entry Visual Studio writes
+            if (projectFileKind(projectPath) !== 'dotnet' && !this.hasProjectFile(projectPath)) {
+                await this.writeProjectEntry(projectPath, solutionFolderPath);
+            }
 
             log.debug(`Successfully added project to solution: ${projectPath}`);
 
@@ -602,6 +624,47 @@ export class Solution {
             log.error(`Error adding project to solution:`, error);
             throw error;
         }
+    }
+
+    /** Whether the solution file has this project */
+    private hasProjectFile(projectPath: string): boolean {
+        const solutionDir = path.dirname(this._solutionPath);
+        const key = pathKey(path.resolve(projectPath));
+        return (this._solutionFile?.projects ?? []).some(project => SolutionFileParser.isProject(project)
+            && pathKey(path.resolve(solutionDir, project.path)) === key);
+    }
+
+    /**
+     * Writes a project's solution entry as Visual Studio does, for the types `dotnet sln add` cannot add: its type GUID by
+     * extension, the project's own `ProjectGuid` (a new one when it has none), no configuration mappings (a shared project
+     * has none; another type gets them in the Configuration Manager).
+     */
+    private async writeProjectEntry(projectPath: string, solutionFolderPath?: string): Promise<void> {
+        const solutionDir = path.dirname(this._solutionPath);
+        const relativePath = path.relative(solutionDir, projectPath).split(path.sep).join('/');
+        const segments = solutionFolderPath ? solutionFolderPath.split(/[\\/]/).filter(Boolean) : [];
+        if (this.isSlnx) {
+            await this.editSlnx(content => SolutionXFileEditor.addProject(content, segments, relativePath, slnxProjectType(projectPath)));
+            return;
+        }
+        const parentGuid = solutionFolderPath
+            ? this.getSolutionFolders().find(folder => this.getSolutionFolderPath(folder.guid) === segments.join('/'))?.guid
+            : undefined;
+        if (solutionFolderPath && !parentGuid) {
+            throw new Error(t('Solution folder \'{0}\' not found.', solutionFolderPath));
+        }
+        const xml = await fs.promises.readFile(projectPath, 'utf8').catch(() => '');
+        const ownGuid = /<ProjectGuid>\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*<\/ProjectGuid>/i.exec(xml)?.[1];
+        // A copied project keeps the GUID of its original: that one is taken, it gets a new one
+        const taken = (guid: string) => (this._solutionFile?.projects ?? []).some(project => project.guid.toUpperCase() === guid);
+        const own = ownGuid && `{${ownGuid.toUpperCase()}}`;
+        const guid = own && !taken(own) ? own : `{${crypto.randomUUID().toUpperCase()}}`;
+        await this.editSlnLines(lines => SolutionFileEditor.addProjectEntry(lines, {
+            typeGuid: slnProjectTypeGuid(projectPath),
+            name: path.basename(projectPath, path.extname(projectPath)),
+            relativePath,
+            guid,
+        }, parentGuid));
     }
 
     /**

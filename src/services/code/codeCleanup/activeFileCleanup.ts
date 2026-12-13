@@ -14,7 +14,7 @@ export async function runCodeCleanupOnActiveFile(): Promise<void> {
         vscode.window.showInformationMessage(t('Code Cleanup works on C# files: open one first.'));
         return;
     }
-    const projectPath = projectForPath(document.fileName);
+    const projectPath = projectForPath(document.fileName, 'dotnet');
     if (!projectPath) {
         vscode.window.showInformationMessage(t('Code Cleanup works on files of a project of the solution.'));
         return;

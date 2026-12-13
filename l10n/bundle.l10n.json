@@ -1107,7 +1107,7 @@
   "The build event runs under a condition ({0}). Edit the project file.": "The build event runs under a condition ({0}). Edit the project file.",
   "The build event is more than one command line in the project file. Edit the project file.": "The build event is more than one command line in the project file. Edit the project file.",
   "The project runs this build event twice, from a target and from a property. Edit the project file.": "The project runs this build event twice, from a target and from a property. Edit the project file.",
-  "{0}: MSBuild could not read this project here, so the tree shows the files in its folder": "{0}: MSBuild could not read this project here, so the tree shows the files in its folder",
+  "{0}: MSBuild could not read this project here, so the tree shows its files without MSBuild": "{0}: MSBuild could not read this project here, so the tree shows its files without MSBuild",
   "Source File": "Source File",
   "An F# source file: a module named after the file": "An F# source file: a module named after the file",
   "Signature File": "Signature File",
@@ -1232,5 +1232,8 @@
   "{0} already exists.": "{0} already exists.",
   "'{0}' is not a valid type name.": "'{0}' is not a valid type name.",
   "Unknown template.": "Unknown template.",
-  "no solution folder": "no solution folder"
+  "no solution folder": "no solution folder",
+  "{0} is already in the solution.": "{0} is already in the solution.",
+  "Solution folder '{0}' not found.": "Solution folder '{0}' not found.",
+  "The solution has no C#, Visual Basic or F# projects.": "The solution has no C#, Visual Basic or F# projects."
 }

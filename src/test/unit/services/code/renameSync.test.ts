@@ -231,6 +231,13 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     const fire = (event: any) => env.listeners.forEach(listener => listener(event));
     const watch = () => (require('../../../../services/code/renameSync') as typeof import('../../../../services/code/renameSync')).watchSymbolRenames();
     const settle = () => jest.advanceTimersByTimeAsync(5000);
+    /** What the same rename does elsewhere: a reference in another file changes with it */
+    const referenceElsewhere = (text: string) => fire({
+        document: { uri: vscode.Uri.file('/p/Program.cs'), languageId: 'csharp', lineAt: () => ({ text: `var x = new ${text}();` }) },
+        contentChanges: [{ range: new vscode.Range(new vscode.Position(4, 12), new vscode.Position(4, 15)), rangeLength: 3, text }], reason: undefined,
+    });
+    /** A rename: the declaration and a reference in another file, in one go */
+    const fireRename = (event: any) => { fire(event); referenceElsewhere(event.contentChanges[0]?.text ?? ''); };
 
     beforeEach(() => {
         env.existing.add('/p/Foo.cs');
@@ -240,7 +247,7 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     });
 
     it('offers to rename the file when the name of the type of that name is replaced, and renames it on Yes', async () => {
-        fire(renameEvent([change('Invoice')]));
+        fireRename(renameEvent([change('Invoice')]));
         await settle();
         expect(env.prompts).toEqual(["Would you also like to rename the file 'Foo.cs' to 'Invoice.cs'?"]);
         expect(env.appliedEdits[0].operations).toEqual([`rename /p/Foo.cs -> ${path.join('/p', 'Invoice.cs')}`]);
@@ -248,9 +255,30 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
 
     it('recognises the smallest edit VS Code applies for a rename (Foo to Fab replaces "oo" with "ab")', async () => {
         env.symbols = [symbol('Fab', vscode.SymbolKind.Class, 2)];
-        fire(renameEvent([{ range: range(14, 16), rangeLength: 2, text: 'ab' }], { document: { uri: vscode.Uri.file('/p/Foo.cs'), languageId: 'csharp', lineAt: () => ({ text: '       class Fab' }) } }));
+        fireRename(renameEvent([{ range: range(14, 16), rangeLength: 2, text: 'ab' }], { document: { uri: vscode.Uri.file('/p/Foo.cs'), languageId: 'csharp', lineAt: () => ({ text: '       class Fab' }) } }));
         await settle();
         expect(env.prompts).toEqual(["Would you also like to rename the file 'Foo.cs' to 'Fab.cs'?"]);
+    });
+
+    it('offers it when the rename changes other places of the same file in the same edit (the constructor)', async () => {
+        const constructor = { range: new vscode.Range(new vscode.Position(4, 15), new vscode.Position(4, 18)), rangeLength: 3, text: 'Invoice' };
+        fire(renameEvent([change('Invoice'), constructor]));
+        await settle();
+        expect(env.prompts).toEqual(["Would you also like to rename the file 'Foo.cs' to 'Invoice.cs'?"]);
+    });
+
+    it('does not ask when only the declaration changed: a name pasted over it is no Rename Symbol, the references stay', async () => {
+        fire(renameEvent([change('Invoice')]));
+        await settle();
+        expect(env.prompts).toEqual([]);
+    });
+
+    it('does not take an edit of another file a while later for part of it', async () => {
+        fire(renameEvent([change('Invoice')]));
+        await jest.advanceTimersByTimeAsync(300);
+        referenceElsewhere('Invoice');
+        await settle();
+        expect(env.prompts).toEqual([]);
     });
 
     it('does not take a partial edit of another identifier for a rename (a longer name around it)', async () => {
@@ -267,7 +295,7 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
         ['text that is no identifier', [change('a b')]],
         ['the same name', [change('Foo')]],
     ])('does not ask when it is %s', async (_, changes) => {
-        fire(renameEvent(changes as any[]));
+        fireRename(renameEvent(changes as any[]));
         await settle();
         expect(env.prompts).toEqual([]);
     });
@@ -275,7 +303,7 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     it('does not ask for a name that is not in a type declaration (a call of the same length)', async () => {
         const event = renameEvent([change('Invoice')]);
         event.document.lineAt = () => ({ text: '        var x = Foo' });
-        fire(event);
+        fireRename(event);
         await settle();
         expect(env.prompts).toEqual([]);
     });
@@ -292,14 +320,14 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
 
     it('does not ask when the server does not report a type of the new name there (an edit that was no rename)', async () => {
         env.symbols = [symbol('Foo', vscode.SymbolKind.Class, 2)];
-        fire(renameEvent([change('Invoice')]));
+        fireRename(renameEvent([change('Invoice')]));
         await settle();
         expect(env.prompts).toEqual([]);
     });
 
     it('does not ask when our own rename moves the file with the type', async () => {
         await ownRename(path.join('/p', 'Invoice.cs'), async () => {
-            fire(renameEvent([change('Invoice')]));
+            fireRename(renameEvent([change('Invoice')]));
             await settle();
         });
         expect(env.prompts).toEqual([]);

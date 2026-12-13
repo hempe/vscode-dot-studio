@@ -113,3 +113,60 @@ describe.each(['AnyProjectTypes.sln', 'AnyProjectTypes.slnx'])('other project ty
         expect(nodes.find(node => node.name === 'Db')?.filesFromDisk).toBeFalsy();
     });
 });
+
+// Visual Studio puts docker-compose.dcproj next to the .sln. When MSBuild cannot read a project that is not a .NET project, the tree
+// lists what belongs to it, never the folders and files around it (the repository root: README, .github, the other projects)
+describe.each(['sln', 'slnx'])('a project MSBuild cannot read, next to the .%s', kind => {
+    let dir: string;
+    let solution: Solution;
+
+    beforeEach(async () => {
+        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        jest.spyOn(ProjectItemsService.instance, 'failed').mockReturnValue(true);
+        dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'root-dcproj-')));
+        fs.cpSync(fixture, dir, { recursive: true });
+        for (const file of ['docker-compose.dcproj', 'docker-compose.yml', 'docker-compose.override.yml']) {
+            fs.renameSync(path.join(dir, 'Compose', file), path.join(dir, file));
+        }
+        fs.rmSync(path.join(dir, 'Compose'), { recursive: true });
+        fs.writeFileSync(path.join(dir, '.dockerignore'), 'bin\n');
+        fs.writeFileSync(path.join(dir, '.gitignore'), 'bin\n');
+        fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
+        fs.writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), '');
+        fs.mkdirSync(path.join(dir, 'docs'));
+        fs.writeFileSync(path.join(dir, 'docs', 'index.md'), '');
+        // A file of the shared project's folder that its .projitems does not list
+        fs.writeFileSync(path.join(dir, 'Shared', 'Notes.txt'), '');
+        const solutionPath = path.join(dir, `AnyProjectTypes.${kind}`);
+        fs.writeFileSync(solutionPath, fs.readFileSync(solutionPath, 'utf8').replace(/Compose[\\/]docker-compose\.dcproj/, 'docker-compose.dcproj'));
+        solution = new Solution(solutionPath);
+        await solution.ready;
+        for (const project of solution.projects.values()) {
+            while (!project.isInitialized) {
+                await new Promise(resolve => setTimeout(resolve, 5));
+            }
+        }
+    });
+    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+
+    /** The names under the project node, nested files included */
+    const tree = async (projectFile: string) => {
+        const project = solution.getProject(path.join(dir, projectFile));
+        expect(project).toBeDefined();
+        const names = (children: readonly { name: string; children?: unknown }[]): string[] =>
+            children.flatMap(child => [child.name, ...names((child.children ?? []) as { name: string }[])]);
+        return names(await project!.getRootChildren());
+    };
+
+    it('docker-compose shows its compose files and .dockerignore, not the repository root', async () => {
+        expect((await tree('docker-compose.dcproj')).sort()).toEqual(['.dockerignore', 'docker-compose.override.yml', 'docker-compose.yml']);
+    });
+
+    it('a shared project shows what its .projitems lists, not every file of its folder', async () => {
+        expect(await tree('Shared/Shared.shproj')).toEqual(['Helper.cs']);
+    });
+
+    it('an SDK-style project in a folder of its own still shows its folder (its SDK would include those files)', async () => {
+        expect(await tree('web.client/web.client.esproj')).toEqual(['src', 'package.json']);
+    });
+});

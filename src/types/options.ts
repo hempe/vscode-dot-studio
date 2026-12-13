@@ -25,6 +25,8 @@ export interface OptionDefinition {
     /** Markdown (VS Code's markdownDescription) or plain text, in VS Code's language */
     readonly description: string;
     readonly choices?: readonly OptionChoice[];
+    /** A number control whose schema type is `integer`: whole numbers only */
+    readonly integer?: boolean;
     readonly minimum?: number;
     readonly maximum?: number;
     /** A number that may be empty (`null`) */

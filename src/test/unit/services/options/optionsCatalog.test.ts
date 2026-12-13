@@ -90,7 +90,7 @@ describe('controls', () => {
             key: 'shinobi.solutionExplorer.location', control: 'enum', default: 'sidebar', description: 'Where', userOnly: false,
             choices: [{ value: 'sidebar', description: 'Left' }, { value: 'explorer', description: 'In the Explorer' }],
         });
-        expect(cpus).toMatchObject({ control: 'number', nullable: true, minimum: 1, description: 'How *many*' });
+        expect(cpus).toMatchObject({ control: 'number', integer: true, nullable: true, minimum: 1, description: 'How *many*' });
         expect(disabled).toMatchObject({ control: 'json', userOnly: true });
         // A deprecated setting is not shown, as in VS Code's Settings editor
         expect(readOptionDefinitions([{ properties: { 'shinobi.old': { type: 'boolean', deprecationMessage: 'gone' } } }])).toEqual([]);

@@ -190,6 +190,21 @@ export class SolutionXFileEditor {
     }
 
     /**
+     * Adds a `<Project>` at the solution root or as the last child of the folder (`[]`: the root); `type` only for a project
+     * whose extension the .slnx does not know. Refuses a project the solution already has.
+     */
+    static addProject(content: string, folderSegments: string[], projectPath: string, type?: string): string {
+        const normalized = this.normalizePath(projectPath);
+        if (this.findProjects(content).some(p => this.normalizePath(p.path).toLowerCase() === normalized.toLowerCase())) {
+            throw new Error(`"${projectPath}" is already in the solution`);
+        }
+        const element = `<Project Path="${this.escape(normalized)}"${type ? ` Type="${this.escape(type)}"` : ''} />`;
+        return folderSegments.length > 0
+            ? this.appendToFolder(content, folderSegments, element, '')
+            : this.appendToRoot(content, element, '');
+    }
+
+    /**
      * Makes sure the folder and all its ancestors have their own <Folder> element
      */
     private static ensureFolderElements(content: string, segments: string[]): string {

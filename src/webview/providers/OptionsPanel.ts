@@ -36,6 +36,7 @@ function fits(definition: OptionDefinition, value: unknown): boolean {
                 return definition.nullable;
             }
             return typeof value === 'number' && Number.isFinite(value)
+                && (!definition.integer || Number.isInteger(value))
                 && (definition.minimum === undefined || value >= definition.minimum)
                 && (definition.maximum === undefined || value <= definition.maximum);
         case 'string':

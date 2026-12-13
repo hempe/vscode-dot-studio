@@ -445,7 +445,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     <>
                         <span
                             className={`node-name ${node.isStartupProject ? 'startup-project' : ''} ${marker ? `diagnostic-${marker.severity}` : ''}`}
-                            {...(marker ? markerProps : { title: node.filesFromDisk ? t('{0}: MSBuild could not read this project here, so the tree shows the files in its folder', node.name) : node.name })}
+                            {...(marker ? markerProps : { title: node.filesFromDisk ? t('{0}: MSBuild could not read this project here, so the tree shows its files without MSBuild', node.name) : node.name })}
                         
                         >{node.isUnavailable ? `${node.name} ${t('(unavailable)')}` : node.isUnloaded ? `${node.name} ${t('(unloaded)')}` : node.unsaved ? `${node.name} ${t('(not saved)')}` : node.name}</span>
                         {node.type === 'solution' && node.filterName && (

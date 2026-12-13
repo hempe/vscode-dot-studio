@@ -83,7 +83,7 @@ export interface ProjectNode {
     readonly isWebProject?: boolean;
     /** Project nodes of MSBuild projects that are not .NET projects: JavaScript (`.esproj`), SQL (`.sqlproj`), any other; their icon */
     readonly projectKind?: 'javascript' | 'sql' | 'msbuild';
-    /** Such a project MSBuild could not evaluate here: the tree shows the files in its folder, the tooltip says so */
+    /** Such a project MSBuild could not evaluate here: the tree shows its files without MSBuild (a .NET project: its folder; another kind: what its project file lists), the tooltip says so */
     readonly filesFromDisk?: boolean;
     /** F# files and folders in the compile order: Add Above / Below, and Move Up / Down where they can move */
     readonly compileOrder?: CompileOrderMoves;

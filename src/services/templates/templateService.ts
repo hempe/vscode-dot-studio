@@ -15,6 +15,7 @@ import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommon
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
 import { itemNameProblem } from '../project/itemNames';
+import { projectFileKind } from '../../parsers/projectKind';
 
 const log = logger('Templates');
 const RECENT_PROJECT_TEMPLATES = 'shinobi.recentProjectTemplates';
@@ -49,10 +50,15 @@ function failure(what: string, result: { output: string }): string {
     return `${what}${details ? `:\n${details}` : '.'}`;
 }
 
-/** The project a file or folder belongs to: the one with the deepest directory containing it */
-export function projectForPath(fileOrFolder: string): string | undefined {
+/**
+ * The project a file or folder belongs to: the one with the deepest directory containing it. `'dotnet'`: only C#, Visual Basic
+ * and F# projects, for the features only they have (Properties, Code Cleanup, compile order): a docker-compose.dcproj next to the
+ * .sln (Visual Studio puts it there) would otherwise own every file at the root.
+ */
+export function projectForPath(fileOrFolder: string, kind?: 'dotnet'): string | undefined {
     const projects = [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])];
     return projects
+        .filter(project => !kind || projectFileKind(project) === kind)
         .filter(project => {
             const relative = path.relative(path.dirname(project), fileOrFolder);
             return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
