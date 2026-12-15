@@ -78,6 +78,17 @@ jobs:
         run: |
           if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
 
+      # check-vscodium.mjs only: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI
+      - name: Download VSCodium and package the extension
+        if: matrix.check == 'check-vscodium.mjs'
+        working-directory: scripts/spikes/playwright
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"
+          (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
+          echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
+
       - name: Run ${{ matrix.check }}
         working-directory: scripts/spikes/playwright
         env:

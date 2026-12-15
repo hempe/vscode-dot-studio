@@ -1,0 +1,201 @@
+// docs/manual-testing.md, "Needs other editors": the extension in VSCodium, installed from its .vsix as a user installs it (not as a development
+// extension), with the open-source C# extension muhammad-sammy.csharp from Open VSX (Roslyn and the netcoredbg debugger):
+// - both install with VSCodium's CLI and are listed;
+// - without a C# extension (muhammad-sammy.csharp disabled) the Solution Explorer opens the sample and the warning offers to install
+//   muhammad-sammy.csharp, the one VSCodium can get (not Microsoft's);
+// - with it: the Solution Explorer opens the sample, no warning about a missing C# extension and none about OmniSharp and .slnx (the
+//   fork's own default server is OmniSharp, the manifest makes Roslyn the default), the NuGet manager opens with the solution's packages,
+//   F5 starts Shop.Web under netcoredbg, stops at a breakpoint in Index.cshtml.cs when the page is asked for, continues and Shift+F5 stops it.
+//   F5 under netcoredbg starts the app with its launch profile (URL, environment): fixed in 1.3.0, was an expected failure here.
+// Needs VSCODIUM_EXECUTABLE (ci-download-vscodium.mjs prints it) and VSIX (npx vsce package --no-dependencies --out <file>); see the README.
+// Nothing of an installed VSCodium is used: its own user data, extensions and portable folder in the temp folder, no CLI hand-over to a running one.
+import { _electron as electron } from 'playwright-core';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir } from './lib.mjs';
+
+const exe = process.env.VSCODIUM_EXECUTABLE;
+const vsix = process.env.VSIX;
+if (!exe || !vsix) {
+    console.error('VSCODIUM_EXECUTABLE (node ci-download-vscodium.mjs) and VSIX (npx vsce package --no-dependencies --out <file>) are needed');
+    process.exit(1);
+}
+const windows = process.platform === 'win32';
+const work = mkdtempSync(join(tempRoot, 'shinobi-codium-'));
+const extensions = join(work, 'extensions');
+console.log(`work folder: ${work}`);
+
+// No VSCODE_* of the shell this runs in: VSCODE_IPC_HOOK_CLI would hand the CLI's commands to the editor that owns that terminal.
+// VSCODE_PORTABLE keeps argv.json out of the home folder (~/.vscode-oss); in portable mode the user data is <portable>/user-data whatever
+// --user-data-dir says, so every start gets a portable folder of its own (--extensions-dir still counts).
+const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^VSCODE_|^ELECTRON_RUN_AS_NODE$/.test(k)));
+Object.assign(baseEnv, { DBUS_SESSION_BUS_ADDRESS: 'disabled:', WAYLAND_DISPLAY: '' });
+const portable = name => { const dir = join(work, name); mkdirSync(join(dir, 'user-data', 'User'), { recursive: true }); return dir; };
+
+const cli = join(dirname(exe), 'bin', windows ? 'codium.cmd' : 'codium');
+const cliPortable = portable('portable-cli');
+const codium = (...args) => execFileSync(cli, [...args, '--extensions-dir', extensions, '--user-data-dir', join(cliPortable, 'user-data')],
+    { env: { ...baseEnv, VSCODE_PORTABLE: cliPortable }, encoding: 'utf8', shell: windows, stdio: ['ignore', 'pipe', 'inherit'] });
+
+let launches = 0;
+/** Starts the downloaded VSCodium on the folder with a fresh profile of its own; returns { app, win }. */
+async function start(folder, { disable = [] } = {}) {
+    const dir = portable(`portable-${++launches}`);
+    const profile = join(dir, 'user-data');
+    // Menus, dialogs and the terminal drawn in the page (as lib.mjs's launch does), nothing that updates itself while the check runs
+    writeFileSync(join(profile, 'User/settings.json'), JSON.stringify({
+        'window.dialogStyle': 'custom',
+        'window.menuStyle': 'custom',
+        'files.simpleDialog.enable': true,
+        'terminal.integrated.gpuAcceleration': 'off',
+        'workbench.startupEditor': 'none',
+        'extensions.autoUpdate': false,
+        'extensions.autoCheckUpdates': false,
+        'update.mode': 'none',
+    }, null, 2));
+    const app = await electron.launch({
+        executablePath: exe,
+        args: [
+            '--disable-gpu', '--no-sandbox', '--password-store=basic',
+            `--user-data-dir=${profile}`, `--extensions-dir=${extensions}`,
+            ...disable.flatMap(id => ['--disable-extension', id]),
+            '--disable-workspace-trust', '--new-window', folder,
+        ],
+        env: { ...baseEnv, VSCODE_PORTABLE: dir },
+        timeout: 60000,
+    });
+    const win = await app.firstWindow();
+    const close = app.close.bind(app);
+    const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
+    app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };
+    await win.waitForLoadState('domcontentloaded');
+    return { app, win };
+}
+
+/** Runs a part with its window; a failure gets a screenshot of that window (lib's part() only knows its own launches) */
+async function inWindow(name, folder, options, fn) {
+    await part(name, async () => {
+        const { app, win } = await start(folder, options);
+        try { await fn(win); } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+    });
+}
+
+/** A part inside a window's part, with a screenshot of that window when it fails */
+const step = (win, name, fn) => part(name, async () => {
+    try { await fn(); } catch (e) { await win.screenshot({ path: join(shotsDir, `pw-fail-codium-${name.replace(/\W+/g, '-')}.png`) }).catch(() => {}); throw e; }
+});
+
+/** A check that fails because of a known bug: printed, not failing the run; once it passes it fails, so that it becomes a check again */
+function expectedFailure(name, ok, detail = '') {
+    if (ok) check(`${name} (marked as a known bug, now passes: make it a check)`, false);
+    else console.log(`XFAIL ${name} (known bug) ${detail}`);
+}
+
+const csharpPattern = /A C# extension is needed/;
+
+await part('install', async () => {
+    codium('--install-extension', vsix);
+    codium('--install-extension', 'muhammad-sammy.csharp');
+    const list = codium('--list-extensions', '--show-versions');
+    console.log(list.trim().split('\n').map(l => `  ${l}`).join('\n'));
+    check('the .vsix installs and is listed', /^shinobi\.dotnet-studio@/m.test(list), list);
+    check('muhammad-sammy.csharp installs from Open VSX', /^muhammad-sammy\.csharp@/m.test(list), list);
+});
+
+await inWindow('without a C# extension', prepareWorkspace({}).folder, { disable: ['muhammad-sammy.csharp'] }, async win => {
+    const tree = await openSolutionExplorer(win);
+    const names = await tree.locator('[data-vscode-context]').allInnerTexts();
+    check('the extension activates and the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
+    const toast = await waitForToast(win, csharpPattern, 60);
+    check('a warning says a C# extension is needed', !!toast, JSON.stringify(await toasts(win)));
+    const buttons = toast ? await toast.locator('.monaco-button').allInnerTexts() : [];
+    check('it offers to install muhammad-sammy.csharp (Open VSX), not Microsoft\'s', buttons.some(b => b.trim() === 'Install muhammad-sammy.csharp'), JSON.stringify(buttons));
+});
+
+const ws = prepareWorkspace({});
+execFileSync('dotnet', ['restore', 'Contoso.slnx'], { cwd: ws.folder, stdio: 'ignore' });
+await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
+    const tree = await openSolutionExplorer(win);
+    const names = await tree.locator('[data-vscode-context]').allInnerTexts();
+    check('the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
+
+    // The C# extension's log (portable mode keeps the logs in <portable>/user-state): the Roslyn server loads the solution (OmniSharp could not load the .slnx)
+    const csharpLog = () => {
+        const out = [];
+        const walk = dir => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (/C#.*\.log$/.test(e.name)) out.push(readFileSync(p, 'utf8')); } };
+        try { walk(join(work, `portable-${launches}`, 'user-state')); } catch { /* not there yet */ }
+        return out.join('\n');
+    };
+    let loaded = false;
+    for (let i = 0; i < 180 && !loaded; i++) { loaded = /Completed \(re\)load of \d+ project/.test(csharpLog()); if (!loaded) await win.waitForTimeout(1000); }
+    check('the C# extension\'s Roslyn server loads the solution', loaded, csharpLog().split('\n').slice(-8).join('\n'));
+    const shown = await toasts(win);
+    check('no warning about a missing C# extension', !shown.some(t => csharpPattern.test(t)), JSON.stringify(shown));
+    check('no warning about OmniSharp and .slnx', !shown.some(t => /OmniSharp cannot load/.test(t)), JSON.stringify(shown));
+
+    await step(win, 'NuGet manager', async () => {
+        const manager = await openNuGetManager(win);
+        check('the NuGet manager opens', !!manager);
+        if (!manager) return;
+        await manager.getByRole('tab', { name: 'Installed' }).click();
+        let text = '';
+        for (let i = 0; i < 60 && !/Microsoft\.Extensions\.Hosting/.test(text); i++) { await win.waitForTimeout(1000); text = await manager.locator('body').innerText(); }
+        check('its Installed tab lists the solution\'s packages', /Microsoft\.Extensions\.Hosting/.test(text) && /NUnit/.test(text), text.slice(0, 600));
+        await win.keyboard.press('Control+w');
+    });
+
+    await step(win, 'F5 with netcoredbg', async () => {
+        // A breakpoint in IndexModel.OnGet (line 11, its closing brace)
+        // Quick Open (the focus can still be in the closed NuGet manager's webview: the title bar's search box opens it too)
+        // A click into the empty editor area takes the focus back to the workbench first
+        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+        await win.keyboard.press('Control+p');
+        if (!await quickInput(win, 3)) await win.locator('.command-center').first().click({ timeout: 5000 });
+        if (!await quickInput(win)) throw new Error('Quick Open did not open');
+        await win.keyboard.type('Index.cshtml.cs');
+        await pickQuick(win, /^Index\.cshtml\.cs/);
+        await win.locator('.tab.active', { hasText: 'Index.cshtml.cs' }).waitFor({ timeout: 15000 });
+        await win.waitForTimeout(1000);
+        await win.keyboard.press('Control+g');
+        await win.keyboard.type('11');
+        await win.keyboard.press('Enter');
+        await win.keyboard.press('F9');
+        await win.waitForTimeout(500);
+        check('a breakpoint is set', await win.locator('.codicon-debug-breakpoint').count() > 0);
+
+        await win.keyboard.press('F5');
+        const toolbar = win.locator('.debug-toolbar');
+        // The build (preLaunchTask) and the start under the debugger. The launch profile http says :5184; without it ASP.NET Core takes :5000.
+        // Asked for a static file, which does not reach the breakpoint.
+        const probe = port => fetch(`http://localhost:${port}/favicon.ico`, { signal: AbortSignal.timeout(2000) }).then(() => port, () => undefined);
+        let port;
+        for (let i = 0; i < 180 && !port; i++) { await win.waitForTimeout(1000); port = await probe(5184) ?? await probe(5000); }
+        const started = !!port && await toolbar.isVisible();
+        if (!started) {
+            await win.screenshot({ path: join(shotsDir, 'pw-fail-codium-f5-start.png') }).catch(() => {});
+            console.log(`terminal:\n${await terminalText(win)}`);
+        }
+        check('F5 starts Shop.Web under netcoredbg (the debug toolbar shows, the app answers)', started, `port ${port}`);
+        // Known bug (found by this check, 2026-12-13, not fixed here): the configuration names the launch profile with `launchSettingsProfile`, which only
+        // Microsoft's debugger (vsdbg) reads; netcoredbg ignores it, so the profile's applicationUrl, environmentVariables
+        // (ASPNETCORE_ENVIRONMENT=Development) and commandLineArgs are lost under muhammad-sammy.csharp (Ctrl+F5 applies them, runWithoutDebugger.ts).
+        check('the app runs with its launch profile http (listens on :5184)', port === 5184, `listens on :${port}`);
+        if (!started) return;
+        // The request that stays at the breakpoint
+        let answered = false;
+        const request = fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(120000) }).then(r => r.status, e => String(e)).finally(() => { answered = true; });
+        let stopped = false;
+        for (let i = 0; i < 60 && !stopped; i++) { await win.waitForTimeout(1000); stopped = await win.locator('.debug-top-stack-frame-line, .debug-top-stack-frame').count() > 0; }
+        const tab = await win.locator('.editor-group-container.active .tab.active').first().innerText().catch(() => '');
+        check('netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for', stopped && /Index\.cshtml\.cs/.test(tab), `stopped ${stopped}, tab ${tab}`);
+        await win.waitForTimeout(2000);
+        check('the request waits at the breakpoint', !answered);
+        await win.keyboard.press('F5');
+        check('after Continue the page answers 200', await request === 200, String(await request));
+        await win.keyboard.press('Shift+F5');
+        let gone = false;
+        for (let i = 0; i < 30 && !gone; i++) { await win.waitForTimeout(1000); gone = !await toolbar.isVisible(); }
+        check('Shift+F5 stops the debugging', gone);
+    });
+});
