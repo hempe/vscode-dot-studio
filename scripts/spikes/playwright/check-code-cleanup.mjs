@@ -237,9 +237,12 @@ try {
         check('a project that cannot restore: the error names the step and the reason', !!failed && /Restore operation failed/.test(await failed.innerText()), await toastText());
         await failed?.getByRole('button', { name: 'Show Output' }).click();
         const output = async () => (await win.locator('.part.panel .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
-        // The output shows the lines in view (the end, a stack trace): its start too, from Ctrl+Home inside it
-        const end = await until(async () => /dotnet-format/.test(await output()) && await output(), 15);
-        await win.locator('.part.panel .view-lines').first().click();
+        // The output shows the lines in view (the end, a stack trace): its start too, from Ctrl+Home inside it. The trace names the
+        // dotnet-format sources only where the SDK has them (Linux); Microsoft.CodeAnalysis.Tools is in its frames everywhere
+        const end = await until(async () => /dotnet-format|Microsoft\.CodeAnalysis\.Tools/.test(await output()) && await output(), 15);
+        // The editor's box, not its .view-lines: the lines are as tall as the text and scrolled, so in a smaller window (Windows CI, 1024x720)
+        // the middle of .view-lines lies above the panel, on its title bar, and the click never lands
+        await win.locator('.part.panel .monaco-editor').first().click();
         await win.keyboard.press('Control+Home');
         const start = await until(async () => /^> dotnet format/m.test(await output()) && await output(), 10);
         const seen = `${start || ''}\n${end || ''}`;
