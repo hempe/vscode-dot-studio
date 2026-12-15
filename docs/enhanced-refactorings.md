@@ -32,6 +32,38 @@ They were built in the order of their cost, cheapest first ([in the history](his
 
 ## Extract Interface
 
+Writes an interface from public members of a class, struct or record that you pick, and makes the type implement it. Useful when callers should depend on a contract rather than on the class: to give them a narrower view of it, or to put another implementation in its place in tests. Visual Studio and Rider call it the same.
+
+Before:
+
+```csharp
+public class Order
+{
+    private readonly List<OrderLine> _lines = [];
+    public IReadOnlyList<OrderLine> Lines => _lines;
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
+
+After (Lines and Total picked, the interface named `IReadOnlyOrder`):
+
+```csharp
+public interface IReadOnlyOrder
+{
+    IReadOnlyList<OrderLine> Lines { get; }
+    decimal Total { get; }
+}
+
+public class Order : IReadOnlyOrder
+{
+    private readonly List<OrderLine> _lines = [];
+    public IReadOnlyList<OrderLine> Lines => _lines;
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
+
 Put the cursor on the name of a class, struct or record and press Ctrl+. > **Extract interface (choose members)...** (the server's own *Extract interface...* next to it takes every public member without asking).
 
 ![Extract Interface from Order: IReadOnlyOrder with Lines and Total, Add left out; Order implements it](images/extract-interface.gif)
@@ -49,6 +81,37 @@ Not covered yet: members with explicit interface implementations or `internal` v
 
 ## Extract Members to Partial Class
 
+Moves members of a type into a second file that declares another part of the same `partial` type. The type and its callers stay exactly as they were; only the code is spread over two files. Useful when a type has grown too long to read in one file, or when one group of members (the editing methods, the serialization) belongs together. Rider calls it *Extract Members to Partial*; Visual Studio does not have it.
+
+Before:
+
+```csharp
+// Order.cs
+public class Order
+{
+    private readonly List<OrderLine> _lines = [];
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
+
+After (Add moved to the part `Editing`):
+
+```csharp
+// Order.cs
+public partial class Order
+{
+    private readonly List<OrderLine> _lines = [];
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+}
+
+// Order.Editing.cs
+public partial class Order
+{
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
+
 Put the cursor on the name of a class, struct or record and press Ctrl+. > **Extract members to partial class...** to split a big type into files without changing it.
 
 ![Extract Members to Partial Class from Order: the part Editing gets Add, in Order.Editing.cs](images/extract-partial.gif)
@@ -58,6 +121,34 @@ The form has the **name of the part** (`Part` by default; the file is `Order.Par
 **Move** makes the type `partial` (and the types around it when it is nested), takes the chosen members out of the file together with their comments and attributes, and writes them into the new file with the `using`s they need. Nothing else changes: no references are touched, the type is the same type. Both files are saved. The new part repeats `partial`, the keyword, the name and the type parameters of the type; accessibility, base types and constraints stay with the first part.
 
 ## Extract Superclass
+
+Creates a new base class, moves the members you pick into it and makes the class derive from it. Useful when you are about to write a second class that needs the same members: extract them first, then derive the new class from the base too. Visual Studio calls it *Extract Base Class*, Rider *Extract Superclass*.
+
+Before:
+
+```csharp
+public class Order
+{
+    private readonly List<OrderLine> _lines = [];
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
+
+After (`_lines` and Total moved up to `OrderBase`; Add stays and still uses `_lines`, so it becomes `protected`):
+
+```csharp
+public class OrderBase
+{
+    protected readonly List<OrderLine> _lines = [];
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+}
+
+public class Order : OrderBase
+{
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
 
 Put the cursor on the name of a class and press Ctrl+. > **Extract superclass (choose members)...** The server's own *Extract base class...* stays in the menu; it takes no choices and can produce code that does not compile (on a partial class with an interface it rewrote a whole file with dozens of duplicate `using` lines). Prefer this one.
 
@@ -80,6 +171,43 @@ What it refuses, with the reason, and never generates half of:
 
 ## Extract Method (checked)
 
+Extract Method turns selected statements or an expression into a new method and puts a call in their place; the values the selection reads become parameters. Useful to give a piece of a long method a name, or to reuse it. The C# server, Visual Studio and Rider all have it; the entries here are the server's Extract Method and Extract Local Function with a compile check added, for the case where the server's result does not compile (below).
+
+Before (`foreach` loop selected):
+
+```csharp
+public decimal Total(decimal net, int quantity)
+{
+    var total = net * quantity;
+    foreach (var discount in discounts)
+    {
+        total -= discount.Amount(total, quantity);
+    }
+    return Math.Round(total, 2);
+}
+```
+
+After (the server names the method `NewMethod` and starts a rename of it):
+
+```csharp
+public decimal Total(decimal net, int quantity)
+{
+    var total = net * quantity;
+    total = NewMethod(quantity, total);
+    return Math.Round(total, 2);
+}
+
+private decimal NewMethod(int quantity, decimal total)
+{
+    foreach (var discount in discounts)
+    {
+        total -= discount.Amount(total, quantity);
+    }
+
+    return total;
+}
+```
+
 Select statements or an expression and press Ctrl+. > **Extract method (checked)...** or **Extract local function (checked)...**, next to the server's own *Extract method* and *Extract local function*. It uses the server's own edit (name `NewMethod`, parameters, placement and the rename afterwards stay the server's) and checks it before it is applied.
 
 Why: the server makes a variable that the selection assigns only on some paths an `out` parameter and does not assign it in the new method, so the result does not compile (CS0177). The typical selection is a condition with `out var` or a pattern variable behind `&&`:
@@ -95,6 +223,42 @@ becomes `NewMethod(name, langKey, out item)` whose body returns the condition an
 What it does not repair: `ref` and `out` in `async` methods, iterators and lambdas (CS1988 and friends), and anything else that does not compile. Nothing is applied then, and a dialog lists the first compiler errors; use the server's entry and fix the result by hand, or change the selection. The entries show where the server offers its own (a selection the server cannot extract gets none), and only for the server's English titles.
 
 ## Pull Members Up
+
+Moves members from a class into its base class or into an interface it implements, so other derived classes or the interface's users get them too. Useful when two classes share code that belongs in their common base. Visual Studio and Rider call it the same.
+
+Before:
+
+```csharp
+public interface IDiscount
+{
+    decimal Amount(decimal total, int quantity);
+}
+
+public class BulkDiscount : IDiscount
+{
+    public string Name => "Bulk discount";
+    public bool AppliesTo(int quantity) => quantity >= 10;
+    public decimal Amount(decimal total, int quantity) => AppliesTo(quantity) ? total * 0.1m : 0;
+}
+```
+
+After (Name and AppliesTo pulled up to `IDiscount`; the class keeps its implementation):
+
+```csharp
+public interface IDiscount
+{
+    decimal Amount(decimal total, int quantity);
+    string Name { get; }
+    bool AppliesTo(int quantity);
+}
+
+public class BulkDiscount : IDiscount
+{
+    public string Name => "Bulk discount";
+    public bool AppliesTo(int quantity) => quantity >= 10;
+    public decimal Amount(decimal total, int quantity) => AppliesTo(quantity) ? total * 0.1m : 0;
+}
+```
 
 Put the cursor on a member's name (or on the class's name) and press Ctrl+. > **Pull members up...**. It is offered for classes that have a base class or an interface declared in this solution's source (a base class from a NuGet package or the framework cannot be edited and is not listed).
 
@@ -118,7 +282,41 @@ Not covered yet: generating `throw new NotImplementedException()` stubs in the o
 
 ## Push Members Down
 
-Rider's refactoring, the opposite of Pull Members Up. Put the cursor on a class's name or on one of its members and press Ctrl+. > **Push members down...**. It is offered for classes that have a class derived from them in this solution's source (directly derived classes only; generic classes, on either side, are not supported).
+Moves members from a base class into the classes derived from it. Useful when only some derived classes need a member, so it does not belong in the base; or to leave the base an abstract declaration and let each derived class implement it.
+
+Before:
+
+```csharp
+public class Discount
+{
+    public string Name { get; init; } = "Discount";
+    public int MinimumQuantity { get; init; } = 10;
+    public decimal Rate { get; init; } = 0.1m;
+}
+
+public class BulkDiscount : Discount
+{
+    public decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total * Rate : 0;
+}
+```
+
+After (MinimumQuantity and Rate pushed down to `BulkDiscount`):
+
+```csharp
+public class Discount
+{
+    public string Name { get; init; } = "Discount";
+}
+
+public class BulkDiscount : Discount
+{
+    public decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total * Rate : 0;
+    public int MinimumQuantity { get; init; } = 10;
+    public decimal Rate { get; init; } = 0.1m;
+}
+```
+
+Rider's refactoring, the opposite of Pull Members Up; Visual Studio does not have it. Put the cursor on a class's name or on one of its members and press Ctrl+. > **Push members down...**. It is offered for classes that have a class derived from them in this solution's source (directly derived classes only; generic classes, on either side, are not supported).
 
 ![Push Members Down from Discount: MinimumQuantity and Rate move down to BulkDiscount, Name stays](images/push-members-down.gif)
 
@@ -134,7 +332,37 @@ What it does: the chosen members are copied (with their comments) to the end of 
 
 ## Extract Class
 
-Rider's refactoring. Put the cursor on a class's name and press Ctrl+. > **Extract class (choose members)...**. It is offered for classes that are not generic, nested, partial or static, and have no primary constructor.
+Moves fields, properties and methods out of a class into a new class; the old class keeps an instance of the new one and forwards its public members to it, so callers do not change. Useful when a class does two jobs and one of them (keeping the order lines, say) can stand on its own. Unlike Extract Superclass, the result is composition, not inheritance.
+
+Before:
+
+```csharp
+public class Order
+{
+    private readonly List<OrderLine> _lines = [];
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+```
+
+After (`_lines` and Total moved to `OrderLines`; Add stays and reaches `_lines` through the field, so `_lines` becomes `internal`):
+
+```csharp
+public class OrderLines
+{
+    internal readonly List<OrderLine> _lines = [];
+    public decimal Total => _lines.Sum(line => line.Quantity * line.Price);
+}
+
+public class Order
+{
+    private readonly OrderLines _orderLines = new OrderLines();
+    public decimal Total => _orderLines.Total;
+    public void Add(OrderLine line) => _orderLines._lines.Add(line);
+}
+```
+
+Rider's refactoring; Visual Studio does not have it. Put the cursor on a class's name and press Ctrl+. > **Extract class (choose members)...**. It is offered for classes that are not generic, nested, partial or static, and have no primary constructor.
 
 ![Extract Class from Order: _lines, Lines and Total move to OrderLines, Order keeps forwarding members](images/extract-class.gif)
 
@@ -156,6 +384,37 @@ Not covered: attributes of members that stay as forwarding members are dropped (
 
 ## Move Type to Namespace
 
+Puts a type into another namespace and adds the `using` it now needs in every file that uses it, in all projects. Useful when a type sits in the wrong namespace after a reorganisation, without changing its file or folder.
+
+Before:
+
+```csharp
+// BulkDiscount.cs
+namespace Shop.Core.Pricing;
+
+public class BulkDiscount : IDiscount { /* ... */ }
+
+// Worker.cs
+using Shop.Core.Pricing;
+
+var calculator = new PriceCalculator([new BulkDiscount()]);
+```
+
+After (moved to `Shop.Core.Pricing.Discounts`; `IDiscount` is still seen from the enclosing namespace, so BulkDiscount.cs needs no `using`):
+
+```csharp
+// BulkDiscount.cs
+namespace Shop.Core.Pricing.Discounts;
+
+public class BulkDiscount : IDiscount { /* ... */ }
+
+// Worker.cs
+using Shop.Core.Pricing;
+using Shop.Core.Pricing.Discounts;
+
+var calculator = new PriceCalculator([new BulkDiscount()]);
+```
+
 Visual Studio's *Move to namespace*, with the namespace of your choice (the C# server's own *Change namespace* cannot take one). Put the cursor on the name of a class, struct, record, interface or enum and press Ctrl+. > **Move type to namespace...**.
 
 ![Move Type to Namespace: BulkDiscount moves to Shop.Core.Pricing.Discounts, Worker.cs in another project gets the using](images/move-type-to-namespace.gif)
@@ -174,7 +433,25 @@ It refuses nested types, namespaces declared inside another namespace, partial t
 
 ## Change Signature
 
-Visual Studio's *Change Signature*. Put the cursor on the name of a method, a constructor or a local function, in its declaration or in a call, and press Ctrl+. > **Change signature...** (in the **Rewrite** group). The entry is not offered for methods declared in a library.
+Changes the parameter list of a method or constructor (add, remove, reorder, rename, retype) and updates every call to match, in all projects. Useful when a method needs another argument or its parameters are in an awkward order, and changing the calls by hand would mean finding all of them.
+
+Before:
+
+```csharp
+public decimal Total(decimal net, int quantity) { /* ... */ }
+
+calculator.Total(1.5m, 12);
+```
+
+After (`quantity` moved up to be the first parameter):
+
+```csharp
+public decimal Total(int quantity, decimal net) { /* ... */ }
+
+calculator.Total(12, 1.5m);
+```
+
+Visual Studio's *Change Signature*, Rider's too. Put the cursor on the name of a method, a constructor or a local function, in its declaration or in a call, and press Ctrl+. > **Change signature...** (in the **Rewrite** group). The entry is not offered for methods declared in a library.
 
 ![Change Signature of a method: two parameters swapped, the call in another project follows](images/change-signature.gif)
 
@@ -192,7 +469,39 @@ Limits: the first parameter (`this`) of an extension method stays where it is; t
 
 ## Convert Abstract Class ↔ Interface
 
-Rider's refactoring. Put the cursor on the name of an abstract class or an interface and press Ctrl+. > **Convert abstract class to interface...** (or **Convert interface to abstract class...**, the title follows the direction).
+Turns an abstract class into an interface, or an interface into an abstract class, and rewrites the classes that derive from it or implement it. Useful when an abstract class turns out to hold no state and a class needs to implement it next to another base class (a class can have one base class but many interfaces), or the other way round when an interface needs shared code and its implementers have no other base class.
+
+Before:
+
+```csharp
+public abstract class Discount
+{
+    public abstract decimal Amount(decimal total, int quantity);
+    public virtual string Describe(decimal total, int quantity) => $"{Amount(total, quantity):0.00} off";
+}
+
+public class BulkDiscount : Discount
+{
+    public override decimal Amount(decimal total, int quantity) => quantity >= 10 ? total * 0.1m : 0;
+}
+```
+
+After (abstract class to interface; Describe stays as a default interface member):
+
+```csharp
+public interface Discount
+{
+    decimal Amount(decimal total, int quantity);
+    string Describe(decimal total, int quantity) => $"{Amount(total, quantity):0.00} off";
+}
+
+public class BulkDiscount : Discount
+{
+    public decimal Amount(decimal total, int quantity) => quantity >= 10 ? total * 0.1m : 0;
+}
+```
+
+Rider's refactoring; Visual Studio does not have it. Put the cursor on the name of an abstract class or an interface and press Ctrl+. > **Convert abstract class to interface...** (or **Convert interface to abstract class...**, the title follows the direction).
 
 ![Convert Abstract Class to Interface: Discount becomes an interface, Describe stays as a default interface member, BulkDiscount loses override](images/convert-abstract-class.gif)
 
@@ -207,7 +516,33 @@ What it refuses, with the reasons listed and the form not opened: an abstract cl
 
 ## Use Base Type Where Possible
 
-Rider's refactoring: parameters, local variables and private fields that name a type use one of its base classes or interfaces instead, where everything done with them exists there. It is a checkbox in the forms of **Extract Interface** and **Extract Superclass** ("Use IOrder instead of Order where possible", off by default), and an action of its own: put the cursor on the name of a class, struct, record or interface and press Ctrl+. > **Use base type where possible...**. The action is offered for types that have a base class or an interface declared in this solution's source. The form lists them with how many declarations each would be used in ("4 places, 2 in the parameters of public methods"); a target that would change nothing is off.
+Replaces a type in declarations with one of its base classes or interfaces wherever the code only uses what the base type has. Useful after Extract Interface or Extract Superclass, so code depends on the new abstraction and accepts other implementations, without hunting down every parameter by hand.
+
+Before:
+
+```csharp
+public static class DiscountReport
+{
+    public static string Describe(BulkDiscount discount, decimal total, int quantity) =>
+        $"{discount.Amount(total, quantity):0.00} off";
+
+    public static string Threshold(BulkDiscount discount) => $"from {discount.MinimumQuantity} items";
+}
+```
+
+After (`IDiscount` chosen: Describe only calls Amount, which `IDiscount` has; Threshold uses MinimumQuantity, which it does not, so it keeps `BulkDiscount`):
+
+```csharp
+public static class DiscountReport
+{
+    public static string Describe(IDiscount discount, decimal total, int quantity) =>
+        $"{discount.Amount(total, quantity):0.00} off";
+
+    public static string Threshold(BulkDiscount discount) => $"from {discount.MinimumQuantity} items";
+}
+```
+
+Rider's refactoring (Visual Studio does not have it): parameters, local variables and private fields that name a type use one of its base classes or interfaces instead, where everything done with them exists there. It is a checkbox in the forms of **Extract Interface** and **Extract Superclass** ("Use IOrder instead of Order where possible", off by default), and an action of its own: put the cursor on the name of a class, struct, record or interface and press Ctrl+. > **Use base type where possible...**. The action is offered for types that have a base class or an interface declared in this solution's source. The form lists them with how many declarations each would be used in ("4 places, 2 in the parameters of public methods"); a target that would change nothing is off.
 
 ![Use Base Type for BulkDiscount: IDiscount chosen, Describe takes an IDiscount, Threshold keeps BulkDiscount because it uses MinimumQuantity](images/use-base-type.gif)
 
@@ -222,6 +557,22 @@ Methods that cannot change their signature are skipped: overrides, virtual and a
 **The result is compiled first.** What the analysis accepted but does not compile (an overload that now has the same signature, a conversion it did not see) is found by compiling halves of the changes on a copy of the solution; the offending ones are left out, and when none compiles nothing is changed. After it ran, a message says how many places use the new type now.
 
 ## Keeping file and type names in step
+
+In C# a file usually holds one type and carries its name (`Order` in `Order.cs`). When you rename one of them, the other one follows, so the two do not drift apart and you find the type by its file name.
+
+Before:
+
+```csharp
+// Orders/Order.cs
+public class Order { /* ... */ }
+```
+
+After (the class renamed to `PurchaseOrder` with F2, or the file renamed to `PurchaseOrder.cs`; every reference to the type follows):
+
+```csharp
+// Orders/PurchaseOrder.cs
+public class PurchaseOrder { /* ... */ }
+```
 
 Like Visual Studio, a file and the type named after it are renamed together, in all three ways to rename:
 - **In the Solution Explorer** (F2 on a `.cs` file): asks whether to rename the type of the same name and all references to it, then renames the file.
