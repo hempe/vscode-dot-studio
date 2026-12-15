@@ -4,7 +4,6 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { setImmediate as realImmediate } from 'timers';
 
 type Handler = () => unknown;
 const watchers: Array<{ pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[] }> = [];
@@ -61,12 +60,11 @@ describe('a replaced solution file', () => {
     const watcher = () => watchers.find(entry => watchesFile(entry.pattern, file))!;
     const fire = async (list: Handler[]) => { await Promise.all(list.map(handler => handler())); };
     const folders = () => (solution.solutionFile?.projects ?? []).map(project => project.name).sort();
-    /** Lets the reload's file reads finish (real I/O under fake timers) */
-    const settle = async () => {
-        for (let i = 0; i < 20; i++) {
-            await new Promise(resolve => realImmediate(resolve));
-        }
-    };
+    /**
+     * The next reload's end. The reload reads the file with real I/O (libuv's thread pool) while the timers are fake: a test
+     * waits for the reload itself, not a number of event loop turns, which a busy machine can need more of (it failed under load).
+     */
+    const nextChange = () => new Promise<void>(resolve => solution.onDidChange(() => resolve()));
 
     beforeEach(async () => {
         watchers.length = 0;
@@ -96,11 +94,10 @@ describe('a replaced solution file', () => {
         fs.rmSync(file);
         await fire(watcher().remove);
         fs.writeFileSync(file, TWO_FOLDERS);
+        // The watcher's handler returns the reload: done once fire returns
         await fire(watcher().create);
-        await settle();
 
         jest.advanceTimersByTime(FILE_GONE_MS * 2);
-        await settle();
 
         expect(closed).toBe(0);
         expect(solution.isInitialized).toBe(true);
@@ -113,10 +110,8 @@ describe('a replaced solution file', () => {
         await fire(watcher().remove);
         fs.writeFileSync(file, TWO_FOLDERS);
         await fire(watcher().change);
-        await settle();
 
         jest.advanceTimersByTime(FILE_GONE_MS * 2);
-        await settle();
 
         expect(closed).toBe(0);
         expect(solution.isInitialized).toBe(true);
@@ -128,8 +123,10 @@ describe('a replaced solution file', () => {
         await fire(watcher().remove);
         fs.writeFileSync(file, TWO_FOLDERS);
 
+        // The grace timer starts the reload without anyone awaiting it
+        const reloaded = nextChange();
         jest.advanceTimersByTime(FILE_GONE_MS);
-        await settle();
+        await reloaded;
 
         expect(closed).toBe(0);
         expect(folders()).toEqual(['src', 'tools']);
@@ -138,11 +135,9 @@ describe('a replaced solution file', () => {
     it('does not warn about a change whose file is gone (the deletion comes next) and closes when it stays gone', async () => {
         fs.rmSync(file);
         await fire(watcher().change);
-        await settle();
         expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
 
         jest.advanceTimersByTime(FILE_GONE_MS);
-        await settle();
         expect(closed).toBe(1);
     });
 
@@ -151,12 +146,10 @@ describe('a replaced solution file', () => {
         await fire(watcher().remove);
 
         jest.advanceTimersByTime(FILE_GONE_MS - 1);
-        await settle();
         expect(closed).toBe(0);
         expect(solution.isInitialized).toBe(true);
 
         jest.advanceTimersByTime(1);
-        await settle();
         expect(closed).toBe(1);
         expect(solution.isInitialized).toBe(false);
     });
