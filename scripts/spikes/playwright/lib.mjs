@@ -116,12 +116,21 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
     if (process.env.PW_SHOTS) {
         const close = app.close.bind(app);
         const shot = join(shotsDir, `pw-last-${++launches}.png`);
-        app.close = async () => { await win.screenshot({ path: shot }).catch(() => {}); return close(); };
+        app.close = async () => {
+            await win.screenshot({ path: shot, timeout: 15000 }).catch(error => console.log(`      no screenshot ${shot}: ${firstLine(error)}`));
+            return close();
+        };
     }
     await win.waitForLoadState('domcontentloaded');
+    // A fresh Windows runner once took minutes to start VS Code (check-solution-file-replaced.mjs, 2026-12-15: 136 s from the step's
+    // start to the Solution Explorer wait, 44 s for the whole first part in the run before). The welcome dialog comes a few seconds
+    // after the workbench, so its waits below start once the workbench is there; a slow start is said, to tell it from a hang
+    const started = Date.now();
+    await win.locator('.monaco-workbench').waitFor({ state: 'attached', timeout: 120000 });
+    if (Date.now() - started > 20000) console.log(`NOTE  the window took ${Math.round((Date.now() - started) / 1000)} s to show the workbench`);
     if (!warm) {
         // The first-run welcome dialog (sign in to Copilot, then pick a theme) covers the window in a fresh profile
-        // (it opens a few seconds after the window, so wait for it)
+        // (it opens a few seconds after the workbench, so wait for it)
         for (const name of ['Continue without Signing In', 'Get Started']) {
             const b = win.getByText(name, { exact: true });
             if (await b.waitFor({ timeout: 20000 }).then(() => true, () => false)) await b.click();
@@ -135,7 +144,7 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
 export async function openSolutionExplorer(win) {
     // The activity bar item toggles the side bar: click it only when it is not open yet
     const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
-    await tab.waitFor({ timeout: 15000 });
+    if (!await tab.waitFor({ timeout: 15000 }).then(() => true, () => false)) throw new Error(`the Solution Explorer's activity bar item did not show: ${await windowState(win)}`);
     // A fresh profile of Microsoft's VS Code starts with the side bar hidden while the tab still says expanded: look at the side bar too
     const sideBar = win.locator('.part.sidebar');
     const open = async () => (await tab.getAttribute('aria-expanded')) === 'true' && await sideBar.isVisible();
@@ -153,6 +162,24 @@ export async function openSolutionExplorer(win) {
     }
     await win.screenshot({ path: join(shotsDir, 'pw-fail.png') });
     throw new Error('the Solution Explorer did not show any rows');
+}
+
+const firstLine = error => String(error?.message ?? error).split('\n')[0];
+
+/**
+ * What a window shows when an expected part is missing: the windows, the activity bar's items, an open dialog, and a screenshot
+ * (each step at most 10 s: a window that does not answer is said as such)
+ */
+async function windowState(win) {
+    const within = (promise, what) => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(`(${what}: no answer in 10 s)`), 10000))])
+        .catch(error => `(${what}: ${firstLine(error)})`);
+    const titles = await within(Promise.all(win.context().pages().map(async page => `${page === win ? 'this: ' : ''}${JSON.stringify(await page.title())}`)), 'titles');
+    const workbench = await within(win.locator('.monaco-workbench').count(), 'workbench');
+    const items = await within(win.locator('.activitybar [role=tab] a').evaluateAll(links => links.map(link => link.getAttribute('aria-label'))), 'activity bar');
+    const dialog = await within(win.locator('.monaco-dialog-box, .dialog-shadow').allInnerTexts(), 'dialog');
+    const shot = join(shotsDir, `pw-fail-window-${Date.now()}.png`);
+    const saved = await within(win.screenshot({ path: shot, timeout: 10000 }).then(() => shot), 'screenshot');
+    return `windows ${JSON.stringify(titles)}; .monaco-workbench ${workbench}; activity bar ${JSON.stringify(items)}; dialog ${JSON.stringify(dialog)}; screenshot ${saved}`;
 }
 
 /** The rows of the tree as { name, depth }, from the DOM. */
