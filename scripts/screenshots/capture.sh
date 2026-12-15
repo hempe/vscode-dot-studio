@@ -19,7 +19,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER=97
@@ -1299,6 +1299,177 @@ if wants gif-extract-partial; then
     key Return; pause 5
     key ctrl+p; type_text "Order.Editing.cs"; pause 1.5; key Return; pause 3
     record_stop extract-partial
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-push-members-down; then
+    echo "Scene: gif-push-members-down"
+    # BulkDiscount derives from a Discount class in the work copy (put back afterwards); MinimumQuantity and Rate, which only
+    # BulkDiscount uses, move down to it
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>A discount with a name</summary>
+public class Discount
+{
+    public string Name { get; init; } = "Discount";
+
+    public int MinimumQuantity { get; init; } = 10;
+
+    public decimal Rate { get; init; } = 0.1m;
+}
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : Discount, IDiscount
+{
+    public decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total * Rate : 0;
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel_button; click 1000 500
+    # The cursor on MinimumQuantity (checked in the form at the start)
+    key ctrl+g; type_text "8:20"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot push-down-menu
+    # Ctrl+.: Push members down... is the second entry, below Extract base class...
+    key Down; pause 0.8; key Return; pause 4
+    debug_shot push-down-form
+    # The form asks no name: Ctrl+1 gives it the focus. Tab past BulkDiscount, Leave an abstract declaration, Select all,
+    # Deselect all, Name and MinimumQuantity to Rate, which Space checks; Enter pushes down
+    key ctrl+1; pause 0.5
+    key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot push-down-choice
+    key Return; pause 5
+    debug_shot push-down-result
+    pause 2
+    record_stop push-members-down
+    # (a form left open, or an editor changed by a wrong entry, would spoil the next scenes)
+    key Escape; command "File: Revert File" 1
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-use-base-type; then
+    echo "Scene: gif-use-base-type"
+    # In the work copy BulkDiscount derives from QuantityDiscount and implements IDiscount, and DiscountReport uses it:
+    # Describe needs only Amount (IDiscount has it), Threshold only MinimumQuantity (QuantityDiscount has it); with IDiscount
+    # chosen, Describe takes an IDiscount and Threshold keeps BulkDiscount
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>A discount from a number of items on</summary>
+public abstract class QuantityDiscount
+{
+    public abstract int MinimumQuantity { get; }
+}
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : QuantityDiscount, IDiscount
+{
+    public override int MinimumQuantity => 10;
+
+    public decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total * 0.1m : 0;
+}
+
+public static class DiscountReport
+{
+    public static string Describe(BulkDiscount discount, decimal total, int quantity) =>
+        $"{discount.Amount(total, quantity):0.00} off";
+
+    public static string Threshold(BulkDiscount discount) => $"from {discount.MinimumQuantity} items";
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel_button; click 1000 500
+    # The cursor on BulkDiscount's name
+    key ctrl+g; type_text "10:16"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot use-base-menu
+    # Ctrl+.: Use base type where possible... is the sixth entry, below the five of the Extract group
+    key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 6
+    debug_shot use-base-form
+    # The form: Ctrl+1 gives it the focus, Tab reaches the chosen target (QuantityDiscount), Down chooses IDiscount; Tab past
+    # Cancel to Use, Enter applies
+    key ctrl+1; pause 0.5
+    key Tab; pause 0.5
+    key Down; pause 2.5
+    debug_shot use-base-choice
+    key Tab; key Tab; pause 0.3
+    key Return; pause 8
+    debug_shot use-base-result
+    pause 2
+    record_stop use-base-type
+    # (a form left open, or an editor changed by a wrong entry, would spoil the next scenes)
+    key Escape; command "File: Revert File" 1
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-convert-abstract-class; then
+    echo "Scene: gif-convert-abstract-class"
+    # In the work copy BulkDiscount derives from an abstract class Discount with a body in Describe (put back afterwards)
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>A discount on the total of an order</summary>
+public abstract class Discount
+{
+    public abstract decimal Amount(decimal total, int quantity);
+
+    public virtual string Describe(decimal total, int quantity) => $"{Amount(total, quantity):0.00} off";
+}
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : Discount, IDiscount
+{
+    public override decimal Amount(decimal total, int quantity) => quantity >= 10 ? total * 0.1m : 0;
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel_button; click 1000 500
+    # The cursor on Discount's name
+    key ctrl+g; type_text "4:25"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot convert-menu
+    # Ctrl+.: Convert abstract class to interface... is the seventh entry, below the six of the Extract group
+    key Down; key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot convert-form
+    # The form: Ctrl+1 gives it the focus; Tab to Keep them as default interface members, Space checks it (without it
+    # Describe could not stay); Tab past Cancel to Convert, Enter converts
+    key ctrl+1; pause 0.5
+    key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot convert-choice
+    key Tab; key Tab; pause 0.3
+    key Return; pause 6
+    debug_shot convert-result
+    pause 2
+    record_stop convert-abstract-class
+    # (a form left open, or an editor changed by a wrong entry, would spoil the next scenes)
+    key Escape; command "File: Revert File" 1
     command "View: Close All Editors" 1
     restore_sources
     sleep 3

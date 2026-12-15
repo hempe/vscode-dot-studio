@@ -120,6 +120,8 @@ Not covered yet: generating `throw new NotImplementedException()` stubs in the o
 
 Rider's refactoring, the opposite of Pull Members Up. Put the cursor on a class's name or on one of its members and press Ctrl+. > **Push members down...**. It is offered for classes that have a class derived from them in this solution's source (directly derived classes only; generic classes, on either side, are not supported).
 
+![Push Members Down from Discount: MinimumQuantity and Rate move down to BulkDiscount, Name stays](images/push-members-down.gif)
+
 The form has:
 - **Push down to:** the derived classes with their file and project, all checked. A class in another file or project is edited there.
 - **Leave an abstract declaration** (off): the class keeps an abstract declaration of each method and property and the checked derived classes get the body as an `override` (the class becomes abstract); fields and nested types always move.
@@ -192,6 +194,8 @@ Limits: the first parameter (`this`) of an extension method stays where it is; t
 
 Rider's refactoring. Put the cursor on the name of an abstract class or an interface and press Ctrl+. > **Convert abstract class to interface...** (or **Convert interface to abstract class...**, the title follows the direction).
 
+![Convert Abstract Class to Interface: Discount becomes an interface, Describe stays as a default interface member, BulkDiscount loses override](images/convert-abstract-class.gif)
+
 The form says what changes and lists the classes of this solution's source that derive from the class or implement the interface; they are rewritten too:
 - **Abstract class → interface:** the declaration becomes `interface`, `public`, `abstract` and `virtual` leave the members, and the classes that derive from it lose `override` on what implements its members. Members with a body can only stay as default interface members (C# 8): the form asks for it with a checkbox, and without it nothing is converted.
 - **Interface → abstract class:** the members become `public abstract` and the classes that implement it get `override` on what implemented its members and name it first in their base list.
@@ -204,6 +208,8 @@ What it refuses, with the reasons listed and the form not opened: an abstract cl
 ## Use Base Type Where Possible
 
 Rider's refactoring: parameters, local variables and private fields that name a type use one of its base classes or interfaces instead, where everything done with them exists there. It is a checkbox in the forms of **Extract Interface** and **Extract Superclass** ("Use IOrder instead of Order where possible", off by default), and an action of its own: put the cursor on the name of a class, struct, record or interface and press Ctrl+. > **Use base type where possible...**. The action is offered for types that have a base class or an interface declared in this solution's source. The form lists them with how many declarations each would be used in ("4 places, 2 in the parameters of public methods"); a target that would change nothing is off.
+
+![Use Base Type for BulkDiscount: IDiscount chosen, Describe takes an IDiscount, Threshold keeps BulkDiscount because it uses MinimumQuantity](images/use-base-type.gif)
 
 What it changes: the type name in the declaration of a **parameter** (of a method, constructor or local function), a **local variable** (`Order x = ...`, not `var`) or a **private field**. It leaves the code alone where the value is used in a way the base type does not allow:
 - a member only the type has is used (`order.Count` when the interface lacks it), or an extension method on the type;
