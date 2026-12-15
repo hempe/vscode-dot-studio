@@ -72,10 +72,8 @@ async function run(ws, { ionide }) {
         check('after the build: FS0020 in Lib.fs and FS0025 in Other.fs', await waitFor(async () => (await lib()).some(t => /FS0020/.test(t)) && (await other()).length === 1, 60),
             JSON.stringify(await rows()));
 
-        await win.keyboard.press('Control+p');
-        await win.keyboard.type('Lib.fs');
-        await win.waitForTimeout(1000);
-        await win.keyboard.press('Enter');
+        // Opened with a double-click on its row (Quick Open picked .vscode/settings.json on the Windows runner, before the search knew Lib.fs)
+        await el.locator('tbody tr.row', { hasText: 'Lib.fs' }).dblclick();
         await win.locator('.tab.active', { hasText: 'Lib.fs' }).waitFor({ timeout: 15000 });
         await win.waitForTimeout(ionide ? 15000 : 8000);
         check('opened: Lib.fs is still listed', (await lib()).length === 1, JSON.stringify(await rows()));
