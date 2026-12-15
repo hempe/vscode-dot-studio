@@ -73,7 +73,9 @@ export async function attachToProcess(): Promise<void> {
 
     let items: AttachItem[];
     try {
+        const started = Date.now();
         const [entries, ports] = await Promise.all([listProcesses(), listPorts()]);
+        log.info(`Listed ${entries.length} processes and ${ports.size} with listening ports in ${Date.now() - started} ms`);
         items = buildAttachItems(findDotnetProcesses(entries, { projects: solutionProjects(), selfPid: process.pid }), ports);
     } catch (error) {
         log.error('Listing the processes failed:', error);
