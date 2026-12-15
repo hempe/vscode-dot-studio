@@ -1,15 +1,15 @@
 // manual-testing.md, "Test Phase 4 (service references)" on a copy of src/__fixtures__/service-references plus a modern SoapClient project (net10.0):
-// - add from a WSDL file without dotnet-svcutil: the install question, Install for this Repository writes .config/dotnet-tools.json; the reference folder with
+// - add from a WSDL file without dotnet-svcutil: the install question, Install for this Repository writes the tool manifest dotnet-tools.json (the .NET 10 SDK at the root, older ones in .config); the reference folder with
 //   Reference.cs and ConnectedService.json, the WCFMetadata item, the System.ServiceModel packages; the tree shows it under Connected Services; dotnet build works
 // - update: Reference.cs is written again and the message says so
-// - the reference Visual Studio made (CardService, net471): with <Reference Include="System.ServiceModel" /> the failure explains it; without, Update works and
+// - the reference Visual Studio made (CardService, net471): with <Reference Include="System.ServiceModel" /> the update works or its failure explains it; without, Update works and
 //   ConnectedService.json keeps messageContract (no dotnet-svcutil.params.json)
 // - remove: asks, the folder goes, the last one takes Connected Services and WCFMetadata away, the packages stay
 // Runs with a throwaway HOME (the tool and the packages are downloaded into it).
 import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerInput, modal, waitForToast, clearToasts, isolateHome, sh, part,
+    prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, modal, waitForToast, clearToasts, isolateHome, sh, part,
     settle, check,
 } from './lib.mjs';
 
@@ -38,17 +38,18 @@ try {
         await contextMenu(win, tree, 'SoapClient', ['Add Service Reference...']);
         await pickQuick(win, /^WCF Web Service/);
         await pickQuick(win, /Browse for WSDL File/);
-        await answerInput(win, join(wsdlDir, 'CardOperations.wsdl'));
-        await answerInput(win, 'CardsApi');
-        await answerInput(win, 'SoapClient.CardsApi');
+        await answerFileDialog(win, join(wsdlDir, 'CardOperations.wsdl'));
+        await answerInputBox(win, 'CardsApi');
+        await answerInputBox(win, 'SoapClient.CardsApi');
         const ask = await modal(win, 30);
         check('without dotnet-svcutil it asks to install it', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
         await ask?.press('Install for this Repository');
         const seen = new Set();
-        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return existsSync(join(ws.folder, '.config/dotnet-tools.json')) && /dotnet-svcutil/i.test(read('.config/dotnet-tools.json')); }, 180);
+        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return ['dotnet-tools.json', '.config/dotnet-tools.json'].some(f => existsSync(join(ws.folder, f)) && /dotnet-svcutil/i.test(read(f))); }, 180);
         const manifests = () => readdirSync(ws.folder, { recursive: true }).filter(f => /dotnet-tools\.json$/.test(f));
-        check('Install for this Repository writes .config/dotnet-tools.json with dotnet-svcutil', installed, `manifests ${JSON.stringify(manifests())}, toasts ${JSON.stringify([...seen])}`);
-        check('the reference is added (message)', await waitForToast(win, /Service reference CardsApi added/, 400), await toastText());
+        check('Install for this Repository writes dotnet-tools.json with dotnet-svcutil', installed, `manifests ${JSON.stringify(manifests())}, toasts ${JSON.stringify([...seen])}`);
+        // the message may have come (and gone) while the manifest was waited for
+        check('the reference is added (message)', [...seen].some(text => /Service reference CardsApi added/.test(text)) || !!await waitForToast(win, /Service reference CardsApi added/, 400), await toastText());
         check('Reference.cs with the namespace', existsSync(join(ws.folder, refDir, 'Reference.cs')) && /namespace SoapClient\.CardsApi/.test(read(`${refDir}/Reference.cs`)));
         check('ConnectedService.json and the WSDL next to it', existsSync(join(ws.folder, refDir, 'ConnectedService.json')) && existsSync(join(ws.folder, refDir, 'CardOperations.wsdl')));
         const project = read('SoapClient/SoapClient.csproj');
@@ -73,11 +74,16 @@ try {
         const vsRef = 'CardService/Connected Services/CardOperations';
         await expandPath(win, tree, ['Services', 'CardService', 'Connected Services']);
         await contextMenu(win, tree, 'CardOperations', ['Update Service Reference']);
-        const failed = await waitForToast(win, /Updating service reference CardOperations failed/, 300);
-        check('with a .NET Framework <Reference> the update fails', !!failed, await toastText());
-        await failed?.getByRole('button', { name: 'Show Output' }).click();
-        const explained = await until(async () => /Remove <Reference Include="System\.ServiceModel" \/>/.test(await win.locator('.part.panel .view-lines').allInnerTexts().then(t => t.join('\n').replace(/ /g, ' '))), 10);
-        check('and Show Output explains to remove the <Reference>', explained, (await win.locator('.part.panel .view-lines').allInnerTexts()).join('\n').slice(-800));
+        // svcutil 8.0.0 with SDK 10.0.1xx (December 2026) resolves the .NET Framework <Reference> and updates; where it cannot (older SDKs),
+        // the update fails and Show Output says to remove the <Reference>
+        const outcome = await waitForToast(win, /Updating service reference CardOperations failed|Service reference CardOperations updated/, 300);
+        check('with a .NET Framework <Reference> the update works, or fails and says why', !!outcome, await toastText());
+        const failed = outcome && /failed/.test(await outcome.innerText()) ? outcome : undefined;
+        if (failed) {
+            await failed.getByRole('button', { name: 'Show Output' }).click();
+            const explained = await until(async () => /Remove <Reference Include="System\.ServiceModel" \/>/.test(await win.locator('.part.panel .view-lines').allInnerTexts().then(t => t.join('\n').replace(/ /g, ' '))), 10);
+            check('and Show Output explains to remove the <Reference>', explained, (await win.locator('.part.panel .view-lines').allInnerTexts()).join('\n').slice(-800));
+        }
         await clearToasts(win);
         const project = read('CardService/CardService.csproj');
         writeFileSync(join(ws.folder, 'CardService/CardService.csproj'), project.replace(/\s*<Reference Include="System\.ServiceModel" \/>/, ''));
