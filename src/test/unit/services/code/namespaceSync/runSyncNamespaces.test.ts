@@ -68,7 +68,7 @@ describe('runSyncNamespaces', () => {
         expect(executeCommand).not.toHaveBeenCalled();
     });
 
-    it('asks the server at a column inside the name and reports that IDE0130 is missing', async () => {
+    it('asks the server at a column inside the name and reports that it offered no fix', async () => {
         fs.writeFileSync(path.join(dir, 'a.cs'), 'namespace Wrong.Place;\nclass A {}\n');
         executeCommand.mockResolvedValue([]);
         await runSyncNamespaces({ kind: 'folder', path: dir });
@@ -76,6 +76,6 @@ describe('runSyncNamespaces', () => {
         expect(command).toBe('vscode.executeCodeActionProvider');
         expect(range.start).toEqual({ line: 0, character: 11 });
         expect(resolveCount).toBeGreaterThan(5);
-        expect(showWarningMessage.mock.calls[0][0]).toContain('IDE0130');
+        expect(showWarningMessage.mock.calls[0][0]).toContain('offered no fix for one file');
     });
 });

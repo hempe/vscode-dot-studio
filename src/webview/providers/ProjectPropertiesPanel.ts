@@ -167,6 +167,10 @@ export class ProjectPropertiesPanel {
     /** Another solution was opened (or it was closed): the tab stays only if the project is in the new one */
     private followSolution(): void {
         this.watchSolution();
+        // Open Solution disposes the old solution before it loads the new one: the tab waits for the new one (or for the end of an opening that failed)
+        if (!SolutionService.getActiveSolution() && SolutionService.switching) {
+            return;
+        }
         this.closeUnlessInSolution();
     }
 

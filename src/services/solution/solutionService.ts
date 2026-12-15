@@ -48,6 +48,10 @@ export class SolutionService {
     private static closed: { solutionPath: string; requested: string; temporary: boolean } | undefined;
     /** The solution file `reopenIfReappeared` is opening again now, and that opening */
     private static reopening: { solutionPath: string; opening: Promise<Solution | null> } | undefined;
+    /** How many solution openings (`openSolution`, `discoverAndInitializeSolution`) run now, nested or overlapping */
+    private static switchDepth = 0;
+    /** The active solution was disposed by an opening that has not set the new one yet: see `switching` */
+    private static replacing = false;
 
     /** Set at activation */
     static setTemporaryRoot(root: string): void {
@@ -140,12 +144,13 @@ export class SolutionService {
                 return this.activeSolution;
             }
         }
+        return this.inSwitch(() => this.discoverNow());
+    }
+
+    private static async discoverNow(): Promise<Solution | null> {
         try {
             // First dispose any existing active solution
-            if (this.activeSolution) {
-                this.activeSolution.dispose();
-                this.setActiveSolution(undefined);
-            }
+            this.replaceActiveSolution();
 
             // Use the new discovery logic
             // Every folder of a multi-root workspace
@@ -179,7 +184,7 @@ export class SolutionService {
      * the filter's projects loaded (Visual Studio's), and is what VS Code reopens next time; anything else closes the filter.
      */
     static async openSolution(requested: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
-        const opening = this.openSolutionNow(requested, options);
+        const opening = this.inSwitch(() => this.openSolutionNow(requested, options));
         this.opening = opening;
         try {
             return await opening;
@@ -217,10 +222,7 @@ export class SolutionService {
             }
             // The previous solution's filter is closed (its state is not left behind)
             let unloadedChanged = !!previous && !samePath(previous, solutionPath) && UnloadedProjects.closeFilter(previous);
-            if (this.activeSolution) {
-                this.activeSolution.dispose();
-                this.setActiveSolution(undefined);
-            }
+            this.replaceActiveSolution();
             // Before the projects are created: MSBuild never evaluates the projects outside the filter
             if (filter) {
                 UnloadedProjects.prepareFilter(solutionPath, requested, filter.projects, filterHash);
@@ -346,8 +348,41 @@ export class SolutionService {
         }
     }
 
-    private static setActiveSolution(solution: Solution | undefined): void {
+    /**
+     * Runs an opening of a solution. When it disposed the active solution and set no new one (it failed to load, or found none),
+     * the listeners hear once more, with no active solution and `switching` false, at its end.
+     */
+    private static async inSwitch<T>(open: () => Promise<T>): Promise<T> {
+        this.switchDepth++;
+        try {
+            return await open();
+        } finally {
+            this.switchDepth--;
+            if (this.switchDepth === 0 && this.replacing) {
+                this.setActiveSolution(undefined);
+            }
+        }
+    }
+
+    /** Within an opening (`inSwitch`): disposes the active solution; the listeners hear no active solution, with `switching` true */
+    private static replaceActiveSolution(): void {
+        if (this.activeSolution) {
+            this.activeSolution.dispose();
+            this.setActiveSolution(undefined, true);
+        }
+    }
+
+    /**
+     * Another solution is being opened in place of the one that was active: the moment without an active solution is not a closed
+     * solution. The listeners hear again when it ends, with the new solution, or without one (and `switching` false) when it did not load.
+     */
+    static get switching(): boolean {
+        return this.replacing;
+    }
+
+    private static setActiveSolution(solution: Solution | undefined, replacing = false): void {
         this.activeSolution = solution;
+        this.replacing = replacing;
         for (const listener of [...this.activeSolutionListeners]) {
             try {
                 listener();

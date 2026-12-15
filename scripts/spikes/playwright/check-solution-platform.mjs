@@ -3,7 +3,7 @@
 // - with several platforms the view title says "Debug | Any CPU" and the toolbar's configuration menu lists the platforms
 // - .NET: Select Solution Platform... lists them (the active one marked current); x64 makes the title "Debug | x64"; Release from the toolbar "Release | x64"
 // - Pack on App under Release|x64 packs App's Release for x64 (bin/x64/Release); Pack on Lib packs the configuration and platform the solution maps
-//   it to (bin/Debug, Any CPU); the message naming App's package is an expected failure (a known bug, see the part)
+//   it to (bin/Debug, Any CPU); the messages name each package and its folder
 // - with one platform left in the solution file the title and the menu name no platform
 // Not covered: F5 with the mapped configuration and platform (the debugger).
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,10 +20,6 @@ const ws = prepareFixture('configurations', {}, {
 // One solution in the folder (with two the extension asks which one to open)
 rmSync(join(ws.folder, 'Sample.sln'));
 const slnx = join(ws.folder, 'Sample.slnx');
-/** An assertion that fails because of a known bug: XFAIL does not fail the run; XPASS does, so the check is turned back into a plain one once the bug is fixed */
-const expectedFailure = (name, ok, detail = '') => {
-    if (ok) { console.log(`XPASS ${name} (the known bug is fixed: make this a plain check)`); process.exitCode = 1; } else console.log(`XFAIL ${name} (known bug) ${detail}`);
-};
 /** The .nupkg files below the project's bin folder, as paths with / */
 const packages = project => {
     const bin = join(ws.folder, 'src', project, 'bin');
@@ -91,12 +87,9 @@ try {
         await expandPath(win, tree, ['Sample']);
         await contextMenu(win, tree, 'App', ['Pack']);
         check('packed under Release|x64: bin/x64/Release', await until(() => packages('App').length > 0, 180) && JSON.stringify(packages('App')) === JSON.stringify(['x64/Release/App.1.0.0.nupkg']), JSON.stringify(packages('App')));
-        // KNOWN BUG (expected failure): the message after Pack does not name the package. reportPacked (src/services/build/pack.ts) asks
-        // `dotnet msbuild -getProperty:PackageOutputPath`, which prints a single property as plain text, not JSON: JSON.parse throws ("Could not read
-        // PackageOutputPath" in the log) and it falls back to bin/<configuration>, without the platform (bin/Release here), where it finds no package.
-        // Lib passes below only because its fallback bin/Debug happens to be right.
+        // The message names the package in the folder MSBuild evaluates for Release|x64 (bin/x64/Release), not the bin/<configuration> fallback
         const packed = await waitForToast(win, /App\.1\.0\.0\.nupkg|App wrote no package/, 60);
-        expectedFailure('Pack on App names App.1.0.0.nupkg', !!packed && /Packed App\.1\.0\.0\.nupkg/.test(await packed.innerText()), await toastText());
+        check('Pack on App names App.1.0.0.nupkg in bin/x64/Release', !!packed && /Packed App\.1\.0\.0\.nupkg into .*bin[\\/]x64[\\/]Release/.test(await packed.innerText()), await toastText());
         await clearToasts(win);
         await contextMenu(win, tree, 'Lib', ['Pack']);
         const lib = await waitForToast(win, /Lib\.1\.0\.0\.nupkg/, 180);

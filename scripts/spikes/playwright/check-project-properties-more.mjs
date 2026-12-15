@@ -8,7 +8,7 @@
 // - src/Pinned with a global.json pinning an SDK that is not installed: "MSBuild did not answer", Edit anyway on Assembly name writes it
 // - Shop.Web's launchSettings.json open in an editor: a profile typed there (unsaved) shows in the Debug page at once
 // - the tab closes when its project is removed from the solution, and when another solution is opened that does not have the project (a tab of a
-//   project the new solution has should stay: an expected failure, a known bug closes it too, see the part)
+//   project the new solution has stays)
 // Not covered: VS Code's native context menu (unreachable from the DOM), F5 with the edited profile (debugger), the look in other themes, the file
 // links on macOS and Windows (CI runs this on Windows too, but nobody looked at the tooltips there), a solution closed without opening another
 // (no command closes one).
@@ -31,10 +31,6 @@ const ws = prepareWorkspace({}, {
     'src/Pinned/Program.cs': 'System.Console.WriteLine("pinned");\n',
     'src/Pinned/global.json': '{\n  "sdk": {\n    "version": "1.0.100",\n    "rollForward": "disable"\n  }\n}\n',
 });
-/** An assertion that fails because of a known bug: XFAIL does not fail the run; XPASS does, so the check is turned back into a plain one once the bug is fixed */
-const expectedFailure = (name, ok, detail = '') => {
-    if (ok) { console.log(`XPASS ${name} (the known bug is fixed: make this a plain check)`); process.exitCode = 1; } else console.log(`XFAIL ${name} (known bug) ${detail}`);
-};
 const read = path => readFileSync(join(ws.folder, ...path.split('/')), 'utf8');
 const launchSettingsBefore = read('src/Shop.Web/Properties/launchSettings.json');
 
@@ -248,12 +244,10 @@ try {
         const other = await openSolutionExplorer(win);
         check('Open Solution... switches the tree to Other', await until(async () => (await other.locator('.tree-node').first().innerText().catch(() => '')).trim() === 'Other', 30), await other.locator('.tree-node').first().innerText().catch(() => ''));
         check('Shop.Web\'s tab closes (not in Other)', await until(async () => !(await editorTabs(win)).includes('Shop.Web Properties')), await tabsText());
-        // KNOWN BUG (expected failure): the tab of a project the new solution also has closes as well. Opening a solution first disposes the old one
-        // and fires onDidChangeActiveSolution with no solution (SolutionService.setActiveSolution(undefined)); ProjectPropertiesPanel.followSolution
-        // then finds no solution and closes every tab, before the new solution is set. Its own comment says the tab stays if the project is in the new one.
-        const stayed = await until(hasTab('Shop.Core Properties'), 3);
-        expectedFailure('Shop.Core\'s tab stays (Other has it)', !!stayed, await tabsText());
-        if (stayed) check('and still answers for Shop.Core', !!await propertiesFrame('Shop.Core'));
+        // Opening Other first disposes the solution before (no active solution for a moment): Shop.Core's tab waits for Other, which has it
+        await win.waitForTimeout(1000);
+        check('Shop.Core\'s tab stays (Other has it)', await hasTab('Shop.Core Properties')(), await tabsText());
+        check('and still answers for Shop.Core', !!await propertiesFrame('Shop.Core'));
         await rowByName(other, 'Other').waitFor({ timeout: 5000 });
     });
 } finally {
