@@ -6,7 +6,7 @@
 //   Show Details lists the changed files and no failure (no "namespace still does not match": the server saw the saved edit); on a project
 //   (Shop.Worker) the same; a second run says all namespaces already match; Cancel stops a run of many files
 // - IDE0130 not in .editorconfig: the server offers "Change namespace" all the same (a refactoring, not IDE0130's fix) and the files are synced; a
-//   file with a partial type gets no fix, and the summary names the cases the server leaves out (not IDE0130)
+//   partial type with parts in two files gets no fix, and the summary names the cases the server leaves out (not IDE0130)
 // - without a C# extension: the message asks to install one
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -128,8 +128,10 @@ await part('IDE0130 off', async () => {
     const ws = prepareWorkspace({}, {
         '.editorconfig': 'root = true\n\n[*.cs]\nindent_style = space\n',
         'src/Shop.Core/Probe/Probe.cs': 'namespace Shop.Core.NotProbe;\n\npublic class Probe\n{\n}\n',
-        // A partial type: the refactoring leaves the file out (its other parts would end up in another namespace)
+        // A partial type with parts in two files: the refactoring leaves both out (they would end up in different namespaces; a partial type in one
+        // file only is changed)
         'src/Shop.Core/Parts/Half.cs': 'namespace Shop.Core.NotParts;\n\npublic partial class Half\n{\n}\n',
+        'src/Shop.Core/Parts/Half.More.cs': 'namespace Shop.Core.NotParts;\n\npublic partial class Half\n{\n    public int More { get; set; }\n}\n',
         ...billing,
     });
     const read = file => readFileSync(join(ws.folder, ...file.split('/')), 'utf8');
@@ -148,8 +150,8 @@ await part('IDE0130 off', async () => {
         check('Invoice.cs got its folder\'s namespace', /^namespace Shop\.Core\.Billing;/m.test(read('src/Shop.Core/Billing/Invoice.cs')), read('src/Shop.Core/Billing/Invoice.cs'));
         await clearToasts(win);
         const parts = await sync(win, tree, 'Parts');
-        check('a file with a partial type: the summary says the server offered no fix and names the cases, not IDE0130',
-            /offered no fix for one file/.test(parts.summary) && /partial type/.test(parts.summary) && !/IDE0130/.test(parts.summary), parts.summary);
+        check('a partial type with parts in two files: the summary says the server offered no fix for both and names the cases, not IDE0130',
+            /offered no fix for 2 files/.test(parts.summary) && /partial type that has parts in other files/.test(parts.summary) && !/IDE0130/.test(parts.summary), parts.summary);
         check('and Half.cs is unchanged', /^namespace Shop\.Core\.NotParts;/m.test(read('src/Shop.Core/Parts/Half.cs')), read('src/Shop.Core/Parts/Half.cs'));
     } finally {
         await app.close();

@@ -149,12 +149,12 @@ describe('syncSummary', () => {
     it('names the cases the server offers no fix for when nothing changed but folders mismatch, not IDE0130', () => {
         const s = syncSummary({ ...base, unchanged: 2, mismatches: 2 }, 2);
         expect(s.level).toBe('warning');
-        expect(s.text).toBe('The language server offered no fix for 2 files whose namespaces differ from their folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type, with more than one namespace, or outside its project\'s folder.');
+        expect(s.text).toBe('The language server offered no fix for 2 files whose namespaces differ from their folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type that has parts in other files, with more than one namespace, or outside its project\'s folder.');
         expect(s.text).not.toContain('IDE0130');
     });
 
     it('says the same for one file', () => {
-        expect(syncSummary({ ...base, unchanged: 1, mismatches: 1 }, 1).text).toBe('The language server offered no fix for one file whose namespace differs from its folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type, with more than one namespace, or outside its project\'s folder.');
+        expect(syncSummary({ ...base, unchanged: 1, mismatches: 1 }, 1).text).toBe('The language server offered no fix for one file whose namespace differs from its folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type that has parts in other files, with more than one namespace, or outside its project\'s folder.');
     });
 
     it('mentions a cancel', () => {

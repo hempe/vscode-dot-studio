@@ -30,6 +30,6 @@ The expected namespace is the project's `RootNamespace` (the project name when i
 - Files are handled one at a time, so a big project takes a while; run it on a folder to keep it short.
 - Generated files (`.g.cs`, `.designer.cs`, `AssemblyInfo.cs`) and everything under `bin`, `obj` and hidden folders are skipped.
 - Files without a namespace declaration are left alone.
-- The language server offers no change for a file with a `partial` type in its namespace (the other parts would end up in another namespace), with more than one namespace declaration or a nested one, or for a file outside its project's folder (a linked file). These files are counted as differing in the summary and left alone.
+- The language server offers no change for a file with a `partial` type that has parts in other files (they would end up in different namespaces), with more than one namespace declaration or a nested one, or for a file outside its project's folder (a linked file). These files are counted as differing in the summary and left alone.
 - Files outside a project of the solution are not handled.
 - It does not rename anything else: folders, files and types keep their names.
