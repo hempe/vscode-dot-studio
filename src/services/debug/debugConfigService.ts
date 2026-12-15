@@ -272,7 +272,8 @@ export class DebugConfigService {
     /**
      * The launch configuration of a project for the active solution configuration: its output (from MSBuild),
      * framework and launch profile. With a launch profile the C# debugger applies its applicationUrl,
-     * environmentVariables and commandLineArgs from launchSettings.json at launch time.
+     * environmentVariables and commandLineArgs from launchSettings.json at launch time (Microsoft's itself; for netcoredbg, which
+     * ignores `launchSettingsProfile`, RunWithoutDebuggerProvider puts them into the launch).
      * Named after the project unless `name` is given.
      */
     private static async launchConfiguration(
