@@ -6,8 +6,8 @@
 // browser); the Solution Explorer keeps working. Needs the C# extension (csharp: true).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, repo, rows, toasts, expandPath } from './lib.mjs';
-import { prepareRefactorings, waitForCSharp, cursorOnName, codeActions, codeActionsOnce, toastText, expectedFailure } from './lib-refactor.mjs';
+import { launch, openSolutionExplorer, settle, check, part, repo, rows, toasts, expandPath, runCommand, modal } from './lib.mjs';
+import { prepareRefactorings, waitForCSharp, cursorOnName, codeActions, codeActionsOnce, toastText } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
 
@@ -54,25 +54,33 @@ try {
         await win.keyboard.press('Escape');
         check('Ctrl+. still lists the server\'s own refactorings', items.some(item => /^Extract (interface|base class)\.\.\./.test(item)), JSON.stringify(items));
         check('and none of ours', !items.some(item => OURS.test(item)), JSON.stringify(items));
-        // KNOWN BUG (2026-12-13, Linux and Windows CI): with the assemblies missing no warning shows. The server refuses to activate a missing
-        // assembly with an error that is not "No handler found", CSharpServer.document() throws it from activate() before the dispatch, and
-        // provideCodeActions() only logs it (debug); markIncompatible(), which shows the warning, is never reached. Expected to fail until fixed.
+        // The server refuses to activate a missing assembly (an error of its own, not "No handler found"): the warning shows for that too
         const warning = await toastText(win, WARNING, 20);
-        expectedFailure('the warning "cannot run in the language server of ..." shows', !!warning, JSON.stringify(await toasts(win)));
+        check('the warning "cannot run in the language server of ..." shows', !!warning, JSON.stringify(await toasts(win)));
         if (warning) {
             check('it names the C# extension and its version', /language server of (ms-dotnettools|muhammad-sammy)\.csharp \d/.test(warning), warning);
-            // more Ctrl+. on another class: no second warning
+            // more Ctrl+. on another class: no second warning. The toast goes into the notification centre after a while, so the
+            // warnings are counted there (it lists the toasts too)
             await cursorOnName(win, ws, 'Zoo.Core/Animals/Cat.cs', 'public class Cat', 'Cat');
             await codeActionsOnce(win);
             await codeActionsOnce(win);
-            const warnings = (await toasts(win)).filter(text => WARNING.test(text));
+            await win.keyboard.press('Escape');
+            await runCommand(win, 'Notifications: Show Notifications');
+            await win.waitForTimeout(1500);
+            const centre = win.locator('.notifications-center .notification-list-item').filter({ hasText: WARNING });
+            const warnings = (await centre.allInnerTexts().catch(() => [])).map(text => text.replace(/\s+/g, ' ').trim());
             check('the warning shows once', warnings.length === 1, JSON.stringify(warnings));
-        }
-        if (process.platform === 'linux' && warning) {
-            await win.locator('.notification-toast').filter({ hasText: WARNING }).first().getByRole('button', { name: 'Report Issue' }).click();
-            for (let i = 0; i < 20 && !existsSync(opened); i++) await win.waitForTimeout(500);
-            const url = existsSync(opened) ? decodeURIComponent(readFileSync(opened, 'utf8')) : '';
-            check('Report Issue opens a new GitHub issue with the C# extension\'s version', /github\.com\/hempe\/vscode-dot-studio\/issues\/new/.test(url) && /csharp \d+\.\d+/.test(url), url);
+            if (process.platform === 'linux' && warnings.length > 0) {
+                await centre.first().hover();
+                await centre.first().getByRole('button', { name: 'Report Issue' }).click();
+                // VS Code asks before it opens a website that is not a trusted domain
+                const ask = await modal(win, 10);
+                if (ask && /open the external website/.test(ask.text)) await ask.press('Open');
+                for (let i = 0; i < 20 && !existsSync(opened); i++) await win.waitForTimeout(500);
+                const url = existsSync(opened) ? decodeURIComponent(readFileSync(opened, 'utf8')) : '';
+                check('Report Issue opens a new GitHub issue with the C# extension\'s version', /github\.com\/hempe\/vscode-dot-studio\/issues\/new/.test(url) && /csharp \d+\.\d+/.test(url), url);
+            }
+            await runCommand(win, 'Notifications: Hide Notifications');
         }
     });
 

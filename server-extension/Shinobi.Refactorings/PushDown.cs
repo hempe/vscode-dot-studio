@@ -180,7 +180,11 @@ public static class PushDownEngine
             }
         }
         var result = new ExtractInterfaceResult(edits, null, null, null, others.Count == 0 ? null : others.Select(o => new FileEdits(o.Key, o.Value)).ToList());
-        return await RefactoringValidator.CheckAsync(document, result, ct).ConfigureAwait(false);
+        // also the projects without edits: a derived class left out that now has to implement an abstract member (CS0534), a call
+        // through the class to a member that left it (CS1061)
+        var affected = await RefactoringValidator.ProjectsAffectedAsync(document.Project.Solution, context.Symbol,
+            removed.SelectMany(m => ExtractSuperclassEngine.DeclaredSymbols(context.Model, m)), ct).ConfigureAwait(false);
+        return await RefactoringValidator.CheckAsync(document, result, ct, affected).ConfigureAwait(false);
     }
 
     /// <summary>The span edits that make a member the override of the abstract declaration the class keeps: `override` for `virtual`, at least protected.</summary>

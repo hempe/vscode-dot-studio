@@ -61,6 +61,27 @@ export async function openInLanguageServer(solutionPath: string): Promise<boolea
 /** The server runs but cannot use our assemblies (a C# extension whose server changed the extension API): the refactorings are off */
 export class ServerExtensionIncompatibleError extends Error {}
 
+/** A handler refused the refactoring (the class has the member already, the file changed...): the server's reason, nothing was changed */
+export class RefactoringRefusedError extends Error {}
+
+/**
+ * Error codes of the language server protocol that say the server is not ready or dropped the request (it starts, a document
+ * changed): an activation that fails with one of them is tried again later, not a server that cannot load our assemblies
+ */
+const TRANSIENT_CODES = new Set([-32002, -32800, -32801, -32802]);
+
+/** The server answered the activation with an error of its own (a response error has a code; "Client is not running" has none) */
+const isServerAnswer = (error: unknown): boolean => {
+    const code = (error as { code?: unknown } | undefined)?.code;
+    return typeof code === 'number' && !TRANSIENT_CODES.has(code);
+};
+
+/** What our handlers answer (Shinobi.Refactorings HandlerReply): the result, or why there is none */
+interface HandlerReply<R> { value?: R; refusal?: string; error?: string }
+
+/** What the server answers a dispatch: the handler's answer as JSON ("" when the handler threw), and on newer servers the exception */
+interface DispatchReply { response?: string; extensionException?: { message?: string; Message?: string } }
+
 const ISSUES = 'https://github.com/hempe/vscode-dot-studio/issues/new';
 
 /** Messages to the handlers of our assembly in the Roslyn language server of the C# extension */
@@ -71,6 +92,8 @@ export class CSharpServer {
     private assembly = 0;
     /** Set once the server turned out not to take our assemblies: no more questions to it, the user was told once */
     private incompatible: ServerExtensionIncompatibleError | undefined;
+    /** The user was told that the refactorings cannot run in this server */
+    private warned = false;
 
     constructor(private readonly assemblyPaths: readonly string[]) {}
 
@@ -192,11 +215,20 @@ export class CSharpServer {
     /** Remembers that the server cannot take our assemblies and tells the user once; returns the error to throw */
     private markIncompatible(detail: string): ServerExtensionIncompatibleError {
         if (!this.incompatible) {
+            this.incompatible = new ServerExtensionIncompatibleError(detail);
+            this.warn(detail);
+        }
+        return this.incompatible;
+    }
+
+    /** Tells the user once that the refactorings cannot run in this server, with Report Issue */
+    private warn(detail: string): void {
+        if (!this.warned) {
+            this.warned = true;
             const extension = csharpExtension();
             const installed = extension ? `${extension.id} ${extension.packageJSON?.version ?? ''}`.trim() : undefined;
             const version = installed ?? 'the C# extension'; // for the log and the issue, which stay English
             log.warn(`The language server of ${version} cannot use the refactorings: ${detail}`);
-            this.incompatible = new ServerExtensionIncompatibleError(detail);
             const report = t('Report Issue');
             void vscode.window.showWarningMessage(
                 installed
@@ -211,7 +243,6 @@ export class CSharpServer {
                 }
             });
         }
-        return this.incompatible;
     }
 
     /** Runs the handler `handler` (a class of our assembly) on `document` and returns its JSON answer */
@@ -219,12 +250,21 @@ export class CSharpServer {
         if (this.incompatible) {
             throw this.incompatible;
         }
-        const dispatch = async () => this.dispatchToAssembly<{ response?: string }>(handler, {
+        const dispatch = async () => this.dispatchToAssembly<DispatchReply>(handler, {
             textDocument: { uri: document.toString() },
             message: JSON.stringify(message),
         });
-        await this.activate();
-        let reply: { response?: string };
+        try {
+            await this.activate();
+        } catch (error) {
+            // The server could not load either assembly (one is missing or broken): the user is told once, with the server's reason.
+            // Not remembered as incompatible: the next request tries again (a repaired installation, a server that restarted)
+            if (isServerAnswer(error)) {
+                this.warn(messageOf(error));
+            }
+            throw error;
+        }
+        let reply: DispatchReply;
         try {
             reply = await dispatch();
         } catch (error) {
@@ -241,6 +281,27 @@ export class CSharpServer {
                 throw NO_HANDLER.test(messageOf(second)) ? this.markIncompatible(messageOf(second)) : second;
             }
         }
-        return reply.response ? JSON.parse(reply.response) as R : undefined;
+        return CSharpServer.unwrap<R>(handler, reply);
+    }
+
+    /** The result of the handler's answer; its refusal or error thrown with the message */
+    private static unwrap<R>(handler: string, reply: DispatchReply): R | undefined {
+        if (!reply.response) {
+            // The handler threw past its own catch (an older assembly, a message that did not deserialize): the server's exception, if it sent one
+            const thrown = reply.extensionException?.message ?? reply.extensionException?.Message;
+            if (thrown) {
+                throw new Error(thrown);
+            }
+            return undefined;
+        }
+        const answer = JSON.parse(reply.response) as HandlerReply<R> | null;
+        if (answer?.refusal) {
+            throw new RefactoringRefusedError(answer.refusal);
+        }
+        if (answer?.error) {
+            log.warn(`${handler} failed: ${answer.error}`);
+            throw new Error(answer.error);
+        }
+        return answer?.value;
     }
 }

@@ -255,4 +255,45 @@ public class UseBaseTypeTests
         Assert.Contains("public void Other(Animal d)", text);
         Assert.Empty(await h.ErrorsAfter(document, result));
     }
+
+    [Fact]
+    public async Task Offers_an_interface_whose_member_the_class_has_through_an_override_of_an_abstract_base_member()
+    {
+        // BulkDiscount gets IDiscount.Amount through QuantityDiscount's abstract Amount, which it overrides; Describe only calls Amount
+        const string source = """
+            namespace App;
+
+            public interface IDiscount { decimal Amount(decimal total, int quantity); }
+
+            public abstract class QuantityDiscount : IDiscount
+            {
+                public abstract int MinimumQuantity { get; }
+                public abstract decimal Amount(decimal total, int quantity);
+            }
+
+            public class BulkDiscount : QuantityDiscount
+            {
+                public override int MinimumQuantity => 10;
+                public override decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total / 10 : 0;
+            }
+
+            public static class Texts
+            {
+                public static string Describe(BulkDiscount d, decimal t, int q) => $"{d.Amount(t, q)}";
+                public static int Minimum(BulkDiscount d) => d.MinimumQuantity;
+            }
+            """;
+        var h = new Harness(("A.cs", source));
+        var document = h.Document("A.cs");
+        var position = Harness.At(source, "class BulkDiscount", "BulkDiscount");
+        var info = (await UseBaseTypeEngine.InfoAsync(document, position, true, default))!;
+        var target = info.Targets.Single(t => t.Name == "IDiscount");
+        Assert.Equal(1, target.Count);
+        var result = (await UseBaseTypeEngine.RunAsync(document, new UseBaseTypeRequest(position, target.Id), default))!;
+        Assert.Null(result.Errors);
+        var text = Harness.Lf(Harness.Apply(source, result));
+        Assert.Contains("public static string Describe(IDiscount d, decimal t, int q)", text);
+        Assert.Contains("public static int Minimum(BulkDiscount d)", text);    // MinimumQuantity is not IDiscount's
+        Assert.Empty(await h.ErrorsAfter(document, result));
+    }
 }

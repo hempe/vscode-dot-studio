@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.FindSymbols;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Shinobi.Refactorings;
@@ -10,18 +11,22 @@ namespace Shinobi.Refactorings;
 /// </summary>
 public static class RefactoringValidator
 {
-    /// <summary>The result with the errors the edits would add (none: <c>Errors</c> stays null).</summary>
-    public static async Task<ExtractInterfaceResult> CheckAsync(Document document, ExtractInterfaceResult result, CancellationToken ct)
+    /// <summary>
+    /// The result with the errors the edits would add (none: <c>Errors</c> stays null). The projects the edits touch are compiled, and
+    /// <paramref name="alsoCheck"/>: projects without edits that the change can break (a derived class in another project that now has to
+    /// implement an abstract member, a call in another project to a member that moved away).
+    /// </summary>
+    public static async Task<ExtractInterfaceResult> CheckAsync(Document document, ExtractInterfaceResult result, CancellationToken ct, IEnumerable<ProjectId>? alsoCheck = null)
     {
-        var errors = await NewErrorsAsync(document, result, ct).ConfigureAwait(false);
+        var errors = (await NewDiagnosticsAsync(document, result, ct, alsoCheck).ConfigureAwait(false)).Added.Select(Describe).ToList();
         return errors.Count == 0 ? result : result with { Errors = errors };
     }
 
     public static async Task<IReadOnlyList<string>> NewErrorsAsync(Document document, ExtractInterfaceResult result, CancellationToken ct)
         => (await NewDiagnosticsAsync(document, result, ct).ConfigureAwait(false)).Added.Select(Describe).ToList();
 
-    /// <summary>The document with the result applied (in its forked solution) and the errors the result adds to the projects it touches.</summary>
-    public static async Task<(Document? After, IReadOnlyList<Diagnostic> Added)> NewDiagnosticsAsync(Document document, ExtractInterfaceResult result, CancellationToken ct)
+    /// <summary>The document with the result applied (in its forked solution) and the errors the result adds to the projects it touches (and <paramref name="alsoCheck"/>).</summary>
+    public static async Task<(Document? After, IReadOnlyList<Diagnostic> Added)> NewDiagnosticsAsync(Document document, ExtractInterfaceResult result, CancellationToken ct, IEnumerable<ProjectId>? alsoCheck = null)
     {
         var project = document.Project;
         var original = project.Solution;
@@ -50,6 +55,11 @@ public static class RefactoringValidator
             solution = solution.AddDocument(DocumentId.CreateNewId(project.Id), Path.GetFileName(path), SourceText.From(content), filePath: path);
         }
 
+        foreach (var id in alsoCheck ?? [])
+        {
+            if (original.GetProject(id) is not null) { projects.Add(id); }
+        }
+
         var added = new List<Diagnostic>();
         foreach (var id in projects)
         {
@@ -65,6 +75,40 @@ public static class RefactoringValidator
             }
         }
         return (solution.GetDocument(document.Id), added);
+    }
+
+    /// <summary>
+    /// The projects with these places in source: every project that has the file (a project built for several frameworks, a linked
+    /// file, has one copy per project and each compiles on its own).
+    /// </summary>
+    public static IReadOnlyList<ProjectId> ProjectsOf(Solution solution, IEnumerable<Location> locations)
+    {
+        var paths = new HashSet<string>(locations.Where(l => l.IsInSource).Select(l => l.SourceTree!.FilePath).Where(p => !string.IsNullOrEmpty(p)), StringComparer.OrdinalIgnoreCase);
+        return paths.Count == 0 ? [] : solution.Projects.Where(p => p.Documents.Any(d => d.FilePath is { } path && paths.Contains(path))).Select(p => p.Id).ToList();
+    }
+
+    /// <summary>
+    /// The projects a change of <paramref name="type"/>'s members can break: those of the classes derived from it or implementing it (also through
+    /// others: a new abstract or interface member has to be implemented by the first class that is not abstract) and those that use <paramref name="removed"/>.
+    /// </summary>
+    public static async Task<IReadOnlyList<ProjectId>> ProjectsAffectedAsync(Solution solution, INamedTypeSymbol type, IEnumerable<ISymbol> removed, CancellationToken ct)
+    {
+        var locations = new List<Location>();
+        var derivedTypes = type.TypeKind == TypeKind.Interface
+            ? await SymbolFinder.FindImplementationsAsync(type, solution, transitive: true, cancellationToken: ct).ConfigureAwait(false)
+            : await SymbolFinder.FindDerivedClassesAsync(type, solution, transitive: true, cancellationToken: ct).ConfigureAwait(false);
+        foreach (var derived in derivedTypes)
+        {
+            locations.AddRange(derived.Locations);
+        }
+        foreach (var symbol in removed)
+        {
+            foreach (var reference in await SymbolFinder.FindReferencesAsync(symbol, solution, ct).ConfigureAwait(false))
+            {
+                locations.AddRange(reference.Locations.Select(l => l.Location));
+            }
+        }
+        return ProjectsOf(solution, locations);
     }
 
     private static List<TextChange> Changes(SourceText text, IEnumerable<TextEdit> edits)

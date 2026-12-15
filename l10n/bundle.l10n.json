@@ -252,6 +252,7 @@
   "The language server gave no edits.": "The language server gave no edits.",
   "\n... and {0} more": "\n... and {0} more",
   "{0} was not applied: the result would not compile ({1}). Nothing was changed.": "{0} was not applied: the result would not compile ({1}). Nothing was changed.",
+  "{0} was not applied. Nothing was changed.": "{0} was not applied. Nothing was changed.",
   "{0} new error": "{0} new error",
   "{0} new errors": "{0} new errors",
   "Could not reload {0}: {1}": "Could not reload {0}: {1}",

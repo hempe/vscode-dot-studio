@@ -30,6 +30,32 @@ internal sealed class Harness
         Project = workspace.CurrentSolution.GetProject(project.Id)!;
     }
 
+    /// <summary>
+    /// Projects in one workspace (each file names its project): "Core", and the others, which reference it (as the fixture's Zoo.Core and
+    /// Zoo.App); returns the workspace and Core's id.
+    /// </summary>
+    public static (AdhocWorkspace Workspace, ProjectId Core) Projects(params (string Project, string File, string Text)[] files)
+    {
+        var workspace = new AdhocWorkspace();
+        var ids = new Dictionary<string, ProjectId>();
+        foreach (var name in files.Select(f => f.Project).Distinct())
+        {
+            var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(), name, name, LanguageNames.CSharp,
+                compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary), metadataReferences: References.Value));
+            foreach (var (_, file, text) in files.Where(f => f.Project == name))
+            {
+                project = project.AddDocument(file, SourceText.From(text), filePath: "/" + name + "/" + file).Project;
+            }
+            workspace.TryApplyChanges(project.Solution);
+            ids[name] = project.Id;
+        }
+        foreach (var name in ids.Keys.Where(n => n != "Core"))
+        {
+            workspace.TryApplyChanges(workspace.CurrentSolution.AddProjectReference(ids[name], new ProjectReference(ids["Core"])));
+        }
+        return (workspace, ids["Core"]);
+    }
+
     public Document Document(string name) => Project.Documents.Single(d => d.Name == name);
 
     /// <summary>The position of the identifier `name` in the declaration `class Name`/`struct Name`...: the cursor of the refactoring.</summary>

@@ -163,4 +163,56 @@ public class PushDownTests
         var box = await PushDownEngine.InfoAsync(h.Document("A.cs"), Harness.At(text, "class Box", "Box"), default);
         Assert.Contains("generic", box!.Refusal);
     }
+
+    private const string Vehicle = """
+        namespace Zoo;
+
+        public class Vehicle
+        {
+            public void Honk() { }
+
+            public void Wash() { }
+        }
+        """;
+
+    private const string Car = "namespace Zoo;\n\npublic class Car : Vehicle\n{\n}\n";
+    private const string Truck = "namespace Zoo.App;\n\npublic class Truck : Zoo.Vehicle\n{\n}\n";
+
+    private static async Task<ExtractInterfaceResult> PushVehicle(Microsoft.CodeAnalysis.AdhocWorkspace workspace, Microsoft.CodeAnalysis.ProjectId core, string member, string[] derived, bool leaveAbstract)
+    {
+        var document = workspace.CurrentSolution.GetProject(core)!.Documents.Single(d => d.Name == "Vehicle.cs");
+        var position = Harness.At(Vehicle, "class Vehicle", "Vehicle");
+        var info = (await PushDownEngine.InfoAsync(document, position, default))!;
+        return (await PushDownEngine.RunAsync(document, new PushDownRequest(position, info.Derived.Where(d => derived.Contains(d.Name)).Select(d => d.Id).ToList(),
+            [info.Members.Single(m => m.Signature.Contains(member)).Id], leaveAbstract), default))!;
+    }
+
+    [Fact]
+    public async Task An_abstract_declaration_is_refused_when_a_derived_class_left_out_is_in_another_project()
+    {
+        // Car (Core) gets the override; Truck (App, which gets no edits) would have to implement the abstract Honk: CS0534
+        var (workspace, core) = Harness.Projects(("Core", "Vehicle.cs", Vehicle), ("Core", "Car.cs", Car), ("App", "Truck.cs", Truck));
+        var result = await PushVehicle(workspace, core, "void Honk", ["Car"], leaveAbstract: true);
+        Assert.NotNull(result.Errors);
+        Assert.Contains(result.Errors!, e => e.Contains("CS0534") && e.Contains("Truck.cs"));
+    }
+
+    [Fact]
+    public async Task A_call_through_the_class_in_a_project_without_edits_is_refused()
+    {
+        // Wash goes to Car (Core) and Truck (App); Garage, in a third project, calls it through Vehicle: CS1061
+        var (workspace, core) = Harness.Projects(("Core", "Vehicle.cs", Vehicle), ("Core", "Car.cs", Car), ("App", "Truck.cs", Truck),
+            ("Use", "Garage.cs", "namespace Zoo.Use;\n\npublic class Garage\n{\n    public void Clean(Zoo.Vehicle vehicle) => vehicle.Wash();\n}\n"));
+        var result = await PushVehicle(workspace, core, "void Wash", ["Car", "Truck"], leaveAbstract: false);
+        Assert.NotNull(result.Errors);
+        Assert.Contains(result.Errors!, e => e.Contains("CS1061") && e.Contains("Garage.cs"));
+    }
+
+    [Fact]
+    public async Task An_abstract_declaration_with_a_derived_class_in_another_project_compiles_when_it_is_chosen()
+    {
+        var (workspace, core) = Harness.Projects(("Core", "Vehicle.cs", Vehicle), ("Core", "Car.cs", Car), ("App", "Truck.cs", Truck));
+        var result = await PushVehicle(workspace, core, "void Honk", ["Car", "Truck"], leaveAbstract: true);
+        Assert.Null(result.Errors);
+    }
 }

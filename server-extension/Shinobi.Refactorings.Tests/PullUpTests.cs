@@ -382,4 +382,35 @@ public class PullUpTests
         Assert.NotNull(info.Refusal);
         Assert.Empty(info.Targets);
     }
+    private static async Task<ExtractInterfaceResult> PullFromDog(Microsoft.CodeAnalysis.AdhocWorkspace workspace, Microsoft.CodeAnalysis.ProjectId core, string target, bool isAbstract)
+    {
+        var document = workspace.CurrentSolution.GetProject(core)!.Documents.Single(d => d.Name == "Dog.cs");
+        var text = (await document.GetTextAsync()).ToString();
+        var position = Harness.At(text, "class Dog", "Dog");
+        var info = (await PullUpEngine.InfoAsync(document, position, default))!;
+        var sound = info.Members.Single(m => m.Signature.Contains("Sound")).Id;
+        return (await PullUpEngine.RunAsync(document, new PullUpRequest(position, info.Targets.Single(t => t.Name == target).Id, [sound], isAbstract ? [sound] : []), default))!;
+    }
+
+    private const string Dog = "namespace Zoo;\n\npublic class Dog : Animal, IPet\n{\n    public string Sound() => \"Woof\";\n}\n";
+
+    [Fact]
+    public async Task An_abstract_member_is_refused_when_a_class_in_another_project_derives_from_the_target_without_it()
+    {
+        // Cat (App, which gets no edits) derives from Animal and has no Sound: CS0534
+        var (workspace, core) = Harness.Projects(("Core", "Animal.cs", "namespace Zoo;\n\npublic class Animal\n{\n}\n"), ("Core", "IPet.cs", "namespace Zoo;\n\npublic interface IPet\n{\n}\n"),
+            ("Core", "Dog.cs", Dog), ("App", "Cat.cs", "namespace Zoo.App;\n\npublic class Cat : Zoo.Animal\n{\n}\n"));
+        var result = await PullFromDog(workspace, core, "Animal", isAbstract: true);
+        Assert.Contains(result.Errors ?? [], e => e.Contains("CS0534") && e.Contains("Cat.cs"));
+    }
+
+    [Fact]
+    public async Task An_interface_member_is_refused_when_a_class_in_another_project_implements_it_without_it()
+    {
+        // Cat (App, which gets no edits) implements IPet and has no Sound: CS0535
+        var (workspace, core) = Harness.Projects(("Core", "Animal.cs", "namespace Zoo;\n\npublic class Animal\n{\n}\n"), ("Core", "IPet.cs", "namespace Zoo;\n\npublic interface IPet\n{\n}\n"),
+            ("Core", "Dog.cs", Dog), ("App", "Cat.cs", "namespace Zoo.App;\n\npublic class Cat : Zoo.IPet\n{\n}\n"));
+        var result = await PullFromDog(workspace, core, "IPet", isAbstract: false);
+        Assert.Contains(result.Errors ?? [], e => e.Contains("CS0535") && e.Contains("Cat.cs"));
+    }
 }
