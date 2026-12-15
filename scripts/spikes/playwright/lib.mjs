@@ -64,6 +64,8 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
         'chat.disableAIFeatures': true,
         'workbench.secondarySideBar.defaultVisibility': 'hidden',
         'workbench.startupEditor': 'none',
+        // a Release Notes tab (a profile that has not seen this version) takes the editor a check works in
+        'update.showReleaseNotes': false,
         ...userSettings,
     }, null, 2));
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
