@@ -13,7 +13,7 @@ import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir } from './lib.mjs';
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
@@ -123,9 +123,12 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
 
     // The C# extension's log (portable mode keeps the logs in <portable>/user-state): the Roslyn server loads the solution (OmniSharp could not load the .slnx)
     const logFiles = [];
+    const unreadable = new Set();
+    let csharpFiles = [];
     const csharpLog = (diagnose = false) => {
         const out = [];
         logFiles.length = 0;
+        csharpFiles = [];
         const walk = dir => {
             let entries = [];
             try { entries = readdirSync(dir, { withFileTypes: true }); } catch (e) { logFiles.push(`${dir}: ${e.code}`); }
@@ -134,9 +137,9 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
                 if (e.isDirectory()) walk(p);
                 else if (/\.log$/.test(e.name)) {
                     let text = '';
-                    try { text = readFileSync(p, 'utf8'); } catch (err) { logFiles.push(`${p}: ${err.code}`); continue; }
+                    try { text = readFileSync(p, 'utf8'); } catch (err) { logFiles.push(`${p}: ${err.code}`); unreadable.add(`${relative(work, p)} (${err.code})`); continue; }
                     logFiles.push(`${p} (${text.length})`);
-                    if (/C#.*\.log$/.test(e.name)) out.push(text);
+                    if (/C#.*\.log$/.test(e.name)) { out.push(text); csharpFiles.push(relative(work, p)); }
                 }
             }
         };
@@ -147,6 +150,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
     };
     let loaded = false;
     for (let i = 0; i < 180 && !loaded; i++) { loaded = /Completed \(re\)load of \d+ project/.test(csharpLog()); if (!loaded) await win.waitForTimeout(1000); }
+    if (loaded) console.log(`note: the C# logs: ${csharpFiles.join(', ')}${unreadable.size ? `; could not be read while written: ${[...unreadable].join(', ')}` : ''}`);
     check('the C# extension\'s Roslyn server loads the solution', loaded, `${csharpLog(true).split('\n').slice(-8).join('\n')}\nlog files: ${logFiles.join('\n')}`);
     const shown = await toasts(win);
     check('no warning about a missing C# extension', !shown.some(t => csharpPattern.test(t)), JSON.stringify(shown));
