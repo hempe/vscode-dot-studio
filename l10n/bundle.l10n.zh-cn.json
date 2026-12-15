@@ -963,6 +963,8 @@
   "Install Globally": "全局安装",
   "Load": "加载",
   "Load {0} in the C# language server too? This sets dotnet.defaultSolution in the workspace settings and restarts the server.": "也在 C# 语言服务器中加载 {0}？这会在工作区设置中设置 dotnet.defaultSolution 并重启服务器。",
+  "Load {0} in DotRush too? This sets dotrush.roslyn.projectOrSolutionFiles in the workspace settings and reloads its workspace.": "也在 DotRush 中加载 {0}？这会在工作区设置中设置 dotrush.roslyn.projectOrSolutionFiles 并重新加载其工作区。",
+  "{0} and {1} are both enabled: each runs its own C# language server and debugger, so errors and completions show twice. Disable one of them for this workspace.": "{0} 和 {1} 都已启用：它们各自运行自己的 C# 语言服务器和调试器，因此错误和补全会显示两次。请在此工作区中禁用其中一个。",
   "Unknown error": "未知错误",
   "{0} ({1} of {2})": "{0}（第 {1} 步，共 {2} 步）",
   "Code Cleanup of {0} was cancelled.": "{0} 的代码清理已取消。",

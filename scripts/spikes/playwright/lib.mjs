@@ -44,7 +44,12 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
     if (csharp) {
         // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
         mkdirSync(join(work, 'extensions'), { recursive: true });
-        for (const [dir, prefix] of [['.vscode-oss', 'muhammad-sammy.csharp-'], ['.vscode', 'ms-dotnettools.csharp-'], ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']]) {
+        // PW_CSHARP_EXTENSIONS_DIR: another C# backend instead (the DotRush probe, issue #27): every extension folder in that dir is linked
+        const other = process.env.PW_CSHARP_EXTENSIONS_DIR;
+        for (const name of other ? readdirSync(other).filter(n => statSync(join(other, n)).isDirectory()) : []) {
+            if (!existsSync(join(work, 'extensions', name))) symlinkSync(join(other, name), join(work, 'extensions', name));
+        }
+        for (const [dir, prefix] of other ? [] : [['.vscode-oss', 'muhammad-sammy.csharp-'], ['.vscode', 'ms-dotnettools.csharp-'], ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']]) {
             const root = join(homedir(), dir, 'extensions');
             const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
             if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));

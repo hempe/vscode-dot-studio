@@ -33,7 +33,7 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
 }), { virtual: true });
 
-import { checkCSharpExtension, checkOmniSharpForSlnx } from '../../../../services/shared/csharpExtensionCheck';
+import { checkCSharpExtension, checkOmniSharpForSlnx, csharpBackend, hasCSharpExtension } from '../../../../services/shared/csharpExtensionCheck';
 
 describe('checkCSharpExtension', () => {
     let state: Map<string, unknown>;
@@ -62,6 +62,37 @@ describe('checkCSharpExtension', () => {
         env.choice = 'Install';
         await checkCSharpExtension(context());
         expect(env.commands).toEqual([['workbench.extensions.installExtension', id]]);
+    });
+
+    test('is satisfied by DotRush (nromanov.dotrush: its own Roslyn server and coreclr debugger)', async () => {
+        env.installed = ['nromanov.dotrush'];
+        await checkCSharpExtension(context());
+        expect(env.warnings).toEqual([]);
+        expect(hasCSharpExtension()).toBe(true);
+        expect(csharpBackend()).toBe('dotrush');
+    });
+
+    test.each([
+        [['ms-dotnettools.csharp', 'nromanov.dotrush'], 'ms-dotnettools.csharp and nromanov.dotrush'],
+        [['muhammad-sammy.csharp', 'nromanov.dotrush'], 'muhammad-sammy.csharp and nromanov.dotrush'],
+        [['ms-dotnettools.csharp', 'muhammad-sammy.csharp'], 'ms-dotnettools.csharp and muhammad-sammy.csharp'],
+    ])('warns once when %j are installed together (two C# servers and two coreclr debuggers)', async (installed, names) => {
+        env.installed = installed;
+        env.choice = "Don't";
+        await checkCSharpExtension(context());
+        await checkCSharpExtension(context());
+        expect(env.warnings).toEqual([expect.stringContaining(names)]);
+        expect(env.commands).toEqual([]);
+    });
+
+    test('the backend: a C# extension wins over DotRush (its API, dotnet.defaultSolution), none without either', () => {
+        env.installed = ['ms-dotnettools.csharp', 'nromanov.dotrush'];
+        expect(csharpBackend()).toBe('csharp');
+        env.installed = ['muhammad-sammy.csharp'];
+        expect(csharpBackend()).toBe('csharp');
+        env.installed = [];
+        expect(csharpBackend()).toBeUndefined();
+        expect(hasCSharpExtension()).toBe(false);
     });
 
     test("stops warning after Don't Show Again", async () => {
