@@ -5,7 +5,7 @@ import { logger } from '../../../core/logger';
 import { SolutionService } from '../../solution/solutionService';
 import { solutionWorkspaceFolder } from '../../solution/workspaceFolders';
 import { hasCSharpExtension, recommendedCSharpExtension } from '../../shared/csharpExtensionCheck';
-import { parsePsOutput, parseWindowsProcesses, ProcessEntry } from './processList';
+import { decodeWindowsProcessOutput, parsePsOutput, parseWindowsProcesses, ProcessEntry, WINDOWS_PROCESS_SCRIPT } from './processList';
 import { parseLsof, parseNetstat, parseSs, PortsByPid } from './listeningPorts';
 import { findDotnetProcesses, SolutionProjectRef } from './dotnetProcesses';
 import { AttachItem, buildAttachItems } from './attachItems';
@@ -29,8 +29,8 @@ function run(file: string, args: string[]): Promise<string> {
 
 async function listProcesses(): Promise<ProcessEntry[]> {
     if (process.platform === 'win32') {
-        const script = 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress';
-        return parseWindowsProcesses(await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]));
+        const output = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_PROCESS_SCRIPT]);
+        return parseWindowsProcesses(decodeWindowsProcessOutput(output));
     }
     return parsePsOutput(await run('ps', ['-ww', '-eo', 'pid=,ppid=,args=']));
 }

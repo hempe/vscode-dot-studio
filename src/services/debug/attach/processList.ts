@@ -34,6 +34,20 @@ interface WindowsProcess {
 }
 
 /**
+ * The process list on Windows, run by Windows PowerShell 5.1. Its redirected output is in the console's code page, which turns
+ * "Prüfung-测试" into "Pr�fung-??" (the apphost's path no longer exists and the process is not listed); the JSON is therefore sent as
+ * base64 of its UTF-8 bytes, which is ASCII.
+ */
+export const WINDOWS_PROCESS_SCRIPT =
+    '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string](Get-CimInstance Win32_Process | ' +
+    'Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress)))';
+
+/** The JSON of {@link WINDOWS_PROCESS_SCRIPT}'s output */
+export function decodeWindowsProcessOutput(stdout: string): string {
+    return Buffer.from(stdout.trim(), 'base64').toString('utf8');
+}
+
+/**
  * Parses `Get-CimInstance Win32_Process | Select ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress`.
  * One process is a single object, several are an array; system processes have no command line.
  */

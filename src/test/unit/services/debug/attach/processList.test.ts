@@ -1,4 +1,4 @@
-import { parsePsOutput, parseWindowsProcesses } from '../../../../../services/debug/attach/processList';
+import { decodeWindowsProcessOutput, parsePsOutput, parseWindowsProcesses, WINDOWS_PROCESS_SCRIPT } from '../../../../../services/debug/attach/processList';
 
 describe('parsePsOutput', () => {
     it('parses pid, parent and the whole command line, spaces in the arguments included', () => {
@@ -50,5 +50,24 @@ describe('parseWindowsProcesses', () => {
         expect(parseWindowsProcesses('')).toEqual([]);
         expect(parseWindowsProcesses('not json')).toEqual([]);
         expect(parseWindowsProcesses('null')).toEqual([]);
+    });
+});
+
+describe('decodeWindowsProcessOutput', () => {
+    it('keeps non-ASCII paths intact: the script sends base64 of UTF-8, which no console code page can garble', () => {
+        const json = '[{"ProcessId":7,"ParentProcessId":1,"Name":"Shop.Web.exe","ExecutablePath":"C:\\\\Prüfung-测试\\\\Shop.Web.exe","CommandLine":"\\"C:\\\\Prüfung-测试\\\\Shop.Web.exe\\""}]';
+        const stdout = Buffer.from(json, 'utf8').toString('base64') + '\r\n';
+        expect(parseWindowsProcesses(decodeWindowsProcessOutput(stdout))).toEqual([
+            { pid: 7, ppid: 1, command: 'C:\\Prüfung-测试\\Shop.Web.exe', args: '"C:\\Prüfung-测试\\Shop.Web.exe"' },
+        ]);
+    });
+
+    it('is fed by a script that encodes its JSON as base64 of UTF-8', () => {
+        expect(WINDOWS_PROCESS_SCRIPT).toContain('ConvertTo-Json -Compress');
+        expect(WINDOWS_PROCESS_SCRIPT).toMatch(/\[Convert\]::ToBase64String\(\[Text\.Encoding\]::UTF8\.GetBytes\(/);
+    });
+
+    it('gives nothing for empty output', () => {
+        expect(parseWindowsProcesses(decodeWindowsProcessOutput(''))).toEqual([]);
     });
 });
