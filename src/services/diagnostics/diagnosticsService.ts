@@ -3,7 +3,7 @@ import { DiagnosticCounts } from '../../types';
 import { FileCounts, normalizePath } from './diagnosticsRollup';
 import { SimpleDebounceManager } from '../shared/debounceManager';
 import { affectsSeverityFilter, readSeverityFilter, SeverityFilter } from './diagnosticsFilter';
-import { LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnostics';
+import { LIVE_EXTENSIONS, LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnostics';
 import { logger } from '../../core/logger';
 
 const log = logger('Diagnostics');
@@ -129,9 +129,53 @@ function openTabFiles(): Set<string> {
     return files;
 }
 
-/** A build: a task whose output `$msCompile` reads (also F5's pre-build) or one of the Build group */
-export function isBuildTask(task: Pick<vscode.Task, 'problemMatchers' | 'group'>): boolean {
-    return (task.problemMatchers ?? []).some(matcher => /^\$?msCompile$/.test(matcher)) || task.group?.id === 'build';
+/** The extensions whose language server reports on open files: C# (Microsoft's or the Open VSX one), F# (Ionide) */
+const LANGUAGE_SERVERS: readonly (readonly [RegExp, readonly string[]])[] = [
+    [/\.cs$/i, ['ms-dotnettools.csharp', 'muhammad-sammy.csharp']],
+    [/\.fsi?$/i, ['Ionide.Ionide-fsharp']],
+];
+
+/**
+ * Whether a language server reports on the file while it is open (an installed, enabled extension for its language): without one,
+ * another extension's diagnostics (a spell checker's) must not make the file live and hide the build's entries
+ */
+export function hasLanguageServer(file: string): boolean {
+    return LIVE_EXTENSIONS.test(file)
+        && LANGUAGE_SERVERS.some(([pattern, ids]) => pattern.test(file) && ids.some(id => vscode.extensions.getExtension(id) !== undefined));
+}
+
+/** The executable and the first argument a task runs, as far as the API tells it (a shell command line split at spaces) */
+function taskCommand(execution: vscode.Task['execution']): [string, string] | undefined {
+    const text = (value: string | vscode.ShellQuotedString) => typeof value === 'string' ? value : value.value;
+    if (!execution) {
+        return undefined;
+    }
+    if ('process' in execution) {
+        return [execution.process, execution.args[0] ?? ''];
+    }
+    if ('commandLine' in execution && execution.commandLine) {
+        const [, quoted, plain, first] = /^\s*(?:"([^"]+)"|(\S+))\s*(\S*)/.exec(execution.commandLine) ?? [];
+        const executable = quoted ?? plain;
+        return executable ? [executable, first] : undefined;
+    }
+    if ('command' in execution && execution.command) {
+        return [text(execution.command), execution.args?.[0] ? text(execution.args[0]) : ''];
+    }
+    return undefined;
+}
+
+/**
+ * A build: a task whose output `$msCompile` reads (also F5's pre-build), one of the Build group, or one that runs `dotnet build`
+ * (`msbuild`, `test`, `run`, `publish`, `pack`) or MSBuild: tasks.json's `"problemMatcher": { "base": "$msCompile" }` does not
+ * reach `problemMatchers`, which has the names only
+ */
+export function isBuildTask(task: Pick<vscode.Task, 'problemMatchers' | 'group'> & Partial<Pick<vscode.Task, 'execution'>>): boolean {
+    if ((task.problemMatchers ?? []).some(matcher => /^\$?msCompile$/.test(matcher)) || task.group?.id === 'build') {
+        return true;
+    }
+    const [executable, first] = taskCommand(task.execution) ?? [];
+    const name = executable?.split(/[\\/]/).pop()?.replace(/\.exe$/i, '').toLowerCase();
+    return name === 'msbuild' || (name === 'dotnet' && /^(build|msbuild|test|run|publish|pack)$/i.test(first ?? ''));
 }
 
 /** Keeps per-file diagnostics and counts up to date and fires `onDidChange` after each recompute */
@@ -145,7 +189,7 @@ export class DiagnosticsService implements vscode.Disposable {
     readonly onDidChange = this._onDidChange.event;
 
     /** Live results of open files replace the build's (Visual Studio's "Build + IntelliSense") */
-    private readonly _live = new LiveDiagnostics();
+    private readonly _live = new LiveDiagnostics(hasLanguageServer);
     /** Files whose diagnostics changed since the last recompute */
     private _changed = new Set<string>();
     /** Files open in an editor tab */

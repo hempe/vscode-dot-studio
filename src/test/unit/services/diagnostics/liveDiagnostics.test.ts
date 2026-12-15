@@ -25,6 +25,19 @@ describe('isBuildDiagnostic', () => {
         expect(isBuildDiagnostic(live(1, 'x'))).toBe(false);
         expect(isBuildDiagnostic({ ...live(1, 'x'), source: 'csharp' })).toBe(false);
     });
+
+    test('the project MSBuild appends: any project or solution file, a multi-targeted project with its framework, on Windows with \\r', () => {
+        for (const suffix of ['[/repo/Api/Api.fsproj]', '[/repo/Api/Api.vbproj]', '[C:\\repo\\dirs.proj]', '[/repo/Api.sln]', '[/repo/Api.slnx]',
+            '[/repo/Api/Api.csproj::TargetFramework=net8.0]', '[C:\\repo\\Api\\Api.csproj]\r']) {
+            expect(isBuildDiagnostic(live(1, `x ${suffix}`))).toBe(true);
+        }
+    });
+
+    test("a live message that ends in brackets is not the build's; a custom problem matcher's own source with the project is", () => {
+        expect(isBuildDiagnostic(live(1, "Use 'x' instead [IDE0090]"))).toBe(false);
+        expect(isBuildDiagnostic(live(1, "Cannot convert 'int' to 'int[]' [see docs]"))).toBe(false);
+        expect(isBuildDiagnostic({ ...live(1, 'x [/repo/Api/Api.csproj]'), source: 'dotnet-build' })).toBe(true);
+    });
 });
 
 describe('LiveDiagnostics', () => {
@@ -117,6 +130,39 @@ describe('LiveDiagnostics', () => {
         ], files(csproj), files(csproj, B));
         expect(messages(result, csproj)).toEqual(['NU1603 [/repo/Api/Api.csproj]', 'xml']);
         expect(messages(result, B)).toEqual(['b [/repo/Api/Api.csproj]']);
+    });
+
+    test("a closed live file lists the build's result again when the build reports something else for it, also without buildStarted", () => {
+        // A build the extension does not see starting (a task outside the Build group, with a problem matcher written as an object)
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), live(4, 'e')]]], files(A), files(A));
+        tracker.update([[uri(A), [build(4, 'e')]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A)), A)).toEqual([]);
+        // The build broke the file again (a change in another file): its new error shows
+        expect(messages(tracker.update([[uri(A), [build(7, 'broken')]]], files(), files(A)), A)).toEqual(['broken [/repo/Api/Api.csproj]']);
+    });
+
+    test('a closed live file without any diagnostics shows the next build error for it, also without buildStarted', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), live(4, 'e')]]], files(A), files(A));
+        tracker.update([[uri(A), []]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        expect(messages(tracker.update([], files(), files(A)), A)).toEqual([]);
+        expect(messages(tracker.update([[uri(A), [build(2, 'new')]]], files(), files(A)), A)).toEqual(['new [/repo/Api/Api.csproj]']);
+    });
+
+    test('a file becomes live only where a language server for it is installed: other diagnostics (a spell checker) do not hide the build', () => {
+        const F = '/repo/Lib/Lib.fs';
+        // No F# language server: a spell checker's report on the open file does not make it live
+        const tracker = new LiveDiagnostics(file => file.endsWith('.cs'));
+        tracker.update([[uri(F), [build(4, 'e')]]], files(), files(F));
+        const result = tracker.update([[uri(F), [build(4, 'e'), { ...live(1, 'Unknown word'), source: 'cSpell' }]]], files(F), files(F));
+        expect(messages(result, F)).toEqual(['e [/repo/Api/Api.csproj]', 'Unknown word']);
+        tracker.closed(normalizePath(F));
+        expect(messages(tracker.update([[uri(F), [build(4, 'e')]]], files(), files(F)), F)).toEqual(['e [/repo/Api/Api.csproj]']);
     });
 
     test('non-file diagnostics pass through', () => {

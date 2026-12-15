@@ -6,7 +6,7 @@ Unreleased.
 
 ### Changed
 
-- **Error List: fixed errors leave at once, as in Visual Studio:** for an open file, the C# language server's live results replace the last build's entries, so an error you fix leaves the Error List and the Solution Explorer's markers without a build ("Build + IntelliSense", Visual Studio's default). Files that are not open keep the build's entries; a file you close keeps what the language server last reported for it (a fixed error does not come back) until the next build. No background analysis of the whole solution is switched on.
+- **Error List: fixed errors leave at once, as in Visual Studio:** for an open file, the language server's live results replace the last build's entries (C# with Microsoft's or the Open VSX C# extension, F# with Ionide), so an error you fix leaves the Error List and the Solution Explorer's markers without a build ("Build + IntelliSense", Visual Studio's default). Files that are not open keep the build's entries; a file you close keeps what the language server last reported for it (a fixed error does not come back) until the next build. No background analysis of the whole solution is switched on.
 
 ## 1.3.0
 
