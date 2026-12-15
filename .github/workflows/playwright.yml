@@ -96,7 +96,8 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node "${{ matrix.check }}"; else node "${{ matrix.check }}"; fi
 
-      - if: failure()
+      # Also after a cancel (the job's time limit): the screenshots then show where the check stopped
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: screenshots-${{ matrix.os }}-${{ matrix.check }}

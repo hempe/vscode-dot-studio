@@ -20,6 +20,34 @@ export const tempRoot = process.platform === 'win32' ? realpathSync.native(tmpdi
 let lastWindow;
 let launches = 0;
 
+/**
+ * Hang watchdog. Keyboard and mouse input (keyboard.press, mouse.click) has no timeout in Playwright: when VS Code never answers one,
+ * the check waits until CI cancels the job at 30 minutes, without a screenshot or a word on where it stopped (check-publish.mjs and
+ * check-refactor-pull-up.mjs, 2026-12-15). A Playwright call still running after HANG_LIMIT seconds (default 300; no check waits
+ * that long in one call) ends the check as failed, naming the call, its place in the check and the part, with a screenshot when
+ * the window still takes one. Playwright's client instrumentation is internal API; without it there is no watchdog.
+ */
+const pendingCalls = new Map();
+const hangLimit = Number(process.env.HANG_LIMIT ?? 300) * 1000;
+/** file:line of the check's (or a helper's) line that made the call */
+const callSite = frames => {
+    const frame = (frames ?? []).find(f => /[\\/](check-|lib)[^\\/]*\.mjs$/.test(f.file ?? ''));
+    return frame ? `${frame.file.replace(/^.*[\\/]/, '')}:${frame.line}` : '?';
+};
+electron._instrumentation?.addListener?.({
+    onApiCallBegin: (zone, data) => pendingCalls.set(zone, { name: zone.apiName || `${data?.type}.${data?.method}`, at: callSite(zone.frames), since: Date.now(), part: currentPart }),
+    onApiCallEnd: zone => pendingCalls.delete(zone),
+});
+setInterval(async () => {
+    const hung = [...pendingCalls.values()].find(call => Date.now() - call.since > hangLimit);
+    if (!hung) return;
+    console.log(`FAIL  hung: ${hung.name} (${hung.at}) has not returned for ${Math.round((Date.now() - hung.since) / 1000)} s${hung.part ? ` in the part "${hung.part}"` : ''}`);
+    pendingCalls.clear();
+    const shot = join(shotsDir, `pw-hung-${(hung.part ?? 'check').replace(/[^\w]+/g, '-')}.png`);
+    await Promise.race([lastWindow?.screenshot({ path: shot }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 15000))]).catch(() => {});
+    process.exit(1);
+}, 10000).unref();
+
 /** Copy of the sample (Contoso) in /tmp with the given workspace settings and extra files (path below the folder -> text). */
 export function prepareWorkspace(settings = {}, files = {}) {
     const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));

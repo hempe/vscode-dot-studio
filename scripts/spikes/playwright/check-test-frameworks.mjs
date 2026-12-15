@@ -159,9 +159,26 @@ try {
             hit: await win.locator('.monaco-editor .coverage-deco-gutter.coverage-deco-hit').count(),
             miss: await win.locator('.monaco-editor .coverage-deco-gutter.coverage-deco-miss').count(),
         });
+        /**
+         * The project's row in the Test Explorer. The list draws only the rows in view: once a coverage run opened the Test Coverage view
+         * below it, the last project's row is out of view in a smaller window (Windows CI) and not in the page; the keys move the focus
+         * (and the view) down to it.
+         */
+        const explorer = win.locator('.part.sidebar .pane-body .monaco-list').first();
+        const projectRow = async name => {
+            const row = explorer.locator('.monaco-list-row').filter({ hasText: new RegExp(`^${name}(?![A-Za-z])`) }).first();
+            if (await row.isVisible()) return row;
+            await explorer.focus();
+            await win.keyboard.press('Home');
+            for (let i = 0; i < 60 && !await row.isVisible(); i++) {
+                await win.keyboard.press('ArrowDown');
+                await win.waitForTimeout(50);
+            }
+            return row;
+        };
         for (const project of projects) {
             // The project's row in the Testing view, its menu's Run with Coverage
-            const row = rows.filter({ hasText: new RegExp(`^${project.name}(?![A-Za-z])`) }).first();
+            const row = await projectRow(project.name);
             await row.click({ button: 'right' });
             const { texts, ended } = await collectRun(() => pickMenu(win, ['Run Test with Coverage']));
             console.log(`      ${project.name} estimate: ${JSON.stringify(texts)}`);
