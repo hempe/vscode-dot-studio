@@ -252,6 +252,7 @@
   "The language server gave no edits.": "语言服务器没有给出任何编辑。",
   "\n... and {0} more": "\n……另有 {0} 项",
   "{0} was not applied: the result would not compile ({1}). Nothing was changed.": "未应用 {0}：结果无法编译（{1}）。未做任何更改。",
+  "{0} was not applied. Nothing was changed.": "未应用 {0}。未做任何更改。",
   "{0} new error": "{0} 个新错误",
   "{0} new errors": "{0} 个新错误",
   "Could not reload {0}: {1}": "无法重新加载 {0}：{1}",

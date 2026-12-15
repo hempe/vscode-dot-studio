@@ -213,7 +213,12 @@ public static class PullUpEngine
         }
 
         var others = sameFile ? null : new List<FileEdits> { new(targetDocument.FilePath!, targetEdits) };
-        return await RefactoringValidator.CheckAsync(document, new ExtractInterfaceResult(edits, null, null, null, others), ct).ConfigureAwait(false);
+        // also the projects without edits whose classes derive from the target or implement it: a new abstract or interface member
+        // has to be implemented there (CS0534, CS0535)
+        var affected = target.Kind == "interface" || request.AbstractIds.Count > 0
+            ? await RefactoringValidator.ProjectsAffectedAsync(document.Project.Solution, target.Type, [], ct).ConfigureAwait(false)
+            : null;
+        return await RefactoringValidator.CheckAsync(document, new ExtractInterfaceResult(edits, null, null, null, others), ct, affected).ConfigureAwait(false);
     }
 
     private static string IdOf(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

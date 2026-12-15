@@ -2,13 +2,17 @@
 // Cat, Puppy, Tree : Plant). Ctrl+. on a member or the class name lists "Pull members up..." (not on a class without a base type in the
 // source, nor on one whose base class is the framework's); the form lists the targets nearest first; a member that uses a private field
 // that stays warns and "Pull it up too" takes the field; the members land in the base class's file, saved, the field protected; an
-// interface target gets the signature and the class keeps its code; abstract makes the base class abstract and the class keeps an
-// override; CS0534 (another derived class lacks the member) is a dialog and nothing changes; Esc and Cancel change nothing; it builds.
+// interface target gets the signature and the class keeps its code; a member the target has already is refused in the form (greyed
+// out, with the reason), and a refusal when it is applied (the target got the member since the form opened) is a dialog with the
+// reason; abstract makes the base class abstract and the class keeps an override; CS0534 (another derived class lacks the member) is a
+// dialog and nothing changes; Esc and Cancel change nothing; it builds.
 // Needs the C# extension (csharp: true).
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
-    refactorForm, formClosed, notificationText, expectedFailure, memberBox, setBox, escAndCancel, refusalDialog, toastText, build,
+    refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, build,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -56,26 +60,36 @@ try {
     });
 
     await part('already there', async () => {
-        // Puppy.Fetch hides Dog.Fetch: Dog already has it
+        // Puppy.Fetch hides Dog.Fetch: Dog already has it. The form shows it refused (greyed out, with the server's reason)
         const before = snapshot(ws);
         const frame = await openOn('Zoo.Core/Animals/Puppy.cs', 'public new void Fetch()', 'Fetch');
         const box = memberBox(frame, 'Fetch');
-        check('the member under the cursor is checked (Fetch)', await box.isChecked().catch(() => false) || await box.isDisabled().catch(() => false));
-        let refused = '';
-        if (await box.isDisabled()) {
-            refused = await frame.locator('.member').filter({ hasText: 'Fetch' }).innerText();
-            await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
-        } else {
-            await setBox(memberBox(frame, 'Wag'), false);
-            await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
-            refused = await notificationText(win, /Pull members up failed/, 60);
-        }
-        check('a member the target already has is refused (an error, the form closes)', !!refused, refused);
-        // KNOWN BUG (2026-12-13): the server's reason ("Dog already has 'void Fetch()'.", an exception in the handler) does not reach the
-        // user; the error says "Pull members up failed: The language server gave no edits." Expected to fail until the reason is passed on.
-        expectedFailure('the error names the member the target already has', /already has/.test(refused), refused);
+        check('a member the target already has cannot be picked', await box.isDisabled().catch(() => false));
+        const row = await frame.locator('.member').filter({ hasText: 'Fetch' }).innerText().catch(() => '');
+        check('it names the member the target already has', /Dog already has 'void Fetch\(\)'/.test(row), row);
+        await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
+        await formClosed(win, HEADING);
         await win.waitForTimeout(1000);
         check('the refusal changes nothing', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
+    });
+
+    await part('refused when applied', async () => {
+        // Dog gets a Wag of its own while the form is open: the server refuses at apply time, and its reason reaches the user (a dialog)
+        const dogPath = 'Zoo.Core/Animals/Dog.cs';
+        const dogBefore = read(ws, dogPath);
+        const frame = await openOn('Zoo.Core/Animals/Puppy.cs', 'public void Wag()', 'Wag');
+        check('the member under the cursor is checked (Wag)', await memberBox(frame, 'Wag').isChecked());
+        writeFileSync(join(ws.folder, dogPath), dogBefore.replace('public void Fetch() { }', 'public void Fetch() { }\n\n    public void Wag() { }'));
+        // the server sees the file again (a file watcher, or the open editor reloading it)
+        await win.waitForTimeout(8000);
+        const before = snapshot(ws);
+        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
+        const dialog = await refusalDialog(win);
+        check('a refusal when applied is a dialog with the server\'s reason', /Pull members up was not applied/.test(dialog) && /Dog already has 'void Wag\(\)'/.test(dialog), dialog);
+        await win.waitForTimeout(1000);
+        check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
+        writeFileSync(join(ws.folder, dogPath), dogBefore);
+        await win.waitForTimeout(5000);
     });
 
     await part('field that stays', async () => {

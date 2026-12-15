@@ -40,6 +40,7 @@ import { ProjectPropertiesPanel } from './webview/providers/ProjectPropertiesPan
 import { RefactoringPanel } from './webview/providers/RefactoringPanel';
 import { CSharpServer, SERVER_EXTENSION_PATHS } from './services/refactoring/csharpServer';
 import { TypeRefactoring } from './services/refactoring/typeRefactoring';
+import { showRefactoringFailure } from './services/refactoring/applyResult';
 import { EXTRACT_INTERFACE } from './services/refactoring/extractInterface';
 import { EXTRACT_PARTIAL } from './services/refactoring/extractPartial';
 import { EXTRACT_SUPERCLASS } from './services/refactoring/extractSuperclass';
@@ -480,15 +481,11 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.projectProperties.open', () => ProjectPropertiesPanel.showForActiveEditorOrPick()),
         ...checkedExtractions.flatMap(extraction => [
             vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, extraction, ExtractMethodChecked.metadata),
-            vscode.commands.registerCommand(extraction.extraction.command, (uri: vscode.Uri, range: vscode.Range) => extraction.run(uri, range).catch(error => {
-                void vscode.window.showErrorMessage(t('{0} failed: {1}', extraction.extraction.title.replace(/\.\.\.$/, ''), error instanceof Error ? error.message : String(error)));
-            })),
+            vscode.commands.registerCommand(extraction.extraction.command, (uri: vscode.Uri, range: vscode.Range) => extraction.run(uri, range).catch(error => showRefactoringFailure(extraction.extraction.title, error))),
         ]),
         ...typeRefactorings.flatMap(refactoring => [
             vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, refactoring, TypeRefactoring.metadata),
-            vscode.commands.registerCommand(refactoring.spec.command, (uri: vscode.Uri, position: vscode.Position) => refactoring.run(uri, position).catch(error => {
-                void vscode.window.showErrorMessage(t('{0} failed: {1}', refactoring.spec.actionTitle.replace(/\.\.\.$/, ''), error instanceof Error ? error.message : String(error)));
-            })),
+            vscode.commands.registerCommand(refactoring.spec.command, (uri: vscode.Uri, position: vscode.Position) => refactoring.run(uri, position).catch(error => showRefactoringFailure(refactoring.spec.actionTitle, error))),
         ]),
         vscode.commands.registerCommand('shinobi.codeCleanup.file', () => runCodeCleanupOnActiveFile()),
         vscode.commands.registerCommand('shinobi.solution.new', () => openNewSolutionWizard()),
