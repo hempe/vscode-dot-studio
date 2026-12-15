@@ -50,7 +50,11 @@ try {
         check('Install for this Repository writes dotnet-tools.json with dotnet-svcutil', installed, `manifests ${JSON.stringify(manifests())}, toasts ${JSON.stringify([...seen])}`);
         // the message may have come (and gone) while the manifest was waited for
         check('the reference is added (message)', [...seen].some(text => /Service reference CardsApi added/.test(text)) || !!await waitForToast(win, /Service reference CardsApi added/, 400), await toastText());
-        check('Reference.cs with the namespace', existsSync(join(ws.folder, refDir, 'Reference.cs')) && /namespace SoapClient\.CardsApi/.test(read(`${refDir}/Reference.cs`)));
+        const referenceCs = existsSync(join(ws.folder, refDir, 'Reference.cs')) ? read(`${refDir}/Reference.cs`) : undefined;
+        check('Reference.cs with the namespace', /namespace SoapClient\.CardsApi/.test(referenceCs ?? ''),
+            referenceCs === undefined
+                ? `no Reference.cs; ${refDir}: ${JSON.stringify(existsSync(join(ws.folder, refDir)) ? readdirSync(join(ws.folder, refDir)) : [])}`
+                : `${referenceCs.length} characters; namespace lines ${JSON.stringify(referenceCs.split(/\r?\n/).filter(l => /namespace/.test(l)).slice(0, 5))}; starts ${JSON.stringify(referenceCs.slice(0, 600))}`);
         check('ConnectedService.json and the WSDL next to it', existsSync(join(ws.folder, refDir, 'ConnectedService.json')) && existsSync(join(ws.folder, refDir, 'CardOperations.wsdl')));
         const project = read('SoapClient/SoapClient.csproj');
         check('the project gets WCFMetadata and the System.ServiceModel packages (no old 4.10 ones)', /<WCFMetadata Include="Connected Services"/.test(project) && /System\.ServiceModel\.Http/.test(project) && /System\.ServiceModel\.Primitives/.test(project) && !/Version="4\.10/.test(project), project);
