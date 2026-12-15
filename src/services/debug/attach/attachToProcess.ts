@@ -13,13 +13,20 @@ import { t } from '../../../core/i18n';
 
 const log = logger('AttachToProcess');
 
-const LIST_TIMEOUT = 15000;
+/**
+ * The first PowerShell process list after Windows starts took 3.5 to 9 s on idle CI runners (the former limit was 15 s, which a busy
+ * machine can pass); the picker is open and busy meanwhile
+ */
+const LIST_TIMEOUT_SECONDS = 60;
 
 function run(file: string, args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
-        execFile(file, args, { timeout: LIST_TIMEOUT, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
-            if (error) {
-                reject(error);
+        execFile(file, args, { timeout: LIST_TIMEOUT_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+            if (error && (error as { killed?: boolean }).killed) {
+                reject(new Error(t('{0} did not answer within {1} seconds.', file, LIST_TIMEOUT_SECONDS)));
+            } else if (error) {
+                const detail = String(stderr ?? '').trim().split(/\r?\n/)[0];
+                reject(detail ? new Error(`${error.message.split(/\r?\n/)[0]}: ${detail}`) : error);
             } else {
                 resolve(stdout);
             }
@@ -71,6 +78,20 @@ export async function attachToProcess(): Promise<void> {
         return;
     }
 
+    // Open at once and busy while the processes are listed (Visual Studio's dialog opens before its list fills in too)
+    const pick = vscode.window.createQuickPick<AttachItem>();
+    pick.title = t('Attach to Process');
+    pick.placeholder = t('Listing the running processes...');
+    pick.matchOnDescription = true;
+    pick.matchOnDetail = true;
+    pick.busy = true;
+    let closed = false;
+    const picked = new Promise<AttachItem | undefined>(resolve => {
+        pick.onDidHide(() => { closed = true; resolve(undefined); });
+        pick.onDidAccept(() => resolve(pick.selectedItems[0]));
+    });
+    pick.show();
+
     let items: AttachItem[];
     try {
         const started = Date.now();
@@ -79,33 +100,39 @@ export async function attachToProcess(): Promise<void> {
         items = buildAttachItems(findDotnetProcesses(entries, { projects: solutionProjects(), selfPid: process.pid }), ports);
     } catch (error) {
         log.error('Listing the processes failed:', error);
+        pick.dispose();
         vscode.window.showErrorMessage(t('Could not list the running processes: {0}', error instanceof Error ? error.message : String(error)));
+        return;
+    }
+    if (closed) {
+        log.info('Attach to Process was closed before the processes were listed');
+        pick.dispose();
         return;
     }
 
     if (items.length === 0) {
+        pick.dispose();
         vscode.window.showInformationMessage(t('No running .NET processes found. Start the app first, then attach.'));
         return;
     }
 
-    const picked = await vscode.window.showQuickPick<AttachItem>(items, {
-        title: t('Attach to Process'),
-        placeHolder: t('Select a .NET process (type a project name, port or pid)'),
-        matchOnDescription: true,
-        matchOnDetail: true,
-    });
-    if (!picked) {
+    pick.busy = false;
+    pick.placeholder = t('Select a .NET process (type a project name, port or pid)');
+    pick.items = items;
+    const chosen = await picked;
+    pick.dispose();
+    if (!chosen) {
         return;
     }
 
-    log.info(`Attaching to ${picked.label}`);
+    log.info(`Attaching to ${chosen.label}`);
     const started = await vscode.debug.startDebugging(solutionWorkspaceFolder(), {
-        name: `Attach: ${picked.label}`,
+        name: `Attach: ${chosen.label}`,
         type: 'coreclr',
         request: 'attach',
-        processId: picked.pid,
+        processId: chosen.pid,
     });
     if (!started) {
-        vscode.window.showErrorMessage(t('Could not attach the debugger to {0}.', picked.label));
+        vscode.window.showErrorMessage(t('Could not attach the debugger to {0}.', chosen.label));
     }
 }

@@ -113,7 +113,7 @@ It is meant for console, worker and desktop-style programs. ASP.NET on .NET Fram
 
 ## Attach to Process
 
-Visual Studio's Debug > Attach to Process: run **.NET: Attach to Process...** from the command palette, or from the arrow next to Start in the Solution Explorer's toolbar. A picker lists the running .NET programs, and picking one attaches the C# extension's debugger (`coreclr`) to it.
+Visual Studio's Debug > Attach to Process: run **.NET: Attach to Process...** from the command palette, or from the arrow next to Start in the Solution Explorer's toolbar. A picker lists the running .NET programs, and picking one attaches the C# extension's debugger (`coreclr`) to it. The picker opens at once and shows "Listing the running processes..." until the list is there; on Windows the list comes from PowerShell, whose first run after Windows starts can take several seconds.
 
 ![Attach to Process](images/attach-to-process.gif)
 

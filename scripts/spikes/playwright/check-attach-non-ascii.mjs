@@ -7,7 +7,7 @@
 // web app listens on a free port (ASPNETCORE_URLS ...:0), so the two copies do not fight over one.
 // Needs the C# extension (Attach to Process asks for its debugger first); the attach itself is not tried.
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prepareWorkspace, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, toasts } from './lib.mjs';
@@ -42,6 +42,8 @@ const stopAll = () => {
     }
 };
 
+const walk = dir => existsSync(dir) ? readdirSync(dir).flatMap(name => statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]) : [];
+
 const viaApphost = start(apphost, []);
 const viaDotnet = start('dotnet', [join(out, 'Shop.Web.dll')]);
 const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
@@ -51,13 +53,22 @@ try {
 
     await part('attach to process lists both', async () => {
         await runCommand(win, '.NET: Attach to Process...');
+        // Up to 90 s for the picker (PowerShell's process list takes a few seconds on Windows), watching the notifications meanwhile:
+        // a message saying why there is no picker goes away after some seconds (run 49654664755 waited 15 minutes, then saw none)
         let items = [];
-        for (let i = 0; i < 60 && items.length === 0; i++) {
+        const messages = new Set();
+        for (const end = Date.now() + 90000; items.length === 0 && Date.now() < end;) {
             await win.waitForTimeout(500);
-            items = (await quickItems(win)).filter(item => / \(pid \d+\)/.test(item));
+            for (const text of await toasts(win)) messages.add(text);
+            if (await win.locator('.quick-input-widget').isVisible().catch(() => false)) items = (await quickItems(win)).filter(item => / \(pid \d+\)/.test(item));
         }
         console.log('still running:', JSON.stringify(started.map(child => ({ pid: child.pid, exit: child.exitCode }))));
-        if (items.length === 0) console.log('no picker; notifications:', JSON.stringify(await toasts(win)));
+        if (items.length === 0) {
+            console.log('no picker; notifications:', JSON.stringify([...messages]));
+            for (const file of walk(join(ws.work, 'profile', 'logs')).filter(f => /shinobi/i.test(f) && f.endsWith('.log'))) {
+                console.log(`${file}:`, readFileSync(file, 'utf8').split(/\r?\n/).filter(line => /AttachToProcess/.test(line)).join('\n'));
+            }
+        }
         console.log('picker:', JSON.stringify(items, null, 1));
         for (const [how, child] of [['the apphost', viaApphost], ['dotnet Shop.Web.dll', viaDotnet]]) {
             const item = items.find(entry => entry.includes(`(pid ${child.pid})`));
