@@ -1,0 +1,10 @@
+{
+  "name": "hr-probe",
+  "displayName": "Hot Reload probe (spike, not shipped)",
+  "publisher": "shinobi-probe",
+  "version": "0.0.1",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js"
+}
