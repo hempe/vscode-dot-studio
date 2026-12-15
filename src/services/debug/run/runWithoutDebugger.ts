@@ -29,12 +29,11 @@ export interface RunCommand {
 }
 
 /**
- * What the C# debugger would start: `dotnet <dll>` (an executable itself) with the launch profile's `commandLineArgs`,
- * `environmentVariables` and `applicationUrl` (as ASPNETCORE_URLS) from the project folder's launchSettings.json, then the
- * configuration's own `args` and `env`
+ * What Microsoft's C# debugger takes from `launchSettingsProfile` (the profile of that name in the project folder `cwd`'s
+ * launchSettings.json): its `commandLineArgs` when the configuration has no `args` of its own, its `applicationUrl` as ASPNETCORE_URLS
+ * and its `environmentVariables`, under the configuration's own `env`. `found`: whether there is such a profile.
  */
-export function runCommandFor(config: RunConfiguration): RunCommand {
-    const program = config.program ?? '';
+export function launchProfileSettings(config: RunConfiguration): { args: string[]; env: Record<string, string>; found: boolean } {
     const profile = config.launchSettingsProfile && config.cwd
         ? readLaunchProfiles(config.cwd).find(candidate => candidate.name === config.launchSettingsProfile)
         : undefined;
@@ -45,20 +44,44 @@ export function runCommandFor(config: RunConfiguration): RunCommand {
         ...profile?.environmentVariables,
         ...config.env,
     };
+    return { args, env, found: !!profile };
+}
+
+/**
+ * What the C# debugger would start: `dotnet <dll>` (an executable itself) with the launch profile's `commandLineArgs`,
+ * `environmentVariables` and `applicationUrl` (as ASPNETCORE_URLS) from the project folder's launchSettings.json, then the
+ * configuration's own `args` and `env`
+ */
+export function runCommandFor(config: RunConfiguration): RunCommand {
+    const program = config.program ?? '';
+    const { args, env } = launchProfileSettings(config);
     return /\.dll$/i.test(program)
         ? { command: 'dotnet', args: [program, ...args], cwd: config.cwd, env }
         : { command: program, args, cwd: config.cwd, env };
 }
 
-/** Whether the debugger of `coreclr` is netcoredbg: the Open VSX C# extension without Microsoft's */
-export function debuggerIgnoresNoDebug(): boolean {
+/**
+ * Whether the debugger of `coreclr` is netcoredbg: the Open VSX C# extension without Microsoft's. It ignores `noDebug` (see above) and
+ * `launchSettingsProfile` (muhammad-sammy.csharp 11.10.5 has no code for it: F5 started a web app on port 5000 in Production, 2026-12-15)
+ */
+export function debuggerIsNetcoredbg(): boolean {
     return !vscode.extensions.getExtension(CSHARP_EXTENSIONS.microsoft) && !!vscode.extensions.getExtension(CSHARP_EXTENSIONS.openSource);
 }
 
-/** Turns a `noDebug` launch into a run without a debugger where the debugger would attach anyway */
+/**
+ * Where netcoredbg is the debugger: turns a `noDebug` launch into a run without a debugger (it would attach anyway), and gives a launch
+ * with `launchSettingsProfile` the profile's arguments, URLs and environment, which netcoredbg would not apply
+ */
 export class RunWithoutDebuggerProvider implements vscode.DebugConfigurationProvider {
     resolveDebugConfigurationWithSubstitutedVariables(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
-        return config.noDebug && config.request === 'launch' && debuggerIgnoresNoDebug() ? { ...config, type: RUN_DEBUG_TYPE } : config;
+        if (config.request !== 'launch' || !debuggerIsNetcoredbg()) {
+            return config;
+        }
+        if (config.noDebug) {
+            return { ...config, type: RUN_DEBUG_TYPE };
+        }
+        const { args, env, found } = launchProfileSettings(config as RunConfiguration);
+        return found ? { ...config, args, env } : config;
     }
 }
 

@@ -16,7 +16,7 @@ Commit them to give the team a default startup project, or add them to `.gitigno
 
 ## Launch profiles
 
-Profiles from `Properties/launchSettings.json` with `"commandName": "Project"` apply when the app starts: `applicationUrl`, `environmentVariables`, `commandLineArgs`. With `launchBrowser`, the browser opens at `launchUrl` once the app logs "Now listening on".
+Profiles from `Properties/launchSettings.json` with `"commandName": "Project"` apply when the app starts: `applicationUrl`, `environmentVariables`, `commandLineArgs`. With `launchBrowser`, the browser opens at `launchUrl` once the app logs "Now listening on". Microsoft's C# extension reads the profile named in `launchSettingsProfile` itself; the Open VSX C# extension (`muhammad-sammy.csharp`, debugger netcoredbg) does not, so with it the extension puts the profile into the launch when it starts: `applicationUrl` as `ASPNETCORE_URLS`, the `environmentVariables`, and `commandLineArgs` when the configuration has no `args` of its own (its own `env` wins over the profile's).
 
 - **Properties** (Alt+Enter) on a project, page **Debug**, edits the profiles as a form: add, rename, duplicate and delete them, and change their URLs, arguments and environment variables, keeping the file's comments and formatting. See [Project Properties](project-properties.md#debug-launch-profiles).
 - **Open Launch Settings** on a project that can be started opens its `Properties/launchSettings.json`. A project without one gets it first, with the profiles `dotnet new` writes: `http` and `https` with free ports for web projects, one profile named after the project for the others. Visual Studio hides this file behind Properties > Debug > "Open debug launch profiles UI".
