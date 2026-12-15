@@ -1235,5 +1235,9 @@
   "no solution folder": "没有解决方案文件夹",
   "{0} is already in the solution.": "{0} 已在解决方案中。",
   "Solution folder '{0}' not found.": "未找到解决方案文件夹“{0}”。",
-  "The solution has no C#, Visual Basic or F# projects.": "解决方案中没有 C#、Visual Basic 或 F# 项目。"
+  "The solution has no C#, Visual Basic or F# projects.": "解决方案中没有 C#、Visual Basic 或 F# 项目。",
+  "Solution folder \"{0}\" already exists": "解决方案文件夹“{0}”已存在",
+  "Solution folder \"{0}\" already exists there": "解决方案文件夹“{0}”在该位置已存在",
+  "Solution folder \"{0}\" cannot be moved into itself": "解决方案文件夹“{0}”不能移动到其自身中",
+  "A solution folder named \"{0}\" already exists here": "此处已存在名为“{0}”的解决方案文件夹"
 }

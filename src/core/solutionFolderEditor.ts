@@ -7,6 +7,7 @@ import { SolutionFile, SolutionProject, PROJECT_TYPE_GUIDS } from '../types/solu
 import { ISolutionFileHandler } from '../handlers';
 import { SolutionFolderNodeId } from '../services/solution/nodeIdService';
 import { logger } from './logger';
+import { t } from './i18n';
 
 const log = logger('SolutionFolderEditor');
 const sameGuid = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -159,7 +160,7 @@ export class SolutionFolderEditor {
             && project.name.toLowerCase() === name.toLowerCase()
             && this.host.solutionFile()!.nestedProjects.find(n => n.childGuid.toUpperCase() === project.guid.toUpperCase())?.parentGuid.toUpperCase() === parent);
         if (taken) {
-            throw new Error(`A solution folder named "${name}" already exists here`);
+            throw new Error(t('A solution folder named "{0}" already exists here', name));
         }
     }
 

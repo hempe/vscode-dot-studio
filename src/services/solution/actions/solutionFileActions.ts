@@ -112,7 +112,7 @@ export async function handleAddSolutionFolder(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding solution folder:', error);
-        vscode.window.showErrorMessage(t('Error adding solution folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding solution folder: {0}', error instanceof Error ? error.message : error));
     }
 }
 
