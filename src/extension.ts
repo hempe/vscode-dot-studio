@@ -85,6 +85,7 @@ import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
+import { createDotRushProjectReload } from './services/shared/dotRushReload';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 
 const logger = loggerFn('Extensions');
@@ -556,6 +557,13 @@ export function activate(context: vscode.ExtensionContext) {
     projectWatcher.onDidChange((uri) => handleFileChange(uri, 'changed'));
     projectWatcher.onDidDelete((uri) => handleFileChange(uri, 'deleted'));
 
+    // DotRush as the C# backend: its server does not watch project files, it reloads its workspace when they change
+    const dotRushReload = createDotRushProjectReload();
+    context.subscriptions.push(dotRushReload);
+    for (const event of [projectWatcher.onDidCreate, projectWatcher.onDidChange, projectWatcher.onDidDelete]) {
+        context.subscriptions.push(event(uri => { if (!isExcluded(uri.fsPath, rootOf(uri.fsPath))) { dotRushReload.changed(); } }));
+    }
+
 
     // Launch profiles: the startup configuration follows its launchSettings.json, and the tree shows
     // "Set Launch Profile..." only while the startup project has several profiles
@@ -583,7 +591,11 @@ export function activate(context: vscode.ExtensionContext) {
     const buildPropsWatcher = vscode.workspace.createFileSystemWatcher('**/Directory.{Build.props,Build.targets,Packages.props}');
     const handleBuildPropsChange = async (uri: vscode.Uri) => {
         // A version the NuGet manager wrote: it evaluates the projects itself, after the restore
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath)) || OwnWrites.isOwn(uri.fsPath)) {
+        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+            return;
+        }
+        dotRushReload.changed();
+        if (OwnWrites.isOwn(uri.fsPath)) {
             return;
         }
         await reevaluateAllProjects();

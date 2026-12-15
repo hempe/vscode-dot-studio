@@ -149,10 +149,25 @@ try {
         const settings = readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8');
         console.log(`      .vscode/settings.json: ${settings.replace(/\s+/g, ' ')}`);
         check('DotRush is told to load Core.slnx (dotrush.roslyn.projectOrSolutionFiles)', /dotrush\.roslyn\.projectOrSolutionFiles[^\]]*Core\.slnx/.test(settings), settings);
-        // Its server reloads: a file of Shop.Worker (not in Core.slnx) loses its error
-        await openFile('ProbeWorkerError.cs');
-        const gone = await waitFor(async () => await win.locator('.monaco-editor .squiggly-error').count() === 0, 120);
-        check('after the reload DotRush has only Core.slnx: ProbeWorkerError.cs (Shop.Worker) has no error any more', gone);
+        // Its server reloads: a new error typed into a file of Shop.Worker (not in Core.slnx) is not reported any more, one in Shop.Core is
+        await win.waitForTimeout(45000);
+        const squiggles = () => win.locator('.monaco-editor .squiggly-error').count();
+        const addError = async file => {
+            await openFile(file);
+            const before = await squiggles();
+            await win.keyboard.press('Control+g');
+            await win.keyboard.type('7');
+            await win.keyboard.press('Enter');
+            await win.keyboard.press('End');
+            await win.keyboard.press('Enter');
+            await win.keyboard.type('bool y = 42;');
+            await win.keyboard.press('Escape');
+            const more = await waitFor(async () => await squiggles() > before, 40);
+            console.log(`      ${file}: ${before} squiggles before, ${await squiggles()} after`);
+            return more;
+        };
+        check('after the reload a new error in ProbeError.cs (Shop.Core, in Core.slnx) is reported', await addError('ProbeError.cs'));
+        check('after the reload a new error in ProbeWorkerError.cs (Shop.Worker, not in Core.slnx) is not reported: DotRush loaded Core.slnx', !await addError('ProbeWorkerError.cs'));
     });
 } finally {
     const ext = readdirSync(join(ws.work, 'extensions')).find(n => n.startsWith('nromanov.dotrush'));
