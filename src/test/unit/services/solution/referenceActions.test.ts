@@ -110,7 +110,7 @@ describe('Manage NuGet Packages', () => {
         ui.commandFails = true;
         await handleManageNuGetPackages(project(app));
         await handleManageNuGetPackagesForSolution({ type: 'solution', path: at('App.sln') });
-        expect(ui.errors).toEqual(['Error opening NuGet webview: Error: command failed', 'Error opening solution NuGet manager: Error: command failed']);
+        expect(ui.errors).toEqual(['Error opening NuGet webview: command failed', 'Error opening solution NuGet manager: command failed']);
     });
 
     it('shows an error when the node has no path', async () => {

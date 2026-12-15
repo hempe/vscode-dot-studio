@@ -12,6 +12,7 @@ import { itemNameProblem } from '../../project/itemNames';
 import { DebugConfigService } from '../../debug/debugConfigService';
 import { dependentRenames } from '../../templates/dependentRenames';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 import { isSaveCancelled } from '../../../core/saveCancelled';
 import { owningProject, renameInFsharpProject } from './compileOrderActions';
 
@@ -35,14 +36,14 @@ export async function renameProject(projectPath: string, newName: string): Promi
 export async function renameSolution(solutionPath: string, newName: string): Promise<void> {
     const name = newName.trim();
     if (!name || /[\\/:*?"<>|]/.test(name)) {
-        throw new Error(`Invalid solution name "${newName}"`);
+        throw new Error(t('Invalid solution name "{0}"', newName));
     }
     const newPath = path.join(path.dirname(solutionPath), name + path.extname(solutionPath));
     if (newPath === solutionPath) {
         return;
     }
     if (fs.existsSync(newPath) && newPath.toLowerCase() !== solutionPath.toLowerCase()) {
-        throw new Error(`${path.basename(newPath)} already exists`);
+        throw new Error(t('{0} already exists', path.basename(newPath)));
     }
     const filter = UnloadedProjects.activeFilter(solutionPath);
     await fs.promises.rename(solutionPath, newPath);
@@ -133,7 +134,7 @@ export async function handleRename(nodeId: NodeId, newName: string, itemType?: s
             return;
         }
         log.error('Error renaming item:', error);
-        vscode.window.showErrorMessage(t('Error renaming: {0}', error));
+        vscode.window.showErrorMessage(t('Error renaming: {0}', errorReason(error)));
     }
 }
 

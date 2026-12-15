@@ -755,14 +755,14 @@ export class Solution {
     async renameProject(projectPath: string, newName: string): Promise<string> {
         const name = newName.trim();
         if (!name || /[\\/:*?"<>|]/.test(name)) {
-            throw new Error(`Invalid project name "${newName}"`);
+            throw new Error(t('Invalid project name "{0}"', newName));
         }
         const newPath = path.join(path.dirname(projectPath), name + path.extname(projectPath));
         if (newPath === projectPath) {
             return projectPath;
         }
         if (fs.existsSync(newPath) && newPath.toLowerCase() !== projectPath.toLowerCase()) {
-            throw new Error(`${path.basename(newPath)} already exists`);
+            throw new Error(t('{0} already exists', path.basename(newPath)));
         }
         const solutionDir = path.dirname(this._solutionPath);
         const relative = (file: string) => path.relative(solutionDir, file).split(path.sep).join('/');

@@ -368,7 +368,7 @@ describe('Build, Rebuild, Clean and Restore', () => {
 
     it('a task that cannot start shows an error', async () => {
         await run('build', { type: 'project', path: '/repo/fails/X.csproj' });
-        expect(mockUi.errors).toEqual(['Error during build: Error: no dotnet']);
+        expect(mockUi.errors).toEqual(['Error during build: no dotnet']);
     });
 });
 

@@ -72,7 +72,7 @@ export class PublishPanel {
     private profile(name: string): PublishProfile {
         const profile = listProfiles(this.projectPath).find(p => p.name === name);
         if (!profile) {
-            throw new Error(`The publish profile ${name} no longer exists.`);
+            throw new Error(t('The publish profile {0} no longer exists.', name));
         }
         return profile;
     }

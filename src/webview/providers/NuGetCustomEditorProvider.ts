@@ -16,6 +16,7 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 
 import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
+import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/commands/ui';
 
 type OpenAt = NugetOpenAtCmd['payload'];
@@ -357,7 +358,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             }
 
         } catch (error) {
-            vscode.window.showErrorMessage(t('Error opening NuGet Package Manager: {0}', error));
+            vscode.window.showErrorMessage(t('Error opening NuGet Package Manager: {0}', errorReason(error)));
         }
     }
 
@@ -386,7 +387,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             }
 
         } catch (error) {
-            vscode.window.showErrorMessage(t('Error opening NuGet Package Manager for Solution: {0}', error));
+            vscode.window.showErrorMessage(t('Error opening NuGet Package Manager for Solution: {0}', errorReason(error)));
         }
     }
 

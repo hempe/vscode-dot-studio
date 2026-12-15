@@ -79,7 +79,7 @@ export class SolutionXFileEditor {
 
         const files = this.findFiles(content, folder);
         if (files.some(f => this.normalizePath(f.path) === normalized)) {
-            throw new Error(`"${filePath}" is already in solution folder "${folderSegments[folderSegments.length - 1]}"`);
+            throw new Error(t('"{0}" is already in solution folder "{1}"', filePath, folderSegments[folderSegments.length - 1]));
         }
 
         const nl = this.newline(content);
@@ -198,7 +198,7 @@ export class SolutionXFileEditor {
     static addProject(content: string, folderSegments: string[], projectPath: string, type?: string): string {
         const normalized = this.normalizePath(projectPath);
         if (this.findProjects(content).some(p => this.normalizePath(p.path).toLowerCase() === normalized.toLowerCase())) {
-            throw new Error(`"${projectPath}" is already in the solution`);
+            throw new Error(t('"{0}" is already in the solution', projectPath));
         }
         const element = `<Project Path="${this.escape(normalized)}"${type ? ` Type="${this.escape(type)}"` : ''} />`;
         return folderSegments.length > 0
@@ -432,7 +432,7 @@ export class SolutionXFileEditor {
 
     private static validateName(name: string): void {
         if (!name || !name.trim() || name.includes('/') || name.includes('\\')) {
-            throw new Error(`Invalid solution folder name: "${name}"`);
+            throw new Error(t('Invalid solution folder name "{0}"', name));
         }
     }
 

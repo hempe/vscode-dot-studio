@@ -34,6 +34,7 @@ import { createFile, createFolder } from './actions/fileActions';
 import { moveNodes } from './actions/dragDrop';
 import { handleMultiAction, multiSelectActions } from './actions/multiSelect';
 import { t } from '../../core/i18n';
+import { errorReason } from '../../core/errorReason';
 import { NodeIdString } from '../../types/nodeId';
 
 const log = logger('SolutionActionService');
@@ -437,7 +438,7 @@ export class SolutionActionService {
             log.info(`Started ${action} task for ${targetPath}`);
         } catch (error) {
             log.error(`Error during ${action}:`, error);
-            vscode.window.showErrorMessage(t('Error during {0}: {1}', action, error));
+            vscode.window.showErrorMessage(t('Error during {0}: {1}', action, errorReason(error)));
         }
     }
 
