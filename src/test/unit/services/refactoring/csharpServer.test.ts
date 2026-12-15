@@ -12,7 +12,7 @@ jest.mock('vscode', () => ({
     CancellationTokenSource: class { token = {}; },
 }), { virtual: true });
 
-import { CSharpServer, RefactoringRefusedError, ServerExtensionIncompatibleError } from '../../../../services/refactoring/csharpServer';
+import { CSharpServer, RefactoringRefusedError, SERVER_EXTENSION_PATHS, ServerExtensionIncompatibleError } from '../../../../services/refactoring/csharpServer';
 
 const send = exportsOf.experimental.sendServerRequest;
 const uri = { toString: () => 'file:///a/Order.cs' } as never;
@@ -131,6 +131,36 @@ describe('CSharpServer', () => {
         expect(await server.document(uri, 'H', {})).toEqual({ ok: 4 });
         const dispatched = send.mock.calls.filter(call => call[0].method.includes('dispatch')).map(call => call[1].assemblyFilePath);
         expect(dispatched).toEqual(['/new.dll', '/old.dll', '/old.dll']);
+    });
+
+    it('activates only the build for the server\'s Roslyn: the first whose activation lists handlers (the other one\'s failure is an error in the C# log)', async () => {
+        send.mockImplementation(async (type: { method: string }) => type.method.includes('activate')
+            ? { workspaceMessageHandlers: [], documentMessageHandlers: ['H'] }
+            : { response: '{"value":{"ok":5}}' });
+        const server = new CSharpServer(['/new.dll', '/old.dll']);
+        expect(await server.document(uri, 'H', {})).toEqual({ ok: 5 });
+        expect(send.mock.calls.filter(call => call[0].method.includes('activate')).map(call => call[1].assemblyFilePath)).toEqual(['/new.dll']);
+        expect(send.mock.calls.filter(call => call[0].method.includes('dispatch')).map(call => call[1].assemblyFilePath)).toEqual(['/new.dll']);
+    });
+
+    it('on an older server the first build has no handlers (its types do not load): the next is activated and named in the requests', async () => {
+        send.mockImplementation(async (type: { method: string }, params: { assemblyFilePath: string }) => {
+            if (type.method.includes('activate')) {
+                return params.assemblyFilePath === '/new.dll'
+                    ? { workspaceMessageHandlers: [], documentMessageHandlers: [], extensionException: { Message: 'Unable to load one or more of the requested types.' } }
+                    : { workspaceMessageHandlers: [], documentMessageHandlers: ['H'] };
+            }
+            return { response: '{"value":{"ok":6}}' };
+        });
+        const server = new CSharpServer(['/new.dll', '/old.dll']);
+        expect(await server.document(uri, 'H', {})).toEqual({ ok: 6 });
+        expect(send.mock.calls.filter(call => call[0].method.includes('activate')).map(call => call[1].assemblyFilePath)).toEqual(['/new.dll', '/old.dll']);
+        expect(send.mock.calls.filter(call => call[0].method.includes('dispatch')).map(call => call[1].assemblyFilePath)).toEqual(['/old.dll']);
+    });
+
+    it('names only the first build in csharpExtensionLoadPaths: the server takes one assembly of a name at its start and logs a conflict for the other', () => {
+        const manifest = require('../../../../../package.json') as { contributes: { csharpExtensionLoadPaths: string[] } };
+        expect(manifest.contributes.csharpExtensionLoadPaths).toEqual([SERVER_EXTENSION_PATHS[0]]);
     });
 
     it('fails when no assembly can be activated', async () => {
