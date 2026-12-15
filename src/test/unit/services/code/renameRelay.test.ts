@@ -122,4 +122,14 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
         expect(env.registrations.length).toBe(3);
         expect(env.registrations.filter(r => !r.disposed)).toHaveLength(1);
     });
+
+    it('registers with DotRush as the backend too (its server renames; probed: no file rename question without the relay, #27)', async () => {
+        env.extensions.clear();
+        env.registrations.length = 0;
+        env.extensions.set('nromanov.dotrush', { activate: async () => ({}) });
+        registerRenameRelay({ subscriptions: [] } as any);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(env.registrations.length).toBeGreaterThan(0);
+        expect(env.registrations[0].selector).toEqual({ language: 'csharp', scheme: 'file' });
+    });
 });

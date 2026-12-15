@@ -145,7 +145,11 @@ try {
         if (!await load.isVisible().catch(() => false)) await runCommand(win, 'Notifications: Show Notifications');
         await win.waitForTimeout(1000);
         console.log(`      toasts: ${JSON.stringify(await toasts(win))}; center: ${(await win.locator('.notifications-center').innerText().catch(() => '')).replace(/\s+/g, ' ')}`);
-        if (await load.isVisible().catch(() => false)) { await load.click(); await win.waitForTimeout(3000); }
+        const written = () => /dotrush/.test(readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8'));
+        for (let i = 0; i < 5 && !written(); i++) {
+            if (await load.isVisible().catch(() => false)) await load.click({ force: true }).catch(() => {});
+            await win.waitForTimeout(2000);
+        }
         const settings = readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8');
         console.log(`      .vscode/settings.json: ${settings.replace(/\s+/g, ' ')}`);
         check('DotRush is told to load Core.slnx (dotrush.roslyn.projectOrSolutionFiles)', /dotrush\.roslyn\.projectOrSolutionFiles[^\]]*Core\.slnx/.test(settings), settings);
