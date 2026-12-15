@@ -1,0 +1,127 @@
+jest.mock('vscode', () => ({
+    DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
+}), { virtual: true });
+
+import { isBuildDiagnostic, LiveDiagnostics } from '../../../../services/diagnostics/liveDiagnostics';
+import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
+
+const Error = 0, Warning = 1, Hint = 3;
+const A = '/repo/Api/A.cs';
+const B = '/repo/Api/B.cs';
+const uri = (fsPath: string) => ({ fsPath, scheme: 'file' }) as any;
+const build = (line: number, message: string, severity = Error) =>
+    ({ severity, message: `${message} [/repo/Api/Api.csproj]`, source: 'cpp', code: 'CS0103', range: { start: { line } } }) as any;
+const live = (line: number, message: string, severity = Error) =>
+    ({ severity, message, code: { value: 'CS0103' }, range: { start: { line } } }) as any;
+const files = (...paths: string[]) => new Set(paths.map(p => normalizePath(p)));
+const messages = (entries: readonly (readonly [any, readonly any[]])[], path: string) =>
+    entries.filter(([u]) => u.fsPath === path).flatMap(([, ds]) => ds.map(d => d.message));
+
+describe('isBuildDiagnostic', () => {
+    test("the build's: source cpp ($msCompile) or the project at the end of the message", () => {
+        expect(isBuildDiagnostic(build(1, 'x'))).toBe(true);
+        expect(isBuildDiagnostic({ ...live(1, 'x [/repo/A.csproj]\r') })).toBe(true);
+        expect(isBuildDiagnostic({ ...live(1, 'x'), source: 'cpp' })).toBe(true);
+        expect(isBuildDiagnostic(live(1, 'x'))).toBe(false);
+        expect(isBuildDiagnostic({ ...live(1, 'x'), source: 'csharp' })).toBe(false);
+    });
+});
+
+describe('LiveDiagnostics', () => {
+    test('files that are not open keep the build result', () => {
+        const tracker = new LiveDiagnostics();
+        const result = tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        expect(messages(result, A)).toEqual(['e [/repo/Api/Api.csproj]']);
+    });
+
+    test('an open file keeps the build result until the language server reports on it', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        // Opened; the build reports nothing new and the server has not reported yet
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(A), files()), A)).toEqual(['e [/repo/Api/Api.csproj]']);
+    });
+
+    test("an open file the language server reported on lists the live results only: a fixed error leaves at once", () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e'), build(9, 'gone')]]], files(), files(A));
+        // The server reports the error that is still there (the fixed one is not reported)
+        const result = tracker.update([[uri(A), [build(4, 'e'), build(9, 'gone'), live(4, 'e')]]], files(A), files(A));
+        expect(messages(result, A)).toEqual(['e']);
+        // Fixed: the server reports nothing for the file
+        expect(messages(tracker.update([[uri(A), [build(4, 'e'), build(9, 'gone')]]], files(A), files(A)), A)).toEqual([]);
+    });
+
+    test("a change of only the build's diagnostics does not make a file live", () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([], files(A), files());
+        const result = tracker.update([[uri(A), [build(4, 'e')]]], files(A), files(A));
+        expect(messages(result, A)).toEqual(['e [/repo/Api/Api.csproj]']);
+    });
+
+    test('a new build of an open live file is replaced by the live results too', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [live(4, 'e')]]], files(A), files(A));
+        tracker.buildStarted();
+        const result = tracker.update([[uri(A), [live(4, 'e'), build(4, 'e')]]], files(A), files(A));
+        expect(messages(result, A)).toEqual(['e']);
+    });
+
+    test("a live file closed keeps its last live errors and warnings, not the build's, until the next build", () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e'), build(9, 'fixed')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), build(9, 'fixed'), live(4, 'e'), live(5, 'hint', Hint), live(6, 'w', Warning)]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        // The server's diagnostics of the closed file are gone; the build's stay in VS Code
+        const closed = tracker.update([[uri(A), [build(4, 'e'), build(9, 'fixed')]]], files(), files(A));
+        expect(messages(closed, A)).toEqual(['e', 'w']);
+        // Also when VS Code has nothing for the file
+        expect(messages(tracker.update([], files(), files(A)), A)).toEqual(['e', 'w']);
+
+        tracker.buildStarted();
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A)), A)).toEqual(['e [/repo/Api/Api.csproj]']);
+    });
+
+    test('a closed file without live errors lists nothing until the next build', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), live(5, 'hint', Hint)]]], files(A), files(A));
+        tracker.update([[uri(A), [build(4, 'e')]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A)), A)).toEqual([]);
+    });
+
+    test('closing a file that never was live changes nothing', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files()), A)).toEqual(['e [/repo/Api/Api.csproj]']);
+    });
+
+    test('a file opened again lists the live results once the server reports', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), live(4, 'e')]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        // Opened again, fixed meanwhile: the server reports nothing new yet, so the closed file's errors stay
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(A), files()), A)).toEqual(['e']);
+        expect(messages(tracker.update([[uri(A), [build(4, 'e'), live(7, 'new')]]], files(A), files(A)), A)).toEqual(['new']);
+    });
+
+    test('only code files become live; other files and other open files keep the build result', () => {
+        const tracker = new LiveDiagnostics();
+        const csproj = '/repo/Api/Api.csproj';
+        const result = tracker.update([
+            [uri(csproj), [build(0, 'NU1603'), live(0, 'xml')]],
+            [uri(B), [build(2, 'b')]],
+        ], files(csproj), files(csproj, B));
+        expect(messages(result, csproj)).toEqual(['NU1603 [/repo/Api/Api.csproj]', 'xml']);
+        expect(messages(result, B)).toEqual(['b [/repo/Api/Api.csproj]']);
+    });
+
+    test('non-file diagnostics pass through', () => {
+        const tracker = new LiveDiagnostics();
+        const git = { fsPath: A, scheme: 'git' } as any;
+        expect(tracker.update([[git, [live(1, 'x')]]], files(A), files(A))).toEqual([[git, [live(1, 'x')]]]);
+    });
+});

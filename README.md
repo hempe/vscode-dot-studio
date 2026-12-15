@@ -71,7 +71,7 @@ Packages expand into the packages they bring in, levels deep. Analyzers list the
 
 ### Error List
 
-An Error List like Visual Studio's: a sortable, filterable table of errors, warnings and messages from builds and the language server, with column filters and links to each code's documentation. Ctrl+Shift+B builds the solution.
+An Error List like Visual Studio's: a sortable, filterable table of errors, warnings and messages from builds and the language server, with column filters and links to each code's documentation. Live for open files, like Visual Studio's default: an error you fix there leaves the list at once. Ctrl+Shift+B builds the solution.
 
 ![The Error List with two warnings](docs/images/error-list.png)
 

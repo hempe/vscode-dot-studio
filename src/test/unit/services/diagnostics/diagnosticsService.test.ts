@@ -3,7 +3,7 @@ jest.mock('vscode', () => ({
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
 }), { virtual: true });
 
-import { collectDiagnostics, countDiagnostics, countFiles, documentationUrl } from '../../../../services/diagnostics/diagnosticsService';
+import { collectDiagnostics, countDiagnostics, countFiles, documentationUrl, isBuildTask } from '../../../../services/diagnostics/diagnosticsService';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
 
 const ALL = { errors: true, warnings: true, infos: true };
@@ -132,5 +132,13 @@ describe('severity filter and documentation links', () => {
         expect(documentationUrl('IDE0090')).toBe('https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0090');
         expect(documentationUrl('CA1822')).toBe('https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1822');
         expect(documentationUrl('NETSDK1226')).toBe('https://learn.microsoft.com/dotnet/core/tools/sdk-errors/netsdk1226');
+    });
+});
+
+describe('isBuildTask', () => {
+    test('a task with $msCompile or of the Build group is a build', () => {
+        expect(isBuildTask({ problemMatchers: ['$msCompile'], group: undefined })).toBe(true);
+        expect(isBuildTask({ problemMatchers: [], group: { id: 'build' } as any })).toBe(true);
+        expect(isBuildTask({ problemMatchers: ['$tsc'], group: { id: 'test' } as any })).toBe(false);
     });
 });

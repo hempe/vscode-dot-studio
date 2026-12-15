@@ -75,7 +75,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Two fixes for what people coming from Visual Studio notice first (decided 2026-12-15, part of 1.4):
 
-1. [ ] **Error List: fixed errors leave at once** (S): in Visual Studio an error fixed in an open document leaves the Error List as soon as IntelliSense no longer reports it; here a build's entry stays until the next build. For open files the live results replace the build's entries; files that are not open keep the build's result (no full-solution analysis by default). README: "live for open files, like Visual Studio's default"
+1. [x] **Error List: fixed errors leave at once** (S): in Visual Studio an error fixed in an open document leaves the Error List as soon as IntelliSense no longer reports it; here a build's entry stays until the next build. For open files the live results replace the build's entries; files that are not open keep the build's result (no full-solution analysis by default). README: "live for open files, like Visual Studio's default"
 2. [ ] **Hot Reload while debugging** (M–L, probe first): Visual Studio applies code changes in the F5 debug session; here Hot Reload is `dotnet watch` without the debugger. Probe: an F5 mode that runs `dotnet watch` and attaches the debugger to the app process (again after each restart); measure with both C# extensions how breakpoints bind in changed methods. In 1.4 only if it passes the ship gate; otherwise 1.5, and the README says plainly how Hot Reload works
 
 ## 1.5 (proposed 2026-12-11, scope to confirm)

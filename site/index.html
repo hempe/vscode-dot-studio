@@ -311,7 +311,7 @@
       <ul class="points">
         <li><h3>Refactorings</h3><p>Change Signature, Extract Class, Extract Superclass, Extract Members to Partial Class, Pull Members Up / Push Members Down, Use Base Type Where Possible, Convert Abstract Class ↔ Interface, Move Type to Namespace, an Extract Method checked by the compiler; Extract Interface with a dialog like Visual Studio's, next to the server's own.</p></li>
         <li><h3>Code Cleanup</h3><p>Formatting, unused usings and <code>.editorconfig</code> fixes (<code>dotnet format</code>) from the context menu of a file, folder, project or solution; <kbd>Ctrl+K, Ctrl+E</kbd> for the open file.</p></li>
-        <li><h3>Error List</h3><p>Build and language-server diagnostics in one sortable table, with links to each rule's docs. It shows the last build's errors plus live errors for open files.</p></li>
+        <li><h3>Error List</h3><p>Build and language-server diagnostics in one sortable table, with links to each rule's docs. It shows the last build's errors, live for open files like Visual Studio's default: a fixed error leaves at once.</p></li>
       </ul>
     </div>
     <a class="more" href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/enhanced-refactorings.md">All refactorings →</a>
@@ -395,7 +395,6 @@
       </ul></div>
       <div><h3>Different, and not there</h3><ul class="list">
         <li>C# editing and the debugger come from the C# extension (Microsoft's, or the open-source fork)</li>
-        <li>The Error List shows the last build's errors plus live errors for open files</li>
         <li>Hot Reload runs without the debugger; no Edit and Continue</li>
         <li>No WinForms or XAML designers</li>
         <li>Publish to Folder only; Azure, container, FTP and IIS profiles publish from Visual Studio</li>
