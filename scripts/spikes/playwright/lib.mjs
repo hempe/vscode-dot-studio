@@ -374,6 +374,15 @@ export async function runCommand(win, title) {
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
     await win.keyboard.type(title);
     await win.waitForTimeout(900);
+    // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
+    // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
+    const focused = win.locator('.quick-input-list .monaco-list-row.focused .label-name').first();
+    const label = new RegExp(`^\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    for (let i = 0; i < 8 && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() !== title; i++) {
+        const row = win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).first();
+        if (await row.count()) { await row.click(); return; }
+        await win.waitForTimeout(250);
+    }
     await win.keyboard.press('Enter');
 }
 
