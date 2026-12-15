@@ -1235,5 +1235,9 @@
   "no solution folder": "no solution folder",
   "{0} is already in the solution.": "{0} is already in the solution.",
   "Solution folder '{0}' not found.": "Solution folder '{0}' not found.",
-  "The solution has no C#, Visual Basic or F# projects.": "The solution has no C#, Visual Basic or F# projects."
+  "The solution has no C#, Visual Basic or F# projects.": "The solution has no C#, Visual Basic or F# projects.",
+  "Solution folder \"{0}\" already exists": "Solution folder \"{0}\" already exists",
+  "Solution folder \"{0}\" already exists there": "Solution folder \"{0}\" already exists there",
+  "Solution folder \"{0}\" cannot be moved into itself": "Solution folder \"{0}\" cannot be moved into itself",
+  "A solution folder named \"{0}\" already exists here": "A solution folder named \"{0}\" already exists here"
 }

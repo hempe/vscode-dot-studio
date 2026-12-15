@@ -1,3 +1,5 @@
+import { t } from '../core/i18n';
+
 /**
  * Text-based editing of .slnx (XML-based) solution files
  *
@@ -31,7 +33,7 @@ export class SolutionXFileEditor {
 
         const key = segments.join('/');
         if (this.findFolders(content).some(f => f.key === key)) {
-            throw new Error(`Solution folder "${segments[segments.length - 1]}" already exists`);
+            throw new Error(t('Solution folder "{0}" already exists', segments[segments.length - 1]));
         }
 
         return this.ensureFolderElements(content, segments);
@@ -59,7 +61,7 @@ export class SolutionXFileEditor {
         const newKey = [...segments.slice(0, -1), newName].join('/');
         if (newKey.toLowerCase() !== key.toLowerCase() &&
             this.findFolders(content).some(f => f.key === newKey || f.key.startsWith(newKey + '/'))) {
-            throw new Error(`Solution folder "${newName}" already exists`);
+            throw new Error(t('Solution folder "{0}" already exists', newName));
         }
 
         return this.rekeyFolders(content, key, newKey);
@@ -165,14 +167,14 @@ export class SolutionXFileEditor {
         const key = segments.join('/');
         const newKey = [...targetSegments, name].join('/');
         if (`${targetSegments.join('/')}/`.toLowerCase().startsWith(`${key}/`.toLowerCase())) {
-            throw new Error(`Solution folder "${name}" cannot be moved into itself`);
+            throw new Error(t('Solution folder "{0}" cannot be moved into itself', name));
         }
         if (newKey.toLowerCase() === key.toLowerCase()) {
             return content;
         }
         const taken = newKey.toLowerCase();
         if (this.findFolders(content).some(f => f.key.toLowerCase() === taken || f.key.toLowerCase().startsWith(`${taken}/`))) {
-            throw new Error(`Solution folder "${name}" already exists there`);
+            throw new Error(t('Solution folder "{0}" already exists there', name));
         }
         return this.rekeyFolders(this.ensureFolderElements(content, targetSegments), key, newKey);
     }
