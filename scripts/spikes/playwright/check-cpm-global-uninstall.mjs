@@ -1,17 +1,19 @@
 // manual-testing.md, Central Package Management, global packages and uninstall, on a copy of src/__fixtures__/central-packages/cpm whose packages
 // come from a local feed (cpm-lib.mjs):
-// - Update Selected on the solution's Updates tab with two central packages (Newtonsoft.Json, Serilog) asks at most once and writes both
+// - Update Selected with two central packages (Newtonsoft.Json, Serilog) that reach another project asks once and writes both: on App's
+//   Updates tab (OptOut uses both too); the solution's tab selects every project of a package, so it reaches no other and asks nothing
 // - Uninstall Microsoft.SourceLink.GitHub on App: the question names App, GlobalOnly and Override; Remove from This Project Only adds
 //   <GlobalPackageReference Remove="..." /> to App.csproj only
 // - Install of the global package on OptOut takes its opt-out back (the Remove item goes)
 // - Remove for All Projects deletes the GlobalPackageReference from Directory.Packages.props
 // - Uninstall Polly from App asks whether to remove its now unused PackageVersion: Cancel keeps it in Packages.Extra.props; Uninstall of Serilog
 //   from OptOut and then App, answered with Remove, takes its PackageVersion out of Directory.Packages.props
-import { openSolutionExplorer, settle, modal, part, check, clearToasts, openNuGetManager } from './lib.mjs';
+import { openSolutionExplorer, settle, modal, part, check, clearToasts } from './lib.mjs';
 import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, button, text, packageRow, search } from './cpm-lib.mjs';
 
 const SOURCELINK = 'Microsoft.SourceLink.GitHub';
-const cpm = await prepareCpm();
+// OptOut uses the central Newtonsoft.Json too: an update of Newtonsoft.Json and Serilog from App reaches it with both
+const cpm = await prepareCpm({ files: { 'OptOut/OptOut.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n\n  <ItemGroup>\n    <PackageReference Include="Serilog" />\n    <PackageReference Include="Newtonsoft.Json" />\n    <GlobalPackageReference Remove="Microsoft.SourceLink.GitHub" />\n  </ItemGroup>\n\n</Project>\n' } });
 const { app, win } = await launch(cpm.ws);
 try {
     const tree = await openSolutionExplorer(win);
@@ -19,7 +21,9 @@ try {
     await clearToasts(win);
 
     await part('Update Selected with two central packages', async () => {
-        const manager = await openNuGetManager(win);
+        // In the solution's manager every project of a package is selected, so nothing else is reached and nothing is asked; App's
+        // Updates tab reaches OptOut with both packages: one question for the two
+        const manager = await openProjectManager(win, tree, 'App');
         await openTab(win, manager, 'Updates');
         for (const id of ['Newtonsoft.Json', 'Serilog']) {
             await packageRow(manager, id).getByRole('checkbox').evaluate(e => e.click());
@@ -27,22 +31,19 @@ try {
         }
         check('two packages ticked', await until(win, async () => /Update Selected \(2\)/.test(await text(manager)), 10), (await text(manager)).slice(0, 600));
         await button(manager, 'Update Selected (2)').click();
-        let questions = 0;
         const texts = [];
         // Every question that comes is counted and answered with Update All Projects
         const end = Date.now() + 60000;
         while (Date.now() < end) {
             const question = await modal(win, 2);
-            if (question) { questions++; texts.push(question.text); await question.press('Update All Projects').catch(() => question.press('OK')); continue; }
-            if (/<PackageVersion Include="Serilog" Version="4\.0\.0" \/>/.test(cpm.read('Directory.Packages.props'))
-                && /<PackageVersion Include="Newtonsoft\.Json" Version="13\.0\.3" \/>/.test(cpm.read('Directory.Packages.props'))) break;
+            if (question) { texts.push(question.text); await question.press('Update All Projects').catch(() => question.press('OK')); continue; }
+            const props = cpm.read('Directory.Packages.props');
+            if (/Include="Serilog" Version="4\.0\.0"/.test(props) && /Include="Newtonsoft\.Json" Version="13\.0\.3"/.test(props)) break;
         }
-        console.log(`Update Selected asked ${questions} time(s): ${JSON.stringify(texts)}`);
-        check('Update Selected asks at most once', questions <= 1, JSON.stringify(texts));
+        check('Update Selected asks once, for both packages', texts.length === 1 && /Change the central versions of 2 packages\?/.test(texts[0]) && /OptOut/.test(texts[0]), JSON.stringify(texts));
         const props = cpm.read('Directory.Packages.props');
         check('Directory.Packages.props has Serilog 4.0.0 and Newtonsoft.Json 13.0.3', /Include="Serilog" Version="4\.0\.0"/.test(props) && /Include="Newtonsoft\.Json" Version="13\.0\.3"/.test(props), props);
-        await until(win, async () => !/VersionOverride="13\.0\.2"/.test(cpm.read('Override/Override.csproj')), 30);
-        check('Override\'s VersionOverride 13.0.2 is updated (or removed at the central version)', !/VersionOverride="13\.0\.2"/.test(cpm.read('Override/Override.csproj')), cpm.read('Override/Override.csproj'));
+        check('OptOut gets no VersionOverride', !/VersionOverride/.test(cpm.read('OptOut/OptOut.csproj')));
         await win.waitForTimeout(3000);
         await clearToasts(win);
         await closeEditors(win);
@@ -67,7 +68,7 @@ try {
 
     await part('Install on OptOut takes its opt-out back', async () => {
         const manager = await openProjectManager(win, tree, 'OptOut');
-        await search(win, manager, 'Humanizer');
+        await search(win, manager, 'SourceLink');
         await selectPackage(win, manager, SOURCELINK);
         await button(manager, 'Install').click();
         const question = await modal(win, 5);

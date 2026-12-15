@@ -53,7 +53,7 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const restored = restore ? await sh(ws, `dotnet restore ${restore} --disable-build-servers`) : '';
     if (restore && /error/i.test(restored) && !/0 Error/.test(restored)) console.log(`restore said:\n${restored}\nbuild said:\n${built}`);
     const read = rel => readFileSync(join(ws.folder, rel), 'utf8');
-    const write = (rel, text) => writeFileSync(join(ws.folder, rel), text);
+    const write = (rel, text) => { mkdirSync(join(ws.folder, rel, '..'), { recursive: true }); writeFileSync(join(ws.folder, rel), text); };
     return { ws, feed, read, write, pack };
 }
 
@@ -193,6 +193,8 @@ export async function search(win, manager, query) {
     await openTab(win, manager, 'Browse');
     const box = manager.getByPlaceholder('Search for packages...');
     await box.fill(query);
+    await win.waitForTimeout(300);
     await box.press('Enter');
+    if (process.env.CPM_DEBUG) console.log(`search box: ${await box.inputValue().catch(e => e.message)}`);
     await until(win, async () => !/Browse \(0\)/.test(await text(manager)), 30);
 }

@@ -39,7 +39,8 @@ try {
         await win.waitForTimeout(3000);
         check('Cancel changes nothing', files() === before);
         await clearToasts(win);
-        await until(win, async () => await button(manager, 'Consolidate (1)').isEnabled() || await button(manager, 'Consolidate').isVisible(), 30);
+        // The tick may have stayed after Cancel
+        await until(win, async () => /Newtonsoft\.Json/.test(await text(manager)), 30);
         if (!/Consolidate \(1\)/.test(await text(manager))) await tick('Newtonsoft.Json');
         await button(manager, 'Consolidate (1)').click();
         let questions = 0;
