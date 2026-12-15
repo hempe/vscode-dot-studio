@@ -4,6 +4,7 @@ import { ProjectFileEditor as Xml } from '../../parsers/projectFileEditor';
 import { PackageEdit, applyEdit, globalPackageReferences } from './centralPackageEdits';
 import { CentralEntry } from './centralPackages';
 import { OwnWrites } from '../shared/ownWrites';
+import { writeFileRetrying } from '../shared/writeFileRetrying';
 
 /**
  * Writes planned edits: each file is read once, gets its edits in order, and is written only when it changed.
@@ -26,7 +27,8 @@ export async function applyPackageEdits(edits: readonly PackageEdit[]): Promise<
     const written: typeof changed = [];
     try {
         for (const result of changed) {
-            await fs.promises.writeFile(result.file, result.edited, 'utf8');
+            // Windows: an evaluation (MSBuild) reading the file keeps others from writing it for a moment
+            await writeFileRetrying(result.file, result.edited);
             // The caller evaluates the projects after its restore: the watchers leave this version alone
             OwnWrites.record(result.file);
             written.push(result);

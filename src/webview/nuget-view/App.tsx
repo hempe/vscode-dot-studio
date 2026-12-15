@@ -23,6 +23,12 @@ import { OpenAt, openAtTarget } from './openAt';
 
 const log = logger('NuGetReact');
 
+/** The fresh list with the ticks of the shown one: a package ticked before is ticked still, one no longer listed is gone */
+function keepTicks<L extends LocalNuGetPackage[] | null | undefined>(fresh: L, shown: LocalNuGetPackage[] | null | undefined): L {
+    const ticked = new Set(ensureArray(shown).filter(pkg => pkg.selected).map(pkg => pkg.id));
+    return (ticked.size === 0 || !fresh ? fresh : fresh.map(pkg => ticked.has(pkg.id) ? { ...pkg, selected: true } : pkg)) as L;
+}
+
 export const App: React.FC = () => {
     const [data, setData] = useState<NuGetViewData>({
         installedPackages: [],
@@ -158,11 +164,13 @@ export const App: React.FC = () => {
                     log.debug('NuGet React: Processed installed packages:', safeData.installedPackages);
                     log.debug('NuGet React: Processed consolidate packages:', safeData.consolidatePackages);
 
-                    // The host sends no search results and no consolidate list with a refresh (after an install, a restore): keep what is shown
+                    // The host sends no search results and no consolidate list with a refresh (after an install, a restore): keep what is shown.
+                    // A refresh also comes unasked (a props file changed, an evaluation ended): the ticked packages stay ticked
                     setData(prev => ({
                         ...safeData,
+                        updatesAvailable: keepTicks(safeData.updatesAvailable, prev.updatesAvailable),
                         searchResults: safeData.searchResults?.length ? safeData.searchResults : prev.searchResults,
-                        consolidatePackages: safeData.consolidatePackages?.length ? safeData.consolidatePackages : prev.consolidatePackages,
+                        consolidatePackages: safeData.consolidatePackages?.length ? keepTicks(safeData.consolidatePackages, prev.consolidatePackages) : prev.consolidatePackages,
                         sources: safeData.sources ?? prev.sources,
                         sourceMapping: safeData.sourceMapping ?? prev.sourceMapping,
                         manageSources: safeData.manageSources ?? prev.manageSources,

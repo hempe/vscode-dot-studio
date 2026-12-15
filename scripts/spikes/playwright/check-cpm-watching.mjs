@@ -43,10 +43,13 @@ await part('edits outside, Update Selected and Consolidate', async () => {
         await button(manager, 'Update Selected (1)').click();
         const question = await modal(win, 5);
         if (question) await question.press('Update All Projects').catch(() => {});
-        await until(win, async () => /Include="Newtonsoft\.Json" Version="13\.0\.3"/.test(cpm.read('Directory.Packages.props')), 60);
+        const written = await until(win, async () => /Include="Newtonsoft\.Json" Version="13\.0\.3"/.test(cpm.read('Directory.Packages.props')), 60);
+        // When nothing was written, the notifications tell an update that failed (and why) from one still running or never started
+        const toasts = written ? [] : await win.locator('.notification-toast').allInnerTexts().catch(() => []);
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Newtonsoft.Json');
-        check('after Update Selected Installed shows App v13.0.3 at once', await until(win, async () => (await projectVersions(manager, ['App'])).App === 'v13.0.3', 15), JSON.stringify(await projectVersions(manager, ['App', 'Override'])));
+        check('after Update Selected Installed shows App v13.0.3 at once', await until(win, async () => (await projectVersions(manager, ['App'])).App === 'v13.0.3', 15),
+            JSON.stringify({ ...await projectVersions(manager, ['App', 'Override']), written, question: question?.text, toasts: toasts.map(text => text.replace(/\s+/g, ' ').trim()) }));
         await clearToasts(win);
 
         // Consolidate: Polly (App 8.2.0 central, Legacy 8.0.0) to 8.2.0

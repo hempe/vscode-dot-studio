@@ -266,6 +266,47 @@ describe('NuGet manager: refresh and package source', () => {
                 expect(screen.getByText('Update Selected (1)')).toBeTruthy();
             });
 
+            it('a refresh from the host (a file changed, an evaluation ended) keeps the ticks of the packages still listed', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+                fireEvent.click(rowBox('Serilog'));
+                fireEvent.click(rowBox('Acme.Core'));
+
+                // Acme.Core is up to date now (updated elsewhere): its tick goes with it
+                post({
+                    type: 'nugetData',
+                    payload: {
+                        installedPackages: [], projects: [project, { ...project, name: 'Q', path: 'Q.csproj' }], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                        updatesAvailable: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')],
+                        consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')],
+                    },
+                });
+
+                expect(rowBox('Serilog').checked).toBe(true);
+                expect(rowBox('Acme.Logging').checked).toBe(false);
+                sent.length = 0;
+                fireEvent.click(screen.getByText('Update Selected (1)'));
+                expect(sent.find(message => message.type === 'bulkUpdatePackages').payload.packages.map((p: { id: string }) => p.id)).toEqual(['Serilog']);
+            });
+
+            it('and of the Consolidate list', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));
+                post({ type: 'consolidatePackages', payload: { consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')] } });
+                fireEvent.click(rowBox('Acme.Logging'));
+
+                post({
+                    type: 'nugetData',
+                    payload: {
+                        installedPackages: [], projects: [project, { ...project, name: 'Q', path: 'Q.csproj' }], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                        updatesAvailable: [], consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')],
+                    },
+                });
+
+                expect(rowBox('Acme.Logging').checked).toBe(true);
+                expect(screen.getByText('Consolidate (1)')).toBeTruthy();
+            });
+
             it('Consolidate keeps the ticks a filter hides, too', () => {
                 openLists();
                 fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));
