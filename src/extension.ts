@@ -90,6 +90,7 @@ import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
+import { createDotRushProjectReload } from './services/shared/dotRushReload';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 
 const logger = loggerFn('Extensions');
@@ -605,6 +606,13 @@ export function activate(context: vscode.ExtensionContext) {
     projectWatcher.onDidChange((uri) => handleFileChange(uri, 'changed'));
     projectWatcher.onDidDelete((uri) => handleFileChange(uri, 'deleted'));
 
+    // DotRush as the C# backend: its server does not watch project files, it reloads its workspace when they change
+    const dotRushReload = createDotRushProjectReload();
+    context.subscriptions.push(dotRushReload);
+    for (const event of [projectWatcher.onDidCreate, projectWatcher.onDidChange, projectWatcher.onDidDelete]) {
+        context.subscriptions.push(event(uri => { if (!isExcluded(uri.fsPath, rootOf(uri.fsPath))) { dotRushReload.changed(); } }));
+    }
+
 
     // Launch profiles: the startup configuration follows its launchSettings.json, and the tree shows
     // "Set Launch Profile..." only while the startup project has several profiles
@@ -637,6 +645,7 @@ export function activate(context: vscode.ExtensionContext) {
         // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
         testExplorer.projectFilesChanged([uri.fsPath]);
         // A version the NuGet manager wrote: it evaluates the projects itself, after the restore
+        dotRushReload.changed();
         if (OwnWrites.isOwn(uri.fsPath)) {
             return;
         }
