@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, modal, waitForToast, clearToasts, isolateHome, sh, part,
+    prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts, isolateHome, sh, part,
     settle, check,
 } from './lib.mjs';
 
@@ -39,7 +39,10 @@ try {
         await pickQuick(win, /^WCF Web Service/);
         await pickQuick(win, /Browse for WSDL File/);
         await answerFileDialog(win, join(wsdlDir, 'CardOperations.wsdl'));
+        await waitForInputPrompt(win, /Service reference name/);
         await answerInputBox(win, 'CardsApi');
+        // the namespace box comes in the same widget with the name as its value: typed before it came, the text went into the name box
+        await waitForInputPrompt(win, /Namespace for the generated code/);
         await answerInputBox(win, 'SoapClient.CardsApi');
         const ask = await modal(win, 30);
         check('without dotnet-svcutil it asks to install it', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
@@ -106,7 +109,9 @@ try {
         const ask = await modal(win);
         check('Remove asks', !!ask && /Remove the service reference 'CardsApi'/.test(ask.text), ask?.text);
         await ask?.press('Remove');
-        check('the folder and the empty Connected Services go', await until(() => !existsSync(join(ws.folder, 'SoapClient/Connected Services'))));
+        const connectedServices = join(ws.folder, 'SoapClient/Connected Services');
+        check('the folder and the empty Connected Services go', await until(() => !existsSync(connectedServices)),
+            `Connected Services holds ${JSON.stringify(existsSync(connectedServices) ? readdirSync(connectedServices) : [])}, toasts ${await toastText()}`);
         const project = read('SoapClient/SoapClient.csproj');
         check('WCFMetadata leaves the project, the packages stay', !/WCFMetadata/.test(project) && /System\.ServiceModel\.Http/.test(project), project);
         check('the tree drops CardsApi', await until(async () => !await rowInfo(tree, 'CardsApi'), 20));

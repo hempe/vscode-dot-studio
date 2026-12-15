@@ -430,6 +430,17 @@ export async function answerInputBox(win, text, seconds = 15) {
     await answerInput(win, text);
 }
 
+/** Waits until the open input box shows a prompt that matches: the next input box reuses the widget, so text typed before it came went
+ *  into the one just answered and the next one kept its default value */
+export async function waitForInputPrompt(win, pattern, seconds = 15) {
+    const widget = win.locator('.quick-input-widget');
+    for (let i = 0; i < seconds * 4; i++) {
+        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText().catch(() => ''))) return true;
+        await win.waitForTimeout(250);
+    }
+    return false;
+}
+
 /** Answers the simple open dialog (files.simpleDialog.enable) with a path; waits for the dialog first (its ".." row), or the path goes into
  *  the quick pick before it and the dialog then opens on its folder */
 export async function answerFileDialog(win, file, seconds = 15) {
