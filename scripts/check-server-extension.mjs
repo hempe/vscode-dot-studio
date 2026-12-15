@@ -192,7 +192,15 @@ try {
         console.log(`(the server has no handlers in the first assembly, using ${path.relative(repo, dlls[assembly])})`);
       }
     }
-    return reply?.response ? JSON.parse(reply.response) : undefined;
+    if (!reply?.response) return undefined;
+    // Handlers answer { value, refusal, error } since 1.3.0 (a refusal or an exception reaches the client with its reason)
+    const answer = JSON.parse(reply.response);
+    if (answer && typeof answer === 'object' && ('value' in answer || 'refusal' in answer || 'error' in answer)) {
+      if (answer.error) throw new Error(`${handler}: ${answer.error}`);
+      if (answer.refusal) return { refusal: answer.refusal };
+      return answer.value;
+    }
+    return answer;
   };
   const probe = async (handler, position, ok) => {
     try {
