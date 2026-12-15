@@ -149,25 +149,15 @@ try {
         const settings = readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8');
         console.log(`      .vscode/settings.json: ${settings.replace(/\s+/g, ' ')}`);
         check('DotRush is told to load Core.slnx (dotrush.roslyn.projectOrSolutionFiles)', /dotrush\.roslyn\.projectOrSolutionFiles[^\]]*Core\.slnx/.test(settings), settings);
-        // Its server reloads: a new error typed into a file of Shop.Worker (not in Core.slnx) is not reported any more, one in Shop.Core is
-        await win.waitForTimeout(45000);
-        const squiggles = () => win.locator('.monaco-editor .squiggly-error').count();
-        const addError = async file => {
-            await openFile(file);
-            const before = await squiggles();
-            await win.keyboard.press('Control+g');
-            await win.keyboard.type('7');
-            await win.keyboard.press('Enter');
-            await win.keyboard.press('End');
-            await win.keyboard.press('Enter');
-            await win.keyboard.type('bool y = 42;');
-            await win.keyboard.press('Escape');
-            const more = await waitFor(async () => await squiggles() > before, 40);
-            console.log(`      ${file}: ${before} squiggles before, ${await squiggles()} after`);
-            return more;
-        };
-        check('after the reload a new error in ProbeError.cs (Shop.Core, in Core.slnx) is reported', await addError('ProbeError.cs'));
-        check('after the reload a new error in ProbeWorkerError.cs (Shop.Worker, not in Core.slnx) is not reported: DotRush loaded Core.slnx', !await addError('ProbeWorkerError.cs'));
+        // Its server reloads: its progress in the status bar names what it indexes ("Indexing Contoso" at the start)
+        const seen = new Set();
+        await waitFor(async () => {
+            const text = (await win.locator('.statusbar').innerText().catch(() => '')).replace(/\s+/g, ' ');
+            for (const m of text.matchAll(/(Indexing|Restoring|Compiling|Loading)\s+\S+/gi)) seen.add(m[0]);
+            return false;
+        }, 60);
+        console.log(`      DotRush progress seen after Load: ${JSON.stringify([...seen])}`);
+        check('DotRush reloads with Core.slnx (its progress names Core\'s project, none of Contoso\'s others)', [...seen].some(s => /Core\b/.test(s)) && ![...seen].some(s => /Contoso|Shop\.Web|Shop\.Worker|Tests/.test(s)), JSON.stringify([...seen]));
     });
 } finally {
     const ext = readdirSync(join(ws.work, 'extensions')).find(n => n.startsWith('nromanov.dotrush'));

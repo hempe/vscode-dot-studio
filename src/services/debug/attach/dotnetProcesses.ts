@@ -71,8 +71,9 @@ function isTooling(file: string): boolean {
     if (TOOLING.has(name) || name.startsWith('microsoft.codeanalysis.')) {
         return true;
     }
-    // The SDK's own tools (<dotnet>/sdk/<version>/...) and the C# extension's servers (.roslyn, .razor)
-    return /[\\/]sdk[\\/]\d+\.\d+/.test(file) || /[\\/]\.(roslyn|roslynDevKit|razor)[\\/]/.test(file);
+    // The SDK's own tools (<dotnet>/sdk/<version>/...), the C# extension's servers (.roslyn, .razor) and DotRush's server, host and debugger
+    return /[\\/]sdk[\\/]\d+\.\d+/.test(file) || /[\\/]\.(roslyn|roslynDevKit|razor)[\\/]/.test(file)
+        || /[\\/]nromanov\.dotrush-[^\\/]*[\\/]extension[\\/]bin[\\/]/i.test(file);
 }
 
 /** The file name of a path in either separator style, without .dll/.exe */

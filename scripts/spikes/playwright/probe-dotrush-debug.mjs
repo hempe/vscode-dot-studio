@@ -83,11 +83,21 @@ try {
     await breakpointIn('Index.cshtml.cs', 10);
 
     await part('F5', async () => {
-        await runCommand(win, 'Debug: Start Debugging');
+        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+        await win.keyboard.press('F5');
+        await win.waitForTimeout(3000);
+        console.log(`      after F5: quick input ${JSON.stringify(await win.locator('.quick-input-widget:visible .monaco-list-row').allInnerTexts().catch(() => []))}; toasts ${JSON.stringify(await win.locator('.notification-toast').allInnerTexts().catch(() => []))}`);
         const started = await waitFor(async () => await answers(PORT) || await answers(5000), 240);
         const text = `${await output()}\n${await terminal()}`;
         console.log(`      output:\n${text.split('\n').filter(l => /launch profile|applied|Hosting environment|Now listening|error|exception/i.test(l)).slice(0, 12).map(l => `        ${l}`).join('\n')}`);
-        if (!started) { await screenshotFailure(win); console.log(text.slice(-2000)); }
+        if (!started) {
+            await screenshotFailure(win);
+            console.log(text.slice(-2000));
+            await runCommand(win, 'Notifications: Show Notifications');
+            await win.waitForTimeout(1000);
+            console.log(`      notifications: ${(await win.locator('.notifications-center .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ')).join(' | ')}`);
+            await runCommand(win, 'Notifications: Hide Notifications');
+        }
         check('F5 starts Shop.Web under DotRush\'s debugger', started && await toolbar.isVisible());
         check(`on the profile's port ${PORT} (not on 5000)`, await answers(PORT) && !await answers(5000), `5000: ${await answers(5000)}`);
         check('in Development (the profile\'s environment)', /Hosting environment:\s*Development/.test(text), (text.match(/Hosting environment:\s*\w+/) ?? ['none'])[0]);
@@ -114,7 +124,8 @@ try {
         external = spawn('dotnet', [dll], { cwd: join(ws.folder, 'src/Shop.Web'), env: { ...process.env, ASPNETCORE_URLS: `http://localhost:${ATTACH_PORT}` }, stdio: 'ignore' });
         check('Shop.Web runs outside VS Code', await waitFor(() => answers(ATTACH_PORT), 60));
         await runCommand(win, '.NET: Attach to Process...');
-        const items = await (async () => { for (let i = 0; i < 30; i++) { const q = await win.locator('.quick-input-widget .monaco-list-row').allInnerTexts().catch(() => []); if (q.length) return q; await win.waitForTimeout(500); } return []; })();
+        await win.waitForTimeout(3000);
+        const items = await (async () => { for (let i = 0; i < 30; i++) { const q = await win.locator('.quick-input-widget .monaco-list-row').allInnerTexts().catch(() => []); if (q.length && !q.some(t => /Attach to Process\.\.\./.test(t))) return q; await win.waitForTimeout(500); } return []; })();
         console.log(`      attach list: ${JSON.stringify(items.map(i => i.replace(/\s+/g, ' ')).slice(0, 5))}`);
         check('the list has Shop.Web with its pid', items.some(i => i.includes(String(external.pid)) || /Shop\.Web/.test(i)), JSON.stringify(items));
         await win.keyboard.type(String(external.pid));
