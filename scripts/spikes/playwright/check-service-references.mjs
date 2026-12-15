@@ -24,6 +24,9 @@ const wsdlDir = join(ws.work, 'wsdl');
 mkdirSync(wsdlDir);
 copyFileSync(join(ws.folder, 'CardService/Connected Services/CardOperations/CardOperations.wsdl'), join(wsdlDir, 'CardOperations.wsdl'));
 const read = p => readFileSync(join(ws.folder, p), 'utf8');
+// While `dotnet new tool-manifest` and `dotnet tool install` write the manifest, Windows refuses to open it (EBUSY, CI run 49654664755):
+// polled, a file that cannot be read yet counts as not written yet
+const readWhileWritten = p => { try { return existsSync(join(ws.folder, p)) ? read(p) : ''; } catch { return ''; } };
 const refDir = 'SoapClient/Connected Services/CardsApi';
 
 const { app, win } = await launch(ws);
@@ -48,7 +51,7 @@ try {
         check('without dotnet-svcutil it asks to install it', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
         await ask?.press('Install for this Repository');
         const seen = new Set();
-        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return ['dotnet-tools.json', '.config/dotnet-tools.json'].some(f => existsSync(join(ws.folder, f)) && /dotnet-svcutil/i.test(read(f))); }, 180);
+        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return ['dotnet-tools.json', '.config/dotnet-tools.json'].some(f => /dotnet-svcutil/i.test(readWhileWritten(f))); }, 180);
         const manifests = () => readdirSync(ws.folder, { recursive: true }).filter(f => /dotnet-tools\.json$/.test(f));
         check('Install for this Repository writes dotnet-tools.json with dotnet-svcutil', installed, `manifests ${JSON.stringify(manifests())}, toasts ${JSON.stringify([...seen])}`);
         // the message may have come (and gone) while the manifest was waited for
