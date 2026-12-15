@@ -17,7 +17,6 @@ const direct = label => new Promise(resolve => {
         resolve();
     });
 });
-if (process.platform === 'win32') for (let i = 0; i < 3; i++) await direct(`cold ${i}`);
 
 const folderName = 'Prüfung-测试';
 const base = prepareWorkspace({});
@@ -35,6 +34,8 @@ start('dotnet', [join(out, 'Shop.Web.dll')]);
 const walk = dir => existsSync(dir) ? readdirSync(dir).flatMap(n => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; }) : [];
 const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
 try {
+    // the first PowerShell process list on this runner, while VS Code, Roslyn and the build of the solution's tree start
+    if (process.platform === 'win32') { await direct('cold during VS Code start'); await direct('second during VS Code start'); }
     const tree = await openSolutionExplorer(win);
     await settle(win, tree);
     for (let attempt = 0; attempt < 6; attempt++) {
