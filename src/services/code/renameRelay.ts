@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { logger } from '../../core/logger';
-import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
+import { CSHARP_EXTENSIONS, DOTRUSH_EXTENSION } from '../shared/csharpExtensionCheck';
 
 const log = logger('RenameRelay');
 
@@ -74,7 +74,7 @@ export function renameRelay(skip: () => boolean = () => false): vscode.RenamePro
  * registered again once the C# extension's server is up (it registers its provider then) and whenever a C# editor comes up (after a server restart).
  */
 export function registerRenameRelay(context: vscode.ExtensionContext, skip?: () => boolean): void {
-    const ids = Object.values(CSHARP_EXTENSIONS).filter(id => vscode.extensions.getExtension(id));
+    const ids = [...Object.values(CSHARP_EXTENSIONS), DOTRUSH_EXTENSION].filter(id => vscode.extensions.getExtension(id));
     if (ids.length === 0) {
         return;
     }
