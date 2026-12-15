@@ -147,7 +147,8 @@ try {
         console.log(`      toasts: ${JSON.stringify(await toasts(win))}; center: ${(await win.locator('.notifications-center').innerText().catch(() => '')).replace(/\s+/g, ' ')}`);
         const written = () => /dotrush/.test(readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8'));
         for (let i = 0; i < 5 && !written(); i++) {
-            if (await load.isVisible().catch(() => false)) await load.click({ force: true }).catch(() => {});
+            if (i % 2 === 0 && await load.isVisible().catch(() => false)) await load.click({ force: true }).catch(() => {});
+            else await runCommand(win, 'Notifications: Accept Notification Primary Action').catch(() => {});
             await win.waitForTimeout(2000);
         }
         const settings = readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8');
