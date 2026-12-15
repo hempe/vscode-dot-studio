@@ -152,6 +152,9 @@ try {
     });
 
     await part('solution', async () => {
+        // Messy again: how much the cancelled run left to do depends on when Cancel landed (on CI it once took 9 s, step 2 had finished,
+        // and this run found nothing to change)
+        for (const [file, text] of Object.entries(files)) if (/Messy\w*\.cs$/.test(file)) writeFileSync(path(file), text);
         await watchProgress();
         await contextMenu(win, tree, 'Contoso', ['Code Cleanup']);
         const done = await finished();
