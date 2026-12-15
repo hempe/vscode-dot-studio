@@ -6,6 +6,7 @@ import type { Solution } from '../../../core/Solution';
 import { NodeId } from '../nodeIdService';
 import { deleteProjectPlan } from '../../project/deleteProject';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 import { isSaveCancelled } from '../../../core/saveCancelled';
 import { deleteToTrash } from '../../shared/deleteToTrash';
 import { isMsbuildProjectFile, PROJECT_FILE_EXTENSIONS } from '../../../parsers/projectKind';
@@ -45,7 +46,7 @@ export async function handleRemoveSolutionItem(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error removing solution item:', error);
-        vscode.window.showErrorMessage(t('Error removing solution item: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing solution item: {0}', errorReason(error)));
     }
 }
 
@@ -85,7 +86,7 @@ export async function handleAddExistingProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding existing project:', error);
-        vscode.window.showErrorMessage(t('Error adding existing project: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding existing project: {0}', errorReason(error)));
     }
 }
 
@@ -112,7 +113,7 @@ export async function handleAddSolutionFolder(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding solution folder:', error);
-        vscode.window.showErrorMessage(t('Error adding solution folder: {0}', error instanceof Error ? error.message : error));
+        vscode.window.showErrorMessage(t('Error adding solution folder: {0}', errorReason(error)));
     }
 }
 
@@ -154,7 +155,7 @@ export async function handleRemoveSolutionFolder(nodeId: NodeId): Promise<void> 
             return;
         }
         log.error('Error removing solution folder:', error);
-        vscode.window.showErrorMessage(t('Error removing solution folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing solution folder: {0}', errorReason(error)));
     }
 }
 
@@ -218,7 +219,7 @@ export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding solution item:', error);
-        vscode.window.showErrorMessage(t('Error adding solution item: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding solution item: {0}', errorReason(error)));
     }
 }
 
@@ -254,7 +255,7 @@ export async function handleRemoveProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error removing project:', error);
-        vscode.window.showErrorMessage(t('Error removing project: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing project: {0}', errorReason(error)));
     }
 }
 
@@ -298,7 +299,7 @@ export async function handleDeleteProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error deleting project:', error);
-        vscode.window.showErrorMessage(t('Error deleting project: {0}', error));
+        vscode.window.showErrorMessage(t('Error deleting project: {0}', errorReason(error)));
     }
 }
 
@@ -334,6 +335,6 @@ export async function handleSetStartupProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error setting startup project:', error);
-        vscode.window.showErrorMessage(t('Error setting startup project: {0}', error));
+        vscode.window.showErrorMessage(t('Error setting startup project: {0}', errorReason(error)));
     }
 }

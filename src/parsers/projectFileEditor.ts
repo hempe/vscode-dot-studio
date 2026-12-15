@@ -1,3 +1,5 @@
+import { t } from '../core/i18n';
+
 /**
  * Text-based edits of MSBuild project files (.csproj/.vbproj/.fsproj) that preserve the
  * existing formatting and comments.
@@ -17,10 +19,10 @@ export class ProjectFileEditor {
      */
     static addAssemblyReference(content: string, assemblyName: string, hintPath: string): string {
         if (!assemblyName.trim()) {
-            throw new Error('Invalid assembly name');
+            throw new Error(t('Invalid assembly name'));
         }
         if (this.findAssemblyReferences(content).some(r => r.name.toLowerCase() === assemblyName.toLowerCase())) {
-            throw new Error(`'${assemblyName}' is already referenced`);
+            throw new Error(t('\'{0}\' is already referenced', assemblyName));
         }
 
         const nl = content.includes('\r\n') ? '\r\n' : '\n';

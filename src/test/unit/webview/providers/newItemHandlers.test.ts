@@ -166,7 +166,7 @@ describe('New File: the name entered', () => {
     it('says the file already exists and keeps its content', async () => {
         fs.writeFileSync(at('App', 'Models', 'Order.cs'), 'class Order { }');
         await handleCreateFileAction(parent(), 'Order.cs', host);
-        expect(ui.errors).toEqual(['Error creating file: Error: Order.cs already exists']);
+        expect(ui.errors).toEqual(['Error creating file: Order.cs already exists']);
         expect(fs.readFileSync(at('App', 'Models', 'Order.cs'), 'utf8')).toBe('class Order { }');
     });
 });
@@ -198,7 +198,7 @@ describe('New Folder: the name entered', () => {
     it('says the folder already exists', async () => {
         fs.mkdirSync(at('App', 'Models', 'Orders'));
         await handleCreateFolderAction(parent(), 'Orders', host);
-        expect(ui.errors).toEqual(['Error creating folder: Error: Orders already exists']);
+        expect(ui.errors).toEqual(['Error creating folder: Orders already exists']);
         expect(refreshes).toEqual([]);
     });
 });

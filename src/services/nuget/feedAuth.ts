@@ -8,6 +8,7 @@ import { feedHelp } from './feedHelp';
 import { matchSource, nugetConfigFiles, readSourceCredential, setClearTextPassword, SourceCredential, userConfigDir } from './nugetCredentials';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
+import { errorReason } from '../../core/errorReason';
 
 const log = logger('FeedAuth');
 
@@ -145,7 +146,7 @@ async function enterNewToken(source: PackageSource, credential: SourceCredential
         vscode.window.showInformationMessage(t('Saved the token for \'{0}\' in {1}. Search or install again.', source.name, file));
     } catch (error) {
         log.error('Saving the token failed:', error);
-        vscode.window.showErrorMessage(t('Could not save the token in {0}: {1}', file, error));
+        vscode.window.showErrorMessage(t('Could not save the token in {0}: {1}', file, errorReason(error)));
     }
 }
 

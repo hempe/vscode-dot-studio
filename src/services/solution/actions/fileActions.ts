@@ -16,6 +16,7 @@ import { NodeIdString } from '../../../types/nodeId';
 import { copyName } from './copyName';
 import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 import { deleteToTrash } from '../../shared/deleteToTrash';
 import { Placement } from '../../project/items/fsharpOrder';
 import { addToFsharpProject, owningProject, pastedInFsharpProjects, removeFromFsharpProject } from './compileOrderActions';
@@ -41,7 +42,7 @@ export async function handleOpenFile(nodeId: NodeId): Promise<void> {
         }
     } catch (error) {
         log.error('Error opening file:', error);
-        vscode.window.showErrorMessage(t('Error opening file: {0}', error));
+        vscode.window.showErrorMessage(t('Error opening file: {0}', errorReason(error)));
     }
 }
 
@@ -92,7 +93,7 @@ export async function handleDeleteFile(nodeId: NodeId): Promise<void> {
         }
     } catch (error) {
         log.error('Error deleting file/folder:', error);
-        vscode.window.showErrorMessage(t('Error deleting: {0}', error));
+        vscode.window.showErrorMessage(t('Error deleting: {0}', errorReason(error)));
     }
 }
 
@@ -185,7 +186,7 @@ export async function handleRevealInExplorer(nodeId: NodeId): Promise<void> {
         await vscode.commands.executeCommand('revealFileInOS', uri);
     } catch (error) {
         log.error('Error revealing in explorer:', error);
-        vscode.window.showErrorMessage(t('Error revealing in explorer: {0}', error));
+        vscode.window.showErrorMessage(t('Error revealing in explorer: {0}', errorReason(error)));
     }
 }
 
@@ -284,7 +285,7 @@ export async function createFile(filePath: string): Promise<void> {
         log.info(`File created successfully: ${filePath}`);
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-            throw new Error(`${path.basename(filePath)} already exists`);
+            throw new Error(t('{0} already exists', path.basename(filePath)));
         }
         log.error('Error creating file:', error);
         throw error;
@@ -298,7 +299,7 @@ export async function createFolder(folderPath: string): Promise<void> {
     try {
         log.info(`Creating folder: ${folderPath}`);
         if (fs.existsSync(folderPath)) {
-            throw new Error(`${path.basename(folderPath)} already exists`);
+            throw new Error(t('{0} already exists', path.basename(folderPath)));
         }
         await fs.promises.mkdir(folderPath, { recursive: true });
         log.info(`Folder created successfully: ${folderPath}`);
@@ -396,7 +397,7 @@ export async function handleCopy(nodeId: NodeId): Promise<void> {
         log.info(`Copied to clipboard: ${itemPath}`);
     } catch (error) {
         log.error('Error copying item:', error);
-        vscode.window.showErrorMessage(t('Error copying item: {0}', error));
+        vscode.window.showErrorMessage(t('Error copying item: {0}', errorReason(error)));
     }
 }
 
@@ -417,7 +418,7 @@ export async function handleCut(nodeId: NodeId): Promise<void> {
         log.info(`Cut to clipboard: ${itemPath}`);
     } catch (error) {
         log.error('Error cutting item:', error);
-        vscode.window.showErrorMessage(t('Error cutting item: {0}', error));
+        vscode.window.showErrorMessage(t('Error cutting item: {0}', errorReason(error)));
     }
 }
 
@@ -536,6 +537,6 @@ export async function handlePaste(nodeId: NodeId): Promise<void> {
         }
     } catch (error) {
         log.error('Error pasting item:', error);
-        vscode.window.showErrorMessage(t('Error pasting item: {0}', error));
+        vscode.window.showErrorMessage(t('Error pasting item: {0}', errorReason(error)));
     }
 }

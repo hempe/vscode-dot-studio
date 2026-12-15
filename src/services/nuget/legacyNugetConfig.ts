@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { PackageSource } from './types';
 import { xmlAttribute } from './configXml';
+import { t } from '../../core/i18n';
 
 /**
  * The solution-level `.nuget/NuGet.Config` of the Visual Studio era: Visual Studio reads it, `dotnet restore` and the other
@@ -68,10 +69,10 @@ export function applyLegacyConfig(listed: PackageSource[], solutionDir: string):
 export function moveLegacyConfig(solutionDir: string, mode: 'move' | 'copy'): string {
     const from = legacyConfigPath(solutionDir);
     if (!from) {
-        throw new Error('There is no .nuget/NuGet.Config next to the solution.');
+        throw new Error(t('There is no .nuget/NuGet.Config next to the solution.'));
     }
     if (entryNamed(solutionDir, 'nuget.config', false)) {
-        throw new Error('A nuget.config already exists in the solution folder.');
+        throw new Error(t('A nuget.config already exists in the solution folder.'));
     }
     const to = path.join(solutionDir, 'nuget.config');
     fs.copyFileSync(from, to);

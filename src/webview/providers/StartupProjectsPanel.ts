@@ -142,7 +142,7 @@ export class StartupProjectsPanel {
     private async handle(request: StartupProjectsRequest): Promise<void> {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {
-            throw new Error('No solution is open.');
+            throw new Error(t('No solution is open.'));
         }
         const solutionPath = solution.solutionPath;
         switch (request.type) {

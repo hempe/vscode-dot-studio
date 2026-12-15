@@ -10,6 +10,7 @@ import { sendToUi } from '../../nuget-view/shared';
 import { projectForPath } from '../../../services/templates/templateService';
 import { openNewItemWizard, openNewSolutionItemWizard } from '.././TemplateWizardPanel';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 import { addToFsharpProject } from '../../../services/solution/actions/compileOrderActions';
 
 const log = logger('newItemHandlers');
@@ -82,7 +83,7 @@ export async function handleAddFileAction(parentNodeId: NodeIdString, host: NewI
         log.info(`Sent addTemporaryNode message to webview`);
     } catch (error) {
         log.error('Error handling add file action:', error);
-        vscode.window.showErrorMessage(t('Error adding file: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding file: {0}', errorReason(error)));
     }
 }
 
@@ -113,7 +114,7 @@ export async function handleAddFolderAction(parentNodeId: NodeIdString, host: Ne
         log.info(`Sent addTemporaryNode message to webview for folder`);
     } catch (error) {
         log.error('Error handling add folder action:', error);
-        vscode.window.showErrorMessage(t('Error adding folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding folder: {0}', errorReason(error)));
     }
 }
 
@@ -166,7 +167,7 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         //return host.refreshTree(`File created: ${fileName}`);
     } catch (error) {
         log.error('Error creating file:', error);
-        vscode.window.showErrorMessage(t('Error creating file: {0}', error));
+        vscode.window.showErrorMessage(t('Error creating file: {0}', errorReason(error)));
     }
 }
 
@@ -220,6 +221,6 @@ export async function handleCreateFolderAction(parentNodeId: NodeIdString, folde
         }
     } catch (error) {
         log.error('Error creating folder:', error);
-        vscode.window.showErrorMessage(t('Error creating folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error creating folder: {0}', errorReason(error)));
     }
 }

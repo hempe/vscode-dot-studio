@@ -131,7 +131,7 @@ export class ConfigurationManagerPanel {
     private async handle(request: ConfigurationManagerRequest): Promise<void> {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {
-            throw new Error('No solution is open.');
+            throw new Error(t('No solution is open.'));
         }
         switch (request.type) {
             case 'ready':
