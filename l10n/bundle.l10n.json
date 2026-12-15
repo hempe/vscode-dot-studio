@@ -1003,6 +1003,8 @@
   "Install Globally": "Install Globally",
   "Load": "Load",
   "Load {0} in the C# language server too? This sets dotnet.defaultSolution in the workspace settings and restarts the server.": "Load {0} in the C# language server too? This sets dotnet.defaultSolution in the workspace settings and restarts the server.",
+  "Load {0} in DotRush too? This sets dotrush.roslyn.projectOrSolutionFiles in the workspace settings and reloads its workspace.": "Load {0} in DotRush too? This sets dotrush.roslyn.projectOrSolutionFiles in the workspace settings and reloads its workspace.",
+  "{0} and {1} are both enabled: each runs its own C# language server and debugger, so errors and completions show twice. Disable one of them for this workspace.": "{0} and {1} are both enabled: each runs its own C# language server and debugger, so errors and completions show twice. Disable one of them for this workspace.",
   "Unknown error": "Unknown error",
   "{0} ({1} of {2})": "{0} ({1} of {2})",
   "Code Cleanup of {0} was cancelled.": "Code Cleanup of {0} was cancelled.",

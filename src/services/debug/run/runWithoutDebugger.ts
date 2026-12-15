@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { ChildProcess, spawn } from 'child_process';
 import { splitArguments } from '../monoDebug';
 import { readLaunchProfiles } from '../launch/launchProfiles';
-import { CSHARP_EXTENSIONS } from '../../shared/csharpExtensionCheck';
+import { CSHARP_EXTENSIONS, csharpBackend } from '../../shared/csharpExtensionCheck';
 
 /**
  * "Start without debugging" for the Open VSX C# extension: its debugger (netcoredbg) ignores `noDebug` and starts the program under
@@ -73,6 +73,18 @@ export function debuggerIsNetcoredbg(): boolean {
  * with `launchSettingsProfile` the profile's arguments, URLs and environment, which netcoredbg would not apply
  */
 export class RunWithoutDebuggerProvider implements vscode.DebugConfigurationProvider {
+    /**
+     * DotRush's debugger (clrdbg) reads `launchSettingsProfile` from `launchSettingsFilePath`; without one DotRush's extension fills in
+     * the file of its own startup project (its status bar choice), not the one of the project this launch starts. Named here, before the
+     * variables are substituted (DotRush fills it in after that)
+     */
+    resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
+        if (config.request !== 'launch' || !config.launchSettingsProfile || config.launchSettingsFilePath || typeof config.cwd !== 'string' || csharpBackend() !== 'dotrush') {
+            return config;
+        }
+        return { ...config, launchSettingsFilePath: `${config.cwd.replace(/[\\/]+$/, '')}/Properties/launchSettings.json` };
+    }
+
     resolveDebugConfigurationWithSubstitutedVariables(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
         if (config.request !== 'launch' || !debuggerIsNetcoredbg()) {
             return config;

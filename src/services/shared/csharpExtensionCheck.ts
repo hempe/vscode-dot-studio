@@ -15,10 +15,29 @@ export const CSHARP_EXTENSIONS = {
     openSource: 'muhammad-sammy.csharp',
 } as const;
 
-const DISMISSED_KEY = 'shinobi.csharpExtensionCheck.dismissed';
+/**
+ * DotRush (MIT, Open VSX and Marketplace): its own Roslyn language server and `coreclr` debugger, no C# extension needed. Not a C#
+ * extension for what needs Microsoft's server API (our refactorings, `dotnet.defaultSolution`): no Razor, and its server cannot load our
+ * refactorings (issue #27, probe on the dotrush branch)
+ */
+export const DOTRUSH_EXTENSION = 'nromanov.dotrush';
 
+const DISMISSED_KEY = 'shinobi.csharpExtensionCheck.dismissed';
+const SEVERAL_DISMISSED_KEY = 'shinobi.csharpExtensionCheck.severalDismissed';
+
+const installed = (id: string): boolean => vscode.extensions.getExtension(id) !== undefined;
+
+/** A C# language server and the `coreclr` debugger: one of the C# extensions or DotRush */
 export function hasCSharpExtension(): boolean {
-    return Object.values(CSHARP_EXTENSIONS).some(id => vscode.extensions.getExtension(id) !== undefined);
+    return csharpBackend() !== undefined;
+}
+
+/** Which C# backend runs: a C# extension (also when DotRush is installed too), DotRush alone, or none */
+export function csharpBackend(): 'csharp' | 'dotrush' | undefined {
+    if (Object.values(CSHARP_EXTENSIONS).some(installed)) {
+        return 'csharp';
+    }
+    return installed(DOTRUSH_EXTENSION) ? 'dotrush' : undefined;
 }
 
 /** The extension to suggest: Microsoft's in VS Code, the open source one in other editors */
@@ -30,6 +49,11 @@ export function recommendedCSharpExtension(): string {
 
 /** Warns (once, until dismissed) when no C# extension is installed and offers to install one */
 export async function checkCSharpExtension(context: vscode.ExtensionContext): Promise<void> {
+    const backends = [...Object.values(CSHARP_EXTENSIONS), DOTRUSH_EXTENSION].filter(installed);
+    if (backends.length > 1) {
+        await warnSeveralBackends(context, backends);
+        return;
+    }
     if (hasCSharpExtension() || context.globalState.get<boolean>(DISMISSED_KEY)) {
         return;
     }
@@ -50,6 +74,26 @@ export async function checkCSharpExtension(context: vscode.ExtensionContext): Pr
         await vscode.commands.executeCommand('workbench.extensions.installExtension', id);
     } else if (choice === dismiss) {
         await context.globalState.update(DISMISSED_KEY, true);
+    }
+}
+
+/**
+ * Two C# backends side by side each run a C# language server and register the `coreclr` debugger: errors and completions show twice
+ * and F5 takes either debugger. Warns once (until dismissed); disabling one for the workspace is the user's choice.
+ */
+async function warnSeveralBackends(context: vscode.ExtensionContext, backends: readonly string[]): Promise<void> {
+    if (context.globalState.get<boolean>(SEVERAL_DISMISSED_KEY)) {
+        return;
+    }
+    log.info(`Several C# backends installed: ${backends.join(', ')}`);
+    const dismiss = t("Don't Show Again");
+    const choice = await vscode.window.showWarningMessage(
+        t('{0} and {1} are both enabled: each runs its own C# language server and debugger, so errors and completions show twice. Disable one of them for this workspace.',
+            backends[0], backends[1]),
+        dismiss
+    );
+    if (choice === dismiss) {
+        await context.globalState.update(SEVERAL_DISMISSED_KEY, true);
     }
 }
 

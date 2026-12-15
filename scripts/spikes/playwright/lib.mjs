@@ -74,6 +74,15 @@ export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
  *  and drops a link made after that */
 export function linkCSharp({ work }, csharp, { microsoftOnly = false } = {}) {
     mkdirSync(join(work, 'extensions'), { recursive: true });
+    // PW_CSHARP_EXTENSIONS_DIR: another C# backend instead (the DotRush probe, issue #27): every extension folder in that dir is linked
+    const other = process.env.PW_CSHARP_EXTENSIONS_DIR;
+    if (other) {
+        for (const name of readdirSync(other).filter(n => statSync(join(other, n)).isDirectory())) {
+            if (!existsSync(join(work, 'extensions', name))) symlinkSync(join(other, name), join(work, 'extensions', name));
+        }
+        console.log(`C# backend from ${other}: ${readdirSync(join(work, 'extensions')).join(', ')}`);
+        return;
+    }
     const openVsx = csharp === 'open-vsx';
     const preRelease = csharp === 'pre-release';
     // microsoftOnly: without the Open VSX one, which registers the same debug types (two blazorwasm providers would each start the app)
