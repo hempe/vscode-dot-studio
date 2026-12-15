@@ -1,0 +1,90 @@
+// The Solution watches its own file and the workspace's .vscode/launch.json (review A1-12). An absolute path given to
+// createFileSystemWatcher as a string is a glob: a folder named "Contoso [v2]" or "{copy}" never matches it (seen in VS Code with
+// check-watchers-paths.mjs), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
+// matches the file name only, whatever the folder is called.
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+const patterns: unknown[] = [];
+let workspaceFolder: string | undefined;
+
+jest.mock('vscode', () => {
+    const disposable = { dispose: () => { } };
+    class EventEmitter<T> {
+        private listeners: Array<(value: T) => void> = [];
+        event = (listener: (value: T) => void) => { this.listeners.push(listener); return disposable; };
+        fire(value?: T) { this.listeners.forEach(listener => listener(value as T)); }
+        dispose() { this.listeners = []; }
+    }
+    return {
+        EventEmitter,
+        RelativePattern: class { constructor(public baseUri: unknown, public pattern: string) { } },
+        Uri: { file: (p: string) => ({ fsPath: p }) },
+        workspace: {
+            createFileSystemWatcher: (pattern: unknown) => {
+                patterns.push(pattern);
+                return { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
+            },
+            get workspaceFolders() { return workspaceFolder ? [{ uri: { fsPath: workspaceFolder }, name: 'ws', index: 0 }] : undefined; },
+            getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }),
+        },
+        window: { showWarningMessage: async () => undefined },
+        commands: { executeCommand: async () => undefined },
+    };
+}, { virtual: true });
+
+jest.mock('../../../core/constants', () => ({
+    ...jest.requireActual('../../../core/constants'),
+    isSystemPath: () => false,
+}));
+
+import { Solution } from '../../../core/Solution';
+import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
+
+beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => jest.restoreAllMocks());
+
+/** Where a pattern points: the folder of a RelativePattern and its glob */
+const target = (pattern: unknown) => {
+    const relative = pattern as { baseUri?: { fsPath: string }; pattern?: string };
+    return typeof pattern === 'string' ? { folder: undefined, glob: pattern } : { folder: relative.baseUri?.fsPath, glob: relative.pattern };
+};
+
+describe('the Solution watches its files by folder and name', () => {
+    let dir: string;
+
+    beforeEach(() => {
+        patterns.length = 0;
+        dir = path.join(fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-watchers-'))), 'Contoso [v2] {copy}');
+        fs.mkdirSync(dir);
+        fs.writeFileSync(path.join(dir, 'Contoso.slnx'), '<Solution>\n  <Folder Name="/src/" />\n</Solution>\n');
+        workspaceFolder = dir;
+    });
+
+    afterEach(() => {
+        workspaceFolder = undefined;
+        fs.rmSync(path.dirname(dir), { recursive: true, force: true });
+    });
+
+    it('the solution file: a pattern on its folder, not its path as a glob', async () => {
+        const solution = new Solution(path.join(dir, 'Contoso.slnx'));
+        await solution.ready;
+        try {
+            expect(patterns.map(target)).toContainEqual({ folder: dir, glob: 'Contoso.slnx' });
+            expect(patterns.filter(pattern => typeof pattern === 'string')).toEqual([]);
+        } finally {
+            solution.dispose();
+        }
+    });
+
+    it('launch.json: a pattern on the workspace folder', async () => {
+        const solution = new Solution(path.join(dir, 'Contoso.slnx'));
+        await solution.ready;
+        try {
+            expect(patterns.map(target)).toContainEqual({ folder: dir, glob: '.vscode/launch.json' });
+        } finally {
+            solution.dispose();
+        }
+    });
+});

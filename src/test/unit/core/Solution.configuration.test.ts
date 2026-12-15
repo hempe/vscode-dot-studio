@@ -91,7 +91,7 @@ describe('Solution and the active configuration', () => {
         evaluate.mockClear();
 
         fs.writeFileSync(file, '<Solution>\n  <Configurations>\n    <BuildType Name="Debug" />\n    <BuildType Name="Release" />\n  </Configurations>\n  <Project Path="Api/Api.csproj" />\n</Solution>\n');
-        for (const handler of watchers.find(entry => entry.pattern === file)!.change) {
+        for (const handler of watchers.find(entry => watchesFile(entry.pattern, file))!.change) {
             await handler();
         }
         await settle();
@@ -111,3 +111,9 @@ describe('Solution and the active configuration', () => {
         expect(evaluate).not.toHaveBeenCalled();
     });
 });
+
+/** Whether a watcher's pattern is the solution file: a RelativePattern on its folder and its name */
+function watchesFile(pattern: unknown, file: string): boolean {
+    const relative = pattern as { base?: { fsPath?: string }; pattern?: string };
+    return pattern === file || (!!relative.base?.fsPath && !!relative.pattern && path.join(relative.base.fsPath, relative.pattern) === file);
+}

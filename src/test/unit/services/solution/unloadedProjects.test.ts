@@ -58,7 +58,7 @@ describe('UnloadedProjects', () => {
 
         expect(target).toBe(UnloadedProjects.filterPath(solution));
         expect(target.endsWith('.slnf')).toBe(true);
-        expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ solution: { path: solution, projects: ['src/Core/Core.csproj'] } });
+        expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ solution: { path: solution, projects: ['src\\Core\\Core.csproj'] } });
     });
 });
 
@@ -81,14 +81,14 @@ describe('UnloadedProjects with a project file missing on disk (Visual Studio: u
     it('builds through a filter without it, as Visual Studio skips an unavailable project', () => {
         const target = UnloadedProjects.buildTarget(solution, [web, gone]);
         expect(target).toBe(UnloadedProjects.filterPath(solution));
-        expect(JSON.parse(fs.readFileSync(target, 'utf8')).solution.projects).toEqual(['src/Web/Web.csproj']);
+        expect(JSON.parse(fs.readFileSync(target, 'utf8')).solution.projects).toEqual(['src\\Web\\Web.csproj']);
     });
 });
 
 describe('solutionFilterContent', () => {
-    it('lists the projects relative to the solution with forward slashes', () => {
+    it('lists the projects relative to the solution with backslashes, as Visual Studio does', () => {
         const solution = path.join(path.sep, 'repo', 'App.sln');
         const content = solutionFilterContent(solution, [path.join(path.sep, 'repo', 'src', 'A', 'A.csproj')]);
-        expect(JSON.parse(content).solution.projects).toEqual(['src/A/A.csproj']);
+        expect(JSON.parse(content).solution.projects).toEqual(['src\\A\\A.csproj']);
     });
 });

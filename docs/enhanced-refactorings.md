@@ -108,7 +108,7 @@ The form has:
 What it does for a class target: the chosen members move (with their comments) to the end of the base class, the usings they need that the base class's file lacks are added there, a `private` member the class still uses becomes `protected` (also private accessors), and an abstract member makes the base class abstract. A member that uses members that stay in the class (`_barks` in `Bark()`) cannot reach them from the base class: the form warns and **Pull them up too** checks what they use, also in turn; the button stays off until that is settled.
 
 What it refuses, with the reason, and never half-applies:
-- a member the target already has (the same name and, for methods, the same parameter types);
+- a member the target already has (the same name and, for methods, the same parameter types; for an interface also a member that implements one the interface inherits): the form shows it off for that target, with the reason;
 - generic base classes and interfaces are not offered (their type arguments would have to be mapped);
 - a member that uses something declared in another part of a partial class.
 

@@ -20,6 +20,7 @@ jest.mock('vscode', () => {
         EventEmitter,
         commands: { executeCommand: async () => undefined },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
+        Uri: { file: (p: string) => ({ fsPath: p }) },
         workspace: {
             createFileSystemWatcher: (pattern: unknown) => {
                 const entry = { pattern, remove: [] as Handler[] };
@@ -49,7 +50,7 @@ describe('SolutionService and a deleted solution file', () => {
             await new Promise(resolve => realImmediate(resolve));
         }
     };
-    const solutionWatchers = () => watchers.filter(entry => entry.pattern === file);
+    const solutionWatchers = () => watchers.filter(entry => watchesFile(entry.pattern, file));
 
     beforeEach(() => {
         watchers.length = 0;
@@ -124,3 +125,9 @@ describe('SolutionService and a deleted solution file', () => {
         expect(SolutionService.getActiveSolution()?.solutionPath).toBe(other);
     });
 });
+
+/** Whether a watcher's pattern is the solution file: a RelativePattern on its folder and its name */
+function watchesFile(pattern: unknown, file: string): boolean {
+    const relative = pattern as { base?: { fsPath?: string }; pattern?: string };
+    return pattern === file || (!!relative.base?.fsPath && !!relative.pattern && path.join(relative.base.fsPath, relative.pattern) === file);
+}

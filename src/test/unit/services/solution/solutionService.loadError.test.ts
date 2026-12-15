@@ -16,6 +16,7 @@ jest.mock('vscode', () => {
         EventEmitter,
         commands: { executeCommand: async () => undefined },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
+        Uri: { file: (p: string) => ({ fsPath: p }) },
         workspace: {
             createFileSystemWatcher: () => watcher,
             get workspaceFolders() { return ui.folder ? [{ uri: { fsPath: ui.folder } }] : undefined; },

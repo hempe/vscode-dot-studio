@@ -227,8 +227,10 @@ export class Solution {
     }
 
     private setupFileWatcher(): void {
-        // Watch the solution file for changes
-        this._fileWatcher = vscode.workspace.createFileSystemWatcher(this._solutionPath);
+        // Watch the solution file for changes: a pattern on its folder (its path as a string would be a glob, which a folder named
+        // "App [old]" or "{copy}" never matches, and VS Code drops events outside the workspace for string patterns)
+        this._fileWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), path.basename(this._solutionPath)));
 
         // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
         // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution
@@ -247,10 +249,9 @@ export class Solution {
             return;
         }
 
-        const launchJsonPath = path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json');
-
-        // Watch the launch.json file for changes
-        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(launchJsonPath);
+        // Watch the launch.json file for changes (a pattern on the folder, as for the solution file)
+        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(workspaceFolder.uri.fsPath), '.vscode/launch.json'));
 
         this._launchJsonWatcher.onDidChange(this.handleLaunchJsonChanged, this, this._disposables);
         this._launchJsonWatcher.onDidCreate(this.handleLaunchJsonChanged, this, this._disposables);
@@ -768,22 +769,42 @@ export class Solution {
 
         await this.ensureSaved();
         await fs.promises.rename(projectPath, newPath);
-        await this.queueEdit(async () => {
-            const content = await this._handler.read();
-            await this._handler.write(this.isSlnx
-                ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
-                : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
-        });
+        // All or nothing: a solution file or project that cannot be written (read-only, locked by Visual Studio on Windows) puts back
+        // the file name and the text of every file written so far
+        let solutionBefore: string | undefined;
+        const projectsBefore: Array<{ file: string; text: string }> = [];
+        try {
+            await this.queueEdit(async () => {
+                const content = await this._handler.read();
+                await this._handler.write(this.isSlnx
+                    ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
+                    : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
+                solutionBefore = content;
+            });
 
-        for (const project of this.getDotNetProjects()) {
-            if (project.projectPath === projectPath || !fs.existsSync(project.projectPath)) {
-                continue;
+            for (const project of this.getDotNetProjects()) {
+                if (project.projectPath === projectPath || !fs.existsSync(project.projectPath)) {
+                    continue;
+                }
+                const xml = await fs.promises.readFile(project.projectPath, 'utf8');
+                const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
+                if (updated !== xml) {
+                    await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+                    projectsBefore.push({ file: project.projectPath, text: xml });
+                }
             }
-            const xml = await fs.promises.readFile(project.projectPath, 'utf8');
-            const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
-            if (updated !== xml) {
-                await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+        } catch (error) {
+            log.warn(`Renaming ${projectPath} failed, putting it back:`, error);
+            const undo = (what: string, step: () => Promise<unknown>) => step().catch(undoError => log.error(`Could not put back ${what}:`, undoError));
+            for (const { file, text } of projectsBefore.reverse()) {
+                await undo(file, () => fs.promises.writeFile(file, text, 'utf8'));
             }
+            const before = solutionBefore;
+            if (before !== undefined) {
+                await undo(this._solutionPath, () => this.queueEdit(() => this._handler.write(before)));
+            }
+            await undo(projectPath, () => fs.promises.rename(newPath, projectPath));
+            throw error;
         }
 
         log.debug(`Renamed project ${projectPath} to ${newPath}`);
