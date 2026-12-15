@@ -63,7 +63,7 @@
   "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.": "需要 C# 扩展才能调试项目并更新命名空间。请安装 {0} 或 {1}。",
   "OmniSharp cannot load .slnx solutions, so C# IntelliSense will not work. Switch this workspace to the Roslyn language server (\"dotnet.server.useOmnisharp\": false)?": "OmniSharp 无法加载 .slnx 解决方案，因此 C# IntelliSense 将无法工作。是否将此工作区切换到 Roslyn 语言服务器（\"dotnet.server.useOmnisharp\": false）？",
   "Reload the window to start the Roslyn language server.": "重新加载窗口以启动 Roslyn 语言服务器。",
-  "Service references need dotnet-svcutil. Installing it for the repository adds it to .config/dotnet-tools.json, so the whole team gets the same version.": "服务引用需要 dotnet-svcutil。为仓库安装它会将其添加到 .config/dotnet-tools.json，从而让整个团队使用相同的版本。",
+  "Service references need dotnet-svcutil. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.": "服务引用需要 dotnet-svcutil。为仓库安装它会将其添加到仓库的工具清单（dotnet-tools.json），从而让整个团队使用相同的版本。",
   "Could not determine the target framework of {0}.": "无法确定 {0} 的目标框架。",
   "Service reference {0} added.": "已添加服务引用 {0}。",
   "Service reference {0} updated.": "已更新服务引用 {0}。",

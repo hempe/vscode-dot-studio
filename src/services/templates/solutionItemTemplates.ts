@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { TemplateInfo } from '../../types/templateWizard';
 
 /**
@@ -10,11 +11,28 @@ const SOLUTION_ITEM_FILES: Readonly<Record<string, string>> = {
     gitattributes: '.gitattributes',
     globaljson: 'global.json',
     nugetconfig: 'nuget.config',
-    'tool-manifest': '.config/dotnet-tools.json',
+    // the .NET 10 SDK writes it at the root, older ones into .config (dotnet tool finds both)
+    'tool-manifest': 'dotnet-tools.json',
     buildprops: 'Directory.Build.props',
     buildtargets: 'Directory.Build.targets',
     packagesprops: 'Directory.Packages.props',
 };
+
+/** Where else a template's file may be: older SDKs */
+const OLDER_PLACES: Readonly<Record<string, string>> = {
+    'tool-manifest': '.config/dotnet-tools.json',
+};
+
+/** The file a solution item template writes in `folder`: the one there already (where this SDK or an older one put it), otherwise where it goes */
+export function solutionItemFile(shortName: string, folder: string, exists: (file: string) => boolean): string | undefined {
+    const name = solutionItemFileName(shortName);
+    if (!name) {
+        return undefined;
+    }
+    const places = [name, ...(Object.prototype.hasOwnProperty.call(OLDER_PLACES, shortName) ? [OLDER_PLACES[shortName]] : [])]
+        .map(place => path.join(folder, ...place.split('/')));
+    return places.find(exists) ?? places[0];
+}
 
 /** Files written directly, without a template: Visual Studio's Text File and JSON File */
 export interface PlainFile {

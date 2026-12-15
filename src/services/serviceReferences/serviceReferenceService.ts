@@ -40,7 +40,7 @@ export async function ensureSvcutil(projectDir: string): Promise<SvcutilInstall 
     const local = t('Install for this Repository');
     const global = t('Install Globally');
     const choice = await vscode.window.showWarningMessage(
-        t('Service references need dotnet-svcutil. Installing it for the repository adds it to .config/dotnet-tools.json, so the whole team gets the same version.'),
+        t('Service references need dotnet-svcutil. Installing it for the repository adds it to the repository\'s tool manifest (dotnet-tools.json), so the whole team gets the same version.'),
         { modal: true }, local, global);
     if (!choice) {
         return undefined;

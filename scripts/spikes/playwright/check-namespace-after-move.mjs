@@ -101,10 +101,11 @@ await session('renaming a folder', { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.M
     const rename = async (from, to) => {
         await select(from);
         await win.keyboard.press('F2');
-        await win.waitForTimeout(800);
-        await win.keyboard.press('Control+a');
-        await win.keyboard.type(to);
-        await win.keyboard.press('Enter');
+        // F2 goes through VS Code's key binding and back to the webview: typed before the box is there, the first letters went to the tree
+        const input = tree.locator('input.rename-input').first();
+        await input.waitFor({ timeout: 10000 });
+        await input.fill(to);
+        await input.press('Enter');
     };
     // The namespaces match the new name already: no question
     await rename('Match', 'Matched');

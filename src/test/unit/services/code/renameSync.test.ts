@@ -37,6 +37,7 @@ jest.mock('vscode', () => {
         Position, Range, WorkspaceEdit,
         SymbolKind: { Namespace: 2, Class: 4, Enum: 9, Interface: 10, Struct: 22, Method: 5 },
         Uri: { file: uri },
+        extensions: { getExtension: () => undefined },
         commands: {
             executeCommand: async (command: string) => {
                 env.commands.push(command);
@@ -268,6 +269,21 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     });
 
     it('does not ask when only the declaration changed: a name pasted over it is no Rename Symbol, the references stay', async () => {
+        fire(renameEvent([change('Invoice')]));
+        await settle();
+        expect(env.prompts).toEqual([]);
+    });
+
+    it('offers it for a type nothing refers to when VS Code\'s Rename Symbol ran (the rename relay saw it): only the declaration changes', async () => {
+        const { renameRelay } = require('../../../../services/code/renameRelay') as typeof import('../../../../services/code/renameRelay');
+        env.renameEdit = new vscode.WorkspaceEdit();
+        await renameRelay().provideRenameEdits({ uri: vscode.Uri.file('/p/Foo.cs') } as any, new vscode.Position(2, 14), 'Invoice', {} as any);
+        fire(renameEvent([change('Invoice')]));
+        await settle();
+        expect(env.prompts).toEqual(["Would you also like to rename the file 'Foo.cs' to 'Invoice.cs'?"]);
+        // the rename is used up: the same name pasted over the declaration later asks nothing
+        env.prompts = [];
+        env.existing.add('/p/Foo.cs');
         fire(renameEvent([change('Invoice')]));
         await settle();
         expect(env.prompts).toEqual([]);

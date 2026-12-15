@@ -63,7 +63,7 @@
   "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.": "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.",
   "OmniSharp cannot load .slnx solutions, so C# IntelliSense will not work. Switch this workspace to the Roslyn language server (\"dotnet.server.useOmnisharp\": false)?": "OmniSharp cannot load .slnx solutions, so C# IntelliSense will not work. Switch this workspace to the Roslyn language server (\"dotnet.server.useOmnisharp\": false)?",
   "Reload the window to start the Roslyn language server.": "Reload the window to start the Roslyn language server.",
-  "Service references need dotnet-svcutil. Installing it for the repository adds it to .config/dotnet-tools.json, so the whole team gets the same version.": "Service references need dotnet-svcutil. Installing it for the repository adds it to .config/dotnet-tools.json, so the whole team gets the same version.",
+  "Service references need dotnet-svcutil. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.": "Service references need dotnet-svcutil. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.",
   "Could not determine the target framework of {0}.": "Could not determine the target framework of {0}.",
   "Service reference {0} added.": "Service reference {0} added.",
   "Service reference {0} updated.": "Service reference {0} updated.",
