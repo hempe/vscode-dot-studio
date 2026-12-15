@@ -34,7 +34,26 @@ try {
         check('before: Newtonsoft.Json is unknown (an error in ProbeJson.cs)', await waitFor(async () => await squiggles() > 0, 240));
         execSync('dotnet add src/Shop.Core/Shop.Core.csproj package Newtonsoft.Json --version 13.0.3', { cwd: ws.folder, stdio: 'ignore' });
         const started = Date.now();
-        const gone = await waitFor(async () => await squiggles() === 0, 120);
+        // DotRush publishes a document's diagnostics again when it becomes the active editor: after its reload (the status bar's
+        // progress), another file and back
+        const progress = async () => (await win.locator('.statusbar').innerText().catch(() => '')).replace(/\s+/g, ' ');
+        await win.waitForTimeout(8000);
+        await waitFor(async () => !/Indexing|Restoring|Compiling|Loading/i.test(await progress()), 150);
+        console.log(`      reload done after ${Math.round((Date.now() - started) / 1000)} s (status bar: ${await progress()})`);
+        let gone = await waitFor(async () => await squiggles() === 0, 10);
+        console.log(`      gone without switching editors: ${gone}`);
+        for (let i = 0; i < 3 && !gone; i++) {
+            await win.keyboard.press('Control+p');
+            await win.keyboard.type('Order.cs');
+            await win.waitForTimeout(1200);
+            await win.keyboard.press('Enter');
+            await win.waitForTimeout(2000);
+            await win.keyboard.press('Control+p');
+            await win.keyboard.type('ProbeJson.cs');
+            await win.waitForTimeout(1200);
+            await win.keyboard.press('Enter');
+            gone = await waitFor(async () => await squiggles() === 0, 15);
+        }
         check('after `dotnet add package`: DotRush picks the package up (the error goes away)', gone, `${Math.round((Date.now() - started) / 1000)} s`);
         if (gone) console.log(`      gone after ${Math.round((Date.now() - started) / 1000)} s`);
         const notes = (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' '));

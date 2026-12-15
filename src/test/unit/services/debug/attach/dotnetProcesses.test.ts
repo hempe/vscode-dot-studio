@@ -47,6 +47,10 @@ describe('findDotnetProcesses', () => {
             linux(29, 'dotnet /home/me/.vscode/extensions/ms-dotnettools.csharp-2.0/.roslyn/Microsoft.CodeAnalysis.LanguageServer.dll --logLevel Information'),
             linux(30, '/usr/share/dotnet/dotnet'),
             linux(31, 'dotnet /home/me/.vscode-oss/extensions/muhammad-sammy.csharp-2.1/.omnisharp/1.39/OmniSharp.dll -lsp'),
+            // DotRush (#27): its language server, its helper host and its debugger, all in the extension's bin folder
+            linux(33, 'dotnet /home/me/.vscode/extensions/nromanov.dotrush-26.11.307/extension/bin/LanguageServer/DotRush.dll'),
+            linux(34, 'dotnet /home/me/.vscode/extensions/nromanov.dotrush-26.11.307/extension/bin/DevHost/devhost.dll --json'),
+            linux(35, 'dotnet /home/me/.vscode/extensions/nromanov.dotrush-26.11.307/extension/bin/Debugger/clrdbg.dll'),
             linux(5, 'dotnet /srv/Self.dll'),
             linux(32, '/usr/bin/bash -c dotnet /srv/NotMe.dll'),
         ]);
