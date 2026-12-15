@@ -11,8 +11,15 @@ interface CSharpApi {
 }
 
 /**
- * Where the .NET assemblies of ours that the C# extension hands to the server are (package.json: csharpExtensionLoadPaths): the same
- * refactorings built for servers with Roslyn 5.13 or later (a new handler API) and for older ones; the first whose handlers the server knows is used
+ * Our .NET assemblies for the C# extension's language server: the same refactorings built for servers with Roslyn 5.13 or later
+ * (a new handler API) and for older ones, both with the assembly name Shinobi.Refactorings. Each is activated with
+ * `server/_vs_activateExtension` in this order until one lists handlers; the other is not activated (its types do not load in that
+ * server, which it logs as an error with a ReflectionTypeLoadException).
+ *
+ * package.json's csharpExtensionLoadPaths (the server's `--extension` at its start) names only the first: the server takes one
+ * assembly of a name there and refused the second with "... conflicts with extension loaded from .../roslyn-5.13" (Roslyn's
+ * ExtensionAssemblyManager). That was harmless, the second was activated all the same from its own folder, but it read like an error.
+ * The server finds a handler by its message name among all activated assemblies; the `assemblyFilePath` sent with a request is not read.
  */
 export const SERVER_EXTENSION_PATHS = ['out/server-extension/roslyn-5.13/Shinobi.Refactorings.dll', 'out/server-extension/Shinobi.Refactorings.dll'];
 
@@ -79,6 +86,9 @@ const isServerAnswer = (error: unknown): boolean => {
 /** What our handlers answer (Shinobi.Refactorings HandlerReply): the result, or why there is none */
 interface HandlerReply<R> { value?: R; refusal?: string; error?: string }
 
+/** What the server answers an activation: the handlers it found in the assembly (none when its types do not load in this server) */
+interface ActivateReply { documentMessageHandlers?: string[]; workspaceMessageHandlers?: string[] }
+
 /** What the server answers a dispatch: the handler's answer as JSON ("" when the handler threw), and on newer servers the exception */
 interface DispatchReply { response?: string; extensionException?: { message?: string; Message?: string } }
 
@@ -114,7 +124,7 @@ export class CSharpServer {
     }
 
     /**
-     * Has the server load our assemblies (the one that is not for its Roslyn may fail). The server refuses a second registration ("is already registered"), which it is
+     * Has the server load our assembly for its Roslyn (see register). The server refuses a second registration ("is already registered"), which it is
      * when this window forgot it did it (the C# extension kept its server, the registration is gone with a project or solution
      * reload, or two requests raced): that is fine, unless `force` (the handler is not found although it is registered), then
      * the registration is dropped and made again.
@@ -129,11 +139,17 @@ export class CSharpServer {
         return this.activated;
     }
 
+    /** Activates the assemblies in order and stops at the first whose activation lists handlers (the build for this server's Roslyn) */
     private async register(force: boolean): Promise<void> {
         const errors: unknown[] = [];
-        for (const assemblyFilePath of this.assemblyPaths) {
+        for (const [index, assemblyFilePath] of this.assemblyPaths.entries()) {
             try {
-                await this.registerOne(assemblyFilePath, force);
+                const reply = await this.registerOne(assemblyFilePath, force);
+                if (reply?.documentMessageHandlers?.length || reply?.workspaceMessageHandlers?.length) {
+                    log.debug(`The server took the handlers of ${assemblyFilePath}`);
+                    this.assembly = index;
+                    return;
+                }
             } catch (error) {
                 log.debug(`${assemblyFilePath} not activated: ${messageOf(error)}`);
                 errors.push(error);
@@ -144,18 +160,20 @@ export class CSharpServer {
         }
     }
 
-    private async registerOne(assemblyFilePath: string, force: boolean): Promise<void> {
+    /** The server's answer to the activation; undefined when it was registered already (no list of handlers then) */
+    private async registerOne(assemblyFilePath: string, force: boolean): Promise<ActivateReply | undefined> {
         const request = { assemblyFilePath };
         try {
-            await this.send(ACTIVATE, request);
+            return await this.send<ActivateReply>(ACTIVATE, request);
         } catch (error) {
             if (!ALREADY_REGISTERED.test(messageOf(error))) {
                 throw error;
             }
             if (force) {
                 await this.send(DEACTIVATE, request);
-                await this.send(ACTIVATE, request);
+                return this.send<ActivateReply>(ACTIVATE, request);
             }
+            return undefined;
         }
     }
 
@@ -190,7 +208,10 @@ export class CSharpServer {
         return this.send<R>(method, params);
     }
 
-    /** Asks the assembly that answered last, then the others: the server knows the handlers of the one built for its Roslyn */
+    /**
+     * Names the assembly whose handlers the server took (from the activation), then the others. The server itself looks the handler up by
+     * its name and does not read the path; a "No handler found" for every one of them is what this tells apart from other errors
+     */
     private async dispatchToAssembly<R>(handler: string, params: { textDocument: { uri: string }; message: string }): Promise<R> {
         let lastError: unknown;
         for (let i = 0; i < this.assemblyPaths.length; i++) {

@@ -85,9 +85,9 @@ const file = path.join(root, 'Lib', 'Order.cs');
 fs.writeFileSync(file, source);
 execFileSync('dotnet', ['restore', path.join(root, 'Fixture.slnx'), '--nologo', '-v', 'q'], { stdio: 'inherit' });
 
-// ---- the server, started the way the C# extension starts it
+// ---- the server, started the way the C# extension starts it (--extension: package.json's csharpExtensionLoadPaths, the first build only)
 const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-lsp-logs-'));
-const child = spawn(server, ['--stdio', '--logLevel', 'Information', '--extensionLogDirectory', logDir, '--autoLoadProjects', ...dlls.flatMap(dll => ['--extension', dll])], { stdio: ['pipe', 'pipe', 'pipe'] });
+const child = spawn(server, ['--stdio', '--logLevel', 'Information', '--extensionLogDirectory', logDir, '--autoLoadProjects', '--extension', dlls[0]], { stdio: ['pipe', 'pipe', 'pipe'] });
 let buffer = Buffer.alloc(0);
 let nextId = 1;
 const pending = new Map();

@@ -87,8 +87,7 @@
       }
     ],
     "csharpExtensionLoadPaths": [
-      "out/server-extension/roslyn-5.13/Shinobi.Refactorings.dll",
-      "out/server-extension/Shinobi.Refactorings.dll"
+      "out/server-extension/roslyn-5.13/Shinobi.Refactorings.dll"
     ],
     "configuration": [
       {
