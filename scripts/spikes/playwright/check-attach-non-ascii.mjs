@@ -7,7 +7,7 @@
 // web app listens on a free port (ASPNETCORE_URLS ...:0), so the two copies do not fight over one.
 // Needs the C# extension (Attach to Process asks for its debugger first); the attach itself is not tried.
 import { execFile, spawn } from 'node:child_process';
-import { cpSync, existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prepareWorkspace, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, toasts } from './lib.mjs';
@@ -15,11 +15,12 @@ import { prepareWorkspace, tempRoot, launch, openSolutionExplorer, settle, check
 const folderName = 'Prüfung-测试';
 const base = prepareWorkspace({});
 const ws = { work: base.work, folder: join(base.work, folderName, 'Contoso') };
-cpSync(base.folder, ws.folder, { recursive: true });
-rmSync(base.folder, { recursive: true, force: true });
+// A move, not cpSync: on the Windows runner the copy into the non-ASCII folder was not there afterwards (cpSync is native since Node 22)
+mkdirSync(join(base.work, folderName));
+renameSync(base.folder, ws.folder);
 
 const project = join(ws.folder, 'src', 'Shop.Web');
-console.log('the copy is there:', existsSync(join(project, 'Shop.Web.csproj')));
+if (!existsSync(join(project, 'Shop.Web.csproj'))) console.log('the project is not there; the work folder has:', readdirSync(base.work), 'its non-ASCII folder:', readdirSync(join(base.work, folderName)));
 // No working directory in the folder: on the Windows runner a spawn with a cwd of non-ASCII characters failed with ENOENT (the first CI run)
 const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Web.csproj')], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     .then(r => ({ ok: true, output: r.stdout }), e => ({ ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` }));
