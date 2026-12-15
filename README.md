@@ -145,7 +145,7 @@ Code Cleanup like Visual Studio's (Analyze > Code Cleanup): formatting, unused u
 
 ### Sync Namespaces
 
-Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Namespaces changes the namespaces of its C# files to match the root namespace and the folders, and the C# language server updates the references in other files. It asks first, shows progress with Cancel and ends with a summary. Needs a C# extension and IDE0130 reporting in your `.editorconfig`.
+Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Namespaces changes the namespaces of its C# files to match the root namespace and the folders, and the C# language server updates the references in other files. It asks first, shows progress with Cancel and ends with a summary. Needs a C# extension.
 
 ![Sync Namespaces of a project](docs/images/sync-namespaces.gif)
 

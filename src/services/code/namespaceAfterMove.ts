@@ -55,7 +55,7 @@ export async function offerNamespaceUpdates(changes: readonly NamespaceChange[],
     } finally {
         const declarationOnly = NamespaceService.takeDeclarationOnly();
         if (declarationOnly.length > 0) {
-            vscode.window.showWarningMessage(t('The namespace was changed in {0} file(s), but the files that use them were not updated: the C# language server\'s "Change namespace" action was not available (it needs the C# extension with the project loaded and IDE0130 reporting in .editorconfig, see Sync Namespaces). Build to find the references.', declarationOnly.length));
+            vscode.window.showWarningMessage(t('The namespace was changed in {0} file(s), but the files that use them were not updated: the C# language server\'s "Change namespace" action was not available (it needs the C# extension with the project loaded, see Sync Namespaces). Build to find the references.', declarationOnly.length));
         }
     }
 }

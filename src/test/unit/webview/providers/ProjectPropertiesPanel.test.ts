@@ -81,8 +81,14 @@ jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: 
 let mockSolution: { solutionPath: string; projects: Map<string, unknown>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
 const solutionOf = (solutionPath: string, projects: string[]) =>
     ({ solutionPath, projects: new Map(projects.map(project => [project, {}])), onDidChange: on(`solutionChange:${solutionPath}`) });
+/** SolutionService.switching: another solution is being opened in place of the active one */
+let mockSwitching = false;
 jest.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => mockSolution, onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener) },
+    SolutionService: {
+        getActiveSolution: () => mockSolution,
+        onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener),
+        get switching() { return mockSwitching; },
+    },
 }));
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
 
@@ -125,6 +131,7 @@ describe('ProjectPropertiesPanel', () => {
     beforeEach(() => {
         panels.splice(0).forEach(panel => panel.dispose());
         mockSolution = undefined;
+        mockSwitching = false;
         ProjectPropertiesPanel.evaluationDelay = 0;
         ownFiles.clear();
         services = new Map();
@@ -298,6 +305,31 @@ describe('ProjectPropertiesPanel', () => {
             mockSolution = solutionOf('/repo/Other.sln', [project]);
             fire('activeSolution');
             expect(panels.map(panel => panel.closed)).toEqual([false, true]);
+        });
+
+        // Open Solution disposes the old solution (no active solution) before the new one is loaded
+        it('keeps the tab of a project in the solution opened in place of the active one, through the moment without a solution', () => {
+            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+            mockSwitching = true;
+            mockSolution = undefined;
+            fire('activeSolution');
+            expect(panels.map(panel => panel.closed)).toEqual([false, false]);
+            mockSwitching = false;
+            mockSolution = solutionOf('/repo/Other.sln', [project]);
+            fire('activeSolution');
+            expect(panels.map(panel => panel.closed)).toEqual([false, true]);
+        });
+
+        it('closes the tab when the solution opened in place of the active one does not load', () => {
+            ProjectPropertiesPanel.show(project);
+            mockSwitching = true;
+            mockSolution = undefined;
+            fire('activeSolution');
+            expect(panels[0].closed).toBe(false);
+            mockSwitching = false;
+            fire('activeSolution');
+            expect(panels[0].closed).toBe(true);
         });
 
         it('closes the tab when the project is removed from the solution', () => {

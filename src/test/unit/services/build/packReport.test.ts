@@ -16,8 +16,9 @@ jest.mock('vscode', () => ({
 const mockBuild = { configuration: 'Release', platform: 'Any CPU' };
 jest.mock('../../../../services/build/activeBuild', () => ({ activeProjectBuild: () => mockBuild }));
 
-// `dotnet msbuild -getProperty:PackageOutputPath`: answered by the test
-const mockMsbuild: { answer: (args: string[]) => { stdout: string } | Error; calls: string[][] } = { answer: () => ({ stdout: '{}' }), calls: [] };
+// `dotnet msbuild -getProperty:PackageOutputPath`: answered by the test, by default with the SDK's default for Release (plain text)
+const sdkDefault = () => ({ stdout: 'bin\\Release/\n' });
+const mockMsbuild: { answer: (args: string[]) => { stdout: string } | Error; calls: string[][] } = { answer: sdkDefault, calls: [] };
 jest.mock('child_process', () => ({
     execFile: (_file: string, args: string[], _options: unknown, callback: (error: Error | null, result?: unknown) => void) => {
         mockMsbuild.calls.push(args);
@@ -40,7 +41,7 @@ describe('reportPacked', () => {
         project = path.join(dir, 'Lib.csproj');
         fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
         mockMsbuild.calls = [];
-        mockMsbuild.answer = () => ({ stdout: '{}' });
+        mockMsbuild.answer = sdkDefault;
         mockBuild.platform = 'Any CPU';
         mockWindow.showWarningMessage.mockReset();
         mockWindow.showInformationMessage.mockReset();
@@ -59,8 +60,9 @@ describe('reportPacked', () => {
         return file;
     };
 
+    // With a single -getProperty MSBuild prints the bare value, not JSON
     it('names the package written to the PackageOutputPath of the project', async () => {
-        mockMsbuild.answer = () => ({ stdout: JSON.stringify({ Properties: { PackageOutputPath: 'artifacts/' } }) });
+        mockMsbuild.answer = () => ({ stdout: 'artifacts/\n' });
         packStarted(project);
         writePackage(path.join(dir, 'artifacts'), 'Lib.1.0.0.nupkg');
 
@@ -75,6 +77,40 @@ describe('reportPacked', () => {
         mockBuild.platform = 'x64';
         await reportPacked(project);
         expect(mockMsbuild.calls[0]).toContain('-property:Platform=x64');
+    });
+
+    it('finds the package of a non-Any CPU platform in the folder MSBuild names, also with the SDK\'s backslash (bin\\x64/Release/)', async () => {
+        mockBuild.platform = 'x64';
+        mockMsbuild.answer = () => ({ stdout: 'bin\\x64/Release/\n' });
+        packStarted(project);
+        writePackage(path.join(dir, 'bin', 'x64', 'Release'), 'Lib.1.0.0.nupkg');
+
+        await reportPacked(project);
+
+        expect(mockWindow.showWarningMessage).not.toHaveBeenCalled();
+        expect(mockWindow.showInformationMessage.mock.calls[0][0]).toBe(`Packed Lib.1.0.0.nupkg into ${path.join(dir, 'bin', 'x64', 'Release')}`);
+    });
+
+    it('reads the value after any lines MSBuild prints before it', async () => {
+        mockMsbuild.answer = () => ({ stdout: 'MSBuild version 17.0\r\nout/pkgs\r\n' });
+        packStarted(project);
+        writePackage(path.join(dir, 'out', 'pkgs'), 'Lib.1.0.0.nupkg');
+
+        await reportPacked(project);
+
+        expect(mockWindow.showInformationMessage.mock.calls[0][0]).toBe(`Packed Lib.1.0.0.nupkg into ${path.join(dir, 'out', 'pkgs')}`);
+    });
+
+    it('falls back to bin/<platform>/<configuration> for a non-Any CPU platform when MSBuild cannot tell', async () => {
+        mockBuild.platform = 'x64';
+        mockMsbuild.answer = () => new Error('dotnet not found');
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        packStarted(project);
+        writePackage(path.join(dir, 'bin', 'x64', 'Release'), 'Lib.1.0.0.nupkg');
+
+        await reportPacked(project);
+
+        expect(mockWindow.showInformationMessage.mock.calls[0][0]).toBe(`Packed Lib.1.0.0.nupkg into ${path.join(dir, 'bin', 'x64', 'Release')}`);
     });
 
     it('looks in bin/<configuration> when MSBuild cannot tell the PackageOutputPath', async () => {

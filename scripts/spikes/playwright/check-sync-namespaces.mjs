@@ -5,8 +5,8 @@
 //   in another folder that uses the old namespace (a using, a fully qualified name) is updated by the language server and Shop.Core still builds;
 //   Show Details lists the changed files and no failure (no "namespace still does not match": the server saw the saved edit); on a project
 //   (Shop.Worker) the same; a second run says all namespaces already match; Cancel stops a run of many files
-// - IDE0130 not in .editorconfig: the summary should say the server offered nothing and show both .editorconfig lines; an expected failure: the server
-//   (Open VSX C# extension 11.10.5) offers the fix anyway and the files are synced, unlike what docs/sync-namespaces.md says (see the part)
+// - IDE0130 not in .editorconfig: the server offers "Change namespace" all the same (a refactoring, not IDE0130's fix) and the files are synced; a
+//   partial type with parts in two files gets no fix, and the summary names the cases the server leaves out (not IDE0130)
 // - without a C# extension: the message asks to install one
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -26,10 +26,6 @@ const billing = {
 const worker = { 'src/Shop.Worker/Jobs/Job.cs': 'namespace Shop.Worker.Elsewhere;\n\npublic class Job\n{\n}\n' };
 const bulk = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`src/Shop.Core/Bulk/Item${i + 1}.cs`, `namespace Shop.Core.NotBulk;\n\npublic class Item${i + 1}\n{\n}\n`]));
 
-/** An assertion that fails because of a known bug: XFAIL does not fail the run; XPASS does, so the check is turned back into a plain one once the bug is fixed */
-const expectedFailure = (name, ok, detail = '') => {
-    if (ok) { console.log(`XPASS ${name} (the known bug is fixed: make this a plain check)`); process.exitCode = 1; } else console.log(`XFAIL ${name} (known bug) ${detail}`);
-};
 /** Polls until the condition holds (or the time is up); its last value */
 const untilIn = win => async (condition, seconds = 20) => {
     let value;
@@ -132,6 +128,10 @@ await part('IDE0130 off', async () => {
     const ws = prepareWorkspace({}, {
         '.editorconfig': 'root = true\n\n[*.cs]\nindent_style = space\n',
         'src/Shop.Core/Probe/Probe.cs': 'namespace Shop.Core.NotProbe;\n\npublic class Probe\n{\n}\n',
+        // A partial type with parts in two files: the refactoring leaves both out (they would end up in different namespaces; a partial type in one
+        // file only is changed)
+        'src/Shop.Core/Parts/Half.cs': 'namespace Shop.Core.NotParts;\n\npublic partial class Half\n{\n}\n',
+        'src/Shop.Core/Parts/Half.More.cs': 'namespace Shop.Core.NotParts;\n\npublic partial class Half\n{\n    public int More { get; set; }\n}\n',
         ...billing,
     });
     const read = file => readFileSync(join(ws.folder, ...file.split('/')), 'utf8');
@@ -143,13 +143,16 @@ await part('IDE0130 off', async () => {
         check('the server has loaded the projects (Probe is synced)', /Synced namespaces in 1 of 1 files/.test(probe.summary), probe.summary);
         await clearToasts(win);
         const result = await sync(win, tree, 'Billing');
-        // KNOWN BUG (expected failure), in the documentation and the summary's hint: docs/sync-namespaces.md (Requirements) and the hint say the
-        // server only offers "Change namespace" when IDE0130 is reported, and manual-testing.md expected "offered no fix" here. The server offers
-        // it without any IDE0130 line (also with dotnet_diagnostic.IDE0130.severity = none): Open VSX C# extension 11.10.5, 2026-12-13. The sync
-        // works, so the requirement and the entry are wrong, or the hint is shown for a case that does not happen.
-        expectedFailure('without IDE0130 in .editorconfig the summary says the server offered no fix for the 2 files (with both .editorconfig lines)',
-            /offered no fix for 2 files/.test(result.summary) && /dotnet_diagnostic\.IDE0130\.severity = warning/.test(result.summary) && /dotnet_style_namespace_match_folder = true/.test(result.summary), result.summary);
-        expectedFailure('and nothing changed', read('src/Shop.Core/Billing/Invoice.cs') === billing['src/Shop.Core/Billing/Invoice.cs'], read('src/Shop.Core/Billing/Invoice.cs'));
+        // Roslyn's "Change namespace" is a refactoring (Sync Namespace), offered whatever IDE0130's severity: without any IDE0130 line the files sync
+        // as with it (docs/sync-namespaces.md, Requirements), and no summary points at .editorconfig
+        check('without IDE0130 in .editorconfig the 2 files are synced too', /Synced namespaces in 2 of 3 files/.test(result.summary), result.summary);
+        check('and the summary does not ask for IDE0130', !/IDE0130/.test(result.summary), result.summary);
+        check('Invoice.cs got its folder\'s namespace', /^namespace Shop\.Core\.Billing;/m.test(read('src/Shop.Core/Billing/Invoice.cs')), read('src/Shop.Core/Billing/Invoice.cs'));
+        await clearToasts(win);
+        const parts = await sync(win, tree, 'Parts');
+        check('a partial type with parts in two files: the summary says the server offered no fix for both and names the cases, not IDE0130',
+            /offered no fix for 2 files/.test(parts.summary) && /partial type that has parts in other files/.test(parts.summary) && !/IDE0130/.test(parts.summary), parts.summary);
+        check('and Half.cs is unchanged', /^namespace Shop\.Core\.NotParts;/m.test(read('src/Shop.Core/Parts/Half.cs')), read('src/Shop.Core/Parts/Half.cs'));
     } finally {
         await app.close();
     }

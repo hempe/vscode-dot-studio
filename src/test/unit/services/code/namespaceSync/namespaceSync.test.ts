@@ -145,12 +145,16 @@ describe('syncSummary', () => {
         expect(s).toEqual({ text: 'Synced namespaces in 1 of 2 files, 1 failed', level: 'warning', details: true });
     });
 
-    it('points at IDE0130 when nothing changed but folders mismatch', () => {
+    // Roslyn's "Change namespace" is a refactoring, offered whatever IDE0130's severity: the reasons it is not offered are the server's own
+    it('names the cases the server offers no fix for when nothing changed but folders mismatch, not IDE0130', () => {
         const s = syncSummary({ ...base, unchanged: 2, mismatches: 2 }, 2);
         expect(s.level).toBe('warning');
-        expect(s.text).toContain('2 files whose namespaces differ');
-        expect(s.text).toContain('dotnet_diagnostic.IDE0130.severity = warning');
-        expect(s.text).toContain('dotnet_style_namespace_match_folder = true');
+        expect(s.text).toBe('The language server offered no fix for 2 files whose namespaces differ from their folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type that has parts in other files, with more than one namespace, or outside its project\'s folder.');
+        expect(s.text).not.toContain('IDE0130');
+    });
+
+    it('says the same for one file', () => {
+        expect(syncSummary({ ...base, unchanged: 1, mismatches: 1 }, 1).text).toBe('The language server offered no fix for one file whose namespace differs from its folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type that has parts in other files, with more than one namespace, or outside its project\'s folder.');
     });
 
     it('mentions a cancel', () => {

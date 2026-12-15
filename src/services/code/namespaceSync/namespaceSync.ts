@@ -99,12 +99,12 @@ export async function syncNamespaces(
     return result;
 }
 
-export const IDE0130_HINT = [
-    'dotnet_diagnostic.IDE0130.severity = warning',
-    'dotnet_style_namespace_match_folder = true',
-];
-
-/** The message after a sync, and whether it offers the details of the failures */
+/**
+ * The message after a sync, and whether it offers the details of the failures. "Change namespace" is Roslyn's Sync Namespace refactoring,
+ * offered whatever IDE0130's severity and .editorconfig say; the server leaves it out for a file of a project it has not loaded
+ * (Miscellaneous Files), a partial type declared in more than one file, several or nested namespaces, a file outside its project's folder (linked), or folder names
+ * that make no namespace.
+ */
 export function syncSummary(result: SyncResult, total: number): { text: string; level: 'info' | 'warning'; details: boolean } {
     const failed = result.failed.length;
     const changed = result.changed.length;
@@ -114,8 +114,8 @@ export function syncSummary(result: SyncResult, total: number): { text: string; 
         if (result.mismatches > 0) {
             return {
                 text: result.mismatches === 1
-                    ? t('The language server offered no fix for one file whose namespace differs from its folder. It only does when IDE0130 is reported: add to .editorconfig "{0}".{1}', IDE0130_HINT.join('" and "'), done)
-                    : t('The language server offered no fix for {0} files whose namespaces differ from their folder. It only does when IDE0130 is reported: add to .editorconfig "{1}".{2}', result.mismatches, IDE0130_HINT.join('" and "'), done),
+                    ? t('The language server offered no fix for one file whose namespace differs from its folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type that has parts in other files, with more than one namespace, or outside its project\'s folder.{0}', done)
+                    : t('The language server offered no fix for {0} files whose namespaces differ from their folder. It offers none while it is still loading the project (try again in a moment), nor for a file with a partial type that has parts in other files, with more than one namespace, or outside its project\'s folder.{1}', result.mismatches, done),
                 level: 'warning',
                 details: false,
             };
