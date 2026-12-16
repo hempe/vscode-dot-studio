@@ -51,8 +51,10 @@ try {
         await convert(frame).dispatchEvent('click');
         const shape = await waitForText(win, ws, SHAPE, /abstract class Shape/, 60);
         check('Shape is an abstract class again', /public abstract class Shape/.test(shape) && /public abstract double Area\(\);/.test(shape), shape);
-        check('the implementers get override', /public override double Area\(\) => 1;/.test(shape) && /public override double Area\(\) => 3\.14;/.test(read(ws, CIRCLE)), `${shape}\n${read(ws, CIRCLE)}`);
-        check('and name the class first in their base list', /class Circle : Shape\b/.test(read(ws, CIRCLE)), read(ws, CIRCLE));
+        // The edit's files are written one by one: Circle.cs may come after Shape.cs
+        const circle = await waitForText(win, ws, CIRCLE, /override double Area\(\) => 3\.14;/, 20);
+        check('the implementers get override', /public override double Area\(\) => 1;/.test(shape) && /public override double Area\(\) => 3\.14;/.test(circle), `${shape}\n${circle}`);
+        check('and name the class first in their base list', /class Circle : Shape\b/.test(circle), circle);
     });
 
     await part('refused', async () => {
