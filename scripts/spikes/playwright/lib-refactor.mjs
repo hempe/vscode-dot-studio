@@ -130,10 +130,14 @@ export async function runCodeAction(win, pattern, attempts = 10) {
     const items = await codeActions(win, pattern, attempts);
     const index = items.findIndex(item => pattern.test(item));
     if (index < 0) throw new Error(`Ctrl+. lists no ${pattern}: ${JSON.stringify(items)}`);
-    // the keyboard, as a user does: the first entry is focused when the menu opens, headers are skipped
-    await actionRows(win).nth(index).hover();
+    // By its text, not its index: the menu fills in as more answers come, so the rows can move between reading and clicking (the
+    // click by index once applied the server's "Extract interface..." instead, check-refactor-use-base-type in run 49856012613)
+    const row = actionRows(win).filter({ hasText: pattern }).first();
+    await row.hover();
     await win.waitForTimeout(300);
-    await actionRows(win).nth(index).dispatchEvent('click');
+    const text = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+    if (!pattern.test(text)) throw new Error(`the Ctrl+. entry ${pattern} moved away: ${JSON.stringify(await actionItems(win))}`);
+    await row.dispatchEvent('click');
     await win.waitForTimeout(1000);
 }
 
