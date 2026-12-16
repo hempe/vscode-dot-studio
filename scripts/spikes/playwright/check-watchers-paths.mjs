@@ -54,6 +54,9 @@ async function run(label, folderName, lowerDrive) {
             await win.waitForTimeout(1500);
             const worker = { launch: read('launch.json'), tasks: read('tasks.json') };
             check(`${label}: it wrote launch.json and tasks.json`, !!worker.launch && !!worker.tasks, JSON.stringify(Object.keys(worker)));
+            // Still Shop.Worker's: a refresh of the startup configuration that read the old project while this was written put Shop.Web
+            // back (run 49669473479), and the steps below then wrote Shop.Web's files back
+            check(`${label}: they still name Shop.Worker`, /Shop\.Worker/.test(worker.tasks ?? '') && !/Shop\.Web\b/.test(worker.tasks ?? ''), worker.tasks);
             // The same files pointing at Shop.Web, written from outside (as a git checkout or another editor makes them): tasks.json first,
             // launch.json (the watched file) last
             const toWeb = text => (text ?? '').replace(/Shop\.Worker/g, 'Shop.Web');

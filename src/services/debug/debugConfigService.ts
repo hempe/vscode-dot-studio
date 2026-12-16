@@ -58,10 +58,14 @@ export class DebugConfigService {
      * configuration or its launchSettings.json changed. Writes nothing when everything is up to date.
      */
     static async refreshStartupConfiguration(): Promise<void> {
-        const startupProject = this.getStartupProject();
-        if (startupProject) {
-            await this.updateStartupConfiguration(startupProject, this.getActiveFramework() ?? undefined);
-        }
+        // The startup project is read in turn with the writes: read before a Set as Startup Project still waiting for MSBuild
+        // had written, it was the old one, and its write came after and put the old project back
+        await this.serialized(async () => {
+            const startupProject = this.getStartupProject();
+            if (startupProject) {
+                await this.writeStartupConfiguration(startupProject, this.getActiveFramework() ?? undefined);
+            }
+        });
     }
 
     /** Project and framework of the "StartupPreBuild" task (`dotnet build <project> --framework <tfm> ...`) */

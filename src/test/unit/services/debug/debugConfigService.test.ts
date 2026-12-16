@@ -126,6 +126,26 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         jest.restoreAllMocks();
     });
 
+    it('a refresh asked for while Set as Startup Project is writing keeps the new startup project (it read the old one back)', async () => {
+        const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
+        fs.mkdirSync(path.dirname(other));
+        fs.writeFileSync(other, '<Project />');
+        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10));
+            return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
+        });
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+
+        // Set as Startup Project waits for MSBuild before it writes; a refresh (the solution file changed) comes meanwhile
+        const chosen = DebugConfigService.updateStartupConfiguration(other);
+        await new Promise(resolve => setTimeout(resolve, 20));
+        await Promise.all([chosen, DebugConfigService.refreshStartupConfiguration()]);
+
+        expect(DebugConfigService.getStartupProject()).toBe(other);
+        expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
+        jest.restoreAllMocks();
+    });
+
     it('builds and runs the active configuration', async () => {
         env.configuration = 'Release';
         await DebugConfigService.updateStartupConfiguration(projectPath);
