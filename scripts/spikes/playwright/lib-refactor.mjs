@@ -165,12 +165,19 @@ export async function setBox(box, on) {
     if (await box.isChecked() !== on) await box.dispatchEvent('click');
 }
 
+/** Esc in the open form: the form's own keydown handler (what the key reaches) cancels it. Not keyboard.press: the form closes on the
+ *  key going down, and Playwright's press then waited for the key-up's answer from the closed webview, which never came (the hang of
+ *  check-refactor-pull-up.mjs in runs 49634886387 and 49680827549, with the form closed in the screenshot) */
+export async function escapeInForm(frame) {
+    await frame.locator('h1').click();
+    await frame.locator('h1').evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+}
+
 /** Esc in the form and then its Cancel button: neither changes a file. `open` opens the form again */
 export async function escAndCancel(win, ws, heading, open, label) {
     const before = snapshot(ws);
     let frame = await open();
-    await frame.locator('h1').click();
-    await win.keyboard.press('Escape');
+    await escapeInForm(frame);
     check(`${label}: Esc closes the form`, await formClosed(win, heading));
     frame = await open();
     await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
-    refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, build,
+    refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, build, escapeInForm,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -53,8 +53,7 @@ try {
         check('the targets nearest first: Dog, Animal, then the interfaces', /^Dog \(class/.test(options[0] ?? '') && /^Animal \(class/.test(options[1] ?? '')
             && options.slice(2).some(option => /^IPet \(interface/.test(option)), JSON.stringify(options));
         check('a target names its file and project', options.some(option => /Dog\.cs \(Zoo\.Core\b/.test(option)), JSON.stringify(options));
-        await frame.locator('h1').click();
-        await win.keyboard.press('Escape');
+        await escapeInForm(frame);
         await formClosed(win, HEADING);
         await escAndCancel(win, ws, HEADING, () => openOn('Zoo.Core/Animals/Puppy.cs', 'public class Puppy', 'Puppy'), 'Pull Members Up');
     });
