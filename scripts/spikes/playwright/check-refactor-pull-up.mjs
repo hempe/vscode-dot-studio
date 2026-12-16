@@ -104,7 +104,8 @@ try {
         const animal = await waitForText(win, ws, 'Zoo.Core/Animals/Animal.cs', /Bark\(\)/, 60);
         check('Bark moves to Animal in its own file (saved)', /public void Bark\(\) => _barks\+\+;/.test(animal), animal);
         check('the field Dog still uses becomes protected', /protected int _barks;/.test(animal), animal);
-        const dog = read(ws, 'Zoo.Core/Animals/Dog.cs');
+        // The edit's files are written one by one: Dog.cs may come after Animal.cs
+        const dog = await waitForText(win, ws, 'Zoo.Core/Animals/Dog.cs', { test: text => !/void Bark\(\)/.test(text) }, 20);
         check('Dog no longer has Bark nor the field, keeps Barks', !/void Bark\(\)/.test(dog) && !/int _barks/.test(dog) && /Barks => _barks/.test(dog), dog);
     });
 
@@ -141,7 +142,7 @@ try {
         await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
         const plant = await waitForText(win, ws, 'Zoo.Core/Plants/Plant.cs', /Height/, 60);
         check('the base class declares the member abstract and becomes abstract', /public abstract class Plant/.test(plant) && /public abstract int Height\(\);/.test(plant), plant);
-        const treeText = read(ws, 'Zoo.Core/Plants/Tree.cs');
+        const treeText = await waitForText(win, ws, 'Zoo.Core/Plants/Tree.cs', /override int Height/, 20);
         check('the class keeps an override', /public override int Height\(\) => 10;/.test(treeText), treeText);
     });
 

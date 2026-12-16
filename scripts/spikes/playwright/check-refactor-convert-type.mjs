@@ -42,7 +42,8 @@ try {
         const shape = await waitForText(win, ws, SHAPE, /interface Shape/, 60);
         check('Shape becomes an interface', /public interface Shape/.test(shape) && /double Area\(\);/.test(shape) && !/abstract/.test(shape), shape);
         check('Square (same file) loses override', /public double Area\(\) => 1;/.test(shape), shape);
-        const circle = read(ws, CIRCLE);
+        // Circle.cs is written after Shape.cs (the edit's files one by one; a single read failed on Windows in run 49852381913)
+        const circle = await waitForText(win, ws, CIRCLE, /public double Area\(\) => 3\.14;/, 20);
         check('Circle (another file) loses override', /public double Area\(\) => 3\.14;/.test(circle) && !/override/.test(circle), circle);
     });
 
