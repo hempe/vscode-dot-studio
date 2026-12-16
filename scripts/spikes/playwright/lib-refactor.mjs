@@ -139,10 +139,19 @@ export async function runCodeAction(win, pattern, attempts = 10) {
 
 /** The form of a refactoring (its webview frame, by its heading); throws when it does not open */
 export async function refactorForm(win, heading, seconds = 60) {
-    const frame = await findFrame(win, heading, seconds);
-    if (!frame) throw new Error(`the form ${heading} did not open`);
-    await frame.locator('form.rf').waitFor({ timeout: 10000 });
-    return frame;
+    // VS Code may load a new webview's page twice: a frame found at once can be detached a moment later ("Frame was detached" at the
+    // first click, check-refactor-push-down in run 49853928971), so the frame is returned once it stayed attached for a second
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const frame = await findFrame(win, heading, seconds);
+        if (!frame) throw new Error(`the form ${heading} did not open`);
+        await frame.locator('form.rf').waitFor({ timeout: 10000 }).catch(() => {});
+        await win.waitForTimeout(1000);
+        if (!frame.isDetached()) {
+            await frame.locator('form.rf').waitFor({ timeout: 10000 });
+            return frame;
+        }
+    }
+    throw new Error(`the form ${heading} kept reloading`);
 }
 
 /** The form's frame if it is open now (no wait worth mentioning) */
