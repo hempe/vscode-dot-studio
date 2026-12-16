@@ -3,6 +3,7 @@ import * as path from 'path';
 import { ConversionFile, ConversionInput, ConversionPlan } from './convertToCentral';
 import { importChain } from './centralPackageFiles';
 import { OwnWrites } from '../shared/ownWrites';
+import { writeFileRetrying } from '../shared/writeFileRetrying';
 
 /** The files of Convert to Central Package Management: what it reads, and the all-or-nothing write (no vscode here) */
 
@@ -69,7 +70,8 @@ export function collectConversionInput(solutionPath: string, projectPaths: reado
 
 /**
  * Writes the new `Directory.Packages.props` and the edited files. All or nothing: a file that cannot be written gives
- * the files written before it their old content back and removes the new props file.
+ * the files written before it their old content back and removes the new props file. A project file another process holds
+ * open for a moment (Windows: MSBuild evaluating it) is written once it is free.
  */
 export async function writeConversion(plan: ConversionPlan): Promise<void> {
     const originals: { path: string; content: string }[] = [];
@@ -81,13 +83,13 @@ export async function writeConversion(plan: ConversionPlan): Promise<void> {
         OwnWrites.record(plan.propsPath);
         for (const edit of plan.edits) {
             const content = await fs.promises.readFile(edit.path, 'utf8');
-            await fs.promises.writeFile(edit.path, edit.content, 'utf8');
+            await writeFileRetrying(edit.path, edit.content);
             originals.push({ path: edit.path, content });
             OwnWrites.record(edit.path);
         }
     } catch (error) {
         for (const original of originals) {
-            await fs.promises.writeFile(original.path, original.content, 'utf8').catch(() => undefined);
+            await writeFileRetrying(original.path, original.content).catch(() => undefined);
         }
         if (propsWritten) {
             await fs.promises.rm(plan.propsPath, { force: true }).catch(() => undefined);

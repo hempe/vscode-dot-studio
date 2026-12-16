@@ -58,6 +58,9 @@ await part('highest version', async () => {
         check('the preview shows the raised version', /Shop\.Core\.NUnitTests\.csproj: Microsoft\.NET\.Test\.Sdk 17\.14\.0 → 17\.14\.1/.test(preview.text), preview.text);
         await preview.press('Convert');
         check('Directory.Packages.props is written next to the solution', await until(win, () => existsSync(props)), props);
+        // The props file is there before its text and before the project files are edited (the conversion writes them one after
+        // another; on Windows a check once read the project files before their write, run 49669473479): wait for the edits
+        await until(win, () => versioned(ws.folder).length === 0 && /<\/Project>/.test(read(props)));
         const text = existsSync(props) ? read(props) : '';
         check('it turns CPM on and has one PackageVersion per package', /<ManagePackageVersionsCentrally>true<\/ManagePackageVersionsCentrally>/.test(text)
             && (text.match(/<PackageVersion /g) ?? []).length === 12 && /<PackageVersion Include="Microsoft\.NET\.Test\.Sdk" Version="17\.14\.1" \/>/.test(text), text);
@@ -101,8 +104,11 @@ await part('keep as VersionOverride', async () => {
         await (await modal(win, 30)).press('Keep Them as VersionOverride');
         await (await modal(win, 15)).press('Convert');
         check('Directory.Packages.props is written', await until(win, () => existsSync(props)));
-        check('the NUnit project keeps 17.14.0 as VersionOverride', /<PackageReference Include="Microsoft\.NET\.Test\.Sdk" VersionOverride="17\.14\.0" \/>/.test(read(nunit)), read(nunit));
-        check('the central version is 17.14.1', existsSync(props) && /<PackageVersion Include="Microsoft\.NET\.Test\.Sdk" Version="17\.14\.1" \/>/.test(read(props)));
+        // As above: the project files are edited after the props file is there
+        const overridden = /<PackageReference Include="Microsoft\.NET\.Test\.Sdk" VersionOverride="17\.14\.0" \/>/;
+        check('the NUnit project keeps 17.14.0 as VersionOverride', await until(win, () => overridden.test(read(nunit))), read(nunit));
+        const central = /<PackageVersion Include="Microsoft\.NET\.Test\.Sdk" Version="17\.14\.1" \/>/;
+        check('the central version is 17.14.1', await until(win, () => existsSync(props) && central.test(read(props))), existsSync(props) ? read(props) : 'no file');
         const toast = await waitForToast(win, /Converted to Central Package Management/, 180);
         check('the restore is reported as done', !!toast && /The solution restored/.test(await toast.innerText()), toast ? await toast.innerText() : 'no toast');
         await clearToasts(win);
