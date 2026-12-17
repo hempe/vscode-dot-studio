@@ -151,6 +151,7 @@
   "viewContainer.shinobi-error-list.title": "Error List",
   "viewsWelcome.explorer.contents": "Start a .NET solution, like Visual Studio's \"Create a new project\":\n[Create New .NET Project](command:shinobi.solution.new)",
   "customEditor.shinobi.nugetPackageManager.displayName": "NuGet Package Manager",
+  "customEditor.shinobi.resxEditor.displayName": "Resource Editor (.resx)",
   "task.shinobi-dotnet.action.description": "The dotnet action to run",
   "task.shinobi-dotnet.target.description": "Absolute path of the solution or project file",
   "task.shinobi-dotnet.configuration.description": "Build configuration (Debug, Release, ...); the active solution configuration when not set",

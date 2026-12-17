@@ -156,6 +156,7 @@
   "viewContainer.shinobi-error-list.title": "错误列表",
   "viewsWelcome.explorer.contents": "启动一个 .NET 解决方案，就像 Visual Studio 的“创建新项目”：\n[创建新的 .NET 项目](command:shinobi.solution.new)",
   "customEditor.shinobi.nugetPackageManager.displayName": "NuGet 包管理器",
+  "customEditor.shinobi.resxEditor.displayName": "资源编辑器 (.resx)",
   "task.shinobi-dotnet.action.description": "要运行的 dotnet 操作",
   "task.shinobi-dotnet.target.description": "解决方案或项目文件的绝对路径",
   "task.shinobi-dotnet.configuration.description": "生成配置（Debug、Release 等）；未设置时使用活动解决方案配置",

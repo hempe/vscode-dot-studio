@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+
+Unreleased.
+
+### Added
+
+- **Resource editor for `.resx` files:** like Visual Studio's Resource Explorer, a `.resx` opens as a table of name, neutral value, a column per culture file of the same folder (`Strings.de.resx`, `Strings.de-CH.resx`) and comment. Edit cells in place, add a resource, rename it (in every culture file), remove it (from every culture file), add a language (a new culture file); missing translations are marked and counted, with a filter for them and a text filter. Duplicate and empty names are refused with a message; images and files are shown read-only. The editor changes the files' text, so undo, unsaved changes, Ctrl+S and an XML editor on the same file work as for any text, and everything it doesn't change (header, schema, comments, formatting) stays. Open XML (or Reopen Editor With...) shows the XML. `Strings.Designer.cs` is not written by the editor: the docs show how to let `dotnet build` generate it.
+
 ## 1.3.0
 
 Unreleased.

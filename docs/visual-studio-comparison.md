@@ -87,7 +87,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Extract Method / Local Function | The server's own, plus a variant [checked by the compiler](enhanced-refactorings.md) that repairs unassigned `out` parameters | ✅ |
 | Change Signature | [Change Signature](enhanced-refactorings.md#change-signature): reorder, add, remove, rename, retype; the callers, overrides, implementations and documentation follow | ✅ |
 | Task List (`// TODO`) | VS Code's extensions for TODO comments | ❌ |
-| `.resx` editor | Not offered | ❌ |
+| `.resx` editor, Resource Explorer | [Resource editor](resx-editor.md): name, neutral value, a column per culture and comment; add, rename and remove across the culture files, missing translations. No images or files (in the XML), no placeholder check; `Designer.cs` comes from the build, not the editor | ≈ |
 | Git | VS Code's Source Control view | ➖ |
 | `.http` files | An extension such as REST Client | ➖ |
 

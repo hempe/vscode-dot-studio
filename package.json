@@ -429,6 +429,16 @@
             "filenamePattern": "*.nuget"
           }
         ]
+      },
+      {
+        "viewType": "shinobi.resxEditor",
+        "displayName": "%customEditor.shinobi.resxEditor.displayName%",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.resx"
+          }
+        ]
       }
     ],
     "commands": [

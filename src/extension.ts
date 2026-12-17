@@ -11,6 +11,7 @@ import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditorProvider';
+import { ResxEditorProvider } from './webview/providers/ResxEditorProvider';
 import { CentralPackageWatchers } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
 import { isExcluded } from './core/constants';
@@ -299,6 +300,10 @@ export function activate(context: vscode.ExtensionContext) {
             NuGetCustomEditorProvider.viewType,
             nugetCustomEditorProvider
         )
+    );
+    // .resx files open in the resource editor, as in Visual Studio (Reopen Editor With... > Text Editor for the XML)
+    context.subscriptions.push(
+        vscode.window.registerCustomEditorProvider(ResxEditorProvider.viewType, new ResxEditorProvider(context.extensionUri))
     );
 
     const applyChosenFramework = (documents: readonly vscode.TextDocument[]) => {
