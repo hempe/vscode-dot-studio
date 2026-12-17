@@ -91,7 +91,7 @@ import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplor
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
 import { DEFAULT_RUN_SETTINGS } from '../../../../services/testing/runSettings';
-import { MONO_DEBUG_UNSUPPORTED } from '../../../../services/testing/monoVsTest';
+import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED } from '../../../../services/testing/monoVsTest';
 
 const recording = fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/testing-platform/X3.jsonl'), 'utf8')
     .split('\n').filter(Boolean).map(line => JSON.parse(line));
@@ -735,9 +735,9 @@ describe('TestExplorer', () => {
                 expect(mock.runs[0].messages.get('SumsTheLines').message).toBe(MONO_DEBUG_UNSUPPORTED);
             });
 
-            it('debugs them on Windows like other VSTest projects', async () => {
+            it('debugs them on Windows like other VSTest projects (with the clr debugger of Microsoft\'s C# extension)', async () => {
                 const attached: number[] = [];
-                const tests = netFramework({ platform: () => 'win32', attachDebugger: async (_project: unknown, processId: number) => { attached.push(processId); return true; } });
+                const tests = netFramework({ platform: () => 'win32', clrDebugger: () => true, attachDebugger: async (_project: unknown, processId: number) => { attached.push(processId); return true; } });
                 await tests.refresh(false);
                 (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-debug')(port);
                 const [, debug] = mock.controller.profiles;
@@ -746,6 +746,67 @@ describe('TestExplorer', () => {
 
                 expect(attached).toHaveLength(1);
             });
+
+            it('says on Windows that debugging them needs the clr debugger of Microsoft\'s C# extension (the Open VSX one\'s netcoredbg debugs .NET only)', async () => {
+                const tests = netFramework({ platform: () => 'win32', clrDebugger: () => false });
+                await tests.refresh(false);
+                const started: unknown[] = [];
+                (tests as any).deps.startVsTest = async (project: unknown) => { started.push(project); throw new Error('not started'); };
+                const [, debug] = mock.controller.profiles;
+
+                await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
+
+                expect(started).toEqual([]);
+                expect(mock.runs[0].output.join('')).toContain(clrDebuggerMissing());
+            });
+        });
+    });
+
+    describe('Microsoft.Testing.Platform apps on .NET Framework (xUnit v3 net472)', () => {
+        const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
+        const netFrameworkApp = (platform: NodeJS.Platform, overrides: Record<string, unknown> = {}) => {
+            const starts: boolean[] = [];
+            const tests = explorer({
+                evaluate: async (p: string) => ({ projectPath: p, targetPath: '/repo/X3/bin/Debug/net472/X3.exe', testingPlatform: true, netFramework: true }),
+                platform: () => platform,
+                start: async (_project: unknown, args: string[], debug: boolean) => { starts.push(debug); return replayApp(args); },
+                ...overrides,
+            });
+            return { tests, starts };
+        };
+
+        it('are not started in the debugger outside Windows: debugging them is refused', async () => {
+            const { tests, starts } = netFrameworkApp('linux');
+            await tests.refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(starts).not.toContain(true);
+            expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
+            expect(mock.runs[0].events).toContain('errored Adds');
+        });
+
+        it('are started in the debugger on Windows', async () => {
+            const { tests, starts } = netFrameworkApp('win32', { clrDebugger: () => true });
+            await tests.refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(starts).toContain(true);
+            expect(mock.runs[0].events).toContain('passed Adds');
+        });
+
+        it('are refused on Windows without Microsoft\'s C# extension (the clr debugger)', async () => {
+            const { tests, starts } = netFrameworkApp('win32', { clrDebugger: () => false });
+            await tests.refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(starts).not.toContain(true);
+            expect(mock.runs[0].output.join('')).toContain(clrDebuggerMissing());
         });
     });
 

@@ -3,6 +3,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { TestProject } from './testProjects';
 import { privateTempDir, writableByOthers } from '../../core/privateTemp';
+import { t } from '../../core/i18n';
 
 // .NET Framework (net472 etc.) VSTest projects outside Windows. The .NET SDK's vstest.console.dll starts their
 // test host with Mono, but the SDK for Linux and macOS ships no .NET Framework test host ("Cannot open assembly
@@ -20,6 +21,21 @@ export const MONO_VSTEST_VERSION = '18.0.1';
 export function needsMono(project: TestProject, platform: NodeJS.Platform): boolean {
     return !!project.netFramework && !project.testingPlatform && platform !== 'win32';
 }
+
+/**
+ * The debug type that debugs the project's test process: coreclr for .NET (Core); for .NET Framework on Windows the `clr` type of
+ * Microsoft's C# extension (vsdbg's desktop CLR engine; coreclr cannot attach to a .NET Framework process); undefined for .NET
+ * Framework elsewhere, which runs under Mono, where no C# debugger attaches
+ */
+export function testDebugType(project: TestProject, platform: NodeJS.Platform): 'coreclr' | 'clr' | undefined {
+    if (!project.netFramework) {
+        return 'coreclr';
+    }
+    return platform === 'win32' ? 'clr' : undefined;
+}
+
+/** Debugging .NET Framework tests on Windows without the `clr` debug type (only Microsoft's C# extension has it; the Open VSX one does not) */
+export const clrDebuggerMissing = () => t("Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).");
 
 export const MONO_DEBUG_UNSUPPORTED = 'Debugging .NET Framework tests is not supported outside Windows: they run under Mono, '
     + 'and the C# debugger (coreclr) cannot attach to Mono processes. Run them instead, or debug them on a modern .NET target framework (Select Framework).';

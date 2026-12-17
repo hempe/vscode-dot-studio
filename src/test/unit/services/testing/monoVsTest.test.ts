@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { MONO_VSTEST_PACKAGE, MONO_VSTEST_VERSION, MonoVsTestDeps, needsMono, resolveMonoVsTestConsole } from '../../../../services/testing/monoVsTest';
+import { MONO_VSTEST_PACKAGE, MONO_VSTEST_VERSION, MonoVsTestDeps, needsMono, resolveMonoVsTestConsole, testDebugType } from '../../../../services/testing/monoVsTest';
 
 const packages = path.join('/home/me/.nuget/packages');
 const tools = path.join(packages, MONO_VSTEST_PACKAGE.toLowerCase(), MONO_VSTEST_VERSION, 'tools', 'net462');
@@ -28,6 +28,17 @@ describe('.NET Framework tests under Mono', () => {
         expect(needsMono(project, 'win32')).toBe(false);
         expect(needsMono({ ...project, netFramework: undefined }, 'linux')).toBe(false);
         expect(needsMono({ ...project, testingPlatform: true }, 'linux')).toBe(false);
+    });
+
+    it('are debugged with the clr debugger on Windows (coreclr cannot debug .NET Framework) and not at all elsewhere', () => {
+        const vstest = { projectPath: '/r/T.csproj', targetPath: '/r/T.dll', testingPlatform: false, netFramework: true };
+        const mtp = { ...vstest, targetPath: '/r/T.exe', testingPlatform: true };
+        expect(testDebugType(vstest, 'win32')).toBe('clr');
+        expect(testDebugType(mtp, 'win32')).toBe('clr');
+        expect(testDebugType(vstest, 'linux')).toBeUndefined();
+        expect(testDebugType(mtp, 'darwin')).toBeUndefined();
+        expect(testDebugType({ ...vstest, netFramework: undefined }, 'win32')).toBe('coreclr');
+        expect(testDebugType({ ...mtp, netFramework: undefined }, 'linux')).toBe('coreclr');
     });
 
     it('use a copy of vstest.console.exe from the global packages folder', async () => {

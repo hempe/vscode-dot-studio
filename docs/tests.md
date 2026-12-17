@@ -15,7 +15,9 @@ A multi-targeted test project (`<TargetFrameworks>`) is tested for every target 
 
 ## .NET Framework test projects (net472, net48, ...)
 
-On Windows they run like any other VSTest project. On Linux and macOS they run under [Mono](https://www.mono-project.com/) (the `mono` command must work):
+On Windows they run like any other test project; Microsoft.Testing.Platform apps (xUnit v3 `net472`) are started as their own `.exe`. Debug Test uses the `clr` debugger of Microsoft's C# extension (`ms-dotnettools.csharp`), Visual Studio's debugger for .NET Framework: `coreclr` cannot debug a .NET Framework process. The Open VSX C# extension (`muhammad-sammy.csharp`) has no `clr` debugger; with it, Debug Test says so and does not start.
+
+On Linux and macOS they run under [Mono](https://www.mono-project.com/) (the `mono` command must work):
 
 - The .NET SDK for Linux and macOS has no .NET Framework test host, so `dotnet test` fails there (`Cannot open assembly '.../TestHostNetFramework/testhost.net472.exe'`). The Test Explorer instead runs the tests through the .NET Framework `vstest.console.exe` of the `Microsoft.TestPlatform.Portable` package under Mono. The first run downloads that package (about 13 MB) into the NuGet packages folder and copies its runner to the temp folder.
 - Microsoft.Testing.Platform apps that target .NET Framework (xUnit v3 `net472`) are started as their own `.exe`: on Windows directly, elsewhere with `mono`; no download is needed.

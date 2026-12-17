@@ -17,7 +17,7 @@ import { connectTestApp, TestApp, TestNode, TestSession } from './testingPlatfor
 import { buildTestTree, outcomeOf, TreeEntry } from './testTree';
 import { evaluateTestProject, isTestProjectCandidate, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
 import { connectVsTest, VsTestCase, vstestCaseNode, vstestResultNode, VsTestSession } from './vstestClient';
-import { MONO_DEBUG_UNSUPPORTED, monoVsTestConsole, needsMono } from './monoVsTest';
+import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
@@ -29,6 +29,7 @@ import { CoverageReport, mergeCoverage, parseCobertura } from './codeCoverage/co
 import { assetsPackages, chooseCoverageCollector, CODE_COVERAGE_PACKAGE, CoverageCollector, testingPlatformCoverageArgs, testingPlatformVersion, vstestCoverageArgs, vstestFilter } from './codeCoverage/coverageCollector';
 import { parseTrx } from './codeCoverage/trx';
 import { locateClass } from './classLocation';
+import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
 
 const log = logger('TestExplorer');
 
@@ -52,6 +53,11 @@ export interface TestExplorerDeps {
     startVsTest(project: TestProject, port: number): Promise<TestApp>;
     /** Attaches the debugger to a test host VSTest started paused; false when it couldn't */
     attachDebugger(project: TestProject, processId: number): Promise<boolean>;
+    /**
+     * Whether the `clr` debugger (.NET Framework on Windows) is there: Microsoft's C# extension, whose vsdbg has it. The Open VSX
+     * C# extension lists a `clr` type too, but its netcoredbg debugs .NET (Core) only. Unset: assumed
+     */
+    clrDebugger?(): boolean;
     /** Last write time of the test app, to re-discover only what a build changed */
     modified(file: string): number | undefined;
     /** The content of a run settings file; undefined when it can't be read */
@@ -113,7 +119,7 @@ async function startInDebugger(project: TestProject, args: string[], environment
         }
     });
     const started = await vscode.debug.startDebugging(solutionWorkspaceFolder(), {
-        type: 'coreclr',
+        type: testDebugType(project, process.platform) ?? 'coreclr',
         request: 'launch',
         name,
         program: project.targetPath,
@@ -148,7 +154,7 @@ async function startVsTestConsole(project: TestProject, port: number): Promise<T
 
 async function attachToTestHost(project: TestProject, processId: number): Promise<boolean> {
     return vscode.debug.startDebugging(solutionWorkspaceFolder(), {
-        type: 'coreclr',
+        type: testDebugType(project, process.platform) ?? 'coreclr',
         request: 'attach',
         name: `Debug tests: ${path.parse(project.projectPath).name}`,
         processId,
@@ -179,6 +185,7 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     start: (project, args, debug, environment) => debug ? startInDebugger(project, args, environment) : startProcess(project, args, environment),
     startVsTest: startVsTestConsole,
     attachDebugger: attachToTestHost,
+    clrDebugger: () => vscode.extensions.getExtension(CSHARP_EXTENSIONS.microsoft) !== undefined,
     modified: file => {
         try {
             return fs.statSync(file).mtimeMs;
@@ -966,6 +973,11 @@ export class TestExplorer implements vscode.Disposable {
         fail: (error: unknown) => void,
         coverageArgs: readonly string[] = []
     ): Promise<string[]> {
+        const refusal = debug ? this.debugRefusal(state.project) : undefined;
+        if (refusal) {
+            fail(refusal);
+            return [];
+        }
         const settings = this.testingPlatformSettings(state.project, text => run.appendOutput(terminal(text)));
         let session: TestSession;
         try {
@@ -1009,8 +1021,9 @@ export class TestExplorer implements vscode.Disposable {
         fail: (error: unknown) => void
     ): Promise<void> {
         const first = projects[0].state.project;
-        if (debug && needsMono(first, this.deps.platform())) {
-            fail(MONO_DEBUG_UNSUPPORTED);
+        const refusal = debug ? this.debugRefusal(first) : undefined;
+        if (refusal) {
+            fail(refusal);
             return;
         }
         let session: VsTestSession;
@@ -1040,6 +1053,18 @@ export class TestExplorer implements vscode.Disposable {
             cancel.dispose();
             await session.close();
         }
+    }
+
+    /**
+     * Why the project's tests can't be debugged here, or undefined when they can: .NET Framework tests run under Mono outside
+     * Windows, where no C# debugger attaches; on Windows they need the `clr` debug type, which only Microsoft's C# extension has
+     */
+    private debugRefusal(project: TestProject): string | undefined {
+        const type = testDebugType(project, this.deps.platform());
+        if (!type) {
+            return MONO_DEBUG_UNSUPPORTED;
+        }
+        return type === 'clr' && this.deps.clrDebugger && !this.deps.clrDebugger() ? clrDebuggerMissing() : undefined;
     }
 
     /** The project's run settings file, or undefined when it has none or it can't be read (said in the output) */

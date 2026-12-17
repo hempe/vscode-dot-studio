@@ -13,7 +13,7 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure } from './lib.mjs';
+import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs } from './lib.mjs';
 
 const PROGRAM = `using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -69,7 +69,7 @@ export async function debugConsole(csharp) {
     const project = join(folder, 'Hello');
     mkdirSync(project, { recursive: true });
     mkdirSync(join(folder, '.vscode'), { recursive: true });
-    writeFileSync(join(folder, 'Hello.slnx'), '<Solution>\n  <Project Path="Hello/Hello.csproj" />\n</Solution>\n');
+    writeFileSync(join(folder, 'Demo.slnx'), '<Solution>\n  <Project Path="Hello/Hello.csproj" />\n</Solution>\n');
     writeFileSync(join(project, 'Hello.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net8.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n');
     writeFileSync(join(project, 'Program.cs'), PROGRAM);
     const setConsole = value => writeFileSync(join(folder, '.vscode/settings.json'), JSON.stringify({ 'shinobi.debug.console': value }, null, 2));
@@ -84,7 +84,7 @@ export async function debugConsole(csharp) {
         chmodSync(script, 0o755);
         userSettings['terminal.external.linuxExec'] = script;
     }
-    execSync('dotnet restore Hello.slnx', { cwd: folder, stdio: 'ignore' });
+    execSync('dotnet restore Demo.slnx', { cwd: folder, stdio: 'ignore' });
 
     const { app, win } = await launch({ work, folder }, { csharp, userSettings, args: ['--password-store=basic'] });
     const started = [];
@@ -152,20 +152,30 @@ export async function debugConsole(csharp) {
         await runCommand(win, 'Debug: Stop');
         const ended = await waitFor(async () => !await toolbar.isVisible().catch(() => false), 30);
         const gone = info ? await waitFor(async () => !alive(info.pid), 30) : false;
-        check(`${mode}: Stop ends the debug session and the app (process ${info?.pid})`, ended && gone, `session ended ${ended}, process gone ${gone}`);
+        check(`${mode}: Stop ends the debug session and the app (process ${info?.pid})`, ended && (gone || !info), `session ended ${ended}, process gone ${gone}`);
     };
 
     try {
         const tree = await openSolutionExplorer(win);
         await settle(win, tree);
+        await expandPath(win, tree, ['Demo']);
+        // The menu has Set as Startup Project once MSBuild says Hello is an executable
+        let labels = [];
+        for (let i = 0; i < 20 && !(labels = await menuLabels(win, tree, 'Hello')).includes('Set as Startup Project'); i++) await win.waitForTimeout(2000);
+        if (labels.includes('Set as Startup Project')) await contextMenu(win, tree, 'Hello', ['Set as Startup Project']);
+        else console.log(`      Hello's menu: ${JSON.stringify(labels)}`);
         check('the Startup configuration in launch.json has "console": "integratedTerminal"', await waitFor(async () => launchConsole() === 'integratedTerminal', 60), String(launchConsole()));
 
-        // The breakpoint in the loop
-        await win.keyboard.press('Control+p');
-        await win.keyboard.type('Program.cs');
-        await win.waitForTimeout(1200);
-        await win.keyboard.press('Enter');
-        await win.waitForTimeout(2000);
+        // The breakpoint in the loop. The keys must not go to the Solution Explorer's webview, which had the focus: the editor area first
+        for (let i = 0; i < 3 && !(await editorTabs(win)).includes('Program.cs'); i++) {
+            await win.locator('.part.editor').first().click({ position: { x: 200, y: 200 } }).catch(() => {});
+            await win.keyboard.press('Control+p');
+            await win.keyboard.type('Program.cs');
+            await win.waitForTimeout(1200);
+            await win.keyboard.press('Enter');
+            await win.waitForTimeout(2000);
+        }
+        check('Program.cs is open', (await editorTabs(win)).includes('Program.cs'), JSON.stringify(await editorTabs(win)));
         await win.keyboard.press('Control+g');
         await win.keyboard.type(String(BREAKPOINT_LINE));
         await win.keyboard.press('Enter');
