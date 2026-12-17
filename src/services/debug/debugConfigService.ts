@@ -21,6 +21,8 @@ import { blazorWebAssemblyKind } from '../../parsers/projectKind';
 import { BLAZOR_DEBUG_TYPE, BlazorKind, blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hostedClientProject, standaloneRunSettings } from './blazor/blazorLaunch';
 import { findChromiumBrowser } from './blazor/chromiumBrowser';
 import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
+import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, isAspireAppHostFile } from './aspire/aspireAppHost';
+import { installedExtensions, showAppHostHints } from './aspire/aspireHints';
 export type { LaunchProfile } from './launch/launchProfiles';
 
 const log = logger('DebugConfigService');
@@ -93,7 +95,7 @@ export class DebugConfigService {
             }
             const vscodeFolder = path.join(workspacePath, '.vscode');
             const startupConfig = readStartupConfig(path.join(vscodeFolder, 'launch.json'));
-            if (!startupConfig || !['coreclr', 'clr', 'mono', BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE].includes(startupConfig.type)) {
+            if (!startupConfig || !['coreclr', 'clr', 'mono', BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE, 'aspire'].includes(startupConfig.type)) {
                 return undefined;
             }
 
@@ -212,6 +214,10 @@ export class DebugConfigService {
 
             // Set the "Startup" configuration as the active debug configuration
             await this.setActiveDebugConfiguration(workspaceFolder, 'Startup');
+            // Set as Startup Project (it asks for the profile): an Aspire AppHost may need the Aspire CLI, or the Aspire extension to debug its services
+            if (askForProfile && isAspireAppHostFile(absoluteProjectPath)) {
+                showAppHostHints(absoluteProjectPath);
+            }
             return true;
         } catch (error) {
             log.error('Error updating startup configuration:', error);
@@ -327,13 +333,16 @@ export class DebugConfigService {
         log.info(`Selected framework for ${projectPath}: ${selectedFramework}`);
 
         const { configuration, platform } = activeProjectBuild(projectPath);
+
+        // An Aspire AppHost through Microsoft's Aspire extension: it builds and starts the AppHost with the Aspire CLI, and the C#
+        // debugger attaches to every service the AppHost starts (a coreclr launch debugs the AppHost only)
+        const isAppHost = isAspireAppHostFile(projectPath);
+        if (isAppHost && appHostLauncher(installedExtensions()) === 'aspire') {
+            const config = aspireLaunchConfiguration({ name, program: this.workspacePathVariable(projectPath, workspacePath), profile, preLaunchTask });
+            return { config, framework: selectedFramework, configuration, platform };
+        }
         const targetPath = await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
-        // A path below the workspace as launch.json spells it, else the absolute one
-        const inWorkspace = (file: string) => {
-            const relative = path.relative(workspacePath, file);
-            return relative.startsWith('..') || path.isAbsolute(relative) ? file : `\${workspaceFolder}/${relative.split(path.sep).join('/')}`;
-        };
-        const program = inWorkspace(targetPath);
+        const program = this.workspacePathVariable(targetPath, workspacePath);
 
         const isNetFramework = isNetFrameworkTarget(selectedFramework);
 
@@ -361,7 +370,7 @@ export class DebugConfigService {
             }
             const wasmProject = blazorKind === 'standalone' ? projectPath : hostedClientProject(projectPath);
             const config = blazorDebugConfiguration({
-                name, kind: blazorKind, cwd, projectDir, program, projectPath: wasmProject && inWorkspace(wasmProject), profile, console: Settings.debugConsole(), preLaunchTask,
+                name, kind: blazorKind, cwd, projectDir, program, projectPath: wasmProject && this.workspacePathVariable(wasmProject, workspacePath), profile, console: Settings.debugConsole(), preLaunchTask,
             }, browser);
             return { config, framework: selectedFramework, configuration, platform, blazor: { kind: blazorKind, debugsBrowser: true } };
         }
@@ -385,7 +394,8 @@ export class DebugConfigService {
             console: Settings.debugConsole(),
             ...(debugType !== 'mono' && { stopAtEntry: false }), // mono type doesn't support stopAtEntry
             ...(preLaunchTask && { preLaunchTask }),
-            ...(debugType !== 'mono' && profile?.launchBrowser && { serverReadyAction: browserAction(profile.launchUrl) })
+            // An AppHost's first "Now listening on:" is its dashboard without the login token
+            ...(debugType !== 'mono' && profile?.launchBrowser && { serverReadyAction: isAppHost ? dashboardBrowserAction() : browserAction(profile.launchUrl) })
         };
         return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false } };
     }
@@ -411,6 +421,14 @@ export class DebugConfigService {
         this.warnedNoBrowser.add(projectPath);
         void vscode.window.showWarningMessage(t('No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit.',
             path.basename(projectPath, path.extname(projectPath))));
+    }
+
+    /** A path below the workspace as `${workspaceFolder}/...`, one outside it as it is */
+    private static workspacePathVariable(file: string, workspacePath: string): string {
+        const relative = path.relative(workspacePath, file);
+        return relative.startsWith('..') || path.isAbsolute(relative)
+            ? file
+            : `\${workspaceFolder}/${relative.split(path.sep).join('/')}`;
     }
 
     /**
@@ -449,7 +467,7 @@ export class DebugConfigService {
         const profiles = readLaunchProfiles(path.dirname(projectPath));
         const workspacePath = solutionWorkspaceFolder()?.uri.fsPath;
         const currentProfile = workspacePath && this.getStartupProject() === projectPath
-            ? readStartupConfig(path.join(workspacePath, '.vscode', 'launch.json'))?.launchSettingsProfile
+            ? configurationProfileName(readStartupConfig(path.join(workspacePath, '.vscode', 'launch.json')))
             : undefined;
         return profiles.find(p => p.name === currentProfile) ?? profiles[0];
     }
@@ -476,7 +494,7 @@ export class DebugConfigService {
         const startupConfig = readStartupConfig(path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json'));
         const startupType = startupConfig?.type;
         const startupProfiles = readLaunchProfiles(path.dirname(this.getStartupProject()!));
-        checkDevCertificateBeforeStart([startupProfiles.find(profile => profile.name === startupConfig?.launchSettingsProfile)]);
+        checkDevCertificateBeforeStart([startupProfiles.find(profile => profile.name === configurationProfileName(startupConfig))]);
         if (startupType === 'mono' && !await ensureMonoDebugging()) {
             return;
         }
@@ -514,13 +532,18 @@ export class DebugConfigService {
         return true;
     }
 
-    /** The launch profile a launch configuration of ours names (`launchSettingsProfile` in the project folder `cwd`) */
+    /**
+     * The launch profile a launch configuration of ours names (`launchSettingsProfile` in the project folder `cwd`; an `aspire`
+     * configuration: `launchProfile` of the project file `program`)
+     */
     private static configurationLaunchProfile(config: any, workspacePath: string): LaunchProfile | undefined {
-        if (typeof config?.launchSettingsProfile !== 'string' || typeof config?.cwd !== 'string') {
+        const name = configurationProfileName(config);
+        const folder = config?.type === 'aspire' && typeof config?.program === 'string' ? path.dirname(config.program) : config?.cwd;
+        if (!name || typeof folder !== 'string') {
             return undefined;
         }
-        const projectDir = path.resolve(config.cwd.replace('${workspaceFolder}', workspacePath));
-        return readLaunchProfiles(projectDir).find(profile => profile.name === config.launchSettingsProfile);
+        const projectDir = path.resolve(folder.replace('${workspaceFolder}', workspacePath));
+        return readLaunchProfiles(projectDir).find(profile => profile.name === name);
     }
 
     /**
@@ -544,7 +567,7 @@ export class DebugConfigService {
             return profiles[0];
         }
 
-        const current = readStartupConfig(launchJsonPath)?.launchSettingsProfile ?? preferred;
+        const current = configurationProfileName(readStartupConfig(launchJsonPath)) ?? preferred;
         if (ask) {
             const picked = await vscode.window.showQuickPick(
                 profiles.map(profile => ({
@@ -578,8 +601,13 @@ export class DebugConfigService {
     /** The launch profile of the "Startup" configuration, if it has one */
     static getStartupLaunchProfile(): string | undefined {
         const workspacePath = solutionWorkspaceFolder()?.uri.fsPath;
-        const profile = workspacePath ? readStartupConfig(path.join(workspacePath, '.vscode', 'launch.json'))?.launchSettingsProfile : undefined;
-        return typeof profile === 'string' ? profile : undefined;
+        return workspacePath ? configurationProfileName(readStartupConfig(path.join(workspacePath, '.vscode', 'launch.json'))) : undefined;
     }
 
+}
+
+/** The launch profile a launch configuration names: `launchSettingsProfile` (C# debugger), `launchProfile` (Aspire extension) */
+function configurationProfileName(config: any): string | undefined {
+    const name = config?.type === 'aspire' ? config?.launchProfile : config?.launchSettingsProfile;
+    return typeof name === 'string' ? name : undefined;
 }

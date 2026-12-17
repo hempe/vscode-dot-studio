@@ -18,6 +18,8 @@ const root = path.join(__dirname, '../../../..');
 const ALLOWED = new Set<string>([
     // Code words and names, the same in every language
     'src/services/debug/monoDebug.ts: ms-vscode.mono-debug', // an extension id
+    'src/services/debug/aspire/aspireHints.ts: irm https://aspire.dev/install.ps1 | iex', // shell commands, put into the CLI warning
+    'src/services/debug/aspire/aspireHints.ts: curl -sSL https://aspire.dev/install.sh | bash',
     'src/services/grpc/grpcReferenceService.ts: Google.Protobuf', // a package id
     'src/services/grpc/grpcReferenceService.ts: Client', // the GrpcServices values written to the project file
     'src/services/grpc/grpcReferenceService.ts: Server',
