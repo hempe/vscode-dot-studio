@@ -1265,5 +1265,8 @@
   "A nuget.config already exists in the solution folder.": "A nuget.config already exists in the solution folder.",
   "No solution is open.": "No solution is open.",
   "The publish profile {0} no longer exists.": "The publish profile {0} no longer exists.",
-  "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).": "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework)."
+  "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).": "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).",
+  "Show variable values in the editor": "Show variable values in the editor",
+  "Restart Language Server": "Restart Language Server",
+  "Configure severity in Ctrl+. works again after the C# language server restarts.": "Configure severity in Ctrl+. works again after the C# language server restarts."
 }

@@ -4,6 +4,11 @@
 
 Unreleased.
 
+### Added
+
+- **Variable values in the editor while debugging C#:** stopped at a breakpoint, the editor shows the values of the method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`), as Rider does, updated after each step; with Microsoft's C# extension, which showed none (its debugger names variables `count [int]`, which VS Code's lookup by name misses), and with the Open VSX one without setting `debug.inlineValues` to `on`. `shinobi.debug.inlineValues` turns it off; VS Code's `debug.inlineValues: "off"` still turns off all inline values.
+- **A hint after a new `.editorconfig`:** Ctrl+. > Configure severity writes nothing while an `.editorconfig` is newer than the C# language server's load of the solution (a bug in both C# extensions); when one appears in the solution's folder, the extension says so once per window with a **Restart Language Server** button.
+
 ### Docs
 
 - **Code analysis:** a new page for teams used to ReSharper's inspections: analyzer packages (Roslynator, Meziantou.Analyzer, the test frameworks' analyzers), `AnalysisLevel` / `AnalysisMode`, `EnforceCodeStyleInBuild`, `TreatWarningsAsErrors`, severities in `.editorconfig` and from Ctrl+. (Configure severity, checked with both C# extensions), where the results show, with a `Directory.Build.props` example. Run & Debug says how to turn on inline values while debugging; the Visual Studio comparison and the roadmap list the Visual Studio features that are not planned (Parallel Stacks, IntelliTrace, Snapshot Debugger, Live Unit Testing, the Settings designer, T4's Run Custom Tool) with the reason for each.

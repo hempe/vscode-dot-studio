@@ -65,6 +65,8 @@ import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { attachToProcess } from './services/debug/attach/attachToProcess';
 import { startWithHotReload } from './services/debug/hotReload/startWithHotReload';
 import { initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
+import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
+import { EditorConfigHint } from './services/code/editorConfigHint';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
@@ -121,6 +123,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     void checkCSharpExtension(context);
     initDevCertCheck(context);
+    registerInlineValues(context);
+    new EditorConfigHint().register(context);
 
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;
