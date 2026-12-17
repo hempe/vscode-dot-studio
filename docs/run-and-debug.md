@@ -235,11 +235,19 @@ Checked on 2026-12-17 with VS Code 1.145.2 and `ms-dotnettools.csharp` 11.15.9, 
 
 ### Variable values in the editor
 
-VS Code can show the values of variables at the end of the lines above the stopped line (`count = 42`), as Rider does. The setting is `debug.inlineValues` (Settings > Debug: Inline Values): `auto` (the default) shows them only when the language has its own provider of inline values, `on` always, `off` never.
+While the debugger is stopped in C# code, the editor shows the values of the method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`, `name = "zebra"`), as Rider does, and updates them after each step. It works with both C# extensions, Microsoft's and the Open VSX one, without changing a setting:
 
-| C# extension | `auto` (default) | `on` |
-|---|---|---|
-| Open VSX (`muhammad-sammy.csharp` 11.10.5, netcoredbg), VSCodium / Code - OSS or VS Code | none | shown, and updated after each step |
-| Microsoft's (`ms-dotnettools.csharp` 11.10.7, its own debugger), VS Code | none | none |
+```csharp
+public static void Main(string[] args)        args = {string[0]}
+{
+    var count = 41;                            count = 41
+    var name = "zebra";                        name = "zebra"
+    count++;                                   count = 41      <- stopped here
+```
 
-So with the Open VSX extension add `"debug.inlineValues": "on"` to your user settings. With Microsoft's extension the setting changes nothing: the same VS Code with the Open VSX extension shows the values, so it is Microsoft's extension that takes them away (it appears to register a provider for C# that returns no values; VS Code then does not fall back to its own). Hovering a variable and the Variables section work with both. Checked in December 2026 with VS Code 1.145.
+The values are those of the stopped method only: variables declared further down, variables of a loop or block that has ended, and members (`this.count`, `order.Total`) are not shown; hover a member or open the Variables section for those.
+
+- Turn it off with **`shinobi.debug.inlineValues`** (Options > Debugging > General > Show variable values in the editor). The C# extension's own behaviour is then back: none with Microsoft's; with the Open VSX one VS Code's own guess when `debug.inlineValues` is `on`.
+- VS Code's **`debug.inlineValues`** set to `off` turns inline values off for every language, these included.
+
+Why the extension does it: neither C# extension provides inline values. VS Code then guesses them by name only with `debug.inlineValues: "on"`, which works with the Open VSX extension's debugger (netcoredbg) but not with Microsoft's, whose debugger names variables with their type (`count [int]`), so VS Code's lookup by name finds none. This extension names the variables itself (a scan of the method, not a compiler) and takes the values from the debugger. Checked in December 2026 with VS Code 1.150 and both extensions (`ms-dotnettools.csharp` 11.10.7, `muhammad-sammy.csharp` 11.10.5).

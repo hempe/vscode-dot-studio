@@ -238,6 +238,11 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.shinobi.debug.checkDevCertificate.markdownDescription%"
+          },
+          "shinobi.debug.inlineValues": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.debug.inlineValues.markdownDescription%"
           }
         }
       },

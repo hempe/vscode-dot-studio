@@ -1302,5 +1302,8 @@
   "No value for {0}: the neutral value is used.": "No value for {0}: the neutral value is used.",
   "Open XML": "Open XML",
   "Value": "Value",
-  "{0}: the {1} runtime is not installed": "{0}: the {1} runtime is not installed"
+  "{0}: the {1} runtime is not installed": "{0}: the {1} runtime is not installed",
+  "Show variable values in the editor": "Show variable values in the editor",
+  "Restart Language Server": "Restart Language Server",
+  "Configure severity in Ctrl+. works again after the C# language server restarts.": "Configure severity in Ctrl+. works again after the C# language server restarts."
 }
