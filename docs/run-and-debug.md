@@ -182,7 +182,56 @@ On Windows and macOS `dotnet dev-certs https --trust` opens the system's own con
 
 ## While debugging
 
-Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section. Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+
+### Break on specific exceptions
+
+Visual Studio's Exception Settings window has no copy in VS Code. Its main uses, stopping when one type of exception is thrown and ignoring one that is thrown all the time, are a condition on the **All Exceptions** filter in the Breakpoints section:
+
+1. Open the Run and Debug view (Ctrl+Shift+D) and its **Breakpoints** section. The exception filters are the rows above your breakpoints, with a checkbox each.
+2. Right-click **All Exceptions** > **Edit Condition...**.
+3. Type the condition (forms below) and press Enter. VS Code keeps the condition per workspace and sends it with every debug session.
+4. Make sure **All Exceptions** is ticked.
+
+The condition takes full type names, namespace included:
+
+| Condition | Stops when |
+|---|---|
+| `System.InvalidOperationException` | an `InvalidOperationException` is thrown, nothing else |
+| `MyApp.OrderNotFoundException, System.InvalidOperationException` | one of the listed types is thrown. Separate the names with commas: with Microsoft's debugger a list separated by spaces only (`A B`) is refused ("Syntax error in condition") and it then stops on every exception |
+| `!System.Threading.Tasks.TaskCanceledException` | any exception is thrown except the listed types (a list may follow the `!`, comma-separated) |
+
+The program also stops on an unhandled exception, whatever the condition says.
+
+What the filters do depends on the C# extension's debugger:
+
+| | Microsoft's C# extension (`ms-dotnettools.csharp`, debugger vsdbg) | Open VSX C# extension (`muhammad-sammy.csharp`, debugger netcoredbg) |
+|---|---|---|
+| Filters in the Breakpoints section | **All Exceptions**, **User-Unhandled Exceptions** | **all**, **user-unhandled** |
+| On by default | User-Unhandled Exceptions (as in Visual Studio) | neither: an exception caught by library code (thrown from your lambda, swallowed by the library) does not stop |
+| Edit Condition... | works on both filters | greyed out (see below) |
+| `justMyCode` on (the default) | All Exceptions skips exceptions thrown inside libraries and the framework (code without symbols, or optimized) | no effect on **all**: exceptions thrown inside libraries and the runtime stop too |
+| `"justMyCode": false` | All Exceptions stops on those too; User-Unhandled Exceptions no longer stops at all | **all** the same as with it on; **user-unhandled** no longer stops at all |
+
+So to stop on a `FormatException` thrown inside a library (for example inside `int.Parse` called by a NuGet package), Microsoft's debugger needs `"justMyCode": false` as well as the condition.
+
+**netcoredbg:** the debugger applies a condition it is sent (types or `!` types, separated by commas or spaces), but its filters don't tell VS Code that they take one, so VS Code greys out **Edit Condition...** and there is no way to type it. Until netcoredbg announces it (listed under the roadmap's [upstream fixes](roadmap.md#upstream-fixes-we-can-contribute)), ticking **all** stops on every exception, including the ones thrown inside the runtime at start; tick **user-unhandled** for Visual Studio's default behaviour.
+
+**Setting `justMyCode`:** the extension has no setting for it and does not write it. Add `"justMyCode": false` to a configuration in `.vscode/launch.json`, but not to `Startup`: the extension writes the whole `Startup` configuration again, dropping properties it doesn't write itself, whenever you set the startup project, pick a launch profile or a framework, rename the startup project, or change `shinobi.debug.console`, `shinobi.build.maxCpuCount` or `shinobi.build.reuseNodes`. Copy the `Startup` configuration under another name instead and select that one in the Run and Debug view:
+
+```jsonc
+{
+    "name": "Startup (all code)",
+    "type": "coreclr",
+    "request": "launch",
+    // ... program, cwd, args, env and preLaunchTask copied from "Startup" ...
+    "justMyCode": false
+}
+```
+
+That copy doesn't follow a change of the startup project or framework; copy it again after one.
+
+Checked on 2026-12-17 with VS Code 1.145.2 and `ms-dotnettools.csharp` 11.15.9, and with Code - OSS 1.138.0 and `muhammad-sammy.csharp` 11.10.5, on a .NET 10 console app.
 
 ### Variable values in the editor
 

@@ -12,6 +12,7 @@ Unreleased.
 ### Docs
 
 - **Code analysis:** a new page for teams used to ReSharper's inspections: analyzer packages (Roslynator, Meziantou.Analyzer, the test frameworks' analyzers), `AnalysisLevel` / `AnalysisMode`, `EnforceCodeStyleInBuild`, `TreatWarningsAsErrors`, severities in `.editorconfig` and from Ctrl+. (Configure severity, checked with both C# extensions), where the results show, with a `Directory.Build.props` example. Run & Debug says how to turn on inline values while debugging; the Visual Studio comparison and the roadmap list the Visual Studio features that are not planned (Parallel Stacks, IntelliTrace, Snapshot Debugger, Live Unit Testing, the Settings designer, T4's Run Custom Tool) with the reason for each.
+- **Break on specific exceptions:** Run & Debug shows how to stop only on chosen exception types (or on all but some) with Edit Condition... on All Exceptions in the Breakpoints section, which filters each C# extension's debugger has and which are on by default, what `justMyCode` changes, why Edit Condition... is greyed out with the Open VSX C# extension, and how to set `"justMyCode": false` without the `Startup` configuration overwriting it.
 
 ## 1.3.0
 
