@@ -135,6 +135,8 @@ public static class ChangeSignatureEngine
         var works = new Dictionary<string, Work>(StringComparer.OrdinalIgnoreCase);
         async Task<Work?> WorkForAsync(Document d)
         {
+            // a generated file is written again by its generator, from the files it is made from
+            if (d is SourceGeneratedDocument) { return null; }
             var key = d.FilePath ?? d.Name;
             if (!works.TryGetValue(key, out var work))
             {
@@ -159,6 +161,8 @@ public static class ChangeSignatureEngine
                     var found = await reference.GetSyntaxAsync(ct).ConfigureAwait(false);
                     if (ParameterListOf(found) is null) { continue; }
                     var d = DocumentOf(solution, found.SyntaxTree);
+                    // the part a source generator writes ([LoggerMessage] on a partial method) follows the declaring part when it runs again
+                    if (d is SourceGeneratedDocument || (d is null && await IsSourceGeneratedAsync(solution, owner, found.SyntaxTree, ct).ConfigureAwait(false))) { continue; }
                     var work = d is null ? null : await WorkForAsync(d).ConfigureAwait(false);
                     var node = work?.Map(found);
                     if (work is null || node is null || ParameterListOf(node) is not { } list)
@@ -229,6 +233,7 @@ public static class ChangeSignatureEngine
                 {
                     if (location.IsImplicit || !location.Location.IsInSource) { continue; }
                     var d = location.Document;
+                    if (d is SourceGeneratedDocument) { continue; }
                     var root = await d.GetSyntaxRootAsync(ct).ConfigureAwait(false);
                     var model = await d.GetSemanticModelAsync(ct).ConfigureAwait(false);
                     if (root is null || model is null) { continue; }
@@ -386,6 +391,20 @@ public static class ChangeSignatureEngine
     private static bool Same(ISymbol? a, ISymbol? b) => SymbolEqualityComparer.Default.Equals(a, b);
 
     /// <summary>The document of the tree; when the solution does not know the tree object, a document of its file (whose nodes <c>Work.Map</c> finds by position).</summary>
+    /// <summary>Whether the tree is a file a source generator wrote (of the project of the method, or any when that is not found).</summary>
+    private static async Task<bool> IsSourceGeneratedAsync(Solution solution, IMethodSymbol owner, SyntaxTree tree, CancellationToken ct)
+    {
+        var projects = solution.GetProject(owner.ContainingAssembly, ct) is { } project ? [project] : solution.Projects;
+        foreach (var p in projects)
+        {
+            foreach (var generated in await p.GetSourceGeneratedDocumentsAsync(ct).ConfigureAwait(false))
+            {
+                if (generated.FilePath == tree.FilePath || await generated.GetSyntaxTreeAsync(ct).ConfigureAwait(false) == tree) { return true; }
+            }
+        }
+        return false;
+    }
+
     private static Document? DocumentOf(Solution solution, SyntaxTree tree)
         => solution.GetDocument(tree)
             ?? (string.IsNullOrEmpty(tree.FilePath) ? null : solution.GetDocumentIdsWithFilePath(tree.FilePath).Select(solution.GetDocument).FirstOrDefault(d => d is not null));

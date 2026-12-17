@@ -34,6 +34,10 @@ export class SolutionService {
     private static activeSolution?: Solution;
     /** The solution or filter being opened now (`openSolution`), until it is open or failed */
     private static opening: Promise<Solution | null> | undefined;
+    /** `openSolution` runs one opening at a time: the end of the last one queued, how many were asked for, and the last one asked for */
+    private static openTail: Promise<void> = Promise.resolve();
+    private static openRequests = 0;
+    private static latestOpening: Promise<Solution | null> | undefined;
     private static readonly activeSolutionListeners = new Set<() => void>();
     /** Last load error shown, so repeated refreshes don't show the same error again */
     private static lastLoadError?: string;
@@ -184,14 +188,37 @@ export class SolutionService {
      * the filter's projects loaded (Visual Studio's), and is what VS Code reopens next time; anything else closes the filter.
      */
     static async openSolution(requested: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
-        const opening = this.inSwitch(() => this.openSolutionNow(requested, options));
+        const opening = this.queueOpening(requested, options);
         this.opening = opening;
+        this.latestOpening = opening;
         try {
             return await opening;
         } finally {
             if (this.opening === opening) {
                 this.opening = undefined;
             }
+        }
+    }
+
+    /**
+     * One opening at a time: two at once (the .slnf watcher and Rename Solution, which rewrote the filter and opens it) would each build a
+     * Solution and only one would be disposed. An opening that waits while a later one is asked for does not run: the later one wins,
+     * and both get what it opens.
+     */
+    private static async queueOpening(requested: string, options: { temporary?: boolean }): Promise<Solution | null> {
+        const ticket = ++this.openRequests;
+        const before = this.openTail;
+        let release!: () => void;
+        this.openTail = new Promise<void>(resolve => { release = resolve; });
+        try {
+            await before;
+            if (ticket !== this.openRequests && this.latestOpening) {
+                release();
+                return await this.latestOpening;
+            }
+            return await this.inSwitch(() => this.openSolutionNow(requested, options));
+        } finally {
+            release();
         }
     }
 

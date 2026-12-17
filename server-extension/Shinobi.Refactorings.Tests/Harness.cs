@@ -58,6 +58,27 @@ internal sealed class Harness
 
     public Document Document(string name) => Project.Documents.Single(d => d.Name == name);
 
+    /// <summary>The project with a source generator (as a package's analyzer reference brings one, the LoggerMessage generator).</summary>
+    public Harness WithGenerator(IIncrementalGenerator generator)
+    {
+        workspace.TryApplyChanges(Project.AddAnalyzerReference(new GeneratorReference(generator)).Solution);
+        Project = workspace.CurrentSolution.GetProject(Project.Id)!;
+        return this;
+    }
+
+    private sealed class GeneratorReference(IIncrementalGenerator incremental) : Microsoft.CodeAnalysis.Diagnostics.AnalyzerReference
+    {
+        // one wrapper: the workspace finds the reference of a generator by the instance
+        private readonly ISourceGenerator generator = incremental.AsSourceGenerator();
+        public override string FullPath => "/generators/Test.Generator.dll";
+        public override object Id => this;
+        public override string Display => "Test.Generator";
+        public override System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer> GetAnalyzers(string language) => [];
+        public override System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer> GetAnalyzersForAllLanguages() => [];
+        public override System.Collections.Immutable.ImmutableArray<ISourceGenerator> GetGenerators(string language) => [generator];
+        public override System.Collections.Immutable.ImmutableArray<ISourceGenerator> GetGeneratorsForAllLanguages() => [generator];
+    }
+
     /// <summary>The position of the identifier `name` in the declaration `class Name`/`struct Name`...: the cursor of the refactoring.</summary>
     public static Position At(string text, string declaration, string name)
     {

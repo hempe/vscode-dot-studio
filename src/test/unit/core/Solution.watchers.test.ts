@@ -67,6 +67,18 @@ describe('the Solution watches its files by folder and name', () => {
         fs.rmSync(path.dirname(dir), { recursive: true, force: true });
     });
 
+    it('a solution file whose name is glob syntax: the name matches itself (review of PR #30)', async () => {
+        const file = path.join(dir, 'Contoso[old] {copy}.slnx');
+        fs.renameSync(path.join(dir, 'Contoso.slnx'), file);
+        const solution = new Solution(file);
+        await solution.ready;
+        try {
+            expect(patterns.map(target)).toContainEqual({ folder: dir, glob: 'Contoso[[]old[]] [{]copy[}].slnx' });
+        } finally {
+            solution.dispose();
+        }
+    });
+
     it('the solution file: a pattern on its folder, not its path as a glob', async () => {
         const solution = new Solution(path.join(dir, 'Contoso.slnx'));
         await solution.ready;

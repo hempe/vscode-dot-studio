@@ -6,6 +6,7 @@ import { centralFiles } from './centralPackages';
 import { importChain } from './centralPackageFiles';
 import { Stamp, changedFiles, watchPlan } from './centralPackageWatch';
 import { OwnWrites } from '../shared/ownWrites';
+import { globLiteral } from '../shared/globLiteral';
 
 /**
  * Watches the props files the solution's central package versions come from, beyond `Directory.Packages.props`
@@ -44,7 +45,7 @@ export class CentralPackageWatchers implements vscode.Disposable {
             }
         }
         for (const file of watch.filter(candidate => !this.watchers.has(candidate))) {
-            const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(file), path.basename(file)));
+            const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(file), globLiteral(path.basename(file))));
             const changed = (uri: vscode.Uri) => {
                 // An edit of the NuGet manager: it evaluates the projects itself, after the restore
                 if (!OwnWrites.isOwn(uri.fsPath)) {

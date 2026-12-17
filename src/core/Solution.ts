@@ -13,6 +13,7 @@ import { ConfigurationModel } from '../services/build/configurationManager/model
 import { BuildConfiguration } from '../services/build/buildConfiguration';
 import { Project } from './Project';
 import { logger } from './logger';
+import { globLiteral } from '../services/shared/globLiteral';
 import { SimpleDebounceManager } from '../services/shared/debounceManager';
 import { workspaceFolderOf } from '../services/solution/workspaceFolders';
 import { UnloadedProjects } from '../services/solution/unloadedProjects';
@@ -230,7 +231,7 @@ export class Solution {
         // Watch the solution file for changes: a pattern on its folder (its path as a string would be a glob, which a folder named
         // "App [old]" or "{copy}" never matches, and VS Code drops events outside the workspace for string patterns)
         this._fileWatcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), path.basename(this._solutionPath)));
+            new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), globLiteral(path.basename(this._solutionPath))));
 
         // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
         // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution

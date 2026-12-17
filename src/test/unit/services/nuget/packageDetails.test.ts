@@ -209,6 +209,22 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
     });
 });
 
+describe('NuGetV3Service.getPackageDetails: no package sources (nuget.config with <clear/> only)', () => {
+    beforeEach(() => { (NuGetV3Service as any).packageCache.clear(); });
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    it('answers at once instead of waiting forever, and does not keep the lookup in the cache', async () => {
+        const spy = jest.spyOn(NuGetV3Service as any, 'makeRequest');
+        const timeout = new Promise(resolve => setTimeout(() => resolve('waited'), 1000));
+
+        const details = await Promise.race([NuGetV3Service.getPackageDetails('Serilog', []), timeout]);
+
+        expect(details).toBeNull();
+        expect(spy).not.toHaveBeenCalled();
+        expect((NuGetV3Service as any).packageCache.has('Serilog')).toBe(false);
+    });
+});
+
 describe('NuGetV3Service: a 404 is remembered', () => {
     const fs = jest.requireActual('fs') as typeof import('fs');
     const os = jest.requireActual('os') as typeof import('os');

@@ -226,6 +226,8 @@ export class NuGetV3Service {
                 if (!grace && answers.some(answer => !!answer)) grace = setTimeout(resolve, NuGetV3Service.SOURCE_GRACE_MS);
             };
             asked.forEach(answer => void answer.then(check));
+            // No source to ask (a nuget.config with <clear/> and no <add>): no answer would ever call check
+            check();
         });
         const early = withNames();
         if (early) {
