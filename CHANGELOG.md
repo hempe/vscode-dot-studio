@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-Unreleased.
+2026-12-18, pre-release.
 
 ### Added
 
