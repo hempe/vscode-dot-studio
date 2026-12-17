@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
+import { randomUUID } from 'crypto';
+import { privateTempDir } from '../../core/privateTemp';
 import { cliFailureReason, execDotnet } from '../nuget/dotnetCli';
 import { SolutionService } from '../solution/solutionService';
 import { DebugConfigService } from '../debug/debugConfigService';
@@ -151,6 +152,24 @@ async function runMigrationAction(action: 'generateScript' | 'updateDatabaseToMi
     await deps.run(efArgs('updateDatabaseToMigration', target, to), cwd, t('Update Database to {0} ({1})', label(to), name));
 }
 
+/**
+ * Where `dotnet ef migrations script` writes: a new folder with a random name in this user's private temp folder (mode 700),
+ * so nobody else can plant the file or a link there and two windows do not write over each other
+ */
+export function efScriptPath(fileName: string): string {
+    return path.join(privateTempDir('ef', randomUUID()), fileName);
+}
+
+/** Runs `generate`, which writes the script to `file` (from efScriptPath), and returns its text; the folder is removed either way */
+export async function readGeneratedScript(file: string, generate: () => Promise<void>): Promise<string> {
+    try {
+        await generate();
+        return (await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
+    } finally {
+        await fs.promises.rm(path.dirname(file), { recursive: true, force: true });
+    }
+}
+
 let efOutput: vscode.OutputChannel | undefined;
 
 const vscodeDeps: EfDeps = {
@@ -178,13 +197,10 @@ const vscodeDeps: EfDeps = {
     listMigrations: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Reading the migrations...') },
         () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
     pickItem: async (items, placeHolder) => (await vscode.window.showQuickPick(items, { placeHolder }))?.value,
-    scriptPath: fileName => path.join(os.tmpdir(), 'shinobi-ef', fileName),
+    scriptPath: efScriptPath,
     // Like Visual Studio's Script-Migration, the script opens as an unsaved editor: you save it where your deployment wants it
     script: (args, cwd, file) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Generating the SQL script...') }, async () => {
-        await fs.promises.mkdir(path.dirname(file), { recursive: true });
-        await execDotnet(args, { cwd, timeout: 180000 });
-        const content = (await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
-        await fs.promises.rm(file, { force: true });
+        const content = await readGeneratedScript(file, async () => { await execDotnet(args, { cwd, timeout: 180000 }); });
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'sql', content }));
     })),
     fail: (message, error) => {

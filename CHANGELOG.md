@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+Unreleased.
+
+### Fixed
+
+- **Generate SQL Script no longer writes to a fixed path in the shared temp folder:** the script went to `/tmp/shinobi-ef/<project>-<from>-<to>.sql`, which another user could create first as a link; it now goes to a new folder with a random name in your private temp folder (only you can use it), removed afterwards; two windows no longer write over each other (#34).
+
 ## 1.3.0
 
 Unreleased.

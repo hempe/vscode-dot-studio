@@ -79,3 +79,16 @@ describe('the request cache of the NuGet V3 client', () => {
         expect(http).toHaveBeenCalledTimes(2);
     });
 });
+
+// Issue #34 (the same kind of path): without the extension's storage folder the cache went to a fixed folder in the shared temp
+// folder, which another user could create first
+describe('the request cache without the extension storage folder', () => {
+    afterEach(() => { service.persistentCache = null; });
+
+    it('is in the private temp folder of this user', () => {
+        service.persistentCache = null;
+        service.initializeCache();
+        const root = path.join(os.tmpdir(), `shinobi-dotnet-${os.userInfo().username}`);
+        expect(service.persistentCache.cacheDir).toBe(path.join(root, 'cache', 'nuget-requests'));
+    });
+});

@@ -7,7 +7,7 @@ import { httpGet } from './httpGet';
 import { PersistentCache } from '../../core/persistentCache';
 import { BackgroundRefreshQueue } from '../../core/backgroundRefreshQueue';
 import * as path from 'path';
-import * as os from 'os';
+import { privateTempDir } from '../../core/privateTemp';
 import { reportRejectedCredentials } from './feedAuth';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 
@@ -69,10 +69,9 @@ export class NuGetV3Service {
         if (this.persistentCache) return; // Already initialized
 
         // The extension's own storage folder (activate passes it); the shared temp folder only when nothing was passed
-        // (tests): the cache holds responses of private feeds and must not be readable or writable by other users
-        const cacheDir = storagePath
-            ? path.join(storagePath, 'nuget-requests')
-            : path.join(os.tmpdir(), `vscode-dotnet-extension-${os.userInfo().username}`, 'cache', 'nuget-requests');
+        // (tests), and there this user's private folder: the cache holds responses of private feeds and must not be readable
+        // or writable by other users
+        const cacheDir = storagePath ? path.join(storagePath, 'nuget-requests') : privateTempDir('cache', 'nuget-requests');
 
         this.persistentCache = new PersistentCache(cacheDir, {
             maxAge: 24 * 60 * 60 * 1000, // older entries are never used; entries older than 5 minutes are refreshed in the background
