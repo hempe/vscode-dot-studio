@@ -98,6 +98,72 @@ describe('upsertArrayItem', () => {
     });
 });
 
+describe("upsertArrayItem with owned keys (a user's own properties survive a rewrite)", () => {
+    const owned = ['name', 'type', 'program', 'args', 'launchSettingsProfile'];
+    const text = `{
+    "configurations": [
+        {
+            "name": "Startup",
+            "type": "coreclr",
+            "program": "old.dll",
+            "launchSettingsProfile": "http",
+            // mine: step into framework code
+            "justMyCode": false,
+            "symbolOptions": { "searchMicrosoftSymbolServer": true }
+        }
+    ]
+}`;
+
+    it('replaces the owned keys and keeps the others with their comments', () => {
+        const updated = upsertArrayItem(text, 'configurations', isStartup,
+            { name: 'Startup', type: 'coreclr', program: 'new.dll', launchSettingsProfile: 'https' }, 'first', owned);
+
+        const [config] = parseJsonc(updated).value.configurations;
+        expect(config).toEqual({
+            name: 'Startup', type: 'coreclr', program: 'new.dll', launchSettingsProfile: 'https',
+            justMyCode: false, symbolOptions: { searchMicrosoftSymbolServer: true },
+        });
+        expect(updated).toContain('// mine: step into framework code');
+    });
+
+    it('removes an owned key the new entry no longer has, and adds a new one', () => {
+        const updated = upsertArrayItem(text, 'configurations', isStartup,
+            { name: 'Startup', type: 'coreclr', program: 'old.dll', args: [] }, 'first', owned);
+
+        const [config] = parseJsonc(updated).value.configurations;
+        expect(config).toEqual({ name: 'Startup', type: 'coreclr', program: 'old.dll', args: [], justMyCode: false, symbolOptions: { searchMicrosoftSymbolServer: true } });
+    });
+
+    it('a key the new entry has counts as owned even when it is not listed', () => {
+        const updated = upsertArrayItem(text, 'configurations', isStartup,
+            { name: 'Startup', type: 'coreclr', program: 'old.dll', launchSettingsProfile: 'http', justMyCode: true }, 'first', owned);
+
+        expect(parseJsonc(updated).value.configurations[0].justMyCode).toBe(true);
+    });
+
+    it('leaves the text unchanged when the owned keys are up to date', () => {
+        expect(upsertArrayItem(text, 'configurations', isStartup,
+            { name: 'Startup', type: 'coreclr', program: 'old.dll', launchSettingsProfile: 'http' }, 'first', owned)).toBe(text);
+    });
+
+    it('owned keys can depend on the entry being replaced', () => {
+        const ownedFor = (existing: any) => existing?.type === 'mono' ? [...owned, 'env'] : owned;
+        const withEnv = (type: string) => `{ "configurations": [ { "name": "Startup", "type": "${type}", "env": { "A": "1" } } ] }`;
+
+        const fromMono = parseJsonc(upsertArrayItem(withEnv('mono'), 'configurations', isStartup, { name: 'Startup', type: 'coreclr' }, 'first', ownedFor));
+        const fromCoreclr = parseJsonc(upsertArrayItem(withEnv('coreclr'), 'configurations', isStartup, { name: 'Startup', type: 'coreclr' }, 'first', ownedFor));
+
+        expect(fromMono.value.configurations[0].env).toBeUndefined();
+        expect(fromCoreclr.value.configurations[0].env).toEqual({ A: '1' });
+    });
+
+    it('replaces an entry that is not an object as a whole', () => {
+        const updated = upsertArrayItem('{ "tasks": [ "StartupPreBuild" ] }', 'tasks', (t: any) => t === 'StartupPreBuild' || t?.label === 'StartupPreBuild',
+            { label: 'StartupPreBuild' }, 'last', ['label']);
+        expect(parseJsonc(updated).value.tasks).toEqual([{ label: 'StartupPreBuild' }]);
+    });
+});
+
 describe('removeArrayItems', () => {
     const text = `{
     // my configs

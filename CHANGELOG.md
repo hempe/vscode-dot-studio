@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+Unreleased.
+
+### Fixed
+
+- **Properties added by hand to the `Startup` configuration were lost** ([#31](https://github.com/hempe/vscode-dot-studio/issues/31)): `"justMyCode": false`, `symbolOptions`, `requireExactSource`, `env`, `logging`, `sourceFileMap` and the like disappeared whenever the extension wrote `Startup` again (Set as Startup Project, a launch profile or framework choice, renaming the startup project, `shinobi.debug.console` and the build settings). It now rewrites only the properties it writes itself and keeps the others with their comments, as Visual Studio keeps its debugging options; the same for the project entries and the compound of a startup profile and for the `StartupPreBuild` task in `tasks.json` (a `dependsOn` stays).
+
 ## 1.3.0
 
 2026-12-18, pre-release.
