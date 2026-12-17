@@ -4,8 +4,9 @@
 // - an outside write of .vscode/launch.json and tasks.json (as a git checkout or another editor makes it) moves the startup project's mark
 //   in the tree; launch.json deleted takes the mark away
 // Each in two folders: a plain one (on Windows opened with a lower-case drive letter, as VS Code spells it; node writes C:) and one whose
-// name has glob characters ("Contoso [v2] {copy}"), which an absolute path used as a glob pattern does not match.
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// name has glob characters ("Contoso [v2] {copy}"), which an absolute path used as a glob pattern does not match; and a solution file whose
+// own name has them ("Contoso[old] {copy}.sln"), which its name used as the watcher's pattern did not match (review of PR #30).
+import { cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, contextMenu, toSln, writeSln } from './lib.mjs';
 
@@ -14,7 +15,7 @@ const folders = {
     tests: ['tests/Shop.Core.Tests/Shop.Core.Tests.csproj', 'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj', 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj'],
 };
 
-async function run(label, folderName, lowerDrive) {
+async function run(label, folderName, lowerDrive, solutionName = 'Contoso') {
     const base = prepareWorkspace({});
     let ws = base;
     if (folderName !== 'Contoso') {
@@ -24,6 +25,10 @@ async function run(label, folderName, lowerDrive) {
         ws = { work: base.work, folder };
     }
     await toSln(ws);
+    const slnFile = `${solutionName}.sln`;
+    if (solutionName !== 'Contoso') {
+        renameSync(join(ws.folder, 'Contoso.sln'), join(ws.folder, slnFile));
+    }
     const vscodeDir = join(ws.folder, '.vscode');
     // VS Code spells a drive letter in lower case (Uri.fsPath); node and the shell write C:
     const opened = lowerDrive && process.platform === 'win32' ? { ...ws, folder: ws.folder.replace(/^[A-Z]:/, d => d.toLowerCase()) } : ws;
@@ -36,14 +41,14 @@ async function run(label, folderName, lowerDrive) {
         const until = async (fn, seconds = 15) => { for (let i = 0; i < seconds * 4; i++) { if (await fn()) return true; await win.waitForTimeout(250); } return false; };
         const shows = name => rowByName(tree, name).count().then(n => n > 0);
         const startup = async () => (await tree.locator('.node-name.startup-project').allTextContents().catch(() => [])).map(t => t.trim());
-        await expandPath(win, tree, ['Contoso', 'src']);
+        await expandPath(win, tree, [solutionName, 'src']);
 
         await part(`${label}: .sln edited outside`, async () => {
             check(`${label}: no tools folder at the start`, !await shows('tools'));
-            writeSln(ws, 'Contoso.sln', { ...folders, tools: [] });
-            check(`${label}: a solution folder written into Contoso.sln shows in the tree`, await until(() => shows('tools')));
+            writeSln(ws, slnFile, { ...folders, tools: [] });
+            check(`${label}: a solution folder written into ${slnFile} shows in the tree`, await until(() => shows('tools')));
             check(`${label}: src stays open`, await shows('Shop.Core'));
-            writeSln(ws, 'Contoso.sln', folders);
+            writeSln(ws, slnFile, folders);
             check(`${label}: taken out again, it goes`, await until(async () => !await shows('tools')));
         });
 
@@ -82,3 +87,4 @@ async function run(label, folderName, lowerDrive) {
 
 await run('plain folder', 'Contoso', true);
 await run('glob characters in the folder', 'Contoso [v2] {copy}', false);
+await run('glob characters in the solution file name', 'Contoso', false, 'Contoso[old] {copy}');
