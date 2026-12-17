@@ -104,7 +104,7 @@ public class ExtractPartialAndInterfaceTests
         var document = h.Document("Order.cs");
         var position = Harness.At(Source, "class Order", "Order");
         var info = (await new ExtractPartialInfoHandler().ExecuteAsync(new TypeAt(position), document, default))!;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new ExtractPartialHandler().ExecuteAsync(
+        var error = await Assert.ThrowsAsync<RefactoringRefusedException>(() => new ExtractPartialHandler().ExecuteAsync(
             new ExtractPartialRequest(position, "Part", [info.Members[1].Id]), document, default));
         Assert.Contains("Order.Part.cs exists already", error.Message);
     }
@@ -138,7 +138,7 @@ public class ExtractPartialAndInterfaceTests
         var ok = (await new ExtractInterfaceHandler().ExecuteAsync(new ExtractInterfaceRequest(position, "IOrder2", ids, false), document, default))!;
         Assert.Null(ok.Errors);
 
-        var type = await Assert.ThrowsAsync<InvalidOperationException>(() => new ExtractInterfaceHandler().ExecuteAsync(
+        var type = await Assert.ThrowsAsync<RefactoringRefusedException>(() => new ExtractInterfaceHandler().ExecuteAsync(
             new ExtractInterfaceRequest(position, "IOrder", ids, false), document, default));
         Assert.Contains("A type called IOrder exists already", type.Message);
 

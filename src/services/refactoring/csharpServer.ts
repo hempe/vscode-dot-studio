@@ -341,7 +341,7 @@ export class CSharpServer {
             throw new RefactoringRefusedError(answer.refusal);
         }
         if (answer?.error) {
-            log.warn(`${handler} failed: ${answer.error}`);
+            log.error(`${handler} failed: ${answer.error}`);
             throw new Error(answer.error);
         }
         return answer?.value;

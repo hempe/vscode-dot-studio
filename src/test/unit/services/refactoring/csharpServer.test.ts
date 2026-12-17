@@ -12,6 +12,7 @@ jest.mock('vscode', () => ({
     CancellationTokenSource: class { token = {}; },
 }), { virtual: true });
 
+import { setLogSink } from '../../../../core/logger';
 import { CSharpServer, RefactoringRefusedError, SERVER_EXTENSION_PATHS, ServerExtensionIncompatibleError } from '../../../../services/refactoring/csharpServer';
 
 const send = exportsOf.experimental.sendServerRequest;
@@ -246,6 +247,18 @@ describe('CSharpServer', () => {
         const failed = new CSharpServer(['/x.dll']).document(uri, 'H', {});
         await expect(failed).rejects.toThrow('NullReferenceException: x');
         await expect(failed).rejects.not.toThrow(RefactoringRefusedError);
+    });
+
+    it('logs an error of the handler as an error, not as a warning (it is a bug, not a refusal) (#37)', async () => {
+        const sink = { trace: jest.fn(), debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+        setLogSink(sink);
+        try {
+            send.mockImplementation(async (type: { method: string }) => type.method.includes('activate') ? {} : { response: JSON.stringify({ value: null, error: 'InvalidOperationException: Sequence contains no elements' }) });
+            await expect(new CSharpServer(['/x.dll']).document(uri, 'H', {})).rejects.toThrow('Sequence contains no elements');
+            expect(sink.error).toHaveBeenCalledWith(expect.stringContaining('InvalidOperationException: Sequence contains no elements'));
+        } finally {
+            setLogSink(undefined);
+        }
     });
 
     it('throws the exception the server sends with an empty answer (a handler that threw past its own catch)', async () => {

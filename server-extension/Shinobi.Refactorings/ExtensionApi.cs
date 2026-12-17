@@ -7,12 +7,16 @@ namespace Shinobi.Refactorings;
 /// <summary>
 /// What a handler answers: its result, or why it did not run. The server turns an exception of a handler into an empty answer (the
 /// exception goes to its log, and newer servers pass it on in a shape of their own), so the reason travels in the answer: an
-/// <see cref="InvalidOperationException"/> is a refusal (the user is told why, nothing changes), anything else an error.
+/// <see cref="RefactoringRefusedException"/> is a refusal (the user is told why, nothing changes), anything else an error (also .NET's
+/// own <see cref="InvalidOperationException"/>, such as Single() on an empty list: a bug, not a reason).
 /// </summary>
 public sealed record HandlerReply<TResponse>(
     [property: JsonPropertyName("value")] TResponse? Value,
     [property: JsonPropertyName("refusal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Refusal = null,
     [property: JsonPropertyName("error"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null);
+
+/// <summary>A refactoring's intended refusal: the message tells the user why it did not run (nothing changed).</summary>
+public sealed class RefactoringRefusedException(string message) : Exception(message);
 
 /// <summary>
 /// A handler of a message about a document, for both versions of the server's extension API. Roslyn 5.13 moved the handler
@@ -23,7 +27,7 @@ public abstract class DocumentHandler<TMessage, TResponse> : IExtensionDocumentM
 {
 #if EXTENSIONS_API_5_13
     public Task<HandlerReply<TResponse>> ExecuteAsync(TMessage message, ExtensionDocumentMessageContext context, CancellationToken cancellationToken)
-        => ReplyAsync(() => ExecuteAsync(message, context.TextDocument as Document ?? throw new InvalidOperationException($"{context.TextDocument.Name} is not a source document."), cancellationToken));
+        => ReplyAsync(() => ExecuteAsync(message, context.TextDocument as Document ?? throw new RefactoringRefusedException($"{context.TextDocument.Name} is not a source document."), cancellationToken));
 #else
     public Task<HandlerReply<TResponse>> ExecuteAsync(TMessage message, ExtensionMessageContext context, Document document, CancellationToken cancellationToken)
         => ReplyAsync(() => ExecuteAsync(message, document, cancellationToken));
@@ -38,7 +42,7 @@ public abstract class DocumentHandler<TMessage, TResponse> : IExtensionDocumentM
         {
             return new HandlerReply<TResponse>(await run().ConfigureAwait(false));
         }
-        catch (InvalidOperationException refusal) when (refusal is not ObjectDisposedException)
+        catch (RefactoringRefusedException refusal)
         {
             return new HandlerReply<TResponse>(default, Refusal: refusal.Message);
         }

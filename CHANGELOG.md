@@ -7,6 +7,7 @@ Unreleased.
 ### Fixed
 
 - **Attach to Process no longer closes by itself:** Enter pressed while the list of processes was still loading closed the picker as soon as the list arrived; now it waits for a pick (#37).
+- **A refactoring's internal error no longer looks like its refusal:** a bug in a refactoring (such as .NET's "Sequence contains no elements") showed as "... was not applied. Nothing was changed." with the exception's text as the reason; now only the refactoring's own reasons are shown that way, and a bug is reported as "... failed" and logged as an error (#37).
 
 ## 1.3.0
 

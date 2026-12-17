@@ -87,17 +87,17 @@ public static class PushDownEngine
     {
         var analysis = await AnalyzeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (analysis is null) { return null; }
-        if (analysis.Refusal is not null) { throw new InvalidOperationException(analysis.Refusal); }
+        if (analysis.Refusal is not null) { throw new RefactoringRefusedException(analysis.Refusal); }
         var context = analysis.Context;
         var targets = analysis.Derived.Where(d => request.DerivedIds.Contains(IdOf(d))).ToList();
         if (targets.Count == 0 || targets.Count != request.DerivedIds.Distinct().Count())
         {
-            throw new InvalidOperationException("The derived types changed since they were listed; try again.");
+            throw new RefactoringRefusedException("The derived types changed since they were listed; try again.");
         }
         var byId = context.Members.ToDictionary(m => m.Id, m => m.Syntax);
         var chosen = new HashSet<string>(request.MemberIds);
         if (chosen.Count == 0) { return null; }
-        if (chosen.Any(id => !byId.ContainsKey(id))) { throw new InvalidOperationException("The file changed since the members were listed; try again."); }
+        if (chosen.Any(id => !byId.ContainsKey(id))) { throw new RefactoringRefusedException("The file changed since the members were listed; try again."); }
         var ordered = context.Members.Where(m => chosen.Contains(m.Id)).ToList();
 
         // what the class keeps as an abstract declaration, and what leaves it entirely
@@ -105,7 +105,7 @@ public static class PushDownEngine
         var uses = ordered.ToDictionary(m => m.Id, m => ExtractSuperclassEngine.DependenciesOf(context, m.Syntax));
         foreach (var (syntax, id) in ordered)
         {
-            if (uses[id].Blocked is { } blocked) { throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
+            if (uses[id].Blocked is { } blocked) { throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
         }
 
         // the members must not clash with what a derived type has already
@@ -113,7 +113,7 @@ public static class PushDownEngine
         {
             foreach (var (syntax, _) in ordered)
             {
-                if (PullUpEngine.FindClash(context, target, syntax) is { } clash) { throw new InvalidOperationException($"{target.Name} already has {clash}."); }
+                if (PullUpEngine.FindClash(context, target, syntax) is { } clash) { throw new RefactoringRefusedException($"{target.Name} already has {clash}."); }
             }
         }
 
@@ -152,7 +152,7 @@ public static class PushDownEngine
         var usedNodes = ordered.Select(m => (SyntaxNode)m.Syntax).ToList();
         foreach (var target in targets)
         {
-            if (!TargetDocument(document, target, out var targetDocument, out var declaration)) { throw new InvalidOperationException($"{target.Name} is not declared in source of this solution."); }
+            if (!TargetDocument(document, target, out var targetDocument, out var declaration)) { throw new RefactoringRefusedException($"{target.Name} is not declared in source of this solution."); }
             var targetText = await targetDocument.GetTextAsync(ct).ConfigureAwait(false);
             var targetRoot = (CompilationUnitSyntax)(await targetDocument.GetSyntaxRootAsync(ct).ConfigureAwait(false))!;
             var sameFile = targetDocument.Id == document.Id;

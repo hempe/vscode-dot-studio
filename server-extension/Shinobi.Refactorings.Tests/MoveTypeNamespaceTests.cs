@@ -178,8 +178,8 @@ public class MoveTypeNamespaceTests
         var info = await MoveTypeNamespaceEngine.InfoAsync(h.Document("A.cs"), Harness.At(source, "class Inner", "Inner"), false, default);
         Assert.Contains("nested", info!.Refusal);
         var position = Harness.At(source, "class Outer", "Outer");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => MoveTypeNamespaceEngine.RunAsync(h.Document("A.cs"), new MoveTypeNamespaceRequest(position, "not a namespace"), default)!);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => MoveTypeNamespaceEngine.RunAsync(h.Document("A.cs"), new MoveTypeNamespaceRequest(position, "Old"), default)!);
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => MoveTypeNamespaceEngine.RunAsync(h.Document("A.cs"), new MoveTypeNamespaceRequest(position, "not a namespace"), default)!);
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => MoveTypeNamespaceEngine.RunAsync(h.Document("A.cs"), new MoveTypeNamespaceRequest(position, "Old"), default)!);
     }
 
     [Fact]

@@ -191,7 +191,7 @@ public class ExtractClassTests
         var info = await ExtractClassEngine.InfoAsync(h.Document("A.cs"), Harness.At(source, "class Order", "Order"), default);
         var show = info!.Members.Single(m => m.Signature.Contains("Show"));
         Assert.Single(show.Deps);
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(h, source, "Order", "Helper", ["public int Show"]));
+        var ex = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Run(h, source, "Order", "Helper", ["public int Show"]));
         Assert.Contains("_secret", ex.Message);
         Assert.Contains("move it as well", ex.Message);
     }
@@ -263,11 +263,11 @@ public class ExtractClassTests
     {
         const string source = "namespace App { public class Item { public string Id { get; set; } public string Value { get; set; } } }";
         var withType = new Harness(("A.cs", source), ("ItemHelper.cs", "namespace App { public class ItemHelper { } }"));
-        var type = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(withType, source, "Item", "ItemHelper", ["Value"]));
+        var type = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Run(withType, source, "Item", "ItemHelper", ["Value"]));
         Assert.Contains("A type called ItemHelper exists already", type.Message);
 
         var withFile = new Harness(("A.cs", source), ("ItemHelper.cs", "// notes"));
-        var file = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(withFile, source, "Item", "ItemHelper", ["Value"]));
+        var file = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Run(withFile, source, "Item", "ItemHelper", ["Value"]));
         Assert.Contains("ItemHelper.cs exists already", file.Message);
     }
 }
