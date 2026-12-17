@@ -91,7 +91,8 @@ export async function openTab(win, manager, name) {
         Consolidate: /Consolidate \(\d+\)|No packages need consolidation/,
         Browse: /./,
     }[name];
-    await until(win, async () => loaded.test(await text(manager)), 90);
+    // The Consolidate list says "Consolidate (0)" above "Loading consolidation data..." while it loads (run 50159164948 read that)
+    await until(win, async () => { const body = await text(manager); return loaded.test(body) && !/Loading consolidation data|Loading installed packages/.test(body); }, 90);
 }
 
 /** The row of a package in the shown list (role=option) */

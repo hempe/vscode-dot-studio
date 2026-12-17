@@ -8,6 +8,7 @@ import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, waitForText, cursorOnName, codeActions, runCodeAction, refactorForm, setBox, escAndCancel,
     toastText, build, logText,
+    clickClosing,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -33,13 +34,13 @@ try {
         check('Animal: "1 place, 1 in the parameters of public methods"', /1 place, 1 in the parameters of public methods/.test(texts.Animal), JSON.stringify(texts));
         check('IPet (it has Name) counts the same place', /1 place/.test(texts.IPet), JSON.stringify(texts));
         check('ITagged (no members) has nothing to change and is off', /nothing to change/.test(texts.ITagged) && await target(frame, 'ITagged').locator('input').isDisabled(), JSON.stringify(texts));
-        await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
         await win.waitForTimeout(1000);
         await escAndCancel(win, ws, /Use Base Type/, openUse, 'Use Base Type');
 
         frame = await openUse();
         await target(frame, 'Animal').locator('input').dispatchEvent('click');
-        await frame.getByRole('button', { name: 'Use', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Use', exact: true }));
         const summary = await toastText(win, /is used instead of/, 60);
         check('the summary: "Animal is used instead of Dog in 1 place"', /Animal is used instead of Dog in 1 place/.test(summary), summary);
         const keeper = await waitForText(win, ws, KEEPER, /Greet\(Animal/, 30);
@@ -59,7 +60,7 @@ try {
         const option = frame.locator('label.target').filter({ hasText: 'Use ICat instead of Cat where possible' }).locator('input');
         check('the checkbox "Use ICat instead of Cat where possible" is there, off', await option.count() === 1 && !await option.isChecked());
         await setBox(option, true);
-        await frame.getByRole('button', { name: 'Extract', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Extract', exact: true }));
         const icat = await waitForText(win, ws, 'Zoo.Core/Animals/ICat.cs', /interface ICat/, 60);
         check('the interface is written to ICat.cs', /public interface ICat/.test(icat) && /string Sound\(\);/.test(icat), icat);
         // The files of the edit are written one by one: Cat.cs may come after ICat.cs (read at once, it failed on Windows in run 49850736107)
@@ -87,7 +88,7 @@ try {
         // no member is checked at the start: Select all
         await frame.getByRole('button', { name: 'Select all', exact: true }).dispatchEvent('click');
         const state = `Extract ${await frame.getByRole('button', { name: 'Extract', exact: true }).isDisabled() ? 'off' : 'on'}; ${(await frame.locator('.notice').allInnerTexts()).join(' | ')}; ${(await frame.locator('form.rf').innerText()).replace(/\s+/g, ' ').slice(0, 600)}`;
-        await frame.getByRole('button', { name: 'Extract', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Extract', exact: true }));
         const base = await waitForText(win, ws, `Zoo.Core/Animals/${name}.cs`, new RegExp(`class ${name}`), 60);
         check(`the superclass is written to ${name}.cs with Bark`, /void Bark\(\)/.test(base), base || state);
         const keeper = await waitForText(win, ws, KEEPER, new RegExp(`Train\\(${name}`), 20);

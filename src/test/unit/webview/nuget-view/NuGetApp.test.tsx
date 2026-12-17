@@ -307,6 +307,34 @@ describe('NuGet manager: refresh and package source', () => {
                 expect(screen.getByText('Consolidate (1)')).toBeTruthy();
             });
 
+            it('and when the Consolidate list is read again (Refresh, or after a consolidation): a reload that answers late drops no tick', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));
+                post({ type: 'consolidatePackages', payload: { consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')] } });
+                fireEvent.click(rowBox('Acme.Logging'));
+
+                post({ type: 'consolidatePackages', payload: { consolidatePackages: [update('Acme.Logging', 'birs')] } });
+
+                expect(rowBox('Acme.Logging').checked).toBe(true);
+                expect((screen.getByRole('button', { name: 'Consolidate (1)' }) as HTMLButtonElement).disabled).toBe(false);
+            });
+
+            it('the end of a consolidation unticks what it consolidated, not a package ticked while it ended (the list came before the end)', () => {
+                openLists();
+                fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));
+                post({ type: 'consolidatePackages', payload: { consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')] } });
+                fireEvent.click(rowBox('Serilog'));
+                fireEvent.click(screen.getByRole('button', { name: 'Consolidate (1)' }));
+
+                // The host sends the new list, then refreshes the other tabs, then says it is done: Acme.Logging is ticked meanwhile
+                post({ type: 'consolidatePackages', payload: { consolidatePackages: [update('Serilog', 'nuget.org'), update('Acme.Logging', 'birs')] } });
+                fireEvent.click(rowBox('Acme.Logging'));
+                post({ type: 'bulkConsolidateComplete', payload: { success: true } });
+
+                expect(rowBox('Serilog').checked).toBe(false);
+                expect(rowBox('Acme.Logging').checked).toBe(true);
+            });
+
             it('Consolidate keeps the ticks a filter hides, too', () => {
                 openLists();
                 fireEvent.click(screen.getByRole('tab', { name: 'Consolidate' }));

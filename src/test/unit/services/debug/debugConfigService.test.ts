@@ -146,6 +146,33 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         jest.restoreAllMocks();
     });
 
+    it('a refresh does not write the startup project back over launch.json and tasks.json written from outside while it waited for MSBuild', async () => {
+        const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
+        fs.mkdirSync(path.dirname(other));
+        fs.writeFileSync(other, '<Project />');
+        let slow = false;
+        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10));
+            return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
+        });
+        // Other's files, as a git checkout or another editor writes them later
+        await DebugConfigService.updateStartupConfiguration(other);
+        const otherFiles = { launch: fs.readFileSync(launchJsonPath, 'utf8'), tasks: fs.readFileSync(tasksJsonPath, 'utf8') };
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+
+        // A refresh (the solution file was parsed) reads App and waits for MSBuild; the files are switched to Other meanwhile
+        slow = true;
+        const refresh = DebugConfigService.refreshStartupConfiguration();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        fs.writeFileSync(tasksJsonPath, otherFiles.tasks);
+        fs.writeFileSync(launchJsonPath, otherFiles.launch);
+        await refresh;
+
+        expect(DebugConfigService.getStartupProject()).toBe(other);
+        expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
+        jest.restoreAllMocks();
+    });
+
     it('builds and runs the active configuration', async () => {
         env.configuration = 'Release';
         await DebugConfigService.updateStartupConfiguration(projectPath);

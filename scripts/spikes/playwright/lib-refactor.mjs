@@ -178,12 +178,24 @@ export async function setBox(box, on) {
     if (await box.isChecked() !== on) await box.dispatchEvent('click');
 }
 
+/** Clicks a button that closes the form (Cancel, Pull up, Push down, ...). The extension disposes the form's panel as soon as the click's
+ *  message arrives, which can be before Playwright has the answer of its dispatchEvent: "Frame was detached" then means the click was
+ *  delivered (check-refactor-pull-up.mjs in run 50151694687: the refusal dialog was up in the screenshot). What follows checks the outcome */
+export async function clickClosing(button) {
+    try {
+        await button.dispatchEvent('click');
+    } catch (error) {
+        if (!/Frame was detached|Target page, context or browser has been closed/.test(String(error?.message ?? error))) throw error;
+    }
+}
+
 /** Esc in the open form: the form's own keydown handler (what the key reaches) cancels it. Not keyboard.press: the form closes on the
  *  key going down, and Playwright's press then waited for the key-up's answer from the closed webview, which never came (the hang of
  *  check-refactor-pull-up.mjs in runs 49634886387 and 49680827549, with the form closed in the screenshot) */
 export async function escapeInForm(frame) {
     await frame.locator('h1').click();
-    await frame.locator('h1').evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await frame.locator('h1').evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+        .catch(error => { if (!/Frame was detached|Target page, context or browser has been closed/.test(String(error?.message ?? error))) throw error; });
 }
 
 /** Esc in the form and then its Cancel button: neither changes a file. `open` opens the form again */
@@ -193,7 +205,7 @@ export async function escAndCancel(win, ws, heading, open, label) {
     await escapeInForm(frame);
     check(`${label}: Esc closes the form`, await formClosed(win, heading));
     frame = await open();
-    await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
+    await clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
     check(`${label}: Cancel closes the form`, await formClosed(win, heading));
     await win.waitForTimeout(1000);
     const changed = changedSince(ws, before);

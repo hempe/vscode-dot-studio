@@ -61,9 +61,21 @@ export class DebugConfigService {
         // The startup project is read in turn with the writes: read before a Set as Startup Project still waiting for MSBuild
         // had written, it was the old one, and its write came after and put the old project back
         await this.serialized(async () => {
-            const startupProject = this.getStartupProject();
-            if (startupProject) {
-                await this.writeStartupConfiguration(startupProject, this.getActiveFramework() ?? undefined);
+            // launch.json and tasks.json written from outside (a git checkout, another editor) while it waited for MSBuild: the refresh
+            // starts again with what they name now, instead of writing the project it read back over them
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const startup = this.readStartupBuild();
+                if (!startup) {
+                    return;
+                }
+                const unchanged = () => {
+                    const now = this.readStartupBuild();
+                    return now?.projectPath === startup.projectPath && now.framework === startup.framework;
+                };
+                if (await this.writeStartupConfiguration(startup.projectPath, startup.framework, false, undefined, unchanged) !== 'changed') {
+                    return;
+                }
+                log.info('The startup project changed while the startup configuration was refreshed: refreshing it again');
             }
         });
     }
@@ -110,7 +122,7 @@ export class DebugConfigService {
      * Replaces a multi-project "Startup" compound. Resolves with whether the configuration was written.
      */
     static updateStartupConfiguration(startupProjectPath: string, framework?: string, askForProfile = false, launchProfile?: string): Promise<boolean> {
-        return this.serialized(() => this.writeStartupConfiguration(startupProjectPath, framework, askForProfile, launchProfile));
+        return this.serialized(async () => await this.writeStartupConfiguration(startupProjectPath, framework, askForProfile, launchProfile) === true);
     }
 
     /**
@@ -125,7 +137,8 @@ export class DebugConfigService {
 
     private static writes: Promise<void> = Promise.resolve();
 
-    private static async writeStartupConfiguration(startupProjectPath: string, framework?: string, askForProfile = false, launchProfile?: string): Promise<boolean> {
+    /** `unchanged` (a refresh): whether the files still name what was read; 'changed' when they don't once MSBuild answered, nothing written */
+    private static async writeStartupConfiguration(startupProjectPath: string, framework?: string, askForProfile = false, launchProfile?: string, unchanged?: () => boolean): Promise<boolean | 'changed'> {
         try {
             log.info(`updateStartupConfiguration called with project: ${startupProjectPath}, framework: ${framework}`);
 
@@ -160,6 +173,10 @@ export class DebugConfigService {
             const relativeProjectPath = path.relative(workspacePath, absoluteProjectPath);
             const { config: startupConfig, framework: selectedFramework, configuration, platform } =
                 await this.launchConfiguration(absoluteProjectPath, workspacePath, framework, profile, 'Startup', 'StartupPreBuild');
+
+            if (unchanged && !unchanged()) {
+                return 'changed';
+            }
 
             // A launch.json with syntax errors is not changed: switching only tasks.json would make F5 build one project and run another
             if (launchJsonHasSyntaxErrors(launchJsonPath)) {
