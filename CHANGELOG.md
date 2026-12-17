@@ -7,6 +7,7 @@ Unreleased.
 ### Fixed
 
 - **Generate SQL Script no longer writes to a fixed path in the shared temp folder:** the script went to `/tmp/shinobi-ef/<project>-<from>-<to>.sql`, which another user could create first as a link; it now goes to a new folder with a random name in your private temp folder (only you can use it), removed afterwards; two windows no longer write over each other (#34).
+- **Convert to Central Package Management no longer switches CPM on for a project that has to keep its versions:** when `ManagePackageVersionsCentrally` false could not be written to it (one already there under a `Condition` or on several lines, or a project file that is not valid XML), the project was left as it was while the preview said it keeps its versions, and its restore failed with NU1008; the conversion now does not run and names the project (#36).
 
 ## 1.3.0
 

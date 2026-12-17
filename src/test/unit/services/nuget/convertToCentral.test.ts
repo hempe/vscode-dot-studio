@@ -267,6 +267,28 @@ describe('convert to Central Package Management: projects that keep their own ve
         const build: ConversionFile = { path: path.join(root, 'Directory.Build.props'), content: '<Project>\n  <ItemGroup>\n    <PackageReference Include="StyleCop.Analyzers" Version="1.1.118" />\n  </ItemGroup>\n</Project>\n', kind: 'build', reaches: [proj('Float')] };
         expect(analyzeConversion({ solutionDir: root, files: [project('Float', floating), build], existingProps: [] }).refusal).toMatch(/Float\.csproj/);
     });
+
+    // Issue #36: the project stayed unchanged without an error, the preview said it keeps its versions, and the new
+    // Directory.Packages.props switched CPM on for it (NU1008 on restore)
+    const app = project('App', sdk('    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />'));
+    it('refuses, naming the project, when ManagePackageVersionsCentrally false cannot be written: an existing one under a condition', () => {
+        const conditioned = sdk('    <PackageReference Include="Serilog" Version="3.*" />',
+            '  <PropertyGroup>\n    <ManagePackageVersionsCentrally Condition="\'$(CI)\'==\'true\'">false</ManagePackageVersionsCentrally>\n  </PropertyGroup>\n');
+        const analysis = analyzeConversion({ solutionDir: root, files: [project('Float', conditioned), app], existingProps: [] });
+        expect(analysis.refusal).toMatch(/Float\.csproj/);
+        expect(analysis.refusal).toMatch(/ManagePackageVersionsCentrally/);
+    });
+
+    it('refuses when ManagePackageVersionsCentrally false cannot be written: an existing one on several lines', () => {
+        const multiLine = sdk('    <PackageReference Include="Serilog" Version="3.*" />',
+            '  <PropertyGroup>\n    <ManagePackageVersionsCentrally>\n      false\n    </ManagePackageVersionsCentrally>\n  </PropertyGroup>\n');
+        expect(analyzeConversion({ solutionDir: root, files: [project('Float', multiLine), app], existingProps: [] }).refusal).toMatch(/Float\.csproj/);
+    });
+
+    it('refuses when ManagePackageVersionsCentrally false cannot be written: a malformed project file (a PropertyGroup not closed)', () => {
+        const malformed = sdk('    <PackageReference Include="Serilog" Version="3.*" />', '  <PropertyGroup>\n    <Nullable>enable</Nullable>\n');
+        expect(analyzeConversion({ solutionDir: root, files: [project('Float', malformed), app], existingProps: [] }).refusal).toMatch(/Float\.csproj/);
+    });
 });
 
 describe('convert to Central Package Management: the preview', () => {
