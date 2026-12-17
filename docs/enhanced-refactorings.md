@@ -10,6 +10,28 @@ The entries are in the lightbulb and the Refactor menu (Ctrl+.). The setting `sh
 
 The entries sit in the group of the Refactor menu that fits them, so `editor.action.codeAction` key bindings can ask for a group (`{ "kind": "refactor.move" }`): **Extract** (`refactor.extract`) for Extract Interface, Extract Members to Partial Class, Extract Superclass, Extract Class and the checked Extract Method and Local Function; **Rewrite** (`refactor.rewrite`) for Use Base Type and Convert Abstract Class ↔ Interface; **Move** (`refactor.move`) for Pull Members Up and Push Members Down, and `refactor.move.namespace` for Move Type to Namespace.
 
+### Hiding the C# server's own duplicates
+
+Four of the server's own entries do what one of ours does, with fewer choices: *Extract interface...* ([Extract Interface](#extract-interface)), *Extract base class...* ([Extract Superclass](#extract-superclass)), *Extract method* and *Extract local function* ([the checked ones](#extract-method-checked)). This extension cannot remove another extension's entries, but the Open VSX C# extension can:
+
+| C# extension | Setting `dotnet.codeActions.exclude` |
+|---|---|
+| `muhammad-sammy.csharp` (Open VSX) | From 11.10.3 (released 2026-12-05; Open VSX numbers it `11.10.3-gdbf28d82fc`) |
+| `ms-dotnettools.csharp` (Microsoft) | No (checked in 11.15.9, 2026-12-16: the setting is not in its manifest and its code does not read it) |
+
+The setting is a list of regular expressions, matched case-insensitively against the title of each code action; the actions whose title matches are not shown in the lightbulb or the Ctrl+. menu. An expression that is not valid is ignored. A change applies to the next Ctrl+., without a reload. To hide the four duplicates and nothing else, put this into your user or workspace `settings.json`:
+
+```json
+"dotnet.codeActions.exclude": [
+    "^Extract interface\\.\\.\\.$",
+    "^Extract base class\\.\\.\\.$",
+    "^Extract method$",
+    "^Extract local function$"
+]
+```
+
+The `^` and `$` matter: our entries start with the same words (*Extract interface (choose members)...*, *Extract method (checked)...*) and run in the same language server, so an expression such as `^Extract interface` would hide ours as well. These match the server's English titles; with the editor in another display language the server's titles can be translated, and the expressions must match the titles your menu shows. Checked with `muhammad-sammy.csharp` 11.10.5 (`scripts/spikes/playwright/probe-codeactions-exclude.mjs`, 2026-12-17): without the setting the four show next to ours, with it they are gone and ours remain; with Microsoft's 11.15.9 all of them stay.
+
 ## What is added, what is planned
 
 | Refactoring | Visual Studio | Here |
@@ -64,7 +86,7 @@ public class Order : IReadOnlyOrder
 }
 ```
 
-Put the cursor on the name of a class, struct or record and press Ctrl+. > **Extract interface (choose members)...** (the server's own *Extract interface...* next to it takes every public member without asking).
+Put the cursor on the name of a class, struct or record and press Ctrl+. > **Extract interface (choose members)...** (the server's own *Extract interface...* next to it takes every public member without asking; it can be [hidden with a setting](#hiding-the-c-servers-own-duplicates)).
 
 ![Extract Interface from Order: IReadOnlyOrder with Lines and Total, Add left out; Order implements it](images/extract-interface.gif)
 
@@ -150,7 +172,7 @@ public class Order : OrderBase
 }
 ```
 
-Put the cursor on the name of a class and press Ctrl+. > **Extract superclass (choose members)...** The server's own *Extract base class...* stays in the menu; it takes no choices and can produce code that does not compile (on a partial class with an interface it rewrote a whole file with dozens of duplicate `using` lines). Prefer this one.
+Put the cursor on the name of a class and press Ctrl+. > **Extract superclass (choose members)...** The server's own *Extract base class...* stays in the menu unless it is [hidden with a setting](#hiding-the-c-servers-own-duplicates); it takes no choices and can produce code that does not compile (on a partial class with an interface it rewrote a whole file with dozens of duplicate `using` lines). Prefer this one.
 
 ![Extract Superclass from Order: _lines, Lines and Total move up to OrderBase; Add stays, so _lines becomes protected](images/extract-superclass.gif)
 
@@ -208,7 +230,7 @@ private decimal NewMethod(int quantity, decimal total)
 }
 ```
 
-Select statements or an expression and press Ctrl+. > **Extract method (checked)...** or **Extract local function (checked)...**, next to the server's own *Extract method* and *Extract local function*. It uses the server's own edit (name `NewMethod`, parameters, placement and the rename afterwards stay the server's) and checks it before it is applied.
+Select statements or an expression and press Ctrl+. > **Extract method (checked)...** or **Extract local function (checked)...**, next to the server's own *Extract method* and *Extract local function* (those can be [hidden with a setting](#hiding-the-c-servers-own-duplicates)). It uses the server's own edit (name `NewMethod`, parameters, placement and the rename afterwards stay the server's) and checks it before it is applied.
 
 Why: the server makes a variable that the selection assigns only on some paths an `out` parameter and does not assign it in the new method, so the result does not compile (CS0177). The typical selection is a condition with `out var` or a pattern variable behind `&&`:
 

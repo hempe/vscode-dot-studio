@@ -94,3 +94,4 @@ These belong to the C# extension. This extension only changes their **default**;
 ## Useful C# extension settings
 
 - `"dotnet.backgroundAnalysis.compilerDiagnosticsScope": "fullSolution"`: live errors for all files, not only open ones (slower on big solutions).
+- `"dotnet.codeActions.exclude"` (`muhammad-sammy.csharp` 11.10.3 and later; Microsoft's C# extension does not have it): hides code actions by title, for example the server's own *Extract interface...*, *Extract base class...*, *Extract method* and *Extract local function* next to ours. The exact value is in [Refactorings](enhanced-refactorings.md#hiding-the-c-servers-own-duplicates).
