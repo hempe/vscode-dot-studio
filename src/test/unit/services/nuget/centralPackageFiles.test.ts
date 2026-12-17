@@ -40,7 +40,8 @@ describe('central package files', () => {
 
     test('Windows: a file MSBuild is reading (EBUSY) is written once it is free, not given up at once', async () => {
         const propsFile = write('Directory.Packages.props', props);
-        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+        // Real time: two busy attempts wait 50 + 100 ms. Fake timers advanced once raced the real read before the first write and
+        // hung under the full parallel CI run when the retry's timer started after the advance (CI run 50178922008, all systems)
         const realWrite = fs.promises.writeFile;
         let busy = 2;
         const spy = jest.spyOn(fs.promises, 'writeFile').mockImplementation(async (...args: Parameters<typeof realWrite>) => {
@@ -51,12 +52,10 @@ describe('central package files', () => {
         });
         try {
             const done = applyPackageEdits([{ kind: 'setPackageVersion', file: propsFile, id: 'Serilog', version: '4.0.0' }]);
-            await jest.advanceTimersByTimeAsync(1000);
             await expect(done).resolves.toEqual([propsFile]);
             expect(fs.readFileSync(propsFile, 'utf8')).toContain('Include="Serilog" Version="4.0.0"');
         } finally {
             spy.mockRestore();
-            jest.useRealTimers();
         }
     });
 
