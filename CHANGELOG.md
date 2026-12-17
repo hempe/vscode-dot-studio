@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+Unreleased.
+
+### Fixed
+
+- **Unloaded projects survive a replaced solution file:** a solution file read while `git checkout` or an editor's safe write replaces it (empty or half written) no longer loads the unloaded projects again, nor every project an open solution filter leaves out; the reload waits for the complete file (#32).
+
 ## 1.3.0
 
 Unreleased.
