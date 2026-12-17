@@ -79,6 +79,23 @@ After every build started by this extension (Ctrl+Shift+B, the context menu, F5)
 
 A test project that was never built shows *not built yet: Run or refresh builds it* next to its name. **Run All Tests** (or Run/Debug on the project) builds such projects, discovers their tests and then runs them, so the first run on a freshly cloned solution reports its results and fills the tree. If a result arrives for a test the tree doesn't have, the project is discovered again; results that still have no test are listed in the Test Results output instead of being dropped.
 
+### When a test project changes
+
+The Testing view follows the project files without a build: an edit in VS Code or in another editor, a pull, a branch switch. Once the changes stop (a second without a new one, so a branch switch that touches many files is looked at once), MSBuild reads the changed test projects again, the others keep what they have:
+
+- **A framework taken out of `TargetFrameworks`:** its item goes. A framework added gets an item that says *not built yet* until a build or Run; the frameworks that are built keep their tests.
+- **A test package added** (or `IsTestProject`, `MSTest.Sdk`): the project is listed, *not built yet* until a build restores the package; then its tests appear. A project that loses its test packages leaves the view.
+- **A test project added to or removed from the solution** comes and goes with it.
+- **`Directory.Build.props` / `Directory.Build.targets`:** the test projects below the file are read again.
+
+Discovering tests needs the built test app, so nothing new is discovered before a build; an edit that only changes the source files shows after the next build, as before.
+
+### A missing .NET runtime
+
+A framework whose runtime isn't installed (a `net9.0` target on a machine with .NET 8 and 10) cannot run its tests. The item says which runtime is missing next to its name, *net9.0: the .NET 9.0 runtime is not installed*, and so does a run of its tests; `dotnet`'s own message (with the frameworks it found and the download link) stays in the Test Results output and the log. ASP.NET Core and Windows Desktop runtimes are named the same way.
+
+![The Testing view: MSTestMtp (net9.0) says net9.0: the .NET 9.0 runtime is not installed](images/tests-missing-runtime.png)
+
 ## Output verbosity
 
 `shinobi.tests.verbosity` (`quiet`, `minimal`, `normal`, `detailed`, `diagnostic`; default `minimal`) works like `dotnet test --verbosity`. It sets the MSBuild verbosity of the build before each run, and which log messages of Microsoft.Testing.Platform test apps reach the Test Results output: `quiet` hides information messages, `detailed` adds debug messages, `diagnostic` adds trace messages. Build errors and failed tests show at every level. VSTest runs write no log of their own, so only the build changes for them.

@@ -868,6 +868,262 @@ describe('TestExplorer', () => {
     });
 });
 
+describe('TestExplorer follows changes to test project files without a build', () => {
+    const lib = '/repo/Lib/Lib.csproj';
+    const other = '/repo/Other/Other.csproj';
+    const testPackage = '<Project><ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup></Project>';
+    const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
+    /** Waits for the debounce (10 ms here) and the refresh it starts */
+    const settle = async (tests: TestExplorer) => {
+        await new Promise(resolve => setTimeout(resolve, 60));
+        await (tests as any).refreshing;
+    };
+    const labels = () => {
+        const all: string[] = [];
+        mock.controller.items.forEach((item: any) => all.push(item.label));
+        return all;
+    };
+    /** A solution of X3 (a test project), Lib and Other; what is evaluated and built is counted */
+    const changing = (overrides: Record<string, unknown> = {}) => {
+        const evaluated: string[] = [];
+        const built: string[] = [];
+        let frameworks: string[] = [];
+        let projects = [projectPath, lib];
+        let texts: Record<string, string> = { [projectPath]: testPackage };
+        const builtFrameworks = new Set(['net10.0', '']);
+        const tests = explorer({
+            projectChangeDelayMs: 10,
+            projects: () => projects,
+            readProject: (p: string) => texts[p] ?? '<Project />',
+            frameworks: async (p: string) => p === projectPath ? frameworks : [],
+            evaluate: async (p: string, _configuration: string, framework?: string) => {
+                evaluated.push(framework ? `${path.basename(p, '.csproj')}|${framework}` : path.basename(p, '.csproj'));
+                return { projectPath: p, targetPath: `${path.dirname(p)}/bin/Debug/${framework ?? 'net10.0'}/${path.basename(p, '.csproj')}.dll`, testingPlatform: true, ...(framework ? { targetFramework: framework } : {}) };
+            },
+            build: async (p: string) => { built.push(p); return true; },
+            modified: (file: string) => builtFrameworks.has(file.split('/').slice(-2)[0]) ? 1 : undefined,
+            ...overrides,
+        });
+        return {
+            tests, evaluated, built, builtFrameworks,
+            setFrameworks: (value: string[]) => { frameworks = value; },
+            setProjects: (value: string[]) => { projects = value; },
+            setText: (project: string, text: string) => { texts = { ...texts, [project]: text }; },
+        };
+    };
+
+    beforeEach(() => {
+        mock.controller.items.replace([]);
+        mock.controller.profiles.length = 0;
+        mock.runs.length = 0;
+    });
+
+    it('drops the item of a framework taken out of TargetFrameworks, without a build', async () => {
+        const solution = changing();
+        solution.setFrameworks(['net8.0', 'net10.0']);
+        await solution.tests.refresh(false);
+        expect(labels()).toEqual(['X3 (net8.0)', 'X3 (net10.0)']);
+
+        solution.setFrameworks(['net10.0']);
+        solution.tests.projectFilesChanged([projectPath]);
+        await settle(solution.tests);
+
+        expect(labels()).toEqual(['X3 (net10.0)']);
+        expect(solution.built).toEqual([]);
+    });
+
+    it('adds the item of a new framework as not built yet, and keeps the tests of the built one', async () => {
+        const solution = changing();
+        await solution.tests.refresh(false);
+        expect(labels()).toEqual(['X3']);
+
+        solution.setFrameworks(['net8.0', 'net10.0']);
+        solution.tests.projectFilesChanged([projectPath]);
+        await settle(solution.tests);
+
+        expect(labels()).toEqual(['X3 (net8.0)', 'X3 (net10.0)']);
+        expect(mock.controller.items.get(`${projectPath}|net8.0`).description).toBe(NOT_BUILT);
+        expect(outline(mock.controller.items.get(`${projectPath}|net10.0`).children)).toContain('  MathTests :3');
+        expect(solution.built).toEqual([]);
+    });
+
+    it('drops the item of the project as a whole before it evaluates the frameworks it got (never both at once)', async () => {
+        const seen: string[][] = [];
+        const solution = changing();
+        await solution.tests.refresh(false);
+        const evaluate = (solution.tests as any).deps.evaluate;
+        (solution.tests as any).deps.evaluate = async (...args: unknown[]) => { seen.push(labels()); return evaluate(...args); };
+
+        solution.setFrameworks(['net8.0', 'net10.0']);
+        solution.tests.projectFilesChanged([projectPath]);
+        await settle(solution.tests);
+
+        expect(seen.every(list => !list.includes('X3'))).toBe(true);
+        expect(labels()).toEqual(['X3 (net8.0)', 'X3 (net10.0)']);
+    });
+
+    it('looks again once per burst of changes (a branch switch), at the changed projects only', async () => {
+        const solution = changing();
+        solution.setProjects([projectPath, lib, other]);
+        solution.setText(other, testPackage);
+        await solution.tests.refresh(false);
+        solution.evaluated.length = 0;
+
+        for (let i = 0; i < 20; i++) {
+            solution.tests.projectFilesChanged([projectPath]);
+        }
+        await settle(solution.tests);
+
+        expect(solution.evaluated).toEqual(['X3']);
+    });
+
+    it('takes project files and Directory.Build.props/targets; a props file re-evaluates the projects below it', async () => {
+        const solution = changing();
+        solution.setProjects([projectPath, other]);
+        solution.setText(other, testPackage);
+        await solution.tests.refresh(false);
+        solution.evaluated.length = 0;
+
+        solution.tests.projectFilesChanged(['/repo/X3/MathTests.cs', '/repo/Directory.Packages.props', '/repo/X3/bin/Debug/net10.0/X3.deps.json']);
+        await settle(solution.tests);
+        expect(solution.evaluated).toEqual([]);
+
+        solution.tests.projectFilesChanged(['/repo/Other/Directory.Build.props']);
+        await settle(solution.tests);
+        expect(solution.evaluated).toEqual(['Other']);
+
+        solution.evaluated.length = 0;
+        solution.tests.projectFilesChanged(['/repo/Directory.Build.targets']);
+        await settle(solution.tests);
+        expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
+    });
+
+    it('lists a project that got a test package, and drops one that lost it', async () => {
+        const solution = changing();
+        await solution.tests.refresh(false);
+        expect(labels()).toEqual(['X3']);
+
+        solution.setText(lib, testPackage);
+        solution.tests.projectFilesChanged([lib]);
+        await settle(solution.tests);
+        expect(labels()).toEqual(['X3', 'Lib']);
+
+        solution.setText(projectPath, '<Project />');
+        solution.tests.projectFilesChanged([projectPath]);
+        await settle(solution.tests);
+        expect(labels()).toEqual(['Lib']);
+    });
+
+    it('follows test projects added to and removed from the solution, without evaluating the others again', async () => {
+        const solution = changing();
+        await solution.tests.refresh(false);
+        solution.evaluated.length = 0;
+
+        solution.setProjects([projectPath, lib, other]);
+        solution.setText(other, testPackage);
+        solution.tests.solutionChanged();
+        await settle(solution.tests);
+        expect(labels()).toEqual(['X3', 'Other']);
+        expect(solution.evaluated).toEqual(['Other']);
+
+        solution.setProjects([lib, other]);
+        solution.tests.solutionChanged();
+        await settle(solution.tests);
+        expect(labels()).toEqual(['Other']);
+    });
+
+    it('says a project whose new test package is not restored yet is not built yet, rather than discovering its old build', async () => {
+        const started: unknown[] = [];
+        const solution = changing({
+            evaluate: async (p: string) => ({ projectPath: p, targetPath: '/repo/X3/bin/Debug/net10.0/X3.dll', testingPlatform: false, vstestConsolePath: '/sdk/vstest.console.dll', notRestored: true }),
+            startVsTest: async (project: unknown) => { started.push(project); throw new Error('not started'); },
+        });
+        await solution.tests.refresh(false);
+
+        expect(mock.controller.items.get(projectPath).description).toBe(NOT_BUILT);
+        expect(started).toEqual([]);
+    });
+
+    describe('a missing .NET runtime', () => {
+        const hostOutput = [
+            'You must install or update .NET to run this application.', '',
+            'App: /repo/X3/bin/Debug/net9.0/X3.dll', 'Architecture: x64',
+            "Framework: 'Microsoft.NETCore.App', version '9.0.0' (x64)", '.NET location: /usr/share/dotnet/',
+        ].join('\n');
+        /** A test app the host refuses to start: it ends at once with the host's output */
+        const refused = async () => ({ kill: () => { }, output: () => hostOutput, onExit: (listener: (code: number) => void) => { setTimeout(() => listener(150), 0); } });
+        const net9 = { evaluate: async (p: string) => ({ projectPath: p, targetPath: '/repo/X3/bin/Debug/net9.0/X3.dll', testingPlatform: true }), start: refused };
+
+        it('is named on the project item instead of the host\'s output', async () => {
+            await explorer(net9).refresh(false);
+            expect(mock.controller.items.get(projectPath).error).toBe('net9.0: the .NET 9.0 runtime is not installed');
+            // An item without tests shows no error row in the Testing view: the description says it
+            expect(mock.controller.items.get(projectPath).description).toBe('net9.0: the .NET 9.0 runtime is not installed');
+        });
+
+        it('is the message of a run, the host\'s output in the run output', async () => {
+            const tests = explorer(net9);
+            await tests.refresh(false);
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(mock.runs[0].messages.get('X3').message).toBe('net9.0: the .NET 9.0 runtime is not installed');
+            expect(mock.runs[0].output.join('')).toContain('You must install or update .NET');
+        });
+
+        describe('VSTest projects (vstest.console says it in a log message about the test host)', () => {
+            const log = `Testhost process for source(s) '/repo/N/bin/Debug/net9.0/N.dll' exited with error: ${hostOutput.replace('/repo/X3/bin/Debug/net9.0/X3.dll', '/repo/N/bin/Debug/net9.0/testhost.dll')}`;
+            /** vstest.console whose test host could not start: a log message, then no tests and no results */
+            const refusingVsTest = async (_project: unknown, port: number) => {
+                const { encode, VsTestReader } = require('../../../../services/testing/vstestClient');
+                const socket = net.connect(port, '127.0.0.1');
+                const reader = new VsTestReader();
+                const say = (message: unknown) => socket.write(encode(message));
+                socket.on('connect', () => say({ MessageType: 'TestSession.Connected', Payload: null }));
+                socket.on('data', (chunk: Buffer) => {
+                    for (const message of reader.push(chunk) as any[]) {
+                        if (message.MessageType === 'ProtocolVersion') say({ MessageType: 'ProtocolVersion', Payload: 7 });
+                        if (message.MessageType === 'TestDiscovery.Start') {
+                            say({ MessageType: 'TestSession.Message', Payload: { MessageLevel: 2, Message: log } });
+                            say({ MessageType: 'TestDiscovery.Completed', Payload: { TotalTests: 0, LastDiscoveredTests: null, IsAborted: false } });
+                        }
+                        if (message.MessageType === 'TestExecution.RunAllWithDefaultHost') {
+                            say({ MessageType: 'TestSession.Message', Payload: { MessageLevel: 2, Message: log } });
+                            say({ MessageType: 'TestExecution.Completed', Payload: { TestRunCompleteArgs: {}, LastRunTests: null } });
+                        }
+                        if (message.MessageType === 'TestSession.Terminate') socket.end();
+                    }
+                });
+                return { kill: () => socket.destroy(), output: () => '' };
+            };
+            const nunit = '/repo/N/N.csproj';
+            const vstest = () => explorer({
+                projects: () => [nunit],
+                readProject: () => '<Project><ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /></ItemGroup></Project>',
+                evaluate: async (p: string) => ({ projectPath: p, targetPath: '/repo/N/bin/Debug/net9.0/N.dll', testingPlatform: false, vstestConsolePath: '/sdk/vstest.console.dll' }),
+                startVsTest: refusingVsTest,
+            });
+
+            it('is named on the project item', async () => {
+                await vstest().refresh(false);
+                expect(mock.controller.items.get(nunit).error).toBe('net9.0: the .NET 9.0 runtime is not installed');
+                expect(mock.controller.items.get(nunit).description).toBe('net9.0: the .NET 9.0 runtime is not installed');
+            });
+
+            it('is the message of a run of the project', async () => {
+                const tests = vstest();
+                await tests.refresh(false);
+                const [run] = mock.controller.profiles;
+
+                await run.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
+
+                expect(mock.runs[0].messages.get('N').message).toBe('net9.0: the .NET 9.0 runtime is not installed');
+            });
+        });
+    });
+});
+
 describe('Run with Coverage', () => {
     const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
     const xunit2 = '/repo/tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj';

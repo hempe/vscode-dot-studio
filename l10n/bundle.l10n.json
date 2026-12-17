@@ -1301,5 +1301,6 @@
   "No value": "No value",
   "No value for {0}: the neutral value is used.": "No value for {0}: the neutral value is used.",
   "Open XML": "Open XML",
-  "Value": "Value"
+  "Value": "Value",
+  "{0}: the {1} runtime is not installed": "{0}: the {1} runtime is not installed"
 }

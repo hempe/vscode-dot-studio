@@ -1301,5 +1301,6 @@
   "No value": "无值",
   "No value for {0}: the neutral value is used.": "{0} 没有值：将使用非特定语言值。",
   "Open XML": "打开 XML",
-  "Value": "值"
+  "Value": "值",
+  "{0}: the {1} runtime is not installed": "{0}：未安装 {1} 运行时"
 }
