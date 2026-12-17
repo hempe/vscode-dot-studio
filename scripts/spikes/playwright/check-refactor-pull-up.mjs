@@ -13,6 +13,7 @@ import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
     refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, build, escapeInForm,
+    clickClosing,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -66,7 +67,7 @@ try {
         check('a member the target already has cannot be picked', await box.isDisabled().catch(() => false));
         const row = await frame.locator('.member').filter({ hasText: 'Fetch' }).innerText().catch(() => '');
         check('it names the member the target already has', /Dog already has 'void Fetch\(\)'/.test(row), row);
-        await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
         await formClosed(win, HEADING);
         await win.waitForTimeout(1000);
         check('the refusal changes nothing', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
@@ -82,7 +83,7 @@ try {
         // the server sees the file again (a file watcher, or the open editor reloading it)
         await win.waitForTimeout(8000);
         const before = snapshot(ws);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const dialog = await refusalDialog(win);
         check('a refusal when applied is a dialog with the server\'s reason', /Pull members up was not applied/.test(dialog) && /Dog already has 'void Wag\(\)'/.test(dialog), dialog);
         await win.waitForTimeout(1000);
@@ -100,7 +101,7 @@ try {
         check('Pull up is off while the warning stands', await frame.getByRole('button', { name: 'Pull up', exact: true }).isDisabled());
         await notice.getByRole('button', { name: /Pull (it|them) up too/ }).dispatchEvent('click');
         check('"Pull it up too" checks the field', await memberBox(frame, '_barks').isChecked());
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const animal = await waitForText(win, ws, 'Zoo.Core/Animals/Animal.cs', /Bark\(\)/, 60);
         check('Bark moves to Animal in its own file (saved)', /public void Bark\(\) => _barks\+\+;/.test(animal), animal);
         check('the field Dog still uses becomes protected', /protected int _barks;/.test(animal), animal);
@@ -116,7 +117,7 @@ try {
         if (!ipet) throw new Error(`no IPet target: ${JSON.stringify(values)}`);
         await frame.locator('#rf-target').selectOption(ipet.value);
         await win.waitForTimeout(500);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const pet = await waitForText(win, ws, 'Zoo.Core/Animals/IPet.cs', /Fetch/, 60);
         check('the interface gets the signature', /void Fetch\(\);/.test(pet), pet);
         check('the class keeps its code', /public void Fetch\(\) \{ \}/.test(read(ws, 'Zoo.Core/Animals/Dog.cs')), read(ws, 'Zoo.Core/Animals/Dog.cs'));
@@ -129,7 +130,7 @@ try {
         await setBox(frame.locator('.member').filter({ hasText: 'Sound' }).locator('label.extra input'), true);
         const notice = await frame.locator('.notice[role=status]').innerText().catch(() => '');
         check('abstract warns that Animal becomes abstract', /Animal becomes abstract/.test(notice), notice);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const dialog = await refusalDialog(win);
         check('another derived class without the member: a dialog with CS0534', /CS0534/.test(dialog), dialog);
         await win.waitForTimeout(1000);
@@ -139,7 +140,7 @@ try {
     await part('abstract', async () => {
         const frame = await openOn('Zoo.Core/Plants/Tree.cs', 'public int Height()', 'Height');
         await setBox(frame.locator('.member').filter({ hasText: 'Height' }).locator('label.extra input'), true);
-        await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const plant = await waitForText(win, ws, 'Zoo.Core/Plants/Plant.cs', /Height/, 60);
         check('the base class declares the member abstract and becomes abstract', /public abstract class Plant/.test(plant) && /public abstract int Height\(\);/.test(plant), plant);
         const treeText = await waitForText(win, ws, 'Zoo.Core/Plants/Tree.cs', /override int Height/, 20);
