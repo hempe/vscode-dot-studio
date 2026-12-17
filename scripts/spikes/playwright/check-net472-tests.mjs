@@ -117,8 +117,9 @@ try {
         }
         return seen;
     };
+    /** Waits for the condition by the clock: a condition that walks the Testing view takes seconds itself */
     const waitFor = async (condition, seconds) => {
-        for (let i = 0; i < seconds * 2; i++) {
+        for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
             if (await condition()) return true;
             await win.waitForTimeout(500);
         }
@@ -147,27 +148,32 @@ try {
         await waitFor(async () => (await rowTexts()).some(t => t.includes('Fx.XUnit')), 60);
         await win.getByRole('button', { name: /Refresh Tests/i }).first().click();
         let seen = new Map();
-        await waitFor(async () => { seen = await walk(); return testNames.every(name => seen.has(name)) || (!canRun && [...seen.values()].some(r => r.state === 'error')); }, 300);
+        const mono = async () => /need Mono/.test(`${(await rowTexts()).join(' ')} ${await outputText()}`);
+        await waitFor(async () => { seen = await walk(); return testNames.every(name => seen.has(name)) || (!canRun && await mono()); }, canRun ? 300 : 120);
         console.log(`      the Testing view: ${JSON.stringify([...seen.values()])}`);
         if (canRun) {
             check('every test of both net472 projects is discovered', testNames.every(name => seen.has(name)), JSON.stringify([...seen.keys()]));
         } else {
             const text = await outputText();
-            check('without Mono: the Testing view says Mono is needed', /need Mono/.test(text) || [...seen.values()].some(r => r.state === 'error'), text.slice(-1500));
+            check('without Mono: the Testing view says Mono is needed', await mono(), `${JSON.stringify(await rowTexts())} ${text.slice(-1500)}`);
         }
     });
 
     await part('Run All Tests', async () => {
         await runAll();
         let seen = new Map();
-        await waitFor(async () => { seen = await walk(); return ['Fx2Adds', 'Fx3Adds', 'Fx2FailsOnPurpose', 'Fx3FailsOnPurpose'].every(name => ['passed', 'failed', 'error'].includes(seen.get(name)?.state)); }, 300);
+        await waitFor(async () => {
+            if (!canRun) return /need Mono/.test(await outputText());
+            seen = await walk();
+            return ['Fx2Adds', 'Fx3Adds', 'Fx2FailsOnPurpose', 'Fx3FailsOnPurpose'].every(name => ['passed', 'failed', 'error'].includes(seen.get(name)?.state));
+        }, canRun ? 300 : 120);
         console.log(`      after the run: ${JSON.stringify([...seen.values()])}`);
         if (canRun) {
             for (const name of ['Fx2Adds', 'Fx2Subtracts', 'Fx3Adds', 'Fx3Multiplies']) check(`${name} passed`, seen.get(name)?.state === 'passed', JSON.stringify(seen.get(name)));
             for (const name of ['Fx2FailsOnPurpose', 'Fx3FailsOnPurpose']) check(`${name} failed`, seen.get(name)?.state === 'failed', JSON.stringify(seen.get(name)));
         } else {
             const text = await outputText();
-            check('without Mono: the run says Mono is needed', /need Mono|mono/.test(text), text.slice(-1500));
+            check('without Mono: the run says Mono is needed', /need Mono/.test(text), text.slice(-1500));
         }
     });
 

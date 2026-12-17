@@ -1,15 +1,18 @@
 // docs/run-and-debug.md, "Where the console goes" (GitHub issue #20, reported on Windows): F5 on a console project with the setting
-// shinobi.debug.console. A small console app (Hello, net8.0) writes started.json (its process id, whether its output is redirected, on
-// Windows its console window and the processes attached to that console), prints a marker line and then loops; a breakpoint is set in
-// the loop before each start.
-// - integratedTerminal (the default, the control): launch.json's Startup configuration has "console": "integratedTerminal"; F5 starts the
-//   app, the breakpoint binds and stops, the marker shows in a VS Code terminal; Stop ends the app
-// - externalTerminal: changing the setting rewrites "console" in launch.json; F5 starts the app outside VS Code's terminals (the marker is
-//   in no VS Code terminal); the breakpoint still binds and stops; Stop ends the app. On Windows VS Code opens a console window of its own
-//   (`cmd /c start ... /wait cmd /c "<app> & pause"`, or Windows Terminal when wt is on the PATH): the app's process tree is printed and
-//   its console must not be VS Code's (no process of VS Code's terminal on it). On Linux the external terminal is
-//   terminal.external.linuxExec, here a script that logs its call and runs the command (CI has no terminal emulator): it must be called.
-// Run by check-debug-console.mjs (Microsoft's C# extension, vsdbg) and check-debug-console-open-vsx.mjs (muhammad-sammy.csharp, netcoredbg).
+// shinobi.debug.console. A small console app (Hello, net8.0) writes started.json (its process id, whether its input and output are
+// redirected, on Windows its console window and the processes attached to that console), prints a marker line and then loops; a
+// breakpoint is set in the loop. Hello is made the startup project; every start must stop at the breakpoint (Variables: counter), and
+// Stop must end the session and the app.
+// With Microsoft's C# extension (vsdbg):
+// - integratedTerminal (the default): launch.json's Startup configuration has "console": "integratedTerminal"; the marker shows in a
+//   VS Code terminal, the app's output is not redirected
+// - externalTerminal: changing the setting rewrites "console" in launch.json; the marker is in no VS Code terminal. On Windows vsdbg gives
+//   the app a console window of its own: GetConsoleWindow is not 0, no shell is on that console (in the integrated terminal pwsh and vsdbg
+//   share it), input is not redirected. On Linux VS Code starts terminal.external.linuxExec with vsdbg's launcher; here that is a script
+//   that logs its call and runs the command (CI has no terminal emulator): it must be called
+// With the Open VSX C# extension (netcoredbg), which ignores "console": with both settings the marker is in the Debug Console and the
+// app's input and output are redirected; on Linux no external terminal is started.
+// Run by check-debug-console.mjs (Microsoft's) and check-debug-console-open-vsx.mjs (muhammad-sammy.csharp).
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -121,6 +124,25 @@ export async function debugConsole(csharp) {
         return text;
     };
 
+    // The Open VSX C# extension's debugger (netcoredbg) ignores `console`: the app's output is always in the Debug Console and it has no
+    // input (found on CI 2026-12-17 with muhammad-sammy.csharp 11.10.5, Linux and Windows); Microsoft's (vsdbg) honours it
+    const honoursConsole = csharp !== 'open-vsx';
+    /** The Debug Console's rows that contain the text (its filter keeps only those: the console draws only the rows in view) */
+    const debugConsoleText = async filter => {
+        if (!await win.locator('.repl').isVisible().catch(() => false)) await win.keyboard.press('Control+Shift+y');
+        const input = win.locator('.panel .viewpane-filter input').first();
+        if (await input.isVisible().catch(() => false) && await input.inputValue().catch(() => '') !== filter) {
+            await input.fill(filter);
+            await win.waitForTimeout(500);
+        }
+        return (await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).join('\n');
+    };
+    const inDebugConsole = async (mode, info) => {
+        const shown = await waitFor(async () => (await debugConsoleText('HELLO-CONSOLE-MARKER')).includes('HELLO-CONSOLE-MARKER'), 20);
+        check(`${mode} with netcoredbg: the app's output is in the Debug Console (netcoredbg ignores "console")`, shown, await debugConsoleText(''));
+        check(`${mode} with netcoredbg: the app's input and output are redirected (no terminal)`, info.outputRedirected === true && info.inputRedirected === true, JSON.stringify(info));
+    };
+
     /** F5 with the console `mode`: the app starts, the breakpoint stops it, Stop ends it; returns started.json */
     const startAndStop = async mode => {
         rmSync(join(project, 'started.json'), { force: true });
@@ -191,9 +213,12 @@ export async function debugConsole(csharp) {
 
         await part('integratedTerminal (the default)', async () => {
             const info = await startAndStop('integratedTerminal');
-            if (info) {
+            if (info && honoursConsole) {
                 const inTerminal = await waitFor(async () => (await allTerminalText()).includes('HELLO-CONSOLE-MARKER'), 20);
                 check('integratedTerminal: the app\'s output is in a VS Code terminal', inTerminal, (await allTerminalText()).slice(-1500));
+                check('integratedTerminal: the app has a terminal (its output is not redirected)', info.outputRedirected === false, JSON.stringify(info));
+            } else if (info) {
+                await inDebugConsole('integratedTerminal', info);
             }
             await stop('integratedTerminal');
         });
@@ -209,21 +234,22 @@ export async function debugConsole(csharp) {
                 await win.waitForTimeout(2000);
                 const text = await allTerminalText();
                 check('externalTerminal: the app\'s output is in no VS Code terminal', !text.includes('HELLO-CONSOLE-MARKER'), text.slice(-1500));
-                if (process.platform === 'linux') {
-                    const log = existsSync(terminalLog) ? readFileSync(terminalLog, 'utf8') : '';
-                    console.log(`      the external terminal's call: ${log.trim()}`);
+                const log = existsSync(terminalLog) ? readFileSync(terminalLog, 'utf8') : '';
+                if (process.platform === 'linux') console.log(`      the external terminal's call: ${log.trim()}`);
+                if (!honoursConsole) {
+                    await inDebugConsole('externalTerminal', info);
+                    if (process.platform === 'linux') check('externalTerminal: netcoredbg starts no external terminal', log === '', log);
+                } else if (process.platform === 'linux') {
                     // Microsoft's debugger runs its launcher there (vsdbg --interpreter=vscode --connection=...), which starts the app
                     check('externalTerminal: VS Code started the external terminal (terminal.external.linuxExec)', log.includes('bash -c'), log || '(never called)');
-                }
-                if (process.platform === 'win32') {
+                } else if (process.platform === 'win32') {
+                    // The integrated terminal's console is shared with its shell (pwsh) and vsdbg; a console of its own has the app alone
                     const table = windowsProcesses();
-                    const onConsole = (info.consoleProcesses ?? []).map(pid => ({ pid, name: table.get(pid)?.name, chain: ancestors(table, pid) }));
-                    // VS Code's integrated terminals run under its pty host (a Code.exe node process with ptyHost in its command line)
-                    const ptyHosts = [...table.entries()].filter(([, p]) => /ptyHost/i.test(p.commandLine)).map(([pid]) => pid);
-                    const fromPtyHost = onConsole.filter(p => { for (let q = table.get(p.pid), n = 0; q && n < 20; q = table.get(q.parent), n++) if (ptyHosts.includes(q.parent)) return true; return false; });
+                    const onConsole = (info.consoleProcesses ?? []).map(pid => `${table.get(pid)?.name}(${pid})`);
+                    console.log(`      externalTerminal: on the app's console ${JSON.stringify(onConsole)}`);
                     check('externalTerminal: the app has a console window of its own (GetConsoleWindow is not 0)', Number(info.consoleWindow) !== 0, JSON.stringify(info));
-                    check('externalTerminal: no process of VS Code\'s terminals is on the app\'s console', ptyHosts.length > 0 ? fromPtyHost.length === 0 : true, JSON.stringify({ ptyHosts, fromPtyHost }));
-                    console.log(`      externalTerminal: pty hosts ${JSON.stringify(ptyHosts)}; on the console ${JSON.stringify(onConsole.map(p => `${p.name}(${p.pid})`))}`);
+                    check('externalTerminal: no shell is on the app\'s console (it is not a VS Code terminal\'s)', !onConsole.some(p => /^(pwsh|powershell|cmd|bash)\.exe/i.test(p)), JSON.stringify(onConsole));
+                    check('externalTerminal: the app\'s console takes input (not redirected)', info.inputRedirected === false && info.outputRedirected === false, JSON.stringify(info));
                 }
             }
             await stop('externalTerminal');
