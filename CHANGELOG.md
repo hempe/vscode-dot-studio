@@ -7,6 +7,7 @@ Unreleased.
 ### Fixed
 
 - **Unloaded projects survive a replaced solution file:** a solution file read while `git checkout` or an editor's safe write replaces it (empty or half written) no longer loads the unloaded projects again, nor every project an open solution filter leaves out; the reload waits for the complete file (#32).
+- **Solution filters saved with a byte order mark open:** a `.slnf` saved as UTF-8 with BOM (Notepad, PowerShell 5's `Out-File -Encoding utf8`) opened with "Unexpected token" and was forgotten; it opens as in Visual Studio and MSBuild, and renaming its solution keeps the mark (#35).
 
 ## 1.3.0
 
