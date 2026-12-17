@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+Unreleased.
+
+### Fixed
+
+- **Attach to Process no longer closes by itself:** Enter pressed while the list of processes was still loading closed the picker as soon as the list arrived; now it waits for a pick (#37).
+
 ## 1.3.0
 
 Unreleased.

@@ -88,7 +88,13 @@ export async function attachToProcess(): Promise<void> {
     let closed = false;
     const picked = new Promise<AttachItem | undefined>(resolve => {
         pick.onDidHide(() => { closed = true; resolve(undefined); });
-        pick.onDidAccept(() => resolve(pick.selectedItems[0]));
+        // Enter while the list is loading (or with nothing selected) would resolve with nothing and close the picker later
+        pick.onDidAccept(() => {
+            const selected = pick.selectedItems[0];
+            if (!pick.busy && selected) {
+                resolve(selected);
+            }
+        });
     });
     pick.show();
 
