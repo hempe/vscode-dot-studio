@@ -71,6 +71,8 @@ export const App: React.FC = () => {
     const [consolidateLoaded, setConsolidateLoaded] = useState(false);
     const [selectedPackage, setSelectedPackage] = useState<LocalNuGetPackage | null>(null);
     const selectedPackageRef = useRef<LocalNuGetPackage | null>(null);
+    // The packages the running consolidation was asked for: its end unticks these, not one ticked since
+    const consolidating = useRef<Set<string>>(new Set());
 
     // Keep ref in sync with state
     useEffect(() => {
@@ -320,16 +322,19 @@ export const App: React.FC = () => {
                         log.debug(`NuGet React: Refreshing data after successful bulk consolidate`);
                         // Reset consolidate loaded state to trigger a fresh reload
                         setConsolidateLoaded(false);
-                        // Clear all selections after successful consolidation
+                        // Untick what was consolidated: the new list comes before the end (the other tabs are refreshed in between),
+                        // and a package ticked in it meanwhile stays ticked
+                        const done = consolidating.current;
                         setData(prevData => ({
                             ...prevData,
-                            consolidatePackages: prevData.consolidatePackages?.map(p => ({ ...p, selected: false })) || []
+                            consolidatePackages: prevData.consolidatePackages?.map(p => done.has(p.id) ? { ...p, selected: false } : p) || []
                         }));
                     }
                     break;
                 case 'consolidatePackages':
                     log.debug('NuGet React: Received consolidate packages:', message.payload.consolidatePackages);
-                    setData(prev => ({ ...prev, consolidatePackages: ensureArray(message.payload.consolidatePackages) }));
+                    // The list read again (Refresh, after a consolidation) can answer after a package was ticked: the tick stays
+                    setData(prev => ({ ...prev, consolidatePackages: keepTicks(ensureArray(message.payload.consolidatePackages), prev.consolidatePackages) }));
                     setConsolidateLoading(false);
                     setConsolidateLoaded(true);
                     break;
@@ -669,6 +674,7 @@ export const App: React.FC = () => {
         const selectedPackages = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
             setLoading(true);
+            consolidating.current = new Set(selectedPackages.map(pkg => pkg.id));
             sendToBackend({
                 type: 'bulkConsolidatePackages',
                 payload: {

@@ -8,6 +8,7 @@ import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, runCodeAction, refactorForm,
     findFormNow, setBox, escAndCancel, toastText, build,
+    clickClosing,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -38,7 +39,7 @@ try {
         const frame = await open();
         const classes = (await frame.locator('li strong').allInnerTexts()).map(text => text.trim());
         check('the form lists the derived classes (Square, Circle)', classes.includes('Square') && classes.includes('Circle'), JSON.stringify(classes));
-        await convert(frame).dispatchEvent('click');
+        await clickClosing(convert(frame));
         const shape = await waitForText(win, ws, SHAPE, /interface Shape/, 60);
         check('Shape becomes an interface', /public interface Shape/.test(shape) && /double Area\(\);/.test(shape) && !/abstract/.test(shape), shape);
         check('Square (same file) loses override', /public double Area\(\) => 1;/.test(shape), shape);
@@ -49,7 +50,7 @@ try {
 
     await part('to abstract class', async () => {
         const frame = await openOn(SHAPE, 'public interface Shape', 'Shape', TO_CLASS, /Convert to Abstract Class/);
-        await convert(frame).dispatchEvent('click');
+        await clickClosing(convert(frame));
         const shape = await waitForText(win, ws, SHAPE, /abstract class Shape/, 60);
         check('Shape is an abstract class again', /public abstract class Shape/.test(shape) && /public abstract double Area\(\);/.test(shape), shape);
         // The edit's files are written one by one: Circle.cs may come after Shape.cs
@@ -74,7 +75,7 @@ try {
         check('the form shows the members with a body', /Hello/.test(await option.innerText().catch(() => '')), await option.innerText().catch(() => ''));
         check('Convert is off until the checkbox is on', await convert(frame).isDisabled());
         await setBox(option.locator('input'), true);
-        await convert(frame).dispatchEvent('click');
+        await clickClosing(convert(frame));
         const greeter = await waitForText(win, ws, 'Zoo.Core/Shapes/Greeter.cs', /interface Greeter/, 60);
         check('Greeter becomes an interface with a default member', /public interface Greeter/.test(greeter) && /string Hello\(\) => "Hi " \+ Name\(\);/.test(greeter), greeter);
         check('EnglishGreeter loses override', /public string Name\(\) => "Ann";/.test(greeter), greeter);

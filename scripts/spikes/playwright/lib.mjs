@@ -266,10 +266,12 @@ async function expandPathOnce(win, frame, names) {
 export async function rowInfo(frame, name) {
     const row = rowByName(frame, name);
     if (await row.count() === 0) return null;
+    // The row can go between the count and the evaluate (the tree is rebuilt after a file change): that is no row, not a 30 s wait
+    // for one (check-exclude-include.mjs on windows-latest in run 50151694687, while it waited for A.cs to leave the tree)
     return row.evaluate(e => ({
         depth: parseFloat(getComputedStyle(e).paddingLeft) || 0,
         expandable: (e.querySelector('.expand-icon')?.style.visibility ?? '') !== 'hidden' && !!e.querySelector('.expand-icon'),
-    }));
+    }), undefined, { timeout: 2000 }).catch(() => null);
 }
 
 /** Waits until the rows have not changed for a while (the tree is rebuilt after a setting or a file change). */

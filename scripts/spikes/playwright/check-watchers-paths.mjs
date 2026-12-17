@@ -9,6 +9,7 @@
 import { cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, contextMenu, toSln, writeSln } from './lib.mjs';
+import { logText } from './lib-refactor.mjs';
 
 const folders = {
     src: ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
@@ -69,6 +70,11 @@ async function run(label, folderName, lowerDrive, solutionName = 'Contoso') {
             writeFileSync(join(vscodeDir, 'launch.json'), toWeb(worker.launch));
             const toWebMoved = await until(async () => { const marked = await startup(); return marked.length === 1 && marked[0] === 'Shop.Web'; }, 20);
             check(`${label}: launch.json written outside for Shop.Web: the mark moves there`, toWebMoved, JSON.stringify(await startup()));
+            if (!toWebMoved) {
+                // What the files say now, and what the extension did (who wrote them back, or whether the change was seen)
+                console.log(`      tasks.json now names ${/Shop\.Web\b/.test(read('tasks.json') ?? '') ? 'Shop.Web' : /Shop\.Worker/.test(read('tasks.json') ?? '') ? 'Shop.Worker' : 'neither'}`);
+                console.log(logText(ws, 'Shinobi').split('\n').slice(-60).join('\n'));
+            }
             await win.waitForTimeout(1500);
 
             // Shop.Worker's files written back from outside

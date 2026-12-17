@@ -9,6 +9,7 @@ import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
     refactorForm, memberBox, setBox, escAndCancel, refusalDialog, build,
+    clickClosing,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -55,7 +56,7 @@ try {
         check('the option "Leave an abstract declaration"', await abstractOption(frame).count() === 1);
         const preview = await frame.locator('pre').innerText();
         check('a preview shows what Car and Truck get', /Car/.test(preview) && /Honk/.test(preview), preview);
-        await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
+        await clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
         await win.waitForTimeout(1000);
         await escAndCancel(win, ws, HEADING, () => openOn('public void Honk()', 'Honk'), 'Push Members Down');
     });
@@ -64,7 +65,7 @@ try {
         // Garage calls vehicle.Wash(): without Wash in Vehicle that does not compile
         const before = snapshot(ws);
         const frame = await openOn('public void Wash()', 'Wash');
-        await pushButton(frame).dispatchEvent('click');
+        await clickClosing(pushButton(frame));
         const dialog = await refusalDialog(win);
         check('a call through the base type: a dialog with CS1061', /CS1061/.test(dialog), dialog);
         await win.waitForTimeout(1000);
@@ -80,7 +81,7 @@ try {
         await notice.getByRole('button', { name: /Push (it|them) down too/ }).dispatchEvent('click');
         check('"Push it down too" checks Drive', await memberBox(frame, 'Drive').isChecked());
         await setBox(derivedBox(frame, 'Truck'), false);
-        await pushButton(frame).dispatchEvent('click');
+        await clickClosing(pushButton(frame));
         const car = await waitForText(win, ws, 'Zoo.Core/Vehicles/Car.cs', /Refuel/, 60);
         check('Car gets Refuel and Drive', /void Refuel\(\)/.test(car) && /void Drive\(\)/.test(car), car);
         const truck = read(ws, 'Zoo.App/Truck.cs');
@@ -95,7 +96,7 @@ try {
         const frame = await openOn('public void Honk()', 'Honk');
         await setBox(abstractOption(frame), true);
         await setBox(derivedBox(frame, 'Truck'), false);
-        await pushButton(frame).dispatchEvent('click');
+        await clickClosing(pushButton(frame));
         // Truck, the derived class left out, is in another project (Zoo.App), which gets no edits: the compile check covers it too
         const dialog = await refusalDialog(win);
         check('abstract with Truck (another project) left out: a dialog with CS0534', /CS0534/.test(dialog), dialog);
@@ -108,7 +109,7 @@ try {
         await setBox(abstractOption(frame), true);
         const preview = await frame.locator('pre').innerText();
         check('the preview shows the abstract declaration and the overrides', /abstract/.test(preview) && /override/.test(preview), preview);
-        await pushButton(frame).dispatchEvent('click');
+        await clickClosing(pushButton(frame));
         const vehicle = await waitForText(win, ws, VEHICLE, /abstract/, 60);
         check('Vehicle becomes abstract and keeps an abstract Honk', /public abstract class Vehicle/.test(vehicle) && /public abstract void Honk\(\);/.test(vehicle), vehicle);
         const car = await waitForText(win, ws, 'Zoo.Core/Vehicles/Car.cs', /override void Honk\(\)/, 20);

@@ -75,7 +75,7 @@ try {
     const tree = await openSolutionExplorer(win);
     const showAll = tree.getByRole('button', { name: 'Show All Files' });
     const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
-    const greyed = async name => /\bexcluded\b/.test(await rowByName(tree, name).evaluate(e => e.className).catch(() => ''));
+    const greyed = async name => /\bexcluded\b/.test(await rowByName(tree, name).evaluate(e => e.className, undefined, { timeout: 2000 }).catch(() => ''));
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Exclude']);
     await settle(win, tree);
 
