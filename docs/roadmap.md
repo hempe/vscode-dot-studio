@@ -13,12 +13,7 @@ Bugs are [GitHub issues labelled bug](https://github.com/hempe/vscode-dot-studio
 
 ## Next
 
-- [ ] AltGr+L takes Ctrl+Alt+L (code review A7-5): check by hand on Windows with a Polish keyboard layout (in [manual-testing.md](manual-testing.md)); Playwright's keys do not go through the system's keyboard layout
 - [ ] Automate the remaining entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick an entry only when the automated run has passed
-- [ ] [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
-  - **Probe done 2026-12-16** (results in `docs/superpowers/plans/2026-12-11-dotrush-dropin-check.md` on the `dotrush` branch): with small fixes on that branch it works as a backend in VS Code and VSCodium (the solution loads, errors in the tree and the Error List, F5 with the launch profile and breakpoints, Ctrl+F5, Attach to Process, debugging tests). In the way for C# web apps: no Razor (its owner declined it), our refactorings cannot run in its server, Sync Namespaces gets no edits, its own Test Explorer cannot be turned off (every test twice)
-  - **Decision pending:** "On request" (the probe's proposal) or 1.5; and whether to post the upstream asks listed in the probe's results (an extension-message request so our refactorings can run, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its own picker and status bar item; posting needs the user's OK)
-  - Soft dependency only, never `extensionDependencies` (decided 2026-12-11): each feature asks which C# extension is active what it can do, and menus hide what is missing
 
 Then the small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)):
 
@@ -52,12 +47,17 @@ Visual Studio features people still open Visual Studio for; each starts by check
 
 8. [ ] **Blazor WebAssembly: start and debug like Visual Studio** (M, about 2–3 days with checks in the real editor; findings 2026-12-15): a standalone WebAssembly app cannot be set as startup project today (its SDK `Microsoft.NET.Sdk.BlazorWebAssembly` is treated as a library); F5 on a Blazor Web App debugs only the server (no browser attached through the debugging proxy, so breakpoints in the client never hit). Needs the C# extension's `blazorwasm` debug type (standalone, and `hosted: true` for the server of a Blazor Web App) with the chosen launch profile's URL, everything that reads the startup project's launch entry accepting it, Ctrl+F5 still without the debugger, any Chromium-based browser found (Edge, Chrome, then Chromium, Brave, Vivaldi, Opera: the debugging proxy speaks the Chrome DevTools protocol, so they should attach through the JavaScript debugger's `runtimeExecutable`, to verify; Firefox and Safari cannot), and a server-only fallback with a message when none is installed, docs, zh-cn and a Playwright check. First check with Microsoft's C# extension and a real Chrome or Edge that a client breakpoint hits
 
-Not in 1.5: Docker support / F5 inside a container (stays On request below: the team runs integration tests with Podman through Testcontainers, transparently), DotRush (#27, own branch).
+Not in 1.5: Docker support / F5 inside a container (stays On request below: the team runs integration tests with Podman through Testcontainers, transparently); DotRush (#27, own branch) is parked under On request, 1.5 or later.
 
 ## On request
 
 Ideas and small things, one line each:
 
+- [ ] **Parked, 1.5 or later (decided 2026-12-17):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
+  - **Probe done 2026-12-16** (results in `docs/superpowers/plans/2026-12-11-dotrush-dropin-check.md` on the `dotrush` branch): with small fixes on that branch it works as a backend in VS Code and VSCodium (the solution loads, errors in the tree and the Error List, F5 with the launch profile and breakpoints, Ctrl+F5, Attach to Process, debugging tests). In the way for C# web apps: no Razor (its owner declined it), our refactorings cannot run in its server, Sync Namespaces gets no edits, its own Test Explorer cannot be turned off (every test twice)
+  - Not posted yet: the upstream asks listed in the probe's results (an extension-message request so our refactorings can run, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its own picker and status bar item, and a setting to hide code actions as `dotnet.codeActions.exclude` does in the other two; posting needs the user's OK)
+  - Soft dependency only, never `extensionDependencies` (decided 2026-12-11): each feature asks which C# extension is active what it can do, and menus hide what is missing
+- [ ] AltGr+L on keyboard layouts where it types a character (Polish `ł`; code review A7-5): on Windows AltGr is Ctrl+Alt, so our Ctrl+Alt+L (Visual Studio's Solution Explorer binding) may take it. Check with the Polish layout added in Windows' language settings (no such keyboard needed) if someone with such a layout reports it; they can rebind the key meanwhile
 - [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects show and build as generic MSBuild projects (see the port line above); the Docker launch itself stays on request
 - [ ] Scaffolding, Visual Studio's "New Scaffolded Item" (controllers with EF, Identity) (was Not Planned; asked for in vscode-solution-explorer's #229)
 - [ ] Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
