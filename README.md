@@ -121,7 +121,7 @@ Starting a project with an `https://` launch profile checks once whether the HTT
 
 ![HTTPS development certificate](docs/images/dev-cert.gif)
 
-Debug > Start with Hot Reload runs a project with `dotnet watch`: saved code changes apply to the running app (without the debugger).
+Debug > Start with Hot Reload runs a project with `dotnet watch`, without the debugger: saved code changes apply to the running app, but breakpoints do not stop. While you debug (F5), code changes are not applied; restart with Ctrl+Shift+F5. The .NET runtime does not apply changes while a debugger is attached; only Visual Studio and Microsoft's C# Dev Kit can make the debugger apply them (Edit and Continue).
 
 ![Start with Hot Reload](docs/images/hot-reload.gif)
 

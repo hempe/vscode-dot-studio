@@ -81,4 +81,28 @@ describe('SolutionService switching solutions', () => {
         expect(heard).toEqual([{ solution: undefined, switching: true }, { solution: undefined, switching: false }]);
         expect(SolutionService.switching).toBe(false);
     });
+
+    it('two openings at once (the .slnf watcher and Rename Solution): the last one is the solution, every other one built is disposed (review of PR #30)', async () => {
+        const { Solution } = jest.requireActual('../../../../core/Solution') as typeof import('../../../../core/Solution');
+        const built: unknown[] = [];
+        const disposed = new Set<unknown>();
+        const proto = Solution.prototype as any;
+        const initialize = proto.initialize;
+        jest.spyOn(proto, 'initialize').mockImplementation(function (this: unknown) { built.push(this); return initialize.call(this); });
+        const dispose = proto.dispose;
+        jest.spyOn(proto, 'dispose').mockImplementation(function (this: unknown) { disposed.add(this); return dispose.call(this); });
+        const a = write('A.slnx');
+        const b = write('B.slnx');
+
+        const results = await Promise.all([SolutionService.openSolution(a), SolutionService.openSolution(b)]);
+
+        expect(results.map(result => result && path.basename(result.solutionPath))).toEqual(['B.slnx', 'B.slnx']);
+        const active = SolutionService.getActiveSolution();
+        expect(active && path.basename(active.solutionPath)).toBe('B.slnx');
+        // A solution opened and then replaced was disposed; only the active one is not
+        for (const solution of built) {
+            expect(disposed.has(solution)).toBe(solution !== active);
+        }
+        expect(SolutionService.switching).toBe(false);
+    });
 });

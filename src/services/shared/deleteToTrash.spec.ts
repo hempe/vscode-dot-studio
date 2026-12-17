@@ -49,6 +49,42 @@ describe('deleteToTrash', () => {
         expect(calls).toEqual([]);
     });
 
+    describe('another failure than a missing trash: its own message, no offer to delete permanently (review of PR #30)', () => {
+        const failing = async (error: Error, run: () => Promise<void>) => {
+            const { workspace } = jest.requireMock('vscode');
+            const original = workspace.fs.delete;
+            workspace.fs.delete = async () => { throw error; };
+            try {
+                await run();
+            } finally {
+                workspace.fs.delete = original;
+            }
+        };
+        const withCode = (message: string, code: string) => Object.assign(new Error(message), { code });
+
+        it.each([
+            ['a locked file (Windows)', withCode("EBUSY: resource busy or locked, unlink 'C:\\ws\\A.cs'", 'Unknown')],
+            ['no permission', withCode("EPERM: operation not permitted, unlink '/ws/A.cs'", 'NoPermissions')],
+            ['a file that is gone', withCode("Unable to delete nonexistent file '/ws/A.cs'", 'FileNotFound')],
+        ])('%s', async (_name, error) => {
+            answer = 'Delete Permanently';
+            await failing(error, async () => {
+                await expect(deleteToTrash([uri('/ws/A.cs'), uri('/ws/B.cs')])).rejects.toThrow(error.message);
+            });
+            expect(questions).toEqual([]);
+        });
+
+        it.each([
+            ['VS Code\'s own message in another language', withCode("无法通过回收站删除文件 '/ws/A.cs'，因为提供程序不支持它。", 'NoPermissions')],
+            ['a desktop trash that fails', withCode("Failed to move 'A.cs' to the trash (Error: no trash)", 'Unknown')],
+        ])('a missing trash is still asked about: %s', async (_name, error) => {
+            await failing(error, async () => {
+                expect(await deleteToTrash([uri('/ws/A.cs')])).toBe(false);
+            });
+            expect(questions).toEqual(["'A.cs' cannot be moved to the trash. Delete it permanently?"]);
+        });
+    });
+
     it('passes on an error of the permanent delete', async () => {
         noTrash = true;
         answer = 'Delete Permanently';

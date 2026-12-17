@@ -39,7 +39,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Error List | A sortable, filterable table; the Solution Explorer marks files, folders and projects. Errors come from the last build; for open files the language server's live results replace the build's, as in Visual Studio's "Build + IntelliSense" | ≈ |
 | F5 / Ctrl+F5, Start New Instance | The same, through VS Code's Run and Debug with a `Startup` configuration | ✅ |
 | Debugger (breakpoints, Watch, Call Stack, exception settings) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console | ➖ |
-| Hot Reload | Start with Hot Reload runs `dotnet watch` without the debugger; with the debugger attached it is not possible with netcoredbg | ≈ |
+| Hot Reload | Start with Hot Reload runs `dotnet watch` without the debugger; with the debugger attached it is not possible with either debugger (the runtime refuses changes while one is attached) | ≈ |
 | Edit and Continue | Not available with netcoredbg | ❌ |
 | Diagnostic Tools, profiler | The `dotnet-trace`, `dotnet-counters` and `dotnet-gcdump` tools | ❌ |
 | Attach to Process | A picker of the running .NET programs | ✅ |
@@ -107,7 +107,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 - **Planned:** per-framework packages for multi-targeted projects ([the roadmap](roadmap.md#per-framework-packages-hard-and-error-prone-so-last)), only if the team's real project files need it.
 - **To be built when someone opens an issue:** Solution Explorer search, the Configure Service Reference dialog, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
-- **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (netcoredbg); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
+- **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together
 

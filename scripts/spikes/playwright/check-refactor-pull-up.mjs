@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
 import {
     prepareRefactorings, waitForCSharp, read, snapshot, changedSince, waitForText, cursorOnName, codeActions, codeActionsOnce, runCodeAction,
-    refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, build,
+    refactorForm, formClosed, memberBox, setBox, escAndCancel, refusalDialog, build, escapeInForm,
 } from './lib-refactor.mjs';
 
 const ws = prepareRefactorings();
@@ -53,8 +53,7 @@ try {
         check('the targets nearest first: Dog, Animal, then the interfaces', /^Dog \(class/.test(options[0] ?? '') && /^Animal \(class/.test(options[1] ?? '')
             && options.slice(2).some(option => /^IPet \(interface/.test(option)), JSON.stringify(options));
         check('a target names its file and project', options.some(option => /Dog\.cs \(Zoo\.Core\b/.test(option)), JSON.stringify(options));
-        await frame.locator('h1').click();
-        await win.keyboard.press('Escape');
+        await escapeInForm(frame);
         await formClosed(win, HEADING);
         await escAndCancel(win, ws, HEADING, () => openOn('Zoo.Core/Animals/Puppy.cs', 'public class Puppy', 'Puppy'), 'Pull Members Up');
     });
@@ -105,7 +104,8 @@ try {
         const animal = await waitForText(win, ws, 'Zoo.Core/Animals/Animal.cs', /Bark\(\)/, 60);
         check('Bark moves to Animal in its own file (saved)', /public void Bark\(\) => _barks\+\+;/.test(animal), animal);
         check('the field Dog still uses becomes protected', /protected int _barks;/.test(animal), animal);
-        const dog = read(ws, 'Zoo.Core/Animals/Dog.cs');
+        // The edit's files are written one by one: Dog.cs may come after Animal.cs
+        const dog = await waitForText(win, ws, 'Zoo.Core/Animals/Dog.cs', { test: text => !/void Bark\(\)/.test(text) }, 20);
         check('Dog no longer has Bark nor the field, keeps Barks', !/void Bark\(\)/.test(dog) && !/int _barks/.test(dog) && /Barks => _barks/.test(dog), dog);
     });
 
@@ -142,7 +142,7 @@ try {
         await frame.getByRole('button', { name: 'Pull up', exact: true }).dispatchEvent('click');
         const plant = await waitForText(win, ws, 'Zoo.Core/Plants/Plant.cs', /Height/, 60);
         check('the base class declares the member abstract and becomes abstract', /public abstract class Plant/.test(plant) && /public abstract int Height\(\);/.test(plant), plant);
-        const treeText = read(ws, 'Zoo.Core/Plants/Tree.cs');
+        const treeText = await waitForText(win, ws, 'Zoo.Core/Plants/Tree.cs', /override int Height/, 20);
         check('the class keeps an override', /public override int Height\(\) => 10;/.test(treeText), treeText);
     });
 

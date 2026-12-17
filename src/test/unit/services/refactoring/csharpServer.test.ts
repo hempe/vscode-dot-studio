@@ -67,6 +67,21 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.map(call => call[0].method)).toEqual(['server/_vs_activateExtension', 'textDocument/_vs_dispatchExtensionMessage']);
     });
 
+    it('"already registered" for the first assembly is that one registered: the second (the old Roslyn build) is not activated (review of PR #30)', async () => {
+        send.mockImplementation(async (type: { method: string }, params: { assemblyFilePath?: string }) => {
+            if (type.method.includes('activate')) {
+                if (params.assemblyFilePath === '/new.dll') { throw new Error("Extension '/new.dll' is already registered."); }
+                throw new Error('ReflectionTypeLoadException');
+            }
+            return params.assemblyFilePath === '/new.dll' ? { response: '{"value":{"ok":1}}' } : (() => { throw new Error('No handler found for message H.'); })();
+        });
+        const server = new CSharpServer(['/new.dll', '/old.dll']);
+        expect(await server.document(uri, 'H', {})).toEqual({ ok: 1 });
+        expect(send.mock.calls.map(call => [call[0].method, call[1].assemblyFilePath])).toEqual([
+            ['server/_vs_activateExtension', '/new.dll'], ['textDocument/_vs_dispatchExtensionMessage', '/new.dll'],
+        ]);
+    });
+
     it('drops the registration and makes it again when the server knows it but not the handler', async () => {
         let registered = true;
         let dispatches = 0;

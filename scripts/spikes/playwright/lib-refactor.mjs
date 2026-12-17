@@ -130,19 +130,32 @@ export async function runCodeAction(win, pattern, attempts = 10) {
     const items = await codeActions(win, pattern, attempts);
     const index = items.findIndex(item => pattern.test(item));
     if (index < 0) throw new Error(`Ctrl+. lists no ${pattern}: ${JSON.stringify(items)}`);
-    // the keyboard, as a user does: the first entry is focused when the menu opens, headers are skipped
-    await actionRows(win).nth(index).hover();
+    // By its text, not its index: the menu fills in as more answers come, so the rows can move between reading and clicking (the
+    // click by index once applied the server's "Extract interface..." instead, check-refactor-use-base-type in run 49856012613)
+    const row = actionRows(win).filter({ hasText: pattern }).first();
+    await row.hover();
     await win.waitForTimeout(300);
-    await actionRows(win).nth(index).dispatchEvent('click');
+    const text = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+    if (!pattern.test(text)) throw new Error(`the Ctrl+. entry ${pattern} moved away: ${JSON.stringify(await actionItems(win))}`);
+    await row.dispatchEvent('click');
     await win.waitForTimeout(1000);
 }
 
 /** The form of a refactoring (its webview frame, by its heading); throws when it does not open */
 export async function refactorForm(win, heading, seconds = 60) {
-    const frame = await findFrame(win, heading, seconds);
-    if (!frame) throw new Error(`the form ${heading} did not open`);
-    await frame.locator('form.rf').waitFor({ timeout: 10000 });
-    return frame;
+    // VS Code may load a new webview's page twice: a frame found at once can be detached a moment later ("Frame was detached" at the
+    // first click, check-refactor-push-down in run 49853928971), so the frame is returned once it stayed attached for a second
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const frame = await findFrame(win, heading, seconds);
+        if (!frame) throw new Error(`the form ${heading} did not open`);
+        await frame.locator('form.rf').waitFor({ timeout: 10000 }).catch(() => {});
+        await win.waitForTimeout(1000);
+        if (!frame.isDetached()) {
+            await frame.locator('form.rf').waitFor({ timeout: 10000 });
+            return frame;
+        }
+    }
+    throw new Error(`the form ${heading} kept reloading`);
 }
 
 /** The form's frame if it is open now (no wait worth mentioning) */
@@ -165,12 +178,19 @@ export async function setBox(box, on) {
     if (await box.isChecked() !== on) await box.dispatchEvent('click');
 }
 
+/** Esc in the open form: the form's own keydown handler (what the key reaches) cancels it. Not keyboard.press: the form closes on the
+ *  key going down, and Playwright's press then waited for the key-up's answer from the closed webview, which never came (the hang of
+ *  check-refactor-pull-up.mjs in runs 49634886387 and 49680827549, with the form closed in the screenshot) */
+export async function escapeInForm(frame) {
+    await frame.locator('h1').click();
+    await frame.locator('h1').evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+}
+
 /** Esc in the form and then its Cancel button: neither changes a file. `open` opens the form again */
 export async function escAndCancel(win, ws, heading, open, label) {
     const before = snapshot(ws);
     let frame = await open();
-    await frame.locator('h1').click();
-    await win.keyboard.press('Escape');
+    await escapeInForm(frame);
     check(`${label}: Esc closes the form`, await formClosed(win, heading));
     frame = await open();
     await frame.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');

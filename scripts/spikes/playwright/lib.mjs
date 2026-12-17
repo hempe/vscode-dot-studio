@@ -20,6 +20,34 @@ export const tempRoot = process.platform === 'win32' ? realpathSync.native(tmpdi
 let lastWindow;
 let launches = 0;
 
+/**
+ * Hang watchdog. Keyboard and mouse input (keyboard.press, mouse.click) has no timeout in Playwright: when VS Code never answers one,
+ * the check waits until CI cancels the job at 30 minutes, without a screenshot or a word on where it stopped (check-publish.mjs and
+ * check-refactor-pull-up.mjs, 2026-12-15). A Playwright call still running after HANG_LIMIT seconds (default 300; no check waits
+ * that long in one call) ends the check as failed, naming the call, its place in the check and the part, with a screenshot when
+ * the window still takes one. Playwright's client instrumentation is internal API; without it there is no watchdog.
+ */
+const pendingCalls = new Map();
+const hangLimit = Number(process.env.HANG_LIMIT ?? 300) * 1000;
+/** file:line of the check's (or a helper's) line that made the call */
+const callSite = frames => {
+    const frame = (frames ?? []).find(f => /[\\/](check-|lib)[^\\/]*\.mjs$/.test(f.file ?? ''));
+    return frame ? `${frame.file.replace(/^.*[\\/]/, '')}:${frame.line}` : '?';
+};
+electron._instrumentation?.addListener?.({
+    onApiCallBegin: (zone, data) => pendingCalls.set(zone, { name: zone.apiName || `${data?.type}.${data?.method}`, at: callSite(zone.frames), since: Date.now(), part: currentPart }),
+    onApiCallEnd: zone => pendingCalls.delete(zone),
+});
+setInterval(async () => {
+    const hung = [...pendingCalls.values()].find(call => Date.now() - call.since > hangLimit);
+    if (!hung) return;
+    console.log(`FAIL  hung: ${hung.name} (${hung.at}) has not returned for ${Math.round((Date.now() - hung.since) / 1000)} s${hung.part ? ` in the part "${hung.part}"` : ''}`);
+    pendingCalls.clear();
+    const shot = join(shotsDir, `pw-hung-${(hung.part ?? 'check').replace(/[^\w]+/g, '-')}.png`);
+    await Promise.race([lastWindow?.screenshot({ path: shot }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 15000))]).catch(() => {});
+    process.exit(1);
+}, 10000).unref();
+
 /** Copy of the sample (Contoso) in /tmp with the given workspace settings and extra files (path below the folder -> text). */
 export function prepareWorkspace(settings = {}, files = {}) {
     const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
@@ -94,12 +122,21 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
     if (process.env.PW_SHOTS) {
         const close = app.close.bind(app);
         const shot = join(shotsDir, `pw-last-${++launches}.png`);
-        app.close = async () => { await win.screenshot({ path: shot }).catch(() => {}); return close(); };
+        app.close = async () => {
+            await win.screenshot({ path: shot, timeout: 15000 }).catch(error => console.log(`      no screenshot ${shot}: ${firstLine(error)}`));
+            return close();
+        };
     }
     await win.waitForLoadState('domcontentloaded');
+    // A fresh Windows runner once took minutes to start VS Code (check-solution-file-replaced.mjs, 2026-12-15: 136 s from the step's
+    // start to the Solution Explorer wait, 44 s for the whole first part in the run before). The welcome dialog comes a few seconds
+    // after the workbench, so its waits below start once the workbench is there; a slow start is said, to tell it from a hang
+    const started = Date.now();
+    await win.locator('.monaco-workbench').waitFor({ state: 'attached', timeout: 120000 });
+    if (Date.now() - started > 20000) console.log(`NOTE  the window took ${Math.round((Date.now() - started) / 1000)} s to show the workbench`);
     if (!warm) {
         // The first-run welcome dialog (sign in to Copilot, then pick a theme) covers the window in a fresh profile
-        // (it opens a few seconds after the window, so wait for it)
+        // (it opens a few seconds after the workbench, so wait for it)
         for (const name of ['Continue without Signing In', 'Get Started']) {
             const b = win.getByText(name, { exact: true });
             if (await b.waitFor({ timeout: 20000 }).then(() => true, () => false)) await b.click();
@@ -113,7 +150,7 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
 export async function openSolutionExplorer(win) {
     // The activity bar item toggles the side bar: click it only when it is not open yet
     const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
-    await tab.waitFor({ timeout: 15000 });
+    if (!await tab.waitFor({ timeout: 15000 }).then(() => true, () => false)) throw new Error(`the Solution Explorer's activity bar item did not show: ${await windowState(win)}`);
     // A fresh profile of Microsoft's VS Code starts with the side bar hidden while the tab still says expanded: look at the side bar too
     const sideBar = win.locator('.part.sidebar');
     const open = async () => (await tab.getAttribute('aria-expanded')) === 'true' && await sideBar.isVisible();
@@ -131,6 +168,24 @@ export async function openSolutionExplorer(win) {
     }
     await win.screenshot({ path: join(shotsDir, 'pw-fail.png') });
     throw new Error('the Solution Explorer did not show any rows');
+}
+
+const firstLine = error => String(error?.message ?? error).split('\n')[0];
+
+/**
+ * What a window shows when an expected part is missing: the windows, the activity bar's items, an open dialog, and a screenshot
+ * (each step at most 10 s: a window that does not answer is said as such)
+ */
+async function windowState(win) {
+    const within = (promise, what) => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(`(${what}: no answer in 10 s)`), 10000))])
+        .catch(error => `(${what}: ${firstLine(error)})`);
+    const titles = await within(Promise.all(win.context().pages().map(async page => `${page === win ? 'this: ' : ''}${JSON.stringify(await page.title())}`)), 'titles');
+    const workbench = await within(win.locator('.monaco-workbench').count(), 'workbench');
+    const items = await within(win.locator('.activitybar [role=tab] a').evaluateAll(links => links.map(link => link.getAttribute('aria-label'))), 'activity bar');
+    const dialog = await within(win.locator('.monaco-dialog-box, .dialog-shadow').allInnerTexts(), 'dialog');
+    const shot = join(shotsDir, `pw-fail-window-${Date.now()}.png`);
+    const saved = await within(win.screenshot({ path: shot, timeout: 10000 }).then(() => shot), 'screenshot');
+    return `windows ${JSON.stringify(titles)}; .monaco-workbench ${workbench}; activity bar ${JSON.stringify(items)}; dialog ${JSON.stringify(dialog)}; screenshot ${saved}`;
 }
 
 /** The rows of the tree as { name, depth }, from the DOM. */
@@ -397,6 +452,15 @@ export async function runCommand(win, title) {
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
     await win.keyboard.type(title);
     await win.waitForTimeout(900);
+    // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
+    // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
+    const focused = win.locator('.quick-input-list .monaco-list-row.focused .label-name').first();
+    const label = new RegExp(`^\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    for (let i = 0; i < 8 && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() !== title; i++) {
+        const row = win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).first();
+        if (await row.count()) { await row.click(); return; }
+        await win.waitForTimeout(250);
+    }
     await win.keyboard.press('Enter');
 }
 
@@ -451,6 +515,17 @@ export async function answerInputBox(win, text, seconds = 15) {
     const rows = win.locator('.quick-input-widget .quick-input-list .monaco-list-row:visible');
     for (let i = 0; i < seconds * 4 && await rows.count() > 0; i++) await win.waitForTimeout(250);
     await answerInput(win, text);
+}
+
+/** Waits until the open input box shows a prompt that matches: the next input box reuses the widget, so text typed before it came went
+ *  into the one just answered and the next one kept its default value */
+export async function waitForInputPrompt(win, pattern, seconds = 15) {
+    const widget = win.locator('.quick-input-widget');
+    for (let i = 0; i < seconds * 4; i++) {
+        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText().catch(() => ''))) return true;
+        await win.waitForTimeout(250);
+    }
+    return false;
 }
 
 /** Answers the simple open dialog (files.simpleDialog.enable) with a path; waits for the dialog first (its ".." row), or the path goes into

@@ -85,7 +85,8 @@ try {
         check('Car gets Refuel and Drive', /void Refuel\(\)/.test(car) && /void Drive\(\)/.test(car), car);
         const truck = read(ws, 'Zoo.App/Truck.cs');
         check('Truck (not chosen) gets nothing', !/Refuel|Drive/.test(truck), truck);
-        const vehicle = read(ws, VEHICLE);
+        // The edit's files are written one by one: wait for each, not only the first
+        const vehicle = await waitForText(win, ws, VEHICLE, /protected int _fuel;/, 20);
         check('Vehicle loses them and its private field becomes protected', !/void Refuel\(\)/.test(vehicle) && !/void Drive\(\)/.test(vehicle) && /protected int _fuel;/.test(vehicle), vehicle);
     });
 
@@ -110,8 +111,8 @@ try {
         await pushButton(frame).dispatchEvent('click');
         const vehicle = await waitForText(win, ws, VEHICLE, /abstract/, 60);
         check('Vehicle becomes abstract and keeps an abstract Honk', /public abstract class Vehicle/.test(vehicle) && /public abstract void Honk\(\);/.test(vehicle), vehicle);
-        const car = read(ws, 'Zoo.Core/Vehicles/Car.cs');
-        const truck = read(ws, 'Zoo.App/Truck.cs');
+        const car = await waitForText(win, ws, 'Zoo.Core/Vehicles/Car.cs', /override void Honk\(\)/, 20);
+        const truck = await waitForText(win, ws, 'Zoo.App/Truck.cs', /override void Honk\(\)/, 20);
         check('Car and Truck (another project) get an override', /override void Honk\(\)/.test(car) && /override void Honk\(\)/.test(truck), `${car}\n${truck}`);
     });
 

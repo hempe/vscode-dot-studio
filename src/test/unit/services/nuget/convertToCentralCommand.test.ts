@@ -107,4 +107,25 @@ describe('Convert to Central Package Management (the command)', () => {
         expect(read(a)).toBe(before);
         expect(fs.existsSync(props())).toBe(false);
     });
+
+    it('writes a project file MSBuild holds open for a moment (Windows: EBUSY) once it is free, instead of undoing the conversion', async () => {
+        const realWrite = fs.promises.writeFile;
+        let busy = 1;
+        const spy = jest.spyOn(fs.promises, 'writeFile').mockImplementation(async (file, ...rest) => {
+            if (file === a && busy-- > 0) {
+                throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+            }
+            return realWrite(file, ...rest);
+        });
+        try {
+            await writeConversion({
+                propsPath: props(), propsContent: '<Project />', edits: [{ path: a, content: 'changed' }],
+                packageVersions: [], raised: [], overrides: [], optOuts: [], unchanged: [],
+            });
+        } finally {
+            spy.mockRestore();
+        }
+        expect(read(a)).toBe('changed');
+        expect(read(props())).toBe('<Project />');
+    });
 });

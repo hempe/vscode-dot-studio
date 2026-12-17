@@ -62,7 +62,9 @@ try {
         await frame.getByRole('button', { name: 'Extract', exact: true }).dispatchEvent('click');
         const icat = await waitForText(win, ws, 'Zoo.Core/Animals/ICat.cs', /interface ICat/, 60);
         check('the interface is written to ICat.cs', /public interface ICat/.test(icat) && /string Sound\(\);/.test(icat), icat);
-        check('Cat implements it', /class Cat : Animal, ICat/.test(read(ws, 'Zoo.Core/Animals/Cat.cs')), read(ws, 'Zoo.Core/Animals/Cat.cs'));
+        // The files of the edit are written one by one: Cat.cs may come after ICat.cs (read at once, it failed on Windows in run 49850736107)
+        const cat = await waitForText(win, ws, 'Zoo.Core/Animals/Cat.cs', /class Cat : Animal, ICat/, 20);
+        check('Cat implements it', /class Cat : Animal, ICat/.test(cat), cat);
         const keeper = await waitForText(win, ws, KEEPER, /Listen\(ICat/, 20);
         check('with the option on, the uses follow (Listen(ICat cat))', /public void Listen\(ICat cat\)/.test(keeper), keeper);
         const summary = await toastText(win, /ICat is used instead of Cat/, 10);

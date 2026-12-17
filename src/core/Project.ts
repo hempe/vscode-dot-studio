@@ -30,6 +30,7 @@ import { changedSince, unlistedEntries } from '../services/project/items/unseenF
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
 import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
+import { globLiteral } from '../services/shared/globLiteral';
 import { referencedProjectPaths } from '../services/solution/projectDependencies';
 
 export interface ProjectFileNode {
@@ -221,7 +222,7 @@ export class Project {
         // Watch only the project file itself, not the entire directory
         // Folder-specific watchers will be created lazily when folders are expanded
         this._fileWatcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(projectDir, path.basename(this._projectPath))
+            new vscode.RelativePattern(projectDir, globLiteral(path.basename(this._projectPath)))
         );
 
         this._fileWatcher.onDidCreate(this.handleFileCreated, this, this._disposables);

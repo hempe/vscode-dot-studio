@@ -42,9 +42,16 @@ const waitFor = async (condition, seconds) => {
     }
     return false;
 };
-/** The app's output: the Debug Console's rows (shown with Ctrl+Shift+Y when it is not) */
-const output = async () => {
+/** The app's output: the Debug Console's rows (shown with Ctrl+Shift+Y when it is not). The console draws only the rows in view, and
+ *  Microsoft's debugger (vsdbg) writes a "Loaded ..." line per assembly after the app's start, which pushed "Now listening on" out of view:
+ *  a line is looked for with the console's filter, which keeps the matching rows only. */
+const output = async (filter = '') => {
     if (!await win.locator('.repl').isVisible().catch(() => false)) await win.keyboard.press('Control+Shift+y');
+    const input = win.locator('.panel .viewpane-filter input').first();
+    if (await input.isVisible().catch(() => false) && await input.inputValue().catch(() => '') !== filter) {
+        await input.fill(filter);
+        await win.waitForTimeout(500);
+    }
     return (await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).join('\n');
 };
 try {
@@ -63,11 +70,14 @@ try {
         check(`it answers on the profile's ${PROFILE_URL}`, await answers(PROFILE_URL), (await output()).slice(-1500));
         check(`it does not answer on ${DEFAULT_URL}`, !await answers(DEFAULT_URL));
         let text = '';
-        await waitFor(async () => /Hosting environment:/.test(text = await output()), 20);
+        await waitFor(async () => /Hosting environment:/.test(text = await output('Hosting environment:')), 20);
         const environment = text.match(/Hosting environment:\s*(\w+)/)?.[1];
-        console.log(`      environment: ${environment}; listening: ${text.match(/Now listening on:\s*(\S+)/g)?.join(', ')}`);
-        check('the output says "Hosting environment: Development"', environment === 'Development', text.slice(-1500));
-        check(`the output says "Now listening on: ${PROFILE_URL}"`, text.includes(`Now listening on: ${PROFILE_URL}`), text.slice(-1500));
+        let listening = '';
+        await waitFor(async () => /Now listening on:/.test(listening = await output('Now listening on:')), 10);
+        console.log(`      environment: ${environment}; listening: ${listening.match(/Now listening on:\s*(\S+)/g)?.join(', ')}`);
+        const all = await output();
+        check('the output says "Hosting environment: Development"', environment === 'Development', text || all.slice(-1500));
+        check(`the output says "Now listening on: ${PROFILE_URL}"`, listening.includes(`Now listening on: ${PROFILE_URL}`), listening || all.slice(-1500));
     });
 
     await part('Stop ends the app', async () => {

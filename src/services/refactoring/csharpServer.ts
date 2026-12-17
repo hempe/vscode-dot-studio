@@ -145,7 +145,9 @@ export class CSharpServer {
         for (const [index, assemblyFilePath] of this.assemblyPaths.entries()) {
             try {
                 const reply = await this.registerOne(assemblyFilePath, force);
-                if (reply?.documentMessageHandlers?.length || reply?.workspaceMessageHandlers?.length) {
+                // Registered already (by this window before, or a request at the same time): that assembly is the one, the next
+                // (the build for older Roslyn) would only fail to load on this server
+                if (reply === 'registered' || reply?.documentMessageHandlers?.length || reply?.workspaceMessageHandlers?.length) {
                     log.debug(`The server took the handlers of ${assemblyFilePath}`);
                     this.assembly = index;
                     return;
@@ -160,8 +162,8 @@ export class CSharpServer {
         }
     }
 
-    /** The server's answer to the activation; undefined when it was registered already (no list of handlers then) */
-    private async registerOne(assemblyFilePath: string, force: boolean): Promise<ActivateReply | undefined> {
+    /** The server's answer to the activation; 'registered' when it was registered already (no list of handlers then) */
+    private async registerOne(assemblyFilePath: string, force: boolean): Promise<ActivateReply | 'registered'> {
         const request = { assemblyFilePath };
         try {
             return await this.send<ActivateReply>(ACTIVATE, request);
@@ -173,7 +175,7 @@ export class CSharpServer {
                 await this.send(DEACTIVATE, request);
                 return this.send<ActivateReply>(ACTIVATE, request);
             }
-            return undefined;
+            return 'registered';
         }
     }
 

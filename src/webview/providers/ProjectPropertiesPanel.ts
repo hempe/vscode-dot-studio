@@ -6,6 +6,7 @@ import { SolutionService } from '../../services/solution/solutionService';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { OwnWrites } from '../../services/shared/ownWrites';
+import { globLiteral } from '../../services/shared/globLiteral';
 import { projectForPath } from '../../services/templates/templateService';
 import { projectFileKind } from '../../parsers/projectKind';
 import { ProjectPropertiesService, type WriteResult } from '../../services/project/properties/projectPropertiesService';
@@ -188,7 +189,7 @@ export class ProjectPropertiesPanel {
 
     /** Calls `changed` when the file is created, changed or deleted, except by the extension's own write */
     private watch(file: string, changed: () => void): vscode.Disposable[] {
-        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(file), path.basename(file)));
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(file), globLiteral(path.basename(file))));
         const listener = () => {
             if (!OwnWrites.isOwn(file)) {
                 changed();

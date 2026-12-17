@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, modal, waitForToast, clearToasts, isolateHome, sh, part,
+    prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts, isolateHome, sh, part,
     settle, check,
 } from './lib.mjs';
 
@@ -24,6 +24,9 @@ const wsdlDir = join(ws.work, 'wsdl');
 mkdirSync(wsdlDir);
 copyFileSync(join(ws.folder, 'CardService/Connected Services/CardOperations/CardOperations.wsdl'), join(wsdlDir, 'CardOperations.wsdl'));
 const read = p => readFileSync(join(ws.folder, p), 'utf8');
+// While `dotnet new tool-manifest` and `dotnet tool install` write the manifest, Windows refuses to open it (EBUSY, CI run 49654664755):
+// polled, a file that cannot be read yet counts as not written yet
+const readWhileWritten = p => { try { return existsSync(join(ws.folder, p)) ? read(p) : ''; } catch { return ''; } };
 const refDir = 'SoapClient/Connected Services/CardsApi';
 
 const { app, win } = await launch(ws);
@@ -39,18 +42,25 @@ try {
         await pickQuick(win, /^WCF Web Service/);
         await pickQuick(win, /Browse for WSDL File/);
         await answerFileDialog(win, join(wsdlDir, 'CardOperations.wsdl'));
+        await waitForInputPrompt(win, /Service reference name/);
         await answerInputBox(win, 'CardsApi');
+        // the namespace box comes in the same widget with the name as its value: typed before it came, the text went into the name box
+        await waitForInputPrompt(win, /Namespace for the generated code/);
         await answerInputBox(win, 'SoapClient.CardsApi');
         const ask = await modal(win, 30);
         check('without dotnet-svcutil it asks to install it', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
         await ask?.press('Install for this Repository');
         const seen = new Set();
-        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return ['dotnet-tools.json', '.config/dotnet-tools.json'].some(f => existsSync(join(ws.folder, f)) && /dotnet-svcutil/i.test(read(f))); }, 180);
+        const installed = await until(async () => { for (const text of await win.locator('.notification-toast').allInnerTexts().catch(() => [])) seen.add(text.replace(/\s+/g, ' ')); return ['dotnet-tools.json', '.config/dotnet-tools.json'].some(f => /dotnet-svcutil/i.test(readWhileWritten(f))); }, 180);
         const manifests = () => readdirSync(ws.folder, { recursive: true }).filter(f => /dotnet-tools\.json$/.test(f));
         check('Install for this Repository writes dotnet-tools.json with dotnet-svcutil', installed, `manifests ${JSON.stringify(manifests())}, toasts ${JSON.stringify([...seen])}`);
         // the message may have come (and gone) while the manifest was waited for
         check('the reference is added (message)', [...seen].some(text => /Service reference CardsApi added/.test(text)) || !!await waitForToast(win, /Service reference CardsApi added/, 400), await toastText());
-        check('Reference.cs with the namespace', existsSync(join(ws.folder, refDir, 'Reference.cs')) && /namespace SoapClient\.CardsApi/.test(read(`${refDir}/Reference.cs`)));
+        const referenceCs = existsSync(join(ws.folder, refDir, 'Reference.cs')) ? read(`${refDir}/Reference.cs`) : undefined;
+        check('Reference.cs with the namespace', /namespace SoapClient\.CardsApi/.test(referenceCs ?? ''),
+            referenceCs === undefined
+                ? `no Reference.cs; ${refDir}: ${JSON.stringify(existsSync(join(ws.folder, refDir)) ? readdirSync(join(ws.folder, refDir)) : [])}`
+                : `${referenceCs.length} characters; namespace lines ${JSON.stringify(referenceCs.split(/\r?\n/).filter(l => /namespace/.test(l)).slice(0, 5))}; starts ${JSON.stringify(referenceCs.slice(0, 600))}`);
         check('ConnectedService.json and the WSDL next to it', existsSync(join(ws.folder, refDir, 'ConnectedService.json')) && existsSync(join(ws.folder, refDir, 'CardOperations.wsdl')));
         const project = read('SoapClient/SoapClient.csproj');
         check('the project gets WCFMetadata and the System.ServiceModel packages (no old 4.10 ones)', /<WCFMetadata Include="Connected Services"/.test(project) && /System\.ServiceModel\.Http/.test(project) && /System\.ServiceModel\.Primitives/.test(project) && !/Version="4\.10/.test(project), project);
@@ -102,7 +112,9 @@ try {
         const ask = await modal(win);
         check('Remove asks', !!ask && /Remove the service reference 'CardsApi'/.test(ask.text), ask?.text);
         await ask?.press('Remove');
-        check('the folder and the empty Connected Services go', await until(() => !existsSync(join(ws.folder, 'SoapClient/Connected Services'))));
+        const connectedServices = join(ws.folder, 'SoapClient/Connected Services');
+        check('the folder and the empty Connected Services go', await until(() => !existsSync(connectedServices)),
+            `Connected Services holds ${JSON.stringify(existsSync(connectedServices) ? readdirSync(connectedServices) : [])}, toasts ${await toastText()}`);
         const project = read('SoapClient/SoapClient.csproj');
         check('WCFMetadata leaves the project, the packages stay', !/WCFMetadata/.test(project) && /System\.ServiceModel\.Http/.test(project), project);
         check('the tree drops CardsApi', await until(async () => !await rowInfo(tree, 'CardsApi'), 20));

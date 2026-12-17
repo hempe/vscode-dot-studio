@@ -48,12 +48,14 @@ await wizard(pinned, 'pinned', async ({ win, wiz }) => {
     const created = join(pinned.folder, 'ConsoleApp1', 'ConsoleApp1', 'ConsoleApp1.csproj');
     for (let i = 0; i < 60 && !existsSync(created); i++) await win.waitForTimeout(1000);
     check('pinned: Create writes the project', existsSync(created));
-    // dotnet new may still be writing it: on Windows the file is locked (EBUSY) until it is done
+    // dotnet new may still be writing it: on Windows the file is locked (EBUSY) until it is done; on Linux it can be there and
+    // still empty (CI 2026-12-15: read as '' at once, and the loop, which only waited after an error, ended in 0.2 ms)
     let xml = '';
-    for (let i = 0; i < 40 && !xml; i++) {
-        try { xml = readFileSync(created, 'utf8'); } catch (error) { if (error.code !== 'EBUSY' && error.code !== 'ENOENT') throw error; await win.waitForTimeout(250); }
+    for (let i = 0; i < 40 && !xml.includes('</Project>'); i++) {
+        try { xml = readFileSync(created, 'utf8'); } catch (error) { if (error.code !== 'EBUSY' && error.code !== 'ENOENT') throw error; }
+        if (!xml.includes('</Project>')) await win.waitForTimeout(250);
     }
-    check('and it targets net8.0', /<TargetFramework>net8\.0</.test(xml), xml.slice(0, 300));
+    check('and it targets net8.0', /<TargetFramework>net8\.0</.test(xml), xml ? xml.slice(0, 300) : '(the file stayed empty for 10 s)');
     const text = (await wiz.locator('body').innerText().catch(() => '')) + (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).join(' ');
     check('and says nothing about invalid options', !/Invalid option/i.test(text), text.slice(0, 300));
 });

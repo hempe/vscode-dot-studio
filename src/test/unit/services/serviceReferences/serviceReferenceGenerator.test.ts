@@ -157,4 +157,40 @@ describe('removeServiceReference', () => {
         expect(fs.readFileSync(projectPath, 'utf8')).not.toContain('WCFMetadata');
         fs.rmSync(project, { recursive: true });
     });
+
+    // Windows: while another process (a file watcher) has the deleted folder open, its deletion is pending and the parent still lists it
+    it('the last one also when Windows still lists its deleted folder', async () => {
+        const project = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'svcrm-')));
+        fs.cpSync(fixtureProject, project, { recursive: true });
+        const projectPath = path.join(project, 'CardService.csproj');
+        const connectedServices = path.join(project, 'Connected Services');
+        const reference = path.join(connectedServices, 'CardOperations');
+        // the reference folder's deletion stays pending: it is still listed; the rest is deleted for real
+        const removed: string[] = [];
+        await removeServiceReference(projectPath, reference, async (target, options) => {
+            removed.push(target);
+            if (target !== reference) {
+                await fs.promises.rm(target, options);
+            }
+        });
+
+        expect(removed).toEqual([reference, connectedServices]);
+        expect(fs.readFileSync(projectPath, 'utf8')).not.toContain('WCFMetadata');
+        expect(fs.existsSync(connectedServices)).toBe(false);
+        fs.rmSync(project, { recursive: true });
+    });
+
+    it('keeps Connected Services and WCFMetadata while another reference is there', async () => {
+        const project = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'svcrm-')));
+        fs.cpSync(fixtureProject, project, { recursive: true });
+        const projectPath = path.join(project, 'CardService.csproj');
+        fs.mkdirSync(path.join(project, 'Connected Services', 'Other'));
+
+        await removeServiceReference(projectPath, path.join(project, 'Connected Services', 'CardOperations'));
+
+        expect(fs.existsSync(path.join(project, 'Connected Services', 'CardOperations'))).toBe(false);
+        expect(fs.existsSync(path.join(project, 'Connected Services', 'Other'))).toBe(true);
+        expect(fs.readFileSync(projectPath, 'utf8')).toContain('WCFMetadata');
+        fs.rmSync(project, { recursive: true });
+    });
 });
