@@ -12,6 +12,8 @@ Setting it writes two entries, keeping your other configurations and comments:
 - a `Startup` configuration in `.vscode/launch.json` (the program, its working folder, the launch profile, the browser), and
 - a `StartupPreBuild` task in `.vscode/tasks.json` that builds the project before each start.
 
+The extension writes both again when the startup project, its launch profile or framework, the active configuration or a setting they use changes. It rewrites only the properties it writes itself (in `Startup`: `name`, `type`, `request`, `program`, `args`, `launchSettingsProfile`, `cwd`, `console`, `stopAtEntry`, `preLaunchTask`, `serverReadyAction`, and `env` for the `mono` debugger; in `StartupPreBuild`: `label`, `command`, `type`, `args`, `options`, `presentation`, `problemMatcher`), and removes one of them the new entry doesn't need (`args` once a launch profile is chosen). Properties you add yourself, such as `"justMyCode": false`, `symbolOptions`, `requireExactSource`, `env`, `logging`, `sourceFileMap` or a task's `dependsOn`, stay, comments included, as Visual Studio keeps its debugging options (since version 1.4.0; earlier versions wrote the whole entry again and dropped them). A change to one of the extension's own properties is undone by the next rewrite. The `Startup` configuration is removed while a [startup profile](#startup-profiles-several-startup-projects) is active and written anew when you go back to a single startup project, so what you added to it is gone then.
+
 Commit them to give the team a default startup project, or add them to `.gitignore` to keep the choice personal (Visual Studio keeps it in `.vs/`, per user).
 
 ## Launch profiles
@@ -217,19 +219,19 @@ So to stop on a `FormatException` thrown inside a library (for example inside `i
 
 **netcoredbg:** the debugger applies a condition it is sent (types or `!` types, separated by commas or spaces), but its filters don't tell VS Code that they take one, so VS Code greys out **Edit Condition...** and there is no way to type it. Until netcoredbg announces it (listed under the roadmap's [upstream fixes](roadmap.md#upstream-fixes-we-can-contribute)), ticking **all** stops on every exception, including the ones thrown inside the runtime at start; tick **user-unhandled** for Visual Studio's default behaviour.
 
-**Setting `justMyCode`:** the extension has no setting for it and does not write it. Add `"justMyCode": false` to a configuration in `.vscode/launch.json`, but not to `Startup`: the extension writes the whole `Startup` configuration again, dropping properties it doesn't write itself, whenever you set the startup project, pick a launch profile or a framework, rename the startup project, or change `shinobi.debug.console`, `shinobi.build.maxCpuCount` or `shinobi.build.reuseNodes`. Copy the `Startup` configuration under another name instead and select that one in the Run and Debug view:
+**Setting `justMyCode`:** the extension has no setting for it and does not write it. Add `"justMyCode": false` to the `Startup` configuration in `.vscode/launch.json` (or to any other configuration):
 
 ```jsonc
 {
-    "name": "Startup (all code)",
+    "name": "Startup",
     "type": "coreclr",
     "request": "launch",
-    // ... program, cwd, args, env and preLaunchTask copied from "Startup" ...
+    // ... the rest as the extension wrote it ...
     "justMyCode": false
 }
 ```
 
-That copy doesn't follow a change of the startup project or framework; copy it again after one.
+It stays when the extension writes `Startup` again: when you set the startup project, pick a launch profile or a framework, rename the startup project, or change `shinobi.debug.console`, `shinobi.build.maxCpuCount` or `shinobi.build.reuseNodes` (since version 1.4.0, see [Startup project](#startup-project)). It is gone after a [startup profile](#startup-profiles-several-startup-projects) was active, which replaces `Startup`; in a startup profile, add it to the project entries (`<profile>: <project>`) instead, where it stays too.
 
 Checked on 2026-12-17 with VS Code 1.145.2 and `ms-dotnettools.csharp` 11.15.9, and with Code - OSS 1.138.0 and `muhammad-sammy.csharp` 11.10.5, on a .NET 10 console app.
 
