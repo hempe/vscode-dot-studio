@@ -169,6 +169,12 @@ Projects that reference Entity Framework Core get an **Entity Framework** submen
 
 [Entity Framework](docs/entity-framework.md)
 
+### Resource editor (.resx)
+
+A `.resx` opens as a table, like Visual Studio's Resource Explorer: name, neutral value, a column per culture file (`Strings.de.resx`, `Strings.fr.resx`) and comment. Add, rename (in every culture file), remove and edit in place; missing translations are marked, with a filter for them. The XML keeps everything else as it was, and undo, save and Open XML work as in a text editor.
+
+[Resource editor](docs/resx-editor.md)
+
 ### Connected Services
 
 Add, update and remove WCF/SOAP service references, compatible with the ones Visual Studio made, and gRPC references from `.proto` files or URLs (client, server or both, with the packages).

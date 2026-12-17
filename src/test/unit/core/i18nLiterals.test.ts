@@ -29,6 +29,7 @@ const ALLOWED = new Set<string>([
     'src/services/shared/ratingPromptVsCode.ts: Visual Studio Marketplace', // store names (product names)
     'src/services/shared/ratingPromptVsCode.ts: Open VSX',
     'src/services/templates/templateService.ts: `${name}.cs`', // a file name (the C# extension), put into "{0} already exists."
+    'src/webview/providers/ResxEditorProvider.ts: `${base}.${name}.resx`', // a file name (a new culture file), put into "{0} already exists."
 ]);
 
 /** Files whose functions return `{ error }` objects that a wizard shows as they are (the New Item / Project / Solution wizards) */
