@@ -1,0 +1,188 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+const env = {
+    workspacePath: '',
+    browser: { name: 'Brave', kind: 'other', path: '/usr/bin/brave' } as { name: string; kind: string; path: string } | undefined,
+    warnings: [] as string[],
+    started: [] as { config: any; options: any }[],
+    /** Only the Open VSX C# extension (netcoredbg) */
+    netcoredbg: false,
+    settingUpdates: [] as unknown[][],
+};
+
+jest.mock('vscode', () => ({
+    workspace: {
+        get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
+        getConfiguration: () => ({
+            get: (_key: string, fallback: unknown) => fallback,
+            inspect: () => ({}),
+            update: async (...args: unknown[]) => { env.settingUpdates.push(args); },
+        }),
+    },
+    window: {
+        showWarningMessage: async (message: string) => { env.warnings.push(message); },
+        showInformationMessage: async () => undefined,
+        showQuickPick: async () => undefined,
+    },
+    debug: {
+        startDebugging: async (_folder: unknown, config: any, options: any) => {
+            env.started.push({ config, options });
+            return true;
+        },
+    },
+    ConfigurationTarget: { Global: 1, Workspace: 2 },
+}), { virtual: true });
+
+jest.mock('../../../../../services/debug/blazor/chromiumBrowser', () => ({
+    findChromiumBrowser: () => env.browser,
+}));
+
+jest.mock('../../../../../services/debug/run/runWithoutDebugger', () => ({
+    ...jest.requireActual('../../../../../services/debug/run/runWithoutDebugger'),
+    debuggerIsNetcoredbg: () => env.netcoredbg,
+}));
+
+jest.mock('../../../../../services/build/buildConfiguration', () => ({
+    BuildConfiguration: { get active() { return 'Debug'; } },
+}));
+
+jest.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
+    checkDevCertificateBeforeStart: () => undefined,
+}));
+
+import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
+import { parseJsonc } from '../../../../../core/jsonc';
+
+const PROFILES = {
+    http: { commandName: 'Project', launchBrowser: true, applicationUrl: 'http://localhost:5266', environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Development' } },
+    other: { commandName: 'Project', launchBrowser: true, applicationUrl: 'http://localhost:5299' },
+};
+
+describe('DebugConfigService: Blazor WebAssembly apps', () => {
+    let launchJsonPath: string;
+
+    const writeProject = (name: string, xml: string) => {
+        const dir = path.join(env.workspacePath, name);
+        fs.mkdirSync(path.join(dir, 'Properties'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'Properties', 'launchSettings.json'), JSON.stringify({ profiles: PROFILES }));
+        const projectPath = path.join(dir, `${name}.csproj`);
+        fs.writeFileSync(projectPath, xml);
+        return projectPath;
+    };
+    const standalone = () => writeProject('WasmApp', '<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>');
+    const hosted = () => {
+        writeProject('WebApp.Client', '<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+            + '<StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode></PropertyGroup></Project>');
+        return writeProject('WebApp', '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
+            + '<ItemGroup><ProjectReference Include="..\\WebApp.Client\\WebApp.Client.csproj" />'
+            + '<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" /></ItemGroup></Project>');
+    };
+    const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations.find((config: any) => config.name === 'Startup');
+
+    beforeEach(() => {
+        env.workspacePath = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'blazor-debugconfig-')));
+        env.browser = { name: 'Brave', kind: 'other', path: '/usr/bin/brave' };
+        env.warnings = [];
+        env.started = [];
+        env.netcoredbg = false;
+        env.settingUpdates = [];
+        fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
+        launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
+    });
+
+    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+
+    it('a standalone app becomes the startup project with a blazorwasm configuration on the chosen profile', async () => {
+        const projectPath = standalone();
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, false, 'other');
+        expect(startup()).toEqual({
+            name: 'Startup', type: 'blazorwasm', request: 'launch', cwd: '${workspaceFolder}/WasmApp', projectPath: '${workspaceFolder}/WasmApp/WasmApp.csproj', url: 'http://localhost:5299',
+            browser: 'chrome', browserConfig: { runtimeExecutable: '/usr/bin/brave' }, launchSettingsProfile: 'other',
+            dotNetConfig: { args: ['run', '--launch-profile', 'other'], preLaunchTask: 'StartupPreBuild' },
+        });
+        // Everything that reads the startup project's entry accepts it
+        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        expect(DebugConfigService.getStartupLaunchProfile()).toBe('other');
+        expect(DebugConfigService.startLaunchProfile(projectPath)?.name).toBe('other');
+        expect(env.warnings).toEqual([]);
+    });
+
+    it('the server of a Blazor Web App gets hosted: true with its dll, the profile\'s URL and environment, and the build', async () => {
+        const projectPath = hosted();
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+        expect(startup()).toMatchObject({
+            type: 'blazorwasm', hosted: true, program: '${workspaceFolder}/WebApp/bin/Debug/net10.0/WebApp.dll', cwd: '${workspaceFolder}/WebApp',
+            // the client: the C# extension takes the framework and assets from it
+            projectPath: '${workspaceFolder}/WebApp.Client/WebApp.Client.csproj',
+            url: 'http://localhost:5266', launchSettingsProfile: 'http',
+            env: { ASPNETCORE_URLS: 'http://localhost:5266', ASPNETCORE_ENVIRONMENT: 'Development' },
+            dotNetConfig: { preLaunchTask: 'StartupPreBuild' },
+        });
+        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+    });
+
+    it('the client of a Blazor Web App gets no blazorwasm entry of its own', async () => {
+        hosted();
+        await DebugConfigService.updateStartupConfiguration(path.join(env.workspacePath, 'WebApp.Client', 'WebApp.Client.csproj'));
+        expect(startup().type).toBe('coreclr');
+    });
+
+    it('Edge is the C# extension\'s own browser', async () => {
+        env.browser = { name: 'Edge', kind: 'edge', path: '/usr/bin/microsoft-edge' };
+        await DebugConfigService.updateStartupConfiguration(standalone());
+        expect(startup().browser).toBe('edge');
+        expect(startup()).not.toHaveProperty('browserConfig');
+    });
+
+    it('without a Chromium-based browser: the server only, said once', async () => {
+        env.browser = undefined;
+        const projectPath = hosted();
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+        expect(startup()).toMatchObject({ type: 'coreclr', program: '${workspaceFolder}/WebApp/bin/Debug/net10.0/WebApp.dll', launchSettingsProfile: 'http' });
+        await DebugConfigService.refreshStartupConfiguration();
+        expect(env.warnings).toHaveLength(1);
+        expect(env.warnings[0]).toContain('No Chromium-based browser');
+    });
+
+    it('a standalone app without a browser runs its development server', async () => {
+        env.browser = undefined;
+        await DebugConfigService.updateStartupConfiguration(standalone());
+        expect(startup()).toMatchObject({ type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'http'], cwd: '${workspaceFolder}/WasmApp' });
+        expect(DebugConfigService.getStartupProject()).toBe(path.join(env.workspacePath, 'WasmApp', 'WasmApp.csproj'));
+    });
+
+    it('Ctrl+F5 starts the app without the browser debugger, built first', async () => {
+        await DebugConfigService.updateStartupConfiguration(standalone(), undefined, false, 'other');
+        await DebugConfigService.startStartupProject(true);
+        expect(env.started).toHaveLength(1);
+        expect(env.started[0].options).toEqual({ noDebug: true });
+        expect(env.started[0].config).toMatchObject({
+            name: 'Startup', type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'other'],
+            preLaunchTask: 'StartupPreBuild', serverReadyAction: { action: 'openExternally' },
+        });
+    });
+
+    it('F5 starts the blazorwasm entry', async () => {
+        await DebugConfigService.updateStartupConfiguration(standalone());
+        await DebugConfigService.startStartupProject(false);
+        expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: false } }]);
+    });
+
+    it('with the Open VSX C# extension, its vsdbg way of debugging WebAssembly is turned off in the workspace', async () => {
+        env.netcoredbg = true;
+        await DebugConfigService.updateStartupConfiguration(standalone());
+        expect(env.settingUpdates).toEqual([['wasm.debug.useVSDbg', false, 2]]);
+    });
+
+    it('a profile\'s project with Start Without Debugging gets the plain configuration', async () => {
+        const projectPath = hosted();
+        await DebugConfigService.updateStartupProfileConfiguration([
+            { projectPath, name: 'Both: WebApp', noDebug: true },
+        ], projectPath);
+        const configs = parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations;
+        expect(configs.find((config: any) => config.name === 'Both: WebApp')).toMatchObject({ type: 'coreclr', noDebug: true });
+    });
+});

@@ -1,0 +1,264 @@
+// docs/run-and-debug.md, "Blazor WebAssembly": F5 on a Blazor WebAssembly app debugs its code in the browser, in the real VS Code with
+// the C# extension and a Chromium-based browser (locally whatever findChromiumBrowser finds first, Brave here; on GitHub's runners
+// Chrome on Linux, Edge on Windows). The apps come from `dotnet new` (blazorwasm, and blazor -int WebAssembly) in one .slnx; their
+// Counter page counts once a second (Greeter.Next from a timer), so breakpoints hit without a click in the browser.
+// Microsoft's C# extension:
+// - Set as Startup Project on the standalone WasmApp asks for the profile; with "other" launch.json's Startup is a blazorwasm entry
+//   with that profile's page (http://localhost:5299/counter) and the browser
+// - F5 stops in Counter.razor's @code and in Greeter.cs, both in the browser's code (not the server's session); Stop ends the app
+// - Ctrl+F5 starts it without the debugger: it answers on 5299, opens the page in the default browser (a fake xdg-open here), and does
+//   not stop at the breakpoints
+// - the server of the Blazor Web App (WebApp): F5 stops in its Program.cs and, after Continue, in WebApp.Client's Counter.razor
+// The Open VSX C# extension (netcoredbg): F5 on WasmApp turns csharp.wasm.debug.useVSDbg off in the workspace and stops in Counter.razor
+import { execSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot } from './lib.mjs';
+
+// The apps, once; each VS Code gets a copy
+const source = mkdtempSync(join(tempRoot, 'shinobi-blazor-src-'));
+const sh = (command, cwd = source) => execSync(command, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+sh('dotnet new blazorwasm -n WasmApp -o WasmApp');
+sh('dotnet new blazor -int WebAssembly -n WebApp -o web');
+renameSync(join(source, 'web', 'WebApp'), join(source, 'WebApp'));
+renameSync(join(source, 'web', 'WebApp.Client'), join(source, 'WebApp.Client'));
+rmSync(join(source, 'web'), { recursive: true, force: true });
+const counter = (renderMode, namespace) => `@page "/counter"
+${renderMode}
+<p role="status">Current count: @currentCount</p>
+
+@code {
+    private int currentCount = 0;
+    private System.Threading.Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        timer = new System.Threading.Timer(_ => InvokeAsync(Tick), null, 1000, 1000);
+    }
+
+    private void Tick()
+    {
+        currentCount = ${namespace}.Greeter.Next(currentCount);
+        StateHasChanged();
+    }
+}
+`;
+const greeter = namespace => `namespace ${namespace};
+
+public static class Greeter
+{
+    public static int Next(int value)
+    {
+        return value + 1;
+    }
+}
+`;
+const inspectUri = '{wsProtocol}://{url.hostname}:{url.port}/_framework/debug/ws-proxy?browser={browserInspectUri}';
+const profile = (port, launchUrl) => ({ commandName: 'Project', launchBrowser: true, ...(launchUrl && { launchUrl }), inspectUri, applicationUrl: `http://localhost:${port}`, environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Development' } });
+writeFileSync(join(source, 'WasmApp/Pages/Counter.razor'), counter('', 'WasmApp'));
+writeFileSync(join(source, 'WasmApp/Greeter.cs'), greeter('WasmApp'));
+writeFileSync(join(source, 'WasmApp/Properties/launchSettings.json'), JSON.stringify({ profiles: { http: profile(5298, 'counter'), other: profile(5299, 'counter') } }, null, 2));
+// No prerendering: the counter runs in the browser only, not first on the server
+writeFileSync(join(source, 'WebApp.Client/Pages/Counter.razor'), counter('@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))', 'WebApp.Client'));
+writeFileSync(join(source, 'WebApp.Client/Greeter.cs'), greeter('WebApp.Client'));
+writeFileSync(join(source, 'WebApp/Properties/launchSettings.json'), JSON.stringify({ profiles: { http: profile(5297, 'counter') } }, null, 2));
+sh('dotnet new sln -n Blazor --format slnx');
+sh('dotnet sln Blazor.slnx add WasmApp/WasmApp.csproj WebApp/WebApp.csproj WebApp.Client/WebApp.Client.csproj');
+sh('dotnet restore Blazor.slnx');
+const lineOf = (file, text) => readFileSync(join(source, file), 'utf8').split(/\r?\n/).findIndex(line => line.includes(text)) + 1;
+const COUNTER_LINE = lineOf('WasmApp/Pages/Counter.razor', 'Greeter.Next');
+const GREETER_LINE = lineOf('WasmApp/Greeter.cs', 'return value + 1');
+const PROGRAM_LINE = lineOf('WebApp/Program.cs', 'builder.Build()');
+
+const portFree = port => new Promise(resolve => {
+    const server = createServer().once('error', () => resolve(false)).once('listening', () => server.close(() => resolve(true)));
+    server.listen(port, 'localhost');
+});
+const answers = url => fetch(url, { signal: AbortSignal.timeout(3000) }).then(r => r.status > 0, () => false);
+
+/** A copy of the apps with a fake xdg-open (Ctrl+F5's page must not reach the desktop's browser) that writes down the URL */
+function workspace() {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-blazor-'));
+    const folder = join(work, 'Blazor');
+    cpSync(source, folder, { recursive: true });
+    mkdirSync(join(folder, '.vscode'), { recursive: true });
+    writeFileSync(join(folder, '.vscode/settings.json'), JSON.stringify({ 'shinobi.debug.console': 'internalConsole' }, null, 2));
+    const bin = join(work, 'bin');
+    mkdirSync(bin, { recursive: true });
+    const opened = join(work, 'opened.txt');
+    writeFileSync(join(bin, 'xdg-open'), `#!/bin/sh\necho "$1" >> "${opened}"\n`);
+    chmodSync(join(bin, 'xdg-open'), 0o755);
+    process.env.PATH = `${bin}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH}`;
+    process.env.DBUS_SESSION_BUS_ADDRESS = 'disabled:';
+    return { work, folder, opened };
+}
+
+/** The debugging of one VS Code window: breakpoints, F5, where it stopped */
+function debugging(win, folder) {
+    const waitFor = async (condition, seconds) => {
+        for (let i = 0; i < seconds * 2; i++) {
+            if (await condition()) return true;
+            await win.waitForTimeout(500);
+        }
+        return false;
+    };
+    const editor = () => win.locator('.editor-group-container.active .monaco-editor').first();
+    const glyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
+    const openFile = async (file, line) => {
+        await win.keyboard.press('Control+p');
+        await win.keyboard.type(file);
+        await win.waitForTimeout(1500);
+        await win.keyboard.press('Enter');
+        await win.waitForTimeout(2000);
+        await win.keyboard.press('Control+g');
+        await win.keyboard.type(String(line));
+        await win.keyboard.press('Enter');
+        await win.waitForTimeout(500);
+    };
+    const setBreakpoint = async (file, line) => {
+        await openFile(file, line);
+        const before = await glyphs();
+        await editor().locator('.view-lines').first().focus().catch(() => {});
+        await win.keyboard.press('F9');
+        check(`a breakpoint in ${file} at line ${line}`, await waitFor(async () => await glyphs() > before, 5));
+    };
+    const continueButton = win.locator('.debug-toolbar .codicon-debug-continue');
+    const toolbar = win.locator('.debug-toolbar');
+    const state = async () => ({
+        paused: await continueButton.isVisible().catch(() => false),
+        tab: (await win.locator('.tabs-container .tab.active .label-name').first().innerText().catch(() => '')).trim(),
+        line: Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0),
+        stack: (await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()),
+    });
+    /** Waits for the stop in `file` at `line`; `where` 'browser' or 'server' is told by the session that paused */
+    const stopsAt = async (label, file, line, where, seconds = 300) => {
+        let now;
+        const stopped = await waitFor(async () => { now = await state(); return now.paused && now.tab === file && now.line === line; }, seconds);
+        // Whether the server paused: its session ".NET Application Server" or one of its threads ("Main Thread", "Thread #...", netcoredbg's
+        // "<No name>") says so. The browser's session is "Wasm Managed Debugger" (Microsoft's) or "<page> « Startup" (the debugging proxy),
+        // which can be below the rows on screen when the server has many threads
+        const pausedRow = now.stack.find(row => /paused on breakpoint/i.test(row)) ?? 'not on screen';
+        const inServer = now.stack.some(row => /^(\.NET Application Server|Main Thread|Thread\b|<No name>).*paused/i.test(row));
+        console.log(`      ${label}: ${JSON.stringify({ ...now, stack: now.stack.slice(0, 6) })}`);
+        if (!stopped) await screenshotFailure(win);
+        check(`${label}: stops in ${file} at line ${line}`, stopped, JSON.stringify(now));
+        if (stopped) check(`${label}: in the ${where}'s code (${pausedRow})`, where === 'server' ? inServer : !inServer, JSON.stringify(now.stack));
+        return stopped;
+    };
+    const stop = async port => {
+        await runCommand(win, 'Debug: Stop');
+        const ended = await waitFor(async () => !await toolbar.isVisible().catch(() => false), 60);
+        check('Stop ends the debugging', ended);
+        if (port) check(`the app is gone (port ${port} free)`, await waitFor(() => portFree(port), 30));
+    };
+    return { waitFor, setBreakpoint, stopsAt, stop, state, startup: () => JSON.parse(readFileSync(join(folder, '.vscode/launch.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).configurations.find(c => c.name === 'Startup') };
+}
+
+const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'exit 0' : `pkill -f "${work}" || true`); } catch { /* none */ } };
+
+// Microsoft's C# extension
+{
+    const ws = workspace();
+    const { app, win } = await launch(ws, { csharp: true, microsoftOnly: true, args: ['--password-store=basic'] });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        await expandPath(win, tree, ['Blazor']);
+        const d = debugging(win, ws.folder);
+
+        await part('standalone: Set as Startup Project writes a blazorwasm entry', async () => {
+            await contextMenu(win, tree, 'WasmApp', ['Set as Startup Project']);
+            await pickQuick(win, /^other\b/);
+            let startup;
+            await d.waitFor(async () => { try { startup = d.startup(); } catch { /* not yet */ } return startup?.type === 'blazorwasm' && startup?.launchSettingsProfile === 'other'; }, 60);
+            console.log(`      Startup: ${JSON.stringify(startup)}`);
+            check('launch.json\'s Startup is a blazorwasm entry', startup?.type === 'blazorwasm', JSON.stringify(startup));
+            check('with the profile "other" and its page', startup?.launchSettingsProfile === 'other' && startup?.url === 'http://localhost:5299/counter', JSON.stringify(startup));
+            check('it runs the profile, built first', JSON.stringify(startup?.dotNetConfig?.args) === JSON.stringify(['run', '--launch-profile', 'other']) && startup?.dotNetConfig?.preLaunchTask === 'StartupPreBuild', JSON.stringify(startup?.dotNetConfig));
+            check('a Chromium-based browser', ['chrome', 'edge'].includes(startup?.browser), JSON.stringify(startup));
+            // Without it the C# extension took the first WebAssembly project of the workspace: WebApp.Client ("program ... does not exist")
+            check('the WebAssembly project is named', startup?.projectPath === '${workspaceFolder}/WasmApp/WasmApp.csproj', JSON.stringify(startup));
+        });
+
+        await part('standalone: F5 stops in the browser\'s .razor and .cs', async () => {
+            await d.setBreakpoint('WasmApp/Pages/Counter.razor', COUNTER_LINE);
+            await d.setBreakpoint('WasmApp/Greeter.cs', GREETER_LINE);
+            await runCommand(win, 'View: Show Run and Debug');
+            await runCommand(win, 'Debug: Start Debugging');
+            if (await d.stopsAt('F5 on WasmApp', 'Counter.razor', COUNTER_LINE, 'browser')) {
+                await win.keyboard.press('F5');
+                await d.stopsAt('Continue', 'Greeter.cs', GREETER_LINE, 'browser', 60);
+            }
+            await d.stop(5299);
+        });
+
+        await part('standalone: Ctrl+F5 starts it without the debugger', async () => {
+            rmSync(ws.opened, { force: true });
+            await win.keyboard.press('Control+F5');
+            const up = await d.waitFor(() => answers('http://localhost:5299/'), 240);
+            check('Ctrl+F5: the app answers on the profile\'s port 5299', up);
+            const opened = await d.waitFor(async () => existsSync(ws.opened), 30);
+            const urls = opened ? readFileSync(ws.opened, 'utf8').trim() : '';
+            if (process.platform !== 'win32') check('the profile\'s page opens in the default browser', /^http:\/\/localhost:5299\/counter$/m.test(urls), urls);
+            // The breakpoints are still set: without the debugger nothing stops
+            await win.waitForTimeout(8000);
+            check('Ctrl+F5: it does not stop at the breakpoints', !(await d.state()).paused, JSON.stringify(await d.state()));
+            await d.stop(5299);
+            await runCommand(win, 'Debug: Remove All Breakpoints');
+        });
+
+        await part('hosted: F5 on a Blazor Web App stops in the server and in the client', async () => {
+            // Run and Debug took the side bar: the Solution Explorer's webview is a new frame when it shows again
+            const explorer = await openSolutionExplorer(win);
+            await settle(win, explorer);
+            await contextMenu(win, explorer, 'WebApp', ['Set as Startup Project']);
+            let startup;
+            await d.waitFor(async () => { try { startup = d.startup(); } catch { /* not yet */ } return startup?.hosted === true; }, 60);
+            console.log(`      Startup: ${JSON.stringify(startup)}`);
+            check('launch.json\'s Startup is a hosted blazorwasm entry', startup?.type === 'blazorwasm' && startup?.hosted === true && /WebApp\.dll$/.test(startup?.program ?? ''), JSON.stringify(startup));
+            check('with the profile\'s URL for the server', startup?.env?.ASPNETCORE_URLS === 'http://localhost:5297', JSON.stringify(startup));
+            check('and its client as the WebAssembly project', startup?.projectPath === '${workspaceFolder}/WebApp.Client/WebApp.Client.csproj', JSON.stringify(startup));
+            await d.setBreakpoint('WebApp/Program.cs', PROGRAM_LINE);
+            await d.setBreakpoint('WebApp.Client/Pages/Counter.razor', COUNTER_LINE);
+            await runCommand(win, 'Debug: Start Debugging');
+            if (await d.stopsAt('F5 on WebApp', 'Program.cs', PROGRAM_LINE, 'server')) {
+                await win.keyboard.press('F5');
+                await d.stopsAt('the client', 'Counter.razor', COUNTER_LINE, 'browser');
+            }
+            await d.stop(5297);
+            await runCommand(win, 'Debug: Remove All Breakpoints');
+        });
+    } finally {
+        await app.close();
+        killLeftovers(ws.work);
+    }
+}
+
+// The Open VSX C# extension (netcoredbg, no vsdbg)
+{
+    const ws = workspace();
+    const { app, win } = await launch(ws, { csharp: 'open-vsx', args: ['--password-store=basic'] });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        await expandPath(win, tree, ['Blazor']);
+        const d = debugging(win, ws.folder);
+        await part('Open VSX: F5 on WasmApp stops in the browser\'s .razor', async () => {
+            await contextMenu(win, tree, 'WasmApp', ['Set as Startup Project']);
+            await pickQuick(win, /^http\b/);
+            await d.waitFor(async () => { try { return d.startup()?.type === 'blazorwasm'; } catch { return false; } }, 60);
+            const settings = await d.waitFor(async () => /"csharp\.wasm\.debug\.useVSDbg":\s*false/.test(readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8')), 30);
+            check('csharp.wasm.debug.useVSDbg is off in the workspace', settings, readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8'));
+            await d.setBreakpoint('WasmApp/Pages/Counter.razor', COUNTER_LINE);
+            await runCommand(win, 'View: Show Run and Debug');
+            await runCommand(win, 'Debug: Start Debugging');
+            await d.stopsAt('Open VSX: F5 on WasmApp', 'Counter.razor', COUNTER_LINE, 'browser');
+            await d.stop(5298);
+        });
+    } finally {
+        await app.close();
+        killLeftovers(ws.work);
+    }
+}
+rmSync(source, { recursive: true, force: true });

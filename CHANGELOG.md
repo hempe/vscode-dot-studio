@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+
+Unreleased.
+
+### Added
+
+- **Blazor WebAssembly: start and debug like Visual Studio:** a standalone Blazor WebAssembly app can be the startup project (it counted as a library), and F5 on it or on the server of a Blazor Web App (WebAssembly or Auto) opens a browser and debugs the code that runs in it: breakpoints in a component's `@code` and in the client's `.cs` files hit, next to the server's. It uses the C# extension's `blazorwasm` debug type with the launch profile's page; the browser is the first Chromium-based one installed (Edge, Chrome, Chromium, Brave, Vivaldi, Opera); without one, F5 starts only the app and says so. Ctrl+F5 runs the app without the debugger. With the Open VSX C# extension, `csharp.wasm.debug.useVSDbg` is turned off in the workspace, which its WebAssembly debugging needs.
+
 ## 1.3.0
 
 Unreleased.

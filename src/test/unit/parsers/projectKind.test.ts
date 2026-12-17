@@ -1,4 +1,4 @@
-import { isExecutableProject, isWebProject, usesEntityFramework } from '../../../parsers/projectKind';
+import { blazorWebAssemblyKind, isExecutableProject, isWebProject, usesEntityFramework } from '../../../parsers/projectKind';
 
 const project = (sdk: string, body = '') =>
     `<Project Sdk="${sdk}"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${body}</PropertyGroup></Project>`;
@@ -22,6 +22,14 @@ describe('isExecutableProject', () => {
         expect(isExecutableProject('<Project><Sdk Name="Microsoft.NET.Sdk.Web" /><PropertyGroup /></Project>')).toBe(true);
     });
 
+    it('a standalone Blazor WebAssembly app is executable (its SDK builds an Exe)', () => {
+        expect(isExecutableProject(project('Microsoft.NET.Sdk.BlazorWebAssembly'))).toBe(true);
+    });
+
+    it('the client of a Blazor Web App is not: its server starts it', () => {
+        expect(isExecutableProject(project('Microsoft.NET.Sdk.BlazorWebAssembly', '<StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>'))).toBe(false);
+    });
+
     it('an explicit Library OutputType wins over the SDK', () => {
         expect(isExecutableProject(project('Microsoft.NET.Sdk.Web', '<OutputType>Library</OutputType>'))).toBe(false);
     });
@@ -41,6 +49,30 @@ describe('isWebProject', () => {
         expect(isWebProject('<Project><Sdk Name="Microsoft.NET.Sdk.Web/10.0.100" /></Project>')).toBe(true);
         expect(isWebProject(project('Microsoft.NET.Sdk.Worker'))).toBe(false);
         expect(isWebProject(project('Microsoft.NET.Sdk', '<OutputType>Exe</OutputType>'))).toBe(false);
+    });
+});
+
+describe('blazorWebAssemblyKind', () => {
+    const server = '<ItemGroup><PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" /></ItemGroup>';
+    it('is standalone for the Blazor WebAssembly SDK', () => {
+        expect(blazorWebAssemblyKind(project('Microsoft.NET.Sdk.BlazorWebAssembly'))).toBe('standalone');
+        expect(blazorWebAssemblyKind('<Project><Sdk Name="Microsoft.NET.Sdk.BlazorWebAssembly" /></Project>')).toBe('standalone');
+    });
+
+    it('is hosted for a web project that serves a WebAssembly client (a Blazor Web App\'s server, an ASP.NET Core hosted app)', () => {
+        expect(blazorWebAssemblyKind(`<Project Sdk="Microsoft.NET.Sdk.Web">${server}</Project>`)).toBe('hosted');
+    });
+
+    it('is client for the WebAssembly project of a Blazor Web App (StaticWebAssetProjectMode Default)', () => {
+        expect(blazorWebAssemblyKind(project('Microsoft.NET.Sdk.BlazorWebAssembly', '<NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile><StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>'))).toBe('client');
+    });
+
+    it('is undefined for other projects, a commented-out reference and a client library', () => {
+        expect(blazorWebAssemblyKind(project('Microsoft.NET.Sdk.Web'))).toBeUndefined();
+        expect(blazorWebAssemblyKind(project('Microsoft.NET.Sdk'))).toBeUndefined();
+        expect(blazorWebAssemblyKind(`<Project Sdk="Microsoft.NET.Sdk.Web"><!-- ${server} --></Project>`)).toBeUndefined();
+        expect(blazorWebAssemblyKind(project('Microsoft.NET.Sdk.BlazorWebAssembly', '<OutputType>Library</OutputType>'))).toBeUndefined();
+        expect(blazorWebAssemblyKind(`<Project Sdk="Microsoft.NET.Sdk">${server}</Project>`)).toBeUndefined();
     });
 });
 

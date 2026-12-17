@@ -1264,5 +1264,6 @@
   "There is no .nuget/NuGet.Config next to the solution.": "There is no .nuget/NuGet.Config next to the solution.",
   "A nuget.config already exists in the solution folder.": "A nuget.config already exists in the solution folder.",
   "No solution is open.": "No solution is open.",
-  "The publish profile {0} no longer exists.": "The publish profile {0} no longer exists."
+  "The publish profile {0} no longer exists.": "The publish profile {0} no longer exists.",
+  "No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit.": "No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit."
 }
