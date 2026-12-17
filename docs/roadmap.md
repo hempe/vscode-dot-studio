@@ -52,6 +52,17 @@ Alongside, docs and small checks:
 
 Not planned for a version: Docker support / F5 inside a container (On request below: the team runs integration tests with Podman through Testcontainers, transparently); DotRush (#27, own branch, parked under On request).
 
+## Upstream fixes we can contribute
+
+Problems in the C# extensions, their debuggers or the language server that our users meet. Not ours to fix in this repository, but ours to fix upstream with a pull request (decided 2026-12-17: "it can be our problem, and a nice one to fix for the project"). Each starts with a reproduction and an issue; posting needs the user's OK.
+
+- [ ] **netcoredbg ignores `console`** (Samsung/netcoredbg, used by the Open VSX C# extension `muhammad-sammy.csharp`; found for [#20](https://github.com/hempe/vscode-dot-studio/issues/20), 2026-12-17): with `shinobi.debug.console` set to `externalTerminal` or `integratedTerminal` the app's input and output still go to the Debug Console and no console window opens, on Windows and Linux (Microsoft's debugger honours it). Likely needs DAP `runInTerminal` support in netcoredbg's launch, or the fork passing it through; `check-debug-console-open-vsx.mjs` asserts today's behaviour and flips when it is fixed
+- [ ] **netcoredbg: a Hot Reload request over DAP** (the path to Edit and Continue with an open debugger; see "Hot Reload with the debugger attached" below): netcoredbg applies deltas only over MI today
+- [ ] **Configure severity writes nothing after a new `.editorconfig`** (Roslyn's nested code action, both C# extensions; found 2026-12-17, `docs/code-analysis.md`): Ctrl+. > Configure severity fails ("Failed to make an edit for completion" in the C# log) while the `.editorconfig` is newer than the server's load of the solution, until the language server restarts
+- [ ] **No inline variable values with Microsoft's C# extension** (found 2026-12-17, `docs/run-and-debug.md`): with `debug.inlineValues` on, the Open VSX extension shows them and Microsoft's shows none, probably an inline-values provider that answers empty; to confirm in its source first
+- [x] **`dotnet.codeActions.exclude`**: in the Open VSX C# extension since 11.10.3 (muhammadsammy/free-vscode-csharp#118); offered to Microsoft's as [dotnet/vscode-csharp#10053](https://github.com/dotnet/vscode-csharp/pull/10053) (issue #10052), waiting for review
+- DotRush's asks (an extension-message request for our refactorings, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its picker and status bar item, hiding code actions): parked with DotRush under On request
+
 ## On request
 
 Ideas and small things, one line each:
