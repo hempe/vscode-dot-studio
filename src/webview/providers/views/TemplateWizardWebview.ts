@@ -44,6 +44,7 @@ export class TemplateWizardWebview {
         .description { opacity: 0.85; line-height: 1.4; }
         .field { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; gap: 8px; margin: 8px 0; }
         .field .hint { grid-column: 2; opacity: 0.7; font-size: 0.9em; margin-top: -4px; }
+        .field .problem { grid-column: 2; color: var(--vscode-errorForeground); font-size: 0.9em; margin-top: -4px; }
         .check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
         details { margin: 12px 0; }
         summary { cursor: pointer; }

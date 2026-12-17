@@ -155,7 +155,7 @@ Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Nam
 
 ### Publish
 
-A Publish tab like Visual Studio's for folder publishing, with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones.
+A Publish tab like Visual Studio's for publishing to a folder or a container registry (the image built by the .NET SDK, no Dockerfile; pushed, loaded into Docker or Podman, or saved as a `.tar.gz`), with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones.
 
 ![The Publish tab](docs/images/publish.png)
 
