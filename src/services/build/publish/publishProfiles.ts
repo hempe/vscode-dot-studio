@@ -18,22 +18,55 @@ export interface FolderSettings {
     readonly deleteExistingFiles: boolean;
 }
 
+/**
+ * The settings of a container registry profile Visual Studio makes with the .NET SDK container build
+ * (`WebPublishMethod=Container`, `ContainerPublishMethod=NetSdk`); `dotnet publish -p:PublishProfile=<name>` builds the image
+ */
+export interface ContainerSettings {
+    /** host[:port] (`RegistryUrl`, else `ContainerRegistry`); empty: the local Docker or Podman */
+    readonly registry: string;
+    /** `ContainerRepository`; undefined: the SDK's default, the assembly name in lowercase */
+    readonly repository?: string;
+    /** One tag, or several separated by `;` */
+    readonly tag: string;
+    /** `ContainerBaseImage`; undefined: the SDK infers it from the project */
+    readonly baseImage?: string;
+    readonly runtimeIdentifier: string;
+    readonly configuration: string;
+    /** `ContainerArchiveOutputPath`: a .tar.gz file (or a folder for one) instead of a registry */
+    readonly archiveOutputPath?: string;
+}
+
+/**
+ * What a profile publishes to: `Folder`; `Container` (a registry with the .NET SDK's container build, published here);
+ * `Dockerfile` (a registry with Visual Studio's Docker build, which `dotnet publish` can't run); or Visual Studio's
+ * publish method or provider of other targets (ZipDeploy, MSDeploy, FTP, ...)
+ */
+export type PublishTarget = 'Folder' | 'Container' | 'Dockerfile' | string;
+
 export interface PublishProfile {
     readonly name: string;
     /** The .pubxml file */
     readonly path: string;
-    /** `Folder`, or Visual Studio's publish method of other targets (ZipDeploy, MSDeploy, FTP, ...) */
-    readonly target: string;
+    readonly target: PublishTarget;
     readonly settings: FolderSettings;
+    /** For `Container` profiles */
+    readonly container?: ContainerSettings;
 }
 
 const unescape = (value: string) => value.replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** The text with comments blanked out (same length, line breaks kept): a commented-out property is not read or edited */
+const withoutComments = (xml: string) => xml.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\r\n]/g, ' '));
+
 function property(xml: string, name: string): string | undefined {
-    const value = new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
+    const value = new RegExp(`<${name}>([^<]*)</${name}>`).exec(withoutComments(xml))?.[1];
     return value === undefined ? undefined : unescape(value.trim());
 }
+
+/** The profile has the property, also empty (`<Name />`) */
+const hasProperty = (xml: string, name: string) => new RegExp(`<${name}\\s*(/>|>)`).test(withoutComments(xml));
 
 const isTrue = (value: string | undefined) => value?.toLowerCase() === 'true';
 
@@ -50,15 +83,67 @@ export function publishDirOverride(xml: string, projectDir: string): string | un
     return path.resolve(projectDir, url.replace(/[\\/]+/g, path.sep));
 }
 
-export function parseProfile(xml: string, profilePath: string): PublishProfile {
+/** What the profile publishes to; see PublishTarget */
+function targetOf(xml: string): PublishTarget {
     const method = property(xml, 'WebPublishMethod');
-    const isFolder = !method || method === 'FileSystem';
+    if (!method || method === 'FileSystem') {
+        return 'Folder';
+    }
+    // Visual Studio's Docker build (a Dockerfile): older versions write Custom + DockerPublish
+    if (method === 'Custom' && isTrue(property(xml, 'DockerPublish'))) {
+        return 'Dockerfile';
+    }
+    if (method !== 'Container') {
+        return method;
+    }
+    // Azure App Service or Container Apps deploy the image after the push: Visual Studio's
+    const provider = property(xml, 'PublishProvider');
+    if (provider && provider !== 'ContainerRegistry') {
+        return provider;
+    }
+    // NetSdk, or none (the SDK's own DefaultContainer profile); any other value builds from a Dockerfile
+    const containerMethod = property(xml, 'ContainerPublishMethod');
+    return !containerMethod || containerMethod === 'NetSdk' ? 'Container' : 'Dockerfile';
+}
+
+/** The configuration: Visual Studio's newer profiles name it LastUsedBuildConfiguration */
+const configurationOf = (xml: string) => property(xml, 'Configuration') || property(xml, 'LastUsedBuildConfiguration') || 'Release';
+
+/**
+ * The configuration `dotnet publish` must be told: a profile that names it only as LastUsedBuildConfiguration (Visual Studio
+ * passes it to its build); undefined when the profile sets Configuration, which the command line reads itself
+ */
+export function publishConfiguration(xml: string): string | undefined {
+    return property(xml, 'Configuration') ? undefined : property(xml, 'LastUsedBuildConfiguration') || undefined;
+}
+
+/** The registry the SDK pushes to: RegistryUrl wins over ContainerRegistry (the SDK maps Visual Studio's RegistryUrl onto it) */
+const registryOf = (xml: string) => property(xml, 'RegistryUrl') || property(xml, 'ContainerRegistry') || '';
+
+/** ContainerImageTags wins, then Visual Studio's PublishImageTag (the SDK copies it into ContainerImageTag), then ContainerImageTag */
+const tagOf = (xml: string) => property(xml, 'ContainerImageTags') || property(xml, 'PublishImageTag') || property(xml, 'ContainerImageTag') || 'latest';
+
+function containerSettings(xml: string): ContainerSettings {
+    return {
+        registry: registryOf(xml),
+        repository: property(xml, 'ContainerRepository') || undefined,
+        tag: tagOf(xml),
+        baseImage: property(xml, 'ContainerBaseImage') || undefined,
+        runtimeIdentifier: property(xml, 'RuntimeIdentifier') || property(xml, 'ContainerRuntimeIdentifier') || 'linux-x64',
+        configuration: configurationOf(xml),
+        archiveOutputPath: property(xml, 'ContainerArchiveOutputPath') || undefined,
+    };
+}
+
+export function parseProfile(xml: string, profilePath: string): PublishProfile {
+    const target = targetOf(xml);
     return {
         name: path.basename(profilePath, '.pubxml'),
         path: profilePath,
-        target: isFolder ? 'Folder' : method,
+        target,
+        ...(target === 'Container' ? { container: containerSettings(xml) } : {}),
         settings: {
-            configuration: property(xml, 'Configuration') || 'Release',
+            configuration: configurationOf(xml),
             targetFramework: property(xml, 'TargetFramework') || undefined,
             // Older Visual Studio versions wrote the folder as PublishUrl
             publishDir: property(xml, 'PublishDir') ?? property(xml, 'PublishUrl') ?? '',
@@ -74,7 +159,8 @@ export function parseProfile(xml: string, profilePath: string): PublishProfile {
 
 /** Sets a property in the profile (removes it for `undefined`), keeping everything else as it is */
 function setProperty(xml: string, name: string, value: string | undefined): string {
-    const existing = new RegExp(`([ \\t]*)<${name}>[^<]*</${name}>[ \\t]*(\\r?\\n)?`).exec(xml);
+    const text = withoutComments(xml);
+    const existing = new RegExp(`([ \\t]*)(?:<${name}>[^<]*</${name}>|<${name}\\s*/>)[ \\t]*(\\r?\\n)?`).exec(text);
     if (existing) {
         const replacement = value === undefined ? '' : `${existing[1]}<${name}>${escape(value)}</${name}>${existing[2] ?? ''}`;
         return xml.slice(0, existing.index) + replacement + xml.slice(existing.index + existing[0].length);
@@ -82,12 +168,12 @@ function setProperty(xml: string, name: string, value: string | undefined): stri
     if (value === undefined) {
         return xml;
     }
-    const groupEnd = /([ \t]*)<\/PropertyGroup>/.exec(xml);
+    const groupEnd = /([ \t]*)<\/PropertyGroup>/.exec(text);
     if (!groupEnd) {
         throw new Error('The publish profile has no PropertyGroup');
     }
     const nl = xml.includes('\r\n') ? '\r\n' : '\n';
-    const sibling = /\n([ \t]*)<\w/.exec(xml.slice(xml.indexOf('<PropertyGroup')))?.[1] ?? `${groupEnd[1]}  `;
+    const sibling = /\n([ \t]*)<\w/.exec(text.slice(text.indexOf('<PropertyGroup')))?.[1] ?? `${groupEnd[1]}  `;
     return xml.slice(0, groupEnd.index) + `${sibling}<${name}>${escape(value)}</${name}>${nl}` + xml.slice(groupEnd.index);
 }
 
@@ -143,6 +229,115 @@ export function defaultFolderSettings(targetFramework: string | undefined): Fold
     };
 }
 
+/** The runtimes of Linux containers, which the SDK builds images for */
+export const CONTAINER_RUNTIMES = ['linux-x64', 'linux-arm64', 'linux-musl-x64', 'linux-musl-arm64'];
+
+/**
+ * Writes container settings into a profile, keeping everything else (Azure's ResourceId, comments, Imports, ...). The registry
+ * goes into the property the profile has (both when it has both: RegistryUrl wins in the SDK, and an emptied RegistryUrl
+ * would let ContainerRegistry win); the image name only when it is not the default; several tags into ContainerImageTags.
+ */
+export function applyContainerSettings(xml: string, settings: ContainerSettings, defaultRepository: string): string {
+    const optional = (value: string | undefined) => value?.trim() || undefined;
+    let result = xml;
+    const registry = optional(settings.registry);
+    const hasUrl = hasProperty(result, 'RegistryUrl');
+    const hasContainerRegistry = hasProperty(result, 'ContainerRegistry');
+    if (hasUrl || !hasContainerRegistry) {
+        result = setProperty(result, 'RegistryUrl', registry);
+    }
+    if (hasContainerRegistry) {
+        result = setProperty(result, 'ContainerRegistry', registry);
+    }
+    const repository = optional(settings.repository);
+    result = setProperty(result, 'ContainerRepository', repository === defaultRepository ? undefined : repository);
+    const tags = settings.tag.split(';').map(tag => tag.trim()).filter(Boolean);
+    if (tags.length > 1) {
+        result = setProperty(result, 'PublishImageTag', undefined);
+        result = setProperty(result, 'ContainerImageTag', undefined);
+        result = setProperty(result, 'ContainerImageTags', tags.join(';'));
+    } else {
+        const tag = tags[0] ?? 'latest';
+        result = setProperty(result, 'ContainerImageTags', undefined);
+        // PublishImageTag as Visual Studio writes it, unless the profile has only the SDK's ContainerImageTag
+        result = hasProperty(result, 'ContainerImageTag') && !hasProperty(result, 'PublishImageTag')
+            ? setProperty(result, 'ContainerImageTag', tag)
+            : setProperty(result, 'PublishImageTag', tag);
+    }
+    result = setProperty(result, 'ContainerBaseImage', optional(settings.baseImage));
+    result = setProperty(result, 'RuntimeIdentifier', settings.runtimeIdentifier);
+    result = setProperty(result, hasProperty(result, 'Configuration') ? 'Configuration' : 'LastUsedBuildConfiguration', settings.configuration);
+    return setProperty(result, 'ContainerArchiveOutputPath', optional(settings.archiveOutputPath));
+}
+
+/**
+ * A new container registry profile in the shape Visual Studio writes ("Docker Container Registry > Other", .NET SDK build);
+ * `console`: a project that is not a web project gets Visual Studio's console target
+ */
+export function containerProfileXml(settings: ContainerSettings, defaultRepository: string, console = false): string {
+    const template = `<?xml version="1.0" encoding="utf-8"?>
+<!-- https://go.microsoft.com/fwlink/?LinkID=208121. -->
+<Project>
+  <PropertyGroup>
+    <WebPublishMethod>Container</WebPublishMethod>
+    <ContainerPublishMethod>NetSdk</ContainerPublishMethod>
+    <RegistryUrl></RegistryUrl>
+    <PublishImageTag></PublishImageTag>
+    <PublishProvider>ContainerRegistry</PublishProvider>
+    <LastUsedBuildConfiguration></LastUsedBuildConfiguration>
+    <LastUsedPlatform>Any CPU</LastUsedPlatform>
+    <RuntimeIdentifier></RuntimeIdentifier>
+    <_TargetId>${console ? 'NetSdkConsoleCustomContainerRegistry' : 'NetSdkCustomContainerRegistry'}</_TargetId>
+  </PropertyGroup>
+</Project>
+`;
+    return applyContainerSettings(template, settings, defaultRepository);
+}
+
+/** Defaults for a new container profile: the local Docker or Podman, tag latest, this machine's architecture */
+export function defaultContainerSettings(arch: string = process.arch): ContainerSettings {
+    return { registry: '', tag: 'latest', runtimeIdentifier: arch === 'arm64' ? 'linux-arm64' : 'linux-x64', configuration: 'Release' };
+}
+
+/**
+ * The image name the SDK gives a project without ContainerRepository: its assembly name (else the project file's name), in
+ * lowercase, with what an image name can't hold replaced by `-` (`Shop.Web` gives `shop-web`)
+ */
+export function defaultContainerRepository(projectPath: string, projectXml: string): string {
+    const assemblyName = property(projectXml, 'AssemblyName') || path.basename(projectPath, path.extname(projectPath));
+    return assemblyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/** The image as the registry knows it: `registry/repository:tag` (the first tag) */
+export function containerImageName(settings: ContainerSettings, defaultRepository: string): string {
+    const registry = settings.registry.trim();
+    const tag = settings.tag.split(';').map(part => part.trim()).find(Boolean) ?? 'latest';
+    return `${registry ? `${registry}/` : ''}${settings.repository?.trim() || defaultRepository}:${tag}`;
+}
+
+/** The .tar.gz file the SDK writes for ContainerArchiveOutputPath: the path itself, or `<repository>.tar.gz` in that folder */
+export function containerArchiveFile(projectPath: string, archiveOutputPath: string, repository: string): string {
+    const target = publishDirOf(projectPath, archiveOutputPath);
+    return /\.tar\.gz$/i.test(archiveOutputPath.trim()) ? target : path.join(target, `${repository.split('/').pop()}.tar.gz`);
+}
+
+const sdkOf = (projectXml: string) => /<Project[^>]*\sSdk="([^"]+)"/.exec(projectXml)?.[1];
+
+/**
+ * A project the SDK builds no image for without `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>`: the Web and
+ * Worker SDKs turn it on, a plain `Microsoft.NET.Sdk` project (a console app) needs it in the project or a Directory.Build.props
+ */
+export function needsContainerSupport(projectXml: string, buildPropsXml: readonly string[] = []): boolean {
+    const sdk = sdkOf(projectXml);
+    if (!sdk || /Microsoft\.NET\.Sdk\.(Web|Worker|Razor)/i.test(sdk)) {
+        return false;
+    }
+    return ![projectXml, ...buildPropsXml].some(xml => isTrue(property(xml, 'EnableSdkContainerSupport')));
+}
+
+/** Visual Studio gives a project that is not a web project its console target */
+export const isConsoleProject = (projectXml: string) => !/Microsoft\.NET\.Sdk\.(Web|Razor)/i.test(sdkOf(projectXml) ?? '');
+
 /** The publish folder on disk; profiles may use Visual Studio's backslashes */
 export function publishDirOf(projectPath: string, publishDir: string): string {
     return path.resolve(path.dirname(projectPath), publishDir.replace(/\\/g, '/'));
@@ -165,13 +360,19 @@ export async function clearPublishFolder(folder: string, projectPath: string, ho
 }
 
 /** FolderProfile, then FolderProfile1, FolderProfile2, ... like Visual Studio */
-export function newProfileName(existing: readonly string[]): string {
+export function newProfileName(existing: readonly string[], base = 'FolderProfile'): string {
     const taken = new Set(existing.map(name => name.toLowerCase()));
-    let name = 'FolderProfile';
+    let name = base;
     for (let i = 1; taken.has(name.toLowerCase()); i++) {
-        name = `FolderProfile${i}`;
+        name = `${base}${i}`;
     }
     return name;
+}
+
+/** Visual Studio names a container profile after the registry (`localhost:5000` gives `localhost_5000`); ContainerProfile without one */
+export function containerProfileName(settings: ContainerSettings, existing: readonly string[]): string {
+    const registry = settings.archiveOutputPath?.trim() ? '' : settings.registry.trim();
+    return newProfileName(existing, registry ? registry.replace(/[\\/:*?"<>|;,]/g, '_') : 'ContainerProfile');
 }
 
 export function profilesFolder(projectPath: string): string {

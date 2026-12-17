@@ -20,7 +20,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Code Cleanup](code-cleanup.md) | Format, remove unused usings and apply `.editorconfig` fixes on a file, folder, project or solution |
 | [Enhanced refactorings](enhanced-refactorings.md) | Extract Interface, Extract Members to Partial Class, Extract Superclass, Extract Class, Pull Members Up, Push Members Down, Use Base Type, Convert Abstract Class ↔ Interface, Move Type to Namespace and checked Extract Method, added to the C# language server's refactorings; hide the ones you never use |
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |
-| [Publish](publish.md) | The Publish tab and Folder profiles |
+| [Publish](publish.md) | The Publish tab: Folder and container registry profiles |
 | [Entity Framework](entity-framework.md) | Add Migration, Update Database (also to a picked migration), Generate SQL Script and Remove Last Migration from a project's context menu |
 | [Resource editor (.resx)](resx-editor.md) | `.resx` files as a table of name, neutral value, a column per culture file and comment: add, rename (in all culture files), remove, missing translations, the generated `Designer.cs` |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |

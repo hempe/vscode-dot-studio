@@ -29,7 +29,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Solution filters (`.slnf`) | Opened from Open Solution, Open in Solution Explorer or without a folder: the other projects unloaded and hidden, the funnel and "(n of m projects)" on the solution, Show/Hide Unloaded Projects, Save As Solution Filter..., Load Direct Dependencies / Load Entire Dependency Tree; builds and the C# language server get the loaded projects only | ✅ |
 | Old-style (non-SDK) projects, `packages.config`, ASP.NET on IIS Express | SDK-style `net4x` projects load, build and run with Mono; the old format is not supported | ❌ |
 | Manage User Secrets | Opens `secrets.json` in your profile, adds a `UserSecretsId` first | ✅ |
-| Pack, Publish | Pack on libraries; Publish with Folder profiles (see below) | ✅ |
+| Pack, Publish | Pack on libraries; Publish with Folder and container registry profiles (see below) | ✅ |
 
 ## Build, run and debug
 
@@ -49,7 +49,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Attach to Process | A picker of the running .NET programs | ✅ |
 | .NET Framework projects | SDK-style `net48` projects build, run and debug with Mono on Linux and macOS; WinForms and WPF designers need Windows | ≈ |
 | HTTPS development certificate prompt | Offers to trust it when an `https://` profile starts | ✅ |
-| Publish: Folder, Azure App Service, container registry, FTP, IIS Web Deploy | Folder profiles shared with Visual Studio; the other profiles are listed and publish from Visual Studio | ≈ |
+| Publish: Folder, Azure App Service, container registry, FTP, IIS Web Deploy | Folder and container registry profiles (.NET SDK container build: registry, image name, tag, base image, runtime; also to a `.tar.gz` file) shared with Visual Studio; Dockerfile-built container profiles, Azure App Service, FTP and IIS are listed and publish from Visual Studio | ≈ |
 | Remote debugging over SSH | Not a Visual Studio feature for .NET either (it attaches over SSH) | ❌ |
 | Docker launch profiles | Written by hand | ❌ |
 
@@ -128,7 +128,7 @@ What works differently from Visual Studio, and why:
 - **Generated code is from the last build.** Dependencies > Analyzers shows what the source generators wrote in the last build started by this extension, not live like Visual Studio. A project that was up to date before needs one Rebuild.
 - **Tests run in VS Code's Testing view.** Microsoft.Testing.Platform and VSTest projects show there, with icons in the editor gutter. Use them (or Run Tests / Debug Tests in the Solution Explorer, see [Tests](tests.md)); the C# extension's "Run/Debug Tests in Context" menu items go through VSTest and fail for Microsoft.Testing.Platform projects without `Microsoft.NET.Test.Sdk`.
 - **No Windows-only credentials.** Visual Studio encrypts NuGet passwords and publish passwords with Windows DPAPI, which nothing outside Windows can read. Store NuGet tokens as `ClearTextPassword` (the NuGet manager's "Enter New Token..." does that) or use the Azure Artifacts Credential Provider.
-- **Publish is Folder only for now.** Profiles in `Properties/PublishProfiles/` are shared with Visual Studio; Azure, container registry, FTP and IIS profiles are listed but publish from Visual Studio.
+- **Publish is Folder and container registry for now.** Profiles in `Properties/PublishProfiles/` are shared with Visual Studio; container images are built with the .NET SDK, not from a Dockerfile. Azure, FTP and IIS profiles are listed but publish from Visual Studio.
 - **The tree follows the project's items.** Files a `<Compile Remove>` or `DefaultItemExcludes` leaves out are hidden, and linked files from other folders appear with a link badge. Show All Files greys the excluded ones out, and Exclude From Project writes the `Remove` items and Include In Project deletes them (or adds `Include` items with the item type for files the defaults leave out), like Visual Studio; see [Show All Files and linked files](solution-explorer.md#show-all-files-and-linked-files). Old-style projects (non-SDK) have no Exclude / Include entries. Unlike Visual Studio's classic Solution Explorer, which shows items with a `Condition` in every configuration, the tree shows the items and packages of the configuration chosen in the toolbar (see [Toolbar](solution-explorer.md#toolbar)).
 - **Keyboard shortcuts are VS Code's**, except for the ones this extension adds like Visual Studio's: F2 rename, Delete, Ctrl+C/X/V in the tree, Ctrl+Shift+B build, Ctrl+F5 run without debugging, Ctrl+[, S sync with the active document, Ctrl+K, Ctrl+E and Ctrl+Alt+L. Debugging and navigation keys are mostly the same; [Keyboard shortcuts](keyboard-shortcuts.md) lists where Visual Studio's keys differ.
 - **Sync Namespaces** on a project or folder changes the namespaces to match the folders and updates the references, through the C# language server; see [Sync Namespaces](sync-namespaces.md).

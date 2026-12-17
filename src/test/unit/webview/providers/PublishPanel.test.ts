@@ -19,8 +19,10 @@ const mockWindow = {
     showInformationMessage: jest.fn(),
     showTextDocument: jest.fn(),
     showOpenDialog: jest.fn(),
+    showErrorMessage: jest.fn(),
 };
 const mockOpenExternal = jest.fn();
+const mockClipboard = jest.fn();
 
 jest.mock('vscode', () => ({
     window: {
@@ -48,8 +50,9 @@ jest.mock('vscode', () => ({
         showInformationMessage: (...args: unknown[]) => mockWindow.showInformationMessage(...args),
         showTextDocument: (...args: unknown[]) => mockWindow.showTextDocument(...args),
         showOpenDialog: (...args: unknown[]) => mockWindow.showOpenDialog(...args),
+        showErrorMessage: (...args: unknown[]) => mockWindow.showErrorMessage(...args),
     },
-    env: { openExternal: (...args: unknown[]) => mockOpenExternal(...args) },
+    env: { openExternal: (...args: unknown[]) => mockOpenExternal(...args), clipboard: { writeText: (...args: unknown[]) => mockClipboard(...args) } },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
@@ -65,7 +68,7 @@ jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
 jest.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
 
 import { PublishPanel } from '../../../../webview/providers/PublishPanel';
-import { folderProfileXml, defaultFolderSettings } from '../../../../services/build/publish/publishProfiles';
+import { folderProfileXml, defaultFolderSettings, containerProfileXml, defaultContainerSettings } from '../../../../services/build/publish/publishProfiles';
 
 let root: string;
 let project: string;
@@ -216,6 +219,114 @@ describe('Publish tab', () => {
             expect(fs.existsSync(project)).toBe(true);
             expect(mockWindow.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('holds the project'));
             expect(mockTasks).toHaveLength(1);
+        });
+    });
+
+    describe('container registry profiles', () => {
+        const container = { ...defaultContainerSettings('x64'), registry: 'localhost:5000' };
+        const writeContainer = (name: string, xml: string) => {
+            fs.mkdirSync(profiles, { recursive: true });
+            fs.writeFileSync(path.join(profiles, `${name}.pubxml`), xml);
+            return path.join(profiles, `${name}.pubxml`);
+        };
+
+        it('lists them with the image name, the defaults and the Linux runtimes', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk.Web" />');
+            writeContainer('localhost_5000', containerProfileXml(container, 'app'));
+            writeContainer('Tarball', containerProfileXml({ ...container, archiveOutputPath: 'out/' }, 'app'));
+            await open();
+            const init = lastInit();
+            expect(init).toMatchObject({ defaultRepository: 'app', containerRuntimes: ['linux-x64', 'linux-arm64', 'linux-musl-x64', 'linux-musl-arm64'], newContainer: { registry: '', tag: 'latest' } });
+            expect(init.profiles).toEqual([
+                expect.objectContaining({ name: 'localhost_5000', target: 'Container', image: 'localhost:5000/app:latest', container: expect.objectContaining({ registry: 'localhost:5000' }) }),
+                expect.objectContaining({ name: 'Tarball', archiveFile: path.join(root, 'App', 'out', 'app.tar.gz'), publishFolder: path.join(root, 'App', 'out') }),
+            ]);
+        });
+
+        it("creates one named after the registry, in Visual Studio's shape; console projects get the console target", async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk.Web" />');
+            await open();
+            await panel().receive({ type: 'createContainerProfile', settings: container });
+            const xml = fs.readFileSync(path.join(profiles, 'localhost_5000.pubxml'), 'utf8');
+            expect(xml).toBe(containerProfileXml(container, 'app'));
+            expect(lastInit().selected).toBe('localhost_5000');
+
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
+            await panel().receive({ type: 'createContainerProfile', settings: defaultContainerSettings('x64') });
+            expect(fs.readFileSync(path.join(profiles, 'ContainerProfile.pubxml'), 'utf8')).toContain('NetSdkConsoleCustomContainerRegistry');
+        });
+
+        it('saves the settings into the profile, keeping the rest', async () => {
+            const file = writeContainer('localhost_5000', containerProfileXml(container, 'app').replace('</PropertyGroup>', '  <ResourceGroup>rg</ResourceGroup>\n  </PropertyGroup>'));
+            await open();
+            await panel().receive({ type: 'saveContainerSettings', profile: 'localhost_5000', settings: { ...container, tag: 'v2', repository: 'app' } });
+            const xml = fs.readFileSync(file, 'utf8');
+            expect(xml).toContain('<PublishImageTag>v2</PublishImageTag>');
+            expect(xml).toContain('<ResourceGroup>rg</ResourceGroup>');
+            expect(xml).not.toContain('ContainerRepository');
+        });
+
+        it("publishes with dotnet publish and the profile's LastUsedBuildConfiguration; no PublishDir", async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk.Web" />');
+            writeContainer('localhost_5000', containerProfileXml({ ...container, configuration: 'Debug' }, 'app').replace('</PropertyGroup>', '<PublishUrl>x</PublishUrl></PropertyGroup>'));
+            mockRunTask.mockResolvedValue(0);
+            await open();
+            await panel().receive({ type: 'publish', profile: 'localhost_5000' });
+            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'localhost_5000', configuration: 'Debug' }]);
+            expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'localhost_5000', succeeded: true });
+        });
+
+        it('a console project: offers to add EnableSdkContainerSupport first, and publishes nothing when declined', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
+            writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
+            mockRunTask.mockResolvedValue(0);
+            mockWindow.showInformationMessage.mockResolvedValueOnce(undefined);
+            await open();
+            await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
+            expect(mockWindow.showInformationMessage.mock.calls[0][0]).toMatch(/EnableSdkContainerSupport/);
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted.map(m => m.type)).not.toContain('publishing');
+
+            mockWindow.showInformationMessage.mockResolvedValueOnce('Add and Publish');
+            await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
+            expect(fs.readFileSync(project, 'utf8')).toContain('<EnableSdkContainerSupport>true</EnableSdkContainerSupport>');
+            expect(mockTasks).toHaveLength(1);
+
+            // Asked once: the project has it now
+            await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
+            expect(mockWindow.showInformationMessage).toHaveBeenCalledTimes(2);
+        });
+
+        it('a console project with EnableSdkContainerSupport in a Directory.Build.props is not asked', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
+            fs.writeFileSync(path.join(root, 'Directory.Build.props'), '<Project><PropertyGroup><EnableSdkContainerSupport>true</EnableSdkContainerSupport></PropertyGroup></Project>');
+            writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
+            mockRunTask.mockResolvedValue(0);
+            await open();
+            await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
+            expect(mockWindow.showInformationMessage).not.toHaveBeenCalled();
+            expect(mockTasks).toHaveLength(1);
+        });
+
+        it('refuses a Dockerfile profile', async () => {
+            writeContainer('Hub', '<Project><PropertyGroup><WebPublishMethod>Custom</WebPublishMethod><DockerPublish>true</DockerPublish></PropertyGroup></Project>');
+            await open();
+            expect(lastInit().profiles[0].target).toBe('Dockerfile');
+            await panel().receive({ type: 'publish', profile: 'Hub' });
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted).toContainEqual({ type: 'error', message: expect.stringMatching(/from a Dockerfile/) });
+        });
+
+        it('copies the image name, and opens the folder of the .tar.gz', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk.Web" />');
+            writeContainer('localhost_5000', containerProfileXml({ ...container, repository: 'team/shop', tag: '1.0;latest' }, 'app'));
+            writeContainer('Tarball', containerProfileXml({ ...container, archiveOutputPath: 'out/image.tar.gz' }, 'app'));
+            await open();
+            await panel().receive({ type: 'copyImageName', profile: 'localhost_5000' });
+            expect(mockClipboard).toHaveBeenCalledWith('localhost:5000/team/shop:1.0');
+            fs.mkdirSync(path.join(root, 'App', 'out'));
+            await panel().receive({ type: 'openFolder', profile: 'Tarball' });
+            expect(mockOpenExternal).toHaveBeenCalledWith({ fsPath: path.join(root, 'App', 'out') });
         });
     });
 

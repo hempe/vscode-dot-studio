@@ -6,7 +6,10 @@ import { PublishInit, PublishMessage, PublishRequest } from '../../types/publish
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import {
     applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder,
+    applyContainerSettings, containerArchiveFile, containerImageName, containerProfileName, containerProfileXml, CONTAINER_RUNTIMES, defaultContainerRepository,
+    defaultContainerSettings, isConsoleProject, needsContainerSupport, publishConfiguration,
 } from '../../services/build/publish/publishProfiles';
+import { setProperty as setProjectProperty, isRefusal } from '../../parsers/projectPropertyWriter';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { DebugConfigService } from '../../services/debug/debugConfigService';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
@@ -77,6 +80,63 @@ export class PublishPanel {
         return profile;
     }
 
+    private projectXml(): string {
+        try {
+            return fs.readFileSync(this.projectPath, 'utf8');
+        } catch {
+            return '';
+        }
+    }
+
+    /** The Directory.Build.props files that apply to the project, nearest first */
+    private buildProps(): string[] {
+        const found: string[] = [];
+        for (let dir = path.dirname(this.projectPath); ; dir = path.dirname(dir)) {
+            const file = path.join(dir, 'Directory.Build.props');
+            if (fs.existsSync(file)) {
+                found.push(fs.readFileSync(file, 'utf8'));
+            }
+            if (path.dirname(dir) === dir) {
+                return found;
+            }
+        }
+    }
+
+    private defaultRepository(): string {
+        return defaultContainerRepository(this.projectPath, this.projectXml());
+    }
+
+    /** The .tar.gz a container profile writes, if it writes one */
+    private archiveFile(profile: PublishProfile): string | undefined {
+        const output = profile.container?.archiveOutputPath;
+        return output ? containerArchiveFile(this.projectPath, output, profile.container?.repository || this.defaultRepository()) : undefined;
+    }
+
+    /**
+     * A console project builds no image without EnableSdkContainerSupport: offers to add it to the project file. False when
+     * the user declined (or the project file can't take it)
+     */
+    private async ensureContainerSupport(): Promise<boolean> {
+        const xml = this.projectXml();
+        if (!needsContainerSupport(xml, this.buildProps())) {
+            return true;
+        }
+        const add = t('Add and Publish');
+        const choice = await vscode.window.showInformationMessage(
+            t('{0} is not a web project: the .NET SDK builds a container image for it only with <EnableSdkContainerSupport>true</EnableSdkContainerSupport> in the project file. Add it?', this.projectName),
+            { modal: true }, add);
+        if (choice !== add) {
+            return false;
+        }
+        const result = setProjectProperty(xml, 'EnableSdkContainerSupport', 'true');
+        if (isRefusal(result.outcome)) {
+            void vscode.window.showErrorMessage(t('Could not add EnableSdkContainerSupport to {0}; add it to the project file by hand.', path.basename(this.projectPath)));
+            return false;
+        }
+        await fs.promises.writeFile(this.projectPath, result.text, 'utf8');
+        return true;
+    }
+
     private lastPublished(): Record<string, string> {
         return PublishPanel.state?.get<Record<string, string>>(LAST_PUBLISHED_KEY) ?? {};
     }
@@ -84,21 +144,30 @@ export class PublishPanel {
     private async init(selected?: string): Promise<void> {
         const frameworks = await DebugConfigService.extractTargetFrameworks(this.projectPath);
         const lastPublished = this.lastPublished();
+        const defaultRepository = this.defaultRepository();
         const payload: PublishInit = {
             projectName: this.projectName,
-            profiles: listProfiles(this.projectPath).map(profile => ({
-                name: profile.name,
-                target: profile.target,
-                settings: profile.settings,
-                publishFolder: publishDirOf(this.projectPath, profile.settings.publishDir),
-                lastPublished: lastPublished[profile.path],
-            })),
+            profiles: listProfiles(this.projectPath).map(profile => {
+                const archiveFile = this.archiveFile(profile);
+                return {
+                    name: profile.name,
+                    target: profile.target,
+                    settings: profile.settings,
+                    publishFolder: archiveFile ? path.dirname(archiveFile) : publishDirOf(this.projectPath, profile.settings.publishDir),
+                    lastPublished: lastPublished[profile.path],
+                    ...(profile.container ? { container: profile.container, image: containerImageName(profile.container, defaultRepository) } : {}),
+                    ...(archiveFile ? { archiveFile } : {}),
+                };
+            }),
             selected,
             configurations: [...BuildConfiguration.available],
             frameworks,
             runtimes: RUNTIMES,
             hostRuntime: hostRuntime(),
             newProfile: defaultFolderSettings(frameworks[0]),
+            containerRuntimes: CONTAINER_RUNTIMES,
+            newContainer: defaultContainerSettings(),
+            defaultRepository,
         };
         await this.post({ type: 'init', payload });
     }
@@ -111,17 +180,24 @@ export class PublishPanel {
 
             case 'publish': {
                 const profile = this.profile(request.profile);
+                if (profile.target === 'Dockerfile') {
+                    throw new Error(t('This profile builds the image from a Dockerfile with Visual Studio\'s container tools, which dotnet publish can\'t do. Publish it from Visual Studio, or build the image with docker build or podman build.'));
+                }
+                if (profile.target === 'Container' && !await this.ensureContainerSupport()) {
+                    break;
+                }
                 await this.post({ type: 'publishing', profile: profile.name });
                 const xml = await fs.promises.readFile(profile.path, 'utf8');
-                const publishDir = publishDirOverride(xml, path.dirname(this.projectPath));
+                const publishDir = profile.target === 'Folder' ? publishDirOverride(xml, path.dirname(this.projectPath)) : undefined;
+                const configuration = publishConfiguration(xml);
                 // dotnet publish ignores DeleteExistingFiles (Visual Studio's publish does it): empty the folder first
-                if (profile.settings.deleteExistingFiles && profile.settings.publishDir.trim()) {
+                if (profile.target === 'Folder' && profile.settings.deleteExistingFiles && profile.settings.publishDir.trim()) {
                     const folder = publishDirOf(this.projectPath, profile.settings.publishDir);
                     if (!await clearPublishFolder(folder, this.projectPath)) {
                         void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', folder));
                     }
                 }
-                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}) }));
+                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;
                 if (succeeded) {
                     await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
@@ -139,6 +215,32 @@ export class PublishPanel {
                 await fs.promises.writeFile(path.join(folder, `${name}.pubxml`),
                     folderProfileXml({ ...defaultFolderSettings(frameworks[0]), publishDir: request.publishDir }), 'utf8');
                 await this.init(name);
+                break;
+            }
+
+            case 'createContainerProfile': {
+                const name = containerProfileName(request.settings, listProfiles(this.projectPath).map(p => p.name));
+                const folder = profilesFolder(this.projectPath);
+                await fs.promises.mkdir(folder, { recursive: true });
+                await fs.promises.writeFile(path.join(folder, `${name}.pubxml`),
+                    containerProfileXml(request.settings, this.defaultRepository(), isConsoleProject(this.projectXml())), 'utf8');
+                await this.init(name);
+                break;
+            }
+
+            case 'saveContainerSettings': {
+                const profile = this.profile(request.profile);
+                const xml = await fs.promises.readFile(profile.path, 'utf8');
+                await fs.promises.writeFile(profile.path, applyContainerSettings(xml, request.settings, this.defaultRepository()), 'utf8');
+                await this.init(profile.name);
+                break;
+            }
+
+            case 'copyImageName': {
+                const container = this.profile(request.profile).container;
+                if (container) {
+                    await vscode.env.clipboard.writeText(containerImageName(container, this.defaultRepository()));
+                }
                 break;
             }
 
@@ -188,7 +290,9 @@ export class PublishPanel {
                 break;
 
             case 'openFolder': {
-                const folder = publishDirOf(this.projectPath, this.profile(request.profile).settings.publishDir);
+                const profile = this.profile(request.profile);
+                const archiveFile = this.archiveFile(profile);
+                const folder = archiveFile ? path.dirname(archiveFile) : publishDirOf(this.projectPath, profile.settings.publishDir);
                 if (!fs.existsSync(folder)) {
                     vscode.window.showInformationMessage(t('{0} doesn\'t exist yet. Publish first.', folder));
                     break;
