@@ -37,9 +37,9 @@ Odd minor versions bring features and go out as pre-releases; even ones are bug 
 
 Alongside, docs and small checks:
 
-- [ ] **Out of scope, with reasons in the docs** (S): add the missing ones to Not Planned (Parallel Stacks / Tasks windows, IntelliTrace, Snapshot Debugger, Live Unit Testing, Settings.settings designer and T4 "Run Custom Tool" — legacy)
-- [ ] **"More code analysis" docs section** (S): ReSharper's 2500 inspections vs Roslyn's few hundred — Roslynator, Meziantou, the test-framework analyzers, `AnalysisMode`, `EnforceCodeStyleInBuild`; results show in our Error List (from the ReSharper for VS Code comparison, 2026-12-11, `docs/superpowers/plans/2026-12-11-resharper-vsc-comparison.md`, local)
-- [ ] **Two quick checks** (S each, build only if missing): Roslyn's "configure severity" code actions in VS Code; inline values while debugging with both C# extensions
+- [x] **Out of scope, with reasons in the docs** (S): add the missing ones to Not Planned (Parallel Stacks / Tasks windows, IntelliTrace, Snapshot Debugger, Live Unit Testing, Settings.settings designer and T4 "Run Custom Tool" — legacy)
+- [x] **"More code analysis" docs section** (S): ReSharper's 2500 inspections vs Roslyn's few hundred — Roslynator, Meziantou, the test-framework analyzers, `AnalysisMode`, `EnforceCodeStyleInBuild`; results show in our Error List (from the ReSharper for VS Code comparison, 2026-12-11, `docs/superpowers/plans/2026-12-11-resharper-vsc-comparison.md`, local)
+- [x] **Two quick checks** (S each, build only if missing): Roslyn's "configure severity" code actions in VS Code; inline values while debugging with both C# extensions. Done 2026-12-17: Configure severity works with both ([Code analysis](code-analysis.md#from-ctrl-configure-severity); it fails while the `.editorconfig` is newer than the server's load, until .NET: Restart Language Server, in the C# extensions); inline values need `"debug.inlineValues": "on"` with the Open VSX extension and do not show with Microsoft's ([Run & Debug](run-and-debug.md#variable-values-in-the-editor))
 
 ## 1.7
 
@@ -134,3 +134,9 @@ The extension needs a C# extension for the language server and the debugger (`co
 - Move Types into Matching Files and Safe Delete (Rider's): the C# server already offers *Move type to TypeName.cs* for each type, and the editor's Find All References covers the checking half of Safe Delete
 - Encrypted NuGet credentials (`Password` is Windows DPAPI): on Linux the Azure Artifacts Credential Provider covers restore and build, and the NuGet manager explains rejected tokens; to be built if someone opens an issue
 - Remote debugging on devices over SSH (`pipeTransport` launch configurations): not a Visual Studio feature for .NET (Visual Studio only attaches to running processes over SSH)
+- Parallel Stacks and Parallel Tasks windows (Visual Studio's debugger): neither C# extension's debugger offers them and VS Code's debug UI has no place for them; the Call Stack section lists every thread with its frames, and `dotnet-dump analyze` has `parallelstacks` for the merged view from a dump
+- IntelliTrace (historical debugging, step back): Visual Studio Enterprise only, built into its Windows debugger; neither C# extension's debugger records history, so there is nothing to show
+- Snapshot Debugger: Microsoft deprecated it and dropped it from the latest Visual Studio 2022 versions (it points to dotnet-monitor and ProcDump instead), and it needs Azure and Visual Studio Enterprise
+- Live Unit Testing: Visual Studio Enterprise only; `dotnet watch test` in a terminal reruns a project's tests on every save, and Run with Coverage shows covered lines
+- The Settings designer (`Settings.settings` with its generated `Settings.Designer.cs`): .NET Framework-era application settings; modern .NET uses `appsettings.json` and Options, and the generator (`SettingsSingleFileGenerator`) exists only in Visual Studio. The XML and the generated file can be edited as text
+- T4 templates' "Run Custom Tool" (`TextTemplatingFileGenerator`, legacy): Visual Studio's T4 host is Windows only; the open source reimplementation runs anywhere: `dotnet tool install -g dotnet-t4`, then `t4 -o Output.cs Template.tt`, or the `T4.BuildTools` package to transform at build time (with its own `T4Transform` items); templates that reach into Visual Studio through the host (`EnvDTE`) do not run there

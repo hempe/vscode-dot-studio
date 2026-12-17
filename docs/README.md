@@ -12,6 +12,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Project Properties](project-properties.md) | The Properties tab of a project: Application, Build, Package and Debug (launch profiles), where each value comes from, Override here and Clear |
 | [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Attach to Process, HTTPS development certificate |
 | [Error List](error-list.md) | Errors, warnings and messages as a table |
+| [Code analysis](code-analysis.md) | More rules than the built-in ones (analyzer packages, `AnalysisMode`, `EnforceCodeStyleInBuild`), severities in `.editorconfig` and from Ctrl+., where the results show |
 | [Tests](tests.md) | The Test Explorer for Microsoft.Testing.Platform and VSTest projects |
 | [NuGet](nuget.md) | Browse, Installed (with transitive packages), Updates, Consolidate, private feeds |
 | [Templates](templates.md) | Add New Project and Add New Item |

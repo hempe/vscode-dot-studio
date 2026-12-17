@@ -34,4 +34,6 @@ Live for open files, like Visual Studio's default ("Build + IntelliSense"):
 
 The same problem from both sources shows once.
 
+To get more warnings than the built-in rules give (analyzer packages such as Roslynator and Meziantou, `AnalysisMode`, code style in the build) and to change a rule's severity (also from Ctrl+. on the diagnostic), see [Code analysis](code-analysis.md).
+
 **Known issue:** building a single project doesn't clear errors that an earlier solution build reported for other projects; build the solution again.

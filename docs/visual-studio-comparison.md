@@ -41,6 +41,9 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Debugger (breakpoints, Watch, Call Stack, exception settings) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console | ➖ |
 | Hot Reload | Start with dotnet watch (Hot Reload) runs `dotnet watch` without the debugger; with the debugger attached it is not possible with either debugger (the runtime refuses changes while one is attached) | ≈ |
 | Edit and Continue | Not available with netcoredbg | ❌ |
+| Parallel Stacks, Parallel Tasks | Not in either C# extension's debugger; the Call Stack section lists every thread, and `dotnet-dump analyze` has `parallelstacks` for a dump | ❌ |
+| IntelliTrace (step back, historical debugging) | Visual Studio Enterprise only; neither debugger records history | ❌ |
+| Snapshot Debugger | Deprecated by Microsoft and gone from the latest Visual Studio 2022; dotnet-monitor and ProcDump are what it points to | ❌ |
 | Diagnostic Tools, profiler | The `dotnet-trace`, `dotnet-counters` and `dotnet-gcdump` tools | ❌ |
 | Attach to Process | A picker of the running .NET programs | ✅ |
 | .NET Framework projects | SDK-style `net48` projects build, run and debug with Mono on Linux and macOS; WinForms and WPF designers need Windows | ≈ |
@@ -73,12 +76,14 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Run settings (`.runsettings`) | Used when MSBuild names the file (`RunSettingsFilePath`), with its environment variables and, for VSTest, parallelism; see [Tests](tests.md#run-settings) | ✅ |
 | Code coverage | **Run with Coverage** in VS Code's Testing view, with the collector the project references (coverlet or Microsoft's); covered and missed lines in the Test Coverage view and the editor gutter, and Cobertura files a coverage script writes show there too; see [Tests](tests.md#code-coverage) | ≈ |
 | One build for the whole selection | One build per test project | ≈ |
+| Live Unit Testing | Visual Studio Enterprise only; `dotnet watch test` in a terminal reruns a project's tests on every save | ❌ |
 
 ## Editing and refactoring
 
 | Visual Studio | Here | |
 |---|---|---|
 | IntelliSense, live errors, Go to Definition, Find References, refactorings | The C# extension's Roslyn server | ➖ |
+| Code analysis: CA and IDE rules, analyzer packages, `.editorconfig` severities, Configure severity from Ctrl+. | The C# extension's Roslyn server for open files and the build for all; see [Code analysis](code-analysis.md) | ➖ |
 | Code Cleanup | `dotnet format` with `.editorconfig`; no Visual Studio cleanup profiles, no sorting of usings | ≈ |
 | Sync Namespaces | Changes namespaces to match the folders and updates references | ✅ |
 | Extract Interface dialog (members, name, new file, generic constraints) | [Refactorings](enhanced-refactorings.md): our own action next to the server's | ✅ |
@@ -88,6 +93,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Change Signature | [Change Signature](enhanced-refactorings.md#change-signature): reorder, add, remove, rename, retype; the callers, overrides, implementations and documentation follow | ✅ |
 | Task List (`// TODO`) | VS Code's extensions for TODO comments | ❌ |
 | `.resx` editor | Not offered | ❌ |
+| Settings designer (`Settings.settings`) | Not offered: .NET Framework-era settings, modern .NET uses `appsettings.json`; its code generator exists only in Visual Studio, so the `.settings` file and `Settings.Designer.cs` are edited as text | ❌ |
+| T4 templates, Run Custom Tool | Not offered (legacy): the open source `dotnet-t4` tool, or the `T4.BuildTools` package at build time, runs most templates; not those that use Visual Studio's host (`EnvDTE`) | ❌ |
 | Git | VS Code's Source Control view | ➖ |
 | `.http` files | An extension such as REST Client | ➖ |
 

@@ -183,3 +183,14 @@ On Windows and macOS `dotnet dev-certs https --trust` opens the system's own con
 ## While debugging
 
 Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section. Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+
+### Variable values in the editor
+
+VS Code can show the values of variables at the end of the lines above the stopped line (`count = 42`), as Rider does. The setting is `debug.inlineValues` (Settings > Debug: Inline Values): `auto` (the default) shows them only when the language has its own provider of inline values, `on` always, `off` never.
+
+| C# extension | `auto` (default) | `on` |
+|---|---|---|
+| Open VSX (`muhammad-sammy.csharp` 11.10.5, netcoredbg), VSCodium / Code - OSS or VS Code | none | shown, and updated after each step |
+| Microsoft's (`ms-dotnettools.csharp` 11.10.7, its own debugger), VS Code | none | none |
+
+So with the Open VSX extension add `"debug.inlineValues": "on"` to your user settings. With Microsoft's extension the setting changes nothing: the same VS Code with the Open VSX extension shows the values, so it is Microsoft's extension that takes them away (it appears to register a provider for C# that returns no values; VS Code then does not fall back to its own). Hovering a variable and the Variables section work with both. Checked in December 2026 with VS Code 1.145.
