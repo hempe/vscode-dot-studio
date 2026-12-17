@@ -53,7 +53,7 @@ public sealed class ExtractPartialHandler : DocumentHandler<ExtractPartialReques
         var moved = declaration.Members.Where((m, i) => chosen.Contains(PartialSupport.IdOf(m, i))).ToList();
         if (moved.Count != chosen.Count)
         {
-            throw new InvalidOperationException("The file changed since the members were listed; try again.");
+            throw new RefactoringRefusedException("The file changed since the members were listed; try again.");
         }
         if (moved.Count == 0) { return null; }
 
@@ -220,13 +220,13 @@ internal static class PartialSupport
             var existing = sibling.ContainingType is { } outer ? outer.GetTypeMembers(typeName) : sibling.ContainingNamespace.GetTypeMembers(typeName);
             if (existing.Length > 0)
             {
-                throw new InvalidOperationException($"A type called {typeName} exists already in {(sibling.ContainingType?.Name ?? (sibling.ContainingNamespace.IsGlobalNamespace ? "the global namespace" : sibling.ContainingNamespace.ToDisplayString()))}: pick another name.");
+                throw new RefactoringRefusedException($"A type called {typeName} exists already in {(sibling.ContainingType?.Name ?? (sibling.ContainingNamespace.IsGlobalNamespace ? "the global namespace" : sibling.ContainingNamespace.ToDisplayString()))}: pick another name.");
             }
         }
         if (newFilePath is not null
             && (File.Exists(newFilePath) || document.Project.Solution.Projects.SelectMany(p => p.Documents).Any(d => d.FilePath is not null && SamePath(d.FilePath, newFilePath))))
         {
-            throw new InvalidOperationException($"{Path.GetFileName(newFilePath)} exists already: pick another name, or write the code into the file of the type.");
+            throw new RefactoringRefusedException($"{Path.GetFileName(newFilePath)} exists already: pick another name, or write the code into the file of the type.");
         }
     }
 

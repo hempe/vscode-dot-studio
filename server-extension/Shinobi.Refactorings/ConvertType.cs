@@ -79,7 +79,7 @@ public static class ConvertTypeEngine
     {
         var a = await AnalyzeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (a is null) { return null; }
-        if (a.Problems.Count > 0) { throw new InvalidOperationException(string.Join("\n", a.Problems.Select(p => $"{a.Symbol.Name}: {p}"))); }
+        if (a.Problems.Count > 0) { throw new RefactoringRefusedException(string.Join("\n", a.Problems.Select(p => $"{a.Symbol.Name}: {p}"))); }
         var text = await document.GetTextAsync(ct).ConfigureAwait(false);
         var edits = new List<TextEdit>();
         var others = new Dictionary<string, List<TextEdit>>(StringComparer.OrdinalIgnoreCase);
@@ -94,7 +94,7 @@ public static class ConvertTypeEngine
         {
             if (a.WithBodies.Count > 0 && !request.DefaultMembers)
             {
-                throw new InvalidOperationException($"{a.Symbol.Name} has members with a body; they can only stay as default interface members.");
+                throw new RefactoringRefusedException($"{a.Symbol.Name} has members with a body; they can only stay as default interface members.");
             }
             ToInterface(a, text, edits);
             foreach (var (implementerDocument, declaration) in a.Implementers)

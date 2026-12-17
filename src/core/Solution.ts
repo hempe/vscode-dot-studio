@@ -309,6 +309,11 @@ export class Solution {
         }
     }
 
+    /** The configurations, platforms and project mappings, to tell whether a reload changed them */
+    private configurationKey(): string {
+        return JSON.stringify(this.configurationModel);
+    }
+
     /** Shows each project's items in the active configuration (cached ones at once) */
     private showConfiguration(): void {
         for (const project of this._projects.values()) {
@@ -369,6 +374,7 @@ export class Solution {
                 }
                 throw error;
             }
+            const configurationBefore = this.configurationKey();
             if (this._disposed) {
                 return;
             }
@@ -389,8 +395,11 @@ export class Solution {
             }
             this.applySolutionFile(read.text, read.file);
             await this.initializeProjects(true);
-            // Configuration Manager may have mapped the active configuration to another project configuration
-            this.showConfiguration();
+            // Configuration Manager may have mapped the active configuration to another project configuration; any other edit
+            // (Add Solution Folder, a project added) leaves the projects' items as they are, so their open folders are not read again
+            if (this.configurationKey() !== configurationBefore) {
+                this.showConfiguration();
+            }
 
             // Notify UI that solution has changed
             this._changeEmitter.fire();

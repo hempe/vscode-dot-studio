@@ -12,6 +12,8 @@ interface FakePick {
 }
 let answer: (pick: FakePick) => number | undefined = () => undefined;
 let closeEarly = false;
+/** Enter pressed while the list is still loading (nothing to select yet) */
+let acceptEarly = false;
 let pick: FakePick | undefined;
 const mockCreateQuickPick = jest.fn(() => {
     const hide: Array<() => void> = [];
@@ -30,7 +32,11 @@ const mockCreateQuickPick = jest.fn(() => {
             }
         },
         selectedItems: [], busy: false,
-        show: jest.fn(() => { fake.busyWhenShown = fake.busy; if (closeEarly) { fake.hide(); } }),
+        show: jest.fn(() => {
+            fake.busyWhenShown = fake.busy;
+            if (acceptEarly) { accept.forEach(h => h()); }
+            if (closeEarly) { fake.hide(); }
+        }),
         dispose: jest.fn(),
         hide: () => hide.forEach(h => h()),
         onDidHide: h => { hide.push(h); return { dispose() { } }; },
@@ -82,6 +88,7 @@ beforeEach(() => {
     csharp = true;
     answer = () => undefined;
     closeEarly = false;
+    acceptEarly = false;
     pick = undefined;
 });
 
@@ -128,6 +135,17 @@ posix('attachToProcess', () => {
         expect(mockInfo).not.toHaveBeenCalled();
         expect(mockError).not.toHaveBeenCalled();
         expect(mockStartDebugging).not.toHaveBeenCalled();
+    });
+
+    it('ignores Enter while the list is loading, so the picker stays open for the pick (#37)', async () => {
+        listings('  900   1 dotnet /srv/Shop.Web.dll\n', '');
+        acceptEarly = true;
+        answer = () => 0;
+        mockStartDebugging.mockResolvedValue(true);
+
+        await attachToProcess();
+
+        expect(mockStartDebugging).toHaveBeenCalledWith({ name: 'folder' }, expect.objectContaining({ processId: 900 }));
     });
 
     it('gives the listing time (a first PowerShell on a busy machine took over 15 s)', async () => {

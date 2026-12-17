@@ -170,7 +170,7 @@ public class ExtractSuperclassTests
             }
             """;
         var h = new Harness(("A.cs", source));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(h, "A.cs", "class Foo", "Foo", "FooBase", ["public void Inc"]));
+        var error = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Run(h, "A.cs", "class Foo", "Foo", "FooBase", ["public void Inc"]));
         Assert.Contains("_count", error.Message);
         Assert.Contains("stays in Foo", error.Message);
     }
@@ -236,7 +236,7 @@ public class ExtractSuperclassTests
         var position = Harness.At(part1, "class Foo", "Foo");
         var info = await ExtractSuperclassEngine.InfoAsync(h.Document("A.cs"), position, default);
         Assert.Contains("Another part of Foo (B.cs) names the base class Old", info!.Refusal);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ExtractSuperclassEngine.RunAsync(h.Document("A.cs"), new ExtractSuperclassRequest(position, "FooBase", [info.Members.Count.ToString()], [], true), default));
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => ExtractSuperclassEngine.RunAsync(h.Document("A.cs"), new ExtractSuperclassRequest(position, "FooBase", [info.Members.Count.ToString()], [], true), default));
     }
 
     [Fact]
@@ -388,11 +388,11 @@ public class ExtractSuperclassTests
     {
         const string source = "namespace App { public class Item { public string Id { get; set; } public string Value { get; set; } } }";
         var withType = new Harness(("A.cs", source), ("ItemBase.cs", "namespace App { public class ItemBase { public string Id { get; set; } } }"));
-        var type = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(withType, "A.cs", "class Item", "Item", "ItemBase", ["Id"], null, true));
+        var type = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Run(withType, "A.cs", "class Item", "Item", "ItemBase", ["Id"], null, true));
         Assert.Contains("A type called ItemBase exists already", type.Message);
 
         var withFile = new Harness(("A.cs", source), ("ItemBase.cs", "// notes"));
-        var file = await Assert.ThrowsAsync<InvalidOperationException>(() => Run(withFile, "A.cs", "class Item", "Item", "ItemBase", ["Id"], null, true));
+        var file = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Run(withFile, "A.cs", "class Item", "Item", "ItemBase", ["Id"], null, true));
         Assert.Contains("ItemBase.cs exists already", file.Message);
     }
 }
