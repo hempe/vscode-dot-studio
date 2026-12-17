@@ -83,7 +83,7 @@ What keeps working as before, without a question:
 - **Projects outside the solution's folder** do not see the new file and are not changed.
 - **Projects that are not C#, Visual Basic or F#** (`.sqlproj`, `.esproj`, ...) are not NuGet projects here, as in the NuGet manager, and are not changed.
 
-It does not run (and says why) when a `Directory.Packages.props` already exists next to the solution or above a project, when a project or `Directory.Build.props` is on CPM already (`ManagePackageVersionsCentrally`, `PackageVersion`, `VersionOverride`), when a `Directory.Build.props` above the solution's folder sets package versions, or when no reference has a version. The files are written together: when one cannot be written, the others get their old content back and the new file is removed.
+It does not run (and says why) when a `Directory.Packages.props` already exists next to the solution or above a project, when a project or `Directory.Build.props` is on CPM already (`ManagePackageVersionsCentrally`, `PackageVersion`, `VersionOverride`), when a `Directory.Build.props` above the solution's folder sets package versions, when a project that has to keep its versions cannot get `ManagePackageVersionsCentrally` false (it has one under a `Condition` or on several lines, or its file is not valid XML; the message names the project), or when no reference has a version. The files are written together: when one cannot be written, the others get their old content back and the new file is removed.
 
 ### What Install, Update and Uninstall change
 
