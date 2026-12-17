@@ -69,14 +69,16 @@ const template = join(tempRoot, 'shinobi-pw-profile-template');
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
  *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
  *  later runs start from a copy of it and need no dialog (about 10 s less). */
-export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
+export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
     if (csharp) {
         // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
         mkdirSync(join(work, 'extensions'), { recursive: true });
         const openVsx = csharp === 'open-vsx';
-        const wanted = [['.vscode-oss', 'muhammad-sammy.csharp-'], ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
+        // microsoftOnly: without the Open VSX one, which registers the same debug types (two blazorwasm providers would each start the app)
+        const wanted = [...(microsoftOnly ? [] : [['.vscode-oss', 'muhammad-sammy.csharp-']]), ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
         for (const [dir, prefix] of wanted) {
-            const root = join(homedir(), dir, 'extensions');
+            // PW_MS_EXTENSIONS: another folder with Microsoft's C# extension (and its runtime extension), e.g. one installed into /tmp
+            const root = dir === '.vscode' && process.env.PW_MS_EXTENSIONS ? process.env.PW_MS_EXTENSIONS : join(homedir(), dir, 'extensions');
             const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
             if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
             if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));

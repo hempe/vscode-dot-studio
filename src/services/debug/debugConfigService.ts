@@ -17,6 +17,10 @@ import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } 
 import { Settings } from '../shared/settings';
 import { browserAction, LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
 import { t } from '../../core/i18n';
+import { blazorWebAssemblyKind } from '../../parsers/projectKind';
+import { BLAZOR_DEBUG_TYPE, BlazorKind, blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hostedClientProject, standaloneRunSettings } from './blazor/blazorLaunch';
+import { findChromiumBrowser } from './blazor/chromiumBrowser';
+import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
 export type { LaunchProfile } from './launch/launchProfiles';
 
 const log = logger('DebugConfigService');
@@ -89,7 +93,7 @@ export class DebugConfigService {
             }
             const vscodeFolder = path.join(workspacePath, '.vscode');
             const startupConfig = readStartupConfig(path.join(vscodeFolder, 'launch.json'));
-            if (!startupConfig || !['coreclr', 'clr', 'mono'].includes(startupConfig.type)) {
+            if (!startupConfig || !['coreclr', 'clr', 'mono', BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE].includes(startupConfig.type)) {
                 return undefined;
             }
 
@@ -171,8 +175,11 @@ export class DebugConfigService {
 
 
             const relativeProjectPath = path.relative(workspacePath, absoluteProjectPath);
-            const { config: startupConfig, framework: selectedFramework, configuration, platform } =
+            const { config: startupConfig, framework: selectedFramework, configuration, platform, blazor } =
                 await this.launchConfiguration(absoluteProjectPath, workspacePath, framework, profile, 'Startup', 'StartupPreBuild');
+            if (blazor && !blazor.debugsBrowser) {
+                this.warnNoBrowser(absoluteProjectPath);
+            }
 
             if (unchanged && !unchanged()) {
                 return 'changed';
@@ -250,7 +257,7 @@ export class DebugConfigService {
             for (const launch of launches) {
                 const profiles = readLaunchProfiles(path.dirname(launch.projectPath));
                 const profile = profiles.find(candidate => candidate.name === launch.launchProfile) ?? profiles[0];
-                const { config } = await this.launchConfiguration(launch.projectPath, workspacePath, launch.framework, profile, launch.name);
+                const { config } = await this.launchConfiguration(launch.projectPath, workspacePath, launch.framework, profile, launch.name, undefined, launch.noDebug ? 'run' : 'debug');
                 configs.push({ ...config, ...(launch.noDebug && { noDebug: true }), presentation: { hidden: true } });
             }
 
@@ -298,6 +305,9 @@ export class DebugConfigService {
      * framework and launch profile. With a launch profile the C# debugger applies its applicationUrl,
      * environmentVariables and commandLineArgs from launchSettings.json at launch time (Microsoft's itself; for netcoredbg, which
      * ignores `launchSettingsProfile`, RunWithoutDebuggerProvider puts them into the launch).
+     * A Blazor WebAssembly app (standalone, or the server of a Blazor Web App) gets the C# extension's `blazorwasm` configuration,
+     * which debugs its code in a Chromium-based browser too; `mode: 'run'` (Ctrl+F5, Start Without Debugging) and a machine without
+     * such a browser get the plain one (the server only; a standalone app's development server through `dotnet run`).
      * Named after the project unless `name` is given.
      */
     private static async launchConfiguration(
@@ -306,7 +316,8 @@ export class DebugConfigService {
         framework: string | undefined,
         profile: LaunchProfile | undefined,
         name = path.basename(projectPath, path.extname(projectPath)),
-        preLaunchTask?: string
+        preLaunchTask?: string,
+        mode: 'debug' | 'run' = 'debug'
     ) {
         const projectDir = path.dirname(projectPath);
         const relativeProjectDir = path.relative(workspacePath, projectDir);
@@ -317,10 +328,12 @@ export class DebugConfigService {
 
         const { configuration, platform } = activeProjectBuild(projectPath);
         const targetPath = await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
-        const relativeTargetPath = path.relative(workspacePath, targetPath);
-        const program = relativeTargetPath.startsWith('..') || path.isAbsolute(relativeTargetPath)
-            ? targetPath
-            : `\${workspaceFolder}/${relativeTargetPath.split(path.sep).join('/')}`;
+        // A path below the workspace as launch.json spells it, else the absolute one
+        const inWorkspace = (file: string) => {
+            const relative = path.relative(workspacePath, file);
+            return relative.startsWith('..') || path.isAbsolute(relative) ? file : `\${workspaceFolder}/${relative.split(path.sep).join('/')}`;
+        };
+        const program = inWorkspace(targetPath);
 
         const isNetFramework = isNetFrameworkTarget(selectedFramework);
 
@@ -338,6 +351,21 @@ export class DebugConfigService {
             debugType = 'coreclr';
         }
 
+        const cwd = `\${workspaceFolder}/${relativeProjectDir}`;
+        const blazorKind = debugType === 'coreclr' ? this.blazorKind(projectPath) : undefined;
+        const browser = blazorKind && mode === 'debug' ? findChromiumBrowser() : undefined;
+        if (blazorKind && browser) {
+            log.info(`${projectPath} is a Blazor WebAssembly app (${blazorKind}): debugging it with ${browser.name} (${browser.path})`);
+            if (debuggerIsNetcoredbg()) {
+                await ensureWasmDebuggingWithoutVsdbg();
+            }
+            const wasmProject = blazorKind === 'standalone' ? projectPath : hostedClientProject(projectPath);
+            const config = blazorDebugConfiguration({
+                name, kind: blazorKind, cwd, projectDir, program, projectPath: wasmProject && inWorkspace(wasmProject), profile, console: Settings.debugConsole(), preLaunchTask,
+            }, browser);
+            return { config, framework: selectedFramework, configuration, platform, blazor: { kind: blazorKind, debugsBrowser: true } };
+        }
+
         // The mono debugger does not read launchSettings.json: its arguments and environment go into the configuration
         const profileSettings = debugType === 'mono'
             ? { args: splitArguments(profile?.commandLineArgs), ...(profile?.environmentVariables && { env: profile.environmentVariables }) }
@@ -345,17 +373,44 @@ export class DebugConfigService {
 
         const config = {
             name,
-            type: debugType,
+            // A standalone app's development server runs without a debugger in our own adapter, which stops it: under the C# debugger Stop ended
+            // `dotnet run` and left the server it started running (2026-12-17)
+            type: blazorKind === 'standalone' ? RUN_DEBUG_TYPE : debugType,
             request: 'launch',
             program,
             ...profileSettings,
-            cwd: `\${workspaceFolder}/${relativeProjectDir}`,
+            // A standalone WebAssembly app's dll does not serve itself: its development server runs through `dotnet run`
+            ...(blazorKind === 'standalone' && standaloneRunSettings(profile)),
+            cwd,
             console: Settings.debugConsole(),
             ...(debugType !== 'mono' && { stopAtEntry: false }), // mono type doesn't support stopAtEntry
             ...(preLaunchTask && { preLaunchTask }),
             ...(debugType !== 'mono' && profile?.launchBrowser && { serverReadyAction: browserAction(profile.launchUrl) })
         };
-        return { config, framework: selectedFramework, configuration, platform };
+        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false } };
+    }
+
+    /** Whether the project is a Blazor WebAssembly app (standalone or hosted), from its project file; a hosted app's client is not */
+    private static blazorKind(projectPath: string): BlazorKind | undefined {
+        try {
+            const kind = blazorWebAssemblyKind(fs.readFileSync(projectPath, 'utf8'));
+            return kind === 'client' ? undefined : kind;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** Projects already told that no browser was found, so a rewrite of their configuration does not say it again */
+    private static readonly warnedNoBrowser = new Set<string>();
+
+    /** Without a Chromium-based browser F5 starts the app without debugging its WebAssembly code: said once per project and session */
+    private static warnNoBrowser(projectPath: string): void {
+        if (this.warnedNoBrowser.has(projectPath)) {
+            return;
+        }
+        this.warnedNoBrowser.add(projectPath);
+        void vscode.window.showWarningMessage(t('No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit.',
+            path.basename(projectPath, path.extname(projectPath))));
     }
 
     /**
@@ -379,7 +434,7 @@ export class DebugConfigService {
         }
 
         const framework = this.getStartupProject() === projectPath ? this.getActiveFramework() ?? undefined : undefined;
-        const { config } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile);
+        const { config } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug');
         if (config.type === 'mono' && !await ensureMonoDebugging()) {
             return;
         }
@@ -423,6 +478,14 @@ export class DebugConfigService {
         const startupProfiles = readLaunchProfiles(path.dirname(this.getStartupProject()!));
         checkDevCertificateBeforeStart([startupProfiles.find(profile => profile.name === startupConfig?.launchSettingsProfile)]);
         if (startupType === 'mono' && !await ensureMonoDebugging()) {
+            return;
+        }
+        if (startupType === BLAZOR_DEBUG_TYPE && noDebug) {
+            // Ctrl+F5 without the browser debugger: the app only, its browser opened through the profile's launchBrowser
+            const profile = startupProfiles.find(candidate => candidate.name === startupConfig?.launchSettingsProfile);
+            const { config } = await this.launchConfiguration(this.getStartupProject()!, workspaceFolder.uri.fsPath, this.getActiveFramework() ?? undefined,
+                profile, 'Startup', 'StartupPreBuild', 'run');
+            await vscode.debug.startDebugging(workspaceFolder, config, { noDebug });
             return;
         }
         await vscode.debug.startDebugging(workspaceFolder, 'Startup', { noDebug });

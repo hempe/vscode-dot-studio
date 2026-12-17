@@ -2,7 +2,7 @@
 
 ## Startup project
 
-Right-click a project > **Set as Startup Project**. It is offered on projects that can be started: console, desktop, web, worker and Aspire host projects, not class libraries or test projects. The startup project is shown in **bold**.
+Right-click a project > **Set as Startup Project**. It is offered on projects that can be started: console, desktop, web, worker, Blazor WebAssembly and Aspire host projects, not class libraries or test projects. The startup project is shown in **bold**.
 
 The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started. To hide it, right-click the status bar and untick **Startup Project**.
 
@@ -41,6 +41,21 @@ IIS Express, Docker and similar profiles don't apply.
 **Where the console goes.** The program's input and output are in a VS Code terminal. The setting `shinobi.debug.console` (see [Settings](settings.md#run--debug)) switches that to `externalTerminal`, a console window of its own as in Visual Studio's console applications, or to `internalConsole`, the Debug Console (which has no input). It applies to the next start: the `Startup` configuration in `launch.json` is rewritten when you change it, and the startup profiles use it when they start; a configuration you wrote yourself keeps its own `console`. With Microsoft's C# extension, `externalTerminal` on Windows gives the program a console window of its own, and breakpoints and Stop work as usual. The Open VSX C# extension (`muhammad-sammy.csharp`, VSCodium and other editors) ignores `console`: its debugger, netcoredbg, always shows the output in the Debug Console, without input, whatever the setting says.
 
 Start New Instance uses the project's first launch profile and newest framework; on the startup project, its chosen profile and framework. If the build fails, nothing starts.
+
+## Blazor WebAssembly
+
+As in Visual Studio, F5 on a Blazor WebAssembly app starts the app, opens a browser and debugs the app's code that runs in the browser: breakpoints in the `@code` of `.razor` components and in the client's `.cs` files hit, with the call stack and variables, next to the server's.
+
+- **A standalone app** (`dotnet new blazorwasm`, SDK `Microsoft.NET.Sdk.BlazorWebAssembly`) can be the startup project. F5 runs its development server with the chosen launch profile and opens the profile's page (`applicationUrl` with `launchUrl`).
+- **A Blazor Web App** with WebAssembly or Auto interactivity (`dotnet new blazor -int WebAssembly`): make the server project the startup project (the one that references `Microsoft.AspNetCore.Components.WebAssembly.Server`; its `.Client` project cannot be one, the server serves it). F5 debugs the server and its client in the browser at once. Components that are prerendered run on the server first, so a breakpoint in one can hit in the server too.
+
+The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug type (`"hosted": true` for a Blazor Web App's server). Both C# extensions have it.
+
+**The browser** must be based on Chromium, because the debugger reaches the app's .NET code through the Chrome DevTools protocol. The first one installed is used, in this order: Edge, Chrome, Chromium, Brave, Vivaldi, Opera. Edge and Chrome the C# extension starts itself; any other goes in as the JavaScript debugger's `runtimeExecutable` (in `browserConfig`). The browser starts with a profile of its own, without your bookmarks and extensions, and closes when debugging stops. Firefox and Safari cannot be used. Without any of these browsers, F5 starts only the app (a Blazor Web App's server in the debugger) and a message says that the browser's code is not debugged.
+
+**Ctrl+F5** and Start Without Debugging run the app without the debugger and open its page in your default browser, as for other web projects.
+
+**With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs: with the default, the app did not start. With `false` it uses the debugging proxy of the app's development server, and breakpoints hit.
 
 ## Startup profiles (several startup projects)
 
