@@ -122,11 +122,15 @@ describe('Solution with unloaded projects', () => {
 
     it('forgets an unloaded project that left the solution', async () => {
         const api = path.join(dir, 'Api', 'Api.csproj');
+        fs.mkdirSync(path.join(dir, 'Web'));
+        fs.writeFileSync(path.join(dir, 'Web', 'Web.csproj'), '<Project Sdk="Microsoft.NET.Sdk"></Project>');
+        fs.writeFileSync(file, '<Solution>\n  <Project Path="Api/Api.csproj" />\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
         await UnloadedProjects.setUnloadedMany(file, [api], true);
         solution = new Solution(file);
         await solution.ready;
 
-        await changeSolutionFile('<Solution>\n</Solution>\n');
+        // Web stays: a file without any project is taken a moment later (a half-written file looks like that, #32)
+        await changeSolutionFile('<Solution>\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
 
         expect(UnloadedProjects.list(file)).toEqual([]);
     });

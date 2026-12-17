@@ -7,6 +7,8 @@ Unreleased.
 ### Fixed
 
 - **Properties added by hand to the `Startup` configuration were lost** ([#31](https://github.com/hempe/vscode-dot-studio/issues/31)): `"justMyCode": false`, `symbolOptions`, `requireExactSource`, `env`, `logging`, `sourceFileMap` and the like disappeared whenever the extension wrote `Startup` again (Set as Startup Project, a launch profile or framework choice, renaming the startup project, `shinobi.debug.console` and the build settings). It now rewrites only the properties it writes itself and keeps the others with their comments, as Visual Studio keeps its debugging options; the same for the project entries and the compound of a startup profile and for the `StartupPreBuild` task in `tasks.json` (a `dependsOn` stays).
+- **Unloaded projects survive a replaced solution file:** a solution file read while `git checkout` or an editor's safe write replaces it (empty or half written) no longer loads the unloaded projects again, nor every project an open solution filter leaves out; the reload waits for the complete file (#32).
+- **Solution filters saved with a byte order mark open:** a `.slnf` saved as UTF-8 with BOM (Notepad, PowerShell 5's `Out-File -Encoding utf8`) opened with "Unexpected token" and was forgotten; it opens as in Visual Studio and MSBuild, and renaming its solution keeps the mark (#35).
 
 ## 1.3.0
 

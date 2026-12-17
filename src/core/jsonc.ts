@@ -14,10 +14,15 @@ export interface JsoncParseResult {
     errorOffsets: number[];
 }
 
+/** The text without a leading byte order mark, which `JSON.parse` and jsonc-parser refuse (Visual Studio, Notepad and PowerShell 5 write one) */
+export function stripBom(text: string): string {
+    return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+}
+
 export function parseJsonc(text: string): JsoncParseResult {
     const parseErrors: ParseError[] = [];
     // Visual Studio writes launchSettings.json (and others) with a byte order mark, which the parser takes for an invalid symbol
-    const value = parse(text.replace(/^\uFEFF/, ''), parseErrors, { allowTrailingComma: true, disallowComments: false });
+    const value = parse(stripBom(text), parseErrors, { allowTrailingComma: true, disallowComments: false });
     const errors = parseErrors.map(e => `${printParseErrorCode(e.error)} at offset ${e.offset}`);
     return { value, errors, errorOffsets: parseErrors.map(e => e.offset) };
 }
