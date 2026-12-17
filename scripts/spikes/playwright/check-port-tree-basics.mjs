@@ -216,7 +216,9 @@ try {
     await part('Open in Solution Explorer', async () => {
         // A second solution with one project (written now: with two at the start, the Solution Explorer would ask which to open)
         writeFileSync(join(ws.folder, 'Core.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');
-        await win.keyboard.press('Control+Shift+E');
+        // The Explorer by its activity bar item, not Ctrl+Shift+E: the paste before left the keyboard focus in the Solution Explorer's
+        // webview, and a key press there that moves the view away hung Playwright (runs 49634886387, 50170131712, Linux and Windows)
+        await win.locator('.activitybar [role=tab] a[aria-label^="Explorer"]').first().click();
         const file = win.locator('.explorer-folders-view .monaco-list-row', { hasText: /^Core\.slnx$/ }).first();
         await file.waitFor({ timeout: 10000 });
         await contextMenuOn(win, file, ['Open in Solution Explorer']);
