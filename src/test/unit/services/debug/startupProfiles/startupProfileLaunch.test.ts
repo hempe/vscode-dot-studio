@@ -194,6 +194,19 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         expect(launchJson()).toEqual({ version: '0.2.0', configurations: [API_CONFIG, WORKER_CONFIG], compounds: [COMPOUND] });
     }, 60000);
 
+    it("keeps a user's own properties of the profile entries when it rewrites them (justMyCode)", async () => {
+        await activate();
+        const edited = launchJson();
+        edited.configurations[0] = { ...edited.configurations[0], program: 'stale.dll', justMyCode: false };
+        edited.compounds[0] = { ...edited.compounds[0], stopAll: false, mine: 1 };
+        fs.writeFileSync(launchJsonPath(), JSON.stringify(edited, null, 4));
+
+        await refreshStartup();
+
+        expect(launchJson().configurations[0]).toEqual({ ...API_CONFIG, justMyCode: false });
+        expect(launchJson().compounds[0]).toEqual({ ...COMPOUND, mine: 1 });
+    }, 60000);
+
     it('leaves unloaded projects out of the launches, and starts them again once reloaded', async () => {
         await activate();
         env.unloaded = [path.join(env.workspacePath, 'Worker', 'Worker.csproj')];

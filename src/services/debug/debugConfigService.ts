@@ -12,7 +12,7 @@ import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
 
-import { compoundConfigurationNames, hasStartupProfileConfiguration, launchJsonHasSyntaxErrors, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
+import { compoundConfigurationNames, hasStartupProfileConfiguration, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
 import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } from './launch/targetFramework';
 import { Settings } from '../shared/settings';
 import { browserAction, LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
@@ -197,7 +197,8 @@ export class DebugConfigService {
                 'configurations',
                 (config: any) => config?.name === 'Startup',
                 startupConfig,
-                'first'
+                'first',
+                launchConfigurationKeys(startupConfig.type)
             );
 
             log.info(`Updated "Startup" configuration: project=${relativeProjectPath}, configuration=${configuration}, framework=${selectedFramework || 'auto'}`);
@@ -275,12 +276,14 @@ export class DebugConfigService {
             // A configuration named Startup clashes with the compound; the entries the previous compound listed go only when we wrote them (hidden)
             let text = removeArrayItems(original, 'configurations', (config: any) =>
                 config?.name === 'Startup' || (previous.includes(config?.name) && !names.includes(config?.name) && config?.presentation?.hidden === true));
-            // Inserted from the last, so new entries end up first and in the profile's order
+            // Inserted from the last, so new entries end up first and in the profile's order; a user's own properties stay
             for (const config of [...configs].reverse()) {
-                text = upsertArrayItem(text, 'configurations', (item: any) => item?.name === config.name, config, 'first');
+                text = upsertArrayItem(text, 'configurations', (item: any) => item?.name === config.name, config, 'first',
+                    launchConfigurationKeys((config as { type?: unknown }).type, true));
             }
             text = upsertArrayItem(text, 'compounds', (item: any) => item?.name === 'Startup',
-                { name: 'Startup', configurations: names, preLaunchTask: 'StartupPreBuild', stopAll: true, presentation: { order: 1 } }, 'first');
+                { name: 'Startup', configurations: names, preLaunchTask: 'StartupPreBuild', stopAll: true, presentation: { order: 1 } }, 'first',
+                STARTUP_COMPOUND_KEYS);
             if (text !== original) {
                 log.info(`Writing the startup profile to ${launchJsonPath}: ${names.join(', ')}`);
                 fs.writeFileSync(launchJsonPath, text, 'utf8');
