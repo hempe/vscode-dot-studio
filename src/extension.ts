@@ -144,6 +144,8 @@ export function activate(context: vscode.ExtensionContext) {
 
         // Let the solution provider handle the specific file change
         solutionWebviewProvider.handleFileChange(filePath, changeType);
+        // A test project file changed (TargetFrameworks, its test packages): the Test Explorer looks at it again, without a build
+        testExplorer.projectFilesChanged([filePath]);
     };
 
     // Context for when the workspace has .NET files: this extension also activates for its commands in other workspaces
@@ -204,6 +206,12 @@ export function activate(context: vscode.ExtensionContext) {
         // "Run Tests" / "Debug Tests" in the Solution Explorer context menu
         vscode.commands.registerCommand('shinobi.internal.runTests', (fsPath: string, debug: boolean) => testExplorer.runTestsAt(fsPath, debug))
     );
+    // Test projects added to or removed from the solution come and go in the Test Explorer
+    let solutionParseListener: vscode.Disposable | undefined;
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        solutionParseListener?.dispose();
+        solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer.solutionChanged());
+    }), { dispose: () => solutionParseListener?.dispose() });
 
     // Initialize framework dropdown service
     const frameworkDropdownService = new FrameworkDropdownService();
@@ -582,8 +590,13 @@ export function activate(context: vscode.ExtensionContext) {
     // Directory.Build.props/targets change what every project below contains, Directory.Packages.props its package versions
     const buildPropsWatcher = vscode.workspace.createFileSystemWatcher('**/Directory.{Build.props,Build.targets,Packages.props}');
     const handleBuildPropsChange = async (uri: vscode.Uri) => {
+        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+            return;
+        }
+        // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
+        testExplorer.projectFilesChanged([uri.fsPath]);
         // A version the NuGet manager wrote: it evaluates the projects itself, after the restore
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath)) || OwnWrites.isOwn(uri.fsPath)) {
+        if (OwnWrites.isOwn(uri.fsPath)) {
             return;
         }
         await reevaluateAllProjects();

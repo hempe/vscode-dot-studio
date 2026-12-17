@@ -1264,5 +1264,6 @@
   "There is no .nuget/NuGet.Config next to the solution.": "解决方案旁边没有 .nuget/NuGet.Config。",
   "A nuget.config already exists in the solution folder.": "解决方案文件夹中已存在 nuget.config。",
   "No solution is open.": "没有打开的解决方案。",
-  "The publish profile {0} no longer exists.": "发布配置文件 {0} 已不存在。"
+  "The publish profile {0} no longer exists.": "发布配置文件 {0} 已不存在。",
+  "{0}: the {1} runtime is not installed": "{0}：未安装 {1} 运行时"
 }

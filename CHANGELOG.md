@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+Unreleased.
+
+### Added
+
+- **The Testing view follows test project files without a build:** a framework taken out of `TargetFrameworks` loses its item, a new one shows *not built yet*; a project that gets a test package is listed (its tests after the next build), one added to or removed from the solution comes and goes; `Directory.Build.props` changes read the test projects below again. Edits from outside VS Code and branch switches count, once per burst of changes (like the C# Solution Explorer by Jomblebee). A framework whose runtime is missing says so plainly: *net9.0: the .NET 9.0 runtime is not installed* instead of `dotnet`'s error ([#9](https://github.com/hempe/vscode-dot-studio/issues/9)).
+
 ## 1.3.0
 
 Unreleased.

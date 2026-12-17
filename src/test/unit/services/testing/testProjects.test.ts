@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { chooseTestFramework, isTestProjectCandidate, multiTargetFrameworks, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { chooseTestFramework, isTestProjectCandidate, multiTargetFrameworks, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
 
 const project = (items: string, properties = '') =>
     `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${properties}</PropertyGroup><ItemGroup>${items}</ItemGroup></Project>`;
@@ -129,6 +129,12 @@ describe('projects MSBuild says are no test project', () => {
         expect(testProjectFrom('/r/Lib/Lib.csproj', unrestored, undefined, undefined, () => true)).toBeUndefined();
     });
 
+    it('keeps a project whose new test package is not restored yet (a package added from outside): it is a test project once built', () => {
+        const restored = JSON.stringify({ Properties: { IsTestProject: '', IsTestingPlatformApplication: '', TargetPath: '/r/A.dll', VSTestConsolePath: '/sdk/vstest.console.dll', ProjectAssetsFile: '/r/T/obj/project.assets.json' } });
+        expect(testProjectFrom('/r/T/T.csproj', restored, undefined, undefined, () => true, () => true)).toMatchObject({ targetPath: '/r/A.dll', notRestored: true });
+        expect(testProjectFrom('/r/Lib/Lib.csproj', restored, undefined, undefined, () => true, () => false)).toBeUndefined();
+    });
+
     it('keeps projects MSBuild calls test projects, or Microsoft.Testing.Platform apps', () => {
         expect(testProjectFrom('/r/T/T.csproj', json('true'))).toBeDefined();
         expect(testProjectFrom('/r/T/T.csproj', json('', 'true'))).toBeDefined();
@@ -174,5 +180,26 @@ describe('testAppCommand', () => {
 
     it('starts a .NET app with dotnet', () => {
         expect(testAppCommand(dll, ['--server'], 'win32')).toEqual({ command: 'dotnet', args: ['/r/bin/net10.0/T.dll', '--server'] });
+    });
+});
+
+describe('test packages a project references that its restore does not have yet', () => {
+    const assets = (...packages: string[]) => JSON.stringify({ project: { frameworks: {
+        'net8.0': { dependencies: Object.fromEntries(packages.map(id => [id, { target: 'Package', version: '[1.0.0, )' }])) },
+    } } });
+    const project = (...packages: string[]) => `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>${packages.map(id => `<PackageReference Include="${id}" Version="1.0.0" />`).join('')}</ItemGroup></Project>`;
+
+    it('finds a test package in the project file that the assets file does not list', () => {
+        expect(testPackagesNotRestored(project('Newtonsoft.Json', 'MSTest'), assets('Newtonsoft.Json'))).toBe(true);
+        expect(testPackagesNotRestored(project('xunit.v3'), assets())).toBe(true);
+    });
+
+    it('finds none when the restore has them, or the project names no test package', () => {
+        expect(testPackagesNotRestored(project('MSTest'), assets('mstest'))).toBe(false);
+        expect(testPackagesNotRestored(project('Newtonsoft.Json'), assets())).toBe(false);
+    });
+
+    it('takes an unreadable assets file as no answer', () => {
+        expect(testPackagesNotRestored(project('MSTest'), 'not json')).toBe(false);
     });
 });

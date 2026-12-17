@@ -31,7 +31,7 @@ Odd minor versions bring features and go out as pre-releases; even ones are bug 
 
 ## 1.5 (quick wins first, decided 2026-12-17)
 
-1. [ ] **Test Explorer follows test project changes without a build** (S-M, [#9](https://github.com/hempe/vscode-dot-studio/issues/9)): a changed test project file (a framework taken out of `TargetFrameworks`, a new test package) re-discovers that project, as jomblebee's does; and a missing runtime (`net8.0` not installed) gets a plain message naming the runtime instead of `dotnet`'s error
+1. [x] **Test Explorer follows test project changes without a build** (S-M, [#9](https://github.com/hempe/vscode-dot-studio/issues/9)): a changed test project file (a framework taken out of `TargetFrameworks`, a new test package) re-discovers that project, as jomblebee's does; and a missing runtime (`net8.0` not installed) gets a plain message naming the runtime instead of `dotnet`'s error
 2. [ ] **.NET Aspire** (S-M, check first): the AppHost is recognised as a startup project and F5 starts it — check whether the debugger attaches to the services and the dashboard link is offered; "Add .NET Aspire Orchestration" / ServiceDefaults through `dotnet new` templates
 3. [ ] **Container publish** (S-M): a publish profile option for the SDK's container publish (`dotnet publish -t:PublishContainer`: image name, tag, registry, base image; no Docker needed to build the image). Today profiles made in Visual Studio for a container registry only say "publish from Visual Studio"
 

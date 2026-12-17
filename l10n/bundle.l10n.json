@@ -1264,5 +1264,6 @@
   "There is no .nuget/NuGet.Config next to the solution.": "There is no .nuget/NuGet.Config next to the solution.",
   "A nuget.config already exists in the solution folder.": "A nuget.config already exists in the solution folder.",
   "No solution is open.": "No solution is open.",
-  "The publish profile {0} no longer exists.": "The publish profile {0} no longer exists."
+  "The publish profile {0} no longer exists.": "The publish profile {0} no longer exists.",
+  "{0}: the {1} runtime is not installed": "{0}: the {1} runtime is not installed"
 }
