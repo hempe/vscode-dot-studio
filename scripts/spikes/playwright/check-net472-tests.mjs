@@ -154,8 +154,10 @@ try {
         if (canRun) {
             check('every test of both net472 projects is discovered', testNames.every(name => seen.has(name)), JSON.stringify([...seen.keys()]));
         } else {
-            const text = await outputText();
-            check('without Mono: the Testing view says Mono is needed', await mono(), `${JSON.stringify(await rowTexts())} ${text.slice(-1500)}`);
+            // Without Mono, discovery lists the projects without tests (their tests need Mono to be read); the run says why (next part).
+            // Discovery itself does not always say it: on CI's ubuntu runner the rows were the two projects only (run 50165118541)
+            const rows = await rowTexts();
+            check('without Mono: both net472 projects are listed', ['Fx.XUnit2', 'Fx.XUnit3'].every(name => rows.some(row => row.includes(name))), JSON.stringify(rows));
         }
     });
 
