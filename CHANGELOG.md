@@ -1,13 +1,5 @@
 # Changelog
 
-## 1.4.0
-
-Unreleased.
-
-### Changed
-
-- **Error List: fixed errors leave at once, as in Visual Studio:** for an open file, the language server's live results replace the last build's entries (C# with Microsoft's or the Open VSX C# extension, F# with Ionide), so an error you fix leaves the Error List and the Solution Explorer's markers without a build ("Build + IntelliSense", Visual Studio's default). Files that are not open keep the build's entries; a file you close keeps what the language server last reported for it (a fixed error does not come back) until the next build. No background analysis of the whole solution is switched on.
-
 ## 1.3.0
 
 Unreleased.
@@ -33,10 +25,12 @@ Unreleased.
 
 ### Changed
 
+- **Error List: fixed errors leave at once, as in Visual Studio:** for an open file, the language server's live results replace the last build's entries (C# with Microsoft's or the Open VSX C# extension, F# with Ionide), so an error you fix leaves the Error List and the Solution Explorer's markers without a build ("Build + IntelliSense", Visual Studio's default). Files that are not open keep the build's entries; a file you close keeps what the language server last reported for it (a fixed error does not come back) until the next build. No background analysis of the whole solution is switched on.
 - **Start with Hot Reload is now Start with dotnet watch (Hot Reload)** (the project's Debug submenu, the ▷ menu of the toolbar, the command palette): it runs the project under `dotnet watch` without the debugger, and the old name let people expect Visual Studio's Hot Reload in a debug session, which neither C# extension's debugger can do (the .NET runtime refuses code changes while a debugger is attached). The README and the docs say how it works; to debug changed code, restart with Ctrl+Shift+F5.
 
 ### Fixed
 
+- **The refactorings stopped for the rest of the window after a project reload:** Ctrl+. asks for several actions at once, and when the language server had dropped our handlers (a reload of a project or the solution), each request registered them again at the same time; one met the other's registration ("already registered"), and the warning "The refactorings of Shinobi .NET Studio cannot run in the language server of …" came up with only the server's own entries left in Ctrl+.. The requests now share one registration.
 - **Project Properties on Windows: Clear right after Override here failed** (`EBUSY` on the project file): MSBuild, asked again after the first write, was still reading the file, and Windows lets nobody write a file .NET is reading. The write is now tried again for about three seconds.
 - **Attach to Process on Windows with a solution under a folder with non-ASCII characters** (`Prüfung-测试`): the list read the process list of Windows PowerShell in the console's code page, so the paths came out as `Pr�fung-??`, a program started as its own `.exe` was missing and the others showed the broken path. The list now arrives intact (code review A5-12).
 - **Attach to Process on Windows sometimes showed no list:** the first process list of Windows PowerShell after Windows started took up to 9 seconds on an idle machine and could pass the 15-second limit on a busy one; the picker never opened and the message saying why was gone after a few seconds. The picker now opens at once and shows that it is listing, waits up to 60 seconds and says in plain words when PowerShell does not answer; a failing or unreadable process list is reported instead of "No running .NET processes found".

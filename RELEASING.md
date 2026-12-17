@@ -60,7 +60,7 @@ No long-lived token is needed in the end: Open VSX supports *trusted publishing*
 
 The website in `site/` is deployed by `.github/workflows/pages.yml` when a stable release is published (pre-releases leave it alone), or by hand (Actions > Pages > Run workflow).
 
-- [ ] Before the first stable release after the site was added (1.4): GitHub > the repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**. Without it the Pages run fails.
+- [ ] Once, before the site's first deployment (with 1.3.0, decided 2026-12-17): GitHub > the repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**. Without it the Pages run fails. 1.3.0 is a pre-release, which the workflow leaves alone, so its first deployment is started by hand (Actions > Pages > Run workflow, on master) before the tag; the README and `homepage` in `package.json` link the site from 1.3.0 on.
 
 **First release**
 

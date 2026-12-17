@@ -102,6 +102,27 @@ describe('CSharpServer', () => {
         ]);
     });
 
+    it('two requests that both find the handler gone register again once, together, and both get through (they raced, one gave up for the window)', async () => {
+        let registered = true;
+        let lost = true; // the server dropped our handlers (a project reload) but still knows the registration
+        send.mockImplementation(async (type: { method: string }) => {
+            await new Promise(resolve => setTimeout(resolve, 0)); // answers come later, so the two requests interleave
+            if (type.method.includes('deactivate')) { registered = false; return {}; }
+            if (type.method.includes('activate')) {
+                if (registered) { throw new Error("Extension '/x.dll' is already registered."); }
+                registered = true;
+                lost = false;
+                return {};
+            }
+            if (lost) { throw new Error('No handler found for message H.'); }
+            return { response: '{"value":{"ok":3}}' };
+        });
+        const server = new CSharpServer(['/x.dll']);
+        await expect(Promise.all([server.document(uri, 'H', {}), server.document(uri, 'H', {})])).resolves.toEqual([{ ok: 3 }, { ok: 3 }]);
+        expect(send.mock.calls.filter(call => call[0].method.includes('deactivate'))).toHaveLength(1);
+        expect(showWarningMessage).not.toHaveBeenCalled();
+    });
+
     it('falls back to the old name ("dipatch") on a server that does not know the new one, and keeps it', async () => {
         send.mockImplementation(async (type: { method: string }) => {
             if (type.method.includes('activate')) { return {}; }

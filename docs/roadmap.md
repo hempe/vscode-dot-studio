@@ -21,11 +21,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 ## 1.4 (stable)
 
-1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the bugs found in it, released as stable with the website (`site/`, GitHub Pages from master). No new features in 1.4.
-
-A fix for what people coming from Visual Studio notice first (decided 2026-12-15, part of 1.4; Hot Reload while debugging, the second one, is not possible and moved to On request on 2026-12-17):
-
-1. [x] **Error List: fixed errors leave at once** (S): in Visual Studio an error fixed in an open document leaves the Error List as soon as IntelliSense no longer reports it; here a build's entry stays until the next build. For open files the live results replace the build's entries; files that are not open keep the build's result (no full-solution analysis by default). **Built and checked** (both C# extensions, F# with Ionide; Playwright on Linux and Windows)
+1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the small fixes for bugs found in it, released as stable; no new features. Until 1.3.0 is released, fixes go into 1.3 itself; the `1.4` branch is made from the `v1.3.0` tag when the first fix for a released bug comes. If no bugs come up, 1.4.0 is 1.3 as it is.
 
 ## Versions
 

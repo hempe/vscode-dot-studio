@@ -8,6 +8,8 @@
 
 <sub>\* Not tried past their login screens: both need an account. The extension loads in both (Cursor 3.29, Windsurf 3.12, November 2026). If you use one, an [issue](https://github.com/hempe/vscode-dot-studio/issues) saying what works is welcome.</sub>
 
+**Website:** [hempe.github.io/vscode-dot-studio](https://hempe.github.io/vscode-dot-studio/): the features, how they compare with Visual Studio, and the checks behind each release.
+
 ## Install
 
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/shinobi.dotnet-studio.svg)](https://marketplace.visualstudio.com/items?itemName=shinobi.dotnet-studio)
