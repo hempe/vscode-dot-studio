@@ -21,9 +21,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 ## 1.4 (stable)
 
-1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the bugs found in it, released as stable with the website (`site/`, GitHub Pages from master). No new features in 1.4. If no bugs come up, 1.4.0 is 1.3 as it is.
-
-- [ ] [#20](https://github.com/hempe/vscode-dot-studio/issues/20): on Windows, `shinobi.debug.console` set to `externalTerminal` and `net472` test projects (reported, to confirm on the Windows CI runner)
+1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the small fixes for bugs found in it, released as stable; no new features. Until 1.3.0 is released, fixes go into 1.3 itself; the `1.4` branch is made from the `v1.3.0` tag when the first fix for a released bug comes. If no bugs come up, 1.4.0 is 1.3 as it is.
 
 ## Versions
 
