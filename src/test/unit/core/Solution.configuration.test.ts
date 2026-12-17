@@ -84,13 +84,13 @@ describe('Solution and the active configuration', () => {
         expect(evaluate).toHaveBeenCalledWith(api);
     });
 
-    it('evaluates the projects again when the solution file changes (Configuration Manager may have mapped them anew)', async () => {
+    it('evaluates the projects again when the solution file changes their mapping (Configuration Manager mapped them anew)', async () => {
         solution = new Solution(file);
         await solution.ready;
         await settle();
         evaluate.mockClear();
 
-        fs.writeFileSync(file, '<Solution>\n  <Configurations>\n    <BuildType Name="Debug" />\n    <BuildType Name="Release" />\n  </Configurations>\n  <Project Path="Api/Api.csproj" />\n</Solution>\n');
+        fs.writeFileSync(file, '<Solution>\n  <Project Path="Api/Api.csproj">\n    <BuildType Solution="Debug|*" Project="Release" />\n  </Project>\n</Solution>\n');
         for (const handler of watchers.find(entry => watchesFile(entry.pattern, file))!.change) {
             await handler();
         }
