@@ -166,6 +166,35 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 
 **The difference from Visual Studio:** Visual Studio applies code changes inside an F5 debug session (its debugger applies them: Edit and Continue). Here neither C# extension's debugger can, which is why the command names `dotnet watch`: the .NET runtime refuses changes while a debugger is attached. Use F5 to debug and **Start with dotnet watch (Hot Reload)** to change a running app; while you debug, restart with Ctrl+Shift+F5 to run changed code. What was tried (2026-12-15, SDK 10.0.114): with Microsoft's C# extension (`ms-dotnettools.csharp` 11.10.7, debugger vsdbg) or the Open VSX one (`muhammad-sammy.csharp`, debugger netcoredbg 3.2.0-1) attached to the app `dotnet watch` runs, the next edit fails with "Assembly updates cannot be applied while a debugger is attached." and "Further changes won't be applied to this process."; the app keeps the old code until it restarts. Breakpoints in the changed lines are not bound with vsdbg and stop in the old code with netcoredbg. Once `dotnet watch` has applied an edit, neither debugger can attach to that process until it restarts. Only Visual Studio and Microsoft's C# Dev Kit, which this extension does not use, make the debugger apply changes.
 
+## .NET Aspire
+
+An Aspire solution (for example `dotnet new aspire-starter`) shows like any other: the AppHost, ServiceDefaults and the services. Right-click the AppHost > **Set as Startup Project** and pick its launch profile; F5 and Ctrl+F5 build and start the AppHost, which starts the dashboard and the services. Visual Studio's Aspire template makes the AppHost the startup project; here you choose it once, as for any solution. Stop ends the AppHost, the orchestrator (DCP) and every service.
+
+**The dashboard opens logged in.** With a launch profile that has `launchBrowser` (the templates' `https` and `http` do), the browser opens the dashboard with its login token once the AppHost logs "Login to the dashboard at ...". The first "Now listening on" an AppHost logs is the dashboard's own address, whose page asks for the token. The URL is also in the Debug Console or the terminal.
+
+**The Aspire CLI.** An AppHost of Aspire 17 or later builds only with the Aspire CLI (`aspire`) on PATH: without it the build fails with error ASPIRE009. Set as Startup Project and a failed F5 build of such an AppHost say so, with the install command and a link to [get.aspire.dev](https://get.aspire.dev):
+
+| | |
+|---|---|
+| Linux, macOS | `curl -sSL https://aspire.dev/install.sh \| bash` |
+| Windows (PowerShell) | `irm https://aspire.dev/install.ps1 \| iex` |
+
+Restart VS Code afterwards: it reads PATH when it starts. AppHosts of Aspire 8, 9 and 13 build without the CLI. A project that sets `AspireCliPath` or `AspireCliBundlePath` is not checked.
+
+**The `http` profile.** The templates' `http` profile does not start as it is: the AppHost refuses an `http://` `applicationUrl` unless the profile's `environmentVariables` have `"ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true"`. Visual Studio shows the same error. Use `https`, or add the variable.
+
+**Breakpoints in the services.** The AppHost starts the services as processes of its own. Which of them the debugger stops in depends on the C# extension:
+
+| Installed | F5 on the AppHost | Breakpoints |
+|---|---|---|
+| Microsoft's C# extension and Microsoft's [Aspire extension](https://marketplace.visualstudio.com/items?itemName=microsoft-aspire.aspire-vscode) (`microsoft-aspire.aspire-vscode`) | the `Startup` configuration is the Aspire extension's (`"type": "aspire"`): it runs the AppHost through the Aspire CLI and starts every service in a debug session of its own | AppHost and services |
+| Microsoft's C# extension only | `coreclr`: the AppHost in the debugger, the services without it. A notification suggests the Aspire extension (**Install**, **Not Now**, **Don't Ask Again**) | AppHost only |
+| The Open VSX C# extension (`muhammad-sammy.csharp`) | `coreclr`, as above. The Aspire extension does not help here: it debugs .NET only with Microsoft's C# extension (it looks for the ID `ms-dotnettools.csharp`), and with the Open VSX one it runs everything without a debugger | AppHost only |
+
+C# Dev Kit is not needed for any of it. Installing or removing the Aspire extension rewrites the `Startup` configuration with the same launch profile; the profile picker, the status bar and the `StartupPreBuild` build stay as they are. With the Aspire extension the dashboard opens in the default browser when the profile has `launchBrowser`; otherwise its setting `aspire.dashboardBrowser` decides. Its own view (resources, logs, restart) is there too.
+
+**Project templates.** The Aspire templates are not part of the .NET SDK. After `dotnet new install Aspire.ProjectTemplates`, **Add > New Project...** lists them (Aspire Starter App, AppHost, ServiceDefaults, test projects). Visual Studio's **Add > .NET Aspire Orchestrator Support** is not there yet.
+
 ## HTTPS development certificate
 
 ASP.NET Core's `https://localhost` needs the HTTPS development certificate, and the browser warns about it until the system trusts it. When a project starts with a launch profile that has an `https://` entry in its `applicationUrl` (F5, Ctrl+F5, Start New Instance, Start Without Debugging, Start with dotnet watch (Hot Reload), or a startup profile with such a project), the extension checks the certificate once per VS Code window with `dotnet dev-certs https --check-trust-machine-readable`.

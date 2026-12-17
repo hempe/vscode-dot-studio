@@ -66,6 +66,8 @@ import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { attachToProcess } from './services/debug/attach/attachToProcess';
 import { startWithHotReload } from './services/debug/hotReload/startWithHotReload';
 import { initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
+import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
+import { isAspireAppHostFile } from './services/debug/aspire/aspireAppHost';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
@@ -122,6 +124,14 @@ export function activate(context: vscode.ExtensionContext) {
 
     void checkCSharpExtension(context);
     initDevCertCheck(context);
+    initAspireHints(context);
+    // An AppHost starts through Microsoft's Aspire extension once it is installed (and as a coreclr program again without it)
+    context.subscriptions.push(vscode.extensions.onDidChange(() => {
+        const startup = DebugConfigService.getStartupProject();
+        if (startup && isAspireAppHostFile(startup)) {
+            void DebugConfigService.refreshStartupConfiguration();
+        }
+    }));
 
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;
@@ -536,6 +546,11 @@ export function activate(context: vscode.ExtensionContext) {
             if (solutionPath && event.exitCode !== undefined && event.exitCode !== 0
                 && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild')) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
+            }
+            // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install
+            const startupProject = task.name === 'StartupPreBuild' && event.exitCode ? DebugConfigService.getStartupProject() : null;
+            if (startupProject) {
+                showMissingCliAfterFailedBuild(startupProject);
             }
             if (task.definition.type === DOTNET_TASK_TYPE && task.definition.action === 'pack' && event.exitCode === 0) {
                 void reportPacked(task.definition.target);

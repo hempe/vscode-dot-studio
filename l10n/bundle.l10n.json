@@ -1302,5 +1302,9 @@
   "No value for {0}: the neutral value is used.": "No value for {0}: the neutral value is used.",
   "Open XML": "Open XML",
   "Value": "Value",
-  "{0}: the {1} runtime is not installed": "{0}: the {1} runtime is not installed"
+  "{0}: the {1} runtime is not installed": "{0}: the {1} runtime is not installed",
+  "Copy Install Command": "Copy Install Command",
+  "Open get.aspire.dev": "Open get.aspire.dev",
+  "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not on PATH. Install it with {1} and restart the editor.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not on PATH. Install it with {1} and restart the editor.",
+  "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.": "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts."
 }

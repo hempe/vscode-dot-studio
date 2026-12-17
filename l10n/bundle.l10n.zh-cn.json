@@ -1302,5 +1302,9 @@
   "No value for {0}: the neutral value is used.": "{0} 没有值：将使用非特定语言值。",
   "Open XML": "打开 XML",
   "Value": "值",
-  "{0}: the {1} runtime is not installed": "{0}：未安装 {1} 运行时"
+  "{0}: the {1} runtime is not installed": "{0}：未安装 {1} 运行时",
+  "Copy Install Command": "复制安装命令",
+  "Open get.aspire.dev": "打开 get.aspire.dev",
+  "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not on PATH. Install it with {1} and restart the editor.": "{0} 是 Aspire AppHost，只有安装了 Aspire CLI 才能生成，但 PATH 中找不到它。请使用 {1} 安装，然后重新启动编辑器。",
+  "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.": "安装 Microsoft 的 Aspire 扩展，即可同时调试 {0} 的服务：按 F5 后，AppHost 启动的每个项目中的断点都会命中。"
 }
