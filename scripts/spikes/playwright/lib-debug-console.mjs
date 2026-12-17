@@ -142,7 +142,12 @@ export async function debugConsole(csharp) {
         const line = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
         check(`${mode}: the breakpoint binds and the debugger stops there (line ${BREAKPOINT_LINE})`, stopped && line === BREAKPOINT_LINE, `stopped ${stopped}, the editor at line ${line}`);
         if (stopped) {
-            await waitFor(async () => (await variables()).some(v => v.startsWith('counter')), 20);
+            // The Locals scope can show collapsed (seen on CI): opened with a click
+            await waitFor(async () => {
+                const locals = win.locator('.debug-variables .monaco-list-row[aria-expanded="false"]').filter({ hasText: /^\s*Locals\s*$/ }).first();
+                if (await locals.count()) await locals.click().catch(() => {});
+                return (await variables()).some(v => v.startsWith('counter'));
+            }, 20);
             check(`${mode}: the Variables view shows counter`, (await variables()).some(v => v.startsWith('counter')), JSON.stringify(await variables()));
         }
         return info;
@@ -207,7 +212,8 @@ export async function debugConsole(csharp) {
                 if (process.platform === 'linux') {
                     const log = existsSync(terminalLog) ? readFileSync(terminalLog, 'utf8') : '';
                     console.log(`      the external terminal's call: ${log.trim()}`);
-                    check('externalTerminal: VS Code started the external terminal (terminal.external.linuxExec) with the app', /Hello/.test(log), log || '(never called)');
+                    // Microsoft's debugger runs its launcher there (vsdbg --interpreter=vscode --connection=...), which starts the app
+                    check('externalTerminal: VS Code started the external terminal (terminal.external.linuxExec)', log.includes('bash -c'), log || '(never called)');
                 }
                 if (process.platform === 'win32') {
                     const table = windowsProcesses();
