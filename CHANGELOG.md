@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+Unreleased.
+
+### Fixed
+
+- **Errors of a closed file no longer show twice:** with the C# server's full-solution analysis (`dotnet.backgroundAnalysis.compilerDiagnosticsScope: fullSolution`), a closed file's errors were listed in the Error List, and counted by the tree's markers, both as saved from the open file and as the server kept reporting them, until the next build; now each shows once, and the server's newer results for the closed file replace the saved ones (#33).
+
 ## 1.3.0
 
 Unreleased.

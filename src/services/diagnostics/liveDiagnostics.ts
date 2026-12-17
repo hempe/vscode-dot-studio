@@ -28,7 +28,11 @@ const isErrorOrWarning = (diagnostic: vscode.Diagnostic) =>
     diagnostic.severity === vscode.DiagnosticSeverity.Error || diagnostic.severity === vscode.DiagnosticSeverity.Warning;
 
 const signature = (diagnostics: readonly vscode.Diagnostic[]) =>
-    diagnostics.map(d => `${d.severity}|${d.range.start.line}|${typeof d.code === 'object' ? d.code.value : d.code ?? ''}|${d.message}`).join('\n');
+    diagnostics.map(key).join('\n');
+
+/** Severity, position, code and message: the same diagnostic reported twice has the same key */
+const key = (d: vscode.Diagnostic) =>
+    `${d.severity}|${d.range.start.line}|${d.range.start.character}|${typeof d.code === 'object' ? d.code.value : d.code ?? ''}|${d.message}`;
 
 /**
  * Visual Studio's "Build + IntelliSense": for an open file the language server's live results replace the
@@ -42,10 +46,15 @@ const signature = (diagnostics: readonly vscode.Diagnostic[]) =>
  * - Only files a language server reports on become live (`liveFile`): another extension's diagnostics (a spell checker) in an
  *   F# file without Ionide do not hide the build's.
  * - A file is open while it has an editor tab; open in two editors, closing one changes nothing.
+ * - A language server that reports on closed files too (C# with `compilerDiagnosticsScope` fullSolution) keeps reporting the
+ *   saved errors: each is listed once. Once it reports other errors or warnings for the closed file, its results replace the saved
+ *   ones (also when it then reports nothing) until the next build. A server that clears a closed file's diagnostics changes nothing.
  */
 export class LiveDiagnostics {
     private readonly _live = new Map<string, Entry>();
     private readonly _closed = new Map<string, Entry>();
+    /** Closed live files the language server reported other errors for after closing: its results count, not the saved ones */
+    private readonly _reported = new Set<string>();
     private readonly _buildSignatures = new Map<string, string>();
 
     /** `liveFile`: whether a language server reports on an open file (by default every file of LIVE_EXTENSIONS) */
@@ -78,6 +87,7 @@ export class LiveDiagnostics {
             // A closed live file whose build entries changed: a build ran (one not seen starting), its result counts again
             if (buildChanged) {
                 this._closed.delete(file);
+                this._reported.delete(file);
             }
 
             const isOpen = open.has(file) && this._liveFile(file);
@@ -90,14 +100,28 @@ export class LiveDiagnostics {
                 continue;
             }
             const closed = this._closed.get(file);
-            result.push(closed ? [uri, [...closed[1], ...live]] : [uri, diagnostics]);
+            if (!closed) {
+                result.push([uri, diagnostics]);
+                continue;
+            }
+            const liveErrors = live.filter(isErrorOrWarning);
+            if (liveErrors.length && signature(liveErrors) !== signature(closed[1])) {
+                this._reported.add(file);
+            }
+            if (this._reported.has(file)) {
+                result.push([uri, live]);
+                continue;
+            }
+            // The saved errors the server still reports are listed once
+            const reported = new Set(live.map(key));
+            result.push([uri, [...closed[1].filter(d => !reported.has(key(d))), ...live]]);
         }
         for (const file of [...this._buildSignatures.keys()].filter(file => !present.has(file))) {
             this._buildSignatures.delete(file);
         }
         // Closed live files the language server no longer reports on and the build has nothing for
         for (const [file, closed] of this._closed) {
-            if (!present.has(file) && closed[1].length) {
+            if (!present.has(file) && closed[1].length && !this._reported.has(file)) {
                 result.push(closed);
             }
         }
@@ -109,6 +133,7 @@ export class LiveDiagnostics {
         const live = this._live.get(file);
         if (live) {
             this._live.delete(file);
+            this._reported.delete(file);
             this._closed.set(file, [live[0], live[1].filter(isErrorOrWarning)]);
         }
     }
@@ -116,5 +141,6 @@ export class LiveDiagnostics {
     /** A build started: closed files list the build's result again */
     buildStarted(): void {
         this._closed.clear();
+        this._reported.clear();
     }
 }
