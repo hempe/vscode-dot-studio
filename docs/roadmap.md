@@ -25,7 +25,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 A fix for what people coming from Visual Studio notice first (decided 2026-12-15, part of 1.4; Hot Reload while debugging, the second one, is not possible and moved to On request on 2026-12-17):
 
-1. [ ] **Error List: fixed errors leave at once** (S): in Visual Studio an error fixed in an open document leaves the Error List as soon as IntelliSense no longer reports it; here a build's entry stays until the next build. For open files the live results replace the build's entries; files that are not open keep the build's result (no full-solution analysis by default). **Built and checked** (both C# extensions, F# with Ionide; Playwright on Linux and Windows) on branch `feature/error-list-live`; merges after 1.3.0 is released
+1. [x] **Error List: fixed errors leave at once** (S): in Visual Studio an error fixed in an open document leaves the Error List as soon as IntelliSense no longer reports it; here a build's entry stays until the next build. For open files the live results replace the build's entries; files that are not open keep the build's result (no full-solution analysis by default). **Built and checked** (both C# extensions, F# with Ionide; Playwright on Linux and Windows)
 
 ## Versions
 

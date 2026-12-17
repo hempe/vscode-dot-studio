@@ -1,9 +1,12 @@
 jest.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
+    extensions: { getExtension: jest.fn() },
 }), { virtual: true });
 
-import { collectDiagnostics, countDiagnostics, countFiles, documentationUrl } from '../../../../services/diagnostics/diagnosticsService';
+import * as vscode from 'vscode';
+
+import { collectDiagnostics, countDiagnostics, countFiles, documentationUrl, hasLanguageServer, isBuildTask } from '../../../../services/diagnostics/diagnosticsService';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
 
 const ALL = { errors: true, warnings: true, infos: true };
@@ -132,5 +135,49 @@ describe('severity filter and documentation links', () => {
         expect(documentationUrl('IDE0090')).toBe('https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0090');
         expect(documentationUrl('CA1822')).toBe('https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1822');
         expect(documentationUrl('NETSDK1226')).toBe('https://learn.microsoft.com/dotnet/core/tools/sdk-errors/netsdk1226');
+    });
+});
+
+describe('isBuildTask', () => {
+    test('a task with $msCompile or of the Build group is a build', () => {
+        expect(isBuildTask({ problemMatchers: ['$msCompile'], group: undefined })).toBe(true);
+        expect(isBuildTask({ problemMatchers: [], group: { id: 'build' } as any })).toBe(true);
+        expect(isBuildTask({ problemMatchers: ['$tsc'], group: { id: 'test' } as any })).toBe(false);
+    });
+
+    // tasks.json's `"problemMatcher": { "base": "$msCompile", ... }` does not reach the API's problemMatchers (only names do), and a task
+    // need not be in the Build group: such a task is still a build when it runs dotnet build / MSBuild
+    test('a task without $msCompile and outside the Build group is a build when it runs dotnet build or MSBuild', () => {
+        const process = (command: string, args: string[] = []) => ({ problemMatchers: [], group: undefined, execution: { process: command, args } as any });
+        const shell = (commandLine: string) => ({ problemMatchers: [], group: undefined, execution: { commandLine } as any });
+        expect(isBuildTask(process('dotnet', ['build', 'src/Api/Api.csproj']))).toBe(true);
+        expect(isBuildTask(process('/usr/share/dotnet/dotnet', ['msbuild', '-t:Rebuild']))).toBe(true);
+        expect(isBuildTask(process('C:\\Program Files\\dotnet\\dotnet.exe', ['test']))).toBe(true);
+        expect(isBuildTask(process('dotnet', ['publish', '-c', 'Release']))).toBe(true);
+        expect(isBuildTask(process('msbuild.exe', ['Api.sln']))).toBe(true);
+        expect(isBuildTask(shell('dotnet build Api.sln /property:GenerateFullPaths=true'))).toBe(true);
+        expect(isBuildTask({ problemMatchers: [], group: undefined, execution: { command: 'dotnet', args: ['build'] } as any })).toBe(true);
+        expect(isBuildTask(process('dotnet', ['restore']))).toBe(false);
+        expect(isBuildTask(process('dotnet', ['ef', 'migrations', 'list']))).toBe(false);
+        expect(isBuildTask(shell('npm run build'))).toBe(false);
+        expect(isBuildTask({ problemMatchers: [], group: undefined })).toBe(false);
+    });
+});
+
+describe('hasLanguageServer', () => {
+    const installed = (...ids: string[]) => (vscode.extensions.getExtension as jest.Mock).mockImplementation((id: string) => ids.includes(id) ? {} : undefined);
+
+    test('C# files with either C# extension, F# files with Ionide only, .vb never', () => {
+        installed('muhammad-sammy.csharp');
+        expect(hasLanguageServer('/repo/Api/A.cs')).toBe(true);
+        expect(hasLanguageServer('/repo/Lib/Lib.fs')).toBe(false);
+        installed('ms-dotnettools.csharp', 'Ionide.Ionide-fsharp');
+        expect(hasLanguageServer('/repo/Api/A.cs')).toBe(true);
+        expect(hasLanguageServer('/repo/Lib/Lib.fs')).toBe(true);
+        expect(hasLanguageServer('/repo/Lib/Lib.fsi')).toBe(true);
+        expect(hasLanguageServer('/repo/Vb/Module1.vb')).toBe(false);
+        expect(hasLanguageServer('/repo/Api/Api.csproj')).toBe(false);
+        installed();
+        expect(hasLanguageServer('/repo/Api/A.cs')).toBe(false);
     });
 });

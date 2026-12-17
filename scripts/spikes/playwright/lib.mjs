@@ -1,7 +1,7 @@
 // Helpers to drive the real VS Code through Playwright: a throwaway profile, a copy of the sample solution, the Solution
 // Explorer's webview frame. Run a check through run.sh (own Xvfb display).
 import { _electron as electron } from 'playwright-core';
-import { exec, spawn } from 'node:child_process';
+import { exec, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -66,17 +66,23 @@ export function prepareWorkspace(settings = {}, files = {}) {
 const template = join(tempRoot, 'shinobi-pw-profile-template');
 
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
- *  { csharp: true } adds the C# extension (the language server takes a while to start); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
+ *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
+ *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
  *  later runs start from a copy of it and need no dialog (about 10 s less). */
 export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
     if (csharp) {
         // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
         mkdirSync(join(work, 'extensions'), { recursive: true });
-        for (const [dir, prefix] of [['.vscode-oss', 'muhammad-sammy.csharp-'], ['.vscode', 'ms-dotnettools.csharp-'], ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']]) {
+        const openVsx = csharp === 'open-vsx';
+        const wanted = [['.vscode-oss', 'muhammad-sammy.csharp-'], ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
+        for (const [dir, prefix] of wanted) {
             const root = join(homedir(), dir, 'extensions');
             const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
+            if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
             if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));
         }
+        const linked = readdirSync(join(work, 'extensions')).filter(n => /csharp-/.test(n));
+        console.log(`C# extension: ${linked.join(', ')}`);
     }
     const warm = existsSync(template);
     if (warm) cpSync(template, join(work, 'profile'), { recursive: true });
@@ -284,6 +290,23 @@ export async function reopen(win, frame, name) {
     await row.click();
     await win.keyboard.press('ArrowLeft'); await win.waitForTimeout(400);
     await win.keyboard.press('ArrowRight'); await win.waitForTimeout(800);
+}
+
+/** Installs an extension (ID or .vsix) into the test profile (its own extensions and user data folders, never the user's) with the CLI of the
+ *  VS Code under test: CODE_EXECUTABLE (CI, Microsoft's VS Code: the Marketplace) or Code - OSS (Open VSX). Call before launch(). */
+export async function installExtension({ work }, extension) {
+    const target = ['--install-extension', extension, '--extensions-dir', join(work, 'extensions'), `--user-data-dir=${join(work, 'profile')}`];
+    // No VSCODE_* of the shell this runs in: VSCODE_IPC_HOOK_CLI would hand the command to the editor that owns that terminal
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^VSCODE_|^ELECTRON_RUN_AS_NODE$/.test(k)));
+    if (process.env.CODE_EXECUTABLE) {
+        const { resolveCliArgsFromVSCodeExecutablePath } = await import('@vscode/test-electron');
+        const [cli] = resolveCliArgsFromVSCodeExecutablePath(process.env.CODE_EXECUTABLE);
+        execFileSync(cli, target, { stdio: 'inherit', shell: process.platform === 'win32', env });
+        return;
+    }
+    const main = process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs';
+    execFileSync(process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron', [join(main, '..', 'out/cli.js'), main, ...target],
+        { stdio: 'inherit', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } });
 }
 
 /** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch(). */
