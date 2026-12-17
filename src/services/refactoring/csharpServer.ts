@@ -97,6 +97,8 @@ const ISSUES = 'https://github.com/hempe/vscode-dot-studio/issues/new';
 /** Messages to the handlers of our assembly in the Roslyn language server of the C# extension */
 export class CSharpServer {
     private activated: Promise<unknown> | undefined;
+    /** The forced registration running now (see activate) */
+    private forcing?: Promise<unknown>;
     private dispatchMethod = DISPATCH_DOCUMENT;
     /** The assembly whose handlers the server knows (the one for its Roslyn) */
     private assembly = 0;
@@ -130,11 +132,28 @@ export class CSharpServer {
      * the registration is dropped and made again.
      */
     private activate(force = false): Promise<unknown> {
+        // A forced registration that is running is shared: two requests that both found the handler gone (Ctrl+. asks several at once
+        // after a project reload) each dropped and made the registration, the second's activation then met the first's and failed
+        // with "already registered", and the refactorings gave up for the window
+        if (force && this.forcing) {
+            return this.forcing;
+        }
         if (!this.activated || force) {
-            this.activated = this.register(force).catch(error => {
-                this.activated = undefined;
+            const activation = this.register(force).catch(error => {
+                if (this.activated === activation) {
+                    this.activated = undefined;
+                }
                 throw error;
             });
+            this.activated = activation;
+            if (force) {
+                this.forcing = activation;
+                void activation.finally(() => {
+                    if (this.forcing === activation) {
+                        this.forcing = undefined;
+                    }
+                }).catch(() => undefined);
+            }
         }
         return this.activated;
     }
