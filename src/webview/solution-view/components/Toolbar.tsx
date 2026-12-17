@@ -21,7 +21,7 @@ const icon = (name: string) => <span className={`codicon codicon-${name}`} aria-
 const startItems = (): readonly MenuItem[] => [
     { id: 'debug', label: t('Start Debugging') },
     { id: 'startWithoutDebugging', label: t('Start Without Debugging') },
-    { id: 'startWithHotReload', label: t('Start with Hot Reload') },
+    { id: 'startWithHotReload', label: t('Start with dotnet watch (Hot Reload)') },
     { id: 'attachToProcess', label: t('Attach to Process...'), separatorBefore: true },
 ];
 

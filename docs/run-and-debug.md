@@ -34,7 +34,7 @@ IIS Express, Docker and similar profiles don't apply.
 | **Ctrl+F5** | Runs the startup project without the debugger. Also in the Solution Explorer's toolbar |
 | **Debug > Start New Instance** | On any project that can be started: builds it and starts it in the debugger next to what already runs, without making it the startup project |
 | **Debug > Start Without Debugging** | The same without the debugger |
-| **Debug > Start with Hot Reload** | Runs the project with `dotnet watch`: code changes apply while it runs, see [Hot Reload](#hot-reload) |
+| **Debug > Start with dotnet watch (Hot Reload)** | Runs the project with `dotnet watch`: code changes apply while it runs, see [Hot Reload](#hot-reload) |
 
 **Where the console goes.** The program's input and output are in a VS Code terminal. The setting `shinobi.debug.console` (see [Settings](settings.md#run--debug)) switches that to `externalTerminal`, a console window of its own as in Visual Studio's console applications, or to `internalConsole`, the Debug Console (which has no input). It applies to the next start: the `Startup` configuration in `launch.json` is rewritten when you change it, and the startup profiles use it when they start; a configuration you wrote yourself keeps its own `console`.
 
@@ -146,7 +146,7 @@ Without the picker, a launch configuration in `.vscode/launch.json` does the sam
 
 ## Hot Reload
 
-Right-click a project that can be started > **Debug > Start with Hot Reload**, or run **.NET: Start with Hot Reload** from the command palette (the startup project; without one it asks which project). It runs
+Right-click a project that can be started > **Debug > Start with dotnet watch (Hot Reload)**, or run **.NET: Start with dotnet watch (Hot Reload)** from the command palette (the startup project; without one it asks which project). It runs
 
 ```
 dotnet watch run --project <project> --launch-profile <profile> --non-interactive --configuration <configuration> --framework <framework>
@@ -154,7 +154,7 @@ dotnet watch run --project <project> --launch-profile <profile> --non-interactiv
 
 in a terminal named `<project> (watch)`, with the same launch profile and framework as Start New Instance (the startup project's chosen ones, else the first profile and the newest framework) and the active solution configuration. A project without a launch profile runs with `--no-launch-profile`. `dotnet watch` builds the project itself and opens the browser when the profile has `launchBrowser`.
 
-![Start with Hot Reload](images/hot-reload.gif)
+![Start with dotnet watch (Hot Reload)](images/hot-reload.gif)
 
 - **Save a file and the running app changes.** C# code and Razor pages and views: `dotnet watch` applies the change to the running process (the terminal says "Hot reload succeeded"); state in memory stays. Reload the page to see a server-side change.
 - **Changes it cannot apply restart the app** ("rude edits", e.g. a new field in a struct, a changed method signature in some cases): the terminal says "Restart is needed to apply the changes", the app stops and starts again with a new process.
@@ -164,11 +164,11 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 - .NET Framework projects (`net48`, also with Mono) are not supported by `dotnet watch`: a message says so; use Start Without Debugging.
 - The HTTPS development certificate is checked as with the other ways of starting (see below).
 
-**The difference from Visual Studio:** Visual Studio applies Hot Reload while the debugger is attached (F5, its own debugger applies the changes, with Edit and Continue). That is not available in VS Code with the open-source C# extension (`muhammad-sammy.csharp`, debugger netcoredbg): netcoredbg cannot apply code changes, and attaching it to the app `dotnet watch` runs breaks Hot Reload. Tried with SDK 10.0.111 and netcoredbg 3.2.0-1: `dotnet watch` applied an edit to the running app; with netcoredbg attached to that app (`netcoredbg --attach <pid>`), the next edit failed with "The runtime failed to applying the change: Assembly updates cannot be applied while a debugger is attached." followed by "Further changes won't be applied to this process.", and the app kept the old code, also after the debugger detached, until the next restart. So there is no "Hot Reload with the debugger" here: use F5 to debug, Start with Hot Reload to edit a running app. Microsoft's C# extension (`ms-dotnettools.csharp`, debugger vsdbg) behaves the same (tried 2026-12-15 with 11.10.7 and SDK 10.0.114): with vsdbg attached, `dotnet watch` refuses the edit with the same message, and breakpoints in the changed lines are not bound ("The source code is different from the original version"); with netcoredbg they bind but stop in the old code. Once an edit is applied, neither debugger can attach to that process until it restarts. Only Visual Studio and Microsoft's C# Dev Kit, which this extension does not use, make the debugger apply changes (Edit and Continue). While you debug (F5), restart with Ctrl+Shift+F5 to run changed code.
+**The difference from Visual Studio:** Visual Studio applies code changes inside an F5 debug session (its debugger applies them: Edit and Continue). Here neither C# extension's debugger can, which is why the command names `dotnet watch`: the .NET runtime refuses changes while a debugger is attached. Use F5 to debug and **Start with dotnet watch (Hot Reload)** to change a running app; while you debug, restart with Ctrl+Shift+F5 to run changed code. What was tried (2026-12-15, SDK 10.0.114): with Microsoft's C# extension (`ms-dotnettools.csharp` 11.10.7, debugger vsdbg) or the Open VSX one (`muhammad-sammy.csharp`, debugger netcoredbg 3.2.0-1) attached to the app `dotnet watch` runs, the next edit fails with "Assembly updates cannot be applied while a debugger is attached." and "Further changes won't be applied to this process."; the app keeps the old code until it restarts. Breakpoints in the changed lines are not bound with vsdbg and stop in the old code with netcoredbg. Once `dotnet watch` has applied an edit, neither debugger can attach to that process until it restarts. Only Visual Studio and Microsoft's C# Dev Kit, which this extension does not use, make the debugger apply changes.
 
 ## HTTPS development certificate
 
-ASP.NET Core's `https://localhost` needs the HTTPS development certificate, and the browser warns about it until the system trusts it. When a project starts with a launch profile that has an `https://` entry in its `applicationUrl` (F5, Ctrl+F5, Start New Instance, Start Without Debugging, Start with Hot Reload, or a startup profile with such a project), the extension checks the certificate once per VS Code window with `dotnet dev-certs https --check-trust-machine-readable`.
+ASP.NET Core's `https://localhost` needs the HTTPS development certificate, and the browser warns about it until the system trusts it. When a project starts with a launch profile that has an `https://` entry in its `applicationUrl` (F5, Ctrl+F5, Start New Instance, Start Without Debugging, Start with dotnet watch (Hot Reload), or a startup profile with such a project), the extension checks the certificate once per VS Code window with `dotnet dev-certs https --check-trust-machine-readable`.
 
 ![The HTTPS certificate notification](images/dev-cert.gif)
 

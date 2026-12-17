@@ -18,7 +18,7 @@ describe('clearsCoverageForTask', () => {
 });
 
 describe('isHotReloadTerminal', () => {
-    it('the "<project> (watch)" terminal of Start with Hot Reload', () => {
+    it('the "<project> (watch)" terminal of Start with dotnet watch (Hot Reload)', () => {
         expect(isHotReloadTerminal('Shop.Web (watch)')).toBe(true);
         expect(isHotReloadTerminal('bash')).toBe(false);
         expect(isHotReloadTerminal('watch')).toBe(false);
