@@ -21,11 +21,9 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 ## 1.4 (stable)
 
-1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the bugs found in it, released as stable with the website (`site/`, GitHub Pages from master). No new features in 1.4.
+1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the bugs found in it, released as stable with the website (`site/`, GitHub Pages from master). No new features in 1.4. If no bugs come up, 1.4.0 is 1.3 as it is.
 
-A fix for what people coming from Visual Studio notice first (decided 2026-12-15, part of 1.4; Hot Reload while debugging, the second one, is not possible and moved to On request on 2026-12-17):
-
-1. [x] **Error List: fixed errors leave at once** (S): in Visual Studio an error fixed in an open document leaves the Error List as soon as IntelliSense no longer reports it; here a build's entry stays until the next build. For open files the live results replace the build's entries; files that are not open keep the build's result (no full-solution analysis by default). **Built and checked** (both C# extensions, F# with Ionide; Playwright on Linux and Windows)
+- [ ] [#20](https://github.com/hempe/vscode-dot-studio/issues/20): on Windows, `shinobi.debug.console` set to `externalTerminal` and `net472` test projects (reported, to confirm on the Windows CI runner)
 
 ## Versions
 

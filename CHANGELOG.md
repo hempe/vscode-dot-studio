@@ -1,13 +1,5 @@
 # Changelog
 
-## 1.4.0
-
-Unreleased.
-
-### Changed
-
-- **Error List: fixed errors leave at once, as in Visual Studio:** for an open file, the language server's live results replace the last build's entries (C# with Microsoft's or the Open VSX C# extension, F# with Ionide), so an error you fix leaves the Error List and the Solution Explorer's markers without a build ("Build + IntelliSense", Visual Studio's default). Files that are not open keep the build's entries; a file you close keeps what the language server last reported for it (a fixed error does not come back) until the next build. No background analysis of the whole solution is switched on.
-
 ## 1.3.0
 
 Unreleased.
@@ -33,6 +25,7 @@ Unreleased.
 
 ### Changed
 
+- **Error List: fixed errors leave at once, as in Visual Studio:** for an open file, the language server's live results replace the last build's entries (C# with Microsoft's or the Open VSX C# extension, F# with Ionide), so an error you fix leaves the Error List and the Solution Explorer's markers without a build ("Build + IntelliSense", Visual Studio's default). Files that are not open keep the build's entries; a file you close keeps what the language server last reported for it (a fixed error does not come back) until the next build. No background analysis of the whole solution is switched on.
 - **Start with Hot Reload is now Start with dotnet watch (Hot Reload)** (the project's Debug submenu, the ▷ menu of the toolbar, the command palette): it runs the project under `dotnet watch` without the debugger, and the old name let people expect Visual Studio's Hot Reload in a debug session, which neither C# extension's debugger can do (the .NET runtime refuses code changes while a debugger is attached). The README and the docs say how it works; to debug changed code, restart with Ctrl+Shift+F5.
 
 ### Fixed
