@@ -44,3 +44,80 @@ export function isExecutableProject(xml: string): boolean {
 export function usesEntityFramework(projectText: string): boolean {
     return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Microsoft\.EntityFrameworkCore(?:\.[\w.]+)?["']/i.test(withoutComments(projectText));
 }
+
+/**
+ * What a project file is: a .NET project (C#, Visual Basic, F#: the full project menu), a JavaScript project (Visual Studio's
+ * JavaScript Project System, `.esproj`), a SQL database project (`.sqlproj`), or any other MSBuild project (`.shproj`, `.dcproj`,
+ * `.vcxproj`, `.wixproj`, `.proj`...: its files and Build, nothing per type; vscode-solution-explorer's #327)
+ */
+export type ProjectFileKind = 'dotnet' | 'javascript' | 'sql' | 'msbuild';
+
+/** MSBuild project files end in `proj` (`.csproj`, `.sqlproj`, `.proj`...); `.vdproj` (setup) and `.vcproj` (C++ before 2010) are not MSBuild */
+const MSBUILD_PROJECT_FILE = /\.\w*proj$/i;
+const NOT_MSBUILD = /\.(vdproj|vcproj)$/i;
+
+/** Every project file, for the file watchers (a `.projitems` is not one: its shared project is) */
+export const PROJECT_FILE_GLOB = '**/*.*proj';
+
+/** What Add Existing Project offers (a file dialog filters by extension, not by pattern) */
+export const PROJECT_FILE_EXTENSIONS: readonly string[] = [
+    'csproj', 'vbproj', 'fsproj', 'esproj', 'sqlproj', 'shproj', 'dcproj', 'vcxproj', 'wixproj', 'wapproj', 'pyproj', 'njsproj', 'proj',
+];
+
+export function projectFileKind(file: string): ProjectFileKind | undefined {
+    if (!MSBUILD_PROJECT_FILE.test(file) || NOT_MSBUILD.test(file)) {
+        return undefined;
+    }
+    return /\.(cs|vb|fs)proj$/i.test(file) ? 'dotnet'
+        : /\.esproj$/i.test(file) ? 'javascript'
+            : /\.sqlproj$/i.test(file) ? 'sql'
+                : 'msbuild';
+}
+
+/** Whether the file is an MSBuild project file the solution can hold as a project */
+export function isMsbuildProjectFile(file: string): boolean {
+    return projectFileKind(file) !== undefined;
+}
+
+/**
+ * Whether `dotnet sln add` can add the project. It evaluates the project with MSBuild: Visual Studio-only types (`.shproj`,
+ * `.vcxproj`, `.pyproj`, `.njsproj`, `.wapproj`) make it throw (an import that is "part of a Visual Studio component") and a
+ * plain `.proj` it skips with exit code 0 ("unknown project type"); those get their solution entry written by us.
+ */
+export function dotnetSlnAddHandles(file: string): boolean {
+    return /\.(cs|vb|fs|es|sql|dc|wix)proj$/i.test(file);
+}
+
+/** The project type GUID Visual Studio writes for a project file, by its extension; any other: the Common Project System's */
+const VS_PROJECT_TYPES: Readonly<Record<string, string>> = {
+    '.csproj': '{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}',
+    '.vbproj': '{F184B08F-C81C-45F6-A57F-5ABD9991F28F}',
+    '.fsproj': '{F2A71F9B-5D33-465A-A702-920D77279786}',
+    '.shproj': '{D954291E-2A0B-460D-934E-DC6B0785DB48}',
+    '.vcxproj': '{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}',
+    '.esproj': '{54A90642-561A-4BB1-A94E-469ADEE60C69}',
+    '.njsproj': '{9092AA53-FB77-4645-B42D-1CCCA6BD08BD}',
+    '.pyproj': '{888888A0-9F3D-457C-B088-3A5042F75D52}',
+    '.wapproj': '{C7167F0D-BC9F-4E6E-AFE1-012C56B48DB5}',
+    '.wixproj': '{930C7802-8A8C-48F9-8165-68863BCCD9DD}',
+    '.sqlproj': '{42EA0DBD-9CF1-443E-919E-BE9C484E4577}',
+    '.dcproj': '{E53339B2-1760-4266-BCC7-CA923CBCF16C}',
+};
+const CPS_PROJECT_TYPE = '{13B669BE-BB05-4DDF-9536-439F39A36129}';
+
+/** Extensions a .slnx knows the type of (Microsoft.VisualStudio.SolutionPersistence's built-in table): their `<Project>` needs no `Type` */
+const SLNX_BUILT_IN_TYPES = new Set(['.csproj', '.vbproj', '.fsproj', '.shproj', '.vcxproj', '.esproj', '.njsproj', '.wixproj', '.dcproj']);
+
+/** The type GUID of a project file in a .sln (`{...}`, upper case) */
+export function slnProjectTypeGuid(file: string): string {
+    return VS_PROJECT_TYPES[extensionOf(file)] ?? CPS_PROJECT_TYPE;
+}
+
+/** The `Type` of a project file's `<Project>` in a .slnx (lower case, no braces), undefined when the .slnx knows its extension */
+export function slnxProjectType(file: string): string | undefined {
+    return SLNX_BUILT_IN_TYPES.has(extensionOf(file)) ? undefined : slnProjectTypeGuid(file).replace(/[{}]/g, '').toLowerCase();
+}
+
+function extensionOf(file: string): string {
+    return (/\.[^./\\]+$/.exec(file)?.[0] ?? '').toLowerCase();
+}

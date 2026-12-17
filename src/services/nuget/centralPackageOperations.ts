@@ -12,6 +12,7 @@ import { applyPackageEdits, declaredGlobals, importChain } from './centralPackag
 import { PackageEdit } from './centralPackageEdits';
 import { changesOnlyItself, findVersionProperties, propertyEdit, propertyQuestion } from './versionProperties';
 import { pathKey } from '../project/items/projectItems';
+import { projectFileKind } from '../../parsers/projectKind';
 import {
     ProjectState, VersionChangePlan, VersionScope, confirmationText, consolidationText, globalUninstallEdits, planConsolidate, planUninstall,
     planVersionChange,
@@ -42,7 +43,8 @@ export interface OperationOutcome {
 
 /** The open solution's projects, each evaluated once (from the cache when the tree did it already) */
 export async function solutionProjectStates(include: readonly string[] = []): Promise<ProjectState[]> {
-    const projects = [...(SolutionService.getActiveSolution()?.projects.values() ?? [])];
+    // NuGet's projects: C#, Visual Basic and F# (a JavaScript or SQL project is not one)
+    const projects = [...(SolutionService.getActiveSolution()?.projects.values() ?? [])].filter(project => projectFileKind(project.projectPath) === 'dotnet');
     await Promise.all(projects.map(project => project.evaluateItems()));
     const states: ProjectState[] = projects.map(project => ({
         name: project.name, path: project.projectPath, packages: ProjectItemsService.instance.packages(project.projectPath),

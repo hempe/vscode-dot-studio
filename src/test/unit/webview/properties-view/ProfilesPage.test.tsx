@@ -13,7 +13,7 @@ const iis: LaunchProfileEntry = {
 };
 const state = (overrides: Partial<ProjectPropertiesState> = {}): ProjectPropertiesState => ({
     projectName: 'App', projectPath: '/repo/App/App.csproj', launchSettingsPath: 'C:\\repo\\App\\Properties\\launchSettings.json', configuration: 'Debug', frameworks: ['net8.0'], framework: 'net8.0', evaluation: 'done',
-    properties: [], profiles: [web, iis], ...overrides,
+    properties: [], profiles: [web, iis], buildEvents: { pre: { command: '', form: 'none' }, post: { command: '', form: 'none' } }, ...overrides,
 });
 const send = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
 function setup(initial = state()) {

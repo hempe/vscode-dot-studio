@@ -7,7 +7,8 @@ import { ProjectActionCmd } from '../../types/commands/project-action';
 import { createDotnetTask, DotnetTaskAction, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
 import { manageUserSecrets } from '../project/userSecrets';
 import { openLaunchSettings } from '../debug/launchSettings';
-import { UnloadedProjects } from './unloadedProjects';
+import { UnloadedVisibility } from './unloadedVisibility';
+import { loadDependencies, reloadProjects, saveAsSolutionFilter, unloadProjects } from './actions/loadActions';
 import { packStarted } from '../build/pack';
 import { ConfigurationManagerPanel } from '../../webview/providers/ConfigurationManagerPanel';
 import { StartupProjectsPanel } from '../../webview/providers/StartupProjectsPanel';
@@ -22,15 +23,18 @@ import { openNewProjectWizard } from '../../webview/providers/TemplateWizardPane
 import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
 import { runEfAction } from '../entityFramework/efCommands';
+import { handleConvertToCentralPackageManagement } from '../nuget/convertToCentralCommand';
 
 import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
 import { handleRename } from './actions/renameActions';
+import { handleMoveInCompileOrder } from './actions/compileOrderActions';
 import { handleAddAssemblyReference, handleAddProjectReference, handleManageNuGetPackages, handleManageNuGetPackagesForSolution, handleRemoveDependency, handleRestoreDependencies } from './actions/referenceActions';
 import { createFile, createFolder } from './actions/fileActions';
 import { moveNodes } from './actions/dragDrop';
 import { handleMultiAction, multiSelectActions } from './actions/multiSelect';
 import { t } from '../../core/i18n';
+import { errorReason } from '../../core/errorReason';
 import { NodeIdString } from '../../types/nodeId';
 
 const log = logger('SolutionActionService');
@@ -83,6 +87,16 @@ export class SolutionActionService {
 
             case 'addExistingItem':
                 await handleAddExistingItem(nodeId);
+                break;
+
+            case 'addExistingItemAbove':
+            case 'addExistingItemBelow':
+                await handleAddExistingItem(nodeId, { position: cmd.action === 'addExistingItemAbove' ? 'above' : 'below', anchor: nodeId.path });
+                break;
+
+            case 'moveUp':
+            case 'moveDown':
+                await handleMoveInCompileOrder(nodeId, cmd.action === 'moveUp' ? 'up' : 'down');
                 break;
 
             case 'addExistingItemAsLink':
@@ -160,6 +174,8 @@ export class SolutionActionService {
             case 'addMigration':
             case 'updateDatabase':
             case 'removeMigration':
+            case 'updateDatabaseToMigration':
+            case 'generateScript':
                 await runEfAction(cmd.action, nodeId.path);
                 break;
 
@@ -167,10 +183,32 @@ export class SolutionActionService {
             case 'reloadProject': {
                 const solution = SolutionService.getActiveSolution();
                 if (solution) {
-                    await UnloadedProjects.setUnloaded(solution.solutionPath, nodeId.path, cmd.action === 'unloadProject');
+                    await (cmd.action === 'unloadProject' ? unloadProjects : reloadProjects)(solution.solutionPath, [nodeId.path]);
                 }
                 break;
             }
+
+            case 'loadDirectDependencies':
+            case 'loadEntireDependencyTree': {
+                const solution = SolutionService.getActiveSolution();
+                if (solution) {
+                    await loadDependencies(solution.solutionPath, [nodeId.path], cmd.action === 'loadDirectDependencies' ? 'direct' : 'tree');
+                }
+                break;
+            }
+
+            case 'saveAsSolutionFilter': {
+                const solution = SolutionService.getActiveSolution();
+                if (solution) {
+                    await saveAsSolutionFilter(solution);
+                }
+                break;
+            }
+
+            case 'showUnloadedProjects':
+            case 'hideUnloadedProjects':
+                UnloadedVisibility.set(cmd.action === 'showUnloadedProjects');
+                break;
 
             case 'copyFullPath':
                 await vscode.env.clipboard.writeText(nodeId.path);
@@ -222,6 +260,10 @@ export class SolutionActionService {
 
             case 'manageNuGetPackagesForSolution':
                 await handleManageNuGetPackagesForSolution(nodeId);
+                break;
+
+            case 'convertToCentralPackageManagement':
+                await handleConvertToCentralPackageManagement(nodeId);
                 break;
 
             case 'addProjectReference':
@@ -339,6 +381,8 @@ export class SolutionActionService {
             case 'addFile':
             case 'addFolder':
             case 'addNewItem':
+            case 'addNewItemAbove':
+            case 'addNewItemBelow':
             case 'cancelTemporaryNode':
             case 'showDiagnostics':
                 // These actions are handled by the webview provider, not here
@@ -368,7 +412,7 @@ export class SolutionActionService {
         if (nodeId.type !== 'folder' && nodeId.type !== 'file') {
             return;
         }
-        const projectPath = projectForPath(nodeId.path);
+        const projectPath = projectForPath(nodeId.path, 'dotnet');
         if (!projectPath) {
             vscode.window.showInformationMessage(t('Code Cleanup works on files and folders of a project of the solution.'));
             return;
@@ -394,7 +438,7 @@ export class SolutionActionService {
             log.info(`Started ${action} task for ${targetPath}`);
         } catch (error) {
             log.error(`Error during ${action}:`, error);
-            vscode.window.showErrorMessage(t('Error during {0}: {1}', action, error));
+            vscode.window.showErrorMessage(t('Error during {0}: {1}', action, errorReason(error)));
         }
     }
 

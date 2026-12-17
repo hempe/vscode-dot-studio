@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
 import { NodeIdService } from '../nodeIdService';
@@ -11,6 +12,10 @@ import { clipboard, projectsLinking, solutionClipboard } from './fileActions';
 import { removeDependencyFromCsproj } from './referenceActions';
 import { t } from '../../../core/i18n';
 import { isSaveCancelled } from '../../../core/saveCancelled';
+import { loadDependencies, reloadProjects, unloadProjects } from './loadActions';
+import { UnloadedProjects } from '../unloadedProjects';
+import { deleteToTrash } from '../../shared/deleteToTrash';
+import { owningProject, removeAllFromFsharpProject } from './compileOrderActions';
 
 const log = logger('multiSelect');
 
@@ -20,6 +25,7 @@ const log = logger('multiSelect');
  */
 export const multiSelectActions: readonly ProjectActionCmd['action'][] = [
     'deleteFile', 'removeProject', 'removeSolutionItem', 'removeDependency', 'copy', 'cut', 'build', 'rebuild', 'clean',
+    'unloadProject', 'reloadProject', 'loadDirectDependencies', 'loadEntireDependencyTree',
 ];
 
 export async function handleMultiAction(action: ProjectActionCmd['action'], nodeIdStrings: readonly NodeIdString[]): Promise<void> {
@@ -32,8 +38,17 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
             case 'deleteFile':
                 if (await confirm(multiDeleteQuestion(nodes.length,
                     nodes.filter(node => node.type === 'file' && projectsLinking(node.path).length > 0).map(node => node.path)), t('Delete'))) {
-                    for (const node of nodes) {
-                        await vscode.workspace.fs.delete(vscode.Uri.file(node.path), { recursive: true, useTrash: true });
+                    await deleteToTrash(nodes.map(node => vscode.Uri.file(node.path)));
+                    // F# projects list every file: the items of what is gone leave them, one edit per project (#26)
+                    const deleted = new Map<string, string[]>();
+                    for (const node of nodes.filter(node => (node.type === 'file' || node.type === 'folder') && !fs.existsSync(node.path))) {
+                        const project = owningProject(node);
+                        if (project) {
+                            deleted.set(project, [...deleted.get(project) ?? [], node.path]);
+                        }
+                    }
+                    for (const [project, targets] of deleted) {
+                        await removeAllFromFsharpProject(project, targets);
                     }
                 }
                 break;
@@ -59,6 +74,24 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
                             await removeDependencyFromCsproj(info.projectPath, info.dependencyType, info.dependencyName);
                         }
                     }
+                }
+                break;
+            case 'unloadProject':
+            case 'reloadProject':
+                if (solution) {
+                    // Each on the projects that offer it: Unload on the loaded ones, Reload on the unloaded ones
+                    const reload = action === 'reloadProject';
+                    const projects = nodes.map(node => node.path)
+                        .filter(project => UnloadedProjects.isUnloaded(solution.solutionPath, project) === reload);
+                    await (reload ? reloadProjects : unloadProjects)(solution.solutionPath, projects);
+                }
+                break;
+            case 'loadDirectDependencies':
+            case 'loadEntireDependencyTree':
+                if (solution) {
+                    // From the loaded projects (an unloaded one does not offer them)
+                    const loaded = nodes.map(node => node.path).filter(project => !UnloadedProjects.isUnloaded(solution.solutionPath, project));
+                    await loadDependencies(solution.solutionPath, loaded, action === 'loadDirectDependencies' ? 'direct' : 'tree');
                 }
                 break;
             case 'copy':

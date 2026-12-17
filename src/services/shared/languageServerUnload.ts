@@ -9,6 +9,9 @@ export function languageServerFilterPath(folder: string, solutionPath: string): 
     return path.join(folder, '.vs', name, `${name}.slnf`);
 }
 
+/** `.vs/<name>/<name>.slnf`: a filter we wrote for the language server */
+const OUR_FILTER = /^\.vs\/([^/]+)\/\1\.slnf$/;
+
 const relativeTo = (folder: string, file: string) => path.relative(folder, file).split(path.sep).join('/');
 
 interface UnloadState {
@@ -32,7 +35,8 @@ export function unloadSetting(state: UnloadState): { value: string | undefined }
     if (state.unloaded > 0) {
         return state.configured === filter ? 'keep' : { value: filter };
     }
-    if (state.configured !== filter) {
+    // Ours: the filter of this solution, or of its old name (the solution was renamed)
+    if (state.configured !== filter && !OUR_FILTER.test(state.configured)) {
         return 'keep';
     }
     return { value: state.severalSolutions ? relativeTo(state.folder, state.solution) : undefined };

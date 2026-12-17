@@ -205,7 +205,7 @@ describe('handleInstallPackage', () => {
 
         await handleInstallPackage(install(['/repo/A.csproj']), webview as any, solution, host);
 
-        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to install package: Error: dotnet crashed');
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to install package: dotnet crashed');
         expect(lastSent('installComplete').payload).toEqual({ success: false, packageId: 'Serilog' });
     });
 });
@@ -243,7 +243,7 @@ describe('handleUninstallPackage', () => {
     it('shows the error and ends the loading state when the uninstall throws', async () => {
         uninstall.mockRejectedValue(new Error('file locked'));
         await handleUninstallPackage(remove(['/repo/A.csproj']), webview as any, solution, host);
-        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall package: Error: file locked');
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall package: file locked');
         expect(lastSent('uninstallComplete').payload).toEqual({ success: false, packageId: 'Serilog' });
     });
 });

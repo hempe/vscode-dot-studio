@@ -15,9 +15,22 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 | **Updates** | Packages with newer versions; update one, or check several and **Update Selected** |
 | **Consolidate** | (solution only) Packages used in different versions across projects, to bring them to one version |
 
-**Package source** is a dropdown like Visual Studio's: **All** (the enabled sources of your `NuGet.Config`) or one source by name, for example `nuget.org` or a private feed. On Browse, choosing one searches again. On Updates and Consolidate it filters the lists to the packages that feed gives (the first of your sources that has the package answers for it), so you can select all the updates of your own feed and update just those; Select all and Update Selected only take what is shown. **Refresh** (the button right of Include prerelease, on every tab) drops the cached answers of the feeds and reads the lists again, and searches again in Browse: use it after publishing a package or when a feed was unreachable. **Include prerelease** adds prerelease versions. The details pane shows the description, versions, dependencies and the package's README.
+**Package source** is a dropdown like Visual Studio's: **All** (the enabled sources of your `NuGet.Config`) or one source by name, for example `nuget.org` or a private feed. On Browse, choosing one searches again. On Updates and Consolidate it filters the lists to the packages that feed has: a package on two sources shows under each of them, and once under **All**; with Package Source Mapping only the sources the mapping gives the package to count. The manager asks each source once per package (the answers are cached until Refresh). A slow or unreachable feed (VPN off) does not hold up the details: they come from the first source in order that has the package, after at most half a second's wait for the sources before it; a feed that answers later is counted the next time the list is read. So you can select all the updates of your own feed and update just those; Select all only ticks what is shown. Update Selected keeps what you ticked: a package that a filter (the search text or the source) hides stays ticked, is counted on the button (**Update Selected (5)**) and is updated too; only you untick it (or the update does). The same holds for Consolidate. **Refresh** (the button right of Include prerelease, on every tab) drops the cached answers of the feeds and reads the lists again, and searches again in Browse: use it after publishing a package or when a feed was unreachable. **Include prerelease** adds prerelease versions. The details pane shows the description, versions, dependencies and the package's README.
 
 **Transitive packages:** Install makes one a direct reference, e.g. to pin a newer version with a security fix; they have no Uninstall, since only the package that brings them in can be removed. Solution Explorer: [Dependencies > Packages](solution-explorer.md#dependencies) shows the same tree under each package.
+
+## In project files
+
+When you edit a project file (`.csproj`, `.vbproj`, `.fsproj`), `Directory.Build.props`, `Directory.Build.targets` or `Directory.Packages.props` by hand, the packages in it get help from the same package sources the manager uses (your `NuGet.Config`, private feeds with their credentials, the same cache):
+
+- **Completion:** inside `Include="..."` (or `Update="..."`) of a `PackageReference`, `PackageVersion` or `GlobalPackageReference`, type two letters for matching package ids; inside `Version="..."`, `VersionOverride="..."` or a `<Version>` element, the versions of that package, newest first. Prerelease versions are listed when what you typed has a `-` or `shinobi.nuget.includePrerelease` is on.
+- **Outdated versions are underlined** with a yellow wavy line when the package has a newer stable version: the same answer as the tree's "4.3.0 available". It is an underline only, not a warning: nothing goes to the Problems panel or the [Error List](error-list.md). Versions that are not plain numbers (a range such as `[1.0,2.0)`, a property such as `$(SerilogVersion)`, a wildcard) are not compared.
+- **Hover** on a package id or version: "Serilog 4.1.0 — 4.3.0 available", the package's description and **Open in NuGet Package Manager**. With [Central Package Management](#central-package-management), a `PackageReference` without a version shows the version `Directory.Packages.props` gives it.
+- **Quick fix** (Ctrl+. on an underlined version): **Update Serilog in NuGet Package Manager...** opens the manager at the package on the Updates tab (the project's manager for a project file, the solution's for a `Directory.*` file). **Update to 4.3.0** changes the text directly, offered only where that is plainly right: one `Version` attribute, no `Condition` on the reference or its `ItemGroup`, and not a project's `PackageReference` under Central Package Management (there the version belongs in `Directory.Packages.props`, whose `PackageVersion` entries get the same quick fix).
+
+With `shinobi.nuget.checkForUpdates` off, nothing is underlined and the hover has no newer version (and asks no feed); completion still asks the feeds as you type.
+
+![NuGet in a project file: Serilog 4.1.0 underlined, its hover with the newer version, Ctrl+Space lists the versions inside Version="", Ctrl+. > Update Serilog in NuGet Package Manager... opens Shop.Core's manager on Updates](images/nuget-in-project-files.gif)
 
 ## Package sources and Package Source Mapping
 
@@ -47,6 +60,30 @@ Solutions that keep their package versions in `Directory.Packages.props` (`Manag
 Packages from a `GlobalPackageReference` carry a **global** badge in the lists. The details pane says where the selected package's version is set: the props file, and in the solution's manager which projects use that central version and which override it. **Set for This Project Only** (under Install, when the selected projects take the version from `Directory.Packages.props` and have the `PackageReference` in their own project file) writes a `VersionOverride` with the chosen version instead of changing the central one, without asking. A `PackageReference` that comes from a props file such as `Directory.Build.props` has nothing in the project file to put a `VersionOverride` on, so the button is not offered for it.
 
 A project that turns CPM off (`<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>`) keeps the versions in its project file, as before. When the .NET SDK cannot evaluate a project, its versions show as not known and are never offered as updates. A project that targets several frameworks is evaluated for its first target framework only: packages that only another framework uses are not shown, updated or counted. Updates of pinned transitive packages (`CentralPackageTransitivePinningEnabled`) are not offered; change them in `Directory.Packages.props`.
+
+### Convert to Central Package Management
+
+**Convert to Central Package Management...** on the solution (right-click the solution, next to Manage NuGet Packages...) moves a solution that keeps its versions in the project files onto CPM. Visual Studio has no such command (NuGet's documentation says to write the file by hand, and `dotnet new packagesprops` creates an empty one); this does what that documentation describes:
+
+1. It creates `Directory.Packages.props` next to the solution with `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` and one `<PackageVersion Include="..." Version="..." />` per package, sorted, and adds it to the solution's Solution Items.
+2. It removes `Version` from every `<PackageReference>` of the solution's projects, and of the `Directory.Build.props` / `.targets` in the solution's folder that they import. Everything else stays: other attributes (`PrivateAssets`, ...), metadata elements, comments, indentation and line endings. A `<Version>` element is removed too; a reference left empty becomes `<PackageReference Include="X" />`.
+3. It restores the solution (`dotnet restore`) and says whether that worked, with a button that opens the new file.
+
+**Packages with different versions** in different projects: you are asked first, with the versions listed. **Use the Highest Version** (the default) puts the highest version in `Directory.Packages.props` for every project; **Keep Them as VersionOverride** puts the version most projects use there and gives each other project its own version as `VersionOverride="..."`, so nothing changes for any project.
+
+**A preview** lists what will change before anything is written: the new file with its versions, the project files, the versions raised to the central one, those kept as `VersionOverride`, and the projects that keep their own versions. Cancel leaves everything as it was.
+
+![Convert to Central Package Management... on the solution: the question about Microsoft.NET.Test.Sdk in two versions, the preview, Directory.Packages.props in Solution Items and a project file without versions](images/convert-cpm.gif)
+
+What keeps working as before, without a question:
+
+- **Per-framework and other conditional references** (a `Condition` on the reference or its `ItemGroup`, or a `Choose`): when their version differs from the central one, they keep it as `VersionOverride`, also with Use the Highest Version; raising `net8.0`'s 8.0.0 to `net10.0`'s 10.0.0 would break that framework.
+- **Versions that cannot be compared** (a `$(Property)`, a range): kept as written. All projects with the same `$(SerilogVersion)` get `<PackageVersion Include="Serilog" Version="$(SerilogVersion)" />` (MSBuild reads it per project, as before); otherwise they keep it as `VersionOverride`.
+- **Projects that CPM cannot take as they are** (a floating version such as `3.1.*`, which CPM refuses without `CentralPackageFloatingVersionsEnabled`; a reference without a version; a `PackageReference Update` that sets a version) keep their versions and get `<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>`; the preview names them and why.
+- **Projects outside the solution's folder** do not see the new file and are not changed.
+- **Projects that are not C#, Visual Basic or F#** (`.sqlproj`, `.esproj`, ...) are not NuGet projects here, as in the NuGet manager, and are not changed.
+
+It does not run (and says why) when a `Directory.Packages.props` already exists next to the solution or above a project, when a project or `Directory.Build.props` is on CPM already (`ManagePackageVersionsCentrally`, `PackageVersion`, `VersionOverride`), when a `Directory.Build.props` above the solution's folder sets package versions, or when no reference has a version. The files are written together: when one cannot be written, the others get their old content back and the new file is removed.
 
 ### What Install, Update and Uninstall change
 

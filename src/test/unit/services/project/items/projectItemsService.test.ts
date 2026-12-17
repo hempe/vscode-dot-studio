@@ -2,7 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ProjectItemsService, RETRY_DELAYS_MS } from '../../../../../services/project/items/projectItemsService';
+import { ProjectBuild, ProjectItemsService, RETRY_DELAYS_MS, configurationProperties } from '../../../../../services/project/items/projectItemsService';
 
 const fixture = path.resolve(__dirname, '../../../../../__fixtures__/project-items/ItemsApp/ItemsApp.csproj');
 const dir = path.dirname(fixture);
@@ -459,6 +459,135 @@ describe('ProjectItemsService', () => {
             expect(service.packages(fixture)?.references[0].version).toBe('4.0.0');
             expect(service.packagesVersion(fixture)).toBe(1);
             expect(runs.mostPerProject).toBe(1);
+        });
+    });
+
+    describe('the active solution configuration', () => {
+        const included = (service: ProjectItemsService, file: string) => !!service.get(fixture)?.isIncluded(path.join(dir, file));
+        /** A runner answering with the items of the configuration it was asked for */
+        const byConfiguration = () => jest.fn((_projectPath: string, build?: ProjectBuild) =>
+            Promise.resolve(output('Program.cs', build?.configuration === 'Release' ? 'ReleaseOnly.cs' : 'DebugOnly.cs')));
+
+        test('MSBuild gets the configuration and the platform the project builds in', () => {
+            expect(configurationProperties({ configuration: 'Release', platform: 'Any CPU' })).toEqual(['-p:Configuration=Release']);
+            expect(configurationProperties({ configuration: 'Debug', platform: 'AnyCPU' })).toEqual(['-p:Configuration=Debug']);
+            expect(configurationProperties({ configuration: 'Staging', platform: 'x64' })).toEqual(['-p:Configuration=Staging', '-property:Platform=x64']);
+            expect(configurationProperties(undefined)).toEqual([]);
+        });
+
+        test('the run is asked for the project build of the active configuration', async () => {
+            const run = byConfiguration();
+            const service = new ProjectItemsService(run);
+            service.useBuild(projectPath => ({ configuration: projectPath === fixture ? 'Release' : 'Debug', platform: 'x64' }));
+            await service.evaluate(fixture);
+            expect(run).toHaveBeenCalledWith(fixture, { configuration: 'Release', platform: 'x64' });
+            expect(included(service, 'ReleaseOnly.cs')).toBe(true);
+            expect(included(service, 'DebugOnly.cs')).toBe(false);
+        });
+
+        test('each configuration has its own result: switching back needs no new run', async () => {
+            const run = byConfiguration();
+            const service = new ProjectItemsService(run);
+            let configuration = 'Debug';
+            service.useBuild(() => ({ configuration, platform: 'Any CPU' }));
+            await service.evaluate(fixture);
+            const debugVersion = service.version(fixture);
+            expect(included(service, 'DebugOnly.cs')).toBe(true);
+
+            configuration = 'Release';
+            await service.evaluate(fixture);
+            expect(run).toHaveBeenCalledTimes(2);
+            expect(included(service, 'ReleaseOnly.cs')).toBe(true);
+            expect(included(service, 'DebugOnly.cs')).toBe(false);
+            expect(service.version(fixture)).not.toBe(debugVersion);
+
+            configuration = 'Debug';
+            expect(included(service, 'DebugOnly.cs')).toBe(true);
+            expect(service.version(fixture)).toBe(debugVersion);
+            await service.evaluate(fixture);
+            expect(run).toHaveBeenCalledTimes(2);
+        });
+
+        test('a configuration not evaluated yet shows the last result until its own run lands', async () => {
+            const runs = deferredRuns();
+            const service = new ProjectItemsService(runs.run);
+            let configuration = 'Debug';
+            service.useBuild(() => ({ configuration, platform: 'Any CPU' }));
+            const debug = service.evaluate(fixture);
+            await settle();
+            runs.finish(output('DebugOnly.cs'));
+            await debug;
+            const debugVersion = service.version(fixture);
+
+            configuration = 'Release';
+            expect(included(service, 'DebugOnly.cs')).toBe(true);
+            expect(service.version(fixture)).toBe(debugVersion);
+            expect(service.evaluatedAt(fixture)).toBeDefined();
+            const release = service.evaluate(fixture);
+            await settle();
+            runs.finish(output('ReleaseOnly.cs'));
+            await release;
+            expect(included(service, 'ReleaseOnly.cs')).toBe(true);
+            expect(service.version(fixture)).not.toBe(debugVersion);
+        });
+
+        test('a change of the project makes every configuration evaluate again', async () => {
+            const run = byConfiguration();
+            const service = new ProjectItemsService(run);
+            let configuration = 'Debug';
+            service.useBuild(() => ({ configuration, platform: 'Any CPU' }));
+            await service.evaluate(fixture);
+            configuration = 'Release';
+            await service.evaluate(fixture);
+            service.invalidate(fixture);
+            configuration = 'Debug';
+            await service.evaluate(fixture);
+            expect(run).toHaveBeenCalledTimes(3);
+            configuration = 'Release';
+            await service.evaluate(fixture);
+            expect(run).toHaveBeenCalledTimes(4);
+        });
+
+        test('failed (the tree shows the files on disk) is about the active configuration, and only without a list of another', async () => {
+            let configuration = 'Debug';
+            const run = jest.fn((_projectPath: string, build?: ProjectBuild) =>
+                build?.configuration === 'Release' ? Promise.reject(new Error('MSB4019')) : Promise.resolve(output('A.cs')));
+            const service = new ProjectItemsService(run);
+            service.useBuild(() => ({ configuration, platform: 'Any CPU' }));
+            configuration = 'Release';
+            await service.evaluate(fixture);
+            expect(service.failed(fixture)).toBe(true);
+            configuration = 'Debug';
+            await service.evaluate(fixture);
+            expect(service.failed(fixture)).toBe(false);
+            configuration = 'Release';
+            // Release still fails, but Debug's list is shown meanwhile
+            expect(service.failed(fixture)).toBe(false);
+            expect(included(service, 'A.cs')).toBe(true);
+        });
+
+        test('the packages follow the configuration (a Debug-only PackageReference)', async () => {
+            const packageOutput = (ids: string[]) => JSON.stringify({
+                Properties: { ManagePackageVersionsCentrally: 'false' },
+                Items: {
+                    Compile: [{ Identity: 'A.cs', FullPath: path.join(dir, 'A.cs') }],
+                    PackageReference: ids.map(id => ({ Identity: id, Version: '1.0.0', DefiningProjectFullPath: fixture })),
+                },
+            });
+            const run = jest.fn((_projectPath: string, build?: ProjectBuild) =>
+                Promise.resolve(packageOutput(build?.configuration === 'Debug' ? ['Serilog', 'DebugTool'] : ['Serilog'])));
+            const service = new ProjectItemsService(run);
+            let configuration = 'Debug';
+            service.useBuild(() => ({ configuration, platform: 'Any CPU' }));
+            await service.evaluate(fixture);
+            const debugPackages = service.packagesVersion(fixture);
+            expect(service.packages(fixture)?.references.map(reference => reference.id)).toEqual(['DebugTool', 'Serilog']);
+            configuration = 'Release';
+            await service.evaluate(fixture);
+            expect(service.packages(fixture)?.references.map(reference => reference.id)).toEqual(['Serilog']);
+            expect(service.packagesVersion(fixture)).not.toBe(debugPackages);
+            configuration = 'Debug';
+            expect(service.packagesVersion(fixture)).toBe(debugPackages);
         });
     });
 });

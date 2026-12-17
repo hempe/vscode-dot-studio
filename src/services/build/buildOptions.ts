@@ -17,3 +17,11 @@ export function buildOptionArgs(options: BuildOptions): string[] {
         ...(options.reuseNodes ? [] : ['-nodeReuse:false']),
     ];
 }
+
+/**
+ * For the `dotnet msbuild` runs the extension starts by itself (evaluations, design-time queries such as the analyzers
+ * of a project): no MSBuild worker nodes stay alive afterwards, as Visual Studio's design-time builds leave none. A query
+ * that runs targets on project references (ResolveProjectReferences) starts worker nodes, which otherwise idle for
+ * 15 minutes. Builds the user starts follow `shinobi.build.reuseNodes` instead.
+ */
+export const BACKGROUND_MSBUILD_ARGS: readonly string[] = ['-nodeReuse:false'];

@@ -69,10 +69,24 @@ public sealed class ChangeSignatureHandler : DocumentHandler<ChangeSignatureRequ
 /// </summary>
 public static class ChangeSignatureEngine
 {
-    private sealed class Work(Document document)
+    private sealed class Work(Document document, SyntaxNode root)
     {
         public Document Document { get; } = document;
+        public SyntaxNode Root { get; } = root;
         public Dictionary<SyntaxNode, Func<SyntaxNode, SyntaxNode>> Plans { get; } = [];
+
+        /// <summary>
+        /// The node of this file's tree: a file of several projects (a project built for several frameworks, a linked file) is one
+        /// file with one tree per project, and the node may come from another project's copy (its compilation found it). Null: the
+        /// copy has no such node (it is in an #if region this copy leaves out).
+        /// </summary>
+        public T? Map<T>(T node) where T : SyntaxNode
+        {
+            if (node.SyntaxTree == Root.SyntaxTree) { return node; }
+            if (!Root.FullSpan.Contains(node.Span)) { return null; }
+            return Root.FindNode(node.Span, getInnermostNodeForTie: true).AncestorsAndSelf()
+                .OfType<T>().FirstOrDefault(n => n.Span == node.Span && n.RawKind == node.RawKind);
+        }
     }
 
     /// <summary>A call of the method: where its arguments are, which method it calls, which parameter every argument is for.</summary>
@@ -88,7 +102,10 @@ public static class ChangeSignatureEngine
         {
             var (members, familyRefusal) = await FamilyAsync(symbol, document.Project.Solution, ct).ConfigureAwait(false);
             refusal = familyRefusal;
-            related = members.Where(m => !Same(m, symbol)).Select(Describe).ToList();
+            // the copies of one declaration (a project built for several frameworks) are one method
+            var own = DeclarationKey(symbol);
+            related = members.Where(m => !Same(m, symbol) && (own is null || DeclarationKey(m) != own))
+                .GroupBy(m => DeclarationKey(m) ?? (Describe(m), 0)).Select(g => Describe(g.First())).ToList();
         }
         var returns = symbol.MethodKind == MethodKind.Constructor ? "" : symbol.ReturnType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
         return new ChangeSignatureInfo(symbol.ContainingType?.Name ?? "", symbol.MethodKind == MethodKind.Constructor ? symbol.ContainingType!.Name : symbol.Name, returns, ParametersOf(symbol), related, refusal);
@@ -113,17 +130,26 @@ public static class ChangeSignatureEngine
         bool Renamed(IMethodSymbol owner, int index) => byOld.TryGetValue(index, out var e) && e.Name != oldNames[index] && owner.Parameters[index].Name == oldNames[index];
         string NameIn(IMethodSymbol owner, int index) => Renamed(owner, index) ? byOld[index].Name : owner.Parameters[index].Name;
 
+        // a file of several projects (a project built for several frameworks, a linked file) is one file: one copy is rewritten
+        // (the one the refactoring started in, for its file), with the nodes found in the other copies mapped onto it
         var works = new Dictionary<string, Work>(StringComparer.OrdinalIgnoreCase);
-        Work? WorkFor(Document d)
+        async Task<Work?> WorkForAsync(Document d)
         {
+            // a generated file is written again by its generator, from the files it is made from
+            if (d is SourceGeneratedDocument) { return null; }
             var key = d.FilePath ?? d.Name;
-            if (!works.TryGetValue(key, out var work)) { works[key] = work = new Work(d); }
-            // a file linked into several projects is one file: the copy of the first project is rewritten
-            return work.Document.Id == d.Id ? work : null;
+            if (!works.TryGetValue(key, out var work))
+            {
+                if (await d.GetSyntaxRootAsync(ct).ConfigureAwait(false) is not { } root) { return null; }
+                works[key] = work = new Work(d, root);
+            }
+            return work;
         }
+        await WorkForAsync(document).ConfigureAwait(false);
 
         // ---- the declarations
-        var declarations = 0;
+        var declared = new HashSet<(string, int)>();
+        var missed = new List<string>();
         foreach (var member in family)
         {
             var owners = new List<IMethodSymbol> { member };
@@ -132,16 +158,28 @@ public static class ChangeSignatureEngine
             {
                 foreach (var reference in owner.DeclaringSyntaxReferences)
                 {
-                    var node = await reference.GetSyntaxAsync(ct).ConfigureAwait(false);
-                    var list = ParameterListOf(node);
-                    if (list is null || solution.GetDocument(node.SyntaxTree) is not { } d || WorkFor(d) is not { } work) { continue; }
+                    var found = await reference.GetSyntaxAsync(ct).ConfigureAwait(false);
+                    if (ParameterListOf(found) is null) { continue; }
+                    var d = DocumentOf(solution, found.SyntaxTree);
+                    // the part a source generator writes ([LoggerMessage] on a partial method) follows the declaring part when it runs again
+                    if (d is SourceGeneratedDocument || (d is null && await IsSourceGeneratedAsync(solution, owner, found.SyntaxTree, ct).ConfigureAwait(false))) { continue; }
+                    var work = d is null ? null : await WorkForAsync(d).ConfigureAwait(false);
+                    var node = work?.Map(found);
+                    if (work is null || node is null || ParameterListOf(node) is not { } list)
+                    {
+                        // not left as it was without a word: the signatures would no longer match
+                        missed.Add($"{Describe(owner)} in {Path.GetFileName(found.SyntaxTree.FilePath)}");
+                        continue;
+                    }
+                    if (!declared.Add((work.Document.FilePath ?? work.Document.Name, node.SpanStart))) { continue; }
                     var captured = owner;
                     work.Plans[list] = rewritten => RewriteParameters((ParameterListSyntax)rewritten, captured, edits, oldTypes, Renamed);
                     work.Plans[node] = rewritten => RewriteDocumentation(rewritten, captured, edits, Renamed);
-                    declarations++;
                 }
             }
         }
+        if (missed.Count > 0) { throw new InvalidOperationException($"The declaration of {string.Join(", ", missed.Distinct())} cannot be changed (it is not in a document of the solution, a generated file for one)."); }
+        var declarations = declared.Count;
 
         // ---- the references to a renamed parameter
         foreach (var member in family)
@@ -152,9 +190,9 @@ public static class ChangeSignatureEngine
                 {
                     foreach (var location in referenced.Locations)
                     {
-                        if (!location.Location.IsInSource || WorkFor(location.Document) is not { } work) { continue; }
+                        if (!location.Location.IsInSource || await WorkForAsync(location.Document).ConfigureAwait(false) is not { } work) { continue; }
                         var root = await location.Document.GetSyntaxRootAsync(ct).ConfigureAwait(false);
-                        if (root?.FindToken(location.Location.SourceSpan.Start).Parent is not IdentifierNameSyntax name || name.IsPartOfStructuredTrivia()) { continue; }
+                        if (root?.FindToken(location.Location.SourceSpan.Start).Parent is not IdentifierNameSyntax found || found.IsPartOfStructuredTrivia() || work.Map(found) is not { } name) { continue; }
                         var newName = byOld[index].Name;
                         work.Plans[name] = rewritten => ((IdentifierNameSyntax)rewritten).WithIdentifier(SyntaxFactory.Identifier(newName).WithTriviaFrom(((IdentifierNameSyntax)rewritten).Identifier));
                     }
@@ -166,17 +204,23 @@ public static class ChangeSignatureEngine
         var calls = 0;
         var notCalls = 0;
         var notCallPlaces = new List<string>();
-        var seen = new HashSet<(DocumentId, int)>();
-        void Register(Document d, CallSite site)
+        // a call is one call in every copy of its file
+        var seen = new HashSet<(string, int)>(EqualityComparer<(string, int)>.Create(
+            (a, b) => string.Equals(a.Item1, b.Item1, StringComparison.OrdinalIgnoreCase) && a.Item2 == b.Item2,
+            x => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(x.Item1), x.Item2)));
+        static string PathOf(Document d) => d.FilePath ?? d.Name;
+        async Task RegisterAsync(Document d, CallSite site)
         {
-            if (WorkFor(d) is not { } work) { return; }
-            if (site.List is { } list)
+            if (await WorkForAsync(d).ConfigureAwait(false) is not { } work) { return; }
+            if (site.List is { } found)
             {
+                if (work.Map(found) is not { } list) { return; }
                 work.Plans[list] = rewritten => RewriteArguments((ArgumentListSyntax)rewritten, site, edits, NameIn);
             }
             else
             {
-                work.Plans[site.Owner] = rewritten => AddArguments((ObjectCreationExpressionSyntax)rewritten, site, edits, NameIn);
+                if (work.Map(site.Owner) is not { } owner) { return; }
+                work.Plans[owner] = rewritten => AddArguments((ObjectCreationExpressionSyntax)rewritten, site, edits, NameIn);
             }
             calls++;
         }
@@ -189,20 +233,21 @@ public static class ChangeSignatureEngine
                 {
                     if (location.IsImplicit || !location.Location.IsInSource) { continue; }
                     var d = location.Document;
+                    if (d is SourceGeneratedDocument) { continue; }
                     var root = await d.GetSyntaxRootAsync(ct).ConfigureAwait(false);
                     var model = await d.GetSemanticModelAsync(ct).ConfigureAwait(false);
                     if (root is null || model is null) { continue; }
                     var span = location.Location.SourceSpan;
                     var token = root.FindToken(span.Start);
                     if (token.Parent is null || token.Parent.IsPartOfStructuredTrivia()) { continue; }
-                    if (!seen.Add((d.Id, span.Start))) { continue; }
+                    if (!seen.Add((PathOf(d), span.Start))) { continue; }
                     var site = CallAt(model, token, span, InFamily, ct);
                     if (site is null)
                     {
                         if (!token.Parent.Ancestors().OfType<InvocationExpressionSyntax>().Any(i => i.Expression is IdentifierNameSyntax { Identifier.Text: "nameof" })) { notCalls++; notCallPlaces.Add($"{Path.GetFileName(d.FilePath ?? d.Name)}({token.GetLocation().GetLineSpan().StartLinePosition.Line + 1})"); }
                         continue;
                     }
-                    Register(d, site);
+                    await RegisterAsync(d, site).ConfigureAwait(false);
                 }
             }
         }
@@ -218,8 +263,8 @@ public static class ChangeSignatureEngine
                 if (root is null || model is null) { continue; }
                 foreach (var creation in root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>())
                 {
-                    if (!seen.Add((d.Id, creation.NewKeyword.SpanStart))) { continue; }
-                    if (SiteOf(model.GetSymbolInfo(creation, ct), creation, creation.ArgumentList, InFamily) is { } site) { Register(d, site); }
+                    if (!seen.Add((PathOf(d), creation.NewKeyword.SpanStart))) { continue; }
+                    if (SiteOf(model.GetSymbolInfo(creation, ct), creation, creation.ArgumentList, InFamily) is { } site) { await RegisterAsync(d, site).ConfigureAwait(false); }
                 }
             }
         }
@@ -229,9 +274,9 @@ public static class ChangeSignatureEngine
         var others = new List<FileEdits>();
         foreach (var work in works.Values)
         {
-            var root = await work.Document.GetSyntaxRootAsync(ct).ConfigureAwait(false);
+            var root = work.Root;
             var oldText = await work.Document.GetTextAsync(ct).ConfigureAwait(false);
-            if (root is null || work.Plans.Count == 0) { continue; }
+            if (work.Plans.Count == 0) { continue; }
             var newRoot = root.ReplaceNodes(work.Plans.Keys, (original, rewritten) => work.Plans[original](rewritten));
             var changes = SourceText.From(newRoot.ToFullString()).GetTextChanges(oldText);
             if (changes.Count == 0) { continue; }
@@ -345,6 +390,29 @@ public static class ChangeSignatureEngine
 
     private static bool Same(ISymbol? a, ISymbol? b) => SymbolEqualityComparer.Default.Equals(a, b);
 
+    /// <summary>The document of the tree; when the solution does not know the tree object, a document of its file (whose nodes <c>Work.Map</c> finds by position).</summary>
+    /// <summary>Whether the tree is a file a source generator wrote (of the project of the method, or any when that is not found).</summary>
+    private static async Task<bool> IsSourceGeneratedAsync(Solution solution, IMethodSymbol owner, SyntaxTree tree, CancellationToken ct)
+    {
+        var projects = solution.GetProject(owner.ContainingAssembly, ct) is { } project ? [project] : solution.Projects;
+        foreach (var p in projects)
+        {
+            foreach (var generated in await p.GetSourceGeneratedDocumentsAsync(ct).ConfigureAwait(false))
+            {
+                if (generated.FilePath == tree.FilePath || await generated.GetSyntaxTreeAsync(ct).ConfigureAwait(false) == tree) { return true; }
+            }
+        }
+        return false;
+    }
+
+    private static Document? DocumentOf(Solution solution, SyntaxTree tree)
+        => solution.GetDocument(tree)
+            ?? (string.IsNullOrEmpty(tree.FilePath) ? null : solution.GetDocumentIdsWithFilePath(tree.FilePath).Select(solution.GetDocument).FirstOrDefault(d => d is not null));
+
+    /// <summary>Where the method is declared (file and position): the same declaration seen by two projects' compilations is one.</summary>
+    private static (string, int)? DeclarationKey(IMethodSymbol method)
+        => method.DeclaringSyntaxReferences.FirstOrDefault() is { } reference ? (reference.SyntaxTree.FilePath.ToLowerInvariant(), reference.Span.Start) : null;
+
     /// <summary>
     /// The same method as another project's compilation sees it: equal symbols, or the same name, parameter count and containing type
     /// (a symbol seen through a reference from another project is not always the very object of the declaring project).
@@ -373,6 +441,9 @@ public static class ChangeSignatureEngine
         while (queue.Count > 0)
         {
             var method = queue.Dequeue();
+            // the same declaration in the other projects of its file (a project built for several frameworks, a linked file): the
+            // projects that reference those copies (and not this one) have implementations and overrides of their own
+            foreach (var copy in await CopiesAsync(method, solution, ct).ConfigureAwait(false)) { Add(copy); }
             Add(method.OverriddenMethod);
             foreach (var implemented in method.ExplicitInterfaceImplementations) { Add(implemented); }
             if (method.ContainingType is { } type)
@@ -382,6 +453,14 @@ public static class ChangeSignatureEngine
                     foreach (var candidate in contract.GetMembers(method.Name).OfType<IMethodSymbol>())
                     {
                         if (Same(type.FindImplementationForInterfaceMember(candidate), method)) { Add(candidate); }
+                    }
+                }
+                // a derived class can make this method the implementation of an interface it inherits (`class D : Base, IContract`)
+                if (type.TypeKind == TypeKind.Class && !method.IsStatic)
+                {
+                    foreach (var implemented in await SymbolFinder.FindImplementedInterfaceMembersAsync(method, solution, cancellationToken: ct).ConfigureAwait(false))
+                    {
+                        Add(implemented as IMethodSymbol);
                     }
                 }
                 if (type.TypeKind == TypeKind.Interface)
@@ -402,6 +481,29 @@ public static class ChangeSignatureEngine
         }
         var library = members.FirstOrDefault(m => m.DeclaringSyntaxReferences.Length == 0);
         return (members, library is null ? null : $"{Describe(start)} overrides or implements {Describe(library)}, which is declared in a library: the signatures would no longer match.");
+    }
+
+    /// <summary>The method as the other projects that have its file see it (the symbols their compilations declare at the same place).</summary>
+    private static async Task<List<IMethodSymbol>> CopiesAsync(IMethodSymbol method, Solution solution, CancellationToken ct)
+    {
+        var copies = new List<IMethodSymbol>();
+        foreach (var reference in method.DeclaringSyntaxReferences)
+        {
+            var tree = reference.SyntaxTree;
+            if (string.IsNullOrEmpty(tree.FilePath)) { continue; }
+            var kind = (await reference.GetSyntaxAsync(ct).ConfigureAwait(false)).RawKind;
+            foreach (var id in solution.GetDocumentIdsWithFilePath(tree.FilePath))
+            {
+                if (solution.GetDocument(id) is not { } d || await d.GetSyntaxTreeAsync(ct).ConfigureAwait(false) is not { } copyTree || copyTree == tree) { continue; }
+                var root = await copyTree.GetRootAsync(ct).ConfigureAwait(false);
+                if (!root.FullSpan.Contains(reference.Span)) { continue; }
+                var node = root.FindNode(reference.Span, getInnermostNodeForTie: true).AncestorsAndSelf()
+                    .FirstOrDefault(n => n.Span == reference.Span && n.RawKind == kind);
+                if (node is null || await d.GetSemanticModelAsync(ct).ConfigureAwait(false) is not { } model) { continue; }
+                if (model.GetDeclaredSymbol(node, ct) is IMethodSymbol copy) { copies.Add(copy); }
+            }
+        }
+        return copies;
     }
 
     // ---- the calls

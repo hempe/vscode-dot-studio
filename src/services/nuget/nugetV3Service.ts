@@ -148,6 +148,8 @@ export class NuGetV3Service {
     }
 
     private static packageCache: Map<string, { timestamp: number, request: Promise<NuGetPackage | null> }> = new Map();
+    /** How long the details wait for the sources before the first that has the package, before they come without them */
+    private static readonly SOURCE_GRACE_MS = 500;
 
     /**
      * Get package details including all versions
@@ -164,7 +166,11 @@ export class NuGetV3Service {
             return cached.request;
         }
 
-        const request = this._getPackageDetails(packageId, packageSource);
+        // A source that answers after the details came adds its name to the cached details (while the cache still holds this lookup)
+        const request: Promise<NuGetPackage | null> = this._getPackageDetails(packageId, packageSource, complete => {
+            const entry = this.packageCache.get(cacheKey);
+            if (entry?.request === request) entry.request = Promise.resolve(complete);
+        });
         try {
             this.packageCache.set(cacheKey, { timestamp: now, request });
             return await request;
@@ -186,14 +192,63 @@ export class NuGetV3Service {
     private static async _getPackageDetails(
         packageId: string,
         packageSources: PackageSource[],
+        onLateSources: (complete: NuGetPackage | null) => void,
     ): Promise<NuGetPackage | null> {
 
-        // What each source answered: one line when none of them had the package, not one per source (a private feed saying 404
-        // for a public package is the normal case, a source that cannot be reached is not)
-        const outcomes: string[] = [];
-        for (const packageSource of packageSources) {
+        // What each source answered: one line when none of them had the package (a private feed saying 404 for a public package
+        // is the normal case, a source that cannot be reached is not). Every source is asked at once, since the feed filter of
+        // Updates and Consolidate shows a package under each source that has it (#11); but the details do not wait for all of
+        // them: a feed that cannot be reached (VPN off) takes three tries and their waits, and the hover, the outdated underline
+        // and version completion would wait with it. They come from the first source in order that has the package, once the
+        // sources before it have answered or a short wait has passed; a source that answers later joins `sourceNames` in the cache
+        const outcomeOf = new Map<PackageSource, string>();
+        const answers: (NuGetPackage | null | undefined)[] = packageSources.map(() => undefined);
+        const asked = packageSources.map((packageSource, i) =>
+            this.getDetailsFromSource(packageId, packageSource, outcomeOf).then(details => { answers[i] = details; }, () => { answers[i] = null; }));
+        const all = Promise.all(asked);
+        const withNames = (): NuGetPackage | null => {
+            const found = packageSources.map((packageSource, i) => ({ packageSource, details: answers[i] })).filter(answer => !!answer.details);
+            return found.length === 0 ? null
+                : { ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name) };
+        };
+        // The first source with the package, when every source before it has answered
+        const settled = () => {
+            for (const answer of answers) {
+                if (answer === undefined) return false;
+                if (answer) return true;
+            }
+            return true;
+        };
+        await new Promise<void>(resolve => {
+            let grace: ReturnType<typeof setTimeout> | undefined;
+            const check = () => {
+                if (settled()) { clearTimeout(grace); resolve(); return; }
+                if (!grace && answers.some(answer => !!answer)) grace = setTimeout(resolve, NuGetV3Service.SOURCE_GRACE_MS);
+            };
+            asked.forEach(answer => void answer.then(check));
+            // No source to ask (a nuget.config with <clear/> and no <add>): no answer would ever call check
+            check();
+        });
+        const early = withNames();
+        if (early) {
+            if (answers.some(answer => answer === undefined)) {
+                void all.then(() => onLateSources(withNames()));
+            }
+            return early;
+        }
+        const outcomes = packageSources.filter(packageSource => outcomeOf.has(packageSource)).map(packageSource => `${packageSource.name}: ${outcomeOf.get(packageSource)}`);
+        if (outcomes.length === 0 && packageSources.some(packageSource => packageSource.enabled && !packageSource.isLocal)) {
+            return null;
+        }
+
+        throw Object.assign(new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`), { reason: outcomes.join('; ') });
+    }
+
+    /** The package from one source: null when the source does not have it (or no answer, then `outcomeOf` says why) */
+    private static async getDetailsFromSource(packageId: string, packageSource: PackageSource, outcomeOf: Map<PackageSource, string>): Promise<NuGetPackage | null> {
+        {
             // A folder of packages has no registration service: skipping it saves three tries and their waits
-            if (!packageSource.enabled || packageSource.isLocal) continue;
+            if (!packageSource.enabled || packageSource.isLocal) return null;
             const accessToken = await NuGetCredentialManager.getSourceToken(packageSource);
             let outcome = 'no answer';
 
@@ -259,7 +314,7 @@ export class NuGetV3Service {
                     }
 
                     const details = this.parsePackageDetails(allItems, packageUrl);
-                    return details && { ...details, sourceName: packageSource.name };
+                    return details;
 
                 } catch (error) {
                     outcome = errorReason(error);
@@ -267,10 +322,9 @@ export class NuGetV3Service {
                     await new Promise(res => setTimeout(res, 1000 * (i + 1))); // Exponential backoff
                 }
             }
-            outcomes.push(`${packageSource.name}: ${outcome}`);
+            outcomeOf.set(packageSource, outcome);
+            return null;
         }
-
-        throw Object.assign(new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`), { reason: outcomes.join('; ') });
     }
 
     private static serviceIndexCache: Map<string, { timestamp: number, request: Promise<any> }> = new Map();

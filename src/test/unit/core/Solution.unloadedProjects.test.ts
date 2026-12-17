@@ -72,13 +72,13 @@ describe('Solution with unloaded projects', () => {
 
     it('does not evaluate an unloaded project, and evaluates it when it is reloaded', async () => {
         const api = path.join(dir, 'Api', 'Api.csproj');
-        await UnloadedProjects.setUnloaded(file, api, true);
+        await UnloadedProjects.setUnloadedMany(file, [api], true);
         solution = new Solution(file);
         await solution.ready;
         await settle();
         expect(evaluate).not.toHaveBeenCalled();
 
-        await UnloadedProjects.setUnloaded(file, api, false);
+        await UnloadedProjects.setUnloadedMany(file, [api], false);
         await settle();
         expect(evaluate).toHaveBeenCalledWith(api);
     });
@@ -89,4 +89,51 @@ describe('Solution with unloaded projects', () => {
         await settle();
         expect(evaluate).toHaveBeenCalledWith(path.join(dir, 'Api', 'Api.csproj'));
     });
+
+    const changeSolutionFile = async (content: string) => {
+        fs.writeFileSync(file, content);
+        for (const handler of watchers.find(entry => watchesFile(entry.pattern, file))!.change) {
+            await handler();
+        }
+        await settle();
+    };
+
+    it('a project added while a filter is open stays loaded when the filter is opened again', async () => {
+        const api = path.join(dir, 'Api', 'Api.csproj');
+        const web = path.join(dir, 'Web', 'Web.csproj');
+        const filter = path.join(dir, 'Api.slnf');
+        UnloadedProjects.prepareFilter(file, filter, [api], 'h1');
+        solution = new Solution(file);
+        await solution.ready;
+        UnloadedProjects.completeFilter(file, [...solution.projects.keys()]);
+
+        fs.mkdirSync(path.join(dir, 'Web'));
+        fs.writeFileSync(web, '<Project Sdk="Microsoft.NET.Sdk"></Project>');
+        await changeSolutionFile('<Solution>\n  <Project Path="Api/Api.csproj" />\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
+        expect(UnloadedProjects.isUnloaded(file, web)).toBe(false);
+
+        solution.dispose();
+        solution = undefined;
+        UnloadedProjects.closeFilter(file);
+        UnloadedProjects.openFilter(file, filter, [api], [api, web], 'h1');
+        expect(UnloadedProjects.list(file)).toEqual([]);
+        UnloadedProjects.closeFilter(file);
+    });
+
+    it('forgets an unloaded project that left the solution', async () => {
+        const api = path.join(dir, 'Api', 'Api.csproj');
+        await UnloadedProjects.setUnloadedMany(file, [api], true);
+        solution = new Solution(file);
+        await solution.ready;
+
+        await changeSolutionFile('<Solution>\n</Solution>\n');
+
+        expect(UnloadedProjects.list(file)).toEqual([]);
+    });
 });
+
+/** Whether a watcher's pattern is the solution file: a RelativePattern on its folder and its name */
+function watchesFile(pattern: unknown, file: string): boolean {
+    const relative = pattern as { base?: { fsPath?: string }; pattern?: string };
+    return pattern === file || (!!relative.base?.fsPath && !!relative.pattern && path.join(relative.base.fsPath, relative.pattern) === file);
+}

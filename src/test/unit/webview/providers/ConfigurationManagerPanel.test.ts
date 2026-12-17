@@ -22,7 +22,7 @@ const mockOn = (name: string) => (listener: Listener) => {
 const fire = async (name: string) => { await Promise.all([...(mockListeners[name] ?? [])].map(listener => listener(undefined))); };
 const listening = (name: string) => (mockListeners[name] ?? []).length;
 /** Lets the state that listeners send without waiting (`void this.postState()`) arrive */
-const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+const settle = () => new Promise(resolve => setTimeout(resolve, 150));
 
 jest.mock('vscode', () => ({
     window: {
@@ -216,6 +216,15 @@ describe('Configuration Manager tab', () => {
         expect(listening('solution:Shop')).toBe(0);
         expect(listening('solution:Other')).toBe(1);
         expect(panel().posted).toHaveLength(3);
+    });
+
+    it('sends the grid once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
+        ConfigurationManagerPanel.show();
+        for (let i = 0; i < 500; i++) {
+            void fire('solution:Shop');
+        }
+        await settle();
+        expect(panel().posted.map(message => message.type)).toEqual(['state']);
     });
 
     it('stops listening when the tab is closed, and opens a new one afterwards', () => {

@@ -35,6 +35,28 @@ describe('central package files', () => {
         ])).rejects.toThrow();
         expect(fs.readFileSync(propsFile, 'utf8')).toBe(props);
         expect(fs.readFileSync(projectFile, 'utf8')).toBe(project);
+        // EACCES is also what Windows says for a file another process holds: the write is tried for about three seconds first
+    }, 15000);
+
+    test('Windows: a file MSBuild is reading (EBUSY) is written once it is free, not given up at once', async () => {
+        const propsFile = write('Directory.Packages.props', props);
+        // Real time: two busy attempts wait 50 + 100 ms. Fake timers advanced once raced the real read before the first write and
+        // hung under the full parallel CI run when the retry's timer started after the advance (CI run 50178922008, all systems)
+        const realWrite = fs.promises.writeFile;
+        let busy = 2;
+        const spy = jest.spyOn(fs.promises, 'writeFile').mockImplementation(async (...args: Parameters<typeof realWrite>) => {
+            if (busy-- > 0) {
+                throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+            }
+            return realWrite(...args);
+        });
+        try {
+            const done = applyPackageEdits([{ kind: 'setPackageVersion', file: propsFile, id: 'Serilog', version: '4.0.0' }]);
+            await expect(done).resolves.toEqual([propsFile]);
+            expect(fs.readFileSync(propsFile, 'utf8')).toContain('Include="Serilog" Version="4.0.0"');
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     test('importChain: Directory.Packages.props and every file it imports, also through the imported ones', () => {

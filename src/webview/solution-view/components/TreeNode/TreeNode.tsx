@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ENTITY_FRAMEWORK_PROJECT, IN_TEST_PROJECT } from '../../../../core/contextMenus';
+import { CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -184,6 +184,11 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     color: '#d8ac6a' // Folder color
                 };
             case 'project': {
+                // MSBuild projects that are not .NET projects: braces in JavaScript yellow for a JavaScript project (.esproj; the codicons
+                // have no JavaScript logo), a database for a SQL database project, the plain project icon for the others
+                if (node.projectKind === 'javascript') return { icon: 'json', color: '#F1E05A', border: true };
+                if (node.projectKind === 'sql') return { icon: 'database', color: '#D7BA7D', border: true };
+                if (node.projectKind === 'msbuild') return { icon: 'project', color: '#C5C5C5', border: true };
                 // As in Visual Studio: the kind of project by its icon (web, test, else code), the language by its colour
                 const fileName = (node.fileName || '').toLowerCase();
                 const color = fileName.endsWith('.vbproj') ? '#68217A' // Visual Basic purple
@@ -293,7 +298,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
 
     // Memoize icon configuration to prevent multiple calls during render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    const iconConfig = React.useMemo(() => getIconConfig(), [node.type, node.name, node.fileName, node.isTestProject, node.isWebProject, nodeIdentifier, node.expanded]);
+    const iconConfig = React.useMemo(() => getIconConfig(), [node.type, node.name, node.fileName, node.isTestProject, node.isWebProject, node.projectKind, nodeIdentifier, node.expanded]);
 
     // Files and folders use the user's file icon theme when it has an icon for them; solutions and
     // projects only when the theme has one for their file type, otherwise the built-in icons are nicer
@@ -339,6 +344,14 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     contextValue: node.contextValue,
                     ...(isInTestProject && { [IN_TEST_PROJECT]: true }),
                     ...(node.usesEntityFramework && { [ENTITY_FRAMEWORK_PROJECT]: true }),
+                    ...(node.filterName && { [FILTER_OPEN]: true }),
+                    ...(node.hasUnloadedProjects && { [HAS_UNLOADED_PROJECTS]: true }),
+                    ...(node.showsUnloaded && { [SHOWS_UNLOADED]: true }),
+                    ...(node.showsAllFiles && { [SHOWS_ALL_FILES]: true }),
+                    ...(node.hasUnloadedDependencies && { [HAS_UNLOADED_DEPENDENCIES]: true }),
+                    ...(node.compileOrder && { [IN_COMPILE_ORDER]: true }),
+                    ...(node.compileOrder?.up && { [CAN_MOVE_UP]: true }),
+                    ...(node.compileOrder?.down && { [CAN_MOVE_DOWN]: true }),
                     nodeId: nodeIdentifier,
                     preventDefaultContextMenuItems: true
                 })}
@@ -411,6 +424,11 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     {node.itemState === 'linked' && (
                         <span className="link-overlay"><Icon icon="link" width="10" height="10" style={{ display: 'block' }} /></span>
                     )}
+                    {node.type === 'solution' && node.filterName && (
+                        <span className="filter-overlay" title={node.filterName}>
+                            <Icon icon="filter" width="10" height="10" style={{ display: 'block' }} />
+                        </span>
+                    )}
                     {node.itemState === 'missing' && (
                         <span className="missing-overlay" title={t('The file is missing on disk')}>
                             <Icon icon="warning" width="10" height="10" style={{ display: 'block', color: 'var(--vscode-editorWarning-foreground)' }} />
@@ -427,9 +445,16 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     <>
                         <span
                             className={`node-name ${node.isStartupProject ? 'startup-project' : ''} ${marker ? `diagnostic-${marker.severity}` : ''}`}
-                            {...(marker ? markerProps : { title: node.name })}
+                            {...(marker ? markerProps : { title: node.filesFromDisk ? t('{0}: MSBuild could not read this project here, so the tree shows its files without MSBuild', node.name) : node.name })}
                         
                         >{node.isUnavailable ? `${node.name} ${t('(unavailable)')}` : node.isUnloaded ? `${node.name} ${t('(unloaded)')}` : node.unsaved ? `${node.name} ${t('(not saved)')}` : node.name}</span>
+                        {node.type === 'solution' && node.filterName && (
+                            // A solution filter is open: its name and how much of the solution it loads
+                            <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>
+                                {t(node.totalProjects === 1 ? '{0} ({1} of {2} project)' : '{0} ({1} of {2} projects)',
+                                    node.filterName, node.loadedProjects ?? 0, node.totalProjects ?? 0)}
+                            </span>
+                        )}
                         {node.newerVersion && (
                             // A newer stable version of the package (the NuGet manager's Updates tab); Update... opens it there
                             <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>

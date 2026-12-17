@@ -72,6 +72,12 @@ export function allowedBySourceMapping(mapping: SourceMapping, pkg: { id: string
     return !allowed || !pkg.source || allowed.some(name => name.toLowerCase() === pkg.source!.toLowerCase());
 }
 
+/** The names of the sources that have the package and may provide it: Package Source Mapping restricts it (no mapping: every source) */
+export function sourcesProviding(mapping: SourceMapping, packageId: string, haveIt: readonly string[]): string[] {
+    const allowed = mappedSources(mapping, packageId)?.map(name => name.toLowerCase());
+    return allowed ? haveIt.filter(name => allowed.includes(name.toLowerCase())) : [...haveIt];
+}
+
 /** The sources a search can use: enabled feeds (the V3 protocol; a folder of packages has no search service) */
 export function searchableSources<T extends { enabled: boolean; isLocal: boolean }>(sources: readonly T[]): T[] {
     return sources.filter(source => source.enabled && !source.isLocal);
@@ -108,6 +114,10 @@ export class PackageBrowseService {
             try {
                 // Upgrade nuget.org V2 URLs to V3 for better functionality
                 const packageDetails = await NuGetV3Service.getPackageDetails(packageId, targetSources);
+                if (packageDetails?.sourceNames) {
+                    const mapping = Settings.nugetPackageSources() ? readSourceMapping(configStartDir()) : {};
+                    return { ...packageDetails, sourceNames: sourcesProviding(mapping, packageId, packageDetails.sourceNames) };
+                }
                 return packageDetails;
             } catch (error) {
                 log.warn(`Failed to get package details from ${packageId}:`, error);

@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
-import { isExecutableProject, isWebProject, usesEntityFramework } from '../parsers/projectKind';
+import { isExecutableProject, isWebProject, usesEntityFramework, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
@@ -13,6 +13,7 @@ import { FileNestingService, NestedFile } from '../services/solution/fileNesting
 import { Settings } from '../services/shared/settings';
 import { NodeId, NodeIdService } from '../services/solution/nodeIdService';
 import { logger } from './logger';
+import { FILE_GONE_MS } from './fileGone';
 import { ProjectChild } from '../types';
 import { dependencyCategories, dependencyNodes, ProjectDependency } from './dependencyNodes';
 export { dependencyLabel } from './dependencyNodes';
@@ -22,11 +23,15 @@ import { ProjectItemsService } from '../services/project/items/projectItemsServi
 import { layoutFolder, ItemState, BUILD_OUTPUT_FOLDERS } from '../services/project/items/folderLayout';
 import { ShowAllFiles } from '../services/solution/showAllFiles';
 import { holdsProject, inNestedProject } from '../services/project/items/projectItemEdits';
-import { ProjectItems } from '../services/project/items/projectItems';
+import { ProjectItems, pathKey } from '../services/project/items/projectItems';
+import { declaredItems } from '../services/project/items/declaredItems';
+import { inCompileOrder, isFsharpProject, moveAvailability, orderByCompile } from '../services/project/items/fsharpOrder';
 import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
 import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
+import { globLiteral } from '../services/shared/globLiteral';
+import { referencedProjectPaths } from '../services/solution/projectDependencies';
 
 export interface ProjectFileNode {
     name: string;
@@ -97,6 +102,7 @@ export class Project {
     private _folderWatchers: Map<string, vscode.FileSystemWatcher> = new Map(); // Lazy folder watchers
     private _reevaluateTimer?: ReturnType<typeof setTimeout>; // New files: evaluate once a burst is over
     private _retryTimer?: ReturnType<typeof setTimeout>; // A failed evaluation: try again after its delay
+    private _goneTimer?: ReturnType<typeof setTimeout>; // The project file was deleted: waits for it to come back (a replaced file)
     private _evaluatedProjectFile?: string; // Stamp of the project file the last evaluation was asked for
     private _reevaluatedFor = new Set<string>(); // Unlisted entries (path and change time) that already asked for an evaluation
 
@@ -132,6 +138,11 @@ export class Project {
         return withEvaluatedPackages(this._dependencies, ProjectItemsService.instance.packages(this._projectPath));
     }
 
+    /** The project files it references (`ProjectReference`), absolute, as last read from the project file */
+    get projectReferences(): string[] {
+        return referencedProjectPaths(this._projectPath, this._dependencies);
+    }
+
     /**
      * Whether the project can be started, i.e. can be the startup project. A test project cannot, also when it is an
      * Exe (xUnit v3 and Microsoft.Testing.Platform projects are, without Microsoft.NET.Test.Sdk to tell them apart)
@@ -148,6 +159,19 @@ export class Project {
     /** Whether the project uses the web SDK (its icon in the tree, as in Visual Studio) */
     get isWebProject(): boolean {
         return this._isWebProject;
+    }
+
+    /**
+     * What the project file is: a .NET project (C#, Visual Basic, F#), a JavaScript project (`.esproj`), a SQL database project (`.sqlproj`)
+     * or another MSBuild project. Only .NET projects have Dependencies, NuGet, references, Properties and run.
+     */
+    get kind(): ProjectFileKind {
+        return projectFileKind(this._projectPath) ?? 'msbuild';
+    }
+
+    /** Whether MSBuild could not evaluate the project (Visual Studio's targets on Linux, a missing SDK): the tree shows its folder's files */
+    get filesFromDisk(): boolean {
+        return !this._isUnloaded() && ProjectItemsService.instance.failed(this._projectPath);
     }
 
     /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
@@ -198,7 +222,7 @@ export class Project {
         // Watch only the project file itself, not the entire directory
         // Folder-specific watchers will be created lazily when folders are expanded
         this._fileWatcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(projectDir, path.basename(this._projectPath))
+            new vscode.RelativePattern(projectDir, globLiteral(path.basename(this._projectPath)))
         );
 
         this._fileWatcher.onDidCreate(this.handleFileCreated, this, this._disposables);
@@ -220,7 +244,8 @@ export class Project {
         log.debug(`File created: ${fileName}`);
 
         if (fileName === path.basename(this._projectPath)) {
-            // Project file itself changed
+            // Project file itself changed (also: back after a deletion, a replaced file)
+            this.cancelGoneTimer();
             await this.parseProjectFile();
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
@@ -245,6 +270,12 @@ export class Project {
 
         if (fileName === path.basename(this._projectPath)) {
             log.debug(`Project file changed: ${fileName}`);
+            if (!fs.existsSync(this._projectPath)) {
+                // Gone again by now: its deletion's event comes next
+                this.projectFileDeleted();
+                return;
+            }
+            this.cancelGoneTimer();
             await this.parseProjectFile();
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
@@ -263,12 +294,45 @@ export class Project {
         log.debug(`File deleted: ${path.basename(filePath)}`);
 
         if (filePath === this._projectPath) {
-            // Project file itself was deleted
-            log.debug(`Project file deleted: ${this.name}`);
-            this.dispose();
+            this.projectFileDeleted();
         } else {
             // Other file deleted - update file tree
             await this.handleFileSystemChange(filePath, 'deleted');
+        }
+    }
+
+    /**
+     * The project file was deleted. The project stays (the solution decides which projects it has) and keeps watching: a file replaced
+     * on disk (git checkout, `sed -i`, an editor's safe write) comes back at once and is read again; one that stays gone for
+     * `FILE_GONE_MS` shows as unavailable (the tree checks the file) until it comes back.
+     */
+    private projectFileDeleted(): void {
+        if (this._goneTimer || !this._isInitialized) {
+            return;
+        }
+        log.debug(`Project file deleted: ${this.name}, waiting ${FILE_GONE_MS} ms for it to come back`);
+        this._goneTimer = setTimeout(() => {
+            this._goneTimer = undefined;
+            if (!this._isInitialized) {
+                return;
+            }
+            if (fs.existsSync(this._projectPath)) {
+                // Back without an event for it
+                void this.parseProjectFile().then(() => {
+                    this._changeEmitter.fire();
+                    return this.reevaluateItemsIfProjectFileChanged();
+                });
+                return;
+            }
+            log.debug(`Project file of ${this.name} stayed gone: unavailable`);
+            this._changeEmitter.fire();
+        }, FILE_GONE_MS);
+    }
+
+    private cancelGoneTimer(): void {
+        if (this._goneTimer) {
+            clearTimeout(this._goneTimer);
+            this._goneTimer = undefined;
         }
     }
 
@@ -388,7 +452,10 @@ export class Project {
             }
 
             // A folder with a skipped name (build, packages, coverage...) still shows when the project includes files from it
-            const knownItems = ProjectItemsService.instance.get(this._projectPath);
+            const evaluated = ProjectItemsService.instance.get(this._projectPath);
+            // Not read by MSBuild (yet, or it cannot): an MSBuild project that is not a .NET project may show only what its file lists
+            const declared = evaluated ? undefined : await this.declaredItemsInsteadOfDisk();
+            const knownItems = evaluated ?? declared;
             const holdsItems = (name: string) => !HARD_SKIP_DIRECTORIES.includes(name) && !!knownItems?.hasIncludedUnder(path.join(folderPath, name));
             // A symbolic link (a junction on Windows) is what it points to, as for MSBuild; a dangling one is left out
             const kinds = await Promise.all(entries.map(entry => entryKind(folderPath, entry)));
@@ -407,9 +474,11 @@ export class Project {
             if (ProjectItemsService.instance.retryDue(this._projectPath) && !this._isUnloaded()) {
                 void this.evaluateItems();
             }
-            const items = ProjectItemsService.instance.get(this._projectPath);
-            const laidOut = layoutFolder(folderPath, disk, items, showAll, nonEmptyFolders);
-            if (items) {
+            const items = ProjectItemsService.instance.get(this._projectPath) ?? declared;
+            const laidOut = layoutFolder(folderPath, disk, items, showAll, nonEmptyFolders)
+                // What the project file lists is shown as plain files, as the folder's files were: no Exclude From Project on them
+                .map(entry => declared && entry.state === 'included' ? { ...entry, state: undefined } : entry);
+            if (items && items !== declared) {
                 await this.reevaluateIfNewerThanItems(folderPath, disk, items, nonEmptyFolders);
             }
 
@@ -458,12 +527,51 @@ export class Project {
 
             children.push(...convertNestedFiles(nestedFiles));
 
+            // F#: the compile order is the order of the project file, and the tree shows it, as Visual Studio does
+            const compileOrder = isFsharpProject(this._projectPath) ? items?.compileOrder() : undefined;
+            if (compileOrder?.length) {
+                const descendants = (node: ProjectFileNode): string[] => (node.children ?? []).flatMap(child => [child.path, ...descendants(child)]);
+                const ordered = orderByCompile(children.map(node => ({ node, path: node.path, isFolder: node.type === 'folder', nested: descendants(node) })), compileOrder, folderPath);
+                children.splice(0, children.length, ...ordered.map(entry => entry.node));
+            }
+
             log.debug(`Loaded ${children.length} children for folder: ${folderPath} (with nesting)`);
             return children;
         } catch (error) {
             log.error(`Error loading folder children for ${folderPath}:`, error);
             return [];
         }
+    }
+
+    /**
+     * The items the project file lists, for an MSBuild project that is not a .NET project while MSBuild has not read it (it cannot
+     * read Visual Studio-only types here, or its SDK is missing): undefined where the folder's files are the better guess, an
+     * SDK-style project alone in its folder (its SDK includes what is there). A project without an SDK lists its files itself, and
+     * a project whose folder holds the solution or other projects (Visual Studio's docker-compose.dcproj next to the .sln) must
+     * not show the repository root.
+     */
+    private async declaredItemsInsteadOfDisk(): Promise<ProjectItems | undefined> {
+        if (this.kind === 'dotnet' || this._isUnloaded()) {
+            return undefined;
+        }
+        if (this._isSdkStyle && await this.ownsFolder()) {
+            return undefined;
+        }
+        return declaredItems(this._projectPath);
+    }
+
+    /** Whether the project's folder holds no solution file and no other project of the solution (in it or below) */
+    private async ownsFolder(): Promise<boolean> {
+        const projectDir = path.dirname(this._projectPath);
+        const names = await fs.promises.readdir(projectDir).catch(() => [] as string[]);
+        if (names.some(name => /\.(sln|slnx|slnf)$/i.test(name))) {
+            return false;
+        }
+        const inside = (file: string) => {
+            const relative = path.relative(projectDir, file);
+            return !!relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+        };
+        return !this._solutionProjects().some(project => pathKey(project) !== pathKey(this._projectPath) && inside(project));
     }
 
     /**
@@ -569,13 +677,16 @@ export class Project {
         const items: ProjectChild[] = [];
 
         try {
-            // Every project has Dependencies, also one without references (as in Visual Studio): its menu adds them
-            items.push({
-                type: 'dependencies',
-                name: 'Dependencies',
-                nodeId: NodeIdService.generateDependenciesId(this._projectPath),
-                hasChildren: true
-            });
+            // Every .NET project has Dependencies, also one without references (as in Visual Studio): its menu adds them. Other MSBuild
+            // projects have none: a JavaScript project's packages are npm's, the others show their files only
+            if (this.kind === 'dotnet') {
+                items.push({
+                    type: 'dependencies',
+                    name: 'Dependencies',
+                    nodeId: NodeIdService.generateDependenciesId(this._projectPath),
+                    hasChildren: true
+                });
+            }
 
             // Get root level files and folders
             const projectDir = path.dirname(this._projectPath);
@@ -604,11 +715,7 @@ export class Project {
                 // Then add all other files and folders
                 for (const child of this._fileTree.children) {
                     // Filter out project files
-                    if (child.type === 'file' && (
-                        child.name.endsWith('.csproj') ||
-                        child.name.endsWith('.vbproj') ||
-                        child.name.endsWith('.fsproj')
-                    )) {
+                    if (child.type === 'file' && this.isOwnProjectFile(child.name)) {
                         log.debug(`Filtering out project file: ${child.name}`);
                         continue;
                     }
@@ -640,6 +747,17 @@ export class Project {
             log.error(`Error getting root children for ${this.name}:`, error);
             return [];
         }
+    }
+
+    /**
+     * Files at the project's root the tree leaves out, as Visual Studio: the project file (and .NET project files next to it), and the
+     * `.projitems` of a shared project, whose items the tree shows instead
+     */
+    private isOwnProjectFile(name: string): boolean {
+        const own = path.basename(this._projectPath);
+        return name === own
+            || /\.(csproj|vbproj|fsproj)$/.test(name)
+            || (/\.shproj$/i.test(own) && name === `${path.basename(own, path.extname(own))}.projitems`);
     }
 
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
@@ -680,9 +798,14 @@ export class Project {
         const folderValue = isFolder ? this.folderContextValue(node.path) : undefined;
         // In a nested project's folder the path alone names that project: the id says this tree shows the node
         const owner = inNestedProject(node.path, this._projectPath, this._solutionProjects()) ? this._projectPath : undefined;
+        // F#: files and folders in the compile order move up and down in it, and get new items above and below them
+        const compileOrder = isFsharpProject(this._projectPath) && node.itemState !== 'missing' && node.itemState !== 'excluded'
+            ? ProjectItemsService.instance.get(this._projectPath)?.compileOrder() : undefined;
+        const moves = compileOrder && inCompileOrder(compileOrder, node.path) ? moveAvailability(compileOrder, node.path) : undefined;
         return {
             type: node.type,
             name: node.name,
+            ...(moves ? { compileOrder: moves } : {}),
             // Connected Services also lists the gRPC references
             hasChildren: node.hasChildren || (folderValue === 'connectedServices' && grpcReferenceNodes(this._projectPath).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),
@@ -733,13 +856,16 @@ export class Project {
         const service = ProjectItemsService.instance;
         const before = service.version(this._projectPath);
         const packagesBefore = service.packagesVersion(this._projectPath);
+        const fromDiskBefore = this.filesFromDisk;
         await service.evaluate(this._projectPath);
         this.scheduleRetry();
-        // New package versions (Directory.Packages.props changed): Dependencies > Packages shows them
-        const packagesChanged = service.packagesVersion(this._projectPath) !== packagesBefore;
+        // New package versions (Directory.Packages.props changed): Dependencies > Packages shows them. An MSBuild project that is not
+        // a .NET project and could not be evaluated: its tooltip says the tree shows the folder's files
+        const nodeChanged = service.packagesVersion(this._projectPath) !== packagesBefore
+            || (this.kind !== 'dotnet' && this.filesFromDisk !== fromDiskBefore);
         // Same list, or a failure that keeps the last one (or still none): the tree shows what it showed
         if (service.version(this._projectPath) === before) {
-            if (packagesChanged) {
+            if (nodeChanged) {
                 this._changeEmitter.fire();
             }
             return;
@@ -747,12 +873,30 @@ export class Project {
         // Nothing of the tree is shown yet (collapsed project): it reads the list when it is first expanded
         const anyExpanded = Array.from(this._collapsedState.values()).some(isCollapsed => !isCollapsed);
         if (!this._fileTree?.isLoaded && !anyExpanded) {
-            if (packagesChanged) {
+            if (nodeChanged) {
                 this._changeEmitter.fire();
             }
             return;
         }
         await this.reloadLoadedFolders();
+        this._changeEmitter.fire();
+    }
+
+    /**
+     * The active configuration changed (or its mapping): the items are those of the new one, from the cache or
+     * evaluated now. A cached list already has its version, so `evaluateItems` would see no change: the open
+     * folders are read again either way (they stay open).
+     */
+    async showConfiguration(): Promise<void> {
+        if (this._isUnloaded()) {
+            return;
+        }
+        await ProjectItemsService.instance.evaluate(this._projectPath);
+        this.scheduleRetry();
+        const anyExpanded = Array.from(this._collapsedState.values()).some(isCollapsed => !isCollapsed);
+        if (this._fileTree?.isLoaded || anyExpanded) {
+            await this.reloadLoadedFolders();
+        }
         this._changeEmitter.fire();
     }
 
@@ -960,6 +1104,7 @@ export class Project {
             clearTimeout(this._retryTimer);
             this._retryTimer = undefined;
         }
+        this.cancelGoneTimer();
 
         // Dispose event emitter
         this._changeEmitter.dispose();

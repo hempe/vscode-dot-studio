@@ -16,9 +16,10 @@ set -euo pipefail
 THEME="${1:-Default Dark Modern}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$REPO/docs/images"
+SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER=97
@@ -32,8 +33,10 @@ CODE_PID=""
 APP_PID=""
 # Stops the sample web app of the attach scene (it runs in its own process group, apphost child included)
 stop_app() { [ -n "$APP_PID" ] && { kill -- "-$APP_PID" 2>/dev/null || true; APP_PID=""; }; return 0; }
+FIREFOX_PID=""
 cleanup() {
     stop_app
+    [ -n "$FIREFOX_PID" ] && kill "$FIREFOX_PID" 2>/dev/null || true
     [ -n "$FFMPEG_PID" ] && kill "$FFMPEG_PID" 2>/dev/null || true
     [ -n "$CODE_PID" ] && kill "$CODE_PID" 2>/dev/null || true
     [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true
@@ -52,10 +55,12 @@ pause() { sleep "${1:-1}"; }
 # Runs a command from the command palette
 command() { key ctrl+shift+p; pause 0.8; type_text "$1"; pause 1; key Return; pause "${2:-2}"; }
 # Saves the screen as docs/images/<name>.png, cropped to WxH+X+Y; by default the whole screen, title bar (menus) included
+# (SHOT_DIR: another folder than docs/images, the website's images for the site-* scenes)
 shot() {
+    local dir="${SHOT_DIR:-$OUT}"
     import -window root "$WORK/$1.png"
-    magick "$WORK/$1.png" -crop "${2:-${WIDTH}x${HEIGHT}+0+0}" +repage "$OUT/$1.png"
-    echo "  $OUT/$1.png"
+    magick "$WORK/$1.png" -crop "${2:-${WIDTH}x${HEIGHT}+0+0}" +repage "$dir/$1.png"
+    echo "  $dir/$1.png ($(du -k "$dir/$1.png" | cut -f1) KB)"
 }
 # Screen recording for the GIFs: record_start before the steps, record_stop <name> after; the whole screen,
 # the result is docs/images/<name>.gif (palette per file, so the colours stay close to the screen).
@@ -77,10 +82,18 @@ record_stop() {
     for (( i = 1; i <= REC_PARTS; i++ )); do echo "file '$WORK/rec-$i.mp4'" >> "$WORK/rec.txt"; done
     ffmpeg -loglevel error -y -f concat -safe 0 -i "$WORK/rec.txt" -c copy "$WORK/rec.mp4"
     rm -f "$WORK"/rec-*.mp4 "$WORK/rec.txt"; REC_PARTS=0
+    # record_stop <name> [WxH+X+Y [width]]: with a crop box the GIF is that part of the screen at full size (the website's
+    # zoomed crops), or scaled to the width given after it (a docs GIF of part of the screen); else the whole screen
+    # scaled to GIF_WIDTH
+    local dir="${SHOT_DIR:-$OUT}" size="scale=$GIF_WIDTH:-1:flags=lanczos"
+    if [ -n "${2:-}" ]; then
+        local w h x y; IFS='x+' read -r w h x y <<< "$2"; size="crop=$w:$h:$x:$y"
+        [ -z "${3:-}" ] || size="$size,scale=$3:-1:flags=lanczos"
+    fi
     ffmpeg -loglevel error -y -i "$WORK/rec.mp4" \
-        -vf "fps=$GIF_FPS,scale=$GIF_WIDTH:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
-        "$OUT/$1.gif"
-    echo "  $OUT/$1.gif ($(du -k "$OUT/$1.gif" | cut -f1) KB)"
+        -vf "fps=$GIF_FPS,$size,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
+        "$dir/$1.gif"
+    echo "  $dir/$1.gif ($(du -k "$dir/$1.gif" | cut -f1) KB)"
 }
 wants() { [[ " $SCENES " == *" $1 "* ]]; }
 
@@ -104,7 +117,9 @@ drag() {
     local i; for i in 1 2 3 4 5 6 7 8; do xdotool mousemove $(( $1 + ($3 - $1) * i / 8 )) $(( $2 + ($4 - $2) * i / 8 )); sleep 0.1; done
     sleep "${5:-1}"; xdotool mouseup 1; sleep 1
 }
-# Opens Shop.Web's context menu and clicks an entry by its offset below the click (from context-menu.png).
+# Opens Shop.Web's context menu and clicks an entry by its offset below the click (from context-menu.png: the menu is taller
+# than the room below the row, so VS Code moves it up and its entries sit at fixed places; an entry added to the project
+# menu moves the ones above it. Manage NuGet Packages... 345, Publish... 594).
 # After Collapse All and opening the solution and src, rows are 20.6 px apart from TREE_TOP: the solution, Solution Items,
 # src, then src's projects in order.
 project_y() {
@@ -117,31 +132,91 @@ shop_web_menu() {
     local y; y="$(shop_web_y)"
     tree_focus; tree_open Contoso src; click 165 "$y" 3; pause 1.5; click 280 $(( y + $1 ))
 }
-# Builds and test runs reopen the panel (at times later in a scene); scenes without it hide it before the shot. Clicking the empty tab bar first takes the focus out of webviews, which
-# keep the command palette's keys
-close_panel() { click 1300 52; command "View: Hide Panel" 1; }
-# The panel's own close button: the command above fails at times while a webview has the focus (a build or test run
-# reopened the panel behind the template wizard). With no panel the click lands on empty space
-close_panel_button() { click 1570 696; }
-# A modal dialog of VS Code (a window of its own, at 0,0 without a window manager): moved
-# to the middle of the screen; click_dialog_button <n> clicks the n-th of its two buttons (bottom row, left to right)
-dialog_window() { (timeout 10 xdotool search --sync --onlyvisible --name '^(Code - OSS|Visual Studio Code|VSCodium)$' || true) | tail -1; }
-# x y width height of a window
-window_box() { xdotool getwindowgeometry --shell "$1" | sed -n 's/^\(X\|Y\|WIDTH\|HEIGHT\)=//p' | tr '\n' ' '; }
-center_dialog() {
-    local w x y dw dh; w="$(dialog_window)"
-    [ -n "$w" ] || return 0
-    read -r x y dw dh <<< "$(window_box "$w")"
-    xdotool windowmove "$w" $(( (WIDTH - dw) / 2 )) $(( (HEIGHT - dh) / 3 ))
+# Builds and test runs reopen the panel (at times later in a scene); scenes without it hide it before the shot.
+# panel_shown: the panel's title row is on the screen (its tab names at the left and its action icons at the right are not
+# one colour). The command palette's "View: Hide Panel" ran "View: Toggle Panel Visibility" (the first match), which
+# opened the panel where none was: close_panel uses the panel's own close button, and only when the panel is there
+panel_shown() {
+    import -window root "$WORK/panel.png"
+    [ "$(magick "$WORK/panel.png" -crop 50x20+1540+686 +repage -format %k info:)" -gt 2 ] &&
+        [ "$(magick "$WORK/panel.png" -crop 70x16+488+688 +repage -format %k info:)" -gt 2 ]
 }
+close_panel() { if panel_shown; then close_panel_button; fi; }
+# The panel's close button (the X at the right of its title row); the mouse leaves it again (its tooltip would show)
+close_panel_button() { click 1577 696; xdotool mousemove 1000 900; pause 0.5; }
+# A modal dialog of VS Code: with window.dialogStyle custom it is drawn in the window, in the middle, with the focus on its
+# default button (the last, at the right). center_dialog only gives it a moment to appear (it was a window of its own,
+# moved to the middle); click_dialog_button <n> [count] presses the n-th of its two (or count) buttons, left to right,
+# with Shift+Tab from the default button and Enter
+center_dialog() { pause 0.5; }
 click_dialog_button() {
-    local w x y dw dh; w="$(dialog_window)"; [ -n "$w" ] || return 0
-    read -r x y dw dh <<< "$(window_box "$w")"
-    click $(( x + dw * ($1 * 2 - 1) / 4 )) $(( y + dh - 18 ))
+    local i; for (( i = $1; i < ${2:-2}; i++ )); do key shift+Tab; pause 0.3; done
+    key Return
 }
 # Every scene starts from the collapsed tree, with no editors and no panel
 # A debug session left by an earlier scene shows its toolbar in every later one
 reset() { key shift+F5; command "Collapse All" 2; command "View: Close All Editors" 1; close_panel; }
+# Gives the tree the keyboard focus without toggling a row (a click on a row opens or closes it): the empty space below
+# the rows. After a modal dialog the keys no longer reach the tree until it is clicked
+tree_click_empty() { click 250 800; }
+# With DEBUG_SHOTS=<folder>, a screenshot of the whole screen at that step (to find positions when writing a scene)
+# A file a scene changes, which may not exist: keep_copy <file> <copy> before, put_back <file> <copy> after (no copy: the file is deleted)
+keep_copy() { if [ -e "$1" ]; then cp "$1" "$2"; else rm -f "$2"; fi; }
+put_back() { if [ -e "$2" ]; then cp "$2" "$1"; else rm -f "$1"; fi; }
+# Puts the C# files of the work copy back as they are in sample/ (a refactoring scene changed some of them, in several
+# projects), and deletes the ones it added
+restore_sources() {
+    local sample="$REPO/scripts/screenshots/sample" f
+    while read -r f; do cmp -s "$sample/$f" "$SOLUTION/$f" || { cp "$sample/$f" "$SOLUTION/$f"; echo "  (put back: $f)"; }; done \
+        < <(cd "$sample" && find src tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
+    while read -r f; do [ -e "$sample/$f" ] || { rm -f "$SOLUTION/$f"; echo "  (deleted: $f)"; }; done \
+        < <(cd "$SOLUTION" && find src tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
+}
+# The start of every scene: a question an earlier scene left open is cancelled (Escape), every editor is closed without
+# saving (ctrl+alt+shift+F12, the profile's key for "Revert and Close Editor" on each editor, see keybindings.json),
+# and the C# files are as in sample/ again. A scene that went wrong (a menu entry moved, a refactoring that applied
+# something else) used to leave an unsaved file and its "Do you want to save" question in every later scene
+scene_start() {
+    echo "Scene: $1"
+    key Escape; key Escape
+    key ctrl+alt+shift+F12; pause 1
+    command "Notifications: Clear All Notifications" 1
+    restore_sources
+}
+# The refactoring scenes need the extension's refactorings in the language server. When a project reload makes the server
+# forget them and two Ctrl+. requests register them again at the same time, the extension gives up on them for the rest of
+# the window ("cannot use the refactorings" in its log; Ctrl+. then shows only the server's own entries, and a scene's
+# Down/Return applies one of those). refactor_ready reloads the window when that happened since the last check
+REFACTOR_LOST=0
+refactor_ready() {
+    local n; n="$(find "$WORK/profile/logs" -path '*shinobi*' -name '*.log' -exec cat {} + 2>/dev/null | grep -c 'cannot use the refactorings' || true)"
+    if [ "$n" -gt "$REFACTOR_LOST" ]; then
+        REFACTOR_LOST=$n
+        echo "  (the window lost the refactorings: Developer: Reload Window)"
+        command "Developer: Reload Window" 30
+        key ctrl+alt+l; pause 2
+    fi
+}
+# An editor is open: the tab bar of the editor area is not empty (with no editor it is a single colour). wait_editor <scene>
+# [seconds] waits for one; without, the scene says so and leaves its image as it was (a shot of the empty editor area is no image)
+editor_open() {
+    import -window root "$WORK/check.png"
+    [ "$(magick "$WORK/check.png" -crop 1100x30+480+38 +repage -format %k info:)" -gt 1 ]
+}
+wait_editor() {
+    local i; for (( i = 0; i < ${2:-20}; i++ )); do editor_open && return 0; sleep 1; done
+    echo "  WARNING: $1: no editor opened, image not taken"; return 1
+}
+debug_shot() { [ -z "${DEBUG_SHOTS:-}" ] || { mkdir -p "$DEBUG_SHOTS"; import -window root "$DEBUG_SHOTS/$1.png"; }; }
+# Opens another folder in the window (a fixture), or the sample again: open_folder <dir>
+open_folder() {
+    "${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --reuse-window "$1" >>"$WORK/code.log" 2>&1
+    pause 15
+    # (the window again: placed, sized and focused as at the start)
+    WINDOW="$(xdotool search --onlyvisible --class code | tail -1)"
+    xdotool windowmove "$WINDOW" 0 0 windowsize "$WINDOW" "$WIDTH" "$HEIGHT"
+    xdotool windowfocus "$WINDOW"; pause 1
+}
 
 # --- the sample: a copy of sample/ (Contoso), built ----------------------------------------------------------------
 
@@ -152,9 +227,14 @@ SOLUTION="$WORK/Contoso"
 # Recompile in VS Code, so the warnings come from its build (Error List, tree markers)
 touch "$SOLUTION/src/Shop.Core/Orders/Order.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
 
+# VS Code runs without the session D-Bus and with its own password store: a file chooser or a keyring prompt would
+# otherwise come from the desktop's portal, on the user's real screen, not in Xvfb. The file dialogs are VS Code's own
+# (files.simpleDialog.enable: in the page, answered by typing the path), and so are the message boxes (window.dialogStyle)
+NO_DESKTOP=(env -u DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=disabled:)
+
 # --- a throwaway profile ---------------------------------------------------------------------------------------
 
-mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT"
+mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT" "$SITE_OUT"
 [ -n "$CSHARP_EXT" ] && ln -s "$CSHARP_EXT" "$WORK/extensions/"
 RUNTIME_EXT="$(ls -d "$HOME"/.vscode-oss/extensions/ms-dotnettools.vscode-dotnet-runtime-* "$HOME"/.vscode/extensions/ms-dotnettools.vscode-dotnet-runtime-* 2>/dev/null | tail -1 || true)"
 [ -n "$RUNTIME_EXT" ] && ln -s "$RUNTIME_EXT" "$WORK/extensions/"
@@ -175,22 +255,34 @@ cat > "$WORK/profile/User/settings.json" <<EOF
   "window.restoreWindows": "none",
   "window.title": "\${rootName}",
   "testing.automaticallyOpenTestResults": "neverOpen",
-  "dotnet.server.useOmnisharp": false
+  "dotnet.server.useOmnisharp": false,
+  "files.simpleDialog.enable": true,
+  "window.dialogStyle": "custom"
 }
+EOF
+# The key of scene_start: Revert and Close Editor often enough for every editor a scene opens, then Close All Editors
+cat > "$WORK/profile/User/keybindings.json" <<EOF
+[
+  {
+    "key": "ctrl+alt+shift+f12",
+    "command": "runCommands",
+    "args": { "commands": [$(for _ in $(seq 12); do printf '"workbench.action.revertAndCloseActiveEditor", '; done)"workbench.action.closeAllEditors"] }
+  }
+]
 EOF
 # --- VS Code in a virtual display ------------------------------------------------------------------------------
 
 # The extension is installed from a .vsix, so the window is not an Extension Development Host (its title bar would say so)
 echo "Packaging and installing the extension"
 (cd "$REPO" && npx --no-install vsce package --no-dependencies --skip-license -o "$WORK/shinobi.vsix" >"$WORK/vsce.log" 2>&1) || { cat "$WORK/vsce.log"; exit 1; }
-"$CODE" --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --install-extension "$WORK/shinobi.vsix" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; exit 1; }
+"${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --install-extension "$WORK/shinobi.vsix" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; exit 1; }
 
 echo "Starting VS Code ($THEME)"
 Xvfb "$DISPLAY" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp >/dev/null 2>&1 &
 XVFB_PID=$!
 pause 2
 # Webviews stay blank with GPU compositing in Xvfb. dotnet watch (the hot reload scene) opens no browser
-DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1 "$CODE" --disable-gpu --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" \
+"${NO_DESKTOP[@]}" DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1 "$CODE" --password-store=basic --disable-gpu --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" \
     --disable-workspace-trust --new-window "$SOLUTION" >"$WORK/code.log" 2>&1 &
 CODE_PID=$!
 pause 20
@@ -210,7 +302,7 @@ pause 15
 # --- scenes ----------------------------------------------------------------------------------------------------
 
 if wants solution-explorer; then
-    echo "Scene: solution-explorer"
+    scene_start solution-explorer
     reset
     tree_focus
     tree_open Contoso src Shop.Core Orders
@@ -218,11 +310,13 @@ if wants solution-explorer; then
     tree_select Pages; key Right; pause 1.5
     tree_select Index.cshtml; key Right; pause 1
     key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 3
+    # (the solution's tooltip from the focusing click goes once the mouse leaves)
+    xdotool mousemove 1000 900; pause 1.5
     shot solution-explorer
 fi
 
 if wants dependencies; then
-    echo "Scene: dependencies"
+    scene_start dependencies
     reset
     tree_focus
     tree_open Contoso src Shop.Core Dependencies Analyzers
@@ -233,11 +327,12 @@ if wants dependencies; then
     tree_open Contoso src Shop.Web Dependencies Packages Microsoft.EntityFrameworkCore.Sqlite
     tree_select Microsoft.EntityFrameworkCore.Sqlite.Core; key Right; pause 2
     close_panel
+    xdotool mousemove 1000 900; pause 1
     shot dependencies
 fi
 
 if wants context-menu; then
-    echo "Scene: context-menu"
+    scene_start context-menu
     reset
     tree_focus
     tree_open Contoso src
@@ -248,7 +343,7 @@ if wants context-menu; then
 fi
 
 if wants error-list; then
-    echo "Scene: error-list"
+    scene_start error-list
     reset
     key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 3
     command "Show Error List" 3
@@ -256,7 +351,7 @@ if wants error-list; then
 fi
 
 if wants tests; then
-    echo "Scene: tests"
+    scene_start tests
     reset
     command "Testing: Focus on Test Explorer View" 3
     command "Test: Run All Tests" 90
@@ -266,24 +361,25 @@ if wants tests; then
 fi
 
 if wants nuget; then
-    echo "Scene: nuget"
+    scene_start nuget
     reset
-    shop_web_menu 327
-    pause 15
-    close_panel
-    # The command fails while the manager's webview has the focus (a test run of an earlier scene reopened the panel): the button
-    close_panel_button
-    shot nuget
+    # Manage NuGet Packages...
+    shop_web_menu 345
+    if wait_editor nuget; then
+        pause 15
+        close_panel
+        shot nuget
+    fi
 fi
 
 if wants new-project; then
-    echo "Scene: new-project"
+    scene_start new-project
     reset
     command "Create New Project..." 20
     # Step 1: search, select a template (its description shows on the right)
     click 700 138; type_text "Razor Pages"; pause 1.5
     click 600 175; pause 1
-    close_panel_button
+    close_panel
     shot new-project
     # Step 2: double-clicking the template opens "Configure your new project"
     double_click 600 175; pause 2
@@ -292,16 +388,19 @@ if wants new-project; then
 fi
 
 if wants publish; then
-    echo "Scene: publish"
+    scene_start publish
     reset
-    shop_web_menu 541
-    pause 5
-    close_panel
-    shot publish
+    # Publish...
+    shop_web_menu 594
+    if wait_editor publish; then
+        pause 5
+        close_panel
+        shot publish
+    fi
 fi
 
 if wants project-properties; then
-    echo "Scene: project-properties"
+    scene_start project-properties
     # A Directory.Build.props above the projects gives the Build page a value that comes from it (LangVersion, Inherited);
     # Nullable is set in Shop.Web.csproj (Set here). Removed afterwards: the other scenes don't know it
     cat > "$SOLUTION/Directory.Build.props" <<'XML'
@@ -316,7 +415,7 @@ XML
     tree_open Contoso src
     # Properties (Alt+Enter) on the selected project, then the Build page (the second page in the list on the left)
     tree_select Shop.Web; key alt+Return; pause 6
-    close_panel_button
+    close_panel
     click 520 162; pause 3
     shot project-properties
     command "View: Close All Editors" 1
@@ -324,9 +423,11 @@ XML
 fi
 
 if wants gif-navigate; then
-    echo "Scene: gif-navigate"
+    scene_start gif-navigate
     reset
     tree_focus
+    # (the solution's tooltip from the focusing click goes once the mouse leaves)
+    xdotool mousemove 1000 900; pause 2
     record_start
     tree_open Contoso src Shop.Web Pages
     tree_select Index.cshtml; key Right; pause 1.5
@@ -335,21 +436,20 @@ if wants gif-navigate; then
 fi
 
 if wants gif-nuget; then
-    echo "Scene: gif-nuget"
+    scene_start gif-nuget
     reset
     record_start
-    shop_web_menu 327
+    shop_web_menu 345
     pause 10
     close_panel
-    close_panel_button
     record_stop nuget
 fi
 
 if wants gif-new-project; then
-    echo "Scene: gif-new-project"
+    scene_start gif-new-project
     reset
     command "Create New Project..." 20
-    close_panel_button; pause 2
+    close_panel; pause 2
     record_start
     click 700 138; type_text "Razor Pages"; pause 1.5
     click 600 175; pause 1.5
@@ -359,7 +459,7 @@ if wants gif-new-project; then
 fi
 
 if wants gif-configuration-manager; then
-    echo "Scene: gif-configuration-manager"
+    scene_start gif-configuration-manager
     reset
     # The scene edits the solution file (x64, Build off); the other scenes get it back as it was
     cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
@@ -375,7 +475,7 @@ if wants gif-configuration-manager; then
 fi
 
 if wants gif-startup-projects; then
-    echo "Scene: gif-startup-projects"
+    scene_start gif-startup-projects
     reset
     # The scene writes a profile (the user file), launch.json and tasks.json of the work copy; the other scenes get them back as they were
     cp "$SOLUTION/.vscode/launch.json" "$WORK/launch.json.orig"
@@ -401,7 +501,7 @@ if wants gif-startup-projects; then
 fi
 
 if wants gif-attach-to-process; then
-    echo "Scene: gif-attach-to-process"
+    scene_start gif-attach-to-process
     reset
     # The sample web app runs without the debugger, in its own process group so that stop_app ends dotnet run and the app
     setsid dotnet run --no-build --project "$SOLUTION/src/Shop.Web" --urls http://localhost:5181 >"$WORK/app.log" 2>&1 &
@@ -422,7 +522,7 @@ if wants gif-attach-to-process; then
 fi
 
 if wants gif-dev-cert; then
-    echo "Scene: gif-dev-cert"
+    scene_start gif-dev-cert
     reset
     # Starts the startup project with its https launch profile; the notification only shows while the machine's HTTPS development
     # certificate is not trusted (nothing in this scene trusts it). launch.json of the work copy is put back afterwards
@@ -441,7 +541,7 @@ if wants gif-dev-cert; then
 fi
 
 if wants gif-hot-reload; then
-    echo "Scene: gif-hot-reload"
+    scene_start gif-hot-reload
     reset
     # Edits Index.cshtml of the work copy (put back afterwards); dotnet watch runs in the "Shop.Web (watch)" terminal
     cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
@@ -449,11 +549,11 @@ if wants gif-hot-reload; then
     tree_focus; tree_open Contoso src
     record_start
     pause 1
-    # Debug is 292 px below the project row; Start with Hot Reload is the third entry of its submenu
+    # Debug is 310 px below the project row (the menu is pushed up to fit the screen: the offsets are from context-menu.png); Start with dotnet watch (Hot Reload) is the third entry of its submenu
     click 165 "$(shop_web_y)" 3; pause 1.5
-    click 280 $(( $(shop_web_y) + 292 )); pause 1.5
+    click 280 $(( $(shop_web_y) + 310 )); pause 1.5
     # (the mouse leaves the side bar's edge, which would stay highlighted)
-    click 470 $(( $(shop_web_y) + 340 )); xdotool mousemove 1000 400; pause 14
+    click 470 $(( $(shop_web_y) + 358 )); xdotool mousemove 1000 400; pause 14
     # The edit in the editor, saved: the terminal reports the hot reload
     click 900 300; key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
     type_text " to Contoso"; key ctrl+s; pause 8
@@ -467,7 +567,7 @@ if wants gif-hot-reload; then
 fi
 
 if wants gif-code-cleanup; then
-    echo "Scene: gif-code-cleanup"
+    scene_start gif-code-cleanup
     reset
     # A messy file in the work copy only (removed again: the other scenes don't know it)
     cat > "$SOLUTION/src/Shop.Core/Pricing/Rounding.cs" <<'CS'
@@ -494,15 +594,15 @@ CS
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Code Cleanup is 527 px below the project row (from the menu's screenshot)
-    click 280 $(( $(project_y src Shop.Core) + 527 )); pause 12
+    # Code Cleanup is 576 px below the project row (from the menu: one row above Sync Namespaces)
+    click 280 $(( $(project_y src Shop.Core) + 576 )); pause 12
     record_stop code-cleanup
     rm -f "$SOLUTION/src/Shop.Core/Pricing/Rounding.cs"
     command "View: Close All Editors" 1
 fi
 
 if wants gif-sync-namespaces; then
-    echo "Scene: gif-sync-namespaces"
+    scene_start gif-sync-namespaces
     reset
     # Files with wrong namespaces and an .editorconfig that makes IDE0130 report, in the work copy only (removed
     # again: the other scenes don't know them). The language server needs a moment to load the solution
@@ -528,15 +628,20 @@ public static class ShippingCost
 CS
     sleep 2
     key ctrl+p; type_text "Shipment.cs"; pause 1.5; key Return; pause 25
+    # (the panel of an earlier build, which the command in reset does not always close)
+    close_panel
     tree_focus; tree_open Contoso src
+    # (the solution's tooltip from the focusing click goes once the mouse leaves)
+    xdotool mousemove 1000 600; pause 2
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Sync Namespaces is 553 px below the project row, under Code Cleanup
-    click 280 $(( $(project_y src Shop.Core) + 553 )); pause 0.3
-    # the confirmation (moved to the middle): Sync is the default button
+    # Sync Namespaces is 600 px below the project row, under Code Cleanup
+    click 280 $(( $(project_y src Shop.Core) + 600 )); pause 0.3
+    # The confirmation, drawn in the window: Sync, the second of two buttons (Cancel, Sync)
     center_dialog; pause 2.5
-    key Return; pause 15
+    debug_shot sync-namespaces-dialog
+    click_dialog_button 2; pause 15
     record_stop sync-namespaces
     rm -f "$SOLUTION/.editorconfig" "$SOLUTION/src/Shop.Core/Orders/Shipment.cs" "$SOLUTION/src/Shop.Core/Pricing/ShippingCost.cs"
     command "File: Save All" 1
@@ -544,7 +649,7 @@ CS
 fi
 
 if wants gif-show-all-files; then
-    echo "Scene: gif-show-all-files"
+    scene_start gif-show-all-files
     # A file the project removes (Legacy/Old.cs, <Compile Remove>), in the work copy only: the file is deleted and the
     # project file put back afterwards, the other scenes don't know them
     cp "$SOLUTION/src/Shop.Core/Shop.Core.csproj" "$WORK/Shop.Core.csproj.orig"
@@ -556,8 +661,8 @@ if wants gif-show-all-files; then
     tree_focus; tree_open Contoso src Shop.Core
     record_start
     pause 2
-    # The toolbar's Show All Files button: Legacy, bin and obj appear greyed out
-    click 386 81; pause 2
+    # The toolbar's Show All Files button (the fifth icon; the sixth, 386, is Preview Selected Items): Legacy, bin and obj appear greyed out
+    click 359 81; pause 2
     # Legacy is the fourth row below the project (Dependencies, bin, Catalog, Legacy), Old.cs the fifth once it is open
     row_y=$(( $(project_y src Shop.Core) + 80 ))
     click 200 "$row_y"; key Right; pause 1.5
@@ -567,7 +672,7 @@ if wants gif-show-all-files; then
     click 200 "$row_y" 3; pause 1.5
     click 280 $(( row_y + 137 )); pause 3
     # Show All Files off again (bin and obj go, Old.cs is now one row higher), then Exclude From Project in the same slot
-    click 386 81; pause 2
+    click 359 81; pause 2
     row_y=$(( row_y - 20 ))
     click 200 "$row_y" 3; pause 1.5
     click 280 $(( row_y + 137 )); pause 3
@@ -580,13 +685,16 @@ if wants gif-show-all-files; then
 fi
 
 if wants gif-drag-and-drop; then
-    echo "Scene: gif-drag-and-drop"
+    scene_start gif-drag-and-drop
     reset
     # In the work copy only (put back afterwards): a solution folder "tools" to drag Shop.Generators into, and a C# file
     # at the top of Shop.Core to drag into Pricing
     cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
-    sed -i 's|^</Solution>|  <Folder Name="/tools/" />\n</Solution>|' "$SOLUTION/Contoso.slnx"
+    # Rewritten in place: sed -i replaces the file, which the solution's watcher sees as deleted (the folder did not show)
+    slnx="$(sed 's|^</Solution>|  <Folder Name="/tools/" />\n</Solution>|' "$SOLUTION/Contoso.slnx")"
+    printf '%s\n' "$slnx" > "$SOLUTION/Contoso.slnx"
     sleep 3
+    close_panel
     tree_focus; tree_open Contoso src Shop.Core
     # Created while Shop.Core is open: the tree only sees new files of a project it shows (and then lists them once
     # MSBuild evaluated the project again)
@@ -594,13 +702,15 @@ if wants gif-drag-and-drop; then
     sleep 5
     # Rows now: 0 Contoso, 1 Solution Items, 2 src, 3 Shop.Core, 4 Dependencies, 5 Catalog, 6 Orders, 7 Pricing,
     # 8 Coupon.cs, 9 Shop.Generators, 10 Shop.Web, 11 Shop.Worker, 12 tests, 13 tools
+    xdotool mousemove 1000 600; pause 2
     record_start
     pause 1
-    # Coupon.cs onto Pricing (it opens while the pointer rests on it); the namespace question's default button is
-    # Update Namespace, which opens the file
+    # Coupon.cs onto Pricing (it opens while the pointer rests on it); the namespace question, drawn in the window:
+    # Update Namespace, the third of three buttons (Skip, Cancel, Update Namespace), which opens the file
     drag 70 "$(row_y 8)" 330 "$(row_y 7)" 1.5; pause 0.3
     center_dialog; pause 2.5
-    key Return; pause 2.5
+    debug_shot drag-and-drop-dialog
+    click_dialog_button 3 3; pause 2.5
     # Pricing is open now, Coupon.cs selected: 8 Discounts, 9 Coupon.cs, 10 PriceCalculator.cs, 11 Shop.Generators, ...,
     # 15 tools. Shop.Generators onto the collapsed tools solution folder, which opens with it selected
     drag 70 "$(row_y 11)" 330 "$(row_y 15)"; pause 3
@@ -614,7 +724,7 @@ if wants gif-drag-and-drop; then
 fi
 
 if wants gif-central-packages; then
-    echo "Scene: gif-central-packages"
+    scene_start gif-central-packages
     # The work copy moves to Central Package Management: the versions into Directory.Packages.props (an override in
     # Shop.Core.NUnitTests, a global package), the Version attributes out of the projects. Put back and restored
     # afterwards: the other scenes don't know it
@@ -651,11 +761,12 @@ XML
     reset
     command "Notifications: Clear All Notifications" 1
     # The C# extension warns while it reloads the edited projects: do not disturb (warnings and messages stay hidden,
-    # the confirmation is a dialog) until the end of the scene
+    # the confirmation is a modal dialog, drawn in the window) until the end of the scene
     command "Notifications: Toggle Do Not Disturb Mode" 1
     # The restore's task output reopens the panel, which squeezes the manager: close it with its own button
-    close_panel_button; pause 1
+    close_panel; pause 1
     tree_focus
+    xdotool mousemove 1000 600; pause 2
     record_start
     # Dependencies > Packages: the override and the global package
     tree_open Contoso tests Shop.Core.NUnitTests Dependencies Packages
@@ -682,11 +793,13 @@ XML
     sleep 25
     record_start
     pause 2
-    # Consolidate (the fourth tab), Select all, the Consolidate button: the confirmation lists the edits
+    # Consolidate (the fourth tab), Select all, the Consolidate button: the confirmation, drawn in the window, lists
+    # the edits; Consolidate is the second of two buttons (Cancel, Consolidate)
     click 784 88; pause 4
-    click 507 156; pause 1
+    click 731 160; pause 1
     click 1524 126; pause 1
     center_dialog; pause 4
+    debug_shot central-packages-dialog
     click_dialog_button 2; pause 10
     xdotool mousemove 1000 700; pause 2
     record_stop central-packages
@@ -700,18 +813,20 @@ XML
 fi
 
 if wants gif-grpc; then
-    echo "Scene: gif-grpc"
+    scene_start gif-grpc
     # Shop.Web gets a gRPC reference from a URL in the work copy; the project file is put back, Protos deleted and the
     # packages restored afterwards
     cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
     reset
     command "Notifications: Clear All Notifications" 1
+    close_panel
     tree_focus; tree_open Contoso src
     y="$(shop_web_y)"
+    xdotool mousemove 1000 600; pause 2
     record_start
     pause 0.5
     # Add Service Reference...: the last item of the second group
-    click 165 "$y" 3; pause 1.5; click 280 $(( y + 177 ))
+    click 165 "$y" 3; pause 1.5; click 280 $(( y + 168 ))
     pause 1.5
     # The kind of service, the source, the URL, what to generate (Both comes first in a web project)
     type_text "gRPC"; pause 0.8; key Return; pause 1.5
@@ -732,10 +847,12 @@ if wants gif-grpc; then
     # Update gRPC Reference: second item, below Open and a separator
     click 200 $(( y + 40 )) 3; pause 1.5
     click 280 $(( y + 40 + 56 )); pause 4
-    # Remove gRPC Reference: third item, the confirmation's Remove button
+    # Remove gRPC Reference: third item; the confirmation, drawn in the window: Remove, the second of two buttons
+    # (Cancel, Remove)
     click 200 $(( y + 40 )) 3; pause 1.5
     click 280 $(( y + 40 + 88 )); pause 0.3
     center_dialog; pause 2.5
+    debug_shot grpc-dialog
     click_dialog_button 2; pause 3
     xdotool mousemove 1000 400; pause 1
     record_stop grpc
@@ -748,7 +865,8 @@ if wants gif-grpc; then
 fi
 
 if wants gif-change-signature; then
-    echo "Scene: gif-change-signature"
+    scene_start gif-change-signature
+    refactor_ready
     reset
     key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 2
     # The language server loads the solution first
@@ -757,7 +875,7 @@ if wants gif-change-signature; then
     record_start
     pause 1
     # Ctrl+. on the method name: our entry is in the Rewrite group, below the server's Extract base class
-    key ctrl+period; pause 2.5
+    key ctrl+period; pause 2.5; debug_shot change-signature-menu
     key Down; pause 1.2; key Return; pause 4
     # The form: the first name is focused (clicks do not reach this webview under Xvfb, keys do). shift+Tab reaches the down button of
     # the first row, Space presses it (quantity first), two Tabs end in a field, Enter applies
@@ -775,14 +893,1104 @@ if wants gif-change-signature; then
     cp "$REPO/scripts/screenshots/sample/src/Shop.Worker/Worker.cs" "$SOLUTION/src/Shop.Worker/Worker.cs"
 fi
 
+if wants gif-unload-reload; then
+    scene_start gif-unload-reload
+    reset
+    # Worker.cs gets an unsaved change, so Unload asks; Don't Save leaves the file as it was. Unload points the language
+    # server at a solution filter (.vs/, the workspace settings): both put back afterwards
+    keep_copy "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
+    key ctrl+p; type_text "Worker.cs"; pause 1.5; key Return; pause 2
+    key ctrl+End; type_text "// draft"; pause 1
+    tree_focus; tree_open Contoso src
+    gen_y="$(project_y src Shop.Generators)"; worker_y="$(project_y src Shop.Worker)"
+    # (the solution's tooltip from the focusing click goes once the mouse leaves)
+    xdotool mousemove 1000 600; pause 2
+    record_start
+    pause 1
+    # Ctrl+click Shop.Generators and Shop.Worker, Unload Project (the second entry of the menu)
+    xdotool keydown ctrl; click 200 "$gen_y"; click 200 "$worker_y"; xdotool keyup ctrl; pause 1
+    click 200 "$gen_y" 3; pause 1.5
+    click 280 $(( gen_y + 43 )); pause 0.3
+    # The question about Worker.cs (moved to the middle): Don't Save, the first of three buttons
+    center_dialog; pause 3
+    click_dialog_button 1 3; pause 1
+    xdotool mousemove 1000 600; pause 3
+    # Both greyed out as (unloaded), Worker.cs closed; Reload Project is the first entry of the shorter menu
+    click 200 "$gen_y" 3; pause 2
+    click 280 $(( gen_y + 19 )); pause 1
+    xdotool mousemove 1000 600; pause 3
+    record_stop unload-reload
+    put_back "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
+    rm -rf "$SOLUTION/.vs"
+    command "View: Close All Editors" 1
+fi
+
+if wants explorer-location; then
+    scene_start explorer-location
+    reset
+    # shinobi.solutionExplorer.location: explorer in the workspace settings; sidebar again afterwards (removing the
+    # setting would leave the view where it is), then the settings as they were
+    keep_copy "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
+    # (without autoReveal the opened file does not unfold the folders in the files section)
+    printf '{\n  "shinobi.solutionExplorer.location": "explorer",\n  "explorer.autoReveal": false\n}\n' > "$SOLUTION/.vscode/settings.json"
+    pause 4
+    key ctrl+shift+e; pause 2
+    # The section starts low under the files: its top edge dragged up, so both show
+    xdotool mousemove 260 753 mousedown 1; sleep 0.3
+    for y in 700 600 500 400 330; do xdotool mousemove 260 "$y"; sleep 0.1; done
+    xdotool mouseup 1; pause 1
+    key ctrl+alt+l; pause 2
+    click 250 700
+    tree_open Contoso src Shop.Web
+    key ctrl+p; type_text "Program.cs"; pause 1.5; key Return; pause 3
+    xdotool mousemove 1000 900; pause 1
+    shot explorer-location
+    printf '{\n  "shinobi.solutionExplorer.location": "sidebar"\n}\n' > "$SOLUTION/.vscode/settings.json"
+    pause 4
+    put_back "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
+    pause 2
+    key ctrl+alt+l; pause 2
+    command "View: Close All Editors" 1
+fi
+
+if wants startup-project; then
+    scene_start startup-project
+    reset
+    key ctrl+p; type_text "Shop.Web/Program.cs"; pause 1.5; key Return; pause 2
+    tree_focus; tree_open Contoso src
+    # The status bar item (left, after the problems): a click opens the picker of the projects that can start
+    click 170 988; pause 2
+    shot startup-project 1120x1000+0+0
+    key Escape
+fi
+
+if wants add-new-item-solution; then
+    scene_start add-new-item-solution
+    reset
+    tree_focus; tree_open Contoso
+    # The solution's menu: Add New Item... is the fourth entry; the template selected shows what it creates
+    click 300 "$TREE_TOP" 3; pause 1.5
+    click 380 $(( TREE_TOP + 91 )); pause 6
+    click 550 229; pause 1.5
+    xdotool mousemove 1000 800; pause 0.5
+    shot add-new-item-solution 1600x620+0+0
+    command "View: Close All Editors" 1
+fi
+
+if wants build-events; then
+    scene_start build-events
+    # Shop.Web gets a pre-build and a post-build event (targets as Visual Studio writes them) in the work copy; put back afterwards
+    cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
+    sed -i '$d' "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    cat >> "$SOLUTION/src/Shop.Web/Shop.Web.csproj" <<'XML'
+  <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
+    <Exec Command="dotnet tool restore" />
+  </Target>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="echo Built $(TargetPath)&#xD;&#xA;mkdir -p &quot;$(SolutionDir)artifacts&quot;&#xD;&#xA;cp &quot;$(TargetPath)&quot; &quot;$(SolutionDir)artifacts/&quot;" />
+  </Target>
+
+</Project>
+XML
+    sleep 4
+    reset
+    tree_focus
+    tree_open Contoso src
+    # Properties (Alt+Enter), the Build page: Events is its second group
+    tree_select Shop.Web; key alt+Return; pause 6
+    close_panel
+    click 520 162; pause 3
+    xdotool mousemove 1000 960; pause 0.5
+    shot build-events 1600x810+0+0
+    command "View: Close All Editors" 1
+    cp "$WORK/Shop.Web.csproj.orig" "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    sleep 3
+fi
+
+if wants options; then
+    scene_start options
+    # Preview Selected Items off in the user settings: the badge says User. Put back afterwards
+    cp "$WORK/profile/User/settings.json" "$WORK/user-settings.json.orig"
+    sed -i '0,/{/s//{\n  "shinobi.solutionExplorer.previewSelectedItems": false,/' "$WORK/profile/User/settings.json"
+    pause 2
+    reset
+    command ".NET: Options..." 4
+    xdotool mousemove 1000 960; pause 0.5
+    shot options
+    command "View: Close All Editors" 1
+    cp "$WORK/user-settings.json.orig" "$WORK/profile/User/settings.json"
+    pause 2
+fi
+
+if wants gif-nuget-in-project-files; then
+    scene_start gif-nuget-in-project-files
+    # An old Serilog in Shop.Core.csproj of the work copy (nuget.org has newer ones); put back afterwards
+    cp "$SOLUTION/src/Shop.Core/Shop.Core.csproj" "$WORK/Shop.Core.csproj.orig"
+    sed -i '0,/<ItemGroup>/s//<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" \/>/' "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
+    sleep 3
+    reset
+    key ctrl+p; type_text "Shop.Core.csproj"; pause 1.5; key Return
+    # The versions come from nuget.org: until the underline is there
+    pause 10
+    # The build's terminal (from the start) has the focus: its own close button, then a click into the editor
+    close_panel; pause 1
+    click 1000 600
+    xdotool mousemove 1000 700
+    record_start
+    pause 2
+    # The hover on the underlined version (line 10)
+    xdotool mousemove 960 272; pause 0.3; xdotool mousemove 975 272; pause 4
+    xdotool mousemove 1000 700; pause 1
+    # Ctrl+Space inside Version="": Serilog's versions, newest first
+    key ctrl+g; type_text "10:50"; key Return; pause 1
+    key ctrl+space; pause 4
+    key Escape; pause 1
+    # Ctrl+.: Update Serilog in NuGet Package Manager... (the first quick fix) opens Shop.Core's manager on Updates
+    key ctrl+period; pause 3
+    key Return; pause 10
+    record_stop nuget-in-project-files
+    command "View: Close All Editors" 1
+    cp "$WORK/Shop.Core.csproj.orig" "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
+    sleep 3
+fi
+
+if wants gif-convert-cpm; then
+    scene_start gif-convert-cpm
+    # The work copy moves to Central Package Management; the project files and the solution are put back, the new file
+    # deleted and the packages restored afterwards
+    (cd "$SOLUTION" && find src tests -name '*.csproj' -print0 | tar cf "$WORK/csproj.tar" --null -T -)
+    cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
+    reset
+    command "Notifications: Clear All Notifications" 1
+    close_panel
+    tree_focus; tree_open Contoso
+    xdotool mousemove 1000 600; pause 2
+    record_start
+    pause 1
+    # Convert to Central Package Management... on the solution's menu (below Manage NuGet Packages...)
+    click 300 "$TREE_TOP" 3; pause 1.5
+    click 400 $(( TREE_TOP + 174 )); pause 0.5
+    # The question (Microsoft.NET.Test.Sdk in 17.14.0 and 17.14.1): Use the Highest Version is the default
+    center_dialog; pause 4
+    key Return; pause 0.5
+    # The preview: Convert is the default
+    center_dialog; pause 5
+    key Return; pause 4
+    # Directory.Packages.props in Solution Items, then a project file without versions
+    tree_click_empty
+    tree_select Solution; key Right; pause 2
+    tree_select Directory; key Return; pause 3
+    key ctrl+p; type_text "Shop.Core.NUnitTests.csproj"; pause 1.5; key Return; pause 4
+    record_stop convert-cpm
+    command "Notifications: Clear All Notifications" 1
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/Directory.Packages.props"
+    (cd "$SOLUTION" && tar xf "$WORK/csproj.tar")
+    cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
+    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
+    sleep 5
+fi
+
+if wants gif-entity-framework; then
+    scene_start gif-entity-framework
+    # Shop.Web gets a DbContext with two migrations (SQLite) and dotnet-ef in a tool manifest, in the work copy only:
+    # Shop.Web is put back, the manifest deleted and the packages restored afterwards. Needs nuget.org
+    cp -r "$SOLUTION/src/Shop.Web" "$WORK/Shop.Web.orig"
+    web="$SOLUTION/src/Shop.Web"
+    (cd "$SOLUTION" && dotnet new tool-manifest >/dev/null && dotnet tool install dotnet-ef --version 10.0.13 >/dev/null)
+    sed -i 's|<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />|&\n    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" PrivateAssets="all" />|' "$web/Shop.Web.csproj"
+    mkdir -p "$web/Data"
+    cat > "$web/Data/ShopDbContext.cs" <<'CS'
+using Microsoft.EntityFrameworkCore;
+
+namespace Shop.Web.Data;
+
+public class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbContext(options)
+{
+    public DbSet<Customer> Customers => Set<Customer>();
+}
+
+public class Customer
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+}
+CS
+    sed -i '1i using Microsoft.EntityFrameworkCore;\nusing Shop.Web.Data;\n' "$web/Program.cs"
+    sed -i 's|^builder.Services.AddRazorPages();|&\nbuilder.Services.AddDbContext<ShopDbContext>(options => options.UseSqlite("Data Source=shop.db"));|' "$web/Program.cs"
+    (cd "$web" && dotnet restore -v q >/dev/null && dotnet ef migrations add InitialCreate >/dev/null)
+    # The second migration adds a table
+    sed -i 's|^    public DbSet<Customer> Customers => Set<Customer>();|&\n    public DbSet<OrderRecord> Orders => Set<OrderRecord>();|' "$web/Data/ShopDbContext.cs"
+    printf '\npublic class OrderRecord\n{\n    public int Id { get; set; }\n    public int CustomerId { get; set; }\n    public decimal Total { get; set; }\n}\n' >> "$web/Data/ShopDbContext.cs"
+    (cd "$web" && dotnet ef migrations add AddOrders >/dev/null)
+    sleep 5
+    reset
+    command "Notifications: Clear All Notifications" 1
+    close_panel
+    tree_focus; tree_open Contoso src
+    y="$(shop_web_y)"
+    xdotool mousemove 1000 600; pause 2
+    record_start
+    pause 1
+    # Shop.Web's menu > Entity Framework (the menu is moved up to fit the screen: fixed positions) > Generate SQL Script...
+    click 165 "$y" 3; pause 1.5
+    click 260 616; pause 1.5
+    click 560 689; pause 2
+    # dotnet ef lists the DbContexts and migrations (a few seconds, shown at the start only): left out of the GIF
+    record_pause; sleep 7; record_start
+    pause 1
+    # From (initial), To the last migration, not idempotent: the script opens in an unsaved SQL editor
+    key Return; pause 1.5
+    key Return; pause 1.5
+    key Return; pause 3.5
+    # Update Database to Migration...: the migrations with applied / not applied; InitialCreate runs in the terminal
+    click 165 "$y" 3; pause 1.5
+    click 260 616; pause 1.5
+    click 560 665; pause 1
+    record_pause; sleep 8; record_start
+    pause 1.5
+    key Down; pause 1; key Return; pause 6
+    # Again (the menu left out): InitialCreate is applied now
+    record_pause
+    click 165 "$y" 3; pause 1.5
+    click 260 616; pause 1.5
+    click 560 665; sleep 9
+    record_start
+    pause 3
+    record_stop entity-framework
+    key Escape; pause 1
+    # The script is an unsaved editor: closed without its save question (which would ask for a file)
+    click 1000 300; command "View: Revert and Close Editor" 2
+    command "View: Close All Editors" 1
+    command "Terminal: Kill All Terminals" 2
+    command "Notifications: Clear All Notifications" 1
+    rm -rf "$web" "$SOLUTION/dotnet-tools.json"
+    cp -r "$WORK/Shop.Web.orig" "$web"
+    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
+    sleep 5
+fi
+
+if wants gif-extract-class; then
+    scene_start gif-extract-class
+    refactor_ready
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 2
+    # The language server loads the solution first
+    pause 25
+    # The cursor on the class name (line 5)
+    key ctrl+g; type_text "5:15"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Extract class (choose members)... is the third entry of the Extract group
+    key ctrl+period; pause 2.5
+    key Down; pause 0.6; key Down; pause 0.8; key Return; pause 4
+    # The form (keys only: clicks do not reach it under Xvfb): the name, then Tab past Generate into, Select all and
+    # Deselect all to the members; _lines, Lines and Total move, Enter extracts
+    type_text "OrderLines"; pause 1
+    key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 1.2
+    key Tab; pause 0.3; key space; pause 1.2
+    key Tab; pause 0.3; key space; pause 2.5
+    key Return; pause 6
+    # Order keeps forwarding members; the new class in OrderLines.cs
+    key ctrl+p; type_text "OrderLines.cs"; pause 1.5; key Return; pause 3
+    record_stop extract-class
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/src/Shop.Core/Orders/OrderLines.cs"
+    cp "$REPO/scripts/screenshots/sample/src/Shop.Core/Orders/Order.cs" "$SOLUTION/src/Shop.Core/Orders/Order.cs"
+    sleep 3
+fi
+
+if wants gif-extract-superclass; then
+    scene_start gif-extract-superclass
+    refactor_ready
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 2
+    # The language server loads the solution first
+    pause 25
+    key ctrl+g; type_text "5:15"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Extract superclass (choose members)... is the fourth entry of the Extract group
+    key ctrl+period; pause 2.5
+    key Down; pause 0.5; key Down; pause 0.5; key Down; pause 0.8; key Return; pause 4
+    # The form: OrderBase as proposed; Tab past Generate into, Use OrderBase instead..., Select all and Deselect all to the
+    # members; _lines, Lines (then past its abstract box) and Total move up, Enter extracts. Add stays and uses _lines,
+    # which becomes protected
+    key Tab; key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 1.2
+    key Tab; pause 0.3; key space; pause 1.2
+    key Tab; key Tab; pause 0.3; key space; pause 2.5
+    key Return; pause 6
+    key ctrl+p; type_text "OrderBase.cs"; pause 1.5; key Return; pause 3
+    record_stop extract-superclass
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/src/Shop.Core/Orders/OrderBase.cs"
+    cp "$REPO/scripts/screenshots/sample/src/Shop.Core/Orders/Order.cs" "$SOLUTION/src/Shop.Core/Orders/Order.cs"
+    sleep 3
+fi
+
+if wants gif-extract-interface; then
+    scene_start gif-extract-interface
+    refactor_ready
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 2
+    # The language server loads the solution first
+    pause 25
+    close_panel; click 1000 500
+    key ctrl+g; type_text "5:15"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Extract interface (choose members)... is the last (sixth) entry of the Extract group
+    key ctrl+period; pause 2.5
+    debug_shot extract-interface-menu
+    key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot extract-interface-form
+    # The form (keys only): the proposed name is selected, IReadOnlyOrder replaces it; Tab past Generate into, Use ...
+    # instead, Select all, Deselect all, Lines and Total to Add, which Space unchecks; Enter extracts
+    type_text "IReadOnlyOrder"; pause 1
+    key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot extract-interface-choice
+    key Return; pause 5
+    # Order implements it; the interface in IReadOnlyOrder.cs
+    key ctrl+p; type_text "IReadOnlyOrder.cs"; pause 1.5; key Return; pause 3
+    record_stop extract-interface
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-pull-members-up; then
+    scene_start gif-pull-members-up
+    refactor_ready
+    # BulkDiscount gets two members of its own in the work copy (put back afterwards); they move up to IDiscount
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : IDiscount
+{
+    public string Name => "Bulk discount";
+
+    public bool AppliesTo(int quantity) => quantity >= 10;
+
+    public decimal Amount(decimal total, int quantity) => AppliesTo(quantity) ? total * 0.1m : 0;
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel; click 1000 500
+    # The cursor on AppliesTo (checked in the form at the start)
+    key ctrl+g; type_text "8:20"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Pull members up... is the last entry, below the quick fixes (Use block body...), Extract base class... and Change signature...
+    key ctrl+period; pause 2.5
+    debug_shot pull-up-menu
+    key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot pull-up-form
+    # The form asks no name, so nothing in it has the focus: Ctrl+1 gives it to the form (Tab alone moved through the
+    # workbench and Space started the debugger). Tab to the target (IDiscount, the only one), Select all, Deselect all and
+    # Name, which Space checks; Enter pulls up
+    key ctrl+1; pause 0.5
+    debug_shot pull-up-focus
+    key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot pull-up-choice
+    key Return; pause 5
+    key ctrl+p; type_text "IDiscount.cs"; pause 1.5; key Return; pause 3
+    record_stop pull-members-up
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-move-type-to-namespace; then
+    scene_start gif-move-type-to-namespace
+    refactor_ready
+    reset
+    # BulkDiscount is in the Discounts folder but in the namespace Shop.Core.Pricing: it moves to Shop.Core.Pricing.Discounts,
+    # and the files that use it (Worker.cs, two test files) get the using
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel; click 1000 500
+    key ctrl+g; type_text "4:16"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    # Ctrl+.: Move type to namespace... is the eighth entry: six of the Extract group, Use base type where possible...
+    key ctrl+period; pause 2.5
+    debug_shot move-type-menu
+    key Down; key Down; key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot move-type-form
+    # The form: the namespace is selected; End, then the rest typed (the solution's namespaces are suggested); Enter moves
+    key End; pause 0.5
+    type_text ".Discounts"; pause 2
+    debug_shot move-type-choice
+    key Return; pause 5
+    key ctrl+p; type_text "Worker.cs"; pause 1.5; key Return; pause 3
+    record_stop move-type-to-namespace
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-extract-partial; then
+    scene_start gif-extract-partial
+    refactor_ready
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel; click 1000 500
+    key ctrl+g; type_text "5:15"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot extract-partial-menu
+    key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot extract-partial-form
+    # The form: the part's name Editing replaces the proposed one; Tab to Deselect all (Space), then to Add (Space): only
+    # Add moves to Order.Editing.cs; Enter moves it
+    type_text "Editing"; pause 1
+    key Tab; key Tab; pause 0.3; key space; pause 1.2
+    key Tab; key Tab; key Tab; key Tab; pause 0.3; key space; pause 2.5
+    debug_shot extract-partial-choice
+    key Return; pause 5
+    key ctrl+p; type_text "Order.Editing.cs"; pause 1.5; key Return; pause 3
+    record_stop extract-partial
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-push-members-down; then
+    scene_start gif-push-members-down
+    refactor_ready
+    # BulkDiscount derives from a Discount class in the work copy (put back afterwards); MinimumQuantity and Rate, which only
+    # BulkDiscount uses, move down to it
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>A discount with a name</summary>
+public class Discount
+{
+    public string Name { get; init; } = "Discount";
+
+    public int MinimumQuantity { get; init; } = 10;
+
+    public decimal Rate { get; init; } = 0.1m;
+}
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : Discount, IDiscount
+{
+    public decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total * Rate : 0;
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel; click 1000 500
+    # The cursor on MinimumQuantity (checked in the form at the start)
+    key ctrl+g; type_text "8:20"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot push-down-menu
+    # Ctrl+.: Push members down... is the second entry, below Extract base class...
+    key Down; pause 0.8; key Return; pause 4
+    debug_shot push-down-form
+    # The form asks no name: Ctrl+1 gives it the focus. Tab past BulkDiscount, Leave an abstract declaration, Select all,
+    # Deselect all, Name and MinimumQuantity to Rate, which Space checks; Enter pushes down
+    key ctrl+1; pause 0.5
+    key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot push-down-choice
+    key Return; pause 5
+    debug_shot push-down-result
+    pause 2
+    record_stop push-members-down
+    # (a form left open, or an editor changed by a wrong entry, would spoil the next scenes)
+    key Escape; command "File: Revert File" 1
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-use-base-type; then
+    scene_start gif-use-base-type
+    refactor_ready
+    # In the work copy BulkDiscount derives from QuantityDiscount and implements IDiscount, and DiscountReport uses it:
+    # Describe needs only Amount (IDiscount has it), Threshold only MinimumQuantity (QuantityDiscount has it); with IDiscount
+    # chosen, Describe takes an IDiscount and Threshold keeps BulkDiscount
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>A discount from a number of items on</summary>
+public abstract class QuantityDiscount
+{
+    public abstract int MinimumQuantity { get; }
+}
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : QuantityDiscount, IDiscount
+{
+    public override int MinimumQuantity => 10;
+
+    public decimal Amount(decimal total, int quantity) => quantity >= MinimumQuantity ? total * 0.1m : 0;
+}
+
+public static class DiscountReport
+{
+    public static string Describe(BulkDiscount discount, decimal total, int quantity) =>
+        $"{discount.Amount(total, quantity):0.00} off";
+
+    public static string Threshold(BulkDiscount discount) => $"from {discount.MinimumQuantity} items";
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel; click 1000 500
+    # The cursor on BulkDiscount's name
+    key ctrl+g; type_text "10:16"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot use-base-menu
+    # Ctrl+.: Use base type where possible... is the sixth entry, below the five of the Extract group
+    key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 6
+    debug_shot use-base-form
+    # The form: Ctrl+1 gives it the focus, Tab reaches the chosen target (QuantityDiscount), Down chooses IDiscount; Tab past
+    # Cancel to Use, Enter applies
+    key ctrl+1; pause 0.5
+    key Tab; pause 0.5
+    key Down; pause 2.5
+    debug_shot use-base-choice
+    key Tab; key Tab; pause 0.3
+    key Return; pause 8
+    debug_shot use-base-result
+    pause 2
+    record_stop use-base-type
+    # (a form left open, or an editor changed by a wrong entry, would spoil the next scenes)
+    key Escape; command "File: Revert File" 1
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants gif-convert-abstract-class; then
+    scene_start gif-convert-abstract-class
+    refactor_ready
+    # In the work copy BulkDiscount derives from an abstract class Discount with a body in Describe (put back afterwards)
+    cat > "$SOLUTION/src/Shop.Core/Pricing/Discounts/BulkDiscount.cs" <<'CS'
+namespace Shop.Core.Pricing;
+
+/// <summary>A discount on the total of an order</summary>
+public abstract class Discount
+{
+    public abstract decimal Amount(decimal total, int quantity);
+
+    public virtual string Describe(decimal total, int quantity) => $"{Amount(total, quantity):0.00} off";
+}
+
+/// <summary>10% off from 10 items on</summary>
+public class BulkDiscount : Discount, IDiscount
+{
+    public override decimal Amount(decimal total, int quantity) => quantity >= 10 ? total * 0.1m : 0;
+}
+CS
+    sleep 2
+    reset
+    key ctrl+p; type_text "BulkDiscount.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    close_panel; click 1000 500
+    # The cursor on Discount's name
+    key ctrl+g; type_text "4:25"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    debug_shot convert-menu
+    # Ctrl+.: Convert abstract class to interface... is the seventh entry, below the six of the Extract group
+    key Down; key Down; key Down; key Down; key Down; key Down; pause 0.8; key Return; pause 4
+    debug_shot convert-form
+    # The form: Ctrl+1 gives it the focus; Tab to Keep them as default interface members, Space checks it (without it
+    # Describe could not stay); Tab past Cancel to Convert, Enter converts
+    key ctrl+1; pause 0.5
+    key Tab; pause 0.5
+    key space; pause 2.5
+    debug_shot convert-choice
+    key Tab; key Tab; pause 0.3
+    key Return; pause 6
+    debug_shot convert-result
+    pause 2
+    record_stop convert-abstract-class
+    # (a form left open, or an editor changed by a wrong entry, would spoil the next scenes)
+    key Escape; command "File: Revert File" 1
+    command "View: Close All Editors" 1
+    restore_sources
+    sleep 3
+fi
+
+if wants solution-filter; then
+    scene_start solution-filter
+    reset
+    # Visual Studio's solution filter: Shop.slnf loads Shop.Web and Shop.Core of the seven projects (paths as Visual Studio writes them)
+    cat > "$SOLUTION/Shop.slnf" <<'JSON'
+{
+  "solution": {
+    "path": "Contoso.slnx",
+    "projects": [
+      "src\\Shop.Core\\Shop.Core.csproj",
+      "src\\Shop.Web\\Shop.Web.csproj"
+    ]
+  }
+}
+JSON
+    # Open Solution... lists it next to Contoso.slnx
+    command ".NET: Open Solution..." 2
+    type_text "Shop.slnf"; pause 1; key Return; pause 6
+    tree_focus
+    tree_open Contoso src
+    # The solution's menu: Show Unloaded Projects and Save As Solution Filter... in its last group; the row keeps the funnel and "Shop (2 of 7 projects)"
+    click 400 "$TREE_TOP" 3
+    pause 2
+    shot solution-filter
+    key Escape
+    # The scenes after this one need the whole solution
+    command ".NET: Open Solution..." 2
+    type_text "Contoso.slnx"; pause 1; key Return; pause 6
+    rm -f "$SOLUTION/Shop.slnf"
+fi
+
+if wants any-project-types; then
+    scene_start any-project-types
+    reset
+    # A copy of src/__fixtures__/any-project-types (only its .slnx: with two solutions the extension asks which one), then
+    # the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/any-project-types" "$WORK/AnyProjectTypes"
+    rm -f "$WORK/AnyProjectTypes/AnyProjectTypes.sln"
+    open_folder "$WORK/AnyProjectTypes"
+    # MSBuild reads the four projects first
+    pause 10
+    # A click opens the solution, a project or a folder (the solution starts closed). Rows: 0 AnyProjectTypes, 1 Db; once
+    # open 2 Tables, 3 Customer.sql, 4 docker-compose, 5 Shared, 6 web.client; once open 7 src, 8 main.js
+    click 200 "$TREE_TOP"; pause 3
+    click 200 "$(row_y 1)"; pause 3
+    click 200 "$(row_y 2)"; pause 2
+    click 200 "$(row_y 6)"; pause 3
+    click 200 "$(row_y 7)"; pause 2
+    # Customer.sql in the editor
+    click 200 "$(row_y 3)"; key Return; pause 2
+    xdotool mousemove 1000 900; pause 1
+    shot any-project-types 1100x330+0+0
+    command "View: Close All Editors" 1
+    open_folder "$SOLUTION"
+fi
+
+if wants gif-fsharp-order; then
+    scene_start gif-fsharp-order
+    reset
+    # A copy of src/__fixtures__/fsharp-order, restored and built beforehand (the build in the GIF then only compiles);
+    # without the preview on click, so the project file stays in the editor. Then the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/fsharp-order" "$WORK/FsOrder"
+    mkdir -p "$WORK/FsOrder/.vscode"
+    printf '{\n  "shinobi.solutionExplorer.previewSelectedItems": false\n}\n' > "$WORK/FsOrder/.vscode/settings.json"
+    (cd "$WORK/FsOrder" && dotnet build Order.slnx -v q -nologo >/dev/null)
+    open_folder "$WORK/FsOrder"
+    pause 5
+    # The solution, FsOrder and Geometry opened with clicks (the solution starts closed)
+    click 200 "$TREE_TOP"; pause 3
+    click 200 "$(row_y 1)"; pause 3
+    click 200 "$(row_y 4)"; pause 2
+    key ctrl+p; type_text "FsOrder.fsproj"; pause 1.5; key Return; pause 2
+    # (the folder's shell terminal opens in the panel)
+    close_panel
+    # Rows: 0 Order, 1 FsOrder, 2 Dependencies, 3 Types.fs, 4 Geometry, 5 Area.fs, 6 Report.fs, 7 README.md
+    xdotool mousemove 1000 350; pause 1
+    record_start
+    pause 1.5
+    # Move Down on Types.fs (below Add Above and Add Below): Geometry\Area.fs now comes first, in the tree and the project file
+    click 200 "$(row_y 3)" 3; pause 1.5
+    click 280 $(( $(row_y 3) + 102 )); pause 3
+    # The build fails: Area.fs uses Shape from Types.fs
+    key ctrl+shift+b; pause 9
+    # Types.fs (now row 5) focused, Alt+Up moves it back
+    click 200 "$(row_y 5)"; pause 1
+    key alt+Up; pause 3
+    # Add Below > New Item... on Types.fs: a Source File "Shapes" lands right below it
+    click 200 "$(row_y 3)" 3; pause 1.5
+    click 280 $(( $(row_y 3) + 78 )); pause 1.5
+    click 548 $(( $(row_y 3) + 79 )); pause 5
+    click 534 173; pause 1.5
+    click 1100 515; key ctrl+a; type_text "Shapes.fs"; pause 1
+    click 1551 562; pause 4
+    # The project file: Shapes.fs between Types.fs and Geometry\Area.fs
+    click 540 52; xdotool mousemove 1000 350; pause 3
+    record_stop fsharp-order
+    command "View: Close All Editors" 1
+    close_panel
+    open_folder "$SOLUTION"
+fi
+
+if wants gif-code-coverage; then
+    scene_start gif-code-coverage
+    reset
+    # A copy of src/__fixtures__/code-coverage (coverlet.collector, net8.0 and net10.0; Multiply is tested on net10.0
+    # only, Divide not at all), built beforehand; Calculator.cs in the editor. Run with Coverage on all tests: the Test
+    # Coverage view lists the file, the gutter marks Add, Subtract and Multiply covered (the union of both frameworks),
+    # Divide missed; a build clears it. Then the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/code-coverage" "$WORK/Coverage"
+    (cd "$WORK/Coverage" && dotnet build Coverage.slnx -v q -nologo >/dev/null)
+    open_folder "$WORK/Coverage"
+    pause 5
+    command "Testing: Focus on Test Explorer View" 3
+    # (the test projects are listed once MSBuild read them)
+    pause 10
+    key ctrl+p; type_text "Calculator.cs"; pause 1.5; key Return; pause 3
+    close_panel
+    xdotool mousemove 900 990; pause 1
+    debug_shot coverage-before
+    record_start
+    pause 1.5
+    # Run Tests with Coverage in the view's toolbar (the fourth button)
+    click 394 52; xdotool mousemove 900 990; pause 4
+    # The two frameworks run through dotnet test: the rest of the wait is left out of the GIF
+    record_pause
+    sleep 30
+    record_start
+    pause 4
+    debug_shot coverage-shown
+    # A build clears the coverage (the gutter and the Test Coverage view)
+    key ctrl+shift+b; pause 8
+    debug_shot coverage-cleared
+    # The Testing view, the editor and the build's output, without the title and status bars (the pointer rests on the
+    # status bar, out of the picture)
+    record_stop code-coverage 1600x945+0+35 960
+    command "View: Close All Editors" 1
+    close_panel
+    open_folder "$SOLUTION"
+fi
+
+# --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
+# Each scene: SHOT_DIR points shot and record_stop at the website's folder; crops are WxH+X+Y of the 1600x1000 screen
+
+if wants site-hero; then
+    scene_start site-hero
+    SHOT_DIR="$SITE_OUT"
+    reset
+    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 3
+    tree_focus; tree_open Contoso src
+    xdotool mousemove 1000 600; pause 1.5
+    # Shop.Web's menu, opened right of the name so the tree stays readable; the pointer rests on Manage NuGet Packages...
+    click 420 "$(shop_web_y)" 3; pause 1.5
+    xdotool mousemove 560 557; pause 1
+    debug_shot site-hero
+    shot hero 1130x964+48+36
+    key Escape
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-solution; then
+    scene_start site-solution
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # The solution filter of the solution-filter scene: Shop.Core and Shop.Web of the seven projects
+    cat > "$SOLUTION/Shop.slnf" <<'JSON'
+{
+  "solution": {
+    "path": "Contoso.slnx",
+    "projects": [
+      "src\\Shop.Core\\Shop.Core.csproj",
+      "src\\Shop.Web\\Shop.Web.csproj"
+    ]
+  }
+}
+JSON
+    command ".NET: Open Solution..." 2
+    type_text "Shop.slnf"; pause 1; key Return; pause 6
+    tree_focus
+    tree_open Contoso src
+    click 400 "$TREE_TOP" 3; pause 2
+    # the pointer on Show Unloaded Projects
+    xdotool mousemove 500 473; pause 1
+    debug_shot site-solution
+    shot solution 700x720+40+40
+    key Escape
+    command ".NET: Open Solution..." 2
+    type_text "Contoso.slnx"; pause 1; key Return; pause 6
+    rm -f "$SOLUTION/Shop.slnf"
+    unset SHOT_DIR
+fi
+
+if wants site-nuget; then
+    scene_start site-nuget
+    SHOT_DIR="$SITE_OUT"
+    reset
+    command "Open NuGet Package Manager for Solution" 20
+    close_panel
+    # Updates, filtered to NUnit: its three packages (NUnit, NUnit.Analyzers, NUnit3TestAdapter), the first selected, its
+    # version picker open
+    click 688 88; pause 8
+    click 1000 126; type_text "NUnit"; pause 4
+    click 700 240; pause 5
+    click 1300 566; pause 2
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot site-nuget
+    shot nuget 1092x720+488+70
+    key Escape
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-csproj; then
+    scene_start site-csproj
+    SHOT_DIR="$SITE_OUT"
+    # An old Serilog in Shop.Core.csproj of the work copy (put back afterwards); the hover, then Ctrl+.
+    cp "$SOLUTION/src/Shop.Core/Shop.Core.csproj" "$WORK/Shop.Core.csproj.orig"
+    sed -i '0,/<ItemGroup>/s//<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" \/>/' "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
+    sleep 3
+    reset
+    key ctrl+p; type_text "Shop.Core.csproj"; pause 1.5; key Return
+    pause 10
+    close_panel; pause 1
+    click 1000 600
+    key ctrl+g; type_text "10:50"; key Return; pause 1
+    xdotool mousemove 1000 700; pause 1
+    record_start
+    pause 1.5
+    xdotool mousemove 960 272; pause 0.3; xdotool mousemove 975 272; pause 4
+    xdotool mousemove 1000 700; pause 1
+    key ctrl+period; pause 4
+    record_stop csproj 990x400+470+60
+    key Escape
+    command "View: Close All Editors" 1
+    cp "$WORK/Shop.Core.csproj.orig" "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
+    sleep 3
+    unset SHOT_DIR
+fi
+
+if wants site-refactor; then
+    scene_start site-refactor
+    SHOT_DIR="$SITE_OUT"
+    # The steps of gif-change-signature, cropped to the editor
+    reset
+    key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 2
+    pause 25
+    key ctrl+g; type_text "5:20"; key Return; pause 1
+    xdotool mousemove 1000 900
+    record_start
+    pause 1
+    key ctrl+period; pause 2.5
+    key Down; pause 1.2; key Return; pause 4
+    key shift+Tab; pause 1.2
+    key space; pause 2.5
+    key Tab; pause 0.6; key Tab; pause 1.5
+    key Return; pause 5
+    key ctrl+p; type_text "Worker.cs"; pause 1.5; key Return; pause 2
+    key ctrl+g; type_text "14:30"; key Return; pause 3
+    record_stop refactor 1020x525+470+35
+    command "View: Close All Editors" 1
+    cp "$REPO/scripts/screenshots/sample/src/Shop.Core/Pricing/PriceCalculator.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
+    cp "$REPO/scripts/screenshots/sample/src/Shop.Worker/Worker.cs" "$SOLUTION/src/Shop.Worker/Worker.cs"
+    sleep 3
+    unset SHOT_DIR
+fi
+
+if wants site-startup; then
+    scene_start site-startup
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # Multiple startup projects, Start for Shop.Web and Shop.Worker; not applied (nothing written)
+    command "Configure Startup Projects..." 4
+    click 502 195; pause 1.5
+    click 965 477; pause 1; click 900 521; pause 1
+    click 965 513; pause 1; click 900 561; pause 1
+    xdotool mousemove 1000 900; pause 1
+    debug_shot site-startup
+    shot startup 860x565+485+82
+    click 1300 52
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-properties; then
+    scene_start site-properties
+    SHOT_DIR="$SITE_OUT"
+    # LangVersion from a Directory.Build.props (Inherited) and a post-build event in Shop.Web.csproj; both put back
+    cat > "$SOLUTION/Directory.Build.props" <<'XML'
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
+XML
+    cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
+    sed -i '$d' "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    cat >> "$SOLUTION/src/Shop.Web/Shop.Web.csproj" <<'XML'
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="mkdir -p &quot;$(SolutionDir)artifacts&quot;&#xD;&#xA;cp &quot;$(TargetPath)&quot; &quot;$(SolutionDir)artifacts/&quot;" />
+  </Target>
+
+</Project>
+XML
+    sleep 4
+    reset
+    tree_focus
+    tree_open Contoso src
+    tree_select Shop.Web; key alt+Return; pause 6
+    close_panel
+    click 520 162; pause 3
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot site-properties
+    shot properties 915x520+675+412
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/Directory.Build.props"
+    cp "$WORK/Shop.Web.csproj.orig" "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    sleep 3
+    unset SHOT_DIR
+fi
+
+if wants site-hotreload; then
+    scene_start site-hotreload
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # Start with dotnet watch (Hot Reload) on Shop.Web (dotnet watch in the "Shop.Web (watch)" terminal), the page in Firefox (its own
+    # profile in the work folder, no session D-Bus), an edit of Index.cshtml saved, the page reloaded: the app was not
+    # restarted; the page refreshes by itself (dotnet watch's browser refresh)
+    cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
+    # The page's client libraries (Bootstrap, jQuery: wwwroot/lib, 9.5 MB, which the Razor Pages template brings and sample/
+    # leaves out) from the SDK's own template, for the work copy only (removed afterwards); without them the page is unstyled
+    (cd "$WORK" && dotnet new webapp -o webapp-template --no-restore >/dev/null)
+    cp -r "$WORK/webapp-template/wwwroot/lib" "$SOLUTION/src/Shop.Web/wwwroot/"
+    key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
+    tree_focus; tree_open Contoso src
+    # Debug > Start with dotnet watch (Hot Reload) (the long menu is moved up to fit: fixed positions)
+    click 165 "$(shop_web_y)" 3; pause 1.5
+    click 280 522; pause 1.5
+    click 560 571; xdotool mousemove 1000 400; pause 18
+    mkdir -p "$WORK/firefox"
+    cat > "$WORK/firefox/user.js" <<'JS'
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.toolbars.bookmarks.visibility", "never");
+user_pref("browser.translations.automaticallyPopup", false);
+JS
+    "${NO_DESKTOP[@]}" MOZ_ENABLE_WAYLAND=0 WAYLAND_DISPLAY= firefox --no-remote --new-instance --profile "$WORK/firefox" \
+        --width 630 --height 420 http://localhost:5184 >"$WORK/firefox.log" 2>&1 &
+    FIREFOX_PID=$!
+    pause 12
+    xdotool windowmove "$(xdotool search --onlyvisible --class firefox | tail -1)" 960 60
+    pause 1
+    xdotool windowfocus "$WINDOW"; click 700 300
+    record_start
+    pause 2
+    key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
+    # saved: dotnet watch applies the change and refreshes the page in the browser by itself
+    type_text " to Contoso"; key ctrl+s; pause 7
+    record_stop hotreload 1130x935+470+40
+    kill "$FIREFOX_PID" 2>/dev/null || true; FIREFOX_PID=""
+    xdotool windowfocus "$WINDOW"; click 1000 300
+    command "Terminal: Kill the Active Terminal Instance" 5
+    cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
+    rm -rf "$SOLUTION/src/Shop.Web/wwwroot/lib" "$WORK/webapp-template"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch|Shop[.]Web/bin" >/dev/null || break; sleep 1; done
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-tests; then
+    scene_start site-tests
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # A first run fills the tree (7 of the sample's 17 tests fail on purpose); then only Shop.Core.Tests > Orders >
+    # OrderTests is open, which has one failure, FailsOnPurpose, with its file in the editor
+    command "Testing: Focus on Test Explorer View" 3
+    command "Test: Run All Tests" 30
+    command "Test: Collapse All" 1
+    xdotool mousemove 250 400; pause 1
+    # rows after Collapse All: 142 NUnitTests, 164 Tests, 186 XUnit2Tests; Tests opens to Catalog, Orders, Pricing
+    click 200 164; pause 1.5
+    click 200 208; pause 1.5
+    click 200 230; pause 1.5
+    key ctrl+p; type_text "Shop.Core.Tests/Orders/OrderTests.cs"; pause 1.5; key Return; pause 3
+    xdotool mousemove 1000 900; pause 1
+    debug_shot site-tests-before
+    record_start
+    pause 1
+    # Run Tests in the view's toolbar: the status bar counts and estimates while it runs
+    click 342 52; pause 7
+    # the failure's message in the editor opens the peek: Expected 2, Actual 1
+    click 745 549; pause 4
+    record_stop tests 1052x965+48+35
+    key Escape
+    command "View: Close All Editors" 1
+    unset SHOT_DIR
+fi
+
+if wants site-coverage; then
+    scene_start site-coverage
+    SHOT_DIR="$SITE_OUT"
+    reset
+    # The code-coverage fixture (as gif-code-coverage): Add, Subtract and Multiply have tests, Divide has none, so its
+    # lines are the missed ones. Its comment on Multiply (tested on net10.0 only) is left out of this copy and code lenses
+    # are off, so the whole file fits the crop. Then the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/code-coverage" "$WORK/CoverageSite"
+    sed -i '/Tested only on net10.0/d' "$WORK/CoverageSite/Calc/Calculator.cs"
+    mkdir -p "$WORK/CoverageSite/.vscode"
+    printf '{\n  "editor.codeLens": false\n}\n' > "$WORK/CoverageSite/.vscode/settings.json"
+    (cd "$WORK/CoverageSite" && dotnet build Coverage.slnx -v q -nologo >/dev/null)
+    open_folder "$WORK/CoverageSite"
+    pause 5
+    command "Testing: Focus on Test Explorer View" 3
+    # (the test projects are listed once MSBuild read them)
+    pause 10
+    key ctrl+p; type_text "Calculator.cs"; pause 1.5; key Return; pause 3
+    close_panel
+    # Run Tests with Coverage in the view's toolbar (the fourth button); both frameworks run through dotnet test
+    click 394 52; xdotool mousemove 900 990; pause 40
+    debug_shot site-coverage-run
+    # Test Explorer folded, so the Test Coverage view starts at the top; then a click in the editor, so that no row of the
+    # view is focused or selected
+    click 100 81; pause 1.5
+    click 1000 700; pause 1
+    xdotool mousemove 1000 990; pause 1
+    debug_shot site-coverage
+    shot coverage 1062x620+48+35
+    command "View: Close All Editors" 1
+    close_panel
+    open_folder "$SOLUTION"
+    unset SHOT_DIR
+fi
+
 # Last: it moves the window to another folder, the scenes above need Contoso
 if wants temporary-solution; then
-    echo "Scene: temporary-solution"
+    scene_start temporary-solution
     reset
     # A folder with two projects and no solution (Shop.Web references ..\Shop.Core): Visual Studio's temporary solution
     mkdir -p "$WORK/Shop"
     cp -r "$SOLUTION/src/Shop.Core" "$SOLUTION/src/Shop.Web" "$WORK/Shop/"
-    "$CODE" --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --reuse-window "$WORK/Shop" >>"$WORK/code.log" 2>&1
+    "${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --reuse-window "$WORK/Shop" >>"$WORK/code.log" 2>&1
     pause 15
     xdotool windowfocus "$WINDOW"
     tree_focus

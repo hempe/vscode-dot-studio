@@ -1,4 +1,4 @@
-import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM } from '../../../core/contextMenus';
+import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, flagMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM, MSBUILD_PROJECT, msbuildProjectOffers } from '../../../core/contextMenus';
 import { NodeType } from '../../../types';
 
 const packageJson = require('../../../../package.json');
@@ -14,6 +14,7 @@ describe('contextMenus', () => {
         const used = new Set([
             ...Object.values(contextMenus).flat(2),
             ...Object.values(testProjectMenus).flat(2),
+            ...flagMenus.flatMap(({ menus }) => Object.values(menus).flat(2)),
             ...Object.values(submenus).flatMap(submenu => submenu.items),
         ]);
         expect((Object.keys(menuCommands) as MenuCommandAction[]).filter(action => !used.has(action))).toEqual([]);
@@ -40,7 +41,7 @@ describe('contextMenus', () => {
 
     test('menu entries keep the order and separators of the node type menu', () => {
         const projectEntries = buildMenuContributions().webviewContext
-            .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'unloaded' && contextValue != 'unavailable'`));
+            .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'`));
 
         expect(projectEntries.slice(0, 6)).toEqual([
             expect.objectContaining({ command: 'shinobi.solutionExplorer.editProjectFile', group: '01_group@1' }),
@@ -61,7 +62,7 @@ describe('contextMenus', () => {
         const projectEntries = buildMenuContributions().webviewContext.filter(entry => entry.when.includes(`nodeType == 'project'`));
         const unavailable = projectEntries.filter(entry => entry.when.includes(`contextValue == 'unavailable'`)).map(entry => entry.command);
         expect(unavailable).toEqual(['shinobi.solutionExplorer.removeProject', 'shinobi.solutionExplorer.copyFullPath']);
-        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build')
+        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build' && !entry.when.includes("contextValue == 'msbuild'"))
             .every(entry => entry.when.includes(`contextValue != 'unavailable'`))).toBe(true);
     });
 
@@ -78,7 +79,7 @@ describe('contextMenus', () => {
             'shinobi.solutionExplorer.revealInExplorer',
             'shinobi.solutionExplorer.openInTerminal',
         ]);
-        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build')
+        expect(projectEntries.filter(entry => entry.command === 'shinobi.solutionExplorer.build' && !entry.when.includes("contextValue == 'msbuild'"))
             .every(entry => entry.when.endsWith(`contextValue != 'unloaded' && contextValue != 'unavailable'`))).toBe(true);
     });
 
@@ -94,11 +95,23 @@ describe('contextMenus', () => {
         }
     });
 
+    test("on the solution and solution folders: Ctrl+Shift+A Add New Item, Shift+Alt+A Add Solution Item (Visual Studio's Add Existing Item)", () => {
+        const bindings = buildMenuContributions().keybindings;
+        const newItem = bindings.find(binding => binding.command === 'shinobi.solutionExplorer.addNewItem');
+        const solutionItem = bindings.find(binding => binding.command === 'shinobi.solutionExplorer.addSolutionItem');
+        expect(solutionItem).toEqual(expect.objectContaining({ key: 'shift+alt+a' }));
+        for (const binding of [newItem, solutionItem]) {
+            expect(binding?.when).toMatch(/\bsolution\b/);
+            expect(binding?.when).toMatch(/solutionFolder/);
+        }
+        expect(solutionItem?.when).not.toMatch(/project/);
+    });
+
     test('Properties (Alt+Enter) is the last group of the project menu, not on unloaded projects', () => {
         expect(contextMenus.project[contextMenus.project.length - 1]).toEqual(['properties']);
         expect(menuCommands.properties.key).toBe('alt+enter');
         const entries = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.properties');
-        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'unloaded' && contextValue != 'unavailable'$/) })]);
+        expect(entries).toEqual([expect.objectContaining({ when: expect.stringMatching(/nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'$/) })]);
         const groups = buildMenuContributions().webviewContext
             .filter(entry => entry.when.includes(`nodeType == 'project'`)).map(entry => entry.group);
         expect(groups.every(group => group <= entries[0].group)).toBe(true);
@@ -146,6 +159,8 @@ describe('contextMenus', () => {
         expect(generated).toEqual([
             { id: 'shinobi.solutionExplorer.debug', label: '%submenu.shinobi.solutionExplorer.debug.label%' },
             { id: 'shinobi.solutionExplorer.entityFramework', label: '%submenu.shinobi.solutionExplorer.entityFramework.label%' },
+            { id: 'shinobi.solutionExplorer.addAbove', label: '%submenu.shinobi.solutionExplorer.addAbove.label%' },
+            { id: 'shinobi.solutionExplorer.addBelow', label: '%submenu.shinobi.solutionExplorer.addBelow.label%' },
         ]);
         expect(submenuItems['shinobi.solutionExplorer.debug'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.startNewInstance',
@@ -164,6 +179,8 @@ describe('contextMenus', () => {
         expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.addMigration',
             'shinobi.solutionExplorer.updateDatabase',
+            'shinobi.solutionExplorer.updateDatabaseToMigration',
+            'shinobi.solutionExplorer.generateScript',
             'shinobi.solutionExplorer.removeMigration',
         ]);
     });
@@ -200,6 +217,49 @@ describe('contextMenus', () => {
         expect(nodeTypes('syncNamespaces')).toEqual(['project', 'folder']);
     });
 
+    describe('solution filters and unloaded projects', () => {
+        const entries = (command: string) => buildMenuContributions().webviewContext
+            .filter(entry => entry.command === `shinobi.solutionExplorer.${command}`)
+            .map(entry => ({ group: entry.group, when: entry.when.replace(/^.*webviewSection == 'node' && /, '') }));
+
+        it('offers Show Unloaded Projects on a solution with hidden unloaded projects, Hide Unloaded Projects once they show', () => {
+            expect(entries('showUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded && !showsAllFiles" }]);
+            expect(entries('hideUnloadedProjects')).toEqual([{ group: '04_group@1', when: "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded && !showsAllFiles" }]);
+        });
+
+        it('offers Save As Solution Filter... on a solution with unloaded projects or an open filter, after Show/Hide (none while Show All Files shows everything)', () => {
+            const save = entries('saveAsSolutionFilter');
+            expect(save.map(entry => entry.when)).toEqual([
+                "nodeType == 'solution' && hasUnloadedProjects && !showsUnloaded && !showsAllFiles",
+                "nodeType == 'solution' && hasUnloadedProjects && showsUnloaded && !showsAllFiles",
+                "nodeType == 'solution' && hasUnloadedProjects && showsAllFiles",
+                "nodeType == 'solution' && filterOpen && !hasUnloadedProjects",
+            ]);
+            expect(save.map(entry => entry.group)).toEqual(['04_group@2', '04_group@2', '04_group@1', '04_group@1']);
+        });
+
+        it('keeps the build group before the new group and Save Solution As... after the solution menu', () => {
+            expect(entries('build').find(entry => entry.when === "nodeType == 'solution'")?.group).toBe('03_group@1');
+            expect(entries('codeCleanup').find(entry => entry.when === "nodeType == 'solution'")?.group).toBe('05_group@1');
+            expect(entries('saveSolutionAs')).toEqual([{ group: '09_group@1', when: "nodeType == 'solution' && contextValue == 'unsaved'" }]);
+        });
+
+        it('offers Load Direct Dependencies and Load Entire Dependency Tree on loaded projects with unloaded dependencies, after Unload Project', () => {
+            const loaded = "nodeType == 'project' && hasUnloadedDependencies && contextValue != 'unloaded' && contextValue != 'unavailable'";
+            expect(entries('loadDirectDependencies')).toEqual([{ group: '01_group@3', when: loaded }]);
+            expect(entries('loadEntireDependencyTree')).toEqual([{ group: '01_group@4', when: loaded }]);
+        });
+
+        it('names the conditions in the menu reference', () => {
+            const reference = buildMenuReference();
+            const solution = reference.slice(reference.indexOf('## Solution\n'), reference.indexOf('## Solution folder\n'));
+            expect(solution).toContain('| Show Unloaded Projects |');
+            expect(solution).toContain('| Save As Solution Filter... |');
+            const project = reference.slice(reference.indexOf('## Project\n'), reference.indexOf('## Folder\n'));
+            expect(project).toContain('| Load Entire Dependency Tree |');
+        });
+    });
+
     test('docs/context-menus.md is up to date (run `npm run generate:menus`)', () => {
         const reference = fs.readFileSync(path.join(__dirname, '../../../../docs/context-menus.md'), 'utf8');
         expect(reference).toBe(buildMenuReference());
@@ -232,12 +292,41 @@ describe('Exclude From Project and Include In Project', () => {
             .filter(entry => entry.command === `shinobi.solutionExplorer.${command}` && entry.when.includes(`nodeType == '${nodeType}'`))
             .map(entry => entry.group);
         for (const nodeType of ['file', 'folder']) {
-            expect(group(nodeType, 'paste')).toEqual(['02_group@3']);
-            expect(group(nodeType, 'excludeFromProject')).toEqual(['03_group@1']);
-            expect(group(nodeType, 'includeInProject')).toEqual(['03_group@1']);
-            expect(group(nodeType, 'rename')).toEqual(['04_group@1']);
-            expect(group(nodeType, 'deleteFile')).toEqual(['04_group@2']);
+            // Group 2 is F#'s Add Above / Add Below / Move Up / Move Down
+            expect(group(nodeType, 'paste')).toEqual(['03_group@3']);
+            expect(group(nodeType, 'excludeFromProject')).toEqual(['04_group@1']);
+            expect(group(nodeType, 'includeInProject')).toEqual(['04_group@1']);
+            expect(group(nodeType, 'rename')).toEqual(['05_group@1']);
+            expect(group(nodeType, 'deleteFile')).toEqual(['05_group@2']);
         }
+    });
+});
+
+describe('F# compile order', () => {
+    const entries = () => buildMenuContributions().webviewContext;
+    const of = (key: string, nodeType: string) => entries()
+        .filter(entry => (entry.command ?? entry.submenu) === `shinobi.solutionExplorer.${key}` && entry.when.includes(`nodeType == '${nodeType}'`))
+        .map(entry => ({ group: entry.group, when: entry.when.replace(/^.*nodeType == '[^']+' && /, '') }));
+
+    test('compiled F# files have Add Above, Add Below, Move Up and Move Down in one group below Open, as in Visual Studio', () => {
+        expect(of('addAbove', 'file')).toEqual([{ group: '02_group@1', when: 'inCompileOrder' }]);
+        expect(of('addBelow', 'file')).toEqual([{ group: '02_group@2', when: 'inCompileOrder' }]);
+        expect(of('moveUp', 'file')).toEqual([{ group: '02_group@3', when: 'canMoveUp' }]);
+        expect(of('moveDown', 'file')).toEqual([{ group: '02_group@4', when: 'canMoveDown' }]);
+    });
+
+    test('folders of F# projects move up and down (with all their files)', () => {
+        expect(of('moveUp', 'folder')).toEqual([{ group: '02_group@1', when: 'canMoveUp' }]);
+        expect(of('moveDown', 'folder')).toEqual([{ group: '02_group@2', when: 'canMoveDown' }]);
+        expect(of('addAbove', 'folder')).toEqual([]);
+    });
+
+    test('Alt+Up and Alt+Down act on the focused file or folder', () => {
+        const keys = buildMenuContributions().keybindings.filter(binding => /move(Up|Down)$/.test(binding.command));
+        expect(keys).toEqual([
+            { command: 'shinobi.solutionExplorer.moveUp', key: 'alt+up', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(file|folder)$/' },
+            { command: 'shinobi.solutionExplorer.moveDown', key: 'alt+down', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(file|folder)$/' },
+        ]);
     });
 });
 
@@ -257,7 +346,7 @@ describe('docs/keyboard-shortcuts.md', () => {
     test('lists every key binding the extension contributes', () => {
         const page = fs.readFileSync(path.join(__dirname, '../../../../docs/keyboard-shortcuts.md'), 'utf8');
         const keyName = (key: string) => key.split(' ').map(chord => chord.split('+').map(part =>
-            ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter' } as Record<string, string>)[part]
+            ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter', up: 'Up', down: 'Down' } as Record<string, string>)[part]
             ?? part.toUpperCase()).join('+')).join(', ');
         const missing = (packageJson.contributes.keybindings as { key: string; mac?: string }[])
             .flatMap(binding => [binding.key, ...(binding.mac && binding.mac !== binding.key ? [binding.mac] : [])])
@@ -273,5 +362,38 @@ describe('docs/settings.md', () => {
         const settings = (packageJson.contributes.configuration as { properties: Record<string, unknown> }[]).flatMap(group => Object.keys(group.properties));
         const defaults = Object.keys(packageJson.contributes.configurationDefaults);
         expect([...settings, ...defaults].filter(setting => !page.includes(`\`${setting}\``))).toEqual([]);
+    });
+});
+
+describe('MSBuild projects that are not .NET projects (.sqlproj, .esproj, .shproj, .dcproj...)', () => {
+    const projectEntries = () => buildMenuContributions().webviewContext.filter(entry => entry.when.includes(`nodeType == 'project'`));
+    const commandsFor = (contextValue: string) => projectEntries()
+        .filter(entry => entry.when.includes(`contextValue == '${contextValue}'`))
+        .map(entry => entry.command?.replace('shinobi.solutionExplorer.', ''));
+
+    test('get their own menu: build, the project file, unload and remove, the terminal; no NuGet, references, properties or run', () => {
+        const menu = commandsFor(MSBUILD_PROJECT);
+        expect(menu).toEqual(expect.arrayContaining(['editProjectFile', 'unloadProject', 'build', 'rebuild', 'clean', 'removeProject', 'openInTerminal', 'copyFullPath', 'revealInExplorer']));
+        for (const absent of ['manageNuGetPackages', 'properties', 'pack', 'publish', 'setStartupProject', 'debug', 'addNewItem', 'manageUserSecrets', 'syncNamespaces', 'codeCleanup']) {
+            expect(menu).not.toContain(absent);
+        }
+    });
+
+    test('the .NET project menu is not offered on them', () => {
+        const nuget = projectEntries().filter(entry => entry.command === 'shinobi.solutionExplorer.manageNuGetPackages');
+        expect(nuget.length).toBeGreaterThan(0);
+        expect(nuget.every(entry => entry.when.includes(`contextValue != '${MSBUILD_PROJECT}'`))).toBe(true);
+    });
+
+    test('key bindings of .NET project commands are turned away on them (Alt+Enter Properties, Ctrl+Shift+A Add New Item)', () => {
+        expect(msbuildProjectOffers('properties')).toBe(false);
+        expect(msbuildProjectOffers('addNewItem')).toBe(false);
+        expect(msbuildProjectOffers('addExistingItem')).toBe(true);
+        expect(msbuildProjectOffers('build')).toBe(true);
+    });
+
+    test('Rename is on them, as on every project in Visual Studio, and F2 gets through', () => {
+        expect(commandsFor(MSBUILD_PROJECT)).toContain('rename');
+        expect(msbuildProjectOffers('rename')).toBe(true);
     });
 });

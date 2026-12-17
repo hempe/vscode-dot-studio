@@ -27,6 +27,9 @@ describe('parseNewItems', () => {
         expect(newItemFor(at('Shared.cs'), items)).toEqual({ itemType: 'Compile', metadata: {} });
         expect(newItemFor(at('S.resx'), undefined)).toEqual({ itemType: 'EmbeddedResource', metadata: {} });
         expect(newItemFor(at('site.css'), undefined)).toEqual({ itemType: 'None', metadata: {} });
+        // F# has no default Compile items: Include In Project on a source or signature file compiles it
+        expect(newItemFor(at('Types.fs'), undefined)).toEqual({ itemType: 'Compile', metadata: {} });
+        expect(newItemFor(at('Types.fsi'), undefined)).toEqual({ itemType: 'Compile', metadata: {} });
     });
 
     test('not the JSON result: undefined', () => {

@@ -9,6 +9,22 @@ const log = logger('SolutionFileEditor');
  */
 export class SolutionFileEditor {
     /**
+     * Adds a project's `Project(...)`/`EndProject` block after the last one (before `Global`), the way Visual Studio writes it;
+     * `relativePath` is from the solution's folder. With `parentGuid` it goes into that solution folder.
+     */
+    static addProjectEntry(lines: string[], project: { typeGuid: string; name: string; relativePath: string; guid: string }, parentGuid?: string): string[] {
+        const entry = [`Project("${project.typeGuid}") = "${project.name}", "${project.relativePath.replace(/\//g, '\\')}", "${project.guid}"`, 'EndProject'];
+        const globalIndex = lines.findIndex(line => line.trim() === 'Global');
+        let insertAt = globalIndex === -1 ? lines.length : globalIndex;
+        // Not after the empty last line of a file without a Global section
+        while (globalIndex === -1 && insertAt > 0 && lines[insertAt - 1].trim() === '') {
+            insertAt--;
+        }
+        const added = [...lines.slice(0, insertAt), ...entry, ...lines.slice(insertAt)];
+        return parentGuid ? SolutionFileEditor.addNestedProjectEntry(added, project.guid, parentGuid) : added;
+    }
+
+    /**
      * Adds a nested project entry to the NestedProjects section
      */
     static addNestedProjectEntry(lines: string[], childGuid: string, parentGuid: string): string[] {

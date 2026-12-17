@@ -2,10 +2,14 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
+import type { Solution } from '../../../core/Solution';
 import { NodeId } from '../nodeIdService';
 import { deleteProjectPlan } from '../../project/deleteProject';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 import { isSaveCancelled } from '../../../core/saveCancelled';
+import { deleteToTrash } from '../../shared/deleteToTrash';
+import { isMsbuildProjectFile, PROJECT_FILE_EXTENSIONS } from '../../../parsers/projectKind';
 
 const log = logger('solutionFileActions');
 
@@ -42,12 +46,9 @@ export async function handleRemoveSolutionItem(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error removing solution item:', error);
-        vscode.window.showErrorMessage(t('Error removing solution item: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing solution item: {0}', errorReason(error)));
     }
 }
-
-/** Matches the project files `dotnet sln add` accepts */
-export const projectFile = /\.(cs|vb|fs)proj$/i;
 
 /** `dotnet sln add --solution-folder` path of a solution folder node; undefined for the solution root */
 export function solutionFolderPathOf(nodeId: NodeId): string | undefined {
@@ -69,7 +70,8 @@ export async function handleAddExistingProject(nodeId: NodeId): Promise<void> {
             canSelectFiles: true,
             canSelectFolders: false,
             filters: {
-                [t('Project Files')]: ['csproj', 'vbproj', 'fsproj']
+                // Any MSBuild project, not only C#, Visual Basic and F# (their #327)
+                [t('Project Files')]: [...PROJECT_FILE_EXTENSIONS]
             },
             openLabel: t('Add Project')
         });
@@ -84,7 +86,7 @@ export async function handleAddExistingProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding existing project:', error);
-        vscode.window.showErrorMessage(t('Error adding existing project: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding existing project: {0}', errorReason(error)));
     }
 }
 
@@ -111,7 +113,7 @@ export async function handleAddSolutionFolder(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding solution folder:', error);
-        vscode.window.showErrorMessage(t('Error adding solution folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding solution folder: {0}', errorReason(error)));
     }
 }
 
@@ -153,8 +155,27 @@ export async function handleRemoveSolutionFolder(nodeId: NodeId): Promise<void> 
             return;
         }
         log.error('Error removing solution folder:', error);
-        vscode.window.showErrorMessage(t('Error removing solution folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing solution folder: {0}', errorReason(error)));
     }
+}
+
+/**
+ * The solution folder a new solution item goes in: the folder clicked, or for the solution node
+ * the "Solution Items" folder, created when there is none (as Visual Studio does)
+ */
+export async function solutionItemFolderGuid(solution: Solution, nodeId: NodeId): Promise<string | undefined> {
+    if (nodeId.type === 'solutionFolder') {
+        return nodeId.guid;
+    }
+    if (nodeId.type !== 'solution') {
+        return undefined;
+    }
+    const solutionItemsFolderName = 'Solution Items';
+    if (!solution.getSolutionFolders().some(folder => folder.name === solutionItemsFolderName)) {
+        log.info(`Creating "${solutionItemsFolderName}" folder for solution items`);
+        await solution.addSolutionFolder(solutionItemsFolderName);
+    }
+    return solution.findSolutionFolderGuid(solutionItemsFolderName) ?? undefined;
 }
 
 export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
@@ -179,31 +200,13 @@ export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
         });
 
         // A project file belongs in the solution as a project, not as a plain item
-        if (fileUri?.[0] && projectFile.test(fileUri[0].fsPath)) {
+        if (fileUri?.[0] && isMsbuildProjectFile(fileUri[0].fsPath)) {
             await solution.addProject(fileUri[0].fsPath, solutionFolderPathOf(nodeId));
             return;
         }
 
         if (fileUri && fileUri[0]) {
-            // Check if we're adding to the solution root or to a specific folder
-            let targetFolderGuid: string | null | undefined;
-
-            if (nodeId.type === 'solution') {
-                // Adding to solution root - ensure "Solution Items" folder exists
-                const solutionItemsFolderName = 'Solution Items';
-                // Check if "Solution Items" folder already exists
-                const existingFolders = solution.getSolutionFolders();
-                const solutionItemsExists = existingFolders.some(folder => folder.name === solutionItemsFolderName);
-
-                if (!solutionItemsExists) {
-                    log.info(`Creating "${solutionItemsFolderName}" folder for solution items`);
-                    await solution.addSolutionFolder(solutionItemsFolderName);
-                }
-                targetFolderGuid = solution.findSolutionFolderGuid(solutionItemsFolderName);
-            } else if (nodeId.type == 'solutionFolder') {
-                // Adding to an existing solution folder
-                targetFolderGuid = nodeId.guid;
-            }
+            const targetFolderGuid = await solutionItemFolderGuid(solution, nodeId);
 
             log.info(`Adding solution item to folder: guid="${targetFolderGuid}"`);
 
@@ -216,7 +219,7 @@ export async function handleAddSolutionItem(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error adding solution item:', error);
-        vscode.window.showErrorMessage(t('Error adding solution item: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding solution item: {0}', errorReason(error)));
     }
 }
 
@@ -252,7 +255,7 @@ export async function handleRemoveProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error removing project:', error);
-        vscode.window.showErrorMessage(t('Error removing project: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing project: {0}', errorReason(error)));
     }
 }
 
@@ -286,9 +289,9 @@ export async function handleDeleteProject(nodeId: NodeId): Promise<void> {
             // First remove from solution
             await solution.removeProject(projectPath);
 
-            await vscode.workspace.fs.delete(vscode.Uri.file(plan.path), { recursive: plan.kind === 'folder', useTrash: true });
-
-            log.info(`Project deleted: ${projectPath}`);
+            if (await deleteToTrash([vscode.Uri.file(plan.path)], () => plan.kind === 'folder')) {
+                log.info(`Project deleted: ${projectPath}`);
+            }
         }
     } catch (error) {
         // The temporary solution was not saved: nothing changed, nothing to report
@@ -296,7 +299,7 @@ export async function handleDeleteProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error deleting project:', error);
-        vscode.window.showErrorMessage(t('Error deleting project: {0}', error));
+        vscode.window.showErrorMessage(t('Error deleting project: {0}', errorReason(error)));
     }
 }
 
@@ -332,6 +335,6 @@ export async function handleSetStartupProject(nodeId: NodeId): Promise<void> {
             return;
         }
         log.error('Error setting startup project:', error);
-        vscode.window.showErrorMessage(t('Error setting startup project: {0}', error));
+        vscode.window.showErrorMessage(t('Error setting startup project: {0}', errorReason(error)));
     }
 }

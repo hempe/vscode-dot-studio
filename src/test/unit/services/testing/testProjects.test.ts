@@ -125,7 +125,7 @@ describe('projects MSBuild says are no test project', () => {
 
     it('keeps a project that was never restored: its IsTestProject comes from the packages\' props, which are missing yet', () => {
         const unrestored = JSON.stringify({ Properties: { IsTestProject: '', IsTestingPlatformApplication: '', TargetPath: '/r/A.dll', VSTestConsolePath: '/sdk/vstest.console.dll', ProjectAssetsFile: '/r/T/obj/project.assets.json' } });
-        expect(testProjectFrom('/r/T/T.csproj', unrestored, undefined, undefined, () => false)).toMatchObject({ targetPath: '/r/A.dll', notRestored: true });
+        expect(testProjectFrom('/r/T/T.csproj', unrestored, undefined, undefined, () => false)).toMatchObject({ targetPath: '/r/A.dll', notRestored: true, assetsFile: '/r/T/obj/project.assets.json' });
         expect(testProjectFrom('/r/Lib/Lib.csproj', unrestored, undefined, undefined, () => true)).toBeUndefined();
     });
 

@@ -21,8 +21,16 @@ Rest the mouse on the name of a node with a squiggle in the Solution Explorer an
 
 ## Where the entries come from
 
-1. **The last build.** Build, Rebuild and F5's pre-build run with VS Code's `$msCompile` problem matcher; their errors and warnings are reliable for the whole solution, as in Visual Studio after a build.
-2. **The C# language server**, live, for open files. For live errors in all files, set `"dotnet.backgroundAnalysis.compilerDiagnosticsScope": "fullSolution"` (heavy on big solutions: it analyzes every file of every project; on a 50-project solution leave it on `openFiles` and rely on the build).
+Live for open files, like Visual Studio's default ("Build + IntelliSense"):
+
+1. **The last build.** Build, Rebuild and F5's pre-build run with VS Code's `$msCompile` problem matcher; their errors and warnings are reliable for the whole solution, as in Visual Studio after a build. Files that are not open keep the build's entries until the next build.
+2. **The C# language server**, live, for open files. Once it has reported on an open file, its results replace the build's entries for that file: an error you fix leaves the Error List (and its marker the Solution Explorer) at once, without a build, and a new one shows as you type. Right after opening a file the build's entries stay until the server's first report.
+
+- **A file you close** keeps the errors and warnings the language server last reported for it, not the build's: a fixed error does not come back, one still there stays. The next build lists the build's result again (also a build task of your own in `tasks.json`).
+- **A file open in two editors** stays live until its last editor closes: closing one of them changes nothing.
+- Only code files with a language server are live: `.cs` with either C# extension (Microsoft's or the Open VSX one, `muhammad-sammy.csharp`, which VSCodium uses), `.fs` / `.fsi` with [Ionide](https://ionide.io). Without Ionide an F# file keeps the build's entries while it is open, as do `.vb` files (VS Code has no Visual Basic language server), project files and the rest.
+- A build's entries are told apart by `$msCompile`'s source (`cpp`) or by the project MSBuild appends to each message (`[...\Api.csproj]`): a build task of your own with another problem matcher counts as a build as long as its messages keep that project.
+- No background analysis of the whole solution is switched on. For live errors in all files, set `"dotnet.backgroundAnalysis.compilerDiagnosticsScope": "fullSolution"` (heavy on big solutions: it analyzes every file of every project; on a 50-project solution leave it on `openFiles` and rely on the build).
 
 The same problem from both sources shows once.
 

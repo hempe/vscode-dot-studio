@@ -1,10 +1,15 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { execDotnet } from '../nuget/dotnetCli';
+import { cliFailureReason, execDotnet } from '../nuget/dotnetCli';
 import { SolutionService } from '../solution/solutionService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
-import { EfAction, efArgs, efStartup, migrationNameProblem, parseDbContexts } from './efArgs';
+import {
+    EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, efArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
+    parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+} from './efArgs';
 import { t } from '../../core/i18n';
 
 /** What the Entity Framework commands need from VS Code and the tool; replaced in tests */
@@ -20,7 +25,14 @@ export interface EfDeps {
     confirm(message: string, button: string): Promise<boolean>;
     run(args: string[], cwd: string, label: string): Promise<void>;
     warn(message: string): void;
+    listMigrations(args: string[], cwd: string): Promise<string>;
+    pickItem(items: EfPickItem[], placeHolder: string): Promise<string | undefined>;
+    scriptPath(fileName: string): string;
+    script(args: string[], cwd: string, file: string): Promise<void>;
+    fail(message: string, error: unknown): void;
 }
+
+export interface EfPickItem { readonly label: string; readonly description?: string; readonly value: string }
 
 /** Add Migration, Update Database and Remove Last Migration of a project, with the `dotnet ef` tool in a task */
 export async function runEfAction(action: EfAction, project: string, deps: EfDeps = vscodeDeps): Promise<void> {
@@ -56,6 +68,11 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         }
     }
     const target = { ...base, context };
+    if (action === 'generateScript' || action === 'updateDatabaseToMigration') {
+        // `dbcontext list` built the project when it found a DbContext; else build again so the build error shows
+        await runMigrationAction(action, target, name, cwd, contexts.length === 0, deps);
+        return;
+    }
     const updateQuestion = startup.startupProject
         ? t('Apply the pending migrations of {0} to the database with the configuration of {1}?', name, path.basename(startup.startupProject, path.extname(startup.startupProject)))
         : t('Apply the pending migrations of {0} to the database?', name);
@@ -70,6 +87,71 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         ? t('Add Migration {0} ({1})', migrationName, name)
         : action === 'updateDatabase' ? t('Update Database ({0})', name) : t('Remove Migration ({0})', name));
 }
+
+/**
+ * Generate SQL Script... (Visual Studio's `Script-Migration`) and Update Database to Migration... (`Update-Database
+ * -Migration`): both pick from the project's migrations. The script does not need the database (`--no-connect`); the
+ * update reads which migrations are applied, to ask before going back.
+ */
+async function runMigrationAction(action: 'generateScript' | 'updateDatabaseToMigration', target: EfTarget, name: string, cwd: string, build: boolean, deps: EfDeps): Promise<void> {
+    const script = action === 'generateScript';
+    let migrations: EfMigration[];
+    try {
+        migrations = parseMigrations(await deps.listMigrations(efMigrationsListArgs(target, { connect: !script, build }), cwd));
+    } catch (error) {
+        deps.fail(t('Could not read the migrations of {0}.', name), error);
+        return;
+    }
+    if (migrations.length === 0) {
+        deps.warn(t('{0} has no migrations.', name));
+        return;
+    }
+    const initialLabel = t('(initial)');
+    const label = (id: string) => id === INITIAL_MIGRATION ? initialLabel : migrations.find(m => m.id === id)?.name ?? id;
+    const migrationItems = (list: readonly EfMigration[]) => list.map(m => ({
+        label: m.name,
+        description: script ? m.id : m.applied === true ? t('applied') : m.applied === false ? t('not applied') : m.id,
+        value: m.id,
+    }));
+
+    if (script) {
+        const from = await deps.pickItem([{ label: initialLabel, description: t('the empty database'), value: INITIAL_MIGRATION }, ...migrationItems(migrations)],
+            t('From which migration? (the script starts after it)'));
+        if (!from) {
+            return;
+        }
+        const to = await deps.pickItem(migrationItems([...migrations].reverse()), t('To which migration? (the script ends with it)'));
+        if (!to) {
+            return;
+        }
+        const idempotent = await deps.pickItem([
+            { label: t('No'), description: t('for a database at the From migration'), value: 'plain' },
+            { label: t('Yes'), description: t('checks before each migration whether it is applied: for a database at any migration'), value: 'idempotent' },
+        ], t('Idempotent script?'));
+        if (!idempotent) {
+            return;
+        }
+        const file = deps.scriptPath(scriptFileName(name, from, to));
+        try {
+            await deps.script(efScriptArgs(target, from, to, idempotent === 'idempotent', file), cwd, file);
+        } catch (error) {
+            deps.fail(t('Generate SQL Script failed for {0}.', name), error);
+        }
+        return;
+    }
+
+    const to = await deps.pickItem([{ label: initialLabel, description: t('remove all migrations'), value: INITIAL_MIGRATION }, ...migrationItems(migrations)],
+        t('Update the database of {0} to which migration?', name));
+    if (!to) {
+        return;
+    }
+    if (revertsDatabase(migrations, to) && !await deps.confirm(t('This reverts the database to {0}; the data of later migrations may be lost. Continue?', label(to)), t('Update Database'))) {
+        return;
+    }
+    await deps.run(efArgs('updateDatabaseToMigration', target, to), cwd, t('Update Database to {0} ({1})', label(to), name));
+}
+
+let efOutput: vscode.OutputChannel | undefined;
 
 const vscodeDeps: EfDeps = {
     hasTool: cwd => execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false),
@@ -93,4 +175,28 @@ const vscodeDeps: EfDeps = {
             label, 'shinobi-dotnet', new vscode.ProcessExecution('dotnet', args, { cwd }), '$msCompile'));
     },
     warn: message => { void vscode.window.showWarningMessage(message); },
+    listMigrations: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Reading the migrations...') },
+        () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
+    pickItem: async (items, placeHolder) => (await vscode.window.showQuickPick(items, { placeHolder }))?.value,
+    scriptPath: fileName => path.join(os.tmpdir(), 'shinobi-ef', fileName),
+    // Like Visual Studio's Script-Migration, the script opens as an unsaved editor: you save it where your deployment wants it
+    script: (args, cwd, file) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Generating the SQL script...') }, async () => {
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        await execDotnet(args, { cwd, timeout: 180000 });
+        const content = (await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
+        await fs.promises.rm(file, { force: true });
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'sql', content }));
+    })),
+    fail: (message, error) => {
+        const output = efOutput ??= vscode.window.createOutputChannel('Shinobi .NET Studio: Entity Framework');
+        const { stdout = '', stderr = '' } = (error ?? {}) as { stdout?: string; stderr?: string };
+        output.appendLine(message);
+        output.appendLine(`${stdout}${stderr}`.trim() || String(error));
+        const showOutput = t('Show Output');
+        void Promise.resolve(vscode.window.showErrorMessage(`${message} ${cliFailureReason(error)}`, showOutput)).then(answer => {
+            if (answer === showOutput) {
+                output.show();
+            }
+        });
+    },
 };

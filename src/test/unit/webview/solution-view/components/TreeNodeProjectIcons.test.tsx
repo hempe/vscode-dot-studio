@@ -53,6 +53,28 @@ describe('project icons', () => {
     });
 });
 
+describe('MSBuild projects that are not .NET projects', () => {
+    test('a JavaScript project (.esproj) shows braces in JavaScript yellow', () => {
+        const shown = icon(project('web.client.esproj', { projectKind: 'javascript' }));
+        expect(shown?.className).toContain('codicon-json');
+        expect(shown?.style.color).toBe('rgb(241, 224, 90)');
+    });
+
+    test('a SQL database project (.sqlproj) shows a database', () => {
+        expect(icon(project('Db.sqlproj', { projectKind: 'sql' }))?.className).toContain('codicon-database');
+    });
+
+    test('any other MSBuild project shows the plain project icon', () => {
+        expect(icon(project('docker-compose.dcproj', { projectKind: 'msbuild' }))?.className).toContain('codicon-project');
+        expect(icon(project('Shared.shproj', { projectKind: 'msbuild' }))?.className).toContain('codicon-project');
+    });
+
+    test('a project shown from the files on disk says so in its tooltip', () => {
+        const { container } = render(<TreeNode {...props} node={project('Shared.shproj', { projectKind: 'msbuild', filesFromDisk: true })} />);
+        expect(container.querySelector('.node-name')?.getAttribute('title')).toMatch(/Shared.*MSBuild could not read this project here/);
+    });
+});
+
 describe('wwwroot', () => {
     test('shows a globe, as in Visual Studio', () => {
         expect(icon({ type: 'folder', name: 'wwwroot', nodeId: 'folder-wwwroot' as NodeIdString })?.className).toContain('codicon-globe');

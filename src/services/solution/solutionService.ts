@@ -16,9 +16,15 @@ import { ShowAllFiles } from './showAllFiles';
 import { tempSolutionPath, tempSolutionXml } from './tempSolution';
 import { createSolutionFileWithProjects } from './saveSolution';
 import { UnloadedProjects } from './unloadedProjects';
+import { UnloadedVisibility } from './unloadedVisibility';
+import { filterHash as hashOf, isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
 import { FrameworkChoice } from '../project/frameworkChoice';
+import { pathKey } from '../project/items/projectItems';
 
 const log = logger('SolutionService');
+
+/** Paths compare without case where the file system ignores it (Windows, macOS) */
+const samePath = (a: string, b: string) => pathKey(path.normalize(a)) === pathKey(path.normalize(b));
 
 /**
  * Centralized service for solution file operations
@@ -26,6 +32,12 @@ const log = logger('SolutionService');
  */
 export class SolutionService {
     private static activeSolution?: Solution;
+    /** The solution or filter being opened now (`openSolution`), until it is open or failed */
+    private static opening: Promise<Solution | null> | undefined;
+    /** `openSolution` runs one opening at a time: the end of the last one queued, how many were asked for, and the last one asked for */
+    private static openTail: Promise<void> = Promise.resolve();
+    private static openRequests = 0;
+    private static latestOpening: Promise<Solution | null> | undefined;
     private static readonly activeSolutionListeners = new Set<() => void>();
     /** Last load error shown, so repeated refreshes don't show the same error again */
     private static lastLoadError?: string;
@@ -33,6 +45,17 @@ export class SolutionService {
     private static temporaryRoot: string | undefined;
     /** Where Save proposes to put the temporary solution: the folder of the opened project, or of the folder's first project */
     private static temporaryHome = '';
+    /**
+     * The solution that closed because its file was deleted and stayed gone: what was opened (the filter, when one was), so it opens
+     * again when the file comes back (a checkout of a branch that has it). Cleared when another solution opens.
+     */
+    private static closed: { solutionPath: string; requested: string; temporary: boolean } | undefined;
+    /** The solution file `reopenIfReappeared` is opening again now, and that opening */
+    private static reopening: { solutionPath: string; opening: Promise<Solution | null> } | undefined;
+    /** How many solution openings (`openSolution`, `discoverAndInitializeSolution`) run now, nested or overlapping */
+    private static switchDepth = 0;
+    /** The active solution was disposed by an opening that has not set the new one yet: see `switching` */
+    private static replacing = false;
 
     /** Set at activation */
     static setTemporaryRoot(root: string): void {
@@ -117,18 +140,39 @@ export class SolutionService {
      * multiple solutions prompt user selection, no solution offers creation
      */
     static async discoverAndInitializeSolution(): Promise<Solution | null> {
+        // A solution or filter is being opened (Save As Solution Filter, Open Solution...): that one, not the remembered one. A tree
+        // refresh meanwhile finds no active solution and would otherwise open the remembered file over it
+        if (this.opening) {
+            await this.opening.catch(() => undefined);
+            if (this.activeSolution) {
+                return this.activeSolution;
+            }
+        }
+        return this.inSwitch(() => this.discoverNow());
+    }
+
+    private static async discoverNow(): Promise<Solution | null> {
         try {
             // First dispose any existing active solution
-            if (this.activeSolution) {
-                this.activeSolution.dispose();
-                this.setActiveSolution(undefined);
-            }
+            this.replaceActiveSolution();
 
             // Use the new discovery logic
             // Every folder of a multi-root workspace
-            const found = await SolutionDiscovery.discover((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
+            const roots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+            const found = await SolutionDiscovery.discover(roots);
             if (!found) {
                 return null;
+            }
+            if (found.kind === 'solution' && isSolutionFilter(found.solutionPath)) {
+                // A filter that no longer opens (broken, its solution gone): the folder's solution, as if none was remembered
+                const opened = await this.openSolution(found.solutionPath);
+                if (opened) {
+                    return opened;
+                }
+                await SolutionDiscovery.forget();
+                const instead = await SolutionDiscovery.discover(roots);
+                return instead?.kind === 'solution' && !isSolutionFilter(instead.solutionPath) ? await this.openSolution(instead.solutionPath)
+                    : instead?.kind === 'temporary' ? await this.openTemporary(instead.key, instead.name, instead.projects) : null;
             }
             return found.kind === 'solution'
                 ? await this.openSolution(found.solutionPath)
@@ -139,16 +183,85 @@ export class SolutionService {
         }
     }
 
-    /** Loads a solution file as the active solution, e.g. after it was renamed */
-    static async openSolution(solutionPath: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
+    /**
+     * Loads a solution file as the active solution, e.g. after it was renamed. A solution filter (.slnf) opens its solution with only
+     * the filter's projects loaded (Visual Studio's), and is what VS Code reopens next time; anything else closes the filter.
+     */
+    static async openSolution(requested: string, options: { temporary?: boolean } = {}): Promise<Solution | null> {
+        const opening = this.queueOpening(requested, options);
+        this.opening = opening;
+        this.latestOpening = opening;
         try {
-            if (this.activeSolution) {
-                this.activeSolution.dispose();
-                this.setActiveSolution(undefined);
+            return await opening;
+        } finally {
+            if (this.opening === opening) {
+                this.opening = undefined;
+            }
+        }
+    }
+
+    /**
+     * One opening at a time: two at once (the .slnf watcher and Rename Solution, which rewrote the filter and opens it) would each build a
+     * Solution and only one would be disposed. An opening that waits while a later one is asked for does not run: the later one wins,
+     * and both get what it opens.
+     */
+    private static async queueOpening(requested: string, options: { temporary?: boolean }): Promise<Solution | null> {
+        const ticket = ++this.openRequests;
+        const before = this.openTail;
+        let release!: () => void;
+        this.openTail = new Promise<void>(resolve => { release = resolve; });
+        try {
+            await before;
+            if (ticket !== this.openRequests && this.latestOpening) {
+                release();
+                return await this.latestOpening;
+            }
+            return await this.inSwitch(() => this.openSolutionNow(requested, options));
+        } finally {
+            release();
+        }
+    }
+
+    private static async openSolutionNow(requested: string, options: { temporary?: boolean }): Promise<Solution | null> {
+        this.closed = undefined;
+        let filter: SolutionFilter | undefined;
+        let filterHash = '';
+        if (isSolutionFilter(requested)) {
+            try {
+                // Read once: the hash is of the content parsed
+                const content = await fs.promises.readFile(requested, 'utf8');
+                filter = await readSolutionFilter(requested, async () => content);
+                filterHash = hashOf(content);
+            } catch (error) {
+                this.reportLoadError(path.basename(requested), error);
+                return null;
+            }
+        }
+        const solutionPath = filter?.solutionPath ?? requested;
+        // The error names the filter too: that is what the user opened
+        const loadName = filter ? `${path.basename(requested)} (${path.basename(solutionPath)})` : path.basename(solutionPath);
+        try {
+            const previous = this.activeSolution?.solutionPath;
+            // Show/Hide Unloaded Projects is for the session of one solution or filter: another one starts with the default
+            const previousOpened = previous && (UnloadedProjects.activeFilter(previous)?.filterPath ?? previous);
+            if (UnloadedVisibility.get() !== undefined && (!previousOpened || !samePath(previousOpened, requested))) {
+                UnloadedVisibility.set(undefined);
+            }
+            // The previous solution's filter is closed (its state is not left behind)
+            let unloadedChanged = !!previous && !samePath(previous, solutionPath) && UnloadedProjects.closeFilter(previous);
+            this.replaceActiveSolution();
+            // Before the projects are created: MSBuild never evaluates the projects outside the filter
+            if (filter) {
+                UnloadedProjects.prepareFilter(solutionPath, requested, filter.projects, filterHash);
+                unloadedChanged = true;
+            } else if (UnloadedProjects.closeFilter(solutionPath)) {
+                unloadedChanged = true;
             }
 
             // Create and initialize the Solution instance
             const solution = new Solution(solutionPath, options);
+            // Its file was deleted and stayed gone: no longer the active solution (nothing works on a disposed one); it opens again when the file is back
+            solution.onDidClose(() => this.solutionClosed(solution, requested, !!options.temporary));
             if (options.temporary) {
                 solution.saveGuard = () => this.saveTemporary(solution);
                 // Saved: the views, tasks and title follow the new file
@@ -159,40 +272,97 @@ export class SolutionService {
                 await solution.ready;
             } catch (error) {
                 solution.dispose();
-                this.reportLoadError(solutionPath, error);
+                if (filter) {
+                    UnloadedProjects.closeFilter(solutionPath);
+                }
+                this.reportLoadError(loadName, error);
+                if (unloadedChanged) {
+                    UnloadedProjects.notify();
+                }
                 return null;
+            }
+
+            // Before the views hear of the solution, so the first tree already shows the filter's projects only
+            if (filter) {
+                UnloadedProjects.completeFilter(solutionPath, [...solution.projects.keys()]);
             }
 
             this.lastLoadError = undefined;
             this.setActiveSolution(solution);
+            // Now that the solution is active: the listeners (the C# language server's filter) see it
+            if (unloadedChanged) {
+                UnloadedProjects.notify();
+            }
             setActiveSolutionPath(solutionPath);
             ShowAllFiles.setSolution(solutionPath);
             if (options.temporary) {
                 log.info(`Initialized a temporary solution: ${path.basename(solutionPath)}`);
                 return solution;
             }
-            await SolutionDiscovery.remember(solutionPath);
+            // The filter, when one was opened: VS Code reopens it
+            await SolutionDiscovery.remember(requested);
             checkOmniSharpForSlnx(solutionPath).catch(error => log.error('Error checking the C# language server:', error));
-            offerSlnxMigration(solutionPath, {
-                open: async slnxPath => {
-                    await this.openSolution(slnxPath);
-                    await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                },
-            }).catch(error => log.error('Error offering the .slnx conversion:', error));
+            // Not for a filter: converting its solution (the .sln goes) would break the filter
+            if (!filter) {
+                offerSlnxMigration(solutionPath, {
+                    open: async slnxPath => {
+                        await this.openSolution(slnxPath);
+                        await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
+                    },
+                }).catch(error => log.error('Error offering the .slnx conversion:', error));
+            }
             offerLegacyConfigMove(solutionPath, 'open').catch(error => log.error('Error offering the NuGet.Config move:', error));
             offerNuGetV3Migration(solutionPath).catch(error => log.error('Error offering the nuget.org V3 address:', error));
             log.info(`Initialized solution: ${path.basename(solutionPath)}`);
 
             return solution;
         } catch (error) {
-            log.error(`Error opening ${solutionPath}:`, error);
+            log.error(`Error opening ${requested}:`, error);
             return null;
         }
     }
 
-    private static reportLoadError(solutionPath: string, error: unknown): void {
+    private static solutionClosed(solution: Solution, requested: string, temporary: boolean): void {
+        if (this.activeSolution !== solution) {
+            return;
+        }
+        log.info(`${path.basename(solution.solutionPath)} was deleted, the solution is closed`);
+        this.closed = { solutionPath: solution.solutionPath, requested, temporary };
+        this.setActiveSolution(undefined);
+    }
+
+    /** The file of the solution that closed because it was deleted, while no other solution is open */
+    static get closedSolutionPath(): string | undefined {
+        return this.activeSolution ? undefined : this.closed?.solutionPath;
+    }
+
+    /**
+     * A solution file was created or changed on disk: when it is the file of the solution that closed because it was deleted, that
+     * solution opens again (as it was opened: its filter, a temporary solution) and this returns it; otherwise undefined. A second
+     * event while it opens gets the same opening, so the solution opens once.
+     */
+    static reopenIfReappeared(filePath: string): Promise<Solution | null> | undefined {
+        if (this.reopening) {
+            return samePath(this.reopening.solutionPath, filePath) ? this.reopening.opening : undefined;
+        }
+        const closed = this.closed;
+        if (this.activeSolution || !closed || !samePath(closed.solutionPath, filePath) || !fs.existsSync(closed.solutionPath)) {
+            return undefined;
+        }
+        log.info(`${path.basename(closed.solutionPath)} is back, opening it again`);
+        const opening = this.openSolution(closed.requested, { temporary: closed.temporary }).finally(() => {
+            if (this.reopening?.opening === opening) {
+                this.reopening = undefined;
+            }
+        });
+        this.reopening = { solutionPath: closed.solutionPath, opening };
+        return opening;
+    }
+
+    /** `name`: the file name shown, e.g. `App.slnx` or `Web.slnf (App.slnx)` */
+    private static reportLoadError(name: string, error: unknown): void {
         const reason = error instanceof Error ? error.message : String(error);
-        const message = t('Could not load {0}: {1}', path.basename(solutionPath), reason);
+        const message = t('Could not load {0}: {1}', name, reason);
         log.error(message);
         if (message !== this.lastLoadError) {
             this.lastLoadError = message;
@@ -205,8 +375,41 @@ export class SolutionService {
         }
     }
 
-    private static setActiveSolution(solution: Solution | undefined): void {
+    /**
+     * Runs an opening of a solution. When it disposed the active solution and set no new one (it failed to load, or found none),
+     * the listeners hear once more, with no active solution and `switching` false, at its end.
+     */
+    private static async inSwitch<T>(open: () => Promise<T>): Promise<T> {
+        this.switchDepth++;
+        try {
+            return await open();
+        } finally {
+            this.switchDepth--;
+            if (this.switchDepth === 0 && this.replacing) {
+                this.setActiveSolution(undefined);
+            }
+        }
+    }
+
+    /** Within an opening (`inSwitch`): disposes the active solution; the listeners hear no active solution, with `switching` true */
+    private static replaceActiveSolution(): void {
+        if (this.activeSolution) {
+            this.activeSolution.dispose();
+            this.setActiveSolution(undefined, true);
+        }
+    }
+
+    /**
+     * Another solution is being opened in place of the one that was active: the moment without an active solution is not a closed
+     * solution. The listeners hear again when it ends, with the new solution, or without one (and `switching` false) when it did not load.
+     */
+    static get switching(): boolean {
+        return this.replacing;
+    }
+
+    private static setActiveSolution(solution: Solution | undefined, replacing = false): void {
         this.activeSolution = solution;
+        this.replacing = replacing;
         for (const listener of [...this.activeSolutionListeners]) {
             try {
                 listener();
@@ -233,6 +436,7 @@ export class SolutionService {
      * Disposes the active solution and clears cache
      */
     static dispose(): void {
+        this.closed = undefined;
         if (this.activeSolution) {
             this.activeSolution.dispose();
             this.setActiveSolution(undefined);

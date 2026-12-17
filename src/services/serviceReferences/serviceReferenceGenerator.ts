@@ -141,11 +141,22 @@ export function explainSvcutilFailure(output: string): string {
 }
 
 /** Deletes the reference folder; the last one also takes `Connected Services` and the WCFMetadata item */
-export async function removeServiceReference(projectPath: string, folder: string): Promise<void> {
-    fs.rmSync(folder, { recursive: true, force: true });
+export async function removeServiceReference(
+    projectPath: string,
+    folder: string,
+    rm: (target: string, options: fs.RmOptions) => Promise<void> = fs.promises.rm,
+): Promise<void> {
+    // Windows: a folder another process (a file watcher) has open is busy for a moment, or its deletion stays pending and the
+    // parent still lists it (and is not empty yet); retried, and the deleted folder does not count as another reference
+    const retrying = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
+    await rm(folder, retrying);
     const connectedServices = path.join(path.dirname(projectPath), CONNECTED_SERVICES);
-    if (fs.existsSync(connectedServices) && fs.readdirSync(connectedServices).length === 0) {
-        fs.rmdirSync(connectedServices);
+    if (!fs.existsSync(connectedServices)) {
+        return;
+    }
+    const others = fs.readdirSync(connectedServices).filter(name => name !== path.basename(folder));
+    if (others.length === 0) {
         fs.writeFileSync(projectPath, ProjectFileEditor.removeWcfMetadata(fs.readFileSync(projectPath, 'utf8')));
+        await rm(connectedServices, retrying);
     }
 }

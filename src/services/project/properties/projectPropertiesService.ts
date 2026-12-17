@@ -15,17 +15,19 @@ import { parseTargetFrameworks } from '../../../parsers/targetFrameworks';
 import { diffRange } from '../../../parsers/xmlTextLines';
 import { readDeclaration, type Declaration } from '../../../parsers/projectPropertyScanner';
 import { isRefusal, removeProperty, setProperty, setTargetFrameworks, type CsprojWriteResult } from '../../../parsers/projectPropertyWriter';
+import { readBuildEvent, setBuildEvent } from '../../../parsers/projectBuildEvents';
 import { readLaunchSettings, findProfile, isRunnableProfile, type ParsedLaunchSettings } from '../../../parsers/launchSettingsRead';
 import { applyLaunchSettingsEdit, LaunchSettingsUnreadableError } from '../../../parsers/launchSettingsEdit';
 import { buildAddEdit, buildDeleteEdit, buildDuplicateEdit, buildFieldChange, nameExists, snapshot, toEditable } from '../../debug/launch/launchProfileEdits';
 import { BuildConfiguration } from '../../build/buildConfiguration';
+import { writeFileRetrying } from '../../shared/writeFileRetrying';
 import { OwnWrites } from '../../shared/ownWrites';
 import { FRAMEWORKS_TAG, PROPERTY_CATALOG, sdkDefaultFor, type PropertyDefinition } from './propertyCatalog';
 import { classifyProperty, type PropertyStatus } from './propertyClassification';
 import { findOrigins, nearestBuildProps, type BuildFiles, type Origins } from './propertyOrigins';
 import { queryProperties, type QueryOptions } from './msbuildProperties';
 import type { EditableProfileFields, LaunchSettingsEdit } from '../../../types/launchSettings';
-import type { ProjectPropertiesState } from '../../../types/projectProperties';
+import type { BuildEventKind, ProjectPropertiesState } from '../../../types/projectProperties';
 
 export interface PropertiesIo {
     read(file: string): Promise<string>;
@@ -89,7 +91,8 @@ export const vscodeIo: PropertiesIo = {
             return;
         }
         await fs.promises.mkdir(path.dirname(file), { recursive: true });
-        await fs.promises.writeFile(file, after, 'utf8');
+        // MSBuild may still be reading the file after the previous write (on Windows nobody may write it meanwhile)
+        await writeFileRetrying(file, after);
         OwnWrites.record(file);
     },
     query: (projectPath, options) => queryProperties(projectPath, options),
@@ -108,6 +111,8 @@ function unreadable(text: string, settings: ParsedLaunchSettings): LaunchSetting
         throw error;
     }
 }
+
+const NO_BUILD_EVENTS = { pre: { command: '', form: 'none' }, post: { command: '', form: 'none' } } as const;
 
 const fail = (message: string, ...messageArgs: string[]): Refusal => ({ ok: false, message, ...(messageArgs.length ? { messageArgs } : {}) });
 
@@ -150,7 +155,7 @@ export class ProjectPropertiesService {
         };
         const text = await this.readProject();
         if (typeof text !== 'string') {
-            return { ...base, properties: [], frameworks: [], evaluation: 'failed', projectError: text.message, projectErrorArgs: text.messageArgs, ...this.readProfiles() };
+            return { ...base, properties: [], frameworks: [], buildEvents: NO_BUILD_EVENTS, evaluation: 'failed', projectError: text.message, projectErrorArgs: text.messageArgs, ...this.readProfiles() };
         }
         const frameworks = await this.selectFrameworkOf(text);
         const key = this.key();
@@ -161,6 +166,7 @@ export class ProjectPropertiesService {
             properties: this.classifyAll(text, evaluated),
             frameworks,
             framework: this.framework ?? frameworks[0],
+            buildEvents: { pre: readBuildEvent(text, 'pre'), post: readBuildEvent(text, 'post') },
             evaluation: dirty ? 'outdated' : !this.evaluations.has(key) ? 'pending' : evaluated ? 'done' : 'failed',
             ...this.readProfiles(),
         };
@@ -226,6 +232,43 @@ export class ProjectPropertiesService {
             return fail('A project needs a target framework.');
         }
         return this.writeProperty(tag, 'clear', text => removeProperty(text, tag));
+    }
+
+    /** Sets the pre-build or post-build event (lines separated by \n); an empty command removes it */
+    async setBuildEvent(event: BuildEventKind, command: string): Promise<WriteResult> {
+        return this.serialized(async () => {
+            const text = await this.readProject();
+            if (typeof text !== 'string') {
+                return text;
+            }
+            const result = setBuildEvent(text, event, command);
+            const at = (refusal: Refusal) => result.line !== undefined ? { ...refusal, line: result.line } : refusal;
+            switch (result.outcome) {
+                case 'refusedConditioned':
+                    return at(fail('The build event runs under a condition ({0}). Edit the project file.', (result.blockingConditions ?? []).join(', ')));
+                case 'refusedComplex': {
+                    const reason = readBuildEvent(text, event).readOnly;
+                    return at(reason === 'both' ? fail('The project runs this build event twice, from a target and from a property. Edit the project file.')
+                        : reason === 'cdata' ? fail('The value is in a CDATA section. Edit the project file.')
+                            : fail('The build event is more than one command line in the project file. Edit the project file.'));
+                }
+                case 'refusedMalformed':
+                    return at(fail('The project file cannot be read as XML.'));
+                case 'unchanged':
+                    return { ok: true };
+            }
+            this.invalidate();
+            try {
+                await this.io.write(this.projectPath, text, result.text);
+            } catch (error) {
+                return error instanceof ChangedWhileSavingError
+                    ? fail('The project file changed while saving. Try again.')
+                    : fail('The project file could not be written: {0}', errorText(error));
+            } finally {
+                this.invalidate();
+            }
+            return { ok: true };
+        });
     }
 
     async addProfile(name: string): Promise<WriteResult> {

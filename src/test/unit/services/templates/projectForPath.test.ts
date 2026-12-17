@@ -27,4 +27,16 @@ describe('projectForPath', () => {
         expect(projectForPath(at('Web', '..data', 'x.txt'))).toBe(at('Web', 'Web.csproj'));
         expect(projectForPath(at('Other', 'x.txt'))).toBeUndefined();
     });
+
+    test('.NET only when asked: the .NET features skip other MSBuild projects', () => {
+        // Visual Studio's docker-compose.dcproj next to the .sln: a file at the root is not a .NET project's
+        projects.set(at('docker-compose.dcproj'), {});
+        projects.set(at('Web', 'Web.csproj'), {});
+        projects.set(at('Web', 'client', 'client.esproj'), {});
+        expect(projectForPath(at('Web', 'client', 'main.js'))).toBe(at('Web', 'client', 'client.esproj'));
+        expect(projectForPath(at('Web', 'client', 'main.js'), 'dotnet')).toBe(at('Web', 'Web.csproj'));
+        expect(projectForPath(at('README.md'))).toBe(at('docker-compose.dcproj'));
+        expect(projectForPath(at('README.md'), 'dotnet')).toBeUndefined();
+        expect(projectForPath(at('Web', 'Program.cs'), 'dotnet')).toBe(at('Web', 'Web.csproj'));
+    });
 });

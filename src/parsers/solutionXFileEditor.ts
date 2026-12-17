@@ -1,3 +1,5 @@
+import { t } from '../core/i18n';
+
 /**
  * Text-based editing of .slnx (XML-based) solution files
  *
@@ -31,7 +33,7 @@ export class SolutionXFileEditor {
 
         const key = segments.join('/');
         if (this.findFolders(content).some(f => f.key === key)) {
-            throw new Error(`Solution folder "${segments[segments.length - 1]}" already exists`);
+            throw new Error(t('Solution folder "{0}" already exists', segments[segments.length - 1]));
         }
 
         return this.ensureFolderElements(content, segments);
@@ -59,7 +61,7 @@ export class SolutionXFileEditor {
         const newKey = [...segments.slice(0, -1), newName].join('/');
         if (newKey.toLowerCase() !== key.toLowerCase() &&
             this.findFolders(content).some(f => f.key === newKey || f.key.startsWith(newKey + '/'))) {
-            throw new Error(`Solution folder "${newName}" already exists`);
+            throw new Error(t('Solution folder "{0}" already exists', newName));
         }
 
         return this.rekeyFolders(content, key, newKey);
@@ -77,7 +79,7 @@ export class SolutionXFileEditor {
 
         const files = this.findFiles(content, folder);
         if (files.some(f => this.normalizePath(f.path) === normalized)) {
-            throw new Error(`"${filePath}" is already in solution folder "${folderSegments[folderSegments.length - 1]}"`);
+            throw new Error(t('"{0}" is already in solution folder "{1}"', filePath, folderSegments[folderSegments.length - 1]));
         }
 
         const nl = this.newline(content);
@@ -165,14 +167,14 @@ export class SolutionXFileEditor {
         const key = segments.join('/');
         const newKey = [...targetSegments, name].join('/');
         if (`${targetSegments.join('/')}/`.toLowerCase().startsWith(`${key}/`.toLowerCase())) {
-            throw new Error(`Solution folder "${name}" cannot be moved into itself`);
+            throw new Error(t('Solution folder "{0}" cannot be moved into itself', name));
         }
         if (newKey.toLowerCase() === key.toLowerCase()) {
             return content;
         }
         const taken = newKey.toLowerCase();
         if (this.findFolders(content).some(f => f.key.toLowerCase() === taken || f.key.toLowerCase().startsWith(`${taken}/`))) {
-            throw new Error(`Solution folder "${name}" already exists there`);
+            throw new Error(t('Solution folder "{0}" already exists there', name));
         }
         return this.rekeyFolders(this.ensureFolderElements(content, targetSegments), key, newKey);
     }
@@ -187,6 +189,21 @@ export class SolutionXFileEditor {
         }
         content = this.collapseIfEmpty(this.removeLines(content, file.start, file.end), from.start);
         return this.addFile(content, toSegments, file.path);
+    }
+
+    /**
+     * Adds a `<Project>` at the solution root or as the last child of the folder (`[]`: the root); `type` only for a project
+     * whose extension the .slnx does not know. Refuses a project the solution already has.
+     */
+    static addProject(content: string, folderSegments: string[], projectPath: string, type?: string): string {
+        const normalized = this.normalizePath(projectPath);
+        if (this.findProjects(content).some(p => this.normalizePath(p.path).toLowerCase() === normalized.toLowerCase())) {
+            throw new Error(t('"{0}" is already in the solution', projectPath));
+        }
+        const element = `<Project Path="${this.escape(normalized)}"${type ? ` Type="${this.escape(type)}"` : ''} />`;
+        return folderSegments.length > 0
+            ? this.appendToFolder(content, folderSegments, element, '')
+            : this.appendToRoot(content, element, '');
     }
 
     /**
@@ -415,7 +432,7 @@ export class SolutionXFileEditor {
 
     private static validateName(name: string): void {
         if (!name || !name.trim() || name.includes('/') || name.includes('\\')) {
-            throw new Error(`Invalid solution folder name: "${name}"`);
+            throw new Error(t('Invalid solution folder name "{0}"', name));
         }
     }
 

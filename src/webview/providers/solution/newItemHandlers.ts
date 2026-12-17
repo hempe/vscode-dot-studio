@@ -8,8 +8,10 @@ import { logger } from '../../../core/logger';
 import { NodeIdString } from '../../../types/nodeId';
 import { sendToUi } from '../../nuget-view/shared';
 import { projectForPath } from '../../../services/templates/templateService';
-import { openNewItemWizard } from '.././TemplateWizardPanel';
+import { openNewItemWizard, openNewSolutionItemWizard } from '.././TemplateWizardPanel';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
+import { addToFsharpProject } from '../../../services/solution/actions/compileOrderActions';
 
 const log = logger('newItemHandlers');
 
@@ -33,19 +35,30 @@ export function getContainerDirectory(nodeId: NodeIdString): string | undefined 
 }
 
 /**
- * Handles the addFile action by creating a temporary node in edit mode
+ * "Add New Item...": the template wizard for the folder (or project root), or for the solution's items. With a placement (F#'s
+ * Add Above / Add Below > New Item... on a file): the wizard for the file's folder, the new file goes above or below it.
  */
-/** "Add New Item...": the template wizard for the folder (or project root) */
-export async function handleAddNewItemAction(parentNodeId: NodeIdString): Promise<void> {
-    const parentDir = getContainerDirectory(parentNodeId);
-    const projectPath = parentDir && projectForPath(parentDir);
+export async function handleAddNewItemAction(parentNodeId: NodeIdString, position?: 'above' | 'below'): Promise<void> {
+    // On the solution or a solution folder: a file next to the solution that becomes a solution item
+    const type = NodeIdService.parse(parentNodeId)?.type;
+    if (type === 'solution' || type === 'solutionFolder') {
+        await openNewSolutionItemWizard(parentNodeId);
+        return;
+    }
+    const node = NodeIdService.parse(parentNodeId);
+    const anchor = position && node.type === 'file' ? node.path : undefined;
+    const parentDir = anchor ? path.dirname(anchor) : getContainerDirectory(parentNodeId);
+    const projectPath = parentDir && ((node.type === 'file' || node.type === 'folder' ? node.project : undefined) ?? projectForPath(parentDir));
     if (!parentDir || !projectPath) {
         log.error('Add New Item: no project for', parentNodeId);
         return;
     }
-    openNewItemWizard(parentDir, projectPath);
+    openNewItemWizard(parentDir, projectPath, anchor && position ? { position, anchor } : undefined);
 }
 
+/**
+ * Handles the addFile action by creating a temporary node in edit mode
+ */
 export async function handleAddFileAction(parentNodeId: NodeIdString, host: NewItemHost): Promise<void> {
     try {
         const parentDir = getContainerDirectory(parentNodeId);
@@ -70,7 +83,7 @@ export async function handleAddFileAction(parentNodeId: NodeIdString, host: NewI
         log.info(`Sent addTemporaryNode message to webview`);
     } catch (error) {
         log.error('Error handling add file action:', error);
-        vscode.window.showErrorMessage(t('Error adding file: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding file: {0}', errorReason(error)));
     }
 }
 
@@ -101,7 +114,7 @@ export async function handleAddFolderAction(parentNodeId: NodeIdString, host: Ne
         log.info(`Sent addTemporaryNode message to webview for folder`);
     } catch (error) {
         log.error('Error handling add folder action:', error);
-        vscode.window.showErrorMessage(t('Error adding folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding folder: {0}', errorReason(error)));
     }
 }
 
@@ -128,6 +141,8 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         log.info(`Creating actual file: ${fileName} in ${parentPath}`);
         const fullPath = path.join(parentPath, fileName);
         await SolutionActionService.createFile(fullPath);
+        // F#: the project file lists every file, a new one goes at the end of its folder
+        await addToFsharpProject(projectForPath(parentPath, 'dotnet'), [fullPath], { position: 'end', folder: path.dirname(fullPath) });
 
         log.info(`File created successfully: ${fullPath}`);
         // Send message to remove all temporary nodes for this parent
@@ -152,7 +167,7 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         //return host.refreshTree(`File created: ${fileName}`);
     } catch (error) {
         log.error('Error creating file:', error);
-        vscode.window.showErrorMessage(t('Error creating file: {0}', error));
+        vscode.window.showErrorMessage(t('Error creating file: {0}', errorReason(error)));
     }
 }
 
@@ -206,6 +221,6 @@ export async function handleCreateFolderAction(parentNodeId: NodeIdString, folde
         }
     } catch (error) {
         log.error('Error creating folder:', error);
-        vscode.window.showErrorMessage(t('Error creating folder: {0}', error));
+        vscode.window.showErrorMessage(t('Error creating folder: {0}', errorReason(error)));
     }
 }

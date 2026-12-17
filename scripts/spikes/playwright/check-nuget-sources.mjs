@@ -22,8 +22,9 @@ writeFileSync(join(lib, 'C.cs'), 'public class C {}');
 const pack = version => sh({ folder: lib }, `dotnet pack -c Release -p:Version=${version} -o "${feed}"`);
 await pack('1.0.0'); await pack('2.0.0');
 const server = await startFeed(feed);
+const mirror = await startFeed(feed); // the same packages on a second feed (#11): a package on two sources shows under each
 // The private feed over HTTP, declared before the manager opens (restore needs allowInsecureConnections for http)
-writeFileSync(solutionConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Priv" value="${server.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
+writeFileSync(solutionConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Priv" value="${server.url}" allowInsecureConnections="true" />\n    <add key="Mirror" value="${mirror.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
 await sh(ws, 'dotnet nuget list source'); // creates the user's config in the throwaway HOME
 check('the user config exists', existsSync(userConfig));
 const sources = () => sh(ws, 'dotnet nuget list source');
@@ -83,7 +84,7 @@ try {
     await win.waitForTimeout(1500);
     // A machine with Visual Studio (the Windows runners) adds its offline packages through a machine-wide NuGet.Config
     const ours = async () => (await options('Package source')).filter(name => !/^Microsoft Visual Studio Offline Packages$/.test(name)).sort();
-    check('Browse lists All and the enabled sources', JSON.stringify(await ours()) === JSON.stringify(['All', 'Feed', 'Priv', 'nuget.org'].sort()), JSON.stringify(await options('Package source')));
+    check('Browse lists All and the enabled sources', JSON.stringify(await ours()) === JSON.stringify(['All', 'Feed', 'Mirror', 'Priv', 'nuget.org'].sort()), JSON.stringify(await options('Package source')));
     await manager.getByPlaceholder('Search for packages...').fill('PrivLib');
     await manager.getByLabel('Package source', { exact: true }).click();
     await manager.getByRole('option', { name: 'Priv', exact: true }).click();
@@ -111,10 +112,36 @@ try {
     await manager.getByRole('option', { name: 'Priv', exact: true }).click();
     await win.waitForTimeout(1000);
     check('filtered to Priv only PrivLib is left', await updatesCount() === 1 && /PrivLib/.test(await body()), String(await updatesCount()));
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'Mirror', exact: true }).click();
+    await win.waitForTimeout(1000);
+    check('PrivLib is on two feeds: the Mirror filter shows it too (#11)', await updatesCount() === 1 && /PrivLib/.test(await body()), String(await updatesCount()));
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'All', exact: true }).click();
+    await win.waitForTimeout(1000);
+    check('All shows PrivLib once', await updatesCount() === 11, String(await updatesCount()));
+    // #10: selected is selected, a filter does not change what was ticked (nothing is updated here, only the button is read)
+    const updateButton = () => manager.getByRole('button', { name: /^Update Selected/ });
+    await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
+    check('ticking PrivLib counts it on the button', await wait(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
+    await win.waitForTimeout(1000);
+    check('PrivLib is hidden by the source filter', await updatesCount() === 10, String(await updatesCount()));
+    check('the hidden tick still counts and enables Update Selected (1)', /Update Selected \(1\)/.test(await updateButton().innerText()) && await updateButton().isEnabled(), await updateButton().innerText());
+    await manager.getByText('Select all', { exact: true }).click();
+    check('Select all ticks only what is shown: 10 + the hidden one', await wait(async () => /Update Selected \(11\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    await manager.getByText('Select all', { exact: true }).click();
+    check('Select all again unticks what is shown, the hidden tick stays', await wait(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'All', exact: true }).click();
+    await win.waitForTimeout(1000);
+    await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
+    check('unticking PrivLib by hand ends the selection', await wait(async () => (await updateButton().innerText()).trim() === 'Update Selected' && !(await updateButton().isEnabled()), 10), await updateButton().innerText());
     await pack('3.0.0');
     await manager.locator('span[title="Refresh"] button').click();
     check('after Refresh the new version shows', await wait(async () => /3\.0\.0/.test(await body()), 40), (await body()).slice(0, 400));
-} finally { await app.close(); server.close(); }
+} finally { await app.close(); server.close(); mirror.close(); }
 
 // With the setting off there is no Sources tab
 const off = prepareWorkspace({});

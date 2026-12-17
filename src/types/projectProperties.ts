@@ -16,6 +16,25 @@ export interface LaunchProfileEntry {
     readonly runnable: boolean;
 }
 
+/** Pre-build or post-build event (Build > Events) */
+export type BuildEventKind = 'pre' | 'post';
+
+/**
+ * A build event as the project file has it: Visual Studio's `PreBuild`/`PostBuild` target (one `<Exec Command>`),
+ * the older `PreBuildEvent`/`PostBuildEvent` property, or none. `readOnly` says why it cannot be edited here.
+ */
+export interface BuildEventStatus {
+    /** The command lines, separated by \n */
+    readonly command: string;
+    readonly form: 'none' | 'target' | 'property';
+    /** 0-based line of the target or property in the project file */
+    readonly line?: number;
+    /** conditioned: a Condition on the target, its Exec or the property; complex: the target does more than one Exec;
+     * both: a target and a property with a command; cdata: the property's value is in a CDATA section */
+    readonly readOnly?: 'conditioned' | 'complex' | 'both' | 'cdata';
+    readonly conditions?: readonly string[];
+}
+
 export interface ProjectPropertiesState {
     readonly projectName: string;
     readonly projectPath: string;
@@ -32,6 +51,7 @@ export interface ProjectPropertiesState {
      */
     readonly evaluation: 'pending' | 'done' | 'failed' | 'outdated';
     readonly profiles: readonly LaunchProfileEntry[];
+    readonly buildEvents: { readonly pre: BuildEventStatus; readonly post: BuildEventStatus };
     /** launchSettings.json exists but cannot be read: why (a message key, `{0}` filled by `profilesErrorArgs`) */
     readonly profilesError?: string;
     readonly profilesErrorArgs?: readonly string[];
@@ -43,7 +63,7 @@ export interface ProjectPropertiesState {
 /** Extension -> webview */
 export type ProjectPropertiesMessage =
     | { readonly type: 'state'; readonly state: ProjectPropertiesState }
-    // tag: the property's tag, or `profile:<name>` for a launch profile request
+    // tag: the property's tag, `profile:<name>` for a launch profile request, `buildEvent:pre|post` for a build event
     | { readonly type: 'writeResult'; readonly tag: string; readonly ok: boolean; readonly message?: string; readonly messageArgs?: readonly string[]; readonly line?: number };
 
 /** Webview -> extension */
@@ -52,6 +72,8 @@ export type ProjectPropertiesRequest =
     | { readonly type: 'setProperty'; readonly tag: string; readonly value: string }
     | { readonly type: 'overrideProperty'; readonly tag: string; readonly value: string }
     | { readonly type: 'clearProperty'; readonly tag: string }
+    /** An empty command removes the event */
+    | { readonly type: 'setBuildEvent'; readonly event: BuildEventKind; readonly command: string }
     | { readonly type: 'selectFramework'; readonly framework: string }
     | { readonly type: 'openFile'; readonly file: string; readonly line?: number }
     | { readonly type: 'addProfile'; readonly name: string }

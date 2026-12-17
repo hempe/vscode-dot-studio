@@ -1,0 +1,9 @@
+{
+  "name": "web.client",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node src/main.js",
+    "build": "node -e \"require('fs').mkdirSync('dist',{recursive:true});require('fs').copyFileSync('src/main.js','dist/main.js');console.log('web.client: built dist/main.js')\""
+  }
+}

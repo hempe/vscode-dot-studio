@@ -7,7 +7,12 @@ export interface TreeEntry {
     readonly label: string;
     readonly kind: 'namespace' | 'class' | 'method' | 'case';
     readonly file?: string;
+    /** The test's line; none for groups (the test frameworks report no line for a class) */
     readonly line?: number;
+    /** Classes: the type name the tests report (`Shop.Tests.Outer+Inner`), to find its declaration in `file` */
+    readonly type?: string;
+    /** Classes: the first line of their tests in `file`, the file of their first test (one part of a partial class) */
+    readonly testLine?: number;
     readonly children: TreeEntry[];
     /** The test itself, for methods with a single node and for cases */
     readonly node?: TestNode;
@@ -30,6 +35,7 @@ interface MutableEntry extends TreeEntry {
     children: MutableEntry[];
     line?: number;
     file?: string;
+    testLine?: number;
 }
 
 /** The discovered tests of one project, grouped by namespace, class and method */
@@ -39,7 +45,7 @@ export function buildTestTree(nodes: TestNode[]): TreeEntry[] {
     const group = (siblings: MutableEntry[], id: string, label: string, kind: TreeEntry['kind']): MutableEntry => {
         let entry = groups.get(id);
         if (!entry) {
-            entry = { id, label, kind, children: [] };
+            entry = { id, label, kind, children: [], ...(kind === 'class' ? { type: id.slice('class:'.length) } : {}) };
             groups.set(id, entry);
             siblings.push(entry);
         }
@@ -71,7 +77,14 @@ export function buildTestTree(nodes: TestNode[]): TreeEntry[] {
 
         const parent = namespace ? group(roots, `namespace:${namespace}`, namespace, 'namespace').children : roots;
         const cls = group(parent, `class:${type}`, className, 'class');
-        methodNodes.forEach(node => place(cls, node));
+        // No line for the class: its tests' lines would put the class's glyph (its state, a run of the whole class) on its first test
+        cls.file ??= first['location.file'];
+        for (const node of methodNodes) {
+            const line = node['location.line-start'];
+            if (cls.file && node['location.file'] === cls.file && line !== undefined && (cls.testLine === undefined || line < cls.testLine)) {
+                cls.testLine = line;
+            }
+        }
 
         if (methodNodes.length === 1) {
             const entry: MutableEntry = { id: first.uid, label: method, kind: 'method', children: [], node: first };

@@ -17,7 +17,7 @@ const log = logger('HotReload');
 const CLOSE_TIMEOUT = 5000;
 
 /**
- * "Start with Hot Reload": runs the project with `dotnet watch run` in a terminal named "<project> (watch)", without
+ * "Start with dotnet watch (Hot Reload)": runs the project with `dotnet watch run` in a terminal named "<project> (watch)", without
  * the debugger. Edits are applied to the running app; edits it cannot apply restart it. Starting it again for the same
  * project restarts it; closing the terminal stops it.
  *
@@ -109,6 +109,6 @@ async function pickProject(): Promise<string | undefined> {
     }
     const picked = await vscode.window.showQuickPick(
         projects.map(project => ({ label: project.name, description: path.dirname(project.projectPath), projectPath: project.projectPath })),
-        { placeHolder: t('Project to start with Hot Reload') });
+        { placeHolder: t('Project to start with dotnet watch') });
     return picked?.projectPath;
 }

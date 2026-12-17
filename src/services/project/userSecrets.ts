@@ -8,6 +8,7 @@ import { promisify } from 'util';
 import { ProjectFileEditor } from '../../parsers/projectFileEditor';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
+import { BACKGROUND_MSBUILD_ARGS } from '../build/buildOptions';
 
 const execFileAsync = promisify(execFile);
 const log = logger('UserSecrets');
@@ -22,7 +23,7 @@ export function userSecretsPath(id: string, platform: NodeJS.Platform = process.
 /** The UserSecretsId MSBuild evaluates, e.g. from Directory.Build.props; `failed` when MSBuild could not tell (then no id may be added) */
 async function evaluatedUserSecretsId(projectPath: string): Promise<{ id?: string; failed?: true }> {
     try {
-        const { stdout } = await execFileAsync('dotnet', ['msbuild', projectPath, '-nologo', '-getProperty:UserSecretsId'],
+        const { stdout } = await execFileAsync('dotnet', ['msbuild', projectPath, '-nologo', '-getProperty:UserSecretsId', ...BACKGROUND_MSBUILD_ARGS],
             { cwd: path.dirname(projectPath), timeout: 60000 });
         return { id: stdout.trim() || undefined };
     } catch (error) {

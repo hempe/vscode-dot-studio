@@ -80,6 +80,8 @@ export interface PullUpTarget {
     /** "Animal.cs (Shop.Core)" */
     where: string;
     isAbstract: boolean;
+    /** The members it has already (by member id), with the reason; they cannot be pulled up to it */
+    refused?: Record<string, string>;
 }
 
 /** What Pull Members Up asks: where to, and which members; the members in `selected` (the one under the cursor) are checked at the start */

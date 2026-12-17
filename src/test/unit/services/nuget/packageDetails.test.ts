@@ -114,6 +114,72 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         expect(lines.filter(([level]) => level !== 'debug')).toEqual([]);
     });
 
+    it('a package on two sources names both, asks each source once and caches the answer (#11)', async () => {
+        const pkg = { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('2.0.0', 'x')] }] } };
+        const spy = serve({
+            'https://private/index.json': { statusCode: 200, body: index('private') },
+            'https://public/index.json': { statusCode: 200, body: index('public') },
+            'https://other/index.json': { statusCode: 200, body: index('other') },
+            'https://private/reg/serilog/index.json': pkg,
+            'https://public/reg/serilog/index.json': pkg,
+        });
+        const sources = [source('birs', 'private'), source('nuget.org', 'public'), source('other', 'other')];
+
+        const details = await NuGetV3Service.getPackageDetails('Serilog', sources);
+        await NuGetV3Service.getPackageDetails('Serilog', sources);
+
+        expect(details?.sourceName).toBe('birs');
+        expect(details?.sourceNames).toEqual(['birs', 'nuget.org']);
+        expect(spy.mock.calls.filter(([url]) => String(url).includes('/reg/'))).toHaveLength(3);
+    });
+
+    it('details do not wait for a feed that cannot be reached when another feed has the package (review: VPN off)', async () => {
+        const pkg = { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('2.0.0', 'x')] }] } };
+        let releaseHung: () => void = () => undefined;
+        const hung = new Promise<void>(resolve => { releaseHung = resolve; });
+        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+            if (String(url).startsWith('https://private/')) {
+                await hung;
+                throw new Error('ETIMEDOUT');
+            }
+            const answer = ({ 'https://public/index.json': { statusCode: 200, body: index('public') }, 'https://public/reg/serilog/index.json': pkg } as Record<string, { statusCode: number; body: unknown }>)[url] ?? { statusCode: 404, body: {} };
+            return { statusCode: answer.statusCode, body: JSON.stringify(answer.body) };
+        });
+        const started = Date.now();
+
+        for (const sources of [[source('nuget.org', 'public'), source('birs', 'private')], [source('birs', 'private'), source('nuget.org', 'public')]]) {
+            (NuGetV3Service as any).packageCache.clear();
+            const details = await NuGetV3Service.getPackageDetails('Serilog', sources);
+            expect(details?.currentVersion).toBe('2.0.0');
+            expect(details?.sourceName).toBe('nuget.org');
+            expect(details?.sourceNames).toEqual(['nuget.org']);
+        }
+        expect(Date.now() - started).toBeLessThan(2000);
+        releaseHung();
+    });
+
+    it('a feed that answers late still joins the names of the cached details', async () => {
+        const pkg = { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('2.0.0', 'x')] }] } };
+        let releaseSlow: () => void = () => undefined;
+        const slow = new Promise<void>(resolve => { releaseSlow = resolve; });
+        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+            if (String(url).startsWith('https://private/')) await slow;
+            const host = String(url).split('/')[2];
+            const body = String(url).endsWith('/index.json') && !String(url).includes('/reg/') ? index(host) : pkg.body;
+            return { statusCode: 200, body: JSON.stringify(body) };
+        });
+        const sources = [source('nuget.org', 'public'), source('birs', 'private')];
+
+        const first = await NuGetV3Service.getPackageDetails('Serilog', sources);
+        expect(first?.sourceNames).toEqual(['nuget.org']);
+        releaseSlow();
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        const second = await NuGetV3Service.getPackageDetails('Serilog', sources);
+        expect(second?.sourceName).toBe('nuget.org');
+        expect(second?.sourceNames).toEqual(['nuget.org', 'birs']);
+    });
+
     it('Refresh forgets the details of a package, for a version published meanwhile', async () => {
         let newest = '1.0.0';
         jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
@@ -140,6 +206,22 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
 
         expect(details).toBeNull();
         expect(lines.filter(([level]) => level !== 'debug')).toEqual([['warn', '[NuGetV3Service] No package details for Nope (birs: not found; nuget.org: not found)']]);
+    });
+});
+
+describe('NuGetV3Service.getPackageDetails: no package sources (nuget.config with <clear/> only)', () => {
+    beforeEach(() => { (NuGetV3Service as any).packageCache.clear(); });
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    it('answers at once instead of waiting forever, and does not keep the lookup in the cache', async () => {
+        const spy = jest.spyOn(NuGetV3Service as any, 'makeRequest');
+        const timeout = new Promise(resolve => setTimeout(() => resolve('waited'), 1000));
+
+        const details = await Promise.race([NuGetV3Service.getPackageDetails('Serilog', []), timeout]);
+
+        expect(details).toBeNull();
+        expect(spy).not.toHaveBeenCalled();
+        expect((NuGetV3Service as any).packageCache.has('Serilog')).toBe(false);
     });
 });
 

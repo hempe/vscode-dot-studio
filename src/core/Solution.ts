@@ -10,16 +10,23 @@ import { DebugConfigService } from '../services/debug/debugConfigService';
 import { StartupChoice } from '../services/debug/startupProfiles/startupChoice';
 import { configurationProjectsOf, readConfigurationModel } from '../services/build/configurationManager/configurationManager';
 import { ConfigurationModel } from '../services/build/configurationManager/model';
+import { BuildConfiguration } from '../services/build/buildConfiguration';
 import { Project } from './Project';
 import { logger } from './logger';
+import { globLiteral } from '../services/shared/globLiteral';
 import { SimpleDebounceManager } from '../services/shared/debounceManager';
 import { workspaceFolderOf } from '../services/solution/workspaceFolders';
 import { UnloadedProjects } from '../services/solution/unloadedProjects';
 import { pathKey } from '../services/project/items/projectItems';
 import { FrameworkChoice } from '../services/project/frameworkChoice';
 import { t } from './i18n';
+import { FILE_GONE_MS } from './fileGone';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
+import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
+import { SolutionFileEditor } from '../parsers/solutionFileEditor';
+import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
+import * as crypto from 'crypto';
 
 export interface SolutionFileTreeNode {
     name: string;
@@ -84,6 +91,14 @@ export class Solution {
     private _retargetEmitter = new vscode.EventEmitter<void>();
     /** Fires when the solution moved to another file (a temporary solution that was saved) */
     public readonly onDidRetarget = this._retargetEmitter.event;
+    private _closeEmitter = new vscode.EventEmitter<void>();
+    /** Fires when the solution closes because its file was deleted and stayed gone; the solution is disposed right after */
+    public readonly onDidClose = this._closeEmitter.event;
+    /** Runs while the solution file was deleted, until it comes back or the solution closes */
+    private _goneTimer: ReturnType<typeof setTimeout> | undefined;
+    private _reloading: Promise<void> | undefined;
+    private _reloadAgain = false;
+    private _disposed = false;
 
     constructor(private _solutionPath: string, options: { temporary?: boolean } = {}) {
         this._temporary = !!options.temporary;
@@ -190,11 +205,10 @@ export class Solution {
             this.setupLaunchJsonWatcher();
 
             // A reloaded project was not evaluated by MSBuild while unloaded (the others return their cached list)
-            this._disposables.push(UnloadedProjects.onDidChange(() => {
-                for (const project of this._projects.values()) {
-                    void project.evaluateItems();
-                }
-            }));
+            this._disposables.push(UnloadedProjects.onDidChange(() => this.evaluateProjects()));
+            // Items and packages can be conditional on the configuration: the tree follows the active one (a pair
+            // evaluated before is cached, so switching back costs no MSBuild run)
+            this._disposables.push(BuildConfiguration.onDidChange(() => this.showConfiguration()));
 
             // Parse the solution file initially
             await this.parseSolutionFile();
@@ -214,9 +228,14 @@ export class Solution {
     }
 
     private setupFileWatcher(): void {
-        // Watch the solution file for changes
-        this._fileWatcher = vscode.workspace.createFileSystemWatcher(this._solutionPath);
+        // Watch the solution file for changes: a pattern on its folder (its path as a string would be a glob, which a folder named
+        // "App [old]" or "{copy}" never matches, and VS Code drops events outside the workspace for string patterns)
+        this._fileWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), globLiteral(path.basename(this._solutionPath))));
 
+        // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
+        // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution
+        this._fileWatcher.onDidCreate(this.handleSolutionFileChanged, this, this._disposables);
         this._fileWatcher.onDidChange(this.handleSolutionFileChanged, this, this._disposables);
         this._fileWatcher.onDidDelete(this.handleSolutionFileDeleted, this, this._disposables);
 
@@ -231,10 +250,9 @@ export class Solution {
             return;
         }
 
-        const launchJsonPath = path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json');
-
-        // Watch the launch.json file for changes
-        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(launchJsonPath);
+        // Watch the launch.json file for changes (a pattern on the folder, as for the solution file)
+        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(workspaceFolder.uri.fsPath), '.vscode/launch.json'));
 
         this._launchJsonWatcher.onDidChange(this.handleLaunchJsonChanged, this, this._disposables);
         this._launchJsonWatcher.onDidCreate(this.handleLaunchJsonChanged, this, this._disposables);
@@ -278,26 +296,110 @@ export class Solution {
         }
     }
 
-    private async handleSolutionFileChanged(): Promise<void> {
+    /** Asks each project for its items again: those already evaluated for what they are asked now return their cached list */
+    private evaluateProjects(): void {
+        for (const project of this._projects.values()) {
+            void project.evaluateItems();
+        }
+    }
+
+    /** Shows each project's items in the active configuration (cached ones at once) */
+    private showConfiguration(): void {
+        for (const project of this._projects.values()) {
+            void project.showConfiguration();
+        }
+    }
+
+    /** The solution file was created or changed: reloads it (also one that was deleted a moment ago, see `handleSolutionFileDeleted`) */
+    private handleSolutionFileChanged(): Promise<void> {
+        if (this._disposed) {
+            return Promise.resolve();
+        }
+        if (!fs.existsSync(this._solutionPath)) {
+            // Gone again by now: its deletion's event comes next; wait for the file as after a deletion
+            this.handleSolutionFileDeleted();
+            return Promise.resolve();
+        }
+        this.cancelGoneTimer();
+        return this.reload();
+    }
+
+    /** Reads the solution file again; a reload asked for while one runs runs once after it (a burst of events, one reload more) */
+    private reload(): Promise<void> {
+        if (this._reloading) {
+            this._reloadAgain = true;
+            return this._reloading;
+        }
+        this._reloading = (async () => {
+            try {
+                do {
+                    this._reloadAgain = false;
+                    await this.reloadOnce();
+                } while (this._reloadAgain && !this._disposed);
+            } finally {
+                this._reloading = undefined;
+            }
+        })();
+        return this._reloading;
+    }
+
+    private async reloadOnce(): Promise<void> {
         log.debug('Solution file changed, reparsing...');
 
         try {
             await this.parseSolutionFile();
+            if (this._disposed) {
+                return;
+            }
             await this.initializeProjects(true);
+            // Configuration Manager may have mapped the active configuration to another project configuration
+            this.showConfiguration();
 
             // Notify UI that solution has changed
             this._changeEmitter.fire();
 
         } catch (error) {
+            if (!fs.existsSync(this._solutionPath)) {
+                // Deleted while it was read (a replace in progress): waits for it as after a deletion, no warning
+                this.handleSolutionFileDeleted();
+                return;
+            }
             log.error('Error handling solution file change:', error);
             const reason = error instanceof Error ? error.message : String(error);
             vscode.window.showWarningMessage(t('Could not reload {0}: {1}', path.basename(this._solutionPath), reason));
         }
     }
 
+    /**
+     * The solution file was deleted. Visual Studio's way: a file replaced on disk (deleted and created again at once) reloads the
+     * solution; only one that stays gone for `FILE_GONE_MS` closes it.
+     */
     private handleSolutionFileDeleted(): void {
-        log.debug('Solution file deleted');
-        this.dispose();
+        if (this._disposed || this._goneTimer) {
+            return;
+        }
+        log.debug(`Solution file deleted, waiting ${FILE_GONE_MS} ms for it to come back`);
+        this._goneTimer = setTimeout(() => {
+            this._goneTimer = undefined;
+            if (this._disposed) {
+                return;
+            }
+            if (fs.existsSync(this._solutionPath)) {
+                // Back without an event for it (the watcher can drop one)
+                void this.reload();
+                return;
+            }
+            log.info(`${path.basename(this._solutionPath)} was deleted, closing the solution`);
+            this._closeEmitter.fire();
+            this.dispose();
+        }, FILE_GONE_MS);
+    }
+
+    private cancelGoneTimer(): void {
+        if (this._goneTimer) {
+            clearTimeout(this._goneTimer);
+            this._goneTimer = undefined;
+        }
     }
 
     private async parseSolutionFile(): Promise<void> {
@@ -352,7 +454,7 @@ export class Solution {
 
         const wanted = new Map<string, string>();
         for (const solutionProject of this._solutionFile.projects) {
-            if (SolutionFileParser.isDotNetProject(solutionProject)) {
+            if (SolutionFileParser.isProject(solutionProject)) {
                 wanted.set(path.resolve(path.dirname(this._solutionPath), solutionProject.path), solutionProject.name);
             }
         }
@@ -368,7 +470,7 @@ export class Solution {
         const projectPromises: Promise<void>[] = [];
 
         for (const solutionProject of this._solutionFile.projects) {
-            if (SolutionFileParser.isDotNetProject(solutionProject)) {
+            if (SolutionFileParser.isProject(solutionProject)) {
                 const absolutePath = path.resolve(path.dirname(this._solutionPath), solutionProject.path);
                 if (this._projects.has(absolutePath)) {
                     continue; // kept
@@ -398,6 +500,8 @@ export class Solution {
         // Wait for all projects to initialize
         await Promise.all(projectPromises);
         log.debug(`All ${projectPromises.length} projects initialized`);
+        // The unloaded projects and an open filter's session follow the solution's projects
+        UnloadedProjects.syncProjects(this._solutionPath, [...this._projects.keys()], this._isInitialized);
     }
 
     /**
@@ -571,8 +675,26 @@ export class Solution {
 
         try {
             const solutionDir = path.dirname(this._solutionPath);
-            await dotnetSlnAdd(this._solutionPath, [path.relative(solutionDir, projectPath)],
-                solutionFolderPath ? ['--solution-folder', solutionFolderPath] : ['--in-root'], solutionDir);
+            if (this.hasProjectFile(projectPath)) {
+                throw new Error(t('{0} is already in the solution.', path.basename(projectPath)));
+            }
+            if (dotnetSlnAddHandles(projectPath)) {
+                try {
+                    await dotnetSlnAdd(this._solutionPath, [path.relative(solutionDir, projectPath)],
+                        solutionFolderPath ? ['--solution-folder', solutionFolderPath] : ['--in-root'], solutionDir);
+                } catch (error) {
+                    // A .NET project it refuses is refused; another type may still be written by us below
+                    if (projectFileKind(projectPath) === 'dotnet') {
+                        throw error;
+                    }
+                    log.warn(`dotnet sln add failed for ${projectPath}, writing the entry:`, error);
+                }
+                await this.parseSolutionFile();
+            }
+            // A type dotnet sln add does not handle (it throws, or skips it with exit code 0): the entry Visual Studio writes
+            if (projectFileKind(projectPath) !== 'dotnet' && !this.hasProjectFile(projectPath)) {
+                await this.writeProjectEntry(projectPath, solutionFolderPath);
+            }
 
             log.debug(`Successfully added project to solution: ${projectPath}`);
 
@@ -586,6 +708,47 @@ export class Solution {
         }
     }
 
+    /** Whether the solution file has this project */
+    private hasProjectFile(projectPath: string): boolean {
+        const solutionDir = path.dirname(this._solutionPath);
+        const key = pathKey(path.resolve(projectPath));
+        return (this._solutionFile?.projects ?? []).some(project => SolutionFileParser.isProject(project)
+            && pathKey(path.resolve(solutionDir, project.path)) === key);
+    }
+
+    /**
+     * Writes a project's solution entry as Visual Studio does, for the types `dotnet sln add` cannot add: its type GUID by
+     * extension, the project's own `ProjectGuid` (a new one when it has none), no configuration mappings (a shared project
+     * has none; another type gets them in the Configuration Manager).
+     */
+    private async writeProjectEntry(projectPath: string, solutionFolderPath?: string): Promise<void> {
+        const solutionDir = path.dirname(this._solutionPath);
+        const relativePath = path.relative(solutionDir, projectPath).split(path.sep).join('/');
+        const segments = solutionFolderPath ? solutionFolderPath.split(/[\\/]/).filter(Boolean) : [];
+        if (this.isSlnx) {
+            await this.editSlnx(content => SolutionXFileEditor.addProject(content, segments, relativePath, slnxProjectType(projectPath)));
+            return;
+        }
+        const parentGuid = solutionFolderPath
+            ? this.getSolutionFolders().find(folder => this.getSolutionFolderPath(folder.guid) === segments.join('/'))?.guid
+            : undefined;
+        if (solutionFolderPath && !parentGuid) {
+            throw new Error(t('Solution folder \'{0}\' not found.', solutionFolderPath));
+        }
+        const xml = await fs.promises.readFile(projectPath, 'utf8').catch(() => '');
+        const ownGuid = /<ProjectGuid>\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*<\/ProjectGuid>/i.exec(xml)?.[1];
+        // A copied project keeps the GUID of its original: that one is taken, it gets a new one
+        const taken = (guid: string) => (this._solutionFile?.projects ?? []).some(project => project.guid.toUpperCase() === guid);
+        const own = ownGuid && `{${ownGuid.toUpperCase()}}`;
+        const guid = own && !taken(own) ? own : `{${crypto.randomUUID().toUpperCase()}}`;
+        await this.editSlnLines(lines => SolutionFileEditor.addProjectEntry(lines, {
+            typeGuid: slnProjectTypeGuid(projectPath),
+            name: path.basename(projectPath, path.extname(projectPath)),
+            relativePath,
+            guid,
+        }, parentGuid));
+    }
+
     /**
      * Renames a project file (not its folder) like Visual Studio: the solution entry keeps its GUID and
      * solution folder, and the other projects' references follow. Returns the new project file.
@@ -593,36 +756,56 @@ export class Solution {
     async renameProject(projectPath: string, newName: string): Promise<string> {
         const name = newName.trim();
         if (!name || /[\\/:*?"<>|]/.test(name)) {
-            throw new Error(`Invalid project name "${newName}"`);
+            throw new Error(t('Invalid project name "{0}"', newName));
         }
         const newPath = path.join(path.dirname(projectPath), name + path.extname(projectPath));
         if (newPath === projectPath) {
             return projectPath;
         }
         if (fs.existsSync(newPath) && newPath.toLowerCase() !== projectPath.toLowerCase()) {
-            throw new Error(`${path.basename(newPath)} already exists`);
+            throw new Error(t('{0} already exists', path.basename(newPath)));
         }
         const solutionDir = path.dirname(this._solutionPath);
         const relative = (file: string) => path.relative(solutionDir, file).split(path.sep).join('/');
 
         await this.ensureSaved();
         await fs.promises.rename(projectPath, newPath);
-        await this.queueEdit(async () => {
-            const content = await this._handler.read();
-            await this._handler.write(this.isSlnx
-                ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
-                : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
-        });
+        // All or nothing: a solution file or project that cannot be written (read-only, locked by Visual Studio on Windows) puts back
+        // the file name and the text of every file written so far
+        let solutionBefore: string | undefined;
+        const projectsBefore: Array<{ file: string; text: string }> = [];
+        try {
+            await this.queueEdit(async () => {
+                const content = await this._handler.read();
+                await this._handler.write(this.isSlnx
+                    ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
+                    : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
+                solutionBefore = content;
+            });
 
-        for (const project of this.getDotNetProjects()) {
-            if (project.projectPath === projectPath || !fs.existsSync(project.projectPath)) {
-                continue;
+            for (const project of this.getDotNetProjects()) {
+                if (project.projectPath === projectPath || !fs.existsSync(project.projectPath)) {
+                    continue;
+                }
+                const xml = await fs.promises.readFile(project.projectPath, 'utf8');
+                const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
+                if (updated !== xml) {
+                    await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+                    projectsBefore.push({ file: project.projectPath, text: xml });
+                }
             }
-            const xml = await fs.promises.readFile(project.projectPath, 'utf8');
-            const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
-            if (updated !== xml) {
-                await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+        } catch (error) {
+            log.warn(`Renaming ${projectPath} failed, putting it back:`, error);
+            const undo = (what: string, step: () => Promise<unknown>) => step().catch(undoError => log.error(`Could not put back ${what}:`, undoError));
+            for (const { file, text } of projectsBefore.reverse()) {
+                await undo(file, () => fs.promises.writeFile(file, text, 'utf8'));
             }
+            const before = solutionBefore;
+            if (before !== undefined) {
+                await undo(this._solutionPath, () => this.queueEdit(() => this._handler.write(before)));
+            }
+            await undo(projectPath, () => fs.promises.rename(newPath, projectPath));
+            throw error;
         }
 
         log.debug(`Renamed project ${projectPath} to ${newPath}`);
@@ -708,7 +891,12 @@ export class Solution {
     }
 
     dispose(): void {
+        if (this._disposed) {
+            return;
+        }
+        this._disposed = true;
         log.debug(`Disposing solution: ${path.basename(this._solutionPath)}`);
+        this.cancelGoneTimer();
 
         // Dispose debounce manager
         this._launchJsonDebouncer.dispose();
@@ -723,6 +911,7 @@ export class Solution {
         this._changeEmitter.dispose();
         this._parseEmitter.dispose();
         this._retargetEmitter.dispose();
+        this._closeEmitter.dispose();
 
         // Dispose file watcher and other disposables
         for (const disposable of this._disposables) {

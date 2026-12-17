@@ -67,6 +67,11 @@ export declare type ManageNuGetPackagesForSolutionActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ConvertToCentralPackageManagementActionCmd = {
+    readonly action: 'convertToCentralPackageManagement';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type AddProjectReferenceActionCmd = {
     readonly action: 'addProjectReference';
     readonly nodeId: NodeIdString;
@@ -235,6 +240,12 @@ export declare type AddExistingItemActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** F# compile order: Move Up / Move Down, Add Above / Add Below > New Item... / Existing Item... on a compiled file or a folder */
+export declare type CompileOrderActionCmd = {
+    readonly action: 'moveUp' | 'moveDown' | 'addNewItemAbove' | 'addNewItemBelow' | 'addExistingItemAbove' | 'addExistingItemBelow';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type RemoveFromProjectActionCmd = {
     readonly action: 'removeFromProject';
     readonly nodeId: NodeIdString;
@@ -315,6 +326,16 @@ export declare type RemoveMigrationActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type UpdateDatabaseToMigrationActionCmd = {
+    readonly action: 'updateDatabaseToMigration';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type GenerateScriptActionCmd = {
+    readonly action: 'generateScript';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UnloadProjectActionCmd = {
     readonly action: 'unloadProject';
     readonly nodeId: NodeIdString;
@@ -322,6 +343,31 @@ export declare type UnloadProjectActionCmd = {
 
 export declare type ReloadProjectActionCmd = {
     readonly action: 'reloadProject';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type LoadDirectDependenciesActionCmd = {
+    readonly action: 'loadDirectDependencies';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type LoadEntireDependencyTreeActionCmd = {
+    readonly action: 'loadEntireDependencyTree';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ShowUnloadedProjectsActionCmd = {
+    readonly action: 'showUnloadedProjects';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type HideUnloadedProjectsActionCmd = {
+    readonly action: 'hideUnloadedProjects';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type SaveAsSolutionFilterActionCmd = {
+    readonly action: 'saveAsSolutionFilter';
     readonly nodeId: NodeIdString;
 }
 
@@ -379,6 +425,7 @@ export type ProjectActionCmd =
     | AddNewProjectActionCmd
     | ManageNuGetPackagesActionCmd
     | ManageNuGetPackagesForSolutionActionCmd
+    | ConvertToCentralPackageManagementActionCmd
     | AddProjectReferenceActionCmd
     | AddAssemblyReferenceActionCmd
     | RestoreDependenciesActionCmd
@@ -413,6 +460,7 @@ export type ProjectActionCmd =
     | AddExistingItemAsLinkActionCmd
     | UpdatePackageActionCmd
     | RemoveFromProjectActionCmd
+    | CompileOrderActionCmd
     | StartNewInstanceActionCmd
     | StartWithoutDebuggingActionCmd
     | StartWithHotReloadActionCmd
@@ -425,8 +473,15 @@ export type ProjectActionCmd =
     | AddMigrationActionCmd
     | UpdateDatabaseActionCmd
     | RemoveMigrationActionCmd
+    | UpdateDatabaseToMigrationActionCmd
+    | GenerateScriptActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
+    | LoadDirectDependenciesActionCmd
+    | LoadEntireDependencyTreeActionCmd
+    | ShowUnloadedProjectsActionCmd
+    | HideUnloadedProjectsActionCmd
+    | SaveAsSolutionFilterActionCmd
     | OpenLaunchSettingsActionCmd
     | PublishActionCmd
     | ConfigurationManagerActionCmd

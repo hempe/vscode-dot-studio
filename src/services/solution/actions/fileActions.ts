@@ -16,6 +16,10 @@ import { NodeIdString } from '../../../types/nodeId';
 import { copyName } from './copyName';
 import type { Project } from '../../../core/Project';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
+import { deleteToTrash } from '../../shared/deleteToTrash';
+import { Placement } from '../../project/items/fsharpOrder';
+import { addToFsharpProject, owningProject, pastedInFsharpProjects, removeFromFsharpProject } from './compileOrderActions';
 
 const log = logger('fileActions');
 
@@ -38,7 +42,7 @@ export async function handleOpenFile(nodeId: NodeId): Promise<void> {
         }
     } catch (error) {
         log.error('Error opening file:', error);
-        vscode.window.showErrorMessage(t('Error opening file: {0}', error));
+        vscode.window.showErrorMessage(t('Error opening file: {0}', errorReason(error)));
     }
 }
 
@@ -65,8 +69,9 @@ export async function handleDeleteFile(nodeId: NodeId): Promise<void> {
             if (choice === t('Remove Link')) {
                 await handleRemoveLink(nodeId);
             } else if (choice === t('Delete')) {
-                await vscode.workspace.fs.delete(vscode.Uri.file(filePath), { recursive: false, useTrash: true });
-                log.info(`linked file deleted: ${filePath}`);
+                if (await deleteToTrash([vscode.Uri.file(filePath)], () => false)) {
+                    log.info(`linked file deleted: ${filePath}`);
+                }
             }
             return;
         }
@@ -80,14 +85,15 @@ export async function handleDeleteFile(nodeId: NodeId): Promise<void> {
         );
 
         if (answer === t('Delete')) {
-            const uri = vscode.Uri.file(filePath);
             // To the trash, like VS Code's explorer, so a mistake can be undone
-            await vscode.workspace.fs.delete(uri, { recursive: isDirectory, useTrash: true });
-            log.info(`${itemType} deleted: ${filePath}`);
+            if (await deleteToTrash([vscode.Uri.file(filePath)], () => isDirectory)) {
+                log.info(`${itemType} deleted: ${filePath}`);
+                await removeFromFsharpProject(owningProject(nodeId), filePath);
+            }
         }
     } catch (error) {
         log.error('Error deleting file/folder:', error);
-        vscode.window.showErrorMessage(t('Error deleting: {0}', error));
+        vscode.window.showErrorMessage(t('Error deleting: {0}', errorReason(error)));
     }
 }
 
@@ -180,13 +186,16 @@ export async function handleRevealInExplorer(nodeId: NodeId): Promise<void> {
         await vscode.commands.executeCommand('revealFileInOS', uri);
     } catch (error) {
         log.error('Error revealing in explorer:', error);
-        vscode.window.showErrorMessage(t('Error revealing in explorer: {0}', error));
+        vscode.window.showErrorMessage(t('Error revealing in explorer: {0}', errorReason(error)));
     }
 }
 
-/** "Add Existing Item...": copies the picked files into the project or folder */
-export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
-    const targetDir = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+/**
+ * "Add Existing Item...": copies the picked files into the project or folder. In an F# project they also get their items:
+ * at the end of the folder, or (Add Above / Add Below on a file) right above or below the file, in its folder.
+ */
+export async function handleAddExistingItem(nodeId: NodeId, placement?: Placement): Promise<void> {
+    const targetDir = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.type === 'file' ? path.dirname(nodeId.path) : nodeId.path;
     const files = await vscode.window.showOpenDialog({
         canSelectMany: true,
         canSelectFiles: true,
@@ -199,7 +208,7 @@ export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
         return;
     }
     try {
-        await copyExistingItems(files.map(file => file.fsPath), targetDir, async fileName => {
+        const added = await copyExistingItems(files.map(file => file.fsPath), targetDir, async fileName => {
             const replace = await vscode.window.showWarningMessage(
                 t('A file with the name \'{0}\' already exists. Do you want to replace it?', fileName),
                 { modal: true },
@@ -207,6 +216,7 @@ export async function handleAddExistingItem(nodeId: NodeId): Promise<void> {
             );
             return replace === t('Replace');
         });
+        await addToFsharpProject(owningProject(nodeId), added, placement ?? { position: 'end', folder: targetDir });
     } catch (error) {
         log.error('Error adding existing items:', error);
         vscode.window.showErrorMessage(t('Error adding existing items: {0}', error instanceof Error ? error.message : error));
@@ -275,7 +285,7 @@ export async function createFile(filePath: string): Promise<void> {
         log.info(`File created successfully: ${filePath}`);
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-            throw new Error(`${path.basename(filePath)} already exists`);
+            throw new Error(t('{0} already exists', path.basename(filePath)));
         }
         log.error('Error creating file:', error);
         throw error;
@@ -289,7 +299,7 @@ export async function createFolder(folderPath: string): Promise<void> {
     try {
         log.info(`Creating folder: ${folderPath}`);
         if (fs.existsSync(folderPath)) {
-            throw new Error(`${path.basename(folderPath)} already exists`);
+            throw new Error(t('{0} already exists', path.basename(folderPath)));
         }
         await fs.promises.mkdir(folderPath, { recursive: true });
         log.info(`Folder created successfully: ${folderPath}`);
@@ -387,7 +397,7 @@ export async function handleCopy(nodeId: NodeId): Promise<void> {
         log.info(`Copied to clipboard: ${itemPath}`);
     } catch (error) {
         log.error('Error copying item:', error);
-        vscode.window.showErrorMessage(t('Error copying item: {0}', error));
+        vscode.window.showErrorMessage(t('Error copying item: {0}', errorReason(error)));
     }
 }
 
@@ -408,7 +418,7 @@ export async function handleCut(nodeId: NodeId): Promise<void> {
         log.info(`Cut to clipboard: ${itemPath}`);
     } catch (error) {
         log.error('Error cutting item:', error);
-        vscode.window.showErrorMessage(t('Error cutting item: {0}', error));
+        vscode.window.showErrorMessage(t('Error cutting item: {0}', errorReason(error)));
     }
 }
 
@@ -463,6 +473,8 @@ export async function pasteOne(sourcePath: string, pasteTargetPath: string, oper
         await vscode.workspace.fs.rename(sourceUri, destinationUri);
         log.info(`Moved ${sourcePath} to ${destinationPath}`);
     }
+    // F# lists every file in the project file: the items follow (#26)
+    await pastedInFsharpProjects(sourcePath, destinationPath, operation);
 
     // Force refresh the solution tree to ensure UI updates
     const solution = SolutionService.getActiveSolution();
@@ -525,6 +537,6 @@ export async function handlePaste(nodeId: NodeId): Promise<void> {
         }
     } catch (error) {
         log.error('Error pasting item:', error);
-        vscode.window.showErrorMessage(t('Error pasting item: {0}', error));
+        vscode.window.showErrorMessage(t('Error pasting item: {0}', errorReason(error)));
     }
 }

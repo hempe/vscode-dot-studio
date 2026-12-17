@@ -15,6 +15,8 @@ const ui = {
     openDialog: undefined as string[] | undefined,
     quickPick: undefined as string | undefined,
     quickPickItems: [] as string[],
+    /** No trash where the files are (WSL, Remote-SSH, a container): moving to the trash fails as in VS Code */
+    noTrash: false,
 };
 
 jest.mock('vscode', () => {
@@ -31,6 +33,10 @@ jest.mock('vscode', () => {
                 rename: async (from: any, to: any) => nodeFs.renameSync(from.fsPath, to.fsPath),
                 copy: async (from: any, to: any) => nodeFs.cpSync(from.fsPath, to.fsPath, { recursive: true }),
                 delete: async (uri: any, options: any) => {
+                    if (ui.noTrash && options?.useTrash) {
+                        // VS Code's file service where the provider has no trash (its message, an Error and not a FileSystemError code)
+                        throw new Error(`Unable to delete file '${uri.fsPath}' via trash because provider does not support it.`);
+                    }
                     ui.trashed.push({ path: uri.fsPath, options });
                     nodeFs.rmSync(uri.fsPath, { recursive: true, force: true });
                 },
@@ -92,7 +98,7 @@ const entry = (fullPath: string, itemType: string, linked = false, virtualPath =
 beforeEach(() => {
     // The handlers log their failures; the tests check what the user is shown
     jest.spyOn(console, 'error').mockImplementation(() => { });
-    Object.assign(ui, { answers: [], warnings: [], errors: [], shown: [], commands: [], trashed: [], openDialog: undefined, quickPick: undefined, quickPickItems: [] });
+    Object.assign(ui, { answers: [], warnings: [], errors: [], shown: [], commands: [], trashed: [], openDialog: undefined, quickPick: undefined, quickPickItems: [], noTrash: false });
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'file-actions-')));
     solution.projects.clear();
     solution.forceRefreshAllProjects.mockClear();
@@ -160,6 +166,29 @@ describe('Delete', () => {
         await handleDeleteFile(file(at('Gone.cs')));
         expect(ui.warnings).toEqual([]);
         expect(ui.errors[0]).toMatch(/^Error deleting:/);
+    });
+
+    describe('where there is no trash (WSL, Remote-SSH, a container)', () => {
+        it('asks to delete permanently, as VS Code\'s Explorer does, and deletes it then', async () => {
+            fs.writeFileSync(at('Program.cs'), '');
+            ui.noTrash = true;
+            ui.answers = ['Delete', 'Delete Permanently'];
+            await handleDeleteFile(file(at('Program.cs')));
+            expect(ui.warnings).toEqual(["Delete the file 'Program.cs'? It is moved to the trash.", "'Program.cs' cannot be moved to the trash. Delete it permanently?"]);
+            expect(ui.trashed).toEqual([{ path: at('Program.cs'), options: { recursive: false, useTrash: false } }]);
+            expect(fs.existsSync(at('Program.cs'))).toBe(false);
+            expect(ui.errors).toEqual([]);
+        });
+
+        it('keeps the file when the second question is cancelled, without an error', async () => {
+            fs.mkdirSync(at('Models'));
+            ui.noTrash = true;
+            ui.answers = ['Delete', undefined];
+            await handleDeleteFile(folder(at('Models')));
+            expect(ui.warnings[1]).toBe("'Models' cannot be moved to the trash. Delete it permanently?");
+            expect(fs.existsSync(at('Models'))).toBe(true);
+            expect(ui.errors).toEqual([]);
+        });
     });
 
     describe('a linked file', () => {

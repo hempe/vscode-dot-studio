@@ -7,6 +7,7 @@ import { SolutionFile, SolutionProject, PROJECT_TYPE_GUIDS } from '../types/solu
 import { ISolutionFileHandler } from '../handlers';
 import { SolutionFolderNodeId } from '../services/solution/nodeIdService';
 import { logger } from './logger';
+import { t } from './i18n';
 
 const log = logger('SolutionFolderEditor');
 const sameGuid = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -64,7 +65,7 @@ export class SolutionFolderEditor {
 
         try {
             if (!folderName.trim() || /["\/\\]/.test(folderName)) {
-                throw new Error(`Invalid solution folder name "${folderName}"`);
+                throw new Error(t('Invalid solution folder name "{0}"', folderName));
             }
             this.assertFolderNameFree(folderName, parentNode?.guid);
 
@@ -159,7 +160,7 @@ export class SolutionFolderEditor {
             && project.name.toLowerCase() === name.toLowerCase()
             && this.host.solutionFile()!.nestedProjects.find(n => n.childGuid.toUpperCase() === project.guid.toUpperCase())?.parentGuid.toUpperCase() === parent);
         if (taken) {
-            throw new Error(`A solution folder named "${name}" already exists here`);
+            throw new Error(t('A solution folder named "{0}" already exists here', name));
         }
     }
 
@@ -247,7 +248,7 @@ export class SolutionFolderEditor {
             log.info(`Renaming solution folder from "${oldName}" to "${newName}"`);
 
             if (!newName.trim() || /["\/\\]/.test(newName)) {
-                throw new Error(`Invalid solution folder name "${newName}"`);
+                throw new Error(t('Invalid solution folder name "{0}"', newName));
             }
             this.assertFolderNameFree(newName, this.host.solutionFile()?.nestedProjects.find(n => n.childGuid === folderGuid)?.parentGuid, folderGuid);
 
@@ -389,14 +390,14 @@ export class SolutionFolderEditor {
         if (targetFolderGuid !== undefined && !target) {
             throw new Error(`Solution folder "${targetFolderGuid}" not found`);
         }
-        const targetName = target ? `"${target.name}"` : 'The solution';
+        const targetName = target ? `"${target.name}"` : 'the solution';
         const solutionDir = path.dirname(this.host.solutionPath());
         const relative = (file: string) => path.relative(solutionDir, file).split(path.sep).join('/');
 
         if (node.kind === 'solutionItem') {
             const from = folderOf(node.folderGuid);
             if (!target) {
-                throw new Error('Solution items belong in a solution folder');
+                throw new Error(t('Solution items belong in a solution folder'));
             }
             if (!from) {
                 throw new Error(`Solution folder "${node.folderGuid}" not found`);
@@ -407,7 +408,7 @@ export class SolutionFolderEditor {
             const itemPath = relative(node.filePath);
             const key = (item: string) => item.replace(/\\/g, '/').toLowerCase();
             if (this.host.getSolutionItems(target).some(item => key(item) === key(itemPath))) {
-                throw new Error(`${targetName} already contains ${path.basename(node.filePath)}`);
+                throw new Error(target ? t('"{0}" already contains {1}', target.name, path.basename(node.filePath)) : t('The solution already contains {0}', path.basename(node.filePath)));
             }
             if (this.host.isSlnx()) {
                 await this.host.editSlnx(content => SolutionXFileEditor.moveFile(
@@ -424,7 +425,7 @@ export class SolutionFolderEditor {
                 && path.resolve(solutionDir, p.path) === path.resolve(node.projectPath))
             : folderOf(node.folderGuid);
         if (!moving) {
-            throw new Error(`${node.kind === 'project' ? path.basename(node.projectPath) : 'The solution folder'} is not in the solution`);
+            throw new Error(node.kind === 'project' ? t('{0} is not in the solution', path.basename(node.projectPath)) : t('The solution folder is not in the solution'));
         }
         const currentParent = parentOf(moving.guid);
         if (target ? same(currentParent, target.guid) : !currentParent) {
@@ -432,12 +433,12 @@ export class SolutionFolderEditor {
         }
         for (let guid = target?.guid, depth = 0; guid && depth < 64; guid = parentOf(guid), depth++) {
             if (same(guid, moving.guid)) {
-                throw new Error(`"${moving.name}" cannot be moved into itself or a folder inside it`);
+                throw new Error(t('"{0}" cannot be moved into itself or a folder inside it', moving.name));
             }
         }
         const siblings = solutionFile.projects.filter(p => target ? same(parentOf(p.guid), target.guid) : !parentOf(p.guid));
         if (siblings.some(p => p.name.toLowerCase() === moving.name.toLowerCase())) {
-            throw new Error(`${targetName} already contains "${moving.name}"`);
+            throw new Error(target ? t('"{0}" already contains "{1}"', target.name, moving.name) : t('The solution already contains "{0}"', moving.name));
         }
 
         if (this.host.isSlnx()) {

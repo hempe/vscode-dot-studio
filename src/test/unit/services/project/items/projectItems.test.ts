@@ -151,6 +151,9 @@ describe('ITEM_TYPES', () => {
         ['MauiImage', 'MAUI template'], ['MauiIcon', 'MAUI template'], ['MauiSplashScreen', 'MAUI template'],
         ['MauiFont', 'MAUI template'], ['MauiAsset', 'MAUI template'],
         ['PRIResource', 'Microsoft.WindowsAppSDK moves *.resw out of None'],
+        ['Build', 'Microsoft.Build.Sql: the .sql files of a SQL database project'], ['PreDeploy', 'Microsoft.Build.Sql: the pre-deployment script'],
+        ['PostDeploy', 'Microsoft.Build.Sql: the post-deployment script'], ['RefactorLog', 'Microsoft.Build.Sql: renames for deployment'],
+        ['ClCompile', 'C++ (.vcxproj): source files'], ['ClInclude', 'C++ (.vcxproj): headers'],
     ];
 
     test('lists every item type whose files belong to the project', () => {

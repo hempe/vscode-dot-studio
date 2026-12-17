@@ -103,3 +103,44 @@ describe('connectTestApp', () => {
         expect(Date.now() - started).toBeLessThan(3000);
     });
 });
+
+describe('connectTestApp with a test host controller (code coverage)', () => {
+    /**
+     * As the app with Microsoft.Testing.Extensions.CodeCoverage or coverlet.MTP runs with `--coverage`: the controller process connects
+     * first and says it can't discover (supportsDiscovery false), then starts the test host, which connects again and runs the tests;
+     * the run's answer lists the coverage file. Seen with xUnit v3 on MTP 2.5 (2026-12-11).
+     */
+    it('works with the test host that connects after the controller, and gives the run\'s attachments', async () => {
+        const received: string[] = [];
+        let exited: (() => void) | undefined;
+        const connect = (port: number, who: 'controller' | 'host') => {
+            const socket = net.connect(port, '127.0.0.1');
+            const reader = new MessageReader();
+            socket.on('data', chunk => {
+                for (const message of reader.push(chunk as Buffer) as any[]) {
+                    received.push(`${who} ${message.method}`);
+                    const reply = (result: unknown) => socket.write(frame({ jsonrpc: '2.0', id: message.id, result }));
+                    if (message.method === 'initialize') {
+                        reply({ capabilities: { testing: { supportsDiscovery: who === 'host' } } });
+                        if (who === 'controller') {
+                            setTimeout(() => connect(port, 'host'), 20);
+                        }
+                    } else if (message.method === 'testing/runTests') {
+                        reply({ attachments: [{ uri: '/tmp/results/coverage.cobertura.xml', type: 'file' }] });
+                    } else if (message.method === 'exit') {
+                        socket.end();
+                        // The controller writes the report after the host ended, then ends itself
+                        setTimeout(() => exited?.(), 50);
+                    }
+                }
+            });
+        };
+        const session = await connectTestApp(async args => {
+            connect(Number(args[args.indexOf('--client-port') + 1]), 'controller');
+            return { kill: () => received.push('killed'), output: () => '', onExit: listener => { exited = () => { received.push('exited'); listener(0); }; } };
+        });
+        expect(await session.run()).toEqual(['/tmp/results/coverage.cobertura.xml']);
+        await session.close();
+        expect(received).toEqual(['controller initialize', 'host initialize', 'host testing/runTests', 'host exit', 'exited', 'killed']);
+    });
+});

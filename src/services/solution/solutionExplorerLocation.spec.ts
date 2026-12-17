@@ -1,0 +1,73 @@
+import { applySolutionExplorerLocation, solutionExplorerLocationPlan } from './solutionExplorerLocation';
+
+const view = 'shinobi-solution-webview';
+const moveTo = (destinationId: string) => ({ command: 'vscode.moveViews', args: [{ viewIds: [view], destinationId }] });
+const reset = { command: 'workbench.view.extension.shinobi-solution-explorer.resetViewContainerLocation', args: [] };
+const focusEditor = { command: 'workbench.action.focusActiveEditorGroup', args: [] };
+const names = (commands: { command: string; args: unknown[] }[]) => commands.map(c => c.command === 'vscode.moveViews'
+    ? `move to ${(c.args[0] as { destinationId: string }).destinationId}` : c.command);
+
+describe('solutionExplorerLocationPlan', () => {
+    it('manual: does nothing', () => {
+        expect(solutionExplorerLocationPlan('manual', view).commands).toEqual([]);
+    });
+
+    it('sidebar: moves the view back into its own container (from the Explorer or the secondary side bar), then resets the container', () => {
+        const plan = solutionExplorerLocationPlan('sidebar', view);
+        expect(plan.commands.map(c => ({ command: c.command, args: c.args }))).toEqual([moveTo('workbench.view.extension.shinobi-solution-explorer'), reset, focusEditor]);
+    });
+
+    it('sidebar: a host without vscode.moveViews still resets the container', () => {
+        const plan = solutionExplorerLocationPlan('sidebar', view);
+        expect(plan.commands[0].mayFail).toBe(true);
+    });
+
+    it('an unknown value is the default, sidebar', () => {
+        expect(solutionExplorerLocationPlan('somewhere', view)).toEqual(solutionExplorerLocationPlan('sidebar', view));
+        expect(solutionExplorerLocationPlan(undefined, view)).toEqual(solutionExplorerLocationPlan('sidebar', view));
+    });
+
+    it('secondary-sidebar: moves the view to the secondary side bar container, the left side bar when that fails', () => {
+        const plan = solutionExplorerLocationPlan('secondary-sidebar', view);
+        expect(names(plan.commands)).toEqual(['move to workbench.view.extension.shinobi-solution-explorer-secondary-sidebar', focusEditor.command]);
+        expect(plan.otherwise).toEqual(solutionExplorerLocationPlan('sidebar', view).commands);
+    });
+
+    it("explorer: moves the view into VS Code's Explorer, the left side bar when that fails", () => {
+        const plan = solutionExplorerLocationPlan('explorer', view);
+        expect(names(plan.commands)).toEqual(['move to workbench.view.explorer', focusEditor.command]);
+        expect(plan.otherwise).toEqual(solutionExplorerLocationPlan('sidebar', view).commands);
+    });
+});
+
+describe('applySolutionExplorerLocation', () => {
+    it('runs the commands in order', async () => {
+        const run: string[] = [];
+        await applySolutionExplorerLocation('explorer', view, async command => { run.push(command); });
+        expect(run).toEqual(['vscode.moveViews', focusEditor.command]);
+    });
+
+    it('a failing command that may fail is skipped', async () => {
+        const run: string[] = [];
+        await applySolutionExplorerLocation('sidebar', view, async command => {
+            if (command === 'vscode.moveViews') throw new Error('command not found');
+            run.push(command);
+        });
+        expect(run).toEqual([reset.command, focusEditor.command]);
+    });
+
+    it('a failing move runs the fallback (the left side bar)', async () => {
+        const run: string[] = [];
+        await applySolutionExplorerLocation('secondary-sidebar', view, async (command, ...args) => {
+            if ((args[0] as { destinationId?: string } | undefined)?.destinationId === 'workbench.view.extension.shinobi-solution-explorer-secondary-sidebar') throw new Error('no such container');
+            run.push(names([{ command, args }])[0]);
+        });
+        expect(run).toEqual(['move to workbench.view.extension.shinobi-solution-explorer', reset.command, focusEditor.command]);
+    });
+
+    it('rejects when a command of the fallback fails', async () => {
+        await expect(applySolutionExplorerLocation('sidebar', view, async command => {
+            if (command === reset.command) throw new Error('no reset');
+        })).rejects.toThrow('no reset');
+    });
+});

@@ -4,6 +4,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { refreshProjectForNewFile } from './newFileRefresh';
 import { t } from '../../core/i18n';
+import { RefactoringRefusedError } from './csharpServer';
 
 const log = logger('ApplyResult');
 
@@ -87,4 +88,19 @@ export async function applyServerResult(uri: vscode.Uri, result: ServerResult, t
         void vscode.window.showInformationMessage(message);
     }
     return true;
+}
+
+/**
+ * Tells why a refactoring did not run: the server's refusal (the target has the member already, the file changed since the form
+ * opened...) as a dialog, as the refusals of a result that would not compile, so it is not missed; another error as a notification.
+ */
+export function showRefactoringFailure(title: string, error: unknown): void {
+    const name = title.replace(/\.\.\.$/, '');
+    const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof RefactoringRefusedError) {
+        log.info(`${name} refused: ${message}`);
+        void vscode.window.showErrorMessage(t('{0} was not applied. Nothing was changed.', name), { modal: true, detail: message });
+        return;
+    }
+    void vscode.window.showErrorMessage(t('{0} failed: {1}', name, message));
 }

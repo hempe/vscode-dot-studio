@@ -47,6 +47,8 @@ import { EXTRACT_CLASS } from '../../../../services/refactoring/extractClass';
 import { MOVE_TYPE_NAMESPACE } from '../../../../services/refactoring/moveTypeNamespace';
 import { CHANGE_SIGNATURE } from '../../../../services/refactoring/changeSignature';
 import { CONVERT_TYPE } from '../../../../services/refactoring/convertType';
+import { showRefactoringFailure } from '../../../../services/refactoring/applyResult';
+import { RefactoringRefusedError } from '../../../../services/refactoring/csharpServer';
 
 const uri = { fsPath: '/p/Order.cs', toString: () => 'file:///p/Order.cs' } as vscode.Uri;
 const position = new vscode.Position(4, 14);
@@ -292,5 +294,20 @@ describe('TypeRefactoring', () => {
         expect(await kindOf(PULL_UP, { typeName: 'Order', targets: [{ id: 'B' }], members: [], selected: [] })).toBe('refactor.move');
         expect(await kindOf(CHANGE_SIGNATURE, { typeName: 'Calc', methodName: 'Add', returnType: 'int', parameters: [], related: [] }, 'int Add(int a)')).toBe('refactor.rewrite');
         expect(await kindOf(MOVE_TYPE_NAMESPACE, { typeName: 'Order', namespace: 'A', namespaces: [] })).toBe('refactor.move.namespace');
+    });
+});
+
+describe('showRefactoringFailure', () => {
+    beforeEach(() => { (vscode.window.showErrorMessage as jest.Mock).mockClear(); });
+
+    it('shows a refusal of the server as a dialog with its reason (Pull Members Up to a class that has the member)', () => {
+        showRefactoringFailure('Pull members up...', new RefactoringRefusedError("Dog already has 'void Fetch()'."));
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Pull members up was not applied. Nothing was changed.',
+            { modal: true, detail: "Dog already has 'void Fetch()'." });
+    });
+
+    it('shows another error as a notification', () => {
+        showRefactoringFailure('Pull members up...', new Error('The C# extension is not available.'));
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('Pull members up failed: The C# extension is not available.');
     });
 });

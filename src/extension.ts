@@ -17,25 +17,30 @@ import { isExcluded } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
+import { activeProjectBuild } from './services/build/activeBuild';
 import { SlnxMigration } from './services/solution/slnxMigration';
 import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyFrameworkContext } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
+import { applySolutionExplorerLocation as moveSolutionExplorer } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
+import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { ShowAllFiles } from './services/solution/showAllFiles';
 import { DebugConfigService } from './services/debug/debugConfigService';
 import { initializeTemplates } from './services/templates/templateService';
 import { openNewSolutionWizard, TemplateWizardPanel } from './webview/providers/TemplateWizardPanel';
 import { PublishPanel } from './webview/providers/PublishPanel';
 import { ConfigurationManagerPanel } from './webview/providers/ConfigurationManagerPanel';
+import { OptionsPanel } from './webview/providers/OptionsPanel';
 import { StartupProjectsPanel } from './webview/providers/StartupProjectsPanel';
 import { ProjectPropertiesPanel } from './webview/providers/ProjectPropertiesPanel';
 import { RefactoringPanel } from './webview/providers/RefactoringPanel';
 import { CSharpServer, SERVER_EXTENSION_PATHS } from './services/refactoring/csharpServer';
 import { TypeRefactoring } from './services/refactoring/typeRefactoring';
+import { showRefactoringFailure } from './services/refactoring/applyResult';
 import { EXTRACT_INTERFACE } from './services/refactoring/extractInterface';
 import { EXTRACT_PARTIAL } from './services/refactoring/extractPartial';
 import { EXTRACT_SUPERCLASS } from './services/refactoring/extractSuperclass';
@@ -50,6 +55,7 @@ import { registerRenameSync } from './services/code/renameSync';
 import { ExtractMethodChecked, EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED } from './services/refactoring/extractMethodChecked';
 import { runCodeCleanupOnActiveFile } from './services/code/codeCleanup/activeFileCleanup';
 import { TestExplorer } from './services/testing/testExplorer';
+import { defaultCoverageDeps } from './services/testing/codeCoverage/coverageDeps';
 import { setFeedSources } from './services/nuget/feedAuth';
 import { PackageBrowseService } from './services/nuget/packageBrowseService';
 import { NuGetV3Service } from './services/nuget/nugetV3Service';
@@ -61,9 +67,11 @@ import { startWithHotReload } from './services/debug/hotReload/startWithHotReloa
 import { initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
+import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { t } from './core/i18n';
 import { sln } from './core/utils';
 import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution';
+import { isSolutionFilter } from './services/solution/solutionFilter';
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
@@ -73,8 +81,11 @@ import { ProjectItemsService } from './services/project/items/projectItemsServic
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
-import { whatToOpen } from './services/solution/openInSolutionExplorer';
+import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
+import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
+import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
+import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 
 const logger = loggerFn('Extensions');
 
@@ -144,6 +155,8 @@ export function activate(context: vscode.ExtensionContext) {
     void updateDotnetContext();
 
     BuildConfiguration.initialize(context.workspaceState);
+    // The tree evaluates each project in the configuration it builds in for the toolbar's solution configuration
+    ProjectItemsService.instance.useBuild(activeProjectBuild);
     StartupChoice.initialize(context.workspaceState);
     SlnxMigration.initialize(context.workspaceState);
     LegacyConfigOffer.initialize(context.workspaceState);
@@ -166,6 +179,9 @@ export function activate(context: vscode.ExtensionContext) {
     PublishPanel.extensionUri = context.extensionUri;
     PublishPanel.state = context.workspaceState;
     ConfigurationManagerPanel.extensionUri = context.extensionUri;
+    OptionsPanel.extensionUri = context.extensionUri;
+    OptionsPanel.manifest = context.extension.packageJSON;
+    OptionsPanel.nls = OptionsPanel.loadNls(context.extensionUri.fsPath, vscode.env.language);
     StartupProjectsPanel.extensionUri = context.extensionUri;
     ProjectPropertiesPanel.extensionUri = context.extensionUri;
     RefactoringPanel.extensionUri = context.extensionUri;
@@ -175,7 +191,12 @@ export function activate(context: vscode.ExtensionContext) {
     registerRenameSync(context);
     // The expired-token message needs the configured sources to know which feed a request went to
     setFeedSources(() => PackageBrowseService.getPackageSources());
-    const testExplorer = new TestExplorer();
+    // The durations of the last test runs, for the time estimate in the status bar
+    const testDurationsKey = 'shinobi.tests.durations';
+    const testExplorer = new TestExplorer({
+        durations: { get: () => context.workspaceState.get(testDurationsKey), update: value => context.workspaceState.update(testDurationsKey, value) },
+        coverage: defaultCoverageDeps,
+    });
     context.subscriptions.push(
         testExplorer,
         // The Solution Explorer calls this once the solution is loaded: tests of built projects show right away
@@ -227,6 +248,9 @@ export function activate(context: vscode.ExtensionContext) {
         ProjectItemsService.instance.onDidEvaluate(projectPath => packageUpdateNotes.invalidate(projectPath)),
     );
 
+    // NuGet in project files and Directory.*.props: completion of ids and versions, the newer version in the hover, outdated versions underlined
+    context.subscriptions.push(...new ProjectFileNuGet().register());
+
     // Props files change what projects contain and their package versions: every project is evaluated again
     const reevaluateAllProjects = async () => {
         const solution = SolutionService.getActiveSolution();
@@ -251,30 +275,16 @@ export function activate(context: vscode.ExtensionContext) {
         )
     );
 
-    // The view is contributed once, to the activity bar container; only "vscode.moveViews" can put it in the secondary
-    // sidebar (hosts whose VS Code core has no secondary-sidebar containers, e.g. Trae, would otherwise warn about the
-    // view's container not existing and fall back to the Explorer)
+    // The view is contributed once, to the activity bar container; "vscode.moveViews" puts it in the secondary sidebar or VS Code's
+    // Explorer (hosts whose VS Code core has no secondary-sidebar containers, e.g. Trae, would otherwise warn about the view's
+    // container not existing and fall back to the Explorer), and back into its own container for "sidebar".
     // Where a view container sits is workbench state, not something the manifest sets: a container can be left in the
-    // panel (moved there once), which hides it away from the left and right sidebars. Resetting it puts it back in its
-    // default place, the activity bar, i.e. the left sidebar; the reset also opens the container, so the editor takes
-    // the focus back afterwards.
-    const resetSolutionExplorerContainer = () => Promise.resolve(
-        vscode.commands.executeCommand('workbench.view.extension.shinobi-solution-explorer.resetViewContainerLocation')
-    ).then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
+    // panel (moved there once), which hides it away from the left and right sidebars. "sidebar" also resets it to its
+    // default place, the activity bar, i.e. the left sidebar. The commands: services/solution/solutionExplorerLocation.ts
     const applySolutionExplorerLocation = () => {
         const location = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
-        if (location === 'manual') {
-            return;
-        }
-        const secondarySidebar = location === 'secondary-sidebar';
-        void (secondarySidebar
-            ? Promise.resolve(vscode.commands.executeCommand('vscode.moveViews', {
-                viewIds: [SolutionWebviewProvider.viewType],
-                destinationId: 'shinobi-solution-explorer-secondary-sidebar'
-            // No right sidebar in this host: the view belongs in the left one
-            })).catch(resetSolutionExplorerContainer)
-            : resetSolutionExplorerContainer()
-        ).catch(() => { /* host without these commands: the view stays where it is */ });
+        void moveSolutionExplorer(location, SolutionWebviewProvider.viewType, (command, ...args) => vscode.commands.executeCommand(command, ...args))
+            .catch(() => { /* host without these commands: the view stays where it is */ });
     };
     applySolutionExplorerLocation();
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
@@ -305,8 +315,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.openNuGetManager', (projectPath?: string, openAt?: { packageId: string }) => {
             void NuGetCustomEditorProvider.openNuGetManager(projectPath, openAt);
         }),
-        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', (solutionPath?: string) => {
-            void NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath);
+        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', (solutionPath?: string, openAt?: { packageId: string }) => {
+            void NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath, openAt);
         }),
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)
@@ -413,12 +423,17 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(
             `${SolutionWebviewProvider.viewType}.focus`)),
-        // Visual Studio's File > Open > Solution: another solution of the workspace, or any solution file
+        // Visual Studio's File > Open > Solution: another solution or solution filter of the workspace, or any solution file
         vscode.commands.registerCommand('shinobi.solution.open', async () => {
             const folders = vscode.workspace.workspaceFolders ?? [];
-            const found = (await Promise.all(folders.map(folder => SolutionDiscovery.findSolutionFiles(folder.uri.fsPath, 6)))).flat();
-            const active = SolutionService.getActiveSolution()?.solutionPath;
-            const browse = { label: `$(folder-opened) ${t('Browse...')}`, description: t('Any .sln or .slnx file'), solutionPath: undefined as string | undefined };
+            const found = (await Promise.all(folders.map(async folder => [
+                ...await SolutionDiscovery.findSolutionFiles(folder.uri.fsPath, 6),
+                ...await SolutionDiscovery.findSolutionFilters(folder.uri.fsPath, 6),
+            ]))).flat();
+            const activeSolution = SolutionService.getActiveSolution()?.solutionPath;
+            // With a filter open, the filter is what is open now
+            const active = activeSolution && (UnloadedProjects.activeFilter(activeSolution)?.filterPath ?? activeSolution);
+            const browse = { label: `$(folder-opened) ${t('Browse...')}`, description: t('Any .sln, .slnx or .slnf file'), solutionPath: undefined as string | undefined };
             const picked = await vscode.window.showQuickPick([
                 ...found.map(solutionPath => ({
                     label: path.basename(solutionPath),
@@ -432,15 +447,15 @@ export function activate(context: vscode.ExtensionContext) {
             if (picked === browse) {
                 const [file] = await vscode.window.showOpenDialog({
                     canSelectMany: false,
-                    filters: { Solutions: ['sln', 'slnx'] },
+                    filters: { [t('Solutions')]: ['sln', 'slnx', 'slnf'] },
                     openLabel: t('Open Solution'),
                 }) ?? [];
                 solutionPath = file?.fsPath;
             }
             if (solutionPath) {
-                await SolutionService.openSolution(solutionPath);
+                const opened = await SolutionService.openSolution(solutionPath);
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                void offerLanguageServerSolution(solutionPath);
+                offerLanguageServer(opened);
             }
         }),
         // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
@@ -456,24 +471,21 @@ export function activate(context: vscode.ExtensionContext) {
                 await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
                 await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
                 if (target.kind === 'solution') {
-                    void offerLanguageServerSolution(target.solutionPath);
+                    offerLanguageServer(opened);
                 }
             }
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),
+        vscode.commands.registerCommand('shinobi.options.open', () => OptionsPanel.show()),
         vscode.commands.registerCommand('shinobi.startupProjects.open', () => StartupProjectsPanel.show()),
         vscode.commands.registerCommand('shinobi.projectProperties.open', () => ProjectPropertiesPanel.showForActiveEditorOrPick()),
         ...checkedExtractions.flatMap(extraction => [
             vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, extraction, ExtractMethodChecked.metadata),
-            vscode.commands.registerCommand(extraction.extraction.command, (uri: vscode.Uri, range: vscode.Range) => extraction.run(uri, range).catch(error => {
-                void vscode.window.showErrorMessage(t('{0} failed: {1}', extraction.extraction.title.replace(/\.\.\.$/, ''), error instanceof Error ? error.message : String(error)));
-            })),
+            vscode.commands.registerCommand(extraction.extraction.command, (uri: vscode.Uri, range: vscode.Range) => extraction.run(uri, range).catch(error => showRefactoringFailure(extraction.extraction.title, error))),
         ]),
         ...typeRefactorings.flatMap(refactoring => [
             vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, refactoring, TypeRefactoring.metadata),
-            vscode.commands.registerCommand(refactoring.spec.command, (uri: vscode.Uri, position: vscode.Position) => refactoring.run(uri, position).catch(error => {
-                void vscode.window.showErrorMessage(t('{0} failed: {1}', refactoring.spec.actionTitle.replace(/\.\.\.$/, ''), error instanceof Error ? error.message : String(error)));
-            })),
+            vscode.commands.registerCommand(refactoring.spec.command, (uri: vscode.Uri, position: vscode.Position) => refactoring.run(uri, position).catch(error => showRefactoringFailure(refactoring.spec.actionTitle, error))),
         ]),
         vscode.commands.registerCommand('shinobi.codeCleanup.file', () => runCodeCleanupOnActiveFile()),
         vscode.commands.registerCommand('shinobi.solution.new', () => openNewSolutionWizard()),
@@ -528,10 +540,12 @@ export function activate(context: vscode.ExtensionContext) {
             void applyUnloadedToLanguageServer(solution.solutionPath, [...solution.projects.keys()]);
         }
     }));
+    // Show/Hide Unloaded Projects: only the tree changes (what is loaded stays)
+    context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
 
-    // Watch only .NET solution and project files to reduce load
+    // Watch only solution and project files (any MSBuild project: `*.*proj`) to reduce load
     const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.sln*');
-    const projectWatcher = vscode.workspace.createFileSystemWatcher('**/*.{csproj,vbproj,fsproj}');
+    const projectWatcher = vscode.workspace.createFileSystemWatcher(PROJECT_FILE_GLOB);
 
     // Set up handlers for both watchers
     solutionWatcher.onDidCreate((uri) => handleFileChange(uri, 'created'));
@@ -545,6 +559,9 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Launch profiles: the startup configuration follows its launchSettings.json, and the tree shows
     // "Set Launch Profile..." only while the startup project has several profiles
+    // The startup project (and launch profile) in the status bar, like Visual Studio's start button
+    const startupStatusBar = registerStartupStatusBar();
+    context.subscriptions.push(startupStatusBar);
     const launchSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
         if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
@@ -556,6 +573,7 @@ export function activate(context: vscode.ExtensionContext) {
             await refreshStartup();
         }
         solutionWebviewProvider.refresh();
+        startupStatusBar.refresh();
     };
     launchSettingsWatcher.onDidCreate(handleLaunchSettingsChange);
     launchSettingsWatcher.onDidChange(handleLaunchSettingsChange);
@@ -591,6 +609,16 @@ export function deactivate() {
 }
 
 /**
+ * After Open Solution / Open in Solution Explorer: offers the solution (never the .slnf) to the C# language server. Not while projects
+ * are unloaded (a filter): then the unloaded-projects listener has already handed the server a filter of the loaded ones.
+ */
+function offerLanguageServer(opened: Solution | null): void {
+    if (opened && UnloadedProjects.list(opened.solutionPath).length === 0) {
+        void offerLanguageServerSolution(opened.solutionPath);
+    }
+}
+
+/**
  * A solution or project file opened with no folder (a double-click in the file manager, `code App.slnx`): the window reopens on the
  * file's folder, where the Solution Explorer opens that solution; a project opens with the solution in its folder or the one above that
  * lists it, else as a temporary solution (Visual Studio does the same)
@@ -600,11 +628,13 @@ async function openFileWithoutFolder(globalState: vscode.Memento): Promise<void>
         return;
     }
     const file = vscode.window.activeTextEditor?.document.uri;
-    if (file?.scheme !== 'file' || !(sln(file.fsPath) || PROJECT_FILE.test(file.fsPath))) {
+    if (file?.scheme !== 'file' || !(sln(file.fsPath) || isSolutionFilter(file.fsPath) || PROJECT_FILE.test(file.fsPath))) {
         return;
     }
     // A project of a solution in its folder or the one above opens with that solution, in the solution's folder (Visual Studio's search)
     const target = (PROJECT_FILE.test(file.fsPath) ? await solutionForProject(file.fsPath) : undefined) ?? file.fsPath;
-    await recordPendingOpen(globalState, path.dirname(target), target);
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(path.dirname(target)), { forceReuseWindow: true });
+    // A solution filter: the folder that also holds its solution
+    const folder = await folderToOpen(target);
+    await recordPendingOpen(globalState, folder, target);
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folder), { forceReuseWindow: true });
 }

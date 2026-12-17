@@ -144,9 +144,10 @@ public class ExtractPartialAndInterfaceTests
 
         // a new file of that name: the file is the problem, even when the type is not there
         var withFile = new Harness(("Order.cs", Source), ("IOrder2.cs", "// somebody's notes"));
-        var file = await Assert.ThrowsAsync<InvalidOperationException>(() => new ExtractInterfaceHandler().ExecuteAsync(
-            new ExtractInterfaceRequest(position, "IOrder2", ids, true), null!, withFile.Document("Order.cs"), default));
-        Assert.Contains("IOrder2.cs exists already", file.Message);
+        // through the server's interface: the refusal is in the answer (an exception would reach the user as an empty answer)
+        var file = await new ExtractInterfaceHandler().ExecuteAsync(new ExtractInterfaceRequest(position, "IOrder2", ids, true), null!, withFile.Document("Order.cs"), default);
+        Assert.Null(file.Value);
+        Assert.Contains("IOrder2.cs exists already", file.Refusal);
     }
 
     [Fact]

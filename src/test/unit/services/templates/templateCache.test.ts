@@ -1,6 +1,7 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { cliLanguage, optionArgs, parseTemplateCache, TemplateInfo } from '../../../../services/templates/templateCache';
+import { cliLanguage, cliLanguageEnv, optionArgs, parseTemplateCache, TemplateInfo } from '../../../../services/templates/templateCache';
 
 const templates = parseTemplateCache(fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/dotnet-new/templatecache.json'), 'utf8'));
 const find = (shortName: string, language = 'C#') => templates.find(t => t.shortName === shortName && (t.language ?? 'C#') === language)!;
@@ -94,6 +95,31 @@ describe('readTemplates (review A6-7)', () => {
         // Every call runs in its folder (no cache file exists here, so nothing is kept between calls)
         expect(calls.map(call => call.cwd)).toEqual(['/repo/sdk8', '/repo/sdk8', '/repo/sdk8', '/repo/sdk8', '/repo/sdk10', '/repo/sdk10']);
     });
+
+    // The .NET CLI keeps the template engine's folder under DOTNET_CLI_HOME when it is set, under the home folder otherwise
+    it.each([
+        ['the home folder', undefined, path.join(os.homedir(), '.templateengine', 'dotnetcli', '10.0.100', 'templatecache.json')],
+        ['DOTNET_CLI_HOME when it is set', path.join(os.tmpdir(), 'cli-home'), path.join(os.tmpdir(), 'cli-home', '.templateengine', 'dotnetcli', '10.0.100', 'templatecache.json')],
+    ])('reads the cache that dotnet new list wrote, in %s', async (where, cliHome, expected) => {
+        const read: string[] = [];
+        const saved = process.env.DOTNET_CLI_HOME;
+        if (cliHome === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = cliHome;
+        jest.resetModules();
+        jest.doMock('child_process', () => ({
+            execFile: (_file: string, args: string[], _options: unknown, callback: (error: null, stdout: string) => void) =>
+                callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
+        }));
+        const readFile = jest.spyOn(fs.promises, 'readFile').mockImplementation(async file => { read.push(String(file)); return '{"TemplateInfo":[]}'; });
+        const { readTemplates } = require('../../../../services/templates/templateCache');
+        try {
+            await readTemplates(`/repo/home-${where}`);
+        } finally {
+            jest.dontMock('child_process');
+            readFile.mockRestore();
+            if (saved === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = saved;
+        }
+        expect(read).toEqual([expected]);
+    });
 });
 
 describe('template names in VS Code\'s language (vscode-solution-explorer\'s #231: Klassenbibliothek in an English VS Code)', () => {
@@ -122,6 +148,58 @@ describe('template names in VS Code\'s language (vscode-solution-explorer\'s #23
             jest.dontMock('child_process');
         }
         expect(envs).toEqual(['zh-Hans', 'zh-Hans']);
+    });
+
+    it('the wizard\'s dotnet new runs get the same culture, so the cache is not rewritten each time', () => {
+        expect(cliLanguageEnv('zh-cn').DOTNET_CLI_UI_LANGUAGE).toBe('zh-Hans');
+        expect(cliLanguageEnv('en').DOTNET_CLI_UI_LANGUAGE).toBe('en');
+        expect(cliLanguageEnv(undefined)).toBe(process.env);
+    });
+});
+
+// Another dotnet new (the wizard's, a terminal's, another window's) rewrites the cache when it runs in another UI language:
+// read meanwhile, the JSON is cut off, and the wizard showed no templates
+describe('readTemplates while another dotnet new rewrites the cache', () => {
+    const valid = JSON.stringify({ TemplateInfo: [{ Identity: 'Console', Name: 'Console App', ShortNameList: ['console'], TagsCollection: { language: 'C#', type: 'project' } }] });
+
+    async function readTwice(contents: (attempt: number) => string, folder: string) {
+        let reads = 0;
+        jest.resetModules();
+        jest.doMock('child_process', () => ({
+            execFile: (_file: string, args: string[], _options: unknown, callback: (error: null, stdout: string) => void) =>
+                callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
+        }));
+        const readFile = jest.spyOn(fs.promises, 'readFile').mockImplementation(async () => contents(++reads));
+        const { readTemplates } = require('../../../../services/templates/templateCache');
+        try {
+            const first: TemplateInfo[] = await readTemplates(folder);
+            const second: TemplateInfo[] = await readTemplates(folder);
+            return { first, second, reads };
+        } finally {
+            jest.dontMock('child_process');
+            readFile.mockRestore();
+        }
+    }
+
+    it('reads the cache again when the JSON is cut off', async () => {
+        const { first, second, reads } = await readTwice(attempt => attempt === 1 ? valid.slice(0, 40) : valid, '/repo/cut-off');
+        expect(first.map(t => t.shortName)).toEqual(['console']);
+        // Kept for the session once it was read whole
+        expect(second).toBe(first);
+        expect(reads).toBe(2);
+    });
+
+    it('also after empty reads (the file was just truncated)', async () => {
+        const { first } = await readTwice(attempt => attempt < 3 ? '' : valid, '/repo/empty');
+        expect(first.map(t => t.shortName)).toEqual(['console']);
+    });
+
+    it('a cache that stays broken gives no templates, without throwing, and the empty list is not kept', async () => {
+        const { first, second, reads } = await readTwice(() => valid.slice(0, 40), '/repo/broken');
+        expect(first).toEqual([]);
+        expect(second).toEqual([]);
+        // Three tries per call: the second call read again
+        expect(reads).toBe(6);
     });
 });
 

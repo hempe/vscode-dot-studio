@@ -14,6 +14,8 @@ export interface PropertyDefinition {
     readonly group: string;
     readonly editor: PropertyEditorKind;
     readonly values?: readonly string[];
+    /** English labels of `values` (translated in the webview); a value without one shows as written */
+    readonly valueLabels?: Readonly<Record<string, string>>;
     readonly description?: string;
     /** The SDK's value when nothing sets it; tells "default" from "inherited" */
     readonly sdkDefault?: string;
@@ -28,7 +30,7 @@ export interface PropertyPage {
 
 export const PROPERTY_PAGES: readonly PropertyPage[] = [
     { id: 'application', title: 'Application', groups: [{ id: 'general', title: 'General' }, { id: 'globalUsings', title: 'Global Usings' }] },
-    { id: 'build', title: 'Build', groups: [{ id: 'general', title: 'General' }, { id: 'errors', title: 'Errors and warnings' }, { id: 'advanced', title: 'Advanced' }] },
+    { id: 'build', title: 'Build', groups: [{ id: 'general', title: 'General' }, { id: 'errors', title: 'Errors and warnings' }, { id: 'events', title: 'Events' }, { id: 'advanced', title: 'Advanced' }] },
     { id: 'package', title: 'Package', groups: [{ id: 'general', title: 'General' }, { id: 'license', title: 'License' }] },
     { id: 'debug', title: 'Debug', groups: [{ id: 'profiles', title: 'Launch profiles' }] },
 ];
@@ -45,6 +47,13 @@ export const PROPERTY_CATALOG: readonly PropertyDefinition[] = [
     { tag: 'Nullable', label: 'Nullable', page: 'build', group: 'general', editor: 'enum', values: ['enable', 'disable', 'warnings', 'annotations'], description: 'The nullable context of the whole project.' },
     { tag: 'TreatWarningsAsErrors', label: 'Treat warnings as errors', page: 'build', group: 'errors', editor: 'boolean', sdkDefault: 'false' },
     { tag: 'NoWarn', label: 'Suppress specific warnings', page: 'build', group: 'errors', editor: 'text', description: 'Warning codes separated by ;. Start with $(NoWarn); to keep the inherited ones.' },
+    // The pre-build and post-build events of this group are not properties (BuildEventField); this one is
+    {
+        tag: 'RunPostBuildEvent', label: 'When to run the post-build event', page: 'build', group: 'events', editor: 'enum',
+        values: ['Always', 'OnOutputUpdated', 'OnBuildSuccess'],
+        valueLabels: { Always: 'Always', OnOutputUpdated: 'When the build updates the project output', OnBuildSuccess: 'On successful build' },
+        description: 'Specifies under which condition the post-build event runs.', sdkDefault: 'OnBuildSuccess',
+    },
     { tag: 'LangVersion', label: 'Language version', page: 'build', group: 'advanced', editor: 'text', description: 'latest, preview or a number such as 12.0.', placeholder: 'the default of the target framework' },
     { tag: 'GeneratePackageOnBuild', label: 'Generate NuGet package on build', page: 'package', group: 'general', editor: 'boolean', sdkDefault: 'false' },
     { tag: 'PackageId', label: 'Package ID', page: 'package', group: 'general', editor: 'text', placeholder: 'the assembly name' },

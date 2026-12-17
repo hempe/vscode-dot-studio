@@ -1,10 +1,10 @@
 name: CI
 
-# Typecheck, test and build on every push to master and every pull request.
+# Typecheck, test and build on every push to master or a release branch (1.3) and every pull request.
 # Linux, Windows and macOS are all gates.
 on:
   push:
-    branches: [master]
+    branches: [master, '[0-9]+.[0-9]+']
   pull_request:
 
 permissions:

@@ -73,10 +73,13 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
         );
     } else if (definition.editor === 'enum') {
         const values = definition.values ?? [];
-        const known = values.find(value => value.toLowerCase() === status.value.toLowerCase());
+        // Not set: the default the SDK applies, as Visual Studio shows it (RunPostBuildEvent: On successful build)
+        const shown = status.value === '' && status.origin === 'default' && definition.sdkDefault !== undefined ? definition.sdkDefault : status.value;
+        const known = values.find(value => value.toLowerCase() === shown.toLowerCase());
+        const labelOf = (value: string) => definition.valueLabels?.[value] !== undefined ? t(definition.valueLabels[value]) : value;
         const options = [
             ...(known === undefined ? [{ value: status.value, label: status.value === '' ? t('(not set)') : status.value }] : []),
-            ...values.map(value => ({ value, label: value })),
+            ...values.map(value => ({ value, label: labelOf(value) })),
         ];
         control = (
             <div className="pp-select">

@@ -72,11 +72,23 @@ jobs:
         working-directory: scripts/spikes/playwright
         run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
 
-      # Checks that launch with { csharp: true } take the C# extension from ~/.vscode/extensions
+      # Checks that launch with { csharp: true } take the C# extension from ~/.vscode/extensions; { csharp: 'open-vsx' } the Open VSX one from ~/.vscode-oss/extensions
       - name: Install the C# extension
         working-directory: scripts/spikes/playwright
         run: |
           if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
+          if grep -q "csharp: 'open-vsx'" "${{ matrix.check }}"; then node ci-install-csharp.mjs open-vsx; fi
+
+      # check-vscodium.mjs only: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI
+      - name: Download VSCodium and package the extension
+        if: matrix.check == 'check-vscodium.mjs'
+        working-directory: scripts/spikes/playwright
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"
+          (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
+          echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
 
       - name: Run ${{ matrix.check }}
         working-directory: scripts/spikes/playwright
@@ -85,7 +97,8 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node "${{ matrix.check }}"; else node "${{ matrix.check }}"; fi
 
-      - if: failure()
+      # Also after a cancel (the job's time limit): the screenshots then show where the check stopped
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: screenshots-${{ matrix.os }}-${{ matrix.check }}

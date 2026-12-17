@@ -17,15 +17,9 @@ Both file-scoped (`namespace A.B;`) and block-scoped (`namespace A.B { }`) names
 ## Requirements
 
 - **A C# extension** (`ms-dotnettools.csharp` or `muhammad-sammy.csharp`): the change comes from its language server. Without one, a message says so.
-- **IDE0130 must be reporting.** The language server only offers "Change namespace" for a file whose namespace is reported as not matching its folder, which needs these lines in your `.editorconfig`:
+- **The project loaded in the language server.** The action is the server's Sync Namespace refactoring, the same one as Visual Studio's "Change namespace to ...". It does not depend on IDE0130 or on `dotnet_style_namespace_match_folder` in `.editorconfig`: it is offered with these settings missing or off, in both C# extensions (they run the same Roslyn language server). Right after a solution opens the server may still be loading the projects and offers nothing yet. (`dotnet_diagnostic.IDE0130.severity = warning` with `dotnet_style_namespace_match_folder = true` still helps to see the mismatches: the editor then marks them. Visual Studio honors the same lines.)
 
-```ini
-[*.cs]
-dotnet_diagnostic.IDE0130.severity = warning
-dotnet_style_namespace_match_folder = true
-```
-
-When files differ but the server offered nothing, the summary says so and shows both lines. Visual Studio honors the same lines, so the team shares one setting.
+When files differ but the server offered nothing, the summary says so and names the cases the server leaves out (see Limits). Try again once the project has loaded.
 
 ## How the namespace is chosen
 
@@ -36,5 +30,6 @@ The expected namespace is the project's `RootNamespace` (the project name when i
 - Files are handled one at a time, so a big project takes a while; run it on a folder to keep it short.
 - Generated files (`.g.cs`, `.designer.cs`, `AssemblyInfo.cs`) and everything under `bin`, `obj` and hidden folders are skipped.
 - Files without a namespace declaration are left alone.
+- The language server offers no change for a file with a `partial` type that has parts in other files (they would end up in different namespaces), with more than one namespace declaration or a nested one, or for a file outside its project's folder (a linked file). These files are counted as differing in the summary and left alone.
 - Files outside a project of the solution are not handled.
 - It does not rename anything else: folders, files and types keep their names.

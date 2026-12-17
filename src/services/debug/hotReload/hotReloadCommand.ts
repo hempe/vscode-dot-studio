@@ -1,6 +1,6 @@
 import * as path from 'path';
 
-// The command line of "Start with Hot Reload": `dotnet watch run` (no vscode imports, tested on its own).
+// The command line of "Start with dotnet watch (Hot Reload)": `dotnet watch run` (no vscode imports, tested on its own).
 // Flags checked against dotnet watch of SDK 10.0.111: --project, --launch-profile, --no-launch-profile, -c and -f are
 // taken by watch and passed on to its `dotnet run`; -property:Platform=... reaches the build.
 

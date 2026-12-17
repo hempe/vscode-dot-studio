@@ -1,4 +1,4 @@
-import { parsePsOutput, parseWindowsProcesses } from '../../../../../services/debug/attach/processList';
+import { decodeWindowsProcessOutput, parsePsOutput, parseWindowsProcesses, WINDOWS_PROCESS_SCRIPT } from '../../../../../services/debug/attach/processList';
 
 describe('parsePsOutput', () => {
     it('parses pid, parent and the whole command line, spaces in the arguments included', () => {
@@ -46,9 +46,43 @@ describe('parseWindowsProcesses', () => {
         expect(parseWindowsProcesses(json)).toEqual([{ pid: 7, ppid: 1, command: 'C:\\App.exe', args: 'C:\\App.exe --x' }]);
     });
 
-    it('returns nothing for empty or broken output', () => {
+    it('returns nothing for empty output or null', () => {
         expect(parseWindowsProcesses('')).toEqual([]);
-        expect(parseWindowsProcesses('not json')).toEqual([]);
         expect(parseWindowsProcesses('null')).toEqual([]);
+    });
+
+    it('fails on broken output instead of listing nothing (which said "No running .NET processes found")', () => {
+        expect(() => parseWindowsProcesses('not json')).toThrow(/not json/);
+    });
+});
+
+describe('decodeWindowsProcessOutput', () => {
+    it('keeps non-ASCII paths intact: the script sends base64 of UTF-8, which no console code page can garble', () => {
+        const json = '[{"ProcessId":7,"ParentProcessId":1,"Name":"Shop.Web.exe","ExecutablePath":"C:\\\\Prüfung-测试\\\\Shop.Web.exe","CommandLine":"\\"C:\\\\Prüfung-测试\\\\Shop.Web.exe\\""}]';
+        const stdout = 'processes:' + Buffer.from(json, 'utf8').toString('base64') + '\r\n';
+        expect(parseWindowsProcesses(decodeWindowsProcessOutput(stdout))).toEqual([
+            { pid: 7, ppid: 1, command: 'C:\\Prüfung-测试\\Shop.Web.exe', args: '"C:\\Prüfung-测试\\Shop.Web.exe"' },
+        ]);
+    });
+
+    it('is fed by a script that encodes its JSON as base64 of UTF-8', () => {
+        expect(WINDOWS_PROCESS_SCRIPT).toContain('ConvertTo-Json -Compress');
+        expect(WINDOWS_PROCESS_SCRIPT).toMatch(/\[Convert\]::ToBase64String\(\[Text\.Encoding\]::UTF8\.GetBytes\(/);
+    });
+
+    it('finds the list behind its marker when PowerShell writes something else first', () => {
+        const json = '[{"ProcessId":7,"ParentProcessId":1,"Name":"App.exe","ExecutablePath":"C:\\\\App.exe","CommandLine":null}]';
+        const stdout = '#< CLIXML\r\nWARNING: something\r\nprocesses:' + Buffer.from(json, 'utf8').toString('base64') + '\r\n';
+        expect(parseWindowsProcesses(decodeWindowsProcessOutput(stdout))).toEqual([{ pid: 7, ppid: 1, command: 'C:\\App.exe', args: 'C:\\App.exe' }]);
+    });
+
+    it('fails when the output has no list (Get-CimInstance failed): not an empty list that says no .NET process runs', () => {
+        expect(() => decodeWindowsProcessOutput('')).toThrow(/did not list/);
+        expect(() => decodeWindowsProcessOutput('Get-CimInstance : Access denied\r\n')).toThrow(/Access denied/);
+    });
+
+    it('stops at the first error (Get-CimInstance failing gives an error, not an empty list)', () => {
+        expect(WINDOWS_PROCESS_SCRIPT).toMatch(/^\$ErrorActionPreference = 'Stop'; /);
+        expect(WINDOWS_PROCESS_SCRIPT).toContain("'processes:' + [Convert]::ToBase64String(");
     });
 });

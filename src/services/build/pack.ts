@@ -7,6 +7,7 @@ import { logger } from '../../core/logger';
 import { activeProjectBuild } from './activeBuild';
 import { platformProperty } from './configurationManager/configurationManager';
 import { t } from '../../core/i18n';
+import { BACKGROUND_MSBUILD_ARGS } from './buildOptions';
 
 const execFileAsync = promisify(execFile);
 const log = logger('Pack');
@@ -33,21 +34,38 @@ export function packagesWrittenSince(dir: string, since: number): string[] {
         .map(({ file }) => file);
 }
 
-/** Where `dotnet pack` puts the packages of the project (its PackageOutputPath) */
+/**
+ * The folder in the output of `dotnet msbuild -getProperty:PackageOutputPath`: with a single property MSBuild prints the bare
+ * value (JSON only with several), as the last line after any it prints before. The SDK writes it with a backslash on every
+ * system (`bin\\x64/Release/`), which MSBuild reads as a separator, so outside Windows it becomes a `/`. Undefined when empty.
+ */
+export function parsePackageOutputPath(stdout: string, platform: NodeJS.Platform = process.platform): string | undefined {
+    const value = stdout.trim().split(/\r?\n/).pop()?.trim();
+    if (!value) {
+        return undefined;
+    }
+    return platform === 'win32' ? value : value.replace(/\\/g, '/');
+}
+
+/** Where `dotnet pack` puts the packages of the project (its PackageOutputPath), evaluated for the configuration and platform of the pack */
 async function packageOutputDirectory(projectPath: string, configuration: string, platform?: string): Promise<string> {
     const projectDir = path.dirname(projectPath);
+    const platformArgs = platformProperty(platform);
     try {
         const { stdout } = await execFileAsync('dotnet', [
-            'msbuild', projectPath, '-nologo', '-getProperty:PackageOutputPath', `-property:Configuration=${configuration}`, ...platformProperty(platform),
+            'msbuild', projectPath, '-nologo', '-getProperty:PackageOutputPath', `-property:Configuration=${configuration}`, ...platformArgs,
+            ...BACKGROUND_MSBUILD_ARGS,
         ], { cwd: projectDir, timeout: 60000 });
-        const dir = (JSON.parse(stdout) as { Properties?: { PackageOutputPath?: string } }).Properties?.PackageOutputPath;
+        const dir = parsePackageOutputPath(stdout);
         if (dir) {
             return path.resolve(projectDir, dir);
         }
     } catch (error) {
         log.warn(`Could not read PackageOutputPath of ${projectPath}:`, error);
     }
-    return path.join(projectDir, 'bin', configuration);
+    // The SDK's default: bin/<configuration>, with the platform before it when it is not Any CPU
+    const platformName = platformArgs[0]?.slice('-property:Platform='.length);
+    return path.join(projectDir, 'bin', ...(platformName ? [platformName] : []), configuration);
 }
 
 /** After a successful `dotnet pack` task: tells where the package went, or why there is none */

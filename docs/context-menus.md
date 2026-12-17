@@ -10,8 +10,10 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
 | Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
-| Add Solution Item... |  | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for all projects of the solution, with Consolidate. |
+| Convert to Central Package Management... |  | Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already. |
 | Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
 | Rebuild |  | Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`). |
 | Clean |  | Deletes the build output (`dotnet clean`). |
@@ -33,6 +35,32 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Save Solution As... |  | Saves a temporary solution (a folder or project opened without a solution) as a `.slnx` or `.sln` file where you choose; the solution then opens from there. Only on a solution that is not saved yet; the first change of the solution asks the same. |
 
+**On the solution, while it has unloaded projects that are hidden**
+
+| Command | Key | What it does |
+|---|---|---|
+| Show Unloaded Projects |  | Shows the unloaded projects of the solution, greyed out (hidden by default while a solution filter is open). |
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
+**On the solution, while it shows its unloaded projects**
+
+| Command | Key | What it does |
+|---|---|---|
+| Hide Unloaded Projects |  | Hides the unloaded projects, as Visual Studio does when it opens a solution filter. |
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
+**On the solution, while it has unloaded projects and Show All Files shows them anyway**
+
+| Command | Key | What it does |
+|---|---|---|
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
+**On the solution, while a solution filter with all its projects loaded is open**
+
+| Command | Key | What it does |
+|---|---|---|
+| Save As Solution Filter... |  | Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those. |
+
 ## Solution folder
 
 | Command | Key | What it does |
@@ -40,7 +68,8 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Add New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
 | Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
-| Add Solution Item... |  | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
 | Remove | Delete (macOS: Cmd+Backspace) | Removes the solution folder from the solution, with the projects and folders in it; files on disk stay. |
@@ -62,7 +91,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add File... |  | Creates an empty file; type its name in the tree. |
@@ -80,7 +109,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Clean |  | Deletes the build output (`dotnet clean`). |
 | Publish... |  | Opens the Publish tab of the project: publish profiles, settings and the Publish button. |
 | Code Cleanup |  | Runs Code Cleanup on the solution, project, folder or C# file: formatting, unused usings and the `.editorconfig` code style fixes (`dotnet format`), with progress and Cancel. See the `shinobi.codeCleanup.severity` setting. |
-| Sync Namespaces |  | Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's "Change namespace" action, which also updates references in other files); needs the C# extension and IDE0130 reporting in `.editorconfig`. Asks first, with progress and Cancel. |
+| Sync Namespaces |  | Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's "Change namespace" action, which also updates references in other files); needs the C# extension. Asks first, with progress and Cancel. |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
 | Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
@@ -94,7 +123,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Open Launch Settings |  | Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none. |
 | Debug > Start New Instance |  | Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project. |
 | Debug > Start Without Debugging |  | Builds the project and runs it without the debugger, without making it the startup project. |
-| Debug > Start with Hot Reload |  | Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it. |
+| Debug > Start with dotnet watch (Hot Reload) |  | Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it. |
 
 **On the startup project**
 
@@ -103,7 +132,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Open Launch Settings |  | Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none. |
 | Debug > Start New Instance |  | Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project. |
 | Debug > Start Without Debugging |  | Builds the project and runs it without the debugger, without making it the startup project. |
-| Debug > Start with Hot Reload |  | Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it. |
+| Debug > Start with dotnet watch (Hot Reload) |  | Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it. |
 
 **On the startup project, when it has several launch profiles**
 
@@ -113,7 +142,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Open Launch Settings |  | Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none. |
 | Debug > Start New Instance |  | Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project. |
 | Debug > Start Without Debugging |  | Builds the project and runs it without the debugger, without making it the startup project. |
-| Debug > Start with Hot Reload |  | Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it. |
+| Debug > Start with dotnet watch (Hot Reload) |  | Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it. |
 
 **On class libraries**
 
@@ -129,6 +158,27 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Remove from Solution |  | Removes the project from the solution; its files stay on disk. |
 | Delete |  | Removes the project from the solution and moves its folder to the trash, after asking; when the folder also holds the solution, another project of the solution or a git repository, only the project file goes to the trash and the question says so. |
+| Copy Full Path |  | Copies the full path of the item to the clipboard. |
+| Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
+| Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
+
+**On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above**
+
+| Command | Key | What it does |
+|---|---|---|
+| Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
+| Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
+| Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
+| Add File... |  | Creates an empty file; type its name in the tree. |
+| Add Folder... |  | Creates a folder; type its name in the tree. |
+| Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
+| Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
+| Rename | F2 | Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent. |
+| Remove from Solution |  | Removes the project from the solution; its files stay on disk. |
+| Delete |  | Removes the project from the solution and moves its folder to the trash, after asking; when the folder also holds the solution, another project of the solution or a git repository, only the project file goes to the trash and the question says so. |
+| Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
+| Rebuild |  | Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`). |
+| Clean |  | Deletes the build output (`dotnet clean`). |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
 | Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
@@ -153,13 +203,22 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Entity Framework > Add Migration... |  | Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it. |
 | Entity Framework > Update Database |  | Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking. |
+| Entity Framework > Update Database to Migration... |  | Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost. |
+| Entity Framework > Generate SQL Script... |  | Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it. |
 | Entity Framework > Remove Last Migration |  | Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking. |
+
+**On loaded projects that reference unloaded projects**
+
+| Command | Key | What it does |
+|---|---|---|
+| Load Direct Dependencies |  | Reloads the unloaded projects the project references. |
+| Load Entire Dependency Tree |  | Reloads every unloaded project the project needs, also through other projects. |
 
 ## Folder
 
 | Command | Key | What it does |
 |---|---|---|
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template. |
+| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add File... |  | Creates an empty file; type its name in the tree. |
@@ -170,7 +229,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Rename | F2 | Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent. |
 | Delete | Delete (macOS: Cmd+Backspace) | Moves the file or folder to the trash, after asking. On a linked file this is the real file outside the project: the question says so and offers Remove Link instead. |
 | Code Cleanup |  | Runs Code Cleanup on the solution, project, folder or C# file: formatting, unused usings and the `.editorconfig` code style fixes (`dotnet format`), with progress and Cancel. See the `shinobi.codeCleanup.severity` setting. |
-| Sync Namespaces |  | Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's "Change namespace" action, which also updates references in other files); needs the C# extension and IDE0130 reporting in `.editorconfig`. Asks first, with progress and Cancel. |
+| Sync Namespaces |  | Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's "Change namespace" action, which also updates references in other files); needs the C# extension. Asks first, with progress and Cancel. |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
 | Open in Terminal |  | Opens a terminal in the folder of the solution, project or folder. |
@@ -206,6 +265,18 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
+
+**On files and folders of F# projects that can move up in the compile order (not the first of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Up | Alt+Up | F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder. |
+
+**On files and folders of F# projects that can move down in the compile order (not the last of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Down | Alt+Down | F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder. |
 
 ## File
 
@@ -252,6 +323,27 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
+
+**On compiled files of F# projects (the order of the project file is the compile order)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Add Above > New Item... |  | F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one). |
+| Add Above > Existing Item... |  | F# projects: copies files from anywhere into the folder of the file and puts them right above it in the compile order. |
+| Add Below > New Item... |  | F# projects: like Add Above > New Item..., the new file goes right below the clicked one. |
+| Add Below > Existing Item... |  | F# projects: like Add Above > Existing Item..., the files go right below the clicked one. |
+
+**On files and folders of F# projects that can move up in the compile order (not the first of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Up | Alt+Up | F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder. |
+
+**On files and folders of F# projects that can move down in the compile order (not the last of their folder)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Move Down | Alt+Down | F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder. |
 
 ## Connected Services (of a project with gRPC references and no such folder on disk)
 

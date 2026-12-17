@@ -18,7 +18,7 @@ Right-click the reference's folder (in Connected Services):
 
 ## WCF: dotnet-svcutil
 
-If `dotnet-svcutil` is missing, you are offered to install it **for the repository** (a tool manifest, `.config/dotnet-tools.json`, so the team gets the same version) or **globally**. svcutil 8 needs .NET 9 or later.
+If `dotnet-svcutil` is missing, you are offered to install it **for the repository** (the repository's tool manifest `dotnet-tools.json`, created when there is none: at the root with the .NET 10 SDK, in `.config` with older ones; so the team gets the same version) or **globally**. svcutil 8 needs .NET 9 or later.
 
 ## WCF: known issues
 

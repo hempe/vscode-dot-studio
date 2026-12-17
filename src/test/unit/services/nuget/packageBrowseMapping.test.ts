@@ -6,7 +6,7 @@ jest.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({
     readSourceMapping: () => ({ 'nuget.org': ['*'], 'Company Feed': ['Company.*'] }),
 }));
 
-import { allowedBySourceMapping, PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
+import { allowedBySourceMapping, sourcesProviding, PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
 const source = (name: string) => ({ name, url: `https://${name}/index.json`, enabled: true, isLocal: false });
 const mapping = { 'nuget.org': ['*'], 'Company Feed': ['Company.*'] };
@@ -56,5 +56,16 @@ describe('PackageBrowseService.searchPackages with Package Source Mapping', () =
         enabled = false;
         const results = await PackageBrowseService.searchPackages({ query: 'serilog' });
         expect(results.find(result => result.id === 'Company.Core')?.currentVersion).toBe('9.9.9');
+    });
+});
+
+describe('sourcesProviding (the feed filter of Updates and Consolidate, #11)', () => {
+    it('keeps every source that has the package when there is no mapping', () => {
+        expect(sourcesProviding({}, 'Serilog', ['birs', 'nuget.org'])).toEqual(['birs', 'nuget.org']);
+    });
+
+    it('keeps only the sources the mapping gives the package to', () => {
+        expect(sourcesProviding(mapping, 'Company.Core', ['Company Feed', 'nuget.org'])).toEqual(['Company Feed']);
+        expect(sourcesProviding(mapping, 'Serilog', ['Company Feed', 'nuget.org'])).toEqual(['nuget.org']);
     });
 });

@@ -20,9 +20,9 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Enhanced refactorings](enhanced-refactorings.md) | Extract Interface, Extract Members to Partial Class, Extract Superclass, Extract Class, Pull Members Up, Push Members Down, Use Base Type, Convert Abstract Class ↔ Interface, Move Type to Namespace and checked Extract Method, added to the C# language server's refactorings; hide the ones you never use |
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |
 | [Publish](publish.md) | The Publish tab and Folder profiles |
-| [Entity Framework](entity-framework.md) | Add Migration, Update Database and Remove Last Migration from a project's context menu |
+| [Entity Framework](entity-framework.md) | Add Migration, Update Database (also to a picked migration), Generate SQL Script and Remove Last Migration from a project's context menu |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |
-| [Settings](settings.md) | This extension's settings and the C# extension defaults it changes |
+| [Settings](settings.md) | This extension's settings, the Options tab (Visual Studio's Tools > Options pages for them) and the C# extension defaults it changes |
 | [Troubleshooting](troubleshooting.md) | The log, common problems, reporting a bug |
 
 ## Getting started
@@ -33,7 +33,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 - A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium, Cursor and Windsurf (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio). It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them. C# Dev Kit is not needed.
 
 ### Open a solution
-Open the folder of your repository. The extension looks for `.sln` and `.slnx` files in it, and, when there are none at the top, in its subfolders (`src/App.sln`). The **Solution Explorer** appears in the activity bar (move it to the secondary side bar with the `shinobi.solutionExplorer.location` setting). With several solutions you pick one, once: the choice is remembered. **.NET: Open Solution...** (also in the Solution Explorer's `...` menu) switches to another.
+Open the folder of your repository. The extension looks for `.sln` and `.slnx` files in it, and, when there are none at the top, in its subfolders (`src/App.sln`). The **Solution Explorer** appears in the activity bar (move it to the secondary side bar or into VS Code's Explorer with the `shinobi.solutionExplorer.location` setting). With several solutions you pick one, once: the choice is remembered. **.NET: Open Solution...** (also in the Solution Explorer's `...` menu) switches to another.
 
 No solution yet? **.NET: Create New Project...** creates one with its first project, like Visual Studio's "Create a new project". See [Templates](templates.md#create-a-new-project-a-new-solution).
 

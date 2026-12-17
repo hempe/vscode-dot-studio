@@ -38,6 +38,11 @@ export const LIBRARY_PROJECT = 'library';
 export const UNLOADED_PROJECT = 'unloaded';
 /** A project whose file is missing on disk (Visual Studio: "unavailable") */
 export const UNAVAILABLE_PROJECT = 'unavailable';
+/**
+ * `contextValue` of an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...):
+ * its own menu, build and the project file, without the .NET items (NuGet, references, Properties, run)
+ */
+export const MSBUILD_PROJECT = 'msbuild';
 /** `contextValue` of a temporary solution (a folder or project opened without a solution), not saved yet */
 export const UNSAVED_SOLUTION = 'unsaved';
 /** `contextValue` of files and folders the project contains (SDK-style projects): they can be excluded */
@@ -54,6 +59,18 @@ export const GRPC_URL_REFERENCE = 'url';
 export const ENTITY_FRAMEWORK_PROJECT = 'usesEntityFramework';
 /** Key of tree rows in test projects (the project and everything in it), set in their `data-vscode-context` */
 export const IN_TEST_PROJECT = 'inTestProject';
+/** Keys of the solution row while a solution filter is open and of rows around unloaded projects, set in their `data-vscode-context` */
+export const FILTER_OPEN = 'filterOpen';
+export const HAS_UNLOADED_PROJECTS = 'hasUnloadedProjects';
+export const SHOWS_UNLOADED = 'showsUnloaded';
+/** On the solution row: Show All Files is on (it shows the unloaded projects anyway) */
+export const SHOWS_ALL_FILES = 'showsAllFiles';
+/** Key of loaded project rows whose references include unloaded projects */
+export const HAS_UNLOADED_DEPENDENCIES = 'hasUnloadedDependencies';
+/** Keys of F# files and folders in the compile order (Add Above / Below) and of those that can move up or down in it */
+export const IN_COMPILE_ORDER = 'inCompileOrder';
+export const CAN_MOVE_UP = 'canMoveUp';
+export const CAN_MOVE_DOWN = 'canMoveDown';
 
 export const FOCUSED_NODE_TYPE_CONTEXT = 'shinobi.solutionExplorer.focusedNodeType';
 
@@ -61,22 +78,34 @@ export const menuCommands = {
     openFile: { title: 'Open', description: 'Opens the file in the editor. Generated files open read-only.' },
     unloadProject: { title: 'Unload Project', description: 'Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace.' },
     reloadProject: { title: 'Reload Project', description: 'Takes the unloaded project back into solution builds and shows its files again.' },
+    loadDirectDependencies: { title: 'Load Direct Dependencies', description: 'Reloads the unloaded projects the project references.' },
+    loadEntireDependencyTree: { title: 'Load Entire Dependency Tree', description: 'Reloads every unloaded project the project needs, also through other projects.' },
     editProjectFile: { title: 'Edit Project File', description: 'Opens the project file (`.csproj`) in the editor, like double-clicking the project.' },
     addNewProject: { title: 'Add New Project...', description: 'Opens the Add New Project wizard; the new project goes into the solution or into this solution folder.' },
     addExistingProject: { title: 'Add Existing Project...', description: 'Adds a project file from disk to the solution or to this solution folder.' },
     addSolutionFolder: { title: 'Add Solution Folder', description: 'Adds a solution folder (a virtual folder in the solution file, not on disk).' },
     saveSolutionAs: { title: 'Save Solution As...', description: 'Saves a temporary solution (a folder or project opened without a solution) as a `.slnx` or `.sln` file where you choose; the solution then opens from there. Only on a solution that is not saved yet; the first change of the solution asks the same.' },
-    addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project.' },
+    showUnloadedProjects: { title: 'Show Unloaded Projects', description: 'Shows the unloaded projects of the solution, greyed out (hidden by default while a solution filter is open).' },
+    hideUnloadedProjects: { title: 'Hide Unloaded Projects', description: 'Hides the unloaded projects, as Visual Studio does when it opens a solution filter.' },
+    saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
+    addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add Existing Item on the solution.', key: 'shift+alt+a' },
     addFile: { title: 'Add File...', description: 'Creates an empty file; type its name in the tree.' },
-    addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, or any `dotnet new` item template.", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
+    addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
     addExistingItem: { title: 'Add Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
     addExistingItemAsLink: { title: 'Add Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
+    addNewItemAbove: { title: 'New Item...', description: 'F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one).' },
+    addExistingItemAbove: { title: 'Existing Item...', description: 'F# projects: copies files from anywhere into the folder of the file and puts them right above it in the compile order.' },
+    addNewItemBelow: { title: 'New Item...', description: 'F# projects: like Add Above > New Item..., the new file goes right below the clicked one.' },
+    addExistingItemBelow: { title: 'Existing Item...', description: 'F# projects: like Add Above > Existing Item..., the files go right below the clicked one.' },
+    moveUp: { title: 'Move Up', description: "F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder.", key: 'alt+up' },
+    moveDown: { title: 'Move Down', description: 'F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder.', key: 'alt+down' },
     addFolder: { title: 'Add Folder...', description: 'Creates a folder; type its name in the tree.' },
     addProjectReference: { title: 'Add Project Reference...', description: 'Adds a reference to another project of the solution.' },
     addAssemblyReference: { title: 'Add Assembly Reference...', description: 'Adds a reference to a `.dll` file (with its hint path).' },
     manageNuGetPackages: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for the project.' },
     manageUserSecrets: { title: 'Manage User Secrets', description: "Opens the project's `secrets.json` in your user profile (outside the repository); adds a `UserSecretsId` to the project first if it has none." },
     manageNuGetPackagesForSolution: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for all projects of the solution, with Consolidate.' },
+    convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
     setStartupProject: { title: 'Set as Startup Project', description: 'Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`.' },
@@ -89,7 +118,7 @@ export const menuCommands = {
     removeGrpcReference: { title: 'Remove gRPC Reference', description: 'Removes the `<Protobuf>` item from the project file after asking; the `.proto` file and the gRPC packages stay.' },
     startNewInstance: { title: 'Start New Instance', description: 'Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project.' },
     startWithoutDebugging: { title: 'Start Without Debugging', description: 'Builds the project and runs it without the debugger, without making it the startup project.' },
-    startWithHotReload: { title: 'Start with Hot Reload', description: 'Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it.' },
+    startWithHotReload: { title: 'Start with dotnet watch (Hot Reload)', description: 'Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it.' },
     runTests: { title: 'Run Tests', description: 'Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer.' },
     debugTests: { title: 'Debug Tests', description: 'Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit.' },
     build: { title: 'Build', description: 'Builds the solution or project as a task (`dotnet build`); errors go to the Error List.' },
@@ -97,12 +126,14 @@ export const menuCommands = {
     clean: { title: 'Clean', description: 'Deletes the build output (`dotnet clean`).' },
     addMigration: { title: 'Add Migration...', description: 'Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it.' },
     updateDatabase: { title: 'Update Database', description: 'Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking.' },
+    updateDatabaseToMigration: { title: 'Update Database to Migration...', description: 'Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost.' },
+    generateScript: { title: 'Generate SQL Script...', description: 'Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it.' },
     removeMigration: { title: 'Remove Last Migration', description: 'Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking.' },
     pack: { title: 'Pack', description: "Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went." },
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
     configurationManager: { title: 'Configuration Manager...', description: 'Opens the Configuration Manager tab: solution configurations and platforms, and which configuration, platform and Build setting each project uses.' },
     codeCleanup: { title: 'Code Cleanup', description: "Runs Code Cleanup on the solution, project, folder or C# file: formatting, unused usings and the `.editorconfig` code style fixes (`dotnet format`), with progress and Cancel. See the `shinobi.codeCleanup.severity` setting." },
-    syncNamespaces: { title: 'Sync Namespaces', description: "Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's \"Change namespace\" action, which also updates references in other files); needs the C# extension and IDE0130 reporting in `.editorconfig`. Asks first, with progress and Cancel." },
+    syncNamespaces: { title: 'Sync Namespaces', description: "Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's \"Change namespace\" action, which also updates references in other files); needs the C# extension. Asks first, with progress and Cancel." },
     startupProjects: { title: 'Configure Startup Projects...', description: 'Opens the Configure Startup Projects tab: the single startup project, or a profile that starts several projects (with the action, launch profile and order of each) and is shared with Visual Studio through the `.slnLaunch` file.' },
     copy: { title: 'Copy', description: 'Copies the file or folder; Paste puts a copy into another folder.', key: 'ctrl+c', mac: 'cmd+c' },
     cut: { title: 'Cut', description: 'Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does.', key: 'ctrl+x', mac: 'cmd+x' },
@@ -130,7 +161,9 @@ export type MenuCommandAction = keyof typeof menuCommands;
 /** Submenus of the context menus, e.g. Visual Studio's "Debug >" on projects */
 export const submenus = {
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", items: ['startNewInstance', 'startWithoutDebugging', 'startWithHotReload'] },
-    entityFramework: { label: 'Entity Framework', description: 'Migrations of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'updateDatabase', 'removeMigration'] },
+    entityFramework: { label: 'Entity Framework', description: 'Migrations of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'removeMigration'] },
+    addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", items: ['addNewItemAbove', 'addExistingItemAbove'] },
+    addBelow: { label: 'Add Below', description: "F# projects: Visual Studio's Add Below, new or existing files right below the clicked file in the compile order.", items: ['addNewItemBelow', 'addExistingItemBelow'] },
 } as const satisfies Record<string, { readonly label: string; readonly description: string; readonly items: readonly MenuCommandAction[] }>;
 
 export type SubmenuId = keyof typeof submenus;
@@ -146,22 +179,23 @@ const isSubmenu = (item: MenuCommandAction | SubmenuId): item is SubmenuId => it
  */
 export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<Record<`${NodeType}.${string}`, Menu>>> = {
     solution: [
-        ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addSolutionItem'],
-        ['manageNuGetPackagesForSolution'],
+        ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addNewItem', 'addSolutionItem'],
+        ['manageNuGetPackagesForSolution', 'convertToCentralPackageManagement'],
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
+        [], // showUnloadedProjects or hideUnloadedProjects, saveAsSolutionFilter around unloaded projects and solution filters
         ['codeCleanup'],
         ['runTests', 'debugTests'],
         ['paste', 'rename'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],
-    // A temporary solution: Save Solution As..., a group of its own after the solution menu's seven
+    // A temporary solution: Save Solution As..., a group of its own after the solution menu's eight
     [`solution.${UNSAVED_SOLUTION}`]: [
-        [], [], [], [], [], [], [],
+        [], [], [], [], [], [], [], [],
         ['saveSolutionAs'],
     ],
     // Solution folders are virtual (only in the solution file), so nothing on disk to reveal
     solutionFolder: [
-        ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addSolutionItem'],
+        ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addNewItem', 'addSolutionItem'],
         ['cut', 'paste'],
         ['removeSolutionFolder', 'rename'],
     ],
@@ -205,6 +239,15 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['removeProject', 'deleteProject'],
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
     ],
+    // An MSBuild project that is not a .NET project (.sqlproj, .esproj, .shproj, .dcproj...): its files and Build, nothing per type
+    [`project.${MSBUILD_PROJECT}`]: [
+        ['editProjectFile', 'unloadProject'],
+        ['addExistingItem', 'addFile', 'addFolder'],
+        ['cut', 'paste'],
+        ['rename', 'removeProject', 'deleteProject'],
+        ['build', 'rebuild', 'clean'],
+        ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
+    ],
     // The file is missing: only what works without it, as in Visual Studio
     [`project.${UNAVAILABLE_PROJECT}`]: [
         ['removeProject'],
@@ -229,11 +272,11 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         [], ['updateGrpcReference'],
     ],
     // In the empty slot of the file and folder menus: own group above Rename and Delete, as in Visual Studio
-    [`file.${INCLUDED_ITEM}`]: [[], [], ['excludeFromProject']],
-    [`folder.${INCLUDED_ITEM}`]: [[], [], ['excludeFromProject']],
-    [`file.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
-    [`folder.${EXCLUDED_ITEM}`]: [[], [], ['includeInProject']],
-    [`file.${LINKED_ITEM}`]: [[], [], ['removeLink']],
+    [`file.${INCLUDED_ITEM}`]: [[], [], [], ['excludeFromProject']],
+    [`folder.${INCLUDED_ITEM}`]: [[], [], [], ['excludeFromProject']],
+    [`file.${EXCLUDED_ITEM}`]: [[], [], [], ['includeInProject']],
+    [`folder.${EXCLUDED_ITEM}`]: [[], [], [], ['includeInProject']],
+    [`file.${LINKED_ITEM}`]: [[], [], [], ['removeLink']],
     // The file is gone: only what works without it (instead of the file menu)
     [`file.${MISSING_ITEM}`]: [
         ['removeFromProject'],
@@ -241,6 +284,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     folder: [
         ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder'],
+        [], // moveUp, moveDown in F# projects
         ['copy', 'cut', 'paste'],
         [], // excludeFromProject or includeInProject (SDK-style projects)
         ['rename', 'deleteFile'],
@@ -251,6 +295,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     // The menu can't tell C# files from others: Code Cleanup says so for the others
     file: [
         ['openFile'],
+        [], // addAbove, addBelow, moveUp, moveDown in F# projects
         ['copy', 'cut', 'paste'],
         [], // excludeFromProject or includeInProject (SDK-style projects), removeLink on linked files
         ['rename', 'deleteFile'],
@@ -303,14 +348,72 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
 /** Items added to the menus of rows in test projects (the project, its folders and files), in the empty slots above */
 export const testProjectMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
     project: [[], [], [], [], [], [], [], [], [], ['runTests', 'debugTests']],
-    folder: [[], [], [], [], ['runTests', 'debugTests']],
-    file: [[], [], [], [], ['runTests', 'debugTests']],
+    folder: [[], [], [], [], [], ['runTests', 'debugTests']],
+    file: [[], [], [], [], [], ['runTests', 'debugTests']],
 };
 
 /** Items added to the menus of projects that reference Entity Framework Core */
 export const entityFrameworkMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
     project: [[], [], [], [], [], ['entityFramework']],
 };
+
+/**
+ * Items added to menus by flags in a row's `data-vscode-context`: all `flags` must hold (`!flag`: must not).
+ * The items come after those of the same group in the node type menu, and after `after` items other flag menus put there. On projects, only loaded ones.
+ */
+export type FlagMenu = {
+    readonly flags: readonly string[];
+    readonly name: string;
+    readonly menus: Readonly<Partial<Record<NodeType, Menu>>>;
+    readonly after?: Readonly<Partial<Record<NodeType, number>>>;
+};
+
+export const flagMenus: readonly FlagMenu[] = [
+    {
+        flags: [HAS_UNLOADED_PROJECTS, `!${SHOWS_UNLOADED}`, `!${SHOWS_ALL_FILES}`],
+        name: 'On the solution, while it has unloaded projects that are hidden',
+        menus: { solution: [[], [], [], ['showUnloadedProjects', 'saveAsSolutionFilter']] },
+    },
+    {
+        flags: [HAS_UNLOADED_PROJECTS, SHOWS_UNLOADED, `!${SHOWS_ALL_FILES}`],
+        name: 'On the solution, while it shows its unloaded projects',
+        menus: { solution: [[], [], [], ['hideUnloadedProjects', 'saveAsSolutionFilter']] },
+    },
+    {
+        flags: [HAS_UNLOADED_PROJECTS, SHOWS_ALL_FILES],
+        name: 'On the solution, while it has unloaded projects and Show All Files shows them anyway',
+        menus: { solution: [[], [], [], ['saveAsSolutionFilter']] },
+    },
+    {
+        flags: [FILTER_OPEN, `!${HAS_UNLOADED_PROJECTS}`],
+        name: 'On the solution, while a solution filter with all its projects loaded is open',
+        menus: { solution: [[], [], [], ['saveAsSolutionFilter']] },
+    },
+    {
+        flags: [HAS_UNLOADED_DEPENDENCIES],
+        name: 'On loaded projects that reference unloaded projects',
+        menus: { project: [['loadDirectDependencies', 'loadEntireDependencyTree']] },
+    },
+    {
+        flags: [IN_COMPILE_ORDER],
+        name: 'On compiled files of F# projects (the order of the project file is the compile order)',
+        menus: { file: [[], ['addAbove', 'addBelow']] },
+    },
+    {
+        flags: [CAN_MOVE_UP],
+        name: 'On files and folders of F# projects that can move up in the compile order (not the first of their folder)',
+        menus: { file: [[], ['moveUp']], folder: [[], ['moveUp']] },
+        // after Add Above and Add Below
+        after: { file: 2 },
+    },
+    {
+        flags: [CAN_MOVE_DOWN],
+        name: 'On files and folders of F# projects that can move down in the compile order (not the last of their folder)',
+        menus: { file: [[], ['moveDown']], folder: [[], ['moveDown']] },
+        // after Add Above, Add Below and Move Up
+        after: { file: 3, folder: 1 },
+    },
+];
 
 /** Names of the node types in the menu reference, in the order of the tree; `temporary` nodes have no menu */
 const nodeTypeNames: Readonly<Partial<Record<NodeType, string>>> = {
@@ -340,6 +443,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
     [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
+    [`project.${MSBUILD_PROJECT}`]: 'On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above',
     [`project.${STARTUP_PROJECT}`]: 'On the startup project',
     [`project.${STARTUP_PROJECT_WITH_PROFILES}`]: 'On the startup project, when it has several launch profiles',
     [`file.${INCLUDED_ITEM}`]: 'On files the project contains (SDK-style projects)',
@@ -360,7 +464,7 @@ const conditionNames: Readonly<Record<string, string>> = {
 };
 
 const keyName = (key: string) => key.split('+').map(part =>
-    ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter' } as Record<string, string>)[part]
+    ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', delete: 'Delete', backspace: 'Backspace', enter: 'Enter', up: 'Up', down: 'Down' } as Record<string, string>)[part]
     ?? part.toUpperCase()).join('+');
 
 /** docs/context-menus.md: every Solution Explorer context menu, written by `npm run generate:menus` */
@@ -383,14 +487,17 @@ export function buildMenuReference(): string {
             .map(([key, menu]) => [key, menu as Menu] as const);
         const testMenu = testProjectMenus[nodeType];
         const efMenu = entityFrameworkMenus[nodeType];
-        const extra = [...variants, ...(testMenu ? [['test', testMenu] as const] : []), ...(efMenu ? [['entityFramework', efMenu] as const] : [])]
-            .filter(([, menu]) => menu.flat().length > 0)
+        const named = [...variants, ...(testMenu ? [['test', testMenu] as const] : []), ...(efMenu ? [['entityFramework', efMenu] as const] : [])]
             .map(([key, menu]) => {
                 if (!conditionNames[key]) {
                     throw new Error(`No name for the menu condition ${key}`);
                 }
-                return `**${conditionNames[key]}**\n\n${table(menu)}`;
+                return [conditionNames[key], menu] as const;
             });
+        const flagged = flagMenus.flatMap(({ name, menus }) => menus[nodeType] ? [[name, menus[nodeType]] as const] : []);
+        const extra = [...named, ...flagged]
+            .filter(([, menu]) => menu.flat().length > 0)
+            .map(([name, menu]) => `**${name}**\n\n${table(menu)}`);
         const base = contextMenus[nodeType];
         const parts = [
             base.flat().length > 0 ? table(base) : extra.length > 0 ? '' : 'No context menu.',
@@ -436,6 +543,14 @@ function mergeSubmenuEntries(entries: WebviewContextEntry[]): WebviewContextEntr
     return merged;
 }
 
+/**
+ * Whether an MSBuild project that is not a .NET project offers the command. Key bindings know only the node type, so Alt+Enter (Properties) or
+ * Ctrl+Shift+A (Add New Item) on such a project must be turned away where they arrive.
+ */
+export function msbuildProjectOffers(action: string): boolean {
+    return (contextMenus[`project.${MSBUILD_PROJECT}`] ?? []).some(group => (group as readonly string[]).includes(action));
+}
+
 /** The node types whose menus (including the conditional ones) offer the command */
 export function nodeTypesWithAction(action: MenuCommandAction): NodeType[] {
     return [...new Set(menuEntries()
@@ -443,21 +558,33 @@ export function nodeTypesWithAction(action: MenuCommandAction): NodeType[] {
         .map(({ nodeType }) => nodeType))];
 }
 
-/** All menus with the node type and the condition they apply to (context value or being in a test project) */
-function menuEntries() {
+const LOADED_PROJECT = ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`;
+
+/**
+ * All menus with the node type and the condition they apply to (context value or flags such as being in a test project);
+ * `afterBase`: the items are numbered after those of the same group in the node type menu
+ */
+function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; afterBase?: boolean; after?: number }[] {
     return [
         ...Object.entries(contextMenus).map(([key, menu]) => {
             const [nodeType, contextValue] = key.split('.') as [NodeType, string | undefined];
-            // The plain project menu is replaced by the unloaded project one
+            // The plain project menu is replaced by the unloaded project one, and by the MSBuild project one on projects that are not .NET
             const condition = contextValue ? ` && contextValue == '${contextValue}'`
-                : nodeType === 'project' ? ` && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`
+                : nodeType === 'project' ? ` && contextValue != '${MSBUILD_PROJECT}'${LOADED_PROJECT}`
                     : nodeType === 'file' ? ` && contextValue != '${MISSING_ITEM}'` : '';
             return { nodeType, condition, menu: menu as Menu };
         }),
         ...Object.entries(testProjectMenus).map(([nodeType, menu]) =>
             ({ nodeType: nodeType as NodeType, condition: ` && ${IN_TEST_PROJECT}`, menu: menu as Menu })),
         ...Object.entries(entityFrameworkMenus).map(([nodeType, menu]) =>
-            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT} && contextValue != '${UNLOADED_PROJECT}' && contextValue != '${UNAVAILABLE_PROJECT}'`, menu: menu as Menu })),
+            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT}${LOADED_PROJECT}`, menu: menu as Menu })),
+        ...flagMenus.flatMap(({ flags, menus, after }) => Object.entries(menus).map(([nodeType, menu]) => ({
+            nodeType: nodeType as NodeType,
+            condition: flags.map(flag => ` && ${flag}`).join('') + (nodeType === 'project' ? LOADED_PROJECT : ''),
+            menu: menu as Menu,
+            afterBase: true,
+            after: after?.[nodeType as NodeType],
+        }))),
     ];
 }
 
@@ -475,12 +602,15 @@ export function buildMenuContributions() {
     }));
 
     // Group names sort as text: two digits keep group 10 after group 9 (the project menu has more than nine)
-    const webviewContext = menuEntries().flatMap(({ nodeType, condition, menu }) =>
-        menu.flatMap((group, groupIndex) => group.map((item, index): { command?: string; submenu?: string; when: string; group: string } => ({
-            ...(isSubmenu(item) ? { submenu: submenuId(item) } : { command: COMMAND_PREFIX + item }),
-            when: `${webviewWhen} && nodeType == '${nodeType}'${condition}`,
-            group: `${String(groupIndex + 1).padStart(2, '0')}_group@${index + 1}`,
-        })))
+    const webviewContext = menuEntries().flatMap(({ nodeType, condition, menu, afterBase, after }) =>
+        menu.flatMap((group, groupIndex) => {
+            const first = (afterBase ? contextMenus[nodeType][groupIndex]?.length ?? 0 : 0) + (after ?? 0) + 1;
+            return group.map((item, index): { command?: string; submenu?: string; when: string; group: string } => ({
+                ...(isSubmenu(item) ? { submenu: submenuId(item) } : { command: COMMAND_PREFIX + item }),
+                when: `${webviewWhen} && nodeType == '${nodeType}'${condition}`,
+                group: `${String(groupIndex + 1).padStart(2, '0')}_group@${first + index}`,
+            }));
+        })
     );
 
     // VS Code drops a submenu contributed to the same menu twice: one entry per node type and submenu,

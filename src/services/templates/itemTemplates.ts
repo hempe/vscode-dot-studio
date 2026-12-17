@@ -15,6 +15,27 @@ export function builtinItemContent(kind: BuiltinItemKind, name: string, namespac
     return [`namespace ${namespace};`, '', `public ${kind} ${name}`, '{', '}', ''].join(eol);
 }
 
+export type FsharpItemKind = 'fsSource' | 'fsSignature' | 'fsScript';
+
+/**
+ * Visual Studio's F# items, written directly: the SDK has no F# item templates. The project file gets their item (F# has no
+ * default items), where Add New Item or Add Above / Add Below put it in the compile order.
+ */
+export const FSHARP_ITEMS: readonly { readonly kind: FsharpItemKind; readonly label: string; readonly defaultName: string; readonly extension: string }[] = [
+    { kind: 'fsSource', label: 'Source File', defaultName: 'File1.fs', extension: '.fs' },
+    { kind: 'fsSignature', label: 'Signature File', defaultName: 'File1.fsi', extension: '.fsi' },
+    { kind: 'fsScript', label: 'Script File', defaultName: 'Script1.fsx', extension: '.fsx' },
+];
+
+/** A source or signature file is a module named after the file (double backticks when the name is not an identifier); a script starts empty */
+export function fsharpItemContent(kind: FsharpItemKind, name: string, eol = '\n'): string {
+    if (kind === 'fsScript') {
+        return '';
+    }
+    const moduleName = /^[A-Za-z_][A-Za-z0-9_']*$/.test(name) ? name : `\`\`${name}\`\``;
+    return [`module ${moduleName}`, ''].join(eol);
+}
+
 /** The name `dotnet new -n` expects: without a typed extension */
 export function itemBaseName(name: string): string {
     return name.replace(/\.[A-Za-z]+$/, '');

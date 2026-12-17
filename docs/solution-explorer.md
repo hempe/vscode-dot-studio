@@ -9,9 +9,13 @@ The solution as Visual Studio shows it: solution folders, projects, their files 
 | Solution | The `.sln` / `.slnx` file |
 | Solution folder | A virtual folder in the solution file (not on disk); holds projects, other solution folders and solution items |
 | Solution item | A file listed in a solution folder, e.g. a README or `Directory.Build.props` |
-| Project | A `.csproj`, `.vbproj` or `.fsproj`. The **startup project** is shown in **bold** |
+| Project | A `.csproj`, `.vbproj` or `.fsproj`. The **startup project** is shown in **bold**. Any other MSBuild project (`*proj`) the solution lists shows too, see [Other project types](#other-project-types) |
 | Folder, file | What is in the project's folder. SDK-style projects include files by location, and so does the tree (`bin`, `obj` and similar are left out) |
 | Dependencies | The project's references, see below |
+
+**Solution items** are added as in Visual Studio. Right-click the solution or a solution folder > **Add New Item...** (Ctrl+Shift+A) creates a file next to the solution: a Text File or JSON File with the name you type, or a `dotnet new` config file (`.editorconfig`, `.gitignore`, `.gitattributes`, `global.json`, `nuget.config`, the tool manifest, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`). The file goes in the solution's folder on disk also for a solution folder, is added to that solution folder (on the solution: to **Solution Items**, created when there is none), and opens in the editor. A file of that name already there: it asks before replacing it. **Add Solution Item...** (Shift+Alt+A, Visual Studio's Add Existing Item) adds a file that already exists, without copying it.
+
+![Add New Item on the solution: the files it can add as solution items, EditorConfig file selected](images/add-new-item-solution.png)
 
 Solution folders next to each other cannot share a name (upper and lower case count as the same, as MSBuild requires): Add and Rename Solution Folder say so. Remove Solution Folder removes everything in it, projects of every type included.
 
@@ -19,7 +23,7 @@ Solution folders next to each other cannot share a name (upper and lower case co
 
 **Icons** come from your file icon theme (`workbench.iconTheme`: Seti, Material Icon Theme, vscode-icons, ...). Dependencies, and solutions and projects the theme has no icon for, use built-in icons; as in Visual Studio, these show the kind of project (a globe for web projects, a beaker for test projects, a code icon for the others) and its language by colour (C# green, Visual Basic purple, F# blue). At a project's root, Properties and then wwwroot (with a globe) come right after Dependencies, before the other folders. In a remote window (SSH, WSL, Dev Containers) the extension runs on the remote machine and cannot see an icon theme installed only locally: install the theme in the remote too, or the built-in icons are used.
 
-The tree follows changes on disk: new, deleted and renamed files, edited project and solution files. A `.sln` opened in the editor is highlighted (sections, project lines, GUIDs, configurations; the grammar is from vscode-solution-explorer); a `.slnx` is XML and VS Code highlights it as such.
+The tree follows changes on disk: new, deleted and renamed files, edited project and solution files. This holds in any folder, also one whose name has `[`, `]`, `{` or `}` in it, and for `.vscode/launch.json` (the startup project's bold name follows it). A solution or project file replaced rather than edited in place (`git checkout` of a branch where it differs, `sed -i`, an editor that saves to a new file and renames it) is read again with the open rows kept, as in Visual Studio. A solution file deleted for good (gone for more than 1.5 seconds) closes the solution, and it opens again when the file comes back; a deleted project file shows the project as unavailable until it is back. A `.sln` opened in the editor is highlighted (sections, project lines, GUIDs, configurations; the grammar is from vscode-solution-explorer); a `.slnx` is XML and VS Code highlights it as such.
 
 ## Toolbar
 
@@ -33,13 +37,15 @@ On the left, two dropdowns for what is built and run, like Visual Studio's: the 
 |---|---|
 | Debug ▾ (Solution Configuration) | A dropdown like Visual Studio's: the solution's configurations (Debug, Release, ...; the active one is checked) for builds, F5 and tests, the platforms when there are several, **Startup Profile...** and **Configuration Manager...** (the [Configuration Manager](configuration-manager.md)) |
 | net10.0 ▾ (Framework or startup profile) | Opens a menu with Auto and the target frameworks of the startup project (the active one checked), and Startup Profile... |
-| ▷ Start | F5: starts the selected launch configuration, normally the startup project. The arrow next to it has the other ways to start: **Start Without Debugging** (Ctrl+F5), **Start with Hot Reload**, and **Attach to Process...** |
+| ▷ Start | F5: starts the selected launch configuration, normally the startup project. The arrow next to it has the other ways to start: **Start Without Debugging** (Ctrl+F5), **Start with dotnet watch (Hot Reload)**, and **Attach to Process...** |
 | ◎ Sync with Active Document | Opens the tree down to the file in the active editor and selects it, so you see where the file you are editing lives (Ctrl+[, S). To do this on every switch of files, turn on `shinobi.solutionExplorer.trackActiveItem` (Visual Studio's "Track Active Item") |
 | ⟳ Refresh | Reads the solution file, every project and MSBuild's items again, like Visual Studio's Refresh. The tree follows changes on its own; this is for what the file watchers miss (a branch switch with many files, a props file outside the workspace) |
 | Show All Files | Shows the files the project does not contain, greyed out, like Visual Studio's button; see [Show All Files and linked files](#show-all-files-and-linked-files) |
 | Preview Selected Items | Shows the focused file in the preview tab (see above) |
 | Collapse All | Collapses everything; the solution keeps showing its top level |
 | ... More | **Open Solution...** and **Create New Project...** |
+
+**The tree follows the configuration.** Files and packages that a project has in one configuration only (`<Compile Include="DebugOnly.cs" Condition="'$(Configuration)' == 'Debug'" />`, `<None Include="appsettings.Release.json" Condition="'$(Configuration)'=='Release'" />`, a `PackageReference` in a conditional `ItemGroup`, the same with `$(Platform)`) show in the tree and under Dependencies > Packages when the configuration chosen in the dropdown has them, in the project configuration and platform the [Configuration Manager](configuration-manager.md) maps it to, as the build uses. Switching asks MSBuild once per project and configuration (a moment); switching back is instant, and open folders stay open. Visual Studio's classic Solution Explorer shows such items in every configuration.
 
 ## Show All Files and linked files
 
@@ -63,6 +69,7 @@ Right-click a file or folder the project contains to take it out of the project,
 - Files a package adds as hidden links (`<Visible>false</Visible>`, e.g. `xunit.abstractions.dll` from `xunit.runner.visualstudio`) are not listed, as in Visual Studio.
 - A linked file has no Exclude entry; it has **Remove Link** instead, which deletes the item that links it (`<Compile Include="..\Shared\x.cs" Link="x.cs" />`) from the project file and leaves the file where it is. It also works in old-style projects. A link added by a wildcard (`LinkBase`) or by another file (`Directory.Build.props`, an import) is not an item of its own in the project file: Remove Link says so, and you remove it there. When several projects link the file, Remove Link asks which one.
 - **Delete** on a linked file deletes the real file, outside the project, which every project that links it then misses. The question says so, shows the file's path and offers Remove Link instead. Deleting several nodes at once names the linked files among them.
+- **Delete** moves files, folders and projects to the trash, after asking. Where there is no trash (WSL, Remote-SSH, a container), it asks again, as VS Code's Explorer does: "'Program.cs' cannot be moved to the trash. Delete it permanently?" with **Delete Permanently**; for several nodes it asks once.
 - An empty folder, a folder holding only linked files, and a folder that is a project of the solution itself (a nested project) have no Exclude entry either. For a nested project, use Remove or Delete on the project.
 - The files and folders inside a nested project's folder also show in the outer project's tree when the outer project's wildcards include them (the SDK does not leave nested project folders out). Exclude From Project and Include In Project there edit the project whose tree you clicked, as in Visual Studio: in the outer project's tree the outer project file, under the nested project its own.
 
@@ -71,6 +78,22 @@ New items go after every other item of the project file (at the end of the last 
 The project is evaluated again afterwards, so the tree changes at once. When the file is still in the project after an Exclude (or still out after an Include), a warning says so: other items decide it, for example an explicit `Include` in a `Directory.Build.targets`, or a `DefaultItemExcludes` set in a `Directory.Build.props`.
 
 ![Show All Files, Include In Project and Exclude From Project](images/show-all-files.gif)
+
+## F# compile order
+
+F# compiles the files of a project in the order of the `<Compile Include>` items in the `.fsproj`: a file sees only what the files above it define. The F# SDK adds no files by itself (`EnableDefaultCompileItems` and `EnableDefaultNoneItems` are false), so every file is listed in the project file. The tree works like Visual Studio's F# projects:
+
+- **Order:** an F# project shows its compiled files in compile order, not alphabetically. A folder sits where its first file is in the project file (its files listed in their order inside it); files that are not compiled (`None`, `Content`: a README, a script) and folders without compiled files come after them, as before.
+- **Move Up / Move Down** (Alt+Up / Alt+Down while the file has focus) on a compiled file: it changes places with the file or folder above or below it in the project file. A file moves within its folder, as in Visual Studio; on a folder, Move Up and Move Down move all its files past the neighbour. The first item of a folder has no Move Up, the last no Move Down. Only the `<Compile>` lines change places; the rest of the project file (comments, metadata, other `ItemGroup`s) stays as it is.
+- **Add Above** and **Add Below** on a compiled file, each with **New Item...** and **Existing Item...**: the new file (or the copied ones) goes in the file's folder, right above or below it in the compile order.
+- **Add New Item...**, **Add File...** and **Add Existing Item...** on the project or a folder put the new file after the last file of that folder (of the project, when the folder has none yet), where Visual Studio puts it. Before, a new file was only on disk and not part of the build.
+- Add New Item offers Visual Studio's F# items: **Source File** (`.fs`, a module named after the file), **Signature File** (`.fsi`) and **Script File** (`.fsx`, not compiled: a `None` item).
+- **Rename** keeps the file in its place in the compile order (the `Include` gets the new name), also for a folder and its files; **Delete** takes the file's item (a folder's items) out of the project file, also for several selected files and folders. **Include In Project** on a `.fs` or `.fsi` file writes a `Compile` item.
+- **Drag and drop** and **Cut** / **Paste** to another folder of the project keep the file's place in the compile order: only the `Include` gets the new path (a folder's files each keep theirs), its metadata stays. Visual Studio moves the item to the end of that folder's files, which can put a type below the files that use it and break the build; here the build stays as it was, and Move Up / Move Down change the order. **Copy** / **Paste** (Ctrl+drag) within the project puts the copy right below the original, in the same folder ("Report - Copy.fs") or another; a copied folder's files go right below the original folder's last file. Moved or copied to another F# project, a file leaves the first project file (when moved) and is added after the last file of its folder in the other (of the project, when the folder has none); from a C# project, it is added there. C# and Visual Basic projects are not edited (their SDK takes in what is on disk).
+
+Moving a file below a file that uses it breaks the build, as in Visual Studio (`error FS0039: The pattern discriminator 'Circle' is not defined`); Move Up puts it back.
+
+![F# compile order: Move Down on Types.fs (Area.fs comes first in the tree and the project file), the build fails with FS0039, Alt+Up moves it back, Add Below > New Item... puts Shapes.fs right below it](images/fsharp-order.gif)
 
 ## Keyboard
 
@@ -83,6 +106,7 @@ Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses 
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut and paste files and folders; a copy pasted into its own folder is named like in Visual Studio (`Program - Copy.cs`, then `Program - Copy (2).cs`) |
 | Ctrl+[, S | Sync with Active Document (not while the cursor is in a text editor or the terminal, where Ctrl+[ is VS Code's Outdent Line and Escape; use the ⇄ button or the command palette there) |
 | Ctrl+K, Ctrl+E | [Code Cleanup](code-cleanup.md) of the open C# file (in the editor; the tree menu has it on solution, project, folder and file) |
+| Alt+Up / Alt+Down | Move Up / Move Down in the [F# compile order](#f-compile-order) (F# projects) |
 | Ctrl+Shift+B | Build the solution |
 | F5 / Ctrl+F5 | Start with / without debugging |
 
@@ -135,7 +159,7 @@ Every project has a Dependencies node, also one without packages or references (
 
 Files, folders, projects, solution folders and the solution with errors or warnings below them get a squiggly underline in the colour of the most severe one (red, yellow, blue for messages). Hold the mouse over the name of such a node: a small box shows the name and what is below it ("1 error, 3 infos"). The box stays while the mouse is on it, and clicking its text lists those problems in the [Error List](error-list.md#problems-of-one-node), narrowed to that node.
 
-The markers come from the last build, as in Visual Studio, plus the C# language server's live errors for open files. Which severities are marked follows the Error List's Errors / Warnings / Messages toggles. See [Error List](error-list.md).
+The markers come from the same place as the Error List's entries: the last build, as in Visual Studio, and for open files the C# language server's live results, which replace the build's (a fixed error loses its marker at once). Which severities are marked follows the Error List's Errors / Warnings / Messages toggles. See [Error List](error-list.md).
 
 ## Opening solutions
 
@@ -143,7 +167,9 @@ The extension opens the solution of the folder you opened: a `.sln` or `.slnx` d
 
 In a **multi-root workspace**, every folder is searched; the folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
 
-**Open Solution...** in the toolbar's `...` menu (or **.NET: Open Solution...**), like Visual Studio's File > Open > Solution, lists the solutions of the workspace and offers **Browse...** for any other `.sln` or `.slnx`. The solution you open is the one that opens next time.
+**Options...** in the toolbar's `...` menu opens the extension's settings on Visual Studio's Tools > Options pages ([Settings](settings.md#the-options-tab)).
+
+**Open Solution...** in the toolbar's `...` menu (or **.NET: Open Solution...**), like Visual Studio's File > Open > Solution, lists the solutions and [solution filters](#solution-filters) of the workspace and offers **Browse...** for any other `.sln`, `.slnx` or `.slnf`. The solution you open is the one that opens next time.
 
 In Visual Studio one solution is open for everything; in VS Code the C# language server (IntelliSense, rename, references) picks its own, from the setting `dotnet.defaultSolution`. When the workspace has several solutions and you open another one here (Open Solution..., or Open in Solution Explorer), a question offers to **Load** it in the language server too: that sets `dotnet.defaultSolution` in the workspace settings (`.vscode/settings.json`, often shared with your team, hence the question) and restarts the server. **Not Now** leaves the language server as it is. Not asked with a single solution (the C# extension opens it anyway), with OmniSharp, or for a temporary solution.
 
@@ -198,6 +224,18 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
 
   Restart the file manager to see the icons (`thunar -q`, `nautilus -q`). To undo: delete what they wrote (`visual-studio-solution.xml`, the `-solution.desktop` launcher and the four `text-x-vs-*.svg` icons) and run the three `update-` commands again.
 
+## Other project types
+
+Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the solution lists (a file ending in `proj`): a SQL database project (`.sqlproj`), the JavaScript project of Visual Studio's "ASP.NET Core with React" (Angular, Vue) templates (`.esproj`), shared projects (`.shproj`), Docker Compose (`.dcproj`), WiX installers (`.wixproj`), C++ (`.vcxproj`), Python (`.pyproj`) and others (asked for in vscode-solution-explorer's #327). They show with their files and can be built, and that is all: no Dependencies, NuGet, references, Properties or run.
+
+![Other project types: a SQL database project (Db, database icon) and a JavaScript project (web.client, braces) open with their files, Docker Compose and a shared project with the plain project icon](images/any-project-types.png)
+
+- **Icons:** a database for a SQL database project, braces in JavaScript yellow for a JavaScript project, the plain project icon for the others (unless your file icon theme has one for the file type).
+- **Files:** what MSBuild says the project contains, as for .NET projects (an SDK-style `.sqlproj` lists its `.sql` files, an `.esproj` everything but `node_modules`). A project MSBuild cannot read here (a shared project or a C++ project needs Visual Studio's MSBuild, which `dotnet msbuild` does not have) shows the files its project file lists, as Visual Studio does: a shared project the files of its `.projitems` (not the `.projitems` itself), a C++ or old-style SQL project its items; Show All Files adds the other files of its folder. Only an SDK-style project alone in its folder (its SDK would include what is there) shows the files in its folder, without `bin`, `obj` and `node_modules`. The tooltip says MSBuild could not read it. Docker Compose (`.dcproj`) shows its `docker-compose*.yml` and `.dockerignore`: Visual Studio puts it next to the `.sln`, and it never lists the rest of the repository (`dotnet msbuild` reads it with the Docker SDK that comes with the .NET SDK; without it, the tree falls back to these files).
+- **Menu:** Edit Project File, Unload Project, Add Existing Item, Add File, Add Folder, Cut and Paste, Rename (F2: the project file and its solution entry), Remove and Delete, Build, Rebuild, Clean, Copy Full Path, Reveal in File Explorer, Open in Terminal ([Context menus](context-menus.md)).
+- **Build** runs `dotnet build` on the project, as for any project. An SDK-style `.sqlproj` (Microsoft.Build.Sql) builds its `.dacpac`; an `.esproj` (Microsoft.VisualStudio.JavaScript.Sdk) runs `npm install` and the `build` script of its `package.json`, and npm's output is in the build's terminal, so node and npm must be installed. Both SDKs come from NuGet on the first build. A project whose SDK needs Visual Studio fails with MSBuild's message saying so. Building the solution builds them with the rest, as `dotnet build` of the solution does (a shared project is never built by itself: its files are built with the projects that import it).
+- **Add Existing Project...** offers these project files too. `dotnet sln add` adds the SQL, JavaScript, Docker Compose and WiX projects; the types it cannot read without Visual Studio (`.shproj`, `.vcxproj`, `.pyproj`, `.njsproj`, `.wapproj`) and a plain `.proj` get the solution entry Visual Studio writes (its project type and the project's own GUID), in the .sln or the .slnx. Such a project gets no configuration mappings: a shared project needs none, for the others tick Build in the [Configuration Manager](configuration-manager.md).
+
 ## .sln and .slnx
 
 `.slnx` is the current solution format (XML, readable diffs), the default since the .NET 10 SDK and supported by Visual Studio 2022 17.13 and later. When a `.sln` opens, you are offered to convert it:
@@ -211,12 +249,47 @@ There is no offer when a `.slnx` of the same name already exists.
 
 **Unload Project** on a project (like Visual Studio's) leaves it out of solution builds: the project stays in the tree, greyed out as "(unloaded)", collapsed and without files, and its menu shrinks to Reload Project, Edit Project File, Remove, Delete and the path commands. Build, Rebuild, Clean and Restore on the solution (and Ctrl+Shift+B) then run through a solution filter of the other projects, which the extension writes to your temp folder. **Reload Project** takes it back.
 
+![Unload Project on two projects at once (Ctrl+click): the question about the unsaved file in Shop.Worker, Don't Save, both greyed out as (unloaded); then Reload Project](images/unload-reload.gif)
+
 As in Visual Studio, an unloaded project is gone for IntelliSense too: with the C# extension, the language server opens a solution filter of the other projects (`.vs/<solution>/<solution>.slnf`, with a `.gitignore` of `*` next to it, so it never reaches git), named in `dotnet.defaultSolution` in the workspace settings; no squiggles in the unloaded project's files, and rename and other refactorings leave it alone. Reload Project puts the setting back (the solution itself when the workspace has several, else no setting). After a manual restart of the language server (.NET: Restart Language Server) it opens the whole solution again until the next Unload or the next start of VS Code.
 
 A project the solution lists but whose file is missing (a branch without it, a project not cloned) shows as **(unavailable)**, greyed out, as in Visual Studio: its menu has only Remove from Solution and Copy Full Path, and solution builds leave it out instead of failing.
 
 Unloaded projects are remembered per workspace and solution, not stored in the solution file. A loaded project that references an unloaded one still builds it, and building the unloaded project itself (or starting it with F5) still works.
 
+As in Visual Studio:
+
+- **Several projects at once**: select them with Ctrl+click, then Unload Project or Reload Project acts on all selected projects that offer it, in one change.
+- **Reload Project with an unsaved project file** asks first: "Shop.Web.csproj has unsaved changes. Save them before reloading?" **Save** saves and reloads, **Don't Save** reloads from the file on disk (the editor keeps your changes), **Cancel** does nothing.
+- **Unload Project closes the project's editors** (the project file itself stays open, for Edit Project File). With changed files among them it asks once: "Shop.Core has unsaved changes in 1 file. Save them before unloading?" **Save All** saves them, **Don't Save** drops the changes, **Cancel** keeps the project loaded and the editors open.
+- **Load Direct Dependencies** and **Load Entire Dependency Tree** on a loaded project reload the unloaded projects it references, directly or also through other projects. They show only when the project references an unloaded project.
+- **Show Unloaded Projects** / **Hide Unloaded Projects** on the solution's menu shows or hides the unloaded projects, for the session. They show by default, except with a [solution filter](#solution-filters) open. Show All Files always shows them; while it is on, neither command is offered.
+- **Sync with Active Document** on a file of an unloaded project says so ("Product.cs belongs to Shop.Core, which is unloaded.") instead of finding nothing.
+
+## Solution filters
+
+A solution filter (`.slnf`, Visual Studio's) opens a solution with only some of its projects loaded, for big solutions where you work on a few projects.
+
+- **Open Solution...** lists the `.slnf` files of the workspace next to the solutions, and **Browse...** takes any `.slnf`. **Open in Solution Explorer** on a `.slnf` in VS Code's Explorer opens it too. A `.slnf` opened in VS Code without a folder reopens the window on the folder that holds the filter and its solution. The filter is what opens next time.
+- The projects outside the filter are unloaded and hidden; empty solution folders stay. The solution row shows a funnel on its icon and, after its name, the filter's name and how much of the solution it loads: **Contoso** Shop (2 of 7 projects).
+- Unload Project, Reload Project and the Load commands change the session only, never the `.slnf` file (often a shared file in git). What you change is remembered per filter and comes back when you open it again; when the `.slnf` file changes (a pull), the open filter opens again right away and starts over from the file. A deleted `.slnf` leaves the open filter as it is. A project added to the solution after the filter was saved comes in unloaded.
+- **Save As Solution Filter...** on the solution's menu saves the loaded projects as a `.slnf` in Visual Studio's format (paths relative, projects with backslashes, so it works on other machines, in Visual Studio and with older MSBuild on Windows). The save dialog starts at the open filter (to update it) or next to the solution. The saved filter is then the open one. It is offered when the solution has unloaded projects or a filter is open.
+- **Rename** of the solution while a filter is open keeps the filter open: the `.slnf` then names the new solution file (the rest of the file stays as it was), and what you loaded and unloaded stays.
+- Builds of the solution (Build, Rebuild, Clean, Restore, Ctrl+Shift+B) build only the loaded projects, and the C# language server opens only them (as for [Unload Project](#unload-and-reload-projects)).
+
+A folder with a solution and a filter still opens the solution: as in Visual Studio, a filter opens only when you choose it.
+
+![A solution filter open: "Contoso Shop (2 of 7 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](images/solution-filter.png)
+
 ## Moving the Solution Explorer
 
-`shinobi.solutionExplorer.location`: `sidebar` (default) or `secondary-sidebar`, the side bar on the right, like Visual Studio's.
+`shinobi.solutionExplorer.location`:
+
+- `sidebar` (default): its own icon in the activity bar, the side bar on the left. Choosing it brings the Solution Explorer back from wherever another value put it.
+- `secondary-sidebar`: the side bar on the right, like Visual Studio's.
+- `explorer`: a section of VS Code's Explorer, under the files (as vscode-solution-explorer has it); the activity bar icon goes away. Expand it from the Explorer, or press Ctrl+Alt+L.
+- `manual`: the extension does not move it; it stays where you drag it.
+
+The change applies right away, no reload.
+
+![The Solution Explorer in VS Code's Explorer, under the files (location: explorer); no icon of its own in the activity bar](images/explorer-location.png)

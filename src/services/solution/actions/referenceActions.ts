@@ -9,6 +9,7 @@ import { addProjectReferences } from '../../project/projectReferences';
 import { removeDependencyEdit } from '../../project/dependencyRemoval';
 import { uninstallPackages } from '../../nuget/centralPackageOperations';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 
 const log = logger('referenceActions');
 
@@ -32,7 +33,7 @@ export async function handleManageNuGetPackages(nodeId: NodeId): Promise<void> {
         log.info(`Opened NuGet Package Manager for: ${projectPath}`);
     } catch (error) {
         log.error('Error opening NuGet webview:', error);
-        vscode.window.showErrorMessage(t('Error opening NuGet webview: {0}', error));
+        vscode.window.showErrorMessage(t('Error opening NuGet webview: {0}', errorReason(error)));
     }
 }
 
@@ -53,7 +54,7 @@ export async function handleManageNuGetPackagesForSolution(nodeId: NodeId): Prom
         log.info(`Opened NuGet Package Manager for solution: ${solutionPath}`);
     } catch (error) {
         log.error('Error opening solution NuGet manager:', error);
-        vscode.window.showErrorMessage(t('Error opening solution NuGet manager: {0}', error));
+        vscode.window.showErrorMessage(t('Error opening solution NuGet manager: {0}', errorReason(error)));
     }
 }
 
@@ -91,7 +92,7 @@ export async function handleAddProjectReference(nodeId: NodeId): Promise<void> {
         }
     } catch (error) {
         log.error('Error adding project reference:', error);
-        vscode.window.showErrorMessage(t('Error adding project reference: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding project reference: {0}', errorReason(error)));
     }
 }
 
@@ -141,7 +142,7 @@ export async function handleAddAssemblyReference(nodeId: NodeId): Promise<void> 
         }
     } catch (error) {
         log.error('Error adding assembly reference:', error);
-        vscode.window.showErrorMessage(t('Error adding assembly reference: {0}', error));
+        vscode.window.showErrorMessage(t('Error adding assembly reference: {0}', errorReason(error)));
     }
 }
 
@@ -163,7 +164,7 @@ export async function handleRestoreDependencies(nodeId: NodeId): Promise<void> {
         log.info(`Started restore task for ${projectPath}`);
     } catch (error) {
         log.error('Error restoring dependencies:', error);
-        vscode.window.showErrorMessage(t('Error restoring dependencies: {0}', error));
+        vscode.window.showErrorMessage(t('Error restoring dependencies: {0}', errorReason(error)));
     }
 }
 
@@ -210,7 +211,7 @@ export async function handleRemoveDependency(nodeId: NodeId): Promise<void> {
 
     } catch (error) {
         log.error('Error removing dependency:', error);
-        vscode.window.showErrorMessage(t('Error removing dependency: {0}', error));
+        vscode.window.showErrorMessage(t('Error removing dependency: {0}', errorReason(error)));
     }
 }
 

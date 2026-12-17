@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <!-- Items of one configuration only: the Solution Explorer shows what the toolbar's configuration builds -->
+  <ItemGroup>
+    <Compile Remove="DebugOnly.cs" />
+    <Compile Include="DebugOnly.cs" Condition="'$(Configuration)' == 'Debug'" />
+    <None Remove="appsettings.Release.json" />
+    <None Include="appsettings.Release.json" Condition="'$(Configuration)'=='Release'" />
+    <None Remove="x64.txt" />
+    <None Include="x64.txt" Condition="'$(Platform)' == 'x64'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>

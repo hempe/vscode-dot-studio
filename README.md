@@ -2,11 +2,13 @@
 
 # Shinobi .NET Studio
 
-**A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, project templates and Publish.** For .NET developers who want to leave Visual Studio (and Windows) behind without relearning their daily work: the same tree, the same context menus, and Visual Studio's keys where they do not clash with VS Code's.
+**A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, project templates and Publish.** For .NET developers who want to leave Visual Studio (and Windows) behind without relearning their daily work: a tree and context menus modelled on Visual Studio's, and Visual Studio's keys where they do not clash with VS Code's.
 
 **Why:** free and MIT licensed, for any team size, and no C# Dev Kit needed. [C# Dev Kit's license](https://aka.ms/vs/csdevkit/license) allows it only in Microsoft's VS Code (and vscode.dev and Codespaces), and organizations with more than 250 PCs or users or USD 1 million revenue need a Visual Studio subscription for it. This extension runs in VS Code and VSCodium, and should run in the other editors that install extensions from Open VSX, such as Cursor and Windsurf\*, where a Solution Explorer, NuGet manager and Test Explorer need nothing but the open source C# extension.
 
 <sub>\* Not tried past their login screens: both need an account. The extension loads in both (Cursor 3.29, Windsurf 3.12, November 2026). If you use one, an [issue](https://github.com/hempe/vscode-dot-studio/issues) saying what works is welcome.</sub>
+
+**Website:** [hempe.github.io/vscode-dot-studio](https://hempe.github.io/vscode-dot-studio/): the features, how they compare with Visual Studio, and the checks behind each release.
 
 ## Install
 
@@ -33,13 +35,23 @@ The interface is localized in English and Simplified Chinese. It follows VS Code
 
 ### Solution Explorer
 
-`.sln` and `.slnx` solutions as Visual Studio shows them: solution folders and items, projects with Dependencies, Visual Studio's file nesting (`Index.cshtml` › `Index.cshtml.cs`), web and test projects with their own icons, and your file icon theme. Errors and warnings show on files, folders and projects. Set the startup project, rename, cut/copy/paste (projects into solution folders too), drag and drop, multi-select, Sync with Active Document, Preview Selected Items, Refresh, type to find. **Unload Project** takes a project out of builds and IntelliSense while you refactor the rest, as in Visual Studio. The tree shows the project's items: Show All Files greys out what a project does not contain, Exclude From Project and Include In Project take files and folders out and put them back, and linked files appear with a link badge.
+`.sln` and `.slnx` solutions as Visual Studio shows them: solution folders and items, projects with Dependencies, Visual Studio's file nesting (`Index.cshtml` › `Index.cshtml.cs`), web and test projects with their own icons, and your file icon theme. Errors and warnings show on files, folders and projects. Set the startup project, rename, cut/copy/paste (projects into solution folders too), drag and drop, multi-select, Sync with Active Document, Preview Selected Items, Refresh, type to find. The tree shows the project's items: Show All Files greys out what a project does not contain, Exclude From Project and Include In Project take files and folders out and put them back, and linked files appear with a link badge. **The tree follows the configuration** chosen in its toolbar: a file or package that a project has in one configuration only (Debug or Release, or one platform) shows when that configuration has it, as the build sees it. F# projects show their files in **compile order**, with Visual Studio's **Move Up / Move Down** (Alt+Up / Alt+Down) and **Add Above / Add Below**.
+
+**Unload Project** and **Reload Project** act on all selected projects, as in Visual Studio: an unloaded project is out of builds and IntelliSense while you refactor the rest. **Solution filters** (`.slnf`) open with only their projects loaded, **Load Direct Dependencies** and **Load Entire Dependency Tree** load what a project needs, and **Save As Solution Filter...** saves the projects you have loaded as one.
+
+![A solution filter open: "Contoso Shop (2 of 7 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](docs/images/solution-filter.png)
+
+**Other MSBuild projects** the solution lists show too, with their files, and Build, Rebuild and Clean where `dotnet build` can build them: SQL database projects (`.sqlproj`), the JavaScript project of the React and Angular templates (`.esproj`), shared projects, Docker Compose and others.
+
+![Other project types: a SQL database project (Db, database icon) and a JavaScript project (web.client, braces) open with their files, Docker Compose and a shared project with the plain project icon](docs/images/any-project-types.png)
 
 No solution yet? Open a folder of projects, or double-click a `.csproj`, `.sln` or `.slnx`: like Visual Studio, the projects open as a temporary solution, which asks where to save itself when you first change it.
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](docs/images/temporary-solution.png)
 
-Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
+Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A, also **on the solution and solution folders** for `.editorconfig`, `Directory.Build.props` and other solution items), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
+
+The Solution Explorer has its own icon in the activity bar; the setting `shinobi.solutionExplorer.location` moves it to the side bar on the right, as in Visual Studio, or into VS Code's Explorer, under the files.
 
 ![The context menu of a web project](docs/images/context-menu.png)
 
@@ -47,7 +59,7 @@ Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add Ne
 
 ### Project Properties
 
-Right-click a project > **Properties** (Alt+Enter) for Visual Studio's project pages in a tab: Application, Build, Package and Debug. Each value shows where it comes from (the project, a `Directory.Build.props`, the SDK's default), inherited ones can be overridden in the project and declared ones cleared, and the launch profiles of `launchSettings.json` are edited as a form. The project file is changed in place, keeping its formatting.
+Right-click a project > **Properties** (Alt+Enter) for Visual Studio's project pages in a tab: Application, Build (with **pre-build and post-build events**), Package and Debug. Each value shows where it comes from (the project, a `Directory.Build.props`, the SDK's default), inherited ones can be overridden in the project and declared ones cleared, and the launch profiles of `launchSettings.json` are edited as a form. The project file is changed in place, keeping its formatting.
 
 ![The Build page of a project: Nullable set in the project, Language version inherited from Directory.Build.props](docs/images/project-properties.png)
 
@@ -61,7 +73,7 @@ Packages expand into the packages they bring in, levels deep. Analyzers list the
 
 ### Error List
 
-An Error List like Visual Studio's: a sortable, filterable table of errors, warnings and messages from builds and the language server, with column filters and links to each code's documentation. Ctrl+Shift+B builds the solution.
+An Error List like Visual Studio's: a sortable, filterable table of errors, warnings and messages from builds and the language server, with column filters and links to each code's documentation. Live for open files, like Visual Studio's default: an error you fix there leaves the list at once. Ctrl+Shift+B builds the solution.
 
 ![The Error List with two warnings](docs/images/error-list.png)
 
@@ -69,17 +81,21 @@ An Error List like Visual Studio's: a sortable, filterable table of errors, warn
 
 ### Tests
 
-xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace.
+xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace. **Run with Coverage** shows covered and missed lines with the collector your test project references (coverlet or Microsoft's, your `.runsettings` exclusions included), all target frameworks merged; coverage written by your own script shows too. While tests run, the status bar shows the **time left** (`Tests: 48/120 · about 1 min left`), from how long the tests took last time; `shinobi.tests.verbosity` sets how much a run writes to Test Results, like `dotnet test --verbosity`.
 
 ![Test results next to the tests](docs/images/tests.png)
+
+![Run Tests with Coverage on a test project built for net8.0 and net10.0: the Test Coverage view lists Calculator.cs, the gutter marks the covered methods and the missed one; a build clears the coverage](docs/images/code-coverage.gif)
 
 [Tests](docs/tests.md)
 
 ### NuGet Package Manager
 
-Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages). Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio.
+Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio. Editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds, and an outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
 
 ![The NuGet Package Manager](docs/images/nuget.gif)
+
+![NuGet in a project file: Serilog 4.1.0 underlined, its hover with the newer version, Ctrl+Space lists the versions inside Version="", Ctrl+. > Update Serilog in NuGet Package Manager... opens the manager on Updates](docs/images/nuget-in-project-files.gif)
 
 [NuGet](docs/nuget.md)
 
@@ -93,7 +109,7 @@ Add New Project and Add New Item wizards like Visual Studio's, with every `dotne
 
 ### Run & Debug
 
-Set as Startup Project with its launch profiles, Open Launch Settings (creates `launchSettings.json` when there is none), F5, Ctrl+F5, Debug > Start New Instance, Debug/Release. The browser opens when the web app is ready.
+Set as Startup Project with its launch profiles (the status bar shows it with its launch profile, like the start button of Visual Studio's toolbar; a click picks another), Open Launch Settings (creates `launchSettings.json` when there is none), F5, Ctrl+F5, Debug > Start New Instance, Debug/Release. The browser opens when the web app is ready.
 
 Several startup projects work like Visual Studio's "Multiple startup projects": right-click the solution > Configure Startup Projects..., choose which projects start (with or without the debugger), their launch profile and order, and F5 starts them all. The profiles are stored in a `.slnLaunch` file next to the solution, the one Visual Studio reads, so a team shares them.
 
@@ -107,9 +123,9 @@ Starting a project with an `https://` launch profile checks once whether the HTT
 
 ![HTTPS development certificate](docs/images/dev-cert.gif)
 
-Debug > Start with Hot Reload runs a project with `dotnet watch`: saved code changes apply to the running app (without the debugger).
+Debug > Start with dotnet watch (Hot Reload) runs a project under `dotnet watch`: saved code changes apply to the running app. There is no debugger in it, so breakpoints do not stop. A debug session (F5) does not apply changes, because the .NET runtime refuses them while a debugger is attached; restart it with Ctrl+Shift+F5.
 
-![Start with Hot Reload](docs/images/hot-reload.gif)
+![Start with dotnet watch (Hot Reload)](docs/images/hot-reload.gif)
 
 [Run & Debug](docs/run-and-debug.md)
 
@@ -131,7 +147,7 @@ Code Cleanup like Visual Studio's (Analyze > Code Cleanup): formatting, unused u
 
 ### Sync Namespaces
 
-Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Namespaces changes the namespaces of its C# files to match the root namespace and the folders, and the C# language server updates the references in other files. It asks first, shows progress with Cancel and ends with a summary. Needs a C# extension and IDE0130 reporting in your `.editorconfig`.
+Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Namespaces changes the namespaces of its C# files to match the root namespace and the folders, and the C# language server updates the references in other files. It asks first, shows progress with Cancel and ends with a summary. Needs a C# extension.
 
 ![Sync Namespaces of a project](docs/images/sync-namespaces.gif)
 
@@ -144,6 +160,14 @@ A Publish tab like Visual Studio's for folder publishing, with the same `.pubxml
 ![The Publish tab](docs/images/publish.png)
 
 [Publish](docs/publish.md)
+
+### Entity Framework
+
+Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor) and Remove Last Migration.
+
+![Generate SQL Script... opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations and which are applied](docs/images/entity-framework.gif)
+
+[Entity Framework](docs/entity-framework.md)
 
 ### Connected Services
 
@@ -163,7 +187,7 @@ The Visual Studio and Rider refactorings the C# language server lacks, in the sa
 
 - VS Code 1.106 or later, or VSCodium or another Open VSX editor (Cursor and Windsurf should work, see above)
 - The .NET SDK 8.0 or later; `.slnx` solutions need 9.0.200 or later
-- Linux, Windows and macOS are tested (the test suite runs on all three in CI); the editor features themselves are tried by hand on Linux and Windows
+- Linux, Windows and macOS: the automated tests run on all three in CI; the editor features themselves are tried in VS Code on Linux and Windows, so macOS is covered by the automated tests only
 - A C# extension, for editing C# and debugging: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [its open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`, with the netcoredbg debugger) in VSCodium, Cursor, Windsurf and other Open VSX editors: the license of Microsoft's C# extension and its debugger allows them only in Visual Studio Code and Visual Studio. C# Dev Kit isn't needed.
 
 ## Getting started
@@ -185,11 +209,13 @@ The [Visual Studio comparison](docs/visual-studio-comparison.md) lists what is s
 
 ## Settings
 
-File nesting, Track Active Item, where the Solution Explorer sits, which diagnostics show, test discovery and more: [Settings](docs/settings.md).
+File nesting, Track Active Item, where the Solution Explorer sits, which diagnostics show, test discovery and more: [Settings](docs/settings.md). **.NET: Options...** shows them on Visual Studio's Tools > Options pages (Projects and Solutions, NuGet Package Manager, Test, ...), with where each value comes from and User or Workspace as the place to write.
+
+![The Options tab on Projects and Solutions > General: Preview Selected Items unchecked in the user settings (the User badge), the other options at their defaults](docs/images/options.png)
 
 ## Privacy
 
-The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages, and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
+The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files), and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
 
 After two weeks and five days of real use, the extension asks once whether you would write a review, in the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium, Cursor and Windsurf); **Later** asks once more two months later at the earliest, **Don't Ask Again** ends it. That count stays on your machine.
 

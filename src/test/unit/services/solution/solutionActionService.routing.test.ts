@@ -38,7 +38,13 @@ jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
 }));
 jest.mock('../../../../services/project/userSecrets', () => ({ manageUserSecrets: mockRecord('manageUserSecrets') }));
 jest.mock('../../../../services/debug/launchSettings', () => ({ openLaunchSettings: mockRecord('openLaunchSettings') }));
-jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { setUnloaded: mockRecord('setUnloaded') } }));
+jest.mock('../../../../services/solution/actions/loadActions', () => ({
+    unloadProjects: mockRecord('unloadProjects'),
+    reloadProjects: mockRecord('reloadProjects'),
+    loadDependencies: mockRecord('loadDependencies'),
+    saveAsSolutionFilter: mockRecord('saveAsSolutionFilter'),
+}));
+jest.mock('../../../../services/solution/unloadedVisibility', () => ({ UnloadedVisibility: { set: mockRecord('UnloadedVisibility.set') } }));
 jest.mock('../../../../services/build/pack', () => ({ packStarted: mockRecord('packStarted') }));
 jest.mock('../../../../webview/providers/ConfigurationManagerPanel', () => ({ ConfigurationManagerPanel: { show: mockRecord('ConfigurationManagerPanel.show') } }));
 jest.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupProjectsPanel: { show: mockRecord('StartupProjectsPanel.show') } }));
@@ -236,6 +242,8 @@ describe('project actions with the project path', () => {
         ['addMigration', 'runEfAction', ['addMigration', project]],
         ['updateDatabase', 'runEfAction', ['updateDatabase', project]],
         ['removeMigration', 'runEfAction', ['removeMigration', project]],
+        ['updateDatabaseToMigration', 'runEfAction', ['updateDatabaseToMigration', project]],
+        ['generateScript', 'runEfAction', ['generateScript', project]],
     ];
     it.each(byPath)('%s', async (action, handler, args) => {
         await run(action, projectNode);
@@ -277,7 +285,24 @@ describe('project actions with the project path', () => {
     it('Unload Project and Reload Project mark the project in the active solution', async () => {
         await run('unloadProject', projectNode);
         await run('reloadProject', projectNode);
-        expect(mockCalls).toEqual([['setUnloaded', sln, project, true], ['setUnloaded', sln, project, false]]);
+        expect(mockCalls).toEqual([['unloadProjects', sln, [project]], ['reloadProjects', sln, [project]]]);
+    });
+
+    it('Load Direct Dependencies and Load Entire Dependency Tree load what the project needs', async () => {
+        await run('loadDirectDependencies', projectNode);
+        await run('loadEntireDependencyTree', projectNode);
+        expect(mockCalls).toEqual([['loadDependencies', sln, [project], 'direct'], ['loadDependencies', sln, [project], 'tree']]);
+    });
+
+    it('Save As Solution Filter saves the active solution\'s loaded projects', async () => {
+        await run('saveAsSolutionFilter', solutionNode);
+        expect(mockCalls).toEqual([['saveAsSolutionFilter', mockSolution.current]]);
+    });
+
+    it('Show / Hide Unloaded Projects', async () => {
+        await run('showUnloadedProjects', solutionNode);
+        await run('hideUnloadedProjects', solutionNode);
+        expect(mockCalls).toEqual([['UnloadedVisibility.set', true], ['UnloadedVisibility.set', false]]);
     });
 
     it('Unload Project without a solution does nothing', async () => {
@@ -343,7 +368,7 @@ describe('Build, Rebuild, Clean and Restore', () => {
 
     it('a task that cannot start shows an error', async () => {
         await run('build', { type: 'project', path: '/repo/fails/X.csproj' });
-        expect(mockUi.errors).toEqual(['Error during build: Error: no dotnet']);
+        expect(mockUi.errors).toEqual(['Error during build: no dotnet']);
     });
 });
 

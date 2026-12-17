@@ -248,6 +248,122 @@ public class PullUpTests
         Assert.Contains("already has", error.Message);
     }
 
+    private static async Task<(PullUpInfo Info, Func<string, string> Id, PullUpTarget Target)> InfoFor(Harness h, string target)
+    {
+        var (info, id) = await Info(h, "A.cs", "class Dog", "Dog");
+        return (info, id, info.Targets.Single(t => t.Name == target));
+    }
+
+    [Fact]
+    public async Task Lists_a_member_the_interface_already_declares_as_refused_with_the_reason()
+    {
+        const string source = """
+            namespace App;
+
+            public interface IPet
+            {
+                string Name { get; }
+                void Fetch(int times);
+            }
+
+            public class Dog : IPet
+            {
+                public string Name => "Rex";
+                public void Fetch(int times) { }
+                public void Fetch() { }
+                public int Age => 3;
+            }
+            """;
+        var h = new Harness(("A.cs", source));
+        var (_, id, target) = await InfoFor(h, "IPet");
+        Assert.Equal("IPet already has a member 'Name'", target.Refused[id("public string Name")]);
+        Assert.Equal("IPet already has 'void Fetch(int times)'", target.Refused[id("public void Fetch(int times)")]);
+        // an overload with other parameters and a new member are not there yet
+        Assert.False(target.Refused.ContainsKey(id("public void Fetch()")));
+        Assert.False(target.Refused.ContainsKey(id("public int Age")));
+        Assert.Equal(2, target.Refused.Count);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public int Age", "public string Name"]));
+        Assert.Equal("IPet already has a member 'Name'.", error.Message);
+        var result = await Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public void Fetch()", "public int Age"]);
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task Lists_a_member_the_base_class_already_declares_as_refused_but_not_an_overload()
+    {
+        const string source = """
+            namespace App;
+
+            public class Animal
+            {
+                public void Speak(string text) { }
+                public int Legs { get; set; }
+            }
+
+            public class Dog : Animal
+            {
+                public void Speak(string other) { }
+                public void Speak(int times) { }
+                public new int Legs => 4;
+            }
+            """;
+        var h = new Harness(("A.cs", source));
+        var (_, id, target) = await InfoFor(h, "Animal");
+        Assert.Equal("Animal already has 'void Speak(string text)'", target.Refused[id("public void Speak(string other)")]);
+        Assert.Equal("Animal already has a member 'Legs'", target.Refused[id("public new int Legs")]);
+        Assert.False(target.Refused.ContainsKey(id("public void Speak(int times)")));
+        var result = await Pull(h, "A.cs", "class Dog", "Dog", "Animal", ["public void Speak(int times)"]);
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task Counts_a_member_that_implements_one_the_interface_inherits_as_already_there()
+    {
+        const string source = """
+            namespace App;
+
+            public interface INamed { string Name { get; } }
+
+            public interface IPet : INamed { }
+
+            public class Dog : IPet
+            {
+                public string Name => "Rex";
+                public void Fetch() { }
+            }
+            """;
+        var h = new Harness(("A.cs", source));
+        var (_, id, target) = await InfoFor(h, "IPet");
+        Assert.Equal("IPet already has 'string Name { get; }' through INamed", target.Refused[id("public string Name")]);
+        Assert.Single(target.Refused);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public string Name"]));
+        Assert.Contains("already has", error.Message);
+    }
+
+    [Fact]
+    public async Task Refuses_a_public_member_whose_signature_the_class_also_implements_explicitly()
+    {
+        const string source = """
+            namespace App;
+
+            public interface IPet { void Fetch(); }
+
+            public class Dog : IPet
+            {
+                void IPet.Fetch() { }
+                public void Fetch() { }
+                public void Sit() { }
+            }
+            """;
+        var h = new Harness(("A.cs", source));
+        var (info, id, target) = await InfoFor(h, "IPet");
+        // the explicit implementation is not listed; the public Fetch is already in IPet
+        Assert.DoesNotContain(info.Members, m => m.Signature.Contains("IPet.Fetch"));
+        Assert.Equal("IPet already has 'void Fetch()'", target.Refused[id("public void Fetch()")]);
+        Assert.False(target.Refused.ContainsKey(id("public void Sit()")));
+    }
+
     [Fact]
     public async Task Refuses_a_member_that_uses_one_that_stays()
     {
@@ -265,5 +381,36 @@ public class PullUpTests
         var (info, _) = await Info(h, "A.cs", "class Loner", "Loner");
         Assert.NotNull(info.Refusal);
         Assert.Empty(info.Targets);
+    }
+    private static async Task<ExtractInterfaceResult> PullFromDog(Microsoft.CodeAnalysis.AdhocWorkspace workspace, Microsoft.CodeAnalysis.ProjectId core, string target, bool isAbstract)
+    {
+        var document = workspace.CurrentSolution.GetProject(core)!.Documents.Single(d => d.Name == "Dog.cs");
+        var text = (await document.GetTextAsync()).ToString();
+        var position = Harness.At(text, "class Dog", "Dog");
+        var info = (await PullUpEngine.InfoAsync(document, position, default))!;
+        var sound = info.Members.Single(m => m.Signature.Contains("Sound")).Id;
+        return (await PullUpEngine.RunAsync(document, new PullUpRequest(position, info.Targets.Single(t => t.Name == target).Id, [sound], isAbstract ? [sound] : []), default))!;
+    }
+
+    private const string Dog = "namespace Zoo;\n\npublic class Dog : Animal, IPet\n{\n    public string Sound() => \"Woof\";\n}\n";
+
+    [Fact]
+    public async Task An_abstract_member_is_refused_when_a_class_in_another_project_derives_from_the_target_without_it()
+    {
+        // Cat (App, which gets no edits) derives from Animal and has no Sound: CS0534
+        var (workspace, core) = Harness.Projects(("Core", "Animal.cs", "namespace Zoo;\n\npublic class Animal\n{\n}\n"), ("Core", "IPet.cs", "namespace Zoo;\n\npublic interface IPet\n{\n}\n"),
+            ("Core", "Dog.cs", Dog), ("App", "Cat.cs", "namespace Zoo.App;\n\npublic class Cat : Zoo.Animal\n{\n}\n"));
+        var result = await PullFromDog(workspace, core, "Animal", isAbstract: true);
+        Assert.Contains(result.Errors ?? [], e => e.Contains("CS0534") && e.Contains("Cat.cs"));
+    }
+
+    [Fact]
+    public async Task An_interface_member_is_refused_when_a_class_in_another_project_implements_it_without_it()
+    {
+        // Cat (App, which gets no edits) implements IPet and has no Sound: CS0535
+        var (workspace, core) = Harness.Projects(("Core", "Animal.cs", "namespace Zoo;\n\npublic class Animal\n{\n}\n"), ("Core", "IPet.cs", "namespace Zoo;\n\npublic interface IPet\n{\n}\n"),
+            ("Core", "Dog.cs", Dog), ("App", "Cat.cs", "namespace Zoo.App;\n\npublic class Cat : Zoo.IPet\n{\n}\n"));
+        var result = await PullFromDog(workspace, core, "IPet", isAbstract: false);
+        Assert.Contains(result.Errors ?? [], e => e.Contains("CS0535") && e.Contains("Cat.cs"));
     }
 }

@@ -3,7 +3,8 @@ import { CSHARP_EXTENSIONS } from './csharpExtensionCheck';
 import { SolutionDiscovery } from '../solution/solutionDiscovery';
 import { syncLanguageServerSolution } from './languageServerSolution';
 import { languageServerFilterPath, unloadSetting } from './languageServerUnload';
-import { UnloadedProjects, solutionFilterContent } from '../solution/unloadedProjects';
+import { UnloadedProjects } from '../solution/unloadedProjects';
+import { solutionFilterContent } from '../solution/solutionFilter';
 import * as fs from 'fs';
 import { openInLanguageServer } from '../refactoring/csharpServer';
 import * as path from 'path';
@@ -83,7 +84,7 @@ export async function applyUnloadedToLanguageServer(solutionPath: string, projec
         let filterChanged = false;
         if (unloaded.length > 0) {
             const filter = languageServerFilterPath(folder, solutionPath);
-            const content = solutionFilterContent(solutionPath, projectPaths.filter(project => !unloaded.includes(path.normalize(project))));
+            const content = solutionFilterContent(solutionPath, projectPaths.filter(project => !UnloadedProjects.isUnloaded(solutionPath, project)));
             const before = await fs.promises.readFile(filter, 'utf8').catch(() => '');
             if (before !== content) {
                 await fs.promises.mkdir(path.dirname(filter), { recursive: true });

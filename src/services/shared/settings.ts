@@ -1,5 +1,9 @@
 import * as vscode from 'vscode';
 import type { FileNestingMode } from '../solution/fileNesting';
+import type { TestVerbosity } from '../testing/testVerbosity';
+
+/** The default of `shinobi.tests.coverageReports`: where `dotnet test --collect "XPlat Code Coverage" --results-directory ./TestResults` writes */
+export const COVERAGE_REPORTS_DEFAULT = '**/TestResults/**/coverage.cobertura.xml';
 
 /** This extension's settings (package.json `contributes.configuration`, documented in docs/settings.md) */
 export const Settings = {
@@ -30,6 +34,10 @@ export const Settings = {
     emitGeneratedFiles: () => vscode.workspace.getConfiguration('shinobi.build').get<boolean>('emitGeneratedFiles', true),
     /** Discover tests again after every build */
     discoverTestsAfterBuild: () => vscode.workspace.getConfiguration('shinobi.tests').get<boolean>('discoverAfterBuild', true),
+    /** How much test runs write: the build's MSBuild verbosity and the test app's log levels */
+    testVerbosity: () => vscode.workspace.getConfiguration('shinobi.tests').get<TestVerbosity>('verbosity', 'minimal'),
+    /** Cobertura files a coverage script writes (glob), shown in the coverage view when they appear; empty: none */
+    coverageReports: () => vscode.workspace.getConfiguration('shinobi.tests').get<string>('coverageReports', COVERAGE_REPORTS_DEFAULT).trim(),
     /** The NuGet manager starts with "Include prerelease" checked */
     /** The NuGet manager manages package sources like Visual Studio (Sources tab) and follows Package Source Mapping */
     nugetPackageSources: () => vscode.workspace.getConfiguration('shinobi.nuget').get<boolean>('packageSources', false),

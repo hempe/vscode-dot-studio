@@ -52,6 +52,7 @@ module.exports = [
             'template-wizard': './src/webview/template-wizard/index.tsx',
             'publish-view': './src/webview/publish-view/index.tsx',
             'configuration-view': './src/webview/configuration-view/index.tsx',
+            'options-view': './src/webview/options-view/index.tsx',
             'startup-view': './src/webview/startup-view/index.tsx',
             'properties-view': './src/webview/properties-view/index.tsx',
             'refactor-view': './src/webview/refactor-view/index.tsx',

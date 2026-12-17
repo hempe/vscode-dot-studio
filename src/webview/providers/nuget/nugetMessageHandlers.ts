@@ -11,6 +11,7 @@ import { NuGetViewData } from '../../../types/commands/ui';
 import { VersionUtils } from '../../../services/shared/versionUtils';
 import { solutionWorkspaceFolder } from '../../../services/solution/workspaceFolders';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 
 const log = logger('nugetMessageHandlers');
 
@@ -240,7 +241,7 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
         });
     } catch (error) {
         log.error('Error installing package:', error);
-        vscode.window.showErrorMessage(t('Failed to install package: {0}', error));
+        vscode.window.showErrorMessage(t('Failed to install package: {0}', errorReason(error)));
         sendToUi(webview, {
             type: 'installComplete',
             payload: {
@@ -302,7 +303,7 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
         });
     } catch (error) {
         log.error('Error uninstalling package:', error);
-        vscode.window.showErrorMessage(t('Failed to uninstall package: {0}', error));
+        vscode.window.showErrorMessage(t('Failed to uninstall package: {0}', errorReason(error)));
         // Send completion message even on error
         sendToUi(webview, {
             type: 'uninstallComplete',

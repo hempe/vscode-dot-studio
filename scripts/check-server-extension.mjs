@@ -85,9 +85,9 @@ const file = path.join(root, 'Lib', 'Order.cs');
 fs.writeFileSync(file, source);
 execFileSync('dotnet', ['restore', path.join(root, 'Fixture.slnx'), '--nologo', '-v', 'q'], { stdio: 'inherit' });
 
-// ---- the server, started the way the C# extension starts it
+// ---- the server, started the way the C# extension starts it (--extension: package.json's csharpExtensionLoadPaths, the first build only)
 const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-lsp-logs-'));
-const child = spawn(server, ['--stdio', '--logLevel', 'Information', '--extensionLogDirectory', logDir, '--autoLoadProjects', ...dlls.flatMap(dll => ['--extension', dll])], { stdio: ['pipe', 'pipe', 'pipe'] });
+const child = spawn(server, ['--stdio', '--logLevel', 'Information', '--extensionLogDirectory', logDir, '--autoLoadProjects', '--extension', dlls[0]], { stdio: ['pipe', 'pipe', 'pipe'] });
 let buffer = Buffer.alloc(0);
 let nextId = 1;
 const pending = new Map();
@@ -192,7 +192,15 @@ try {
         console.log(`(the server has no handlers in the first assembly, using ${path.relative(repo, dlls[assembly])})`);
       }
     }
-    return reply?.response ? JSON.parse(reply.response) : undefined;
+    if (!reply?.response) return undefined;
+    // Handlers answer { value, refusal, error } since 1.3.0 (a refusal or an exception reaches the client with its reason)
+    const answer = JSON.parse(reply.response);
+    if (answer && typeof answer === 'object' && ('value' in answer || 'refusal' in answer || 'error' in answer)) {
+      if (answer.error) throw new Error(`${handler}: ${answer.error}`);
+      if (answer.refusal) return { refusal: answer.refusal };
+      return answer.value;
+    }
+    return answer;
   };
   const probe = async (handler, position, ok) => {
     try {

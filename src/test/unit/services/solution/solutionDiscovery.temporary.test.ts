@@ -59,6 +59,20 @@ describe('SolutionDiscovery.discover', () => {
         expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: one });
     });
 
+    it('a pending solution filter (.slnf) is opened as a solution: the solution service reads it', async () => {
+        touch('App.slnx');
+        const filter = touch('Web.slnf');
+        await recordPendingOpen(globalState, root, filter);
+        expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: filter });
+    });
+
+    it('a folder with a solution and a filter opens the solution, like Visual Studio never opens a filter by itself', async () => {
+        const sln = touch('App.sln');
+        touch('App.slnf');
+        expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: sln });
+        expect(ui.offered).toBe(0);
+    });
+
     it('a folder with a solution opens that solution', async () => {
         const sln = touch('App.sln');
         touch('src/A/A.csproj');

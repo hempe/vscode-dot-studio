@@ -3,7 +3,7 @@
 What is left to do, in the order that makes sense. What has been built is in the [history](history.md), what changed per release in the [changelog](../CHANGELOG.md), and what still needs a check in VS Code itself in [manual-testing.md](manual-testing.md).
 
 - **Bugs and small improvements** are [GitHub issues](https://github.com/hempe/vscode-dot-studio/issues) (labels `bug`, `enhancement`, `good first issue`, `help wanted`, `translation`); **Known bugs** below are only the ones that need something the issues can't give (a private solution, a reporter's answer).
-- **Next** is what we do next, in order: the checks on other systems first, then the rest.
+- **Next** is what we do next, in order.
 - **On request** is built when someone opens an issue on GitHub (or when the team needs it): ideas, bigger pieces that are parked, and what depends on something outside our hands.
 - **Not planned** is what we decided against; a change request brings it back.
 
@@ -13,39 +13,68 @@ Bugs are [GitHub issues labelled bug](https://github.com/hempe/vscode-dot-studio
 
 ## Next
 
-Checks and tests first, because they find the bugs:
-
-- [ ] From the code review, to check first on the other systems: the Windows glob/path handling of the `.sln` and `launch.json` watchers (A1-12) and the solution filter (A1-13), a deleted and recreated solution or project file (A1-14), the non-atomic project rename (A1-15), Attach to Process with non-ASCII paths (A5-12), AltGr+L takes Ctrl+Alt+L (A7-5); these are in the manual-testing list for a Windows machine
-- [ ] Automate manual checks: the spike works (`scripts/spikes/playwright`: VS Code through `_electron.launch`, the Solution Explorer's webview as a frame, rows read and the tree driven by keys, in an own Xvfb display; what it found is in its README); next, make it a test runner with a helper for the welcome dialog, the view and the frames, and the C# extension in the profile; then automate the entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick those entries only when the automated run has passed
-- [ ] More GIFs of the refactoring forms (Change Signature has one; Extract Class and Extract Superclass next; `scripts/screenshots/capture.sh`, scene `gif-change-signature` is the pattern: the clicks do not reach the form's webview under Xvfb, the keys do)
-- [ ] Port the features of [C# Solution Explorer](https://github.com/Jomblebee/csharp-solution-explorer) (jomblebee, MIT) that we lack, each tested (unit, integration with real `dotnet`, Playwright) and credited. Parts 1 (the Project Properties editor) and 2 (nested project references, newer package versions in the tree) are done; the parts and their state are in [Credits](credits.md). Code coverage (part 7) was on Not Planned until 2026-12-08 ("teams run coverage from a script"); the port brings it, Visual Studio-style in the Test Explorer, with the script way still documented.
-- [ ] Port the features of [vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer) (Fernando Escolar, MIT) that we lack, Visual Studio's way, tested and credited the same way (state in [Credits](credits.md)):
-  - [ ] More project types: `.esproj`, SDK-style `.sqlproj`, `.dcproj`, `.shproj`
-  - [ ] Convert to Central Package Management (`Directory.Packages.props`)
-  - [ ] NuGet versions (hover, update available) and completion of package ids and versions in project files and `Directory.*.props`
-  - [ ] The tree follows the active solution configuration
-  - [ ] Pre-build and post-build events in Project Properties (Build > Events)
-  - [ ] The Solution Explorer inside VS Code's Explorer (`location`)
-  - [ ] F# compile order: Add Above/Below, Move Up/Down
-  - [ ] `dotnet` output on Windows with a non-UTF-8 code page (check on a Chinese or Japanese Windows first)
-- [ ] Entity Framework, from [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT): **Generate SQL Script...** (`dotnet ef migrations script`, from one migration to another, idempotent as an option, for deployments) and **Update Database to Migration...** (pick a migration, also an earlier one to roll back); Visual Studio has them as `Script-Migration` and `Update-Database -Migration` in the Package Manager Console
-- [ ] From vscode-solution-explorer's issues (discovery 2026-12-08), bugs of ours:
-  - [ ] To check: Delete without a trash (WSL, Remote-SSH, containers; their #298, #155), a rename that only changes case on Windows and macOS (their #238), CPU after a branch switch (their #297)
-- [ ] From C# Solution Explorer's pull requests (discovery 2026-12-08), bugs of ours:
-  - [ ] To check: MSBuild worker processes left after our background `dotnet msbuild` runs and the Test Explorer's builds (count them with pgrep)
-- [ ] From the same issues, gaps: Add New Item on the solution and solution folders into Solution Items (their #226); opening `.slnf` solution filters (their #288; was Not Planned until 2026-12-08: Visual Studio opens them, unloaded projects and Save As Solution Filter; Unload Project already writes one); any MSBuild project type (their #327)
-- [ ] After both ports: go through the open issues of both projects (and their closed bugs) for the features we took over, so a bug of theirs does not come along (first Project Properties: jomblebee's launch profile and property editing issues)
-- [ ] After both ports: [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, no C# extension needed) as a third choice next to the two C# extensions; contribute to it what we need (our refactorings, starting without debugging). Before our own debugger and language server (the last two parts of the C# Solution Explorer port), see whether DotRush makes them unnecessary.
+- [ ] Automate the remaining entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick an entry only when the automated run has passed
 
 Then the small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)):
 
 - [ ] NuGet manager: Update and Consolidate restore the whole solution once when more than one project changed; a project of the solution that cannot restore for its own reasons then shows as a failed update. To check on Acme.Core, and restore only the projects that changed if it gets in the way
 
+## 1.4 (stable)
+
+1.3.0 goes out as a pre-release (odd minor). 1.4.0 is 1.3 plus the small fixes for bugs found in it, released as stable; no new features. Until 1.3.0 is released, fixes go into 1.3 itself; the `1.4` branch is made from the `v1.3.0` tag when the first fix for a released bug comes. If no bugs come up, 1.4.0 is 1.3 as it is.
+
+## Versions
+
+Odd minor versions bring features and go out as pre-releases; even ones are bug fixes only and go out as stable (decided 2026-12-17). Each feature passes the ship gate (its Playwright check on Linux and Windows, docs and image, zh-cn) before the next starts; what is not through the gate does not ship. 1.6 and 1.8 are bug fixes, like 1.4.
+
+## 1.5 (quick wins first, decided 2026-12-17)
+
+1. [ ] **Test Explorer follows test project changes without a build** (S-M, [#9](https://github.com/hempe/vscode-dot-studio/issues/9)): a changed test project file (a framework taken out of `TargetFrameworks`, a new test package) re-discovers that project, as jomblebee's does; and a missing runtime (`net8.0` not installed) gets a plain message naming the runtime instead of `dotnet`'s error
+2. [ ] **.NET Aspire** (S-M, check first): the AppHost is recognised as a startup project and F5 starts it — check whether the debugger attaches to the services and the dashboard link is offered; "Add .NET Aspire Orchestration" / ServiceDefaults through `dotnet new` templates
+3. [ ] **Container publish** (S-M): a publish profile option for the SDK's container publish (`dotnet publish -t:PublishContainer`: image name, tag, registry, base image; no Docker needed to build the image). Today profiles made in Visual Studio for a container registry only say "publish from Visual Studio"
+
+Alongside, docs and small checks:
+
+- [ ] **Out of scope, with reasons in the docs** (S): add the missing ones to Not Planned (Parallel Stacks / Tasks windows, IntelliTrace, Snapshot Debugger, Live Unit Testing, Settings.settings designer and T4 "Run Custom Tool" — legacy)
+- [ ] **"More code analysis" docs section** (S): ReSharper's 2500 inspections vs Roslyn's few hundred — Roslynator, Meziantou, the test-framework analyzers, `AnalysisMode`, `EnforceCodeStyleInBuild`; results show in our Error List (from the ReSharper for VS Code comparison, 2026-12-11, `docs/superpowers/plans/2026-12-11-resharper-vsc-comparison.md`, local)
+- [ ] **Two quick checks** (S each, build only if missing): Roslyn's "configure severity" code actions in VS Code; inline values while debugging with both C# extensions
+
+## 1.7
+
+1. [ ] **`.resx` editor, small** (S-M): a table of name / value / comment with add, remove and rename; culture files (`X.de.resx`) side by side; the generated `Designer.cs` comes from the build. The team uses `.resx` a little (local test tools); moved out of Not Planned 2026-12-11
+2. [ ] **Blazor WebAssembly: start and debug like Visual Studio** (M, about 2–3 days with checks in the real editor; findings 2026-12-15): a standalone WebAssembly app cannot be set as startup project today (its SDK `Microsoft.NET.Sdk.BlazorWebAssembly` is treated as a library); F5 on a Blazor Web App debugs only the server (no browser attached through the debugging proxy, so breakpoints in the client never hit). Needs the C# extension's `blazorwasm` debug type (standalone, and `hosted: true` for the server of a Blazor Web App) with the chosen launch profile's URL, everything that reads the startup project's launch entry accepting it, Ctrl+F5 still without the debugger, any Chromium-based browser found (Edge, Chrome, then Chromium, Brave, Vivaldi, Opera: the debugging proxy speaks the Chrome DevTools protocol, so they should attach through the JavaScript debugger's `runtimeExecutable`, to verify; Firefox and Safari cannot), and a server-only fallback with a message when none is installed, docs, zh-cn and a Playwright check. First check with Microsoft's C# extension and a real Chrome or Edge that a client breakpoint hits
+3. [ ] **Break on specific exceptions, documented** (S; probe 2026-12-17, `docs/superpowers/plans/2026-12-17-exception-settings-probe.md` on branch `probe/exception-settings`): VS Code already does it: Breakpoints section > right-click All Exceptions > Edit Condition... with a type (`System.InvalidOperationException`), a list without spaces, or `!Type` to exclude; works with Microsoft's debugger, and with netcoredbg once it announces that its filters take a condition (see Upstream fixes). A "Break on specific exceptions" part in docs/run-and-debug.md (the three forms, which filters are on by default per debugger, `"justMyCode": false` for exceptions thrown inside libraries), a row in visual-studio-comparison.md, zh-cn not needed (docs). No Visual Studio-style window: it would work with Microsoft's debugger only and VS Code re-sends its own exception settings over ours
+
+## 1.9 (later)
+
+- [ ] **ReSharper next to our extension** (S-M): try it with `JetBrains.resharper-code` installed (Playwright profile); JetBrains advise turning off Microsoft's C# extension, which silently breaks our F5, Debug Tests and refactorings — `csharpExtensionCheck.ts` detects it and says so once; a Troubleshooting section "Using with ReSharper for VS Code"
+- Wait for an issue: Go to Base for members, Value Tracking (through our server extension), live source-generator output, test-data inlay hints. Skip: postfix templates, smart completion, `.DotSettings`, JetBrains annotations, ReSharper Build
+
+Not planned for a version: Docker support / F5 inside a container (On request below: the team runs integration tests with Podman through Testcontainers, transparently); DotRush (#27, own branch, parked under On request).
+
+## Upstream fixes we can contribute
+
+Problems in the C# extensions, their debuggers or the language server that our users meet. Not ours to fix in this repository, but ours to fix upstream with a pull request (decided 2026-12-17: "it can be our problem, and a nice one to fix for the project"). Each starts with a reproduction and an issue; posting needs the user's OK.
+
+- [ ] **netcoredbg ignores `console`** (Samsung/netcoredbg, used by the Open VSX C# extension `muhammad-sammy.csharp`; found for [#20](https://github.com/hempe/vscode-dot-studio/issues/20), 2026-12-17): with `shinobi.debug.console` set to `externalTerminal` or `integratedTerminal` the app's input and output still go to the Debug Console and no console window opens, on Windows and Linux (Microsoft's debugger honours it). Likely needs DAP `runInTerminal` support in netcoredbg's launch, or the fork passing it through; `check-debug-console-open-vsx.mjs` asserts today's behaviour and flips when it is fixed
+- [ ] **netcoredbg: exception filters do not announce `supportsCondition`** (Samsung/netcoredbg `vscodeprotocol.cpp`; probe 2026-12-17): its "all" and "user-unhandled" filters take a condition (types, `!Type`) but VS Code greys out Edit Condition... because the filters don't say so; also readable labels ("All Exceptions", "User-Unhandled Exceptions"). Check for an open issue first; small
+- [ ] **netcoredbg: a Hot Reload request over DAP** (the path to Edit and Continue with an open debugger; see "Hot Reload with the debugger attached" below): netcoredbg applies deltas only over MI today
+- [ ] **Configure severity writes nothing after a new `.editorconfig`** (Roslyn's nested code action, both C# extensions; found 2026-12-17, `docs/code-analysis.md`): Ctrl+. > Configure severity fails ("Failed to make an edit for completion" in the C# log) while the `.editorconfig` is newer than the server's load of the solution, until the language server restarts
+- [ ] **No inline variable values with Microsoft's C# extension** (found 2026-12-17, `docs/run-and-debug.md`): with `debug.inlineValues` on, the Open VSX extension shows them and Microsoft's shows none, probably an inline-values provider that answers empty; to confirm in its source first
+- [x] **`dotnet.codeActions.exclude`**: in the Open VSX C# extension since 11.10.3 (muhammadsammy/free-vscode-csharp#118); offered to Microsoft's as [dotnet/vscode-csharp#10053](https://github.com/dotnet/vscode-csharp/pull/10053) (issue #10052), waiting for review
+- DotRush's asks (an extension-message request for our refactorings, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its picker and status bar item, hiding code actions): parked with DotRush under On request
+
 ## On request
 
 Ideas and small things, one line each:
 
-- [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects are planned with the other project types
+- [ ] Break when this type is thrown / Don't break on this type, from an exception stop (M, probe 2026-12-17): works on both debuggers by sending our own exception breakpoints, but the list is invisible in the Breakpoints section and has to be merged with VS Code's own settings, which it re-sends on every change
+- [ ] **Parked, 1.5 or later (decided 2026-12-17):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
+  - **Probe done 2026-12-16** (results in `docs/superpowers/plans/2026-12-11-dotrush-dropin-check.md` on the `dotrush` branch): with small fixes on that branch it works as a backend in VS Code and VSCodium (the solution loads, errors in the tree and the Error List, F5 with the launch profile and breakpoints, Ctrl+F5, Attach to Process, debugging tests). In the way for C# web apps: no Razor (its owner declined it), our refactorings cannot run in its server, Sync Namespaces gets no edits, its own Test Explorer cannot be turned off (every test twice)
+  - Not posted yet: the upstream asks listed in the probe's results (an extension-message request so our refactorings can run, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its own picker and status bar item, and a setting to hide code actions as `dotnet.codeActions.exclude` does in the other two; posting needs the user's OK)
+  - Soft dependency only, never `extensionDependencies` (decided 2026-12-11): each feature asks which C# extension is active what it can do, and menus hide what is missing
+- [ ] AltGr+L on keyboard layouts where it types a character (Polish `ł`; code review A7-5): on Windows AltGr is Ctrl+Alt, so our Ctrl+Alt+L (Visual Studio's Solution Explorer binding) may take it. Check with the Polish layout added in Windows' language settings (no such keyboard needed) if someone with such a layout reports it; they can rebind the key meanwhile
+- [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects show and build as generic MSBuild projects (see the port line above); the Docker launch itself stays on request
 - [ ] Scaffolding, Visual Studio's "New Scaffolded Item" (controllers with EF, Identity) (was Not Planned; asked for in vscode-solution-explorer's #229)
 - [ ] Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
 - [ ] Entity Framework: List Migrations, Bundle Migrations (`dotnet ef migrations bundle`), Optimize DbContext (compiled model) (from DotNav; Visual Studio has them as `Get-Migration`, `Bundle-Migration`, `Optimize-DbContext` in the Package Manager Console)
@@ -61,7 +90,8 @@ Ideas and small things, one line each:
 - [ ] Optional vulnerability script (a setting): a script gets the installed packages as JSON on stdin and prints findings (`packageId`, `version`, `severity`, advisory id, title, url), merged with `dotnet list package --vulnerable`, for an internal feed or a corporate scanner; only if someone asks
 - [ ] Scroll bars: the thumb fades in and out like VS Code's instead of showing while the mouse is over the area
 - [ ] Docs: a "Tidying up VS Code" page on hiding what our views replace (Run and Debug, Problems), with the right-click steps and a shared profile (VS Code has no setting for it)
-- [ ] Hot Reload with the debugger attached: not possible with netcoredbg (`dotnet watch` refuses assembly updates while a debugger is attached); revisit if a debugger that does Edit and Continue is available (Microsoft's, in Microsoft's C# extension)
+- [ ] Hot Reload with the debugger attached (was 1.4; probe 2026-12-15, `docs/superpowers/plans/2026-12-15-hot-reload-debug-probe.md` on branch `probe/hot-reload-debug`): not possible with either C# extension's debugger (the runtime refuses `dotnet watch`'s updates while one is attached, and after an applied update none can attach until a restart); only C# Dev Kit makes Microsoft's debugger apply changes. The real path is Edit and Continue in an open debugger: netcoredbg applies deltas only over MI, so it needs a hot-reload request in its DAP, the fork passing it through and Roslyn's deltas from us (XL, with the DotRush / own-debugger item). Until then the command says what it is: **Start with dotnet watch (Hot Reload)** (renamed 2026-12-17)
+- [ ] Start Without Debugging (Ctrl+F5) with Hot Reload, as in Visual Studio, where Ctrl+F5 has Hot Reload on: a setting that runs Ctrl+F5 under `dotnet watch` instead of a separate command; changes how Ctrl+F5 behaves (a rebuild on save, a restart after an edit it cannot apply), so only on request
 - [ ] Go to external sources, first look at what the C# extension has: its Roslyn server already navigates into metadata-as-source, decompiled code and SourceLink or embedded sources, switched by `dotnet.navigation.navigateToDecompiledSources` and `dotnet.navigation.navigateToSourceLinkAndEmbeddedSources` (both on by default in the Open VSX build 2.160.9; its command `csharp.showDecompilationTerms` shows the decompiler's terms). Nothing to build for the navigation itself; the gap is the UX: say what you landed in (a SourceLink file, embedded source, decompiled, metadata signatures only), and make it reachable from the Solution Explorer: Go to Definition from the package and assembly nodes under Dependencies (an assembly's types, a package's assemblies), so a library can be browsed without a call site
 - [ ] Debugger extras that matter day to day: inline variable values in the editor while stopped (the DAP gives the values; VS Code has an inline values feature for languages that provide it), dependent breakpoints (a breakpoint that is only armed after another one was hit), a better attach picker (we have one: see Attach to Process). Smart step into and set next statement need the engine to support them: netcoredbg has no smart step into and I do not know of set next statement there, so both depend on the netcoredbg-or-own-debugger question (parked, see the language server and debugger below); check netcoredbg's current feature list before promising either
 
@@ -100,7 +130,6 @@ The extension needs a C# extension for the language server and the debugger (`co
 - `packages.config` and old-style project files
 - Code navigation features that the C# extension already provides (Go to Definition, Find References, symbol search)
 - Diagnostic Tools / profiler UI (the `dotnet-trace`, `dotnet-counters` and `dotnet-gcdump` CLI tools cover it)
-- A `.resx` resource editor
 - Task List (`// TODO` comments)
 - Visual Studio's Git integration (also git status in the Solution Explorer): VS Code's Source Control view and Explorer cover it
 - The other publish targets of Visual Studio, with the `.pubxml` format it writes for each: Azure App Service (ZIP deploy through the Azure CLI), container registry (the SDK's container publish), FTP/FTPS, IIS Web Deploy (Windows only); folder publishing exists and profiles for the other targets are listed but publish from Visual Studio; to be built if someone opens an issue

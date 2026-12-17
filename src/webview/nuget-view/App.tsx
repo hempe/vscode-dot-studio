@@ -23,6 +23,12 @@ import { OpenAt, openAtTarget } from './openAt';
 
 const log = logger('NuGetReact');
 
+/** The fresh list with the ticks of the shown one: a package ticked before is ticked still, one no longer listed is gone */
+function keepTicks<L extends LocalNuGetPackage[] | null | undefined>(fresh: L, shown: LocalNuGetPackage[] | null | undefined): L {
+    const ticked = new Set(ensureArray(shown).filter(pkg => pkg.selected).map(pkg => pkg.id));
+    return (ticked.size === 0 || !fresh ? fresh : fresh.map(pkg => ticked.has(pkg.id) ? { ...pkg, selected: true } : pkg)) as L;
+}
+
 export const App: React.FC = () => {
     const [data, setData] = useState<NuGetViewData>({
         installedPackages: [],
@@ -65,6 +71,8 @@ export const App: React.FC = () => {
     const [consolidateLoaded, setConsolidateLoaded] = useState(false);
     const [selectedPackage, setSelectedPackage] = useState<LocalNuGetPackage | null>(null);
     const selectedPackageRef = useRef<LocalNuGetPackage | null>(null);
+    // The packages the running consolidation was asked for: its end unticks these, not one ticked since
+    const consolidating = useRef<Set<string>>(new Set());
 
     // Keep ref in sync with state
     useEffect(() => {
@@ -128,7 +136,7 @@ export const App: React.FC = () => {
     const transitiveShown = transitiveExpanded || advisoryFilterActive;
     // The feed Updates and Consolidate show packages of ('' = all): the ones to update from your own feed, say
     const [listSource, setListSource] = useState('');
-    const fromListSource = (pkg: LocalNuGetPackage) => !listSource || pkg.sourceName === listSource;
+    const fromListSource = (pkg: LocalNuGetPackage) => !listSource || (pkg.sourceNames ?? (pkg.sourceName ? [pkg.sourceName] : [])).includes(listSource);
     const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource);
 
     // Fetch data when includePrerelease changes
@@ -158,11 +166,13 @@ export const App: React.FC = () => {
                     log.debug('NuGet React: Processed installed packages:', safeData.installedPackages);
                     log.debug('NuGet React: Processed consolidate packages:', safeData.consolidatePackages);
 
-                    // The host sends no search results and no consolidate list with a refresh (after an install, a restore): keep what is shown
+                    // The host sends no search results and no consolidate list with a refresh (after an install, a restore): keep what is shown.
+                    // A refresh also comes unasked (a props file changed, an evaluation ended): the ticked packages stay ticked
                     setData(prev => ({
                         ...safeData,
+                        updatesAvailable: keepTicks(safeData.updatesAvailable, prev.updatesAvailable),
                         searchResults: safeData.searchResults?.length ? safeData.searchResults : prev.searchResults,
-                        consolidatePackages: safeData.consolidatePackages?.length ? safeData.consolidatePackages : prev.consolidatePackages,
+                        consolidatePackages: safeData.consolidatePackages?.length ? keepTicks(safeData.consolidatePackages, prev.consolidatePackages) : prev.consolidatePackages,
                         sources: safeData.sources ?? prev.sources,
                         sourceMapping: safeData.sourceMapping ?? prev.sourceMapping,
                         manageSources: safeData.manageSources ?? prev.manageSources,
@@ -312,16 +322,19 @@ export const App: React.FC = () => {
                         log.debug(`NuGet React: Refreshing data after successful bulk consolidate`);
                         // Reset consolidate loaded state to trigger a fresh reload
                         setConsolidateLoaded(false);
-                        // Clear all selections after successful consolidation
+                        // Untick what was consolidated: the new list comes before the end (the other tabs are refreshed in between),
+                        // and a package ticked in it meanwhile stays ticked
+                        const done = consolidating.current;
                         setData(prevData => ({
                             ...prevData,
-                            consolidatePackages: prevData.consolidatePackages?.map(p => ({ ...p, selected: false })) || []
+                            consolidatePackages: prevData.consolidatePackages?.map(p => done.has(p.id) ? { ...p, selected: false } : p) || []
                         }));
                     }
                     break;
                 case 'consolidatePackages':
                     log.debug('NuGet React: Received consolidate packages:', message.payload.consolidatePackages);
-                    setData(prev => ({ ...prev, consolidatePackages: ensureArray(message.payload.consolidatePackages) }));
+                    // The list read again (Refresh, after a consolidation) can answer after a package was ticked: the tick stays
+                    setData(prev => ({ ...prev, consolidatePackages: keepTicks(ensureArray(message.payload.consolidatePackages), prev.consolidatePackages) }));
                     setConsolidateLoading(false);
                     setConsolidateLoaded(true);
                     break;
@@ -616,9 +629,12 @@ export const App: React.FC = () => {
         return selectedCount === filteredUpdates.length;
     };
 
+    const selectedUpdatesCount = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected).length;
+    const selectedConsolidateCount = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected).length;
+
     const handleBulkUpdate = () => {
-        // What is shown: a package the filter hides is not updated
-        const selectedPackages = filteredUpdates.filter(pkg => pkg.selected);
+        // Selected is selected: a ticked package a filter hides is updated too
+        const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
             setLoading(true);
             sendToBackend({
@@ -654,9 +670,11 @@ export const App: React.FC = () => {
     };
 
     const handleBulkConsolidate = () => {
-        const selectedPackages = filteredConsolidate.filter(pkg => pkg.selected);
+        // Selected is selected: a ticked package a filter hides is consolidated too
+        const selectedPackages = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
             setLoading(true);
+            consolidating.current = new Set(selectedPackages.map(pkg => pkg.id));
             sendToBackend({
                 type: 'bulkConsolidatePackages',
                 payload: {
@@ -1009,11 +1027,11 @@ export const App: React.FC = () => {
                         disabled={
                             initializing ||
                             loading ||
-                            !filteredUpdates.some(pkg => pkg.selected)
+                            selectedUpdatesCount === 0
                         }
                         appearance="primary"
                     >
-                        {t('Update Selected')}
+                        {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -1236,11 +1254,11 @@ export const App: React.FC = () => {
                             initializing ||
                             loading ||
                             consolidateLoading ||
-                            !filteredConsolidate.some(pkg => pkg.selected)
+                            selectedConsolidateCount === 0
                         }
                         appearance="primary"
                     >
-                        {t('Consolidate')}
+                        {selectedConsolidateCount > 0 ? t('Consolidate ({0})', selectedConsolidateCount) : t('Consolidate')}
                     </Button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>

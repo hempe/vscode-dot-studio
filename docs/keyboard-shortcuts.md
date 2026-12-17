@@ -14,11 +14,14 @@ Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does 
 | Ctrl+X | Cut the file or folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
 | Ctrl+V | Paste into the project or folder (macOS: Cmd+V) | Solution Explorer |
 | F2 | Rename | Solution Explorer |
-| F2 | Rename Symbol; when the file is named after the type renamed, offers to rename the file too | C# editor |
+| F2 | Rename Symbol; when the file is named after the type renamed, offers to rename the file too (also from the context menu and the palette) | C# editor |
 | Delete | Delete a file or folder; remove a solution folder, solution item or reference (macOS: Cmd+Backspace) | Solution Explorer |
-| Ctrl+Shift+A | Add New Item... (macOS: Cmd+Shift+A) | Solution Explorer, on a project or folder |
+| Ctrl+Shift+A | Add New Item... (macOS: Cmd+Shift+A); on the solution or a solution folder, a new solution item | Solution Explorer, on the solution, a solution folder, a project or folder |
 | Shift+Alt+A | Add Existing Item... | Solution Explorer, on a project or folder |
+| Shift+Alt+A | Add Solution Item... (Visual Studio's Add Existing Item): an existing file as a solution item | Solution Explorer, on the solution or a solution folder |
 | Alt+Enter | Properties of the project: its Properties tab (Application, Build, Package, Debug) | Solution Explorer, on a project |
+| Alt+Up | Move Up: one place up in the F# compile order ([F# compile order](solution-explorer.md#f-compile-order)) | Solution Explorer, on a file or folder of an F# project |
+| Alt+Down | Move Down: one place down in the F# compile order | Solution Explorer, on a file or folder of an F# project |
 
 Keys in the Solution Explorer act on the node that has focus. Which commands each node offers: [Context menus](context-menus.md).
 
@@ -59,7 +62,7 @@ What a Visual Studio user reaches for, and what it is in VS Code (with the C# ex
 | Ctrl+. | Ctrl+. | Quick actions and refactorings |
 | Ctrl+R, Ctrl+R | **F2** (in the editor) | Rename symbol |
 | Ctrl+K, Ctrl+C / Ctrl+K, Ctrl+U | Ctrl+K Ctrl+C / Ctrl+K Ctrl+U | Comment / uncomment lines (also Ctrl+/) |
-| Ctrl+K, Ctrl+D | **Ctrl+Shift+I** (Windows: Shift+Alt+F) | Format document |
+| Ctrl+K, Ctrl+D | **Shift+Alt+F** (Linux: Ctrl+Shift+I) | Format document |
 | Ctrl+T / Ctrl+, | **Ctrl+P** (files), **Ctrl+T** (symbols) | Go to all |
 | Ctrl+R, T / Ctrl+R, Ctrl+T | **Ctrl+; C** / **Ctrl+; Ctrl+C** | Run / debug the test at the cursor |
 | Ctrl+R, A | **Ctrl+; A** | Run all tests |

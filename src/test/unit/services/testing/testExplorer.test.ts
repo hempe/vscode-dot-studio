@@ -28,7 +28,11 @@ jest.mock('vscode', () => {
             item.children = new Collection(item);
             return item;
         },
-        createRunProfile: (label: string, kind: number, handler: Function) => controller.profiles.push({ label, kind, handler }),
+        createRunProfile: (label: string, kind: number, handler: Function) => {
+            const profile = { label, kind, handler };
+            controller.profiles.push(profile);
+            return profile;
+        },
         createTestRun: () => {
             const events: string[] = [];
             const run = {
@@ -40,6 +44,8 @@ jest.mock('vscode', () => {
                 failed: (item: any, message: any) => { events.push(`failed ${item.label}`); run.messages.set(item.label, message); },
                 errored: (item: any, message: any) => { events.push(`errored ${item.label}`); run.messages.set(item.label, message); },
                 appendOutput: (text: string) => { run.output.push(text); },
+                coverage: [] as any[],
+                addCoverage: (coverage: any) => { run.coverage.push(coverage); },
                 end: () => events.push('end'),
             };
             runs.push(run);
@@ -48,10 +54,21 @@ jest.mock('vscode', () => {
         dispose: () => { },
     };
     const disposable = { dispose: () => { } };
+    const statusItems: any[] = [];
+    const createStatusBarItem = (id: string) => {
+        const item: any = {
+            id, texts: [] as string[], visible: false, disposed: false,
+            set text(value: string) { item.texts.push(value); }, get text() { return item.texts.at(-1); },
+            show() { item.visible = true; }, hide() { item.visible = false; }, dispose() { item.disposed = true; item.visible = false; },
+        };
+        statusItems.push(item);
+        return item;
+    };
     return {
-        controller, runs, TestMessage,
+        controller, runs, TestMessage, statusItems,
+        StatusBarAlignment: { Left: 1, Right: 2 },
         tests: { createTestController: () => controller },
-        TestRunProfileKind: { Run: 1, Debug: 2 },
+        TestRunProfileKind: { Run: 1, Debug: 2, Coverage: 3 },
         Uri: { file: (p: string) => ({ fsPath: require('path').normalize(p) }) },
         Range: class { constructor(public startLine: number, public startCharacter: number, public endLine: number, public endCharacter: number) { } },
         Location: class { constructor(public uri: unknown, public range: unknown) { } },
@@ -59,7 +76,7 @@ jest.mock('vscode', () => {
         debug: { onDidStartDebugSession: () => disposable },
         workspace: { workspaceFolders: undefined, saveAll: async () => true },
         commands: { executeCommand: async () => undefined },
-        window: { showInformationMessage: async (message: string) => { messages.push(message); } },
+        window: { showInformationMessage: async (message: string) => { messages.push(message); }, showErrorMessage: async (message: string) => { messages.push(message); }, createStatusBarItem },
         messages,
         TestRunRequest: class { constructor(public include?: any[], public exclude?: any[]) { } },
         CancellationTokenSource: class {
@@ -74,7 +91,7 @@ import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplor
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
 import { DEFAULT_RUN_SETTINGS } from '../../../../services/testing/runSettings';
-import { MONO_DEBUG_UNSUPPORTED } from '../../../../services/testing/monoVsTest';
+import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED } from '../../../../services/testing/monoVsTest';
 
 const recording = fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/testing-platform/X3.jsonl'), 'utf8')
     .split('\n').filter(Boolean).map(line => JSON.parse(line));
@@ -110,9 +127,14 @@ function explorer(overrides: Record<string, unknown> = {}) {
         build: async () => true,
         start: async (_project, args) => replayApp(args),
         modified: () => 1,
+        documentSymbols: async () => undefined,
+        readSource: (file: string) => native(file) === native('/repo/X3/MathTests.cs') ? MATH_TESTS : undefined,
         ...overrides,
     });
 }
+
+/** The source of the recorded X3 tests: the class on line 3, its tests on lines 4 to 6 */
+const MATH_TESTS = ['namespace X3.Math;', '', 'public class MathTests {', '    [Fact] public void Adds() { }', '    [Fact] public void Fails() { }', '    [Theory] public void Positive(int x) { }', '}'].join('\n');
 
 const outline = (items: any, indent = ''): string[] => {
     const lines: string[] = [];
@@ -126,6 +148,7 @@ describe('TestExplorer', () => {
         mock.controller.profiles.length = 0;
         mock.runs.length = 0;
         mock.messages.length = 0;
+        mock.statusItems.length = 0;
     });
 
     it('shows the discovered tests of test projects only', async () => {
@@ -133,13 +156,27 @@ describe('TestExplorer', () => {
         expect(outline(mock.controller.items)).toEqual([
             'X3',
             '  X3.Math',
-            '    MathTests :4',
+            '    MathTests :3',
             '      Adds :4',
             '      Fails :5',
             '      Positive :6',
             '        x: 1 :6',
             '        x: 2 :6',
         ]);
+    });
+
+    it('gives a class the line of its declaration, not of its first test (one glyph each in the gutter)', async () => {
+        await explorer({ documentSymbols: async () => [{ name: 'MathTests', kind: 4, range: { start: { line: 1 }, end: { line: 7 } }, selectionRange: { start: { line: 1 } }, children: [] }] }).refresh(false);
+        expect(outline(mock.controller.items)).toContain('    MathTests :2');
+    });
+
+    it('gives a class no line when its declaration is not found, or is on a line of its tests', async () => {
+        await explorer({ readSource: () => 'public class Other { }' }).refresh(false);
+        expect(outline(mock.controller.items)).toContain('    MathTests');
+
+        await explorer({ readSource: () => ['', '', '', 'public class MathTests { [Fact] public void Adds() { }', '}'].join('\n') }).refresh(false);
+        expect(outline(mock.controller.items)).toContain('    MathTests');
+        expect(outline(mock.controller.items)).toContain('      Adds :4');
     });
 
     it('does not keep the test items of earlier discoveries (review A5-1)', async () => {
@@ -170,6 +207,54 @@ describe('TestExplorer', () => {
         const message = testRun.messages.get('Fails');
         expect(message.message).toMatch(/^Assert.Equal\(\) Failure: Values differ[\s\S]*at X3.Math.MathTests.Fails\(\)/);
         expect(message.location.range.startLine).toBe(4);
+    });
+
+    describe('the time estimate in the status bar', () => {
+        const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
+        const durationStore = () => {
+            let value: unknown;
+            const saved: any[] = [];
+            return { saved, get: () => value, update: (next: unknown) => { value = next; saved.push(next); } };
+        };
+        const texts = (item: any) => item.texts.map((text: string) => text.replace(/^\$\(loading~spin\) /, ''));
+
+        it('counts the results of a run, gone at its end, which stores the durations', async () => {
+            const durations = durationStore();
+            await explorer({ durations }).refresh(false);
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            const [item] = mock.statusItems;
+            expect(texts(item)[0]).toMatch(/^Tests: 0\/\d+ · estimating…$/);
+            expect(texts(item)).toContainEqual(expect.stringMatching(/^Tests: [1-9]\d*\/\d+ · /));
+            expect(item.disposed).toBe(true);
+            expect(durations.saved).toHaveLength(1);
+            expect(Object.keys(durations.saved[0].tests).length).toBeGreaterThan(2);
+        });
+
+        it('estimates the next run from the durations of the last one', async () => {
+            const durations = durationStore();
+            await explorer({ durations }).refresh(false);
+            const [run] = mock.controller.profiles;
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            await run.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(texts(mock.statusItems[1])[0]).toMatch(/^Tests: 0\/\d+ · less than a minute left$/);
+            expect(durations.saved[1].run).toBe(2);
+        });
+
+        it('is not shown for Debug (a breakpoint is no test time)', async () => {
+            const durations = durationStore();
+            await explorer({ durations, start: async (_project: unknown, args: string[]) => replayApp(args) }).refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(mock.statusItems).toEqual([]);
+            expect(durations.saved).toEqual([]);
+        });
     });
 
     it('saves open edits before it builds, once per run, as Visual Studio does (their #329)', async () => {
@@ -414,7 +499,7 @@ describe('TestExplorer', () => {
             expect(outline(mock.controller.items)).toEqual([
                 'Shop.Core.XUnit2Tests',
                 '  Shop.Core.XUnit2Tests.Pricing',
-                '    BulkDiscountTests :10',
+                '    BulkDiscountTests',
                 '      NoDiscountBelowTen :10',
                 '      FailsOnPurpose :16',
                 '      TenPercentFromTen :24',
@@ -422,7 +507,7 @@ describe('TestExplorer', () => {
                 '        quantity: 20, expected: 20 :24',
                 'Shop.Core.NUnitTests',
                 '  Shop.Core.NUnitTests.Orders',
-                '    OrderTests :10',
+                '    OrderTests',
                 '      CountsQuantities :25',
                 '        1 :25',
                 '        3 :25',
@@ -443,6 +528,19 @@ describe('TestExplorer', () => {
             expect(testRun.events).toEqual(expect.arrayContaining(['passed NoDiscountBelowTen', 'failed FailsOnPurpose', 'passed quantity: 10, expected: 10', 'passed quantity: 20, expected: 20']));
             expect(testRun.messages.get('FailsOnPurpose').message).toMatch(/^Assert.Equal\(\) Failure[\s\S]*BulkDiscountTests.cs:line 17/);
             expect(testRun.messages.get('FailsOnPurpose').location.range.startLine).toBe(15);
+        });
+
+        it('holds the time estimate back while they run (their results come in batches)', async () => {
+            const tests = vstestExplorer('XUnit2Tests-discover');
+            await tests.refresh(false);
+            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('XUnit2Tests-run')(port);
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [mock.controller.items.get(xunit2)], exclude: [] }, token);
+
+            const [item] = mock.statusItems;
+            expect(item.texts.map((text: string) => text.replace(/^\$\(loading~spin\) /, ''))).toContainEqual(expect.stringMatching(/^Tests: \d+\/\d+ · running…$/));
+            expect(item.disposed).toBe(true);
         });
 
         it('runs the selected tests only, passing VSTest their test cases', async () => {
@@ -637,9 +735,9 @@ describe('TestExplorer', () => {
                 expect(mock.runs[0].messages.get('SumsTheLines').message).toBe(MONO_DEBUG_UNSUPPORTED);
             });
 
-            it('debugs them on Windows like other VSTest projects', async () => {
+            it('debugs them on Windows like other VSTest projects (with the clr debugger of Microsoft\'s C# extension)', async () => {
                 const attached: number[] = [];
-                const tests = netFramework({ platform: () => 'win32', attachDebugger: async (_project: unknown, processId: number) => { attached.push(processId); return true; } });
+                const tests = netFramework({ platform: () => 'win32', clrDebugger: () => true, attachDebugger: async (_project: unknown, processId: number) => { attached.push(processId); return true; } });
                 await tests.refresh(false);
                 (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-debug')(port);
                 const [, debug] = mock.controller.profiles;
@@ -648,6 +746,67 @@ describe('TestExplorer', () => {
 
                 expect(attached).toHaveLength(1);
             });
+
+            it('says on Windows that debugging them needs the clr debugger of Microsoft\'s C# extension (the Open VSX one\'s netcoredbg debugs .NET only)', async () => {
+                const tests = netFramework({ platform: () => 'win32', clrDebugger: () => false });
+                await tests.refresh(false);
+                const started: unknown[] = [];
+                (tests as any).deps.startVsTest = async (project: unknown) => { started.push(project); throw new Error('not started'); };
+                const [, debug] = mock.controller.profiles;
+
+                await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
+
+                expect(started).toEqual([]);
+                expect(mock.runs[0].output.join('')).toContain(clrDebuggerMissing());
+            });
+        });
+    });
+
+    describe('Microsoft.Testing.Platform apps on .NET Framework (xUnit v3 net472)', () => {
+        const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
+        const netFrameworkApp = (platform: NodeJS.Platform, overrides: Record<string, unknown> = {}) => {
+            const starts: boolean[] = [];
+            const tests = explorer({
+                evaluate: async (p: string) => ({ projectPath: p, targetPath: '/repo/X3/bin/Debug/net472/X3.exe', testingPlatform: true, netFramework: true }),
+                platform: () => platform,
+                start: async (_project: unknown, args: string[], debug: boolean) => { starts.push(debug); return replayApp(args); },
+                ...overrides,
+            });
+            return { tests, starts };
+        };
+
+        it('are not started in the debugger outside Windows: debugging them is refused', async () => {
+            const { tests, starts } = netFrameworkApp('linux');
+            await tests.refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(starts).not.toContain(true);
+            expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
+            expect(mock.runs[0].events).toContain('errored Adds');
+        });
+
+        it('are started in the debugger on Windows', async () => {
+            const { tests, starts } = netFrameworkApp('win32', { clrDebugger: () => true });
+            await tests.refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(starts).toContain(true);
+            expect(mock.runs[0].events).toContain('passed Adds');
+        });
+
+        it('are refused on Windows without Microsoft\'s C# extension (the clr debugger)', async () => {
+            const { tests, starts } = netFrameworkApp('win32', { clrDebugger: () => false });
+            await tests.refresh(false);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(starts).not.toContain(true);
+            expect(mock.runs[0].output.join('')).toContain(clrDebuggerMissing());
         });
     });
 
@@ -709,10 +868,218 @@ describe('TestExplorer', () => {
     });
 });
 
+describe('Run with Coverage', () => {
+    const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
+    const xunit2 = '/repo/tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj';
+    const assets = (packages: Record<string, string>) => JSON.stringify({
+        targets: { 'net10.0': Object.fromEntries(Object.entries(packages).map(([id, version]) => [`${id}/${version}`, { type: 'package' }])) },
+        project: { frameworks: { 'net10.0': { dependencies: Object.fromEntries(Object.keys(packages).map(id => [id, {}])) } } },
+    });
+    /** A report of the run (what the collector wrote), as coverlet writes it */
+    const cobertura = (hits: number) => `<coverage><sources><source>/</source></sources><packages><package><classes>
+        <class name="Shop.Core.Pricing" filename="repo/src/Shop.Core/Pricing.cs"><lines><line number="5" hits="${hits}" branch="False" /><line number="6" hits="0" branch="False" /></lines></class>
+        </classes></package></packages></coverage>`;
+    /** dotnet test's TRX of the xUnit v2 project: the ids VSTest discovered, one by name only (another id) */
+    const trx = `<TestRun><Results>
+        <UnitTestResult testId="24f5db00-c8ad-6ec7-9416-f27241e3be66" testName="Shop.Core.XUnit2Tests.Pricing.BulkDiscountTests.NoDiscountBelowTen" duration="00:00:00.0100000" outcome="Passed" />
+        <UnitTestResult testId="00000000-0000-0000-0000-000000000001" testName="Shop.Core.XUnit2Tests.Pricing.BulkDiscountTests.FailsOnPurpose" outcome="Failed"><Output><ErrorInfo><Message>Assert.Equal() Failure</Message></ErrorInfo></Output></UnitTestResult>
+        </Results><TestDefinitions>
+        <UnitTest id="00000000-0000-0000-0000-000000000001"><TestMethod className="Shop.Core.XUnit2Tests.Pricing.BulkDiscountTests" name="FailsOnPurpose" /></UnitTest>
+        </TestDefinitions></TestRun>`;
+
+    function coverageDeps(overrides: Record<string, unknown> = {}) {
+        const calls: string[] = [];
+        const sink = { added: [] as any[], cleared: [] as string[], add: (_run: unknown, report: any) => sink.added.push(report), clear: (reason: string) => sink.cleared.push(reason), dispose: () => { } };
+        const files: Record<string, string> = {};
+        const deps = {
+            view: () => sink,
+            readAssets: () => assets({ 'coverlet.collector': '6.0.4' }),
+            solutionRunSettings: () => '/repo/.runsettings',
+            directory: () => { calls.push('directory'); return '/tmp/coverage/1'; },
+            dotnetTest: async (args: string[]) => {
+                calls.push(`dotnet ${args.join(' ')}`);
+                files[native('/tmp/coverage/1/results.trx')] = trx;
+                files[native('/tmp/coverage/1/a/coverage.cobertura.xml')] = cobertura(1);
+                return 1;
+            },
+            findReports: () => Object.keys(files).filter(file => file.endsWith('.xml')),
+            readFile: (file: string) => files[native(file)],
+            removeDirectory: (dir: string) => calls.push(`remove ${dir}`),
+            offerCodeCoverage: async (names: string[]) => { calls.push(`offer ${names.join(', ')}`); return 'without' as const; },
+            addCodeCoverage: async (project: string, version: string | undefined) => { calls.push(`add ${path.basename(project)} ${version}`); return undefined; },
+            ...overrides,
+        };
+        return { deps, calls, sink, files };
+    }
+
+    const vstestExplorer = (coverage: ReturnType<typeof coverageDeps>) => explorer({
+        projects: () => [xunit2],
+        readProject: () => '<Project><ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /></ItemGroup></Project>',
+        evaluate: async (p: string) => ({ projectPath: p, targetPath: '/repo/tests/Shop.Core.XUnit2Tests/bin/Debug/net10.0/Shop.Core.XUnit2Tests.dll', testingPlatform: false, vstestConsolePath: '/sdk/vstest.console.dll' }),
+        startVsTest: async (_project: any, port: number) => replayVsTest('XUnit2Tests-discover')(port),
+        coverage: coverage.deps,
+    });
+    const profile = (kind: number) => mock.controller.profiles.find((candidate: any) => candidate.kind === kind);
+
+    beforeEach(() => {
+        mock.controller.items.replace([]);
+        mock.controller.profiles.length = 0;
+        mock.runs.length = 0;
+        mock.messages.length = 0;
+    });
+
+    it('adds a third profile, Run with Coverage, only with coverage', async () => {
+        explorer();
+        expect(mock.controller.profiles.map((candidate: any) => candidate.label)).toEqual(['Run', 'Debug']);
+        mock.controller.profiles.length = 0;
+        vstestExplorer(coverageDeps());
+        expect(mock.controller.profiles.map((candidate: any) => [candidate.label, candidate.kind])).toEqual([['Run', 1], ['Debug', 2], ['Run with Coverage', 3]]);
+    });
+
+    it('VSTest with coverlet.collector: dotnet test with XPlat Code Coverage and the run settings, results from the TRX, the report to the coverage view', async () => {
+        const coverage = coverageDeps();
+        await vstestExplorer(coverage).refresh(false);
+
+        await profile(3).handler({ include: [mock.controller.items.get(xunit2)], exclude: [] }, token);
+
+        expect(coverage.calls).toEqual([
+            'directory',
+            `dotnet test ${xunit2} --no-build --configuration Debug --collect XPlat Code Coverage --settings /repo/.runsettings --results-directory /tmp/coverage/1 --logger trx;LogFileName=results.trx --nologo`,
+            'remove /tmp/coverage/1',
+        ]);
+        const [testRun] = mock.runs;
+        expect(testRun.events).toEqual(expect.arrayContaining(['passed NoDiscountBelowTen', 'failed FailsOnPurpose']));
+        expect(testRun.messages.get('FailsOnPurpose').message).toBe('Assert.Equal() Failure');
+        expect(coverage.sink.added).toHaveLength(1);
+        expect(Object.fromEntries(coverage.sink.added[0].get(native('/repo/src/Shop.Core/Pricing.cs')))).toEqual({ 5: { hits: 1 }, 6: { hits: 0 } });
+        expect(testRun.events.at(-1)).toBe('end');
+        // A coverage run does not clear what it is about to show
+        expect(coverage.sink.cleared).toEqual([]);
+    });
+
+    it('a selection runs with a filter of the tests\' names; the project\'s RunSettingsFilePath comes before the solution\'s file', async () => {
+        const coverage = coverageDeps();
+        const tests = vstestExplorer(coverage);
+        (tests as any).deps.evaluate = async (p: string) => ({ projectPath: p, targetPath: '/repo/tests/Shop.Core.XUnit2Tests/bin/Debug/net10.0/Shop.Core.XUnit2Tests.dll', testingPlatform: false, vstestConsolePath: '/sdk/vstest.console.dll', runSettingsPath: '/repo/tests/tests.runsettings' });
+        await tests.refresh(false);
+        const failing = mock.controller.items.get(xunit2).children.get('namespace:Shop.Core.XUnit2Tests.Pricing').children.get('class:Shop.Core.XUnit2Tests.Pricing.BulkDiscountTests').children.get('b880f483-e65e-b213-2509-2f7b0589b78f');
+
+        await profile(3).handler({ include: [failing], exclude: [] }, token);
+
+        expect(coverage.calls[1]).toContain('--settings /repo/tests/tests.runsettings');
+        expect(coverage.calls[1]).toContain('--filter FullyQualifiedName=Shop.Core.XUnit2Tests.Pricing.BulkDiscountTests.FailsOnPurpose --nologo');
+    });
+
+    it('VSTest without coverlet: Microsoft\'s collector in Cobertura format', async () => {
+        const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.CodeCoverage': '18.0.1' }) });
+        await vstestExplorer(coverage).refresh(false);
+
+        await profile(3).handler({ include: [mock.controller.items.get(xunit2)], exclude: [] }, token);
+
+        expect(coverage.calls[1]).toContain('--collect Code Coverage;Format=Cobertura');
+    });
+
+    it('a normal run clears the coverage shown, before it runs', async () => {
+        const coverage = coverageDeps();
+        const tests = vstestExplorer(coverage);
+        await tests.refresh(false);
+        (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('XUnit2Tests-run')(port);
+
+        await profile(1).handler({ include: [mock.controller.items.get(xunit2)], exclude: [] }, token);
+
+        expect(coverage.sink.cleared).toEqual(['a test run started']);
+        expect(coverage.calls).toEqual([]);
+    });
+
+    describe('Microsoft.Testing.Platform', () => {
+        const mtpExplorer = (coverage: ReturnType<typeof coverageDeps>, started: string[][]) => explorer({
+            coverage: coverage.deps,
+            start: async (_project: unknown, args: string[]) => { started.push(args); return replayApp(args); },
+        });
+
+        it('with Microsoft.Testing.Extensions.CodeCoverage: the server-mode run gets --coverage in Cobertura format into the results folder', async () => {
+            const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.Testing.Extensions.CodeCoverage': '18.12.0', 'Microsoft.Testing.Platform': '2.5.0' }) });
+            coverage.files[native('/tmp/coverage/1/x.cobertura.xml')] = cobertura(3);
+            const started: string[][] = [];
+            await mtpExplorer(coverage, started).refresh(false);
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(started[started.length - 1].slice(-5)).toEqual(['--coverage', '--coverage-output-format', 'cobertura', '--results-directory', '/tmp/coverage/1']);
+            expect(mock.runs[0].events).toEqual(expect.arrayContaining(['passed Adds', 'failed Fails']));
+            expect(Object.fromEntries(coverage.sink.added[0].get(native('/repo/src/Shop.Core/Pricing.cs')))).toEqual({ 5: { hits: 3 }, 6: { hits: 0 } });
+        });
+
+        it('without a collector: one question; Run without coverage runs it as Run does', async () => {
+            const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.Testing.Platform': '1.9.1' }) });
+            const started: string[][] = [];
+            await mtpExplorer(coverage, started).refresh(false);
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(coverage.calls).toEqual(['offer X3']);
+            expect(started[started.length - 1]).not.toContain('--coverage');
+            expect(mock.runs[0].events).toEqual(expect.arrayContaining(['passed Adds']));
+            expect(coverage.sink.added).toEqual([]);
+        });
+
+        it('without a collector: Add adds Microsoft.Testing.Extensions.CodeCoverage for the project\'s platform version, then runs with coverage', async () => {
+            let added = false;
+            const coverage = coverageDeps({
+                readAssets: () => assets(added ? { 'Microsoft.Testing.Platform': '1.9.1', 'Microsoft.Testing.Extensions.CodeCoverage': '18.0.6' } : { 'Microsoft.Testing.Platform': '1.9.1' }),
+                offerCodeCoverage: async () => 'add' as const,
+            });
+            coverage.deps.addCodeCoverage = async (project: string, version: string | undefined) => { coverage.calls.push(`add ${path.basename(project)} ${version}`); added = true; return undefined; };
+            const started: string[][] = [];
+            await mtpExplorer(coverage, started).refresh(false);
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(coverage.calls).toEqual(['add X3.csproj 1.9.1', 'directory', 'remove /tmp/coverage/1']);
+            expect(started[started.length - 1]).toContain('--coverage');
+        });
+
+        it('without a collector: Cancel skips the project\'s tests', async () => {
+            const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.Testing.Platform': '1.9.1' }), offerCodeCoverage: async () => undefined });
+            const started: string[][] = [];
+            await mtpExplorer(coverage, started).refresh(false);
+            const discoveries = started.length;
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(started.length).toBe(discoveries);
+            expect(mock.runs[0].events).toEqual(expect.arrayContaining(['skipped Adds', 'skipped Fails']));
+        });
+
+        it('without a collector: the tests Cancel skips keep the durations of their last run (0 ms would make the next estimate too low)', async () => {
+            let value: any;
+            const saved: any[] = [];
+            const durations = { get: () => value, update: (next: unknown) => { value = next; saved.push(next); } };
+            const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.Testing.Platform': '1.9.1' }), offerCodeCoverage: async () => undefined });
+            await explorer({ coverage: coverage.deps, durations, start: async (_project: unknown, args: string[]) => replayApp(args) }).refresh(false);
+            await profile(1).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+            const measured = JSON.parse(JSON.stringify(value.tests));
+            expect(Object.keys(measured).length).toBeGreaterThan(0);
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(mock.runs[1].events).toEqual(expect.arrayContaining(['skipped Adds']));
+            expect(value.tests).toEqual(measured);
+        });
+    });
+});
+
 describe('testBuildArgs (the build before a test run)', () => {
     it('gets the build options, as every build the extension starts (Visual Studio: Tools > Options > Build and Run)', () => {
         const { testBuildArgs } = require('../../../../services/testing/testExplorer');
         expect(testBuildArgs('/repo/X3/X3.csproj', 'Debug', 'net10.0', false, ['-maxCpuCount:2', '-nodeReuse:false'])).toEqual(
             ['build', '/repo/X3/X3.csproj', '--configuration', 'Debug', '--framework', 'net10.0', '-nologo', '-consoleLoggerParameters:NoSummary', '-maxCpuCount:2', '-nodeReuse:false']);
+    });
+
+    it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'detailed')).toEqual(
+            ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed']);
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal')).not.toContain('-verbosity:minimal');
     });
 });

@@ -233,10 +233,12 @@ public static class UseBaseTypeEngine
             Name = existing.Name,
             Allows = s =>
             {
-                if (IsObjectMember(s) || implementing.Contains(s.OriginalDefinition)) { return true; }
+                if (IsObjectMember(s)) { return true; }
+                // the member itself, or what it overrides: the class can get an interface member through an override of the base
+                // class's member that implements it (an abstract Amount in the base class, the override in the class)
                 for (var m = s.OriginalDefinition; m is not null; m = Overridden(m)?.OriginalDefinition)
                 {
-                    if (members.Contains(m)) { return true; }
+                    if (members.Contains(m) || implementing.Contains(m)) { return true; }
                 }
                 return false;
             },

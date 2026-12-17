@@ -17,7 +17,11 @@ import { sendToUi } from '../nuget-view/shared';
 import { BackendCmd } from '../../types/commands/backend';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
-import { FOCUSED_NODE_TYPE_CONTEXT, MenuCommandAction, menuCommands, nodeTypesWithAction } from '../../core/contextMenus';
+import * as fs from 'fs';
+import { UnloadedProjects } from '../../services/solution/unloadedProjects';
+import { filterHash, isSolutionFilter } from '../../services/solution/solutionFilter';
+import { pathKey } from '../../services/project/items/projectItems';
+import { FOCUSED_NODE_TYPE_CONTEXT, MenuCommandAction, menuCommands, nodeTypesWithAction, MSBUILD_PROJECT, msbuildProjectOffers } from '../../core/contextMenus';
 import { DiagnosticsService } from '../../services/diagnostics/diagnosticsService';
 import { computeMarkers, scopeOf } from '../../services/diagnostics/diagnosticsRollup';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
@@ -28,11 +32,12 @@ import { refreshStartup } from '../../services/debug/startupProfiles/startProfil
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
 import { solutionClipboard } from '../../services/solution/actions/fileActions';
+import { notInTreeReason } from '../../services/solution/actions/loadActions';
 import { PreviewSelectedItems } from '../../services/solution/previewSelectedItems';
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
 
 import { handleAddNewItemAction, handleAddFileAction, handleAddFolderAction, handleCreateFileAction, handleCreateFolderAction, NewItemHost } from './solution/newItemHandlers';
-import { t } from '../../core/i18n';
+import { isMsbuildProjectFile } from '../../parsers/projectKind';
 
 const log = logger('SolutionWebviewProvider');
 
@@ -58,6 +63,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
     private _solutionChangeListener?: vscode.Disposable;
     private _solutionParseListener?: vscode.Disposable;
+    private _solutionCloseListener?: vscode.Disposable;
     /** The solution `_solutionChangeListener` listens to; another one is loaded e.g. after renaming the solution */
     private _listenedSolution?: Solution;
     private _activeEditorListener?: vscode.Disposable;
@@ -212,6 +218,11 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             sendToUi(this.webview, { type: 'startRename', payload: { nodeId } });
             return;
         }
+        // A key binding on an MSBuild project that is not a .NET project (Alt+Enter, Ctrl+Shift+A): only what its menu offers
+        if (SolutionTreeService.findNodeById(nodeId, this._cachedSolutionData ?? [])?.contextValue === MSBUILD_PROJECT && !msbuildProjectOffers(action)) {
+            log.debug(`${action} is not offered on ${nodeId}`);
+            return;
+        }
         // On a node of a multi-selection, commands of Visual Studio's multi-select act on all selected nodes
         // that offer them (a menu only knows the clicked node)
         if (this._selectedNodeIds.length > 1 && this._selectedNodeIds.includes(nodeId)
@@ -317,7 +328,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         const nodeId = await SolutionExpansionService.revealPath(uri.fsPath, this._cachedSolutionData, this._context);
         if (!nodeId) {
             if (!track) {
-                vscode.window.showInformationMessage(t('{0} is not part of the solution.', path.basename(uri.fsPath)));
+                vscode.window.showInformationMessage(notInTreeReason(uri.fsPath, SolutionService.getActiveSolution()));
             }
             return;
         }
@@ -377,6 +388,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         }
                     } else if (message.payload.action === 'addNewItem') {
                         await handleAddNewItemAction(message.payload.nodeId);
+                    } else if (message.payload.action === 'addNewItemAbove' || message.payload.action === 'addNewItemBelow') {
+                        await handleAddNewItemAction(message.payload.nodeId, message.payload.action === 'addNewItemAbove' ? 'above' : 'below');
 
                     } else if (message.payload.action === 'addFolder') {
                         if (message.payload.data?.confirmed) {
@@ -404,7 +417,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         }
 
                         // Trigger immediate tree refresh for file/folder operations that affect the filesystem
-                        const operationsThatAffectTree = ['deleteFile', 'rename', 'removeProject', 'deleteProject', 'addExistingItem'];
+                        const operationsThatAffectTree = ['deleteFile', 'rename', 'removeProject', 'deleteProject', 'addExistingItem', 'addExistingItemAbove', 'addExistingItemBelow'];
                         if (operationsThatAffectTree.includes(message.payload.action)) {
                             const nodeId = NodeIdService.parse(message.payload.nodeId);
                             if (!nodeId.path) {
@@ -481,6 +494,13 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         // First check if we already have an active solution for the same workspace
         let solution = SolutionService.getActiveSolution();
 
+        // The solution closed because its file was deleted: the tree stays empty (no discovery, which could open another solution or
+        // ask which one) until the file comes back or a solution is opened
+        if (!solution && SolutionService.closedSolutionPath) {
+            log.debug('The solution file was deleted, showing no solution');
+            return [];
+        }
+
         // A loaded solution stays, also one opened from outside the workspace folder (Open Solution...)
         if (!solution || !solution.solutionPath) {
             log.debug('No active solution, discovering solution...');
@@ -503,6 +523,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (this._listenedSolution !== solution) {
             this._solutionChangeListener?.dispose();
             this._solutionParseListener?.dispose();
+            this._solutionCloseListener?.dispose();
             this._listenedSolution = solution;
             // Bring the startup configuration in line with the active configuration and the MSBuild
             // output path once per solution, e.g. when the configuration changed in another session
@@ -516,6 +537,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 log.debug('Solution changed (including launch.json), updating tree...');
                 this._updateViewDebouncer.trigger();
             });
+            // Its file was deleted and stayed gone: the tree empties (SolutionService no longer has it as the active solution)
+            this._solutionCloseListener = solution.onDidClose(() => this._updateViewDebouncer.trigger());
         }
 
         // Solution path available for potential future use
@@ -615,17 +638,22 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         const fileName = path.basename(filePath);
 
         // Handle different types of file changes
-        if (sln(filePath)) {
+        if (isSolutionFilter(filePath)) {
+            this.solutionFilterChanged(filePath, changeType);
+        } else if (sln(filePath)) {
             if (changeType === 'deleted' && filePath === SolutionService.getActiveSolution()?.solutionPath) {
-                // Solution file was deleted - clear everything
-                sendToUi(this.webview, {
-                    type: 'solutionData',
-                    payload: { projects: [] }
-                });
+                // The open solution's file was deleted: the tree stays as it is. A replaced file (git checkout, an editor's safe
+                // write) comes back at once and the Solution reloads; one that stays gone closes it (`onDidClose` above)
+                return;
+            }
+            const reopening = changeType === 'deleted' ? undefined : SolutionService.reopenIfReappeared(filePath);
+            if (reopening) {
+                // The file of the solution that closed when it was deleted is back: it opens again, then the tree follows
+                void reopening.then(() => this._updateViewDebouncer.trigger());
             } else {
                 this._updateViewDebouncer.trigger(); // Full refresh with expansion state preservation
             }
-        } else if (fileName.endsWith('.csproj') || fileName.endsWith('.vbproj') || fileName.endsWith('.fsproj')) {
+        } else if (isMsbuildProjectFile(fileName)) {
             log.debug(`Project file ${changeType}: ${fileName}`);
             this._updateViewDebouncer.trigger(); // Simple full refresh
         } else {
@@ -633,6 +661,30 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             log.debug(`File ${changeType}: ${fileName}`);
             this._updateViewDebouncer.trigger(); // Simple full refresh
         }
+    }
+
+    /**
+     * The open solution filter changed on disk (a pull): it opens again, as Visual Studio reloads a changed filter. Not when the content
+     * is what it was opened with (the extension wrote it). Deleted: the session stays as it is.
+     */
+    private solutionFilterChanged(filePath: string, changeType: 'created' | 'changed' | 'deleted'): void {
+        const active = SolutionService.getActiveSolution()?.solutionPath;
+        const open = active ? UnloadedProjects.activeFilter(active) : undefined;
+        if (!open || changeType === 'deleted' || pathKey(path.normalize(filePath)) !== pathKey(open.filterPath)) {
+            return;
+        }
+        let content: string;
+        try {
+            content = fs.readFileSync(filePath, 'utf8');
+        } catch (error) {
+            log.warn(`Could not read ${filePath}:`, error);
+            return;
+        }
+        if (filterHash(content) === open.hash) {
+            return;
+        }
+        log.info(`${path.basename(filePath)} changed, opening it again`);
+        void SolutionService.openSolution(open.filterPath).then(() => this._updateViewDebouncer.trigger());
     }
 
     /**
@@ -752,6 +804,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         }
         this._solutionParseListener?.dispose();
         this._solutionParseListener = undefined;
+        this._solutionCloseListener?.dispose();
+        this._solutionCloseListener = undefined;
         if (this._activeEditorListener) {
             this._activeEditorListener.dispose();
             this._activeEditorListener = undefined;

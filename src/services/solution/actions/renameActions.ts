@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
+import { UnloadedProjects } from '../unloadedProjects';
+import { filterHash, retargetSolutionFilter } from '../solutionFilter';
 import { NodeId } from '../nodeIdService';
 import { updateNamespacesAfterMove } from '../../code/namespaceAfterMove';
 import { renameFileAndType } from '../../code/typeRename';
@@ -10,7 +12,9 @@ import { itemNameProblem } from '../../project/itemNames';
 import { DebugConfigService } from '../../debug/debugConfigService';
 import { dependentRenames } from '../../templates/dependentRenames';
 import { t } from '../../../core/i18n';
+import { errorReason } from '../../../core/errorReason';
 import { isSaveCancelled } from '../../../core/saveCancelled';
+import { owningProject, renameInFsharpProject } from './compileOrderActions';
 
 const log = logger('renameActions');
 
@@ -32,17 +36,31 @@ export async function renameProject(projectPath: string, newName: string): Promi
 export async function renameSolution(solutionPath: string, newName: string): Promise<void> {
     const name = newName.trim();
     if (!name || /[\\/:*?"<>|]/.test(name)) {
-        throw new Error(`Invalid solution name "${newName}"`);
+        throw new Error(t('Invalid solution name "{0}"', newName));
     }
     const newPath = path.join(path.dirname(solutionPath), name + path.extname(solutionPath));
     if (newPath === solutionPath) {
         return;
     }
     if (fs.existsSync(newPath) && newPath.toLowerCase() !== solutionPath.toLowerCase()) {
-        throw new Error(`${path.basename(newPath)} already exists`);
+        throw new Error(t('{0} already exists', path.basename(newPath)));
     }
+    const filter = UnloadedProjects.activeFilter(solutionPath);
     await fs.promises.rename(solutionPath, newPath);
-    await SolutionService.openSolution(newPath);
+    // The unloaded projects are the solution's: they follow it
+    await UnloadedProjects.rename(solutionPath, newPath);
+    let reopen = newPath;
+    if (filter) {
+        // A solution filter open: it names the new file and stays open, with what the user loaded and unloaded
+        try {
+            const { before, after } = await retargetSolutionFilter(filter.filterPath, newPath);
+            await UnloadedProjects.keepSession(filter.filterPath, filterHash(before), filterHash(after));
+            reopen = filter.filterPath;
+        } catch (error) {
+            log.warn(`Could not point ${filter.filterPath} at ${newPath}, opening the solution:`, error);
+        }
+    }
+    await SolutionService.openSolution(reopen);
     await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
 }
 
@@ -98,11 +116,14 @@ export async function handleRename(nodeId: NodeId, newName: string, itemType?: s
                         continue;
                     }
                     await vscode.workspace.fs.rename(vscode.Uri.file(from), vscode.Uri.file(to));
+                    await renameInFsharpProject(owningProject(nodeId), from, to);
                 }
             } else {
                 await vscode.workspace.fs.rename(vscode.Uri.file(oldPath), vscode.Uri.file(newPath));
             }
             log.info(`File/folder renamed from ${oldPath} to ${newPath}`);
+            // F#: the project file lists every file; the renamed one keeps its place in the compile order
+            await renameInFsharpProject(owningProject(nodeId), oldPath, newPath);
 
             // Check if namespace updates are needed after rename
             await updateNamespacesAfterMove([newPath], nodeId.type === 'folder' ? 'Folder renamed' : 'File renamed');
@@ -113,7 +134,7 @@ export async function handleRename(nodeId: NodeId, newName: string, itemType?: s
             return;
         }
         log.error('Error renaming item:', error);
-        vscode.window.showErrorMessage(t('Error renaming: {0}', error));
+        vscode.window.showErrorMessage(t('Error renaming: {0}', errorReason(error)));
     }
 }
 

@@ -15,7 +15,9 @@ public sealed record PullUpTarget(
     [property: JsonPropertyName("kind")] string Kind,
     /// <summary>The file (and project) it is declared in.</summary>
     [property: JsonPropertyName("where")] string Where,
-    [property: JsonPropertyName("isAbstract")] bool IsAbstract);
+    [property: JsonPropertyName("isAbstract")] bool IsAbstract,
+    /// <summary>The members it has already (by id), with the reason; they cannot be pulled up to it.</summary>
+    [property: JsonPropertyName("refused")] IReadOnlyDictionary<string, string> Refused);
 
 public sealed record PullUpMember(
     [property: JsonPropertyName("id")] string Id,
@@ -74,7 +76,8 @@ public static class PullUpEngine
         var context = analysis.Context;
         if (analysis.Refusal is not null) { return new PullUpInfo(context.Symbol.Name, [], [], [], analysis.Refusal); }
 
-        var targets = analysis.Targets.Select(t => new PullUpTarget(IdOf(t.Type), t.Type.Name, t.Kind, WhereOf(document, t.Type), t.Type.IsAbstract)).ToList();
+        var targets = analysis.Targets.Select(t => new PullUpTarget(IdOf(t.Type), t.Type.Name, t.Kind, WhereOf(document, t.Type), t.Type.IsAbstract,
+            context.Members.Select(m => (m.Id, Reason: AlreadyThere(context, t.Type, t.Kind, m.Syntax))).Where(m => m.Reason is not null).ToDictionary(m => m.Id, m => m.Reason!))).ToList();
         var members = new List<PullUpMember>();
         foreach (var (syntax, id) in context.Members)
         {
@@ -123,8 +126,7 @@ public static class PullUpEngine
             foreach (var (syntax, _) in ordered)
             {
                 var signature = InterfaceSignature(context, syntax) ?? throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' cannot go into an interface (it must be public, not static, a method, property or event).");
-                var clash = FindClash(context, target.Type, syntax);
-                if (clash is not null) { throw new InvalidOperationException($"{target.Type.Name} already has {clash}."); }
+                if (AlreadyThere(context, target.Type, target.Kind, syntax) is { } reason) { throw new InvalidOperationException(reason + "."); }
                 signatures.Add(signature);
             }
             lines = signatures.ToArray();
@@ -141,8 +143,7 @@ public static class PullUpEngine
             var declared = ordered.Where(m => abstractIds.Contains(m.Id)).Select(m => m.Syntax).ToList();
             foreach (var (syntax, _) in ordered)
             {
-                var clash = FindClash(context, target.Type, syntax);
-                if (clash is not null) { throw new InvalidOperationException($"{target.Type.Name} already has {clash}."); }
+                if (AlreadyThere(context, target.Type, target.Kind, syntax) is { } reason) { throw new InvalidOperationException(reason + "."); }
             }
             // a moved member can only use members that go up with it
             foreach (var (syntax, _) in ordered.Where(m => !abstractIds.Contains(m.Id)))
@@ -212,7 +213,12 @@ public static class PullUpEngine
         }
 
         var others = sameFile ? null : new List<FileEdits> { new(targetDocument.FilePath!, targetEdits) };
-        return await RefactoringValidator.CheckAsync(document, new ExtractInterfaceResult(edits, null, null, null, others), ct).ConfigureAwait(false);
+        // also the projects without edits whose classes derive from the target or implement it: a new abstract or interface member
+        // has to be implemented there (CS0534, CS0535)
+        var affected = target.Kind == "interface" || request.AbstractIds.Count > 0
+            ? await RefactoringValidator.ProjectsAffectedAsync(document.Project.Solution, target.Type, [], ct).ConfigureAwait(false)
+            : null;
+        return await RefactoringValidator.CheckAsync(document, new ExtractInterfaceResult(edits, null, null, null, others), ct, affected).ConfigureAwait(false);
     }
 
     private static string IdOf(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -236,6 +242,30 @@ public static class PullUpEngine
             }
         }
         declaration = null;
+        return null;
+    }
+
+    /// <summary>
+    /// Why the target has the member already, or null: it declares one of the same name (for methods, the same parameter types), or, for an
+    /// interface, the member implements one the interface inherits.
+    /// </summary>
+    private static string? AlreadyThere(SuperclassContext context, INamedTypeSymbol target, string kind, MemberDeclarationSyntax member)
+    {
+        if (FindClash(context, target, member) is { } clash) { return $"{target.Name} already has {clash}"; }
+        if (kind != "interface") { return null; }
+        foreach (var symbol in ExtractSuperclassEngine.DeclaredSymbols(context.Model, member))
+        {
+            foreach (var inherited in target.AllInterfaces)
+            {
+                foreach (var existing in inherited.GetMembers(symbol.Name))
+                {
+                    if (SymbolEqualityComparer.Default.Equals(context.Symbol.FindImplementationForInterfaceMember(existing), symbol))
+                    {
+                        return $"{target.Name} already has '{ExtractInterfaceSupport.SignatureOf(existing).TrimEnd(';')}' through {inherited.Name}";
+                    }
+                }
+            }
+        }
         return null;
     }
 

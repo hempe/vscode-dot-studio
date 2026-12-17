@@ -3,10 +3,10 @@ import { DiagnosticCounts } from '../../types';
 import { FileCounts, normalizePath } from './diagnosticsRollup';
 import { SimpleDebounceManager } from '../shared/debounceManager';
 import { affectsSeverityFilter, readSeverityFilter, SeverityFilter } from './diagnosticsFilter';
+import { LIVE_EXTENSIONS, LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnostics';
+import { logger } from '../../core/logger';
 
-
-/** `$msCompile` appends the project to the message: `... [/repo/Api/Api.csproj]` (on Windows followed by the line's `\r`) */
-const PROJECT_SUFFIX = /\s+\[[^\]]+\]\s*$/;
+const log = logger('Diagnostics');
 
 /** Severity as listed in the Error List and the tree: infos include Roslyn's suggestions */
 export type ListedSeverity = 'error' | 'warning' | 'info';
@@ -115,6 +115,69 @@ export function countDiagnostics(
     return countFiles(collectDiagnostics(entries), filter);
 }
 
+/** The files open in an editor tab (both sides of a diff), keyed by `normalizePath` */
+function openTabFiles(): Set<string> {
+    const files = new Set<string>();
+    for (const tab of vscode.window.tabGroups.all.flatMap(group => group.tabs)) {
+        const input = tab.input;
+        const uris = input instanceof vscode.TabInputText ? [input.uri]
+            : input instanceof vscode.TabInputTextDiff ? [input.original, input.modified] : [];
+        for (const uri of uris.filter(uri => uri.scheme === 'file')) {
+            files.add(normalizePath(uri.fsPath));
+        }
+    }
+    return files;
+}
+
+/** The extensions whose language server reports on open files: C# (Microsoft's or the Open VSX one), F# (Ionide) */
+const LANGUAGE_SERVERS: readonly (readonly [RegExp, readonly string[]])[] = [
+    [/\.cs$/i, ['ms-dotnettools.csharp', 'muhammad-sammy.csharp']],
+    [/\.fsi?$/i, ['Ionide.Ionide-fsharp']],
+];
+
+/**
+ * Whether a language server reports on the file while it is open (an installed, enabled extension for its language): without one,
+ * another extension's diagnostics (a spell checker's) must not make the file live and hide the build's entries
+ */
+export function hasLanguageServer(file: string): boolean {
+    return LIVE_EXTENSIONS.test(file)
+        && LANGUAGE_SERVERS.some(([pattern, ids]) => pattern.test(file) && ids.some(id => vscode.extensions.getExtension(id) !== undefined));
+}
+
+/** The executable and the first argument a task runs, as far as the API tells it (a shell command line split at spaces) */
+function taskCommand(execution: vscode.Task['execution']): [string, string] | undefined {
+    const text = (value: string | vscode.ShellQuotedString) => typeof value === 'string' ? value : value.value;
+    if (!execution) {
+        return undefined;
+    }
+    if ('process' in execution) {
+        return [execution.process, execution.args[0] ?? ''];
+    }
+    if ('commandLine' in execution && execution.commandLine) {
+        const [, quoted, plain, first] = /^\s*(?:"([^"]+)"|(\S+))\s*(\S*)/.exec(execution.commandLine) ?? [];
+        const executable = quoted ?? plain;
+        return executable ? [executable, first] : undefined;
+    }
+    if ('command' in execution && execution.command) {
+        return [text(execution.command), execution.args?.[0] ? text(execution.args[0]) : ''];
+    }
+    return undefined;
+}
+
+/**
+ * A build: a task whose output `$msCompile` reads (also F5's pre-build), one of the Build group, or one that runs `dotnet build`
+ * (`msbuild`, `test`, `run`, `publish`, `pack`) or MSBuild: tasks.json's `"problemMatcher": { "base": "$msCompile" }` does not
+ * reach `problemMatchers`, which has the names only
+ */
+export function isBuildTask(task: Pick<vscode.Task, 'problemMatchers' | 'group'> & Partial<Pick<vscode.Task, 'execution'>>): boolean {
+    if ((task.problemMatchers ?? []).some(matcher => /^\$?msCompile$/.test(matcher)) || task.group?.id === 'build') {
+        return true;
+    }
+    const [executable, first] = taskCommand(task.execution) ?? [];
+    const name = executable?.split(/[\\/]/).pop()?.replace(/\.exe$/i, '').toLowerCase();
+    return name === 'msbuild' || (name === 'dotnet' && /^(build|msbuild|test|run|publish|pack)$/i.test(first ?? ''));
+}
+
 /** Keeps per-file diagnostics and counts up to date and fires `onDidChange` after each recompute */
 export class DiagnosticsService implements vscode.Disposable {
     private _files: CollectedDiagnostics = new Map();
@@ -125,10 +188,44 @@ export class DiagnosticsService implements vscode.Disposable {
 
     readonly onDidChange = this._onDidChange.event;
 
+    /** Live results of open files replace the build's (Visual Studio's "Build + IntelliSense") */
+    private readonly _live = new LiveDiagnostics(hasLanguageServer);
+    /** Files whose diagnostics changed since the last recompute */
+    private _changed = new Set<string>();
+    /** Files open in an editor tab */
+    private _open = openTabFiles();
+
     constructor() {
         this._disposables.push(
             this._onDidChange,
-            vscode.languages.onDidChangeDiagnostics(() => this._debouncer.trigger()),
+            vscode.languages.onDidChangeDiagnostics(event => {
+                for (const uri of event.uris) {
+                    if (uri.scheme === 'file') {
+                        this._changed.add(normalizePath(uri.fsPath));
+                    }
+                }
+                this._debouncer.trigger();
+            }),
+            // A file is open while it has a tab, as the language client sees it: it drops a file's diagnostics when its last tab
+            // closes, which can be before VS Code closes the document
+            vscode.window.tabGroups.onDidChangeTabs(() => {
+                const open = openTabFiles();
+                for (const file of this._open) {
+                    if (!open.has(file)) {
+                        log.debug(`closed: ${file}`);
+                        this._live.closed(file);
+                    }
+                }
+                this._open = open;
+                this._debouncer.trigger();
+            }),
+            vscode.tasks.onDidStartTask(event => {
+                if (isBuildTask(event.execution.task)) {
+                    log.debug(`build started: ${event.execution.task.name}`);
+                    this._live.buildStarted();
+                    this._debouncer.trigger();
+                }
+            }),
             vscode.workspace.onDidChangeConfiguration(e => {
                 if (affectsSeverityFilter(e)) {
                     this._debouncer.trigger();
@@ -149,7 +246,9 @@ export class DiagnosticsService implements vscode.Disposable {
     }
 
     recompute(): void {
-        this._files = collectDiagnostics(vscode.languages.getDiagnostics());
+        const changed = this._changed;
+        this._changed = new Set();
+        this._files = collectDiagnostics(this._live.update(vscode.languages.getDiagnostics(), this._open, changed));
         this._counts = countFiles(this._files, readSeverityFilter());
         this._onDidChange.fire();
     }

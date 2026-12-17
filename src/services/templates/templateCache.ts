@@ -104,9 +104,37 @@ export function cliLanguage(vscodeLanguage: string): string {
     return known[language] ?? known[language.split('-')[0]] ?? 'en';
 }
 
+/**
+ * The environment for a `dotnet` run in VS Code's language. Every `dotnet new` of the extension uses it: the template engine
+ * rewrites its whole cache when `dotnet new` runs in another UI language than the last one did ("en" for the list, "en-US"
+ * for the wizard's runs before), which is slow, and a read meanwhile found a cut-off file.
+ */
+export function cliLanguageEnv(language: string | undefined): NodeJS.ProcessEnv {
+    return language ? { ...process.env, DOTNET_CLI_UI_LANGUAGE: cliLanguage(language) } : process.env;
+}
+
 function run(args: string[], cwd: string | undefined, language?: string): Promise<string> {
-    const env = language ? { ...process.env, DOTNET_CLI_UI_LANGUAGE: cliLanguage(language) } : process.env;
-    return new Promise(resolve => execFile('dotnet', args, { timeout: 60000, cwd, env }, (_error, stdout) => resolve(stdout ?? '')));
+    return new Promise(resolve => execFile('dotnet', args, { timeout: 60000, cwd, env: cliLanguageEnv(language) }, (_error, stdout) => resolve(stdout ?? '')));
+}
+
+const CACHE_READ_TRIES = 3;
+const CACHE_READ_DELAY_MS = 150;
+
+/**
+ * The templates in the cache file. Another `dotnet new` (the wizard's, a terminal's, another window's) may be rewriting it:
+ * a cut-off or empty file is read again a few times; only one that stays broken gives no templates.
+ */
+async function readCacheFile(cacheFile: string): Promise<TemplateInfo[]> {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return parseTemplateCache(await fs.promises.readFile(cacheFile, 'utf8'));
+        } catch {
+            if (attempt >= CACHE_READ_TRIES) {
+                return [];
+            }
+            await new Promise(resolve => setTimeout(resolve, CACHE_READ_DELAY_MS));
+        }
+    }
 }
 
 const templatesByFolder = new Map<string, Promise<TemplateInfo[]>>();
@@ -123,13 +151,15 @@ export function readTemplates(cwd?: string, language?: string): Promise<Template
         templates = (async () => {
             const version = (await run(['--version'], cwd, language)).trim();
             await run(['new', 'list'], cwd, language);
-            const cacheFile = path.join(os.homedir(), '.templateengine', 'dotnetcli', version, 'templatecache.json');
-            try {
-                return parseTemplateCache(await fs.promises.readFile(cacheFile, 'utf8'));
-            } catch {
+            // Where the .NET CLI keeps it: under DOTNET_CLI_HOME when that is set (the dotnet-new tests give each file its own, #29)
+            const cliHome = process.env.DOTNET_CLI_HOME || os.homedir();
+            const cacheFile = path.join(cliHome, '.templateengine', 'dotnetcli', version, 'templatecache.json');
+            const found = await readCacheFile(cacheFile);
+            // No templates means the cache could not be read (an SDK always has some): the next wizard reads it again
+            if (found.length === 0) {
                 templatesByFolder.delete(key);
-                return [];
             }
+            return found;
         })();
         templatesByFolder.set(key, templates);
     }

@@ -1,3 +1,5 @@
+import { t } from '../core/i18n';
+
 /**
  * Text-based edits of MSBuild project files (.csproj/.vbproj/.fsproj) that preserve the
  * existing formatting and comments.
@@ -17,10 +19,10 @@ export class ProjectFileEditor {
      */
     static addAssemblyReference(content: string, assemblyName: string, hintPath: string): string {
         if (!assemblyName.trim()) {
-            throw new Error('Invalid assembly name');
+            throw new Error(t('Invalid assembly name'));
         }
         if (this.findAssemblyReferences(content).some(r => r.name.toLowerCase() === assemblyName.toLowerCase())) {
-            throw new Error(`'${assemblyName}' is already referenced`);
+            throw new Error(t('\'{0}\' is already referenced', assemblyName));
         }
 
         const nl = content.includes('\r\n') ? '\r\n' : '\n';
@@ -88,7 +90,7 @@ export class ProjectFileEditor {
      * (`<Compile Remove="x"></Compile>`, an Include with metadata children); `end` is after the closing tag.
      * Only opening tags are matched, so an ItemGroup (or an item with children) does not hide the items in it.
      */
-    private static findItemElements(content: string, attribute: 'Include' | 'Remove'): { itemType: string; value: string; start: number; end: number }[] {
+    static findItemElements(content: string, attribute: 'Include' | 'Remove'): { itemType: string; value: string; start: number; end: number }[] {
         const attributeRe = new RegExp(`\\b${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
         const ignored = this.ignoredRanges(content);
         const items: { itemType: string; value: string; start: number; end: number }[] = [];

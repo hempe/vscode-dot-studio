@@ -7,6 +7,7 @@ import { parseStringPromise } from 'xml2js';
 import { sortFrameworksByVersion } from '../frameworkOrder';
 import { isNetFrameworkTarget } from '../../../parsers/targetFrameworks';
 import { platformProperty } from '../../build/configurationManager/configurationManager';
+import { BACKGROUND_MSBUILD_ARGS } from '../../build/buildOptions';
 
 const execFileAsync = promisify(execFile);
 
@@ -27,6 +28,7 @@ export async function resolveTargetPath(projectPath: string, configuration: stri
             `-property:Configuration=${configuration}`,
             ...platformProperty(platform),
             ...(framework ? [`-property:TargetFramework=${framework}`] : []),
+            ...BACKGROUND_MSBUILD_ARGS,
         ], { cwd: projectDir, timeout: 60000 });
         const targetPath = stdout.trim().split(/\r?\n/).pop()?.trim();
         if (targetPath && path.isAbsolute(targetPath)) {

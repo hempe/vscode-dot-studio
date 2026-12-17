@@ -9,7 +9,7 @@ import { ProjectItems, pathKey } from './projectItems';
  */
 export const TIMESTAMP_MARGIN_MS = 2000;
 
-const PROJECT_FILE = /\.(cs|vb|fs)proj$/i;
+const PROJECT_FILE = /\.\w*proj$/i;
 
 /**
  * The disk entries of a folder the item list does not include: excluded files, and non-empty folders without

@@ -81,8 +81,14 @@ jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: 
 let mockSolution: { solutionPath: string; projects: Map<string, unknown>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
 const solutionOf = (solutionPath: string, projects: string[]) =>
     ({ solutionPath, projects: new Map(projects.map(project => [project, {}])), onDidChange: on(`solutionChange:${solutionPath}`) });
+/** SolutionService.switching: another solution is being opened in place of the active one */
+let mockSwitching = false;
 jest.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => mockSolution, onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener) },
+    SolutionService: {
+        getActiveSolution: () => mockSolution,
+        onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener),
+        get switching() { return mockSwitching; },
+    },
 }));
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
 
@@ -91,7 +97,7 @@ import { ProjectPropertiesPanel } from '../../../../webview/providers/ProjectPro
 import type { ProjectPropertiesState } from '../../../../types/projectProperties';
 
 const state = (projectPath: string, evaluation: ProjectPropertiesState['evaluation']): ProjectPropertiesState => ({
-    projectName: 'App', projectPath, launchSettingsPath: '/repo/App/Properties/launchSettings.json', configuration: 'Debug', properties: [], frameworks: [], evaluation, profiles: [],
+    projectName: 'App', projectPath, launchSettingsPath: '/repo/App/Properties/launchSettings.json', configuration: 'Debug', properties: [], frameworks: [], evaluation, profiles: [], buildEvents: { pre: { command: '', form: 'none' }, post: { command: '', form: 'none' } },
 });
 
 /** A service whose read() answers 'pending' and evaluate() 'done' */
@@ -125,6 +131,7 @@ describe('ProjectPropertiesPanel', () => {
     beforeEach(() => {
         panels.splice(0).forEach(panel => panel.dispose());
         mockSolution = undefined;
+        mockSwitching = false;
         ProjectPropertiesPanel.evaluationDelay = 0;
         ownFiles.clear();
         services = new Map();
@@ -300,6 +307,31 @@ describe('ProjectPropertiesPanel', () => {
             expect(panels.map(panel => panel.closed)).toEqual([false, true]);
         });
 
+        // Open Solution disposes the old solution (no active solution) before the new one is loaded
+        it('keeps the tab of a project in the solution opened in place of the active one, through the moment without a solution', () => {
+            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+            mockSwitching = true;
+            mockSolution = undefined;
+            fire('activeSolution');
+            expect(panels.map(panel => panel.closed)).toEqual([false, false]);
+            mockSwitching = false;
+            mockSolution = solutionOf('/repo/Other.sln', [project]);
+            fire('activeSolution');
+            expect(panels.map(panel => panel.closed)).toEqual([false, true]);
+        });
+
+        it('closes the tab when the solution opened in place of the active one does not load', () => {
+            ProjectPropertiesPanel.show(project);
+            mockSwitching = true;
+            mockSolution = undefined;
+            fire('activeSolution');
+            expect(panels[0].closed).toBe(false);
+            mockSwitching = false;
+            fire('activeSolution');
+            expect(panels[0].closed).toBe(true);
+        });
+
         it('closes the tab when the project is removed from the solution', () => {
             ProjectPropertiesPanel.show(project);
             fire('solutionChange:/repo/App.sln');
@@ -320,6 +352,37 @@ describe('ProjectPropertiesPanel', () => {
             mockSolution.projects.clear();
             fire('solutionChange:/repo/Other.sln');
             expect(panels[0].closed).toBe(true);
+        });
+    });
+    describe('the palette command, Project Properties', () => {
+        const editor = (file: string) => { (vscode.window as any).activeTextEditor = { document: { uri: { scheme: 'file', fsPath: file } } }; };
+        afterEach(() => { (vscode.window as any).activeTextEditor = undefined; (vscode.window.showQuickPick as jest.Mock).mockReset(); });
+
+        it('opens nothing for a file of a SQL or JavaScript project: Properties is for .NET projects only', async () => {
+            mockSolution = solutionOf('/repo/App.sln', [project, '/repo/Db/Db.sqlproj', '/repo/web.client/web.client.esproj']);
+            editor('/repo/Db/Tables/Customer.sql');
+            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            expect(panels).toHaveLength(0);
+            const offered = (vscode.window.showQuickPick as jest.Mock).mock.calls[0][0].map((item: { project: string }) => item.project);
+            expect(offered).toEqual([project]);
+        });
+
+        it('opens the .NET project of the active file, also with a docker-compose.dcproj next to the .sln', async () => {
+            mockSolution = solutionOf('/repo/App.sln', [project, '/repo/docker-compose.dcproj']);
+            editor('/repo/App/Program.cs');
+            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            expect(panels.map(panel => panel.title)).toEqual(['App Properties']);
+            panels.splice(0).forEach(panel => panel.dispose());
+            editor('/repo/docker-compose.dcproj');
+            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            expect(panels).toHaveLength(0);
+        });
+
+        it('a solution without .NET projects says so instead of listing the others', async () => {
+            mockSolution = solutionOf('/repo/App.sln', ['/repo/Db/Db.sqlproj']);
+            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            expect(vscode.window.showQuickPick).not.toHaveBeenCalled();
+            expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('The solution has no C#, Visual Basic or F# projects.');
         });
     });
 });

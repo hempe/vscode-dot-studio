@@ -6,7 +6,9 @@ import { SolutionService } from '../../services/solution/solutionService';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { OwnWrites } from '../../services/shared/ownWrites';
+import { globLiteral } from '../../services/shared/globLiteral';
 import { projectForPath } from '../../services/templates/templateService';
+import { projectFileKind } from '../../parsers/projectKind';
 import { ProjectPropertiesService, type WriteResult } from '../../services/project/properties/projectPropertiesService';
 import type { ProjectPropertiesMessage, ProjectPropertiesRequest, ProjectPropertiesState } from '../../types/projectProperties';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
@@ -27,6 +29,8 @@ function resultTag(request: ProjectPropertiesRequest): string {
         case 'overrideProperty':
         case 'clearProperty':
             return request.tag;
+        case 'setBuildEvent':
+            return `buildEvent:${request.event}`;
         case 'addProfile':
         case 'renameProfile':
         case 'duplicateProfile':
@@ -77,16 +81,19 @@ export class ProjectPropertiesPanel {
             return;
         }
         const activeFile = vscode.window.activeTextEditor?.document.uri;
-        const projects = [...solution.projects.keys()];
+        // The properties editor is for .NET projects: the menu and Alt+Enter leave it out for SQL, JavaScript and other MSBuild projects
+        const projects = [...solution.projects.keys()].filter(project => projectFileKind(project) === 'dotnet');
         const fromEditor = activeFile?.scheme === 'file'
-            ? projects.find(project => sameFile(project, activeFile.fsPath)) ?? projectForPath(activeFile.fsPath)
+            ? projects.find(project => sameFile(project, activeFile.fsPath)) ?? projectForPath(activeFile.fsPath, 'dotnet')
             : undefined;
         if (fromEditor) {
             this.show(fromEditor);
             return;
         }
         if (projects.length === 0) {
-            void vscode.window.showInformationMessage(t('The solution has no projects.'));
+            void vscode.window.showInformationMessage(solution.projects.size === 0
+                ? t('The solution has no projects.')
+                : t('The solution has no C#, Visual Basic or F# projects.'));
             return;
         }
         const solutionDir = path.dirname(solution.solutionPath);
@@ -161,6 +168,10 @@ export class ProjectPropertiesPanel {
     /** Another solution was opened (or it was closed): the tab stays only if the project is in the new one */
     private followSolution(): void {
         this.watchSolution();
+        // Open Solution disposes the old solution before it loads the new one: the tab waits for the new one (or for the end of an opening that failed)
+        if (!SolutionService.getActiveSolution() && SolutionService.switching) {
+            return;
+        }
         this.closeUnlessInSolution();
     }
 
@@ -178,7 +189,7 @@ export class ProjectPropertiesPanel {
 
     /** Calls `changed` when the file is created, changed or deleted, except by the extension's own write */
     private watch(file: string, changed: () => void): vscode.Disposable[] {
-        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(file), path.basename(file)));
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(file), globLiteral(path.basename(file))));
         const listener = () => {
             if (!OwnWrites.isOwn(file)) {
                 changed();
@@ -272,6 +283,8 @@ export class ProjectPropertiesPanel {
                 return this.service.overrideProperty(request.tag, request.value);
             case 'clearProperty':
                 return this.service.clearProperty(request.tag);
+            case 'setBuildEvent':
+                return this.service.setBuildEvent(request.event, request.command);
             case 'addProfile':
                 return this.service.addProfile(request.name);
             case 'renameProfile':

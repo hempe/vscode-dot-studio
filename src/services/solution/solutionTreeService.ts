@@ -5,8 +5,11 @@ import { Solution } from '../../core/Solution';
 import { Mutable, ProjectChild, ProjectNode } from '../../types';
 import { NodeId, NodeIdService, SolutionFolderNodeId } from './nodeIdService';
 import { logger } from '../../core/logger';
-import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION } from '../../core/contextMenus';
+import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION, MSBUILD_PROJECT } from '../../core/contextMenus';
 import { UnloadedProjects } from './unloadedProjects';
+import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
+import { ShowAllFiles } from './showAllFiles';
+import { projectsNeedingUnloaded } from './projectDependencies';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
 
@@ -51,6 +54,20 @@ export class SolutionTreeService {
         log.debug(`Building lazy-loaded tree structure for: ${solutionPath}`);
 
 
+        // A solution filter open: its unloaded projects are hidden (unless Show Unloaded Projects / Show All Files)
+        const filter = UnloadedProjects.activeFilter(solutionPath);
+        // Only the unloaded projects the solution still has
+        const unloaded = [...solution.projects.keys()].filter(projectPath => UnloadedProjects.isUnloaded(solutionPath, projectPath));
+        const unloadedCount = unloaded.length;
+        const showAllFiles = ShowAllFiles.isOn();
+        const hide = hidesUnloaded({ filterOpen: !!filter, showUnloaded: UnloadedVisibility.get(), showAllFiles });
+        const total = solution.projects.size;
+        // Load Direct Dependencies / Load Entire Dependency Tree: from the references the projects have read (no file read per refresh)
+        const needsUnloaded = unloadedCount > 0
+            ? projectsNeedingUnloaded(new Map([...solution.projects].map(([projectPath, project]) => [projectPath, project.projectReferences])),
+                new Set(unloaded))
+            : new Set<string>();
+
         // Add the solution as the root node
         const solutionNode: Mutable<ProjectNode> = {
             type: 'solution',
@@ -58,6 +75,11 @@ export class SolutionTreeService {
             fileName: path.basename(solutionPath),
             nodeId: NodeIdService.generateSolutionId(solutionPath),
             ...(solution.isTemporary ? { unsaved: true, contextValue: UNSAVED_SOLUTION } : {}),
+            ...(filter && { filterName: path.basename(filter.filterPath, path.extname(filter.filterPath)), loadedProjects: total - unloadedCount, totalProjects: total }),
+            hasUnloadedProjects: unloadedCount > 0,
+            showsUnloaded: !hide,
+            // Show All Files shows the unloaded projects anyway: no Show/Hide Unloaded Projects then
+            ...(showAllFiles && { showsAllFiles: true }),
             children: []
         };
 
@@ -66,7 +88,7 @@ export class SolutionTreeService {
         log.debug(`Found ${rootProjects.length} root-level items`);
 
         // Build tree using lazy loading approach
-        solutionNode.children = await this.buildLazyHierarchicalNodes(rootProjects, hierarchy, solution, solutionNode.nodeId, startupProjectPath);
+        solutionNode.children = await this.buildLazyHierarchicalNodes(rootProjects, hierarchy, solution, solutionNode.nodeId, startupProjectPath, hide, needsUnloaded);
 
         // Sort solution-level items (projects and solution folders)
         solutionNode.children.sort((a: ProjectNode, b: ProjectNode) => {
@@ -98,7 +120,9 @@ export class SolutionTreeService {
         hierarchy: Map<string, SolutionProject[]>,
         solution: Solution,
         parentExpansionId: NodeIdString | undefined,
-        startupProjectPath?: string | null
+        startupProjectPath?: string | null,
+        hideUnloaded = false,
+        needsUnloaded: ReadonlySet<string> = new Set()
     ): Promise<ProjectNode[]> {
         const nodes: ProjectNode[] = [];
 
@@ -151,6 +175,10 @@ export class SolutionTreeService {
                 itemNode.hasChildren = false;
                 itemNode.isStartupProject = false;
             } else if (itemType === 'project' && UnloadedProjects.isUnloaded(solution.solutionPath, absolutePath)) {
+                if (hideUnloaded) {
+                    // Hidden, as in Visual Studio with a solution filter open (Show Unloaded Projects brings it back)
+                    continue;
+                }
                 // Unloaded: stays in the tree, collapsed and without children, until it is reloaded
                 itemNode.isUnloaded = true;
                 itemNode.contextValue = UNLOADED_PROJECT;
@@ -176,6 +204,21 @@ export class SolutionTreeService {
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        if (projectInstance.kind !== 'dotnet') {
+                            // An MSBuild project that is not a .NET project: its files and Build, nothing per type (their #327)
+                            itemNode.projectKind = projectInstance.kind;
+                            itemNode.contextValue = MSBUILD_PROJECT;
+                            itemNode.isStartupProject = false;
+                            itemNode.isTestProject = false;
+                            itemNode.isWebProject = false;
+                            itemNode.usesEntityFramework = false;
+                            if (projectInstance.filesFromDisk) {
+                                itemNode.filesFromDisk = true;
+                            }
+                        }
+                        if (needsUnloaded.has(path.normalize(absolutePath))) {
+                            itemNode.hasUnloadedDependencies = true;
+                        }
                     } else {
                         log.warn(`Could not find project instance for: ${absolutePath}`);
                         // For projects, assume they have children if we can't check
@@ -195,7 +238,7 @@ export class SolutionTreeService {
                 log.debug(`Solution folder ${project.name} has ${childProjects.length} children`);
 
                 if (childProjects.length > 0) {
-                    itemNode.children = await this.buildLazyHierarchicalNodes(childProjects, hierarchy, solution, nodeId, startupProjectPath);
+                    itemNode.children = await this.buildLazyHierarchicalNodes(childProjects, hierarchy, solution, nodeId, startupProjectPath, hideUnloaded, needsUnloaded);
                 }
 
                 // Add solution items (files directly in the solution folder)
@@ -308,6 +351,7 @@ export class SolutionTreeService {
                 contextValue: child.contextValue,
                 itemState: child.itemState,
                 ...(child.newerVersion ? { newerVersion: child.newerVersion } : {}),
+                ...(child.compileOrder ? { compileOrder: child.compileOrder } : {}),
                 isLoaded: child.isLoaded,
                 hasChildren: child.hasChildren || !!child.children?.length,
                 expanded: child.expanded,
