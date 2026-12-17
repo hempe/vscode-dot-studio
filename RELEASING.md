@@ -53,14 +53,14 @@ No long-lived token is needed in the end: Open VSX supports *trusted publishing*
 - [ ] The first version by hand: after the first Release run, download `shinobi-dotnet.vsix` from the GitHub release and upload it with open-vsx.org's **Publish** link (as for the Marketplace).
 - [ ] Register the trusted publisher: open-vsx.org/user-settings/trusted-publishers > GitHub Actions: user `hempe`, repository `vscode-dot-studio`, workflow filename `release.yml`, environment `release` (the publish job runs in the GitHub environment `release`, which GitHub creates on the first run; add a rule there that only tags may deploy, if you like). (A registration cannot be edited; delete and recreate it to change it.)
 - [ ] Switch it on: `gh variable set OVSX_TRUSTED_PUBLISHING --body true`. The Release workflow then publishes to Open VSX by itself (step "Publish to Open VSX (trusted publishing)" of the `publish` job, the locked `ovsx` with `--trusted-publishing`; only that job has `id-token: write`). Do **not** also set an `OVSX_PAT` secret: a token always takes precedence over trusted publishing.
-- [ ] Not tried yet: this step (the locked `ovsx` 1.3.0 has `--trusted-publishing`) has never run. Check the Release run's summary after the second release; if the step fails, upload by hand and fix the workflow.
+- [x] Trusted publishing works: first used for 1.3.0 (2026-12-18, Release run 50184623531: "Published shinobi.dotnet-studio v1.3.0"). Open VSX scans a new version before it shows, so the listing can lag the run by a while.
 - [ ] Fallback without trusted publishing: a token as the repository secret `OVSX_PAT` (`gh secret set OVSX_PAT`); the workflow then publishes with it. Check it with `npx ovsx verify-pat shinobi -p <token>`.
 
 **Website (GitHub Pages)**
 
 The website in `site/` is deployed by `.github/workflows/pages.yml` when a stable release is published (pre-releases leave it alone), or by hand (Actions > Pages > Run workflow).
 
-- [ ] Once, before the site's first deployment (with 1.3.0, decided 2026-12-17): GitHub > the repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**. Without it the Pages run fails. 1.3.0 is a pre-release, which the workflow leaves alone, so its first deployment is started by hand (Actions > Pages > Run workflow, on master) before the tag; the README and `homepage` in `package.json` link the site from 1.3.0 on.
+- [x] Once, before the site's first deployment (with 1.3.0, decided 2026-12-17; done 2026-12-18): GitHub > the repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**. Without it the Pages run fails. 1.3.0 is a pre-release, which the workflow leaves alone, so its first deployment is started by hand (Actions > Pages > Run workflow, on master) before the tag; the README and `homepage` in `package.json` link the site from 1.3.0 on.
 
 **First release**
 
