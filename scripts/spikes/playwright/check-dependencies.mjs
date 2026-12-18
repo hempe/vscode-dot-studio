@@ -1,11 +1,16 @@
 // manual-testing.md, "Dependencies > Frameworks" and "Project onto Dependencies": the framework references of the sample projects, and a project dragged onto
-// another's Dependencies adds a ProjectReference (twice: "already referenced"; a cycle: refused). Not covered: the pointer shape, a net10.0 project
-// onto a net8.0 one, a FrameworkReference written while the view is open.
-import { readFileSync } from 'node:fs';
+// another's Dependencies adds a ProjectReference (twice: "already referenced"; a cycle: refused), with the link pointer (the effect the tree gives
+// the dragover); a library dropped onto Dependencies > Projects is referenced too; a net10.0 project onto a net8.0 one shows the SDK's message
+// and leaves the project file as it was. Not covered: a FrameworkReference written while the view is open.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, recordDragEvents, takeDragEvents } from './lib.mjs';
 
-const ws = prepareWorkspace({});
+const library = framework => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
+// Two more libraries in the solution: Old (net8.0) and Shop.Extra (net10.0)
+const ws = prepareWorkspace({}, { 'src/Old/Old.csproj': library('net8.0'), 'src/Shop.Extra/Shop.Extra.csproj': library('net10.0') });
+const slnxPath = join(ws.folder, 'Contoso.slnx');
+writeFileSync(slnxPath, readFileSync(slnxPath, 'utf8').replace('<Folder Name="/src/">', '<Folder Name="/src/">\n    <Project Path="src/Old/Old.csproj" />\n    <Project Path="src/Shop.Extra/Shop.Extra.csproj" />'));
 const csproj = p => readFileSync(join(ws.folder, 'src', p), 'utf8');
 const { app, win } = await launch(ws);
 try {
@@ -55,7 +60,13 @@ try {
         await win.waitForTimeout(2500);
     };
     const webDependencies = () => row('Dependencies', 1);
+    await recordDragEvents(tree);
+    // The last dragover of a drag is the one on its target
+    const lastOver = async () => (await takeDragEvents(tree)).over.at(-1);
+    await takeDragEvents(tree);
     await drag(row('Shop.Generators'), webDependencies());
+    const overDependencies = await lastOver();
+    check('over Dependencies the pointer is link', overDependencies?.name === 'Dependencies' && overDependencies.effect === 'link', JSON.stringify(overDependencies));
     check('the drop adds a ProjectReference to Shop.Web.csproj', /ProjectReference Include="\.\.\\Shop\.Generators\\Shop\.Generators\.csproj"|ProjectReference Include="\.\.\/Shop\.Generators\/Shop\.Generators\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj')), csproj('Shop.Web/Shop.Web.csproj'));
     await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
     await drag(row('Shop.Generators'), webDependencies());
@@ -67,4 +78,32 @@ try {
     await drag(row('Shop.Web'), row('Dependencies', 0));
     const cycle = await toast();
     check('Shop.Web onto Shop.Core\'s Dependencies would be circular', /circular/i.test(cycle) && csproj('Shop.Core/Shop.Core.csproj') === before, cycle);
+    await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
+
+    // A library onto Dependencies > Projects of Shop.Web (the Projects row under Shop.Web's Dependencies: the one after it in the tree)
+    await win.waitForTimeout(500);
+    const webProjects = async () => {
+        const all = await tree.locator('.tree-node').evaluateAll(l => l.map(e => e.querySelector('.node-name')?.textContent.trim()));
+        const web = all.indexOf('Shop.Web');
+        const nth = all.slice(0, all.indexOf('Projects', all.indexOf('Dependencies', web))).filter(n => n === 'Projects').length;
+        return row('Projects', nth);
+    };
+    const projectsRow = await webProjects();
+    await takeDragEvents(tree);
+    await drag(row('Shop.Extra'), projectsRow);
+    const overProjects = await lastOver();
+    check('over Dependencies > Projects the pointer is link', overProjects?.name === 'Projects' && overProjects.effect === 'link', JSON.stringify(overProjects));
+    check('a library dropped onto Projects is referenced', /ProjectReference Include="\.\.[\\/]Shop\.Extra[\\/]Shop\.Extra\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj')), csproj('Shop.Web/Shop.Web.csproj'));
+    await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
+
+    // A net10.0 project onto a net8.0 one: the SDK refuses with its message, the project file stays
+    const oldBefore = csproj('Old/Old.csproj');
+    await expandPath(win, tree, ['Old']);
+    await win.waitForTimeout(800);
+    const all = await tree.locator('.tree-node').evaluateAll(l => l.map(e => e.querySelector('.node-name')?.textContent.trim()));
+    const oldDependencies = row('Dependencies', all.slice(0, all.indexOf('Dependencies', all.indexOf('Old'))).filter(n => n === 'Dependencies').length);
+    await drag(row('Shop.Core'), oldDependencies);
+    const incompatible = await toast();
+    check('Shop.Core (net10.0) onto Old (net8.0): the SDK\'s message', /incompatible targeted frameworks/i.test(incompatible) && /net8\.0/.test(incompatible), incompatible);
+    check('and Old.csproj is unchanged', csproj('Old/Old.csproj') === oldBefore, csproj('Old/Old.csproj'));
 } finally { await app.close(); }

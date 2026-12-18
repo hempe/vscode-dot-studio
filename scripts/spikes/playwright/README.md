@@ -98,8 +98,21 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
   bar, below the rows) and after a real drag and drop (mouse down, moves, up) until it moves again. Leaving onto another webview does not clear it
   under Playwright's synthetic mouse; not known whether that happens for a real mouse.
 - `check-drag-drop.mjs`: plain files dragged with the real mouse: refusals (a file on a solution folder or on Dependencies, a folder on its own
-  subfolder), Dependencies not draggable, a collapsed folder opening after 0.7 s of hovering, a Ctrl+click selection moving together, an unselected row
-  moving alone (a second start: after moves the open folders show no children, a known bug).
+  subfolder: nothing moves, the effect is `none`, no row highlighted), Dependencies not draggable, a collapsed folder opening after 0.7 s of hovering,
+  a Ctrl+click selection moving together (effect `move`, the target highlighted), an unselected row moving alone (a second start); during a rename (F2)
+  a mouse drag selects text in the input and starts no drag; the drop target's background in Default Dark Modern and Default Light Modern (a start
+  each with `workbench.colorTheme`): `list.dropBackground`, unlike a plain row, its contrast against the side bar printed, a screenshot
+  `pw-dd-highlight-<theme>.png` in `PW_SHOTS`. The pointer shape is checked as the effect the tree gives each `dragover` (`recordDragEvents`,
+  `takeDragEvents` and `effectsOver` in `lib.mjs`: a listener on `document` after the row's handler; a refused dragover, without preventDefault, is
+  `none`); the pointer the OS draws from it is not ours. `dragRow(win, from, to, { atTarget })` drags one row onto another and runs `atTarget` before the drop.
+- `check-drag-drop-namespaces.mjs` (needs the C# extension): a C# file onto a folder of another project (the effect `move` and only the folder highlighted
+  while dragging, the namespace question, Update Namespace), onto a file, with Ctrl (`copy`, a copy, no question), a folder of three C# files (one question).
+- `check-drag-drop-solution-nodes.mjs`: solution nodes dragged in the `.slnx` (a project, a solution item; only the moved lines change; `dotnet build` of
+  the result, restoring from nuget.org) and in a `.sln` written by the check (a project, a solution folder with projects into another and back to the
+  root, a solution item; only `NestedProjects` and `SolutionItems` lines change, CRLF kept; a taken solution folder name refused, the file byte-identical).
+- `check-dependencies.mjs`: Dependencies > Frameworks of Shop.Core and Shop.Web; projects dropped onto Dependencies (effect `link`, the `ProjectReference`,
+  "already referenced", a cycle refused) and onto Dependencies > Projects (a library added by the check); a net10.0 project onto a net8.0 one (`Old`,
+  written by the check): the SDK's "incompatible targeted frameworks" in the error toast, the `.csproj` unchanged.
 - `check-test-explorer.mjs`: the Testing view (native, so plain DOM: `.pane-body .monaco-list-row`, state in the `testing-*-icon` class) with the three sample
   test projects: refresh builds and discovers, Test: Run All Tests from the palette, the states, messages, parameterized cases, double-click to the line.
 - `check-test-frameworks.mjs`: MSTest (MSTest.Sdk on Microsoft.Testing.Platform, and with its VSTest adapter) and TUnit on
