@@ -161,6 +161,8 @@ describe('New File: the name entered', () => {
         await handleCreateFileAction(parent(), 'a/b.cs', host);
         expect(ui.errors).toEqual(['Cannot create "a/b.cs": A name cannot contain / or \\.']);
         expect(fs.readdirSync(at('App', 'Models'))).toEqual([]);
+        // The name row goes, as after Escape (the webview sends the row's id, whose path is the folder): a refused row left in the tree took no more keys (#39)
+        expect(posted).toEqual([{ type: 'removeTemporaryNode', payload: { nodeId: parent() } }]);
     });
 
     it('says the file already exists and keeps its content', async () => {
@@ -168,6 +170,8 @@ describe('New File: the name entered', () => {
         await handleCreateFileAction(parent(), 'Order.cs', host);
         expect(ui.errors).toEqual(['Error creating file: Order.cs already exists']);
         expect(fs.readFileSync(at('App', 'Models', 'Order.cs'), 'utf8')).toBe('class Order { }');
+        // The name row goes, as after Escape (the webview sends the row's id, whose path is the folder): a refused row left in the tree took no more keys (#39)
+        expect(posted).toEqual([{ type: 'removeTemporaryNode', payload: { nodeId: parent() } }]);
     });
 });
 
@@ -193,6 +197,8 @@ describe('New Folder: the name entered', () => {
         expect(ui.errors).toEqual(['Cannot create "bad?": A name cannot contain any of the characters < > : " | ? *.']);
         expect(fs.readdirSync(at('App', 'Models'))).toEqual([]);
         expect(refreshes).toEqual([]);
+        // The name row goes, as after Escape (the webview sends the row's id, whose path is the folder): a refused row left in the tree took no more keys (#39)
+        expect(posted).toEqual([{ type: 'removeTemporaryNode', payload: { nodeId: parent() } }]);
     });
 
     it('says the folder already exists', async () => {
@@ -200,5 +206,7 @@ describe('New Folder: the name entered', () => {
         await handleCreateFolderAction(parent(), 'Orders', host);
         expect(ui.errors).toEqual(['Error creating folder: Orders already exists']);
         expect(refreshes).toEqual([]);
+        // The name row goes, as after Escape (the webview sends the row's id, whose path is the folder): a refused row left in the tree took no more keys (#39)
+        expect(posted).toEqual([{ type: 'removeTemporaryNode', payload: { nodeId: parent() } }]);
     });
 });

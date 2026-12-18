@@ -129,6 +129,15 @@ describe('Solution Explorer webview and extension', () => {
             expect(names(find(result.current.solutionData?.projects, 'Pages')?.children)).toEqual(['Index.cshtml']);
         });
 
+        it('removes the new row whose name the extension refused (#39)', () => {
+            const { result } = renderHook(() => useVsCodeApi());
+            send({ type: 'solutionData', payload: solution() });
+            send({ type: 'addTemporaryNode', payload: { parentNodeId: id('Pages'), nodeId: id('new'), nodeType: 'file' } });
+            send({ type: 'removeTemporaryNode', payload: { nodeId: id('new') } });
+            expect(find(result.current.solutionData?.projects, 'new')).toBeUndefined();
+            expect(names(find(result.current.solutionData?.projects, 'Pages')?.children)).toEqual(['Index.cshtml']);
+        });
+
         it('Escape removes the new row without asking the extension', () => {
             const { result } = renderHook(() => useVsCodeApi());
             send({ type: 'solutionData', payload: solution() });

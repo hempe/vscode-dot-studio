@@ -16,6 +16,7 @@ Unreleased.
 - **A refactoring's internal error no longer looks like its refusal:** a bug in a refactoring (such as .NET's "Sequence contains no elements") showed as "... was not applied. Nothing was changed." with the exception's text as the reason; now only the refactoring's own reasons are shown that way, and a bug is reported as "... failed" and logged as an error (#37).
 - **Run with Coverage after adding Microsoft.Testing.Extensions.CodeCoverage:** when the build after adding the package failed, the tests ran on the previous build without coverage; now they are marked errored with the build's errors, as in a normal run (#37).
 - **NuGet in project files after a failed lookup:** a package whose lookup failed once (a feed that did not answer) lost its outdated underline, hover and version completion for 10 minutes; a failed lookup is now asked again after 30 seconds (#37).
+- **A refused Add File... or Add Folder... no longer leaves its name row:** after an error ("already exists", or a name such as `a/b` or `CON` that is refused), the row with the name input stayed in the tree and took no more keys; now it goes, as after Escape (#39).
 
 ## 1.3.0
 
