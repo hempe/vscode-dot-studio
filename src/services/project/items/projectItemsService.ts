@@ -208,6 +208,8 @@ export class ProjectItemsService {
 
     private async evaluateNow(projectPath: string, build: ProjectBuild | undefined): Promise<Evaluation> {
         const startedAt = this.now();
+        // A line at the start and the end of each evaluation (what the automated checks count, on every system)
+        log.debug(`Evaluating ${projectPath}${build ? ` (${build.configuration}|${build.platform})` : ''}`);
         try {
             const output = await (build ? this.run(projectPath, build) : this.run(projectPath));
             const items = parseMsbuildItems(output, path.dirname(projectPath));
@@ -218,6 +220,8 @@ export class ProjectItemsService {
         } catch (error) {
             log.warn(`Could not evaluate the items of ${projectPath}:`, error);
             return { startedAt };
+        } finally {
+            log.debug(`Evaluated ${projectPath} in ${this.now() - startedAt} ms`);
         }
     }
 
