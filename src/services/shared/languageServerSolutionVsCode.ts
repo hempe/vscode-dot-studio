@@ -51,8 +51,9 @@ export async function offerLanguageServerSolution(solutionPath: string): Promise
                 return answer === load;
             },
             write: (folder, value) => writeDefaultSolution(folder, value),
-            restart: async () => {
-                if (extension?.isActive) {
+            // The setting is what the server opens at its next start; a restart alone reopens the solution it had (#47)
+            open: async solution => {
+                if (extension?.isActive && !await openInLanguageServer(solution)) {
                     await vscode.commands.executeCommand('dotnet.restartServer');
                 }
             },
