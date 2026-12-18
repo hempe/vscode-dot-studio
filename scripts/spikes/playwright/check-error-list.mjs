@@ -1,12 +1,20 @@
 // manual-testing.md, "Phase 2.5 (Error List table)": sort, search, code links, double-click to the line; the Warnings toggle also removes the
 // markers from the Solution Explorer. The sample's build gives two warnings (CS0168 in Order.cs line 15, CS8602 in PriceCalculator.cs line 9).
-// The column filters (the filter icon of Code, Project, File) are not covered yet.
+// The column filters (the filter icon of Code, Project, File): each opens its list of values, unticking a value hides its rows and fills the
+// icon, (Select all) brings them back. A click on a code opens its documentation in the browser: the URL is recorded in VS Code's main process
+// (Electron's shell.openExternal replaced) instead of a browser starting, on every system.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, modal } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
+// Websites VS Code opens are recorded in its main process instead of starting a browser
+await app.evaluate(({ shell }) => {
+    globalThis.__shinobiOpened = [];
+    shell.openExternal = async url => { globalThis.__shinobiOpened.push(url); };
+});
+const openedUrls = () => app.evaluate(() => globalThis.__shinobiOpened ?? []);
 const frameWith = async selector => {
     for (let i = 0; i < 60; i++) {
         for (const f of win.frames()) if (await f.locator(selector).count().catch(() => 0) > 0) return f;
@@ -46,9 +54,44 @@ try {
     check('search "unused" leaves CS0168', JSON.stringify(await codes()) === '["CS0168"]', JSON.stringify(await codes()));
     await el.getByLabel('Search Error List').fill('');
 
-    // Code link: the documentation (a link that opens in the browser)
-    const link = await el.locator('tbody tr.row a').first().getAttribute('title');
-    check('the code is linked to its documentation', /learn\.microsoft\.com.*cs\d+/i.test(link ?? ''), String(link));
+    // Column filters: the filter icon of Code, Project and File opens its list of values; unticking one hides its rows
+    const filterButton = column => el.getByRole('button', { name: `Filter ${column}`, exact: true });
+    const menu = el.locator('.menu[role=menu]');
+    const closeMenu = async () => { await el.getByLabel('Search Error List').click(); await win.waitForTimeout(300); };
+    for (const [column, value, left] of [['code', 'CS0168', ['CS8602']], ['file', 'Orders/Order.cs', ['CS8602']], ['project', undefined, []]]) {
+        await filterButton(column).click();
+        const values = (await menu.locator('label').allInnerTexts()).map(v => v.trim());
+        check(`the filter of ${column} lists its values`, values[0] === '(Select all)' && values.length >= 2 && (!value || values.includes(value)), JSON.stringify(values));
+        // Project: both warnings are in Shop.Core, unticking it hides both
+        const untick = value ?? values[1];
+        await menu.locator('label', { hasText: untick }).locator('input').uncheck();
+        await win.waitForTimeout(300);
+        check(`unticking ${untick} in the ${column} filter hides its rows`, JSON.stringify((await codes()).sort()) === JSON.stringify(left), JSON.stringify(await codes()));
+        await closeMenu();
+        check(`the ${column} filter icon shows it is active`, /codicon-filter-filled/.test(await filterButton(column).getAttribute('class') ?? '') && /\bactive\b/.test(await filterButton(column).getAttribute('class') ?? ''),
+            await filterButton(column).getAttribute('class'));
+        check(`the other filter icons are not active`, (await el.locator('button.filter.active').count()) === 1, String(await el.locator('button.filter.active').count()));
+        await filterButton(column).click();
+        await menu.locator('label', { hasText: '(Select all)' }).locator('input').check();
+        await win.waitForTimeout(300);
+        await closeMenu();
+        check(`(Select all) in the ${column} filter brings both back`, (await codes()).length === 2, JSON.stringify(await codes()));
+        check(`and the ${column} filter icon is no longer active`, !/active/.test(await filterButton(column).getAttribute('class') ?? ''), await filterButton(column).getAttribute('class'));
+    }
+
+    // Code link: the documentation, opened in the browser
+    const link = await el.locator('tbody tr.row a', { hasText: 'CS0168' }).getAttribute('title');
+    check('the code is linked to its documentation', /learn\.microsoft\.com.*cs0168/i.test(link ?? ''), String(link));
+    await el.locator('tbody tr.row a', { hasText: 'CS0168' }).click();
+    // VS Code asks before it opens a website that is not a trusted domain (in the page: window.dialogStyle custom)
+    const ask = await modal(win, 5);
+    if (ask) {
+        check('VS Code asks to open the documentation\'s website', /learn\.microsoft\.com/.test(ask.text), ask.text);
+        await ask.press('Open');
+    }
+    let opened = [];
+    for (let i = 0; i < 20 && !opened.length; i++) { await win.waitForTimeout(500); opened = await openedUrls(); }
+    check('a click on the code opens its documentation in the browser', opened.length === 1 && /learn\.microsoft\.com.*cs0168/i.test(opened[0]), JSON.stringify(opened));
 
     // Double-click opens the file at the line
     await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
