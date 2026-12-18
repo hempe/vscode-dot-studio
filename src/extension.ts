@@ -319,7 +319,11 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)
-        FrameworkChoice.onDidChange(() => void applyChosenFramework(vscode.workspace.textDocuments)),
+        FrameworkChoice.onDidChange(() => {
+            void applyChosenFramework(vscode.workspace.textDocuments);
+            // Open Dependencies rows (Packages, Analyzers, Frameworks) show the picked framework's; they kept the old one until closed (#53)
+            solutionWebviewProvider.refresh();
+        }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
             if (editor) {
                 void applyChosenFramework([editor.document]);
