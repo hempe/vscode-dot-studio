@@ -144,6 +144,19 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
 - `check-multi-target-tests.mjs` (needs the C# extension and the 8.0 runtime): an xUnit v2 project for `net8.0;net9.0;net472`: one item per
   framework, the tests of those whose runtime is there (net472: Windows or Mono), the reason on the others; Run Test on a net8.0 test (only it
   gets a result) and Debug Test on it (stops at the breakpoint, passed after Continue).
+- `check-net472-tests.mjs` (needs the C# extension; GitHub issue #20): two net472 test projects (xUnit v2 on VSTest, xUnit v3 on
+  Microsoft.Testing.Platform): where they can run (Windows, or Linux with `mono`) discovery, Run All Tests (passed and failed) and Debug Test
+  (stops on Windows; refused outside Windows); with Mono also the runner copy in the extension's global storage (`vstest-mono-18.0.1` with its
+  TestHostNetFramework link, nothing left beside it, none in the shared temp folder). Without Mono (the Linux CI runner) both projects listed and
+  the run saying Mono is needed.
+- `check-net-framework.mjs`: SDK-style .NET Framework projects on `src/__fixtures__/net-framework`, as .slnx and .sln, no Mono: the tree
+  (Program.cs, Newtonsoft.Json (13.0.3), Greeter.cs), Build on the solution (Legacy.App.exe for net48, Multi.Lib.dll for net48 and net10.0),
+  Select Framework listing net48 and net10.0, the NuGet manager on Legacy.App installing and removing a package of a local feed.
+- `check-net-framework-mono.mjs` (Linux only, needs `mono`, Mono Debug and the C# extension: `{ monoDebug: true }`; CI installs mono-complete
+  and `ci-install-csharp.mjs mono-debug` for it): Legacy.App of `src/__fixtures__/net-framework` writing its runtime, `Debugger.IsAttached`,
+  arguments and `MARKER`: F5 on net48 runs it under Mono in the debugger (Startup of type `mono`), its profile's `environmentVariables` and
+  `commandLineArgs` reach it, also with Ctrl+F5 (no debugger); `<TargetFrameworks>net48;net10.0</TargetFrameworks>` written into the open
+  project: F5 debugs net10.0 (coreclr, .NET 10); Select Framework > net48: F5 switches back to Mono.
 - `check-test-frameworks.mjs`: MSTest (MSTest.Sdk on Microsoft.Testing.Platform, and with its VSTest adapter) and TUnit on
   `src/__fixtures__/test-frameworks`: discovery, Run All Tests (states, the failure's message in the Test Results panel, the status bar estimate), a
   single test from the gutter glyph (on the attribute's line; the first test of a class shares its line with the class's glyph, so the check takes

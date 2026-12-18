@@ -90,13 +90,27 @@ export function linkCSharp({ work }, csharp) {
     console.log(`C# extension: ${linked.join(', ')}`);
 }
 
+/** Links Microsoft's Mono Debug extension (ms-vscode.mono-debug: the `mono` debug type for .NET Framework programs on Linux and macOS)
+ *  into the run's extensions folder, from <home>/.vscode/extensions (CI: ci-install-csharp.mjs mono-debug) or .vscode-oss; before anything
+ *  is installed there, as linkCSharp */
+export function linkMonoDebug({ work }) {
+    mkdirSync(join(work, 'extensions'), { recursive: true });
+    const found = ['.vscode', '.vscode-oss'].map(dir => join(extensionsHome, dir, 'extensions'))
+        .flatMap(root => existsSync(root) ? readdirSync(root).filter(n => n.startsWith('ms-vscode.mono-debug-')).map(n => join(root, n)) : []).sort().pop();
+    if (!found) throw new Error(`no ms-vscode.mono-debug in ${extensionsHome}/.vscode/extensions or .vscode-oss/extensions (node ci-install-csharp.mjs mono-debug)`);
+    const name = found.split(/[\\/]/).pop();
+    if (!existsSync(join(work, 'extensions', name))) symlinkSync(found, join(work, 'extensions', name));
+    console.log(`Mono Debug: ${name}`);
+}
+
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
  *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
- *  later runs start from a copy of it and need no dialog (about 10 s less). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
+ *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
-export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+export async function launch({ work, folder }, { csharp = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
     if (csharp) linkCSharp({ work }, csharp);
+    if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
     // not the logs of the run that made the template: waitForCSharp read an old C# log as this run's (check-refactorings-chinese.mjs)
     if (warm) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') });

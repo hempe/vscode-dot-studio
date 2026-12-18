@@ -108,6 +108,10 @@ export class Project {
 
     public readonly onDidChange = this._changeEmitter.event;
 
+    private _frameworksEmitter = new vscode.EventEmitter<void>();
+    /** Fires when the project file was read again and lists other target frameworks (`TargetFramework(s)` edited) */
+    public readonly onDidChangeFrameworks = this._frameworksEmitter.event;
+
     /**
      * @param _isUnloaded whether the user unloaded the project: then MSBuild does not evaluate it
      * @param _solutionProjects the project files of the solution: a folder holding one of them is not offered Exclude
@@ -395,7 +399,11 @@ export class Project {
             const projectXml = await fs.promises.readFile(this._projectPath, 'utf8');
             // From the project file itself, so editing TargetFrameworks shows up without reloading the solution
             const declared = await parseTargetFrameworks(projectXml).catch(() => []);
+            const before = this._frameworks.join(';');
             this._frameworks = declared.length > 0 ? declared : this._solutionProject.targetFrameworks || [];
+            if (this._isInitialized && before !== this._frameworks.join(';')) {
+                this._frameworksEmitter.fire();
+            }
             this._isExecutable = isExecutableProject(projectXml);
             const withProps = projectTextWithBuildProps(this._projectPath);
             this._isTestProject = isTestProjectCandidate(withProps);
@@ -1113,6 +1121,7 @@ export class Project {
 
         // Dispose event emitter
         this._changeEmitter.dispose();
+        this._frameworksEmitter.dispose();
 
         // Dispose all folder watchers first
         this._disposeAllFolderWatchers();
