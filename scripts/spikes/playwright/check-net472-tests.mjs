@@ -9,9 +9,13 @@
 // - Debug Test on Fx2Adds and Fx3Adds with a breakpoint in each: on Windows the debugger stops there (Microsoft's `clr` debugger, the C#
 //   debugger for .NET Framework; coreclr cannot attach to it); elsewhere it is refused with the message that .NET Framework tests can't be
 //   debugged outside Windows, and no debug session starts
+// - with Mono: the xUnit v2 project (VSTest) runs through the runner copy in the extension's global storage (`vstest-mono-18.0.1`, with
+//   vstest.console.exe and TestHostNetFramework linking back to the folder), none in the shared temp folder (manual-testing "Review fixes,
+//   Mono runner copy")
 // Without Mono (Linux CI): the tests of both projects report that Mono is needed.
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part, pickMenu, screenshotFailure } from './lib.mjs';
 
@@ -178,6 +182,21 @@ try {
             check('without Mono: the run says Mono is needed', /need Mono/.test(text), text.slice(-1500));
         }
     });
+
+    if (hasMono) {
+        await part('the Mono runner copy', async () => {
+            // the extension's global storage in the run's profile (this extension's ID: publisher.name)
+            const storage = join(work, 'profile/User/globalStorage/shinobi.dotnet-studio');
+            const copy = join(storage, 'vstest-mono-18.0.1');
+            check('the runner copy is in the extension\'s global storage (vstest-mono-18.0.1/vstest.console.exe)', existsSync(join(copy, 'vstest.console.exe')),
+                existsSync(storage) ? JSON.stringify(readdirSync(storage)) : `no ${storage}`);
+            check('its TestHostNetFramework links back to the folder', lstatSync(join(copy, 'TestHostNetFramework'), { throwIfNoEntry: false })?.isSymbolicLink() === true
+                && existsSync(join(copy, 'TestHostNetFramework', 'vstest.console.exe')));
+            check('no half-done copy and no download project left next to it', existsSync(storage) && readdirSync(storage).filter(name => /^(vstest-mono|download-)/.test(name)).join() === 'vstest-mono-18.0.1', existsSync(storage) ? JSON.stringify(readdirSync(storage)) : '');
+            const shared = join(tmpdir(), `shinobi-dotnet-${userInfo().username}`);
+            check('no runner copy in the shared temp folder', !existsSync(shared) || !readdirSync(shared).some(name => name.startsWith('vstest-mono')), existsSync(shared) ? JSON.stringify(readdirSync(shared)) : '');
+        });
+    }
 
     /** Debug Test from the Testing view on `name` with a breakpoint in it */
     const debugTest = async (label, file, name) => {

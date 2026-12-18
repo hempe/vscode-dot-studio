@@ -5,6 +5,8 @@
 //                                           launch(ws, { csharp: 'pre-release' })
 //   node ci-install-csharp.mjs open-vsx     the Open VSX one (muhammad-sammy.csharp, its .vsix for this system from open-vsx.org) into
 //                                           ~/.vscode-oss/extensions, for launch(ws, { csharp: 'open-vsx' }); the runtime extension it needs comes along
+//   node ci-install-csharp.mjs mono-debug   Microsoft's Mono Debug (ms-vscode.mono-debug, from the Marketplace) into ~/.vscode/extensions,
+//                                           for launch(ws, { monoDebug: true })
 // PW_EXTENSIONS_HOME stands for the home folder (a local run that keeps the download out of it; lib.mjs reads it too).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -29,6 +31,8 @@ if (process.argv[2] === 'open-vsx') {
     writeFileSync(vsix, Buffer.from(await download.arrayBuffer()));
     console.log(`muhammad-sammy.csharp ${meta.version} (${platform})`);
     install(vsix, '.vscode-oss');
+} else if (process.argv[2] === 'mono-debug') {
+    install('ms-vscode.mono-debug', '.vscode');
 } else if (process.argv[2] === 'pre-release') {
     install('ms-dotnettools.csharp', '.vscode-prerelease', '--pre-release');
 } else {

@@ -92,6 +92,17 @@ jobs:
           (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
           echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
 
+      # check-net-framework-mono.mjs only, Linux (it skips elsewhere): Mono runs the .NET Framework program, Microsoft's Mono Debug
+      # extension (ms-vscode.mono-debug, linked by launch's { monoDebug: true }) debugs it. check-net472-tests.mjs runs without Mono on
+      # purpose (its "Mono is needed" part)
+      - name: Install Mono and Mono Debug
+        if: matrix.check == 'check-net-framework-mono.mjs' && runner.os == 'Linux'
+        working-directory: scripts/spikes/playwright
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-complete
+          node ci-install-csharp.mjs mono-debug
+
       - name: Run ${{ matrix.check }}
         working-directory: scripts/spikes/playwright
         env:
