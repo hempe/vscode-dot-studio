@@ -68,3 +68,17 @@ export async function applyFrameworkContext(
         }
     }
 }
+
+/**
+ * The language context of the open files after Select Framework: only the framework picked for the solution counts. Not the
+ * solution's active framework, which without a pick is the startup project's: Auto would switch every file of a project that
+ * targets that framework back to it (#51), and Auto leaves everything as it is.
+ */
+export async function applyChosenFramework(
+    documents: readonly ContextDocument[],
+    solution: { readonly solutionPath: string; readonly projects: ReadonlyMap<string, ContextProject> },
+    chosen: (solutionPath: string) => string | undefined,
+    run: (command: string, ...args: unknown[]) => PromiseLike<unknown>
+): Promise<void> {
+    await applyFrameworkContext(documents, chosen(solution.solutionPath), [...solution.projects.values()], run);
+}

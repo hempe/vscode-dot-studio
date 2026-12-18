@@ -22,7 +22,7 @@ import { SlnxMigration } from './services/solution/slnxMigration';
 import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
-import { applyFrameworkContext } from './services/code/projectContext';
+import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
 import { applySolutionExplorerLocation as moveSolutionExplorer } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
@@ -306,8 +306,7 @@ export function activate(context: vscode.ExtensionContext) {
         if (!solution) {
             return Promise.resolve();
         }
-        const projects = [...solution.projects.values()].map(project => ({ name: project.name, projectPath: project.projectPath, frameworks: project.frameworks }));
-        return applyFrameworkContext(documents, solution.getActiveFramework() ?? undefined, projects, (command, ...args) => vscode.commands.executeCommand(command, ...args));
+        return applyPickedFramework(documents, solution, solutionPath => FrameworkChoice.get(solutionPath), (command, ...args) => vscode.commands.executeCommand(command, ...args));
     };
 
     // Register commands

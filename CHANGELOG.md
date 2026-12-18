@@ -18,6 +18,7 @@ Unreleased.
 - **NuGet in project files after a failed lookup:** a package whose lookup failed once (a feed that did not answer) lost its outdated underline, hover and version completion for 10 minutes; a failed lookup is now asked again after 30 seconds (#37).
 - **Moving a folder of C# files updates the files that use its types:** after Cut/Paste, drag and drop or a rename of a folder, Update All changed only the namespace declarations ("the files that use them were not updated") and the build failed, because the C# language server never saw the files at their new place; it is now made to reload the project first, so its "Change namespace" action also changes the `using` lines of the other files (#42).
 - **Load in the C# language server loads the solution you opened:** after Open Solution... to another solution of the workspace, Load wrote `dotnet.defaultSolution` and restarted the language server, which opened the solution it had before (it reads the setting only at its first start), so IntelliSense and go to definition did not work in the new solution until VS Code was restarted. The running server now opens the solution (#47).
+- **Select Framework > Auto no longer switches open files back:** after a framework was picked (a `net471` of a `net10.0;net471` library), Auto switched the C# language context of the open files of every project that targets the startup project's framework to that framework; now Auto switches nothing, as the documentation says (#51).
 
 ## 1.3.0
 
