@@ -1317,6 +1317,5 @@
   "Could not prepare vstest.console.exe for Mono: {0}": "无法准备用于 Mono 的 vstest.console.exe：{0}",
   "Discovering tests failed: {0}": "发现测试失败：{0}",
   "Invalid project file: missing </Project>": "项目文件无效：缺少 </Project>",
-  "Invalid .slnx file: missing <Solution> root element": ".slnx 文件无效：缺少 <Solution> 根元素",
-  "The solution data could not be loaded: {0}": "无法加载解决方案数据：{0}"
+  "Invalid .slnx file: missing <Solution> root element": ".slnx 文件无效：缺少 <Solution> 根元素"
 }

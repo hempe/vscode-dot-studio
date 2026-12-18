@@ -124,7 +124,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 sendToUi(this.webview, {
                     type: 'error',
                     payload: {
-                        message: t('The solution data could not be loaded: {0}', error instanceof Error ? error.message : String(error))
+                        message: error instanceof Error && error.message ? error.message : t('Unknown error')
                     }
                 });
 

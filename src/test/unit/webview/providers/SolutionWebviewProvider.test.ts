@@ -298,7 +298,7 @@ describe('loading the tree', () => {
         const { view } = create();
         await rebuild();
         expect(view.posted.filter(message => message.type !== 'toolbarState'))
-            .toEqual([{ type: 'error', payload: { message: 'Failed to load solution data' } }, { type: 'hideLoading' }]);
+            .toEqual([{ type: 'error', payload: { message: 'broken' } }, { type: 'hideLoading' }]);
     });
 
     it('listens to a solution once, refreshing the startup launches and tests, and rebuilds when it changes', async () => {
