@@ -67,9 +67,10 @@ const template = join(tempRoot, 'shinobi-pw-profile-template');
 
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
- *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
+ *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension; { env } adds to the environment of VS Code only
+ *  (a HOME of its own for VS Code while the C# extension is still found in the real one). The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
  *  later runs start from a copy of it and need no dialog (about 10 s less). */
-export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
+export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo, env = {} } = {}) {
     if (csharp) {
         // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
         mkdirSync(join(work, 'extensions'), { recursive: true });
@@ -113,7 +114,7 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
             `--extensionDevelopmentPath=${extensionPath}`,
             '--disable-workspace-trust', '--new-window', ...args, folder,
         ],
-        env: { ...process.env, WAYLAND_DISPLAY: '' },
+        env: { ...process.env, WAYLAND_DISPLAY: '', ...env },
         timeout: 60000,
     });
     const win = await app.firstWindow();
