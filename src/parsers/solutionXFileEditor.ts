@@ -256,7 +256,7 @@ export class SolutionXFileEditor {
 
         const close = this.mask(content).lastIndexOf('</Solution');
         if (close === -1) {
-            throw new Error('Invalid .slnx file: missing <Solution> root element');
+            throw new Error(t('Invalid .slnx file: missing <Solution> root element'));
         }
         const lineStart = this.lineStart(content, close);
         if (/^[ \t]*$/.test(content.slice(lineStart, close))) {
@@ -404,7 +404,7 @@ export class SolutionXFileEditor {
         }
         const close = this.mask(content).lastIndexOf('</Solution');
         if (close === -1) {
-            throw new Error('Invalid .slnx file: missing <Solution> root element');
+            throw new Error(t('Invalid .slnx file: missing <Solution> root element'));
         }
         const unit = this.indentUnit(content);
         const moved = this.reindent(element, fromIndent, unit);

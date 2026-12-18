@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { t } from '../../../core/i18n';
 
 /** What Visual Studio calls a project's "Action" in Configure Startup Projects */
 export type StartupAction = 'Start' | 'StartWithoutDebugging' | 'None';
@@ -42,31 +43,38 @@ function parseJson(text: string): unknown {
     try {
         return JSON.parse(body);
     } catch (error) {
-        throw new Error(`The .slnLaunch file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+        // The parser's own text (English) is an argument of the sentence
+        throw new Error(t('The .slnLaunch file is not valid JSON: {0}', error instanceof Error ? error.message : String(error)));
     }
 }
 
 function rawProfiles(text: string): Json[] {
     const parsed = parseJson(text);
     if (!Array.isArray(parsed)) {
-        throw new Error('The .slnLaunch file must contain a JSON array of profiles');
+        throw new Error(t('The .slnLaunch file must contain a JSON array of profiles'));
     }
     return parsed.map((profile, index) => {
         if (!isObject(profile)) {
-            throw new Error(`The .slnLaunch file: profile ${index + 1} is not an object`);
+            throw new Error(t('The .slnLaunch file: profile {0} is not an object', index + 1));
         }
         return profile;
     });
 }
 
-function rawProjects(profile: Json, label: string): Json[] {
+/** The projects of the profile at `index` (0-based) of the file; the errors name the profile by its name, or by its number */
+function rawProjects(profile: Json, index: number): Json[] {
+    const name = typeof profile.Name === 'string' && profile.Name ? profile.Name : undefined;
     const projects = profile.Projects ?? [];
     if (!Array.isArray(projects)) {
-        throw new Error(`The .slnLaunch file: "Projects" of ${label} must be an array`);
+        throw new Error(name === undefined
+            ? t('The .slnLaunch file: "Projects" of profile {0} must be an array', index + 1)
+            : t('The .slnLaunch file: "Projects" of profile "{0}" must be an array', name));
     }
-    return projects.map((project, index) => {
+    return projects.map((project, projectIndex) => {
         if (!isObject(project) || typeof project.Path !== 'string') {
-            throw new Error(`The .slnLaunch file: project ${index + 1} of ${label} has no "Path" string`);
+            throw new Error(name === undefined
+                ? t('The .slnLaunch file: project {0} of profile {1} has no "Path" string', projectIndex + 1, index + 1)
+                : t('The .slnLaunch file: project {0} of profile "{1}" has no "Path" string', projectIndex + 1, name));
         }
         return project;
     });
@@ -83,7 +91,7 @@ export function readSlnLaunch(text: string): SlnLaunch {
         return {
             name,
             extra: without(profile, 'Name', 'Projects'),
-            projects: rawProjects(profile, name ? `profile "${name}"` : `profile ${index + 1}`).map((project): StartupProject => {
+            projects: rawProjects(profile, index).map((project): StartupProject => {
                 const known = typeof project.Action === 'string' && ACTIONS.includes(project.Action);
                 return {
                     path: normalizePath(project.Path as string),
@@ -130,15 +138,15 @@ export function renderSlnLaunch(existingText: string | undefined, profiles: read
     const existing = existingText === undefined ? [] : rawProfiles(existingText);
     const hasFormat = existingText !== undefined && stripBom(existingText).trim() !== '';
     const spelling = new Map<string, string>();
-    for (const profile of existing) {
-        for (const project of rawProjects(profile, 'a profile')) {
+    for (const [index, profile] of existing.entries()) {
+        for (const project of rawProjects(profile, index)) {
             spelling.set(normalizePath(project.Path as string).toLowerCase(), project.Path as string);
         }
     }
 
     const output = profiles.map(profile => {
         const originalProfile = existing.find(candidate => candidate.Name === profile.name);
-        const originalProjects = originalProfile ? rawProjects(originalProfile, `profile "${profile.name}"`) : [];
+        const originalProjects = originalProfile ? rawProjects(originalProfile, existing.indexOf(originalProfile)) : [];
         const projects = profile.projects.map(project => {
             const key = project.path.toLowerCase();
             const original = originalProjects.find(candidate => normalizePath(candidate.Path as string).toLowerCase() === key);

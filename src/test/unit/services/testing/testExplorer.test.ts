@@ -91,7 +91,7 @@ import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplor
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
 import { DEFAULT_RUN_SETTINGS } from '../../../../services/testing/runSettings';
-import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED } from '../../../../services/testing/monoVsTest';
+import { clrDebuggerMissing, monoDebugUnsupported } from '../../../../services/testing/monoVsTest';
 
 const recording = fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/testing-platform/X3.jsonl'), 'utf8')
     .split('\n').filter(Boolean).map(line => JSON.parse(line));
@@ -701,7 +701,7 @@ describe('TestExplorer', () => {
                 await debug.handler({ include: undefined, exclude: [] }, token);
 
                 expect(started).toEqual([nunit]);
-                expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
+                expect(mock.runs[0].output.join('')).toContain(monoDebugUnsupported());
             });
         });
 
@@ -741,8 +741,8 @@ describe('TestExplorer', () => {
                 await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
 
                 expect(started).toEqual([]);
-                expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
-                expect(mock.runs[0].messages.get('SumsTheLines').message).toBe(MONO_DEBUG_UNSUPPORTED);
+                expect(mock.runs[0].output.join('')).toContain(monoDebugUnsupported());
+                expect(mock.runs[0].messages.get('SumsTheLines').message).toBe(monoDebugUnsupported());
             });
 
             it('debugs them on Windows like other VSTest projects (with the clr debugger of Microsoft\'s C# extension)', async () => {
@@ -793,7 +793,7 @@ describe('TestExplorer', () => {
             await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
 
             expect(starts).not.toContain(true);
-            expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
+            expect(mock.runs[0].output.join('')).toContain(monoDebugUnsupported());
             expect(mock.runs[0].events).toContain('errored Adds');
         });
 

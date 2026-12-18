@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { t } from './i18n';
 
 /** Whether another user can change the folder (writable by group or others, or owned by someone else): not safe to run files from */
 export function writableByOthers(folder: string): boolean {
@@ -19,7 +20,7 @@ export function privateTempDir(...parts: string[]): string {
     const root = path.join(os.tmpdir(), `shinobi-dotnet-${os.userInfo().username}`);
     fs.mkdirSync(root, { recursive: true, mode: 0o700 });
     if (writableByOthers(root)) {
-        throw new Error(`${root} can be changed by other users; remove it and try again`);
+        throw new Error(t('{0} can be changed by other users; remove it and try again.', root));
     }
     const dir = path.join(root, ...parts);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
