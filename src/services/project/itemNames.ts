@@ -1,3 +1,5 @@
+import { t } from '../../core/i18n';
+
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /**
@@ -7,22 +9,22 @@ const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
  */
 export function itemNameProblem(name: string): string | undefined {
     if (!name.trim()) {
-        return 'The name is empty.';
+        return t('The name is empty.');
     }
     if (name === '.' || name === '..') {
-        return `"${name}" is not a valid name.`;
+        return t('"{0}" is not a valid name.', name);
     }
     if (/[\\/]/.test(name)) {
-        return 'A name cannot contain / or \\.';
+        return t('A name cannot contain / or \\.');
     }
     if (/[<>:"|?*\u0000-\u001f]/.test(name)) {
-        return 'A name cannot contain any of the characters < > : " | ? *.';
+        return t('A name cannot contain any of the characters < > : " | ? *.');
     }
     if (/[. ]$/.test(name)) {
-        return 'A name cannot end with a dot or a space.';
+        return t('A name cannot end with a dot or a space.');
     }
     if (RESERVED.test(name)) {
-        return `"${name}" is a reserved name on Windows.`;
+        return t('"{0}" is a reserved name on Windows.', name);
     }
     return undefined;
 }

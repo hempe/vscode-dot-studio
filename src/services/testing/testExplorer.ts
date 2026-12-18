@@ -130,7 +130,7 @@ async function startInDebugger(project: TestProject, args: string[], environment
     });
     listener.dispose();
     if (!started) {
-        throw new Error('The debugger could not be started (is a C# extension installed?).');
+        throw new Error(t('The debugger could not be started (is a C# extension installed?).'));
     }
     return { kill: () => { void vscode.debug.stopDebugging(session); }, output: () => '' };
 }

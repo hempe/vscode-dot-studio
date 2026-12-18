@@ -117,7 +117,7 @@ export class CSharpServer {
     private async send<R>(method: string, params: unknown): Promise<R> {
         const send = (await api())?.experimental?.sendServerRequest;
         if (!send) {
-            throw new Error('The C# extension is not available (or too old to send requests to its language server).');
+            throw new Error(t('The C# extension is not available (or too old to send requests to its language server).'));
         }
         log.debug(`${method} ${JSON.stringify(params)}`);
         // The extension passes the first argument to vscode-languageclient as it is, which wants a RequestType (a string

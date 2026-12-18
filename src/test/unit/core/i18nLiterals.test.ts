@@ -7,7 +7,8 @@ import * as ts from 'typescript';
  * template literals handed to VS Code's dialogs, pickers and notifications in the extension host. A text is flagged when
  * it is a literal, a `cond ? 'a' : 'b'`, a concatenation with a literal, or a const of the same file initialized with one.
  * Functions of the same file that pass a parameter on to such a call (`ask: (message, ...buttons) => showInformationMessage(...)`)
- * are checked at their call sites too.
+ * are checked at their call sites too. What a function returns is followed into the module it is imported from
+ * (`const problem = itemNameProblem(name)` shown in a message: the literals `itemNameProblem` returns are flagged, issue #48).
  */
 
 const root = path.join(__dirname, '../../../..');
@@ -29,6 +30,7 @@ const ALLOWED = new Set<string>([
     'src/services/shared/ratingPromptVsCode.ts: Visual Studio Marketplace', // store names (product names)
     'src/services/shared/ratingPromptVsCode.ts: Open VSX',
     'src/services/templates/templateService.ts: `${name}.cs`', // a file name (the C# extension), put into "{0} already exists."
+    'src/services/debug/hotReload/hotReloadCommand.ts: `${path.basename(projectPath, path.extname(projectPath))} (watch)`', // terminal name: the project and the `dotnet watch` command
 ]);
 
 /** Files whose functions return `{ error }` objects that a wizard shows as they are (the New Item / Project / Solution wizards) */
@@ -86,9 +88,41 @@ const isCall = (node: ts.Node): node is Call => ts.isCallExpression(node) || ts.
 const calleeName = (call: Call): string | undefined =>
     ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : nameOf(call.expression);
 
-function check(file: string): string[] {
+/** What every checked file found, also in the modules their imported functions come from */
+const found: string[] = [];
+
+type Analyzer = { visit(): void; returnedTexts(fn: ts.FunctionLikeDeclaration, seen: Set<string>): void; functions: Map<string, ts.FunctionLikeDeclaration> };
+const analyzers = new Map<string, Analyzer>();
+/** Imported functions already followed, as `file#name`, so a cycle of imports ends */
+const followed = new Set<string>();
+
+/** The source file a relative import points at (`../project/itemNames` → `src/services/project/itemNames.ts`) */
+function resolveImport(from: string, specifier: string): string | undefined {
+    if (!specifier.startsWith('.')) { return undefined; }
+    const base = path.posix.join(path.posix.dirname(from), specifier);
+    return [`${base}.ts`, `${base}/index.ts`].find(candidate => fs.existsSync(path.join(root, candidate)));
+}
+
+function check(file: string): void {
+    analyzer(file).visit();
+}
+
+function analyzer(file: string): Analyzer {
+    const cached = analyzers.get(file);
+    if (cached) { return cached; }
     const source = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true);
-    const found: string[] = [];
+
+    /** Functions imported from other files of the extension, by local name: where from and their exported name */
+    const imports = new Map<string, { module: string; name: string }>();
+    for (const statement of source.statements) {
+        if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && !statement.importClause?.isTypeOnly) {
+            const module = resolveImport(file, statement.moduleSpecifier.text);
+            const bindings = statement.importClause?.namedBindings;
+            if (module && bindings && ts.isNamedImports(bindings)) {
+                bindings.elements.forEach(element => imports.set(element.name.text, { module, name: (element.propertyName ?? element.name).text }));
+            }
+        }
+    }
 
     /** const/let declarations of the file by name, to follow `const TRUST = 'Trust'` */
     const declarations = new Map<string, ts.Expression>();
@@ -149,7 +183,16 @@ function check(file: string): string[] {
         } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && !seen.has(node.expression.text)) {
             // `message(status)`: what a function of this file returns
             const fn = functions.get(node.expression.text);
-            if (fn) { returnedTexts(fn, new Set(seen).add(node.expression.text)); }
+            const imported = imports.get(node.expression.text);
+            if (fn) {
+                returnedTexts(fn, new Set(seen).add(node.expression.text));
+            } else if (imported && !followed.has(`${imported.module}#${imported.name}`)) {
+                // `itemNameProblem(name)` of another module: the texts it returns are shown here, report them where they are written
+                followed.add(`${imported.module}#${imported.name}`);
+                const other = analyzer(imported.module);
+                const importedFn = other.functions.get(imported.name);
+                if (importedFn) { other.returnedTexts(importedFn, new Set([imported.name])); }
+            }
         } else if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) {
             returnedTexts(node, seen);
         }
@@ -282,8 +325,9 @@ function check(file: string): string[] {
         }
         ts.forEachChild(node, visit);
     };
-    visit(source);
-    return found;
+    const result: Analyzer = { visit: () => visit(source), returnedTexts, functions };
+    analyzers.set(file, result);
+    return result;
 }
 
 function enclosingFunction(node: ts.Node): ts.SignatureDeclaration & { parameters: ts.NodeArray<ts.ParameterDeclaration> } | undefined {
@@ -306,6 +350,7 @@ describe('user-visible texts of the extension host go through t()', () => {
     test('no literal reaches a message, picker, input box, progress, dialog or terminal name', () => {
         const files = [...sourceFiles('src'), ...sourceFiles('src/webview/providers')];
         expect(files.length).toBeGreaterThan(50);
-        expect([...new Set(files.flatMap(check))]).toEqual([]);
+        files.forEach(check);
+        expect([...new Set(found)]).toEqual([]);
     });
 });

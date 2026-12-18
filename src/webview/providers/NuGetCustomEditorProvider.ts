@@ -229,7 +229,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             sendToUi(webview, {
                 type: 'error',
                 payload: {
-                    message: error instanceof Error ? error.message : 'Unknown error occurred'
+                    message: error instanceof Error ? error.message : t('Unknown error')
                 }
             });
         }
