@@ -1,10 +1,12 @@
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 // The messages go through VS Code's l10n: marked here, so a test sees that they are translated
 jest.mock('vscode', () => ({
     l10n: { t: (message: string, ...args: string[]) => 'T:' + message.replace(/\{(\d+)\}/g, (_m, i: string) => args[Number(i)]) },
 }), { virtual: true });
-import { isSolutionFilter, readSolutionFilter, solutionFilterContent } from '../../../../services/solution/solutionFilter';
+import { isSolutionFilter, readSolutionFilter, retargetSolutionFilter, solutionFilterContent } from '../../../../services/solution/solutionFilter';
 
 const root = path.resolve('/repo');
 const files = (map: Record<string, string>) => async (file: string) => {
@@ -29,6 +31,12 @@ describe('readSolutionFilter', () => {
         });
     });
 
+    it('reads a filter saved as UTF-8 with a byte order mark (Notepad, PowerShell 5), as MSBuild does (#35)', async () => {
+        const content = '\uFEFF' + JSON.stringify({ solution: { path: '..\\Contoso.sln', projects: ['src\\Web\\Web.csproj'] } });
+        const read = await readSolutionFilter(filter, files({ [filter]: content }), exists(sln));
+        expect(read).toEqual({ solutionPath: sln, projects: [path.join(root, 'src', 'Web', 'Web.csproj')] });
+    });
+
     it('takes an absolute solution path as it is', async () => {
         const content = JSON.stringify({ solution: { path: sln, projects: [] } });
         expect((await readSolutionFilter(filter, files({ [filter]: content }), exists(sln))).solutionPath).toBe(sln);
@@ -45,6 +53,23 @@ describe('readSolutionFilter', () => {
         await expect(readSolutionFilter(filter, files({ [filter]: '{' }), exists(sln))).rejects.toThrow();
         const content = JSON.stringify({ solution: { path: 'Gone.sln', projects: [] } });
         await expect(readSolutionFilter(filter, files({ [filter]: content }), exists(sln))).rejects.toThrow('Gone.sln');
+    });
+});
+
+describe('retargetSolutionFilter', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-slnf-')); });
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+    it('retargets a filter saved with a byte order mark and keeps the mark (#35)', async () => {
+        const filter = path.join(dir, 'Web.slnf');
+        fs.writeFileSync(filter, '\uFEFF{\n  "solution": {\n    "path": "App.sln",\n    "projects": []\n  }\n}\n');
+
+        const { after } = await retargetSolutionFilter(filter, path.join(dir, 'Shop.sln'));
+
+        expect(after.charCodeAt(0)).toBe(0xFEFF);
+        expect(JSON.parse(after.slice(1)).solution.path).toBe('Shop.sln');
+        expect(fs.readFileSync(filter, 'utf8')).toBe(after);
     });
 });
 

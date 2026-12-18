@@ -66,29 +66,29 @@ public static class ExtractClassEngine
     {
         var context = await AnalyzeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (context is null) { return null; }
-        if (context.Refusal is not null) { throw new InvalidOperationException(context.Refusal); }
+        if (context.Refusal is not null) { throw new RefactoringRefusedException(context.Refusal); }
         if (document.FilePath is not { } path) { return null; }
 
         var className = request.ClassName;
         var typeName = context.Symbol.Name;
         if (!SyntaxFacts.IsValidIdentifier(className) || className == typeName)
         {
-            throw new InvalidOperationException($"'{className}' is not a valid name for the new class.");
+            throw new RefactoringRefusedException($"'{className}' is not a valid name for the new class.");
         }
         var byId = context.Members.ToDictionary(m => m.Id, m => m.Syntax);
         var chosen = new HashSet<string>(request.MemberIds);
         if (chosen.Count == 0) { return null; }
-        if (chosen.Any(id => !byId.ContainsKey(id))) { throw new InvalidOperationException("The file changed since the members were listed; try again."); }
+        if (chosen.Any(id => !byId.ContainsKey(id))) { throw new RefactoringRefusedException("The file changed since the members were listed; try again."); }
 
         var ordered = context.Members.Where(m => chosen.Contains(m.Id)).ToList();
         foreach (var (syntax, _) in ordered)
         {
             var (deps, blocked) = Analyze(context, syntax);
-            if (blocked is not null) { throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
+            if (blocked is not null) { throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
             var missing = deps.Where(d => !chosen.Contains(d)).Select(d => $"'{PartialSupport.HeaderOf(byId[d])}'").ToList();
             if (missing.Count > 0)
             {
-                throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' uses {string.Join(", ", missing)}, which stays in {typeName} and is not reachable from {className}; move it as well.");
+                throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' uses {string.Join(", ", missing)}, which stays in {typeName} and is not reachable from {className}; move it as well.");
             }
         }
 
@@ -108,7 +108,7 @@ public static class ExtractClassEngine
         var fieldName = "_" + char.ToLowerInvariant(className[0]) + className[1..];
         if (needsInstance && declaration.Members.Any(m => ExtractSuperclassEngine.DeclaredSymbols(context.Model, m).Any(s => s.Name == fieldName)))
         {
-            throw new InvalidOperationException($"{typeName} already has a member named {fieldName}.");
+            throw new RefactoringRefusedException($"{typeName} already has a member named {fieldName}.");
         }
 
         // the moved members: what they use of the type reaches it through the owner (instance) or its name (static)
@@ -167,7 +167,7 @@ public static class ExtractClassEngine
                     if (constructor.Initializer is { ThisOrBaseKeyword.RawKind: (int)SyntaxKind.ThisKeyword }) { continue; }
                     if (constructor.Body is not { } body)
                     {
-                        throw new InvalidOperationException($"The constructor {typeName}(...) has an expression body; the field of {className} cannot be created in it.");
+                        throw new RefactoringRefusedException($"The constructor {typeName}(...) has an expression body; the field of {className} cannot be created in it.");
                     }
                     var statement = $"{fieldName} = new {className}(this);";
                     if (body.Statements.Count == 0 && text.Lines.GetLineFromPosition(body.OpenBraceToken.SpanStart).LineNumber == text.Lines.GetLineFromPosition(body.CloseBraceToken.SpanStart).LineNumber)
@@ -401,7 +401,7 @@ public static class ExtractClassEngine
                 return string.Join(eol + indent, lines);
             }
             default:
-                throw new InvalidOperationException($"'{PartialSupport.HeaderOf(member)}' cannot be forwarded.");
+                throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(member)}' cannot be forwarded.");
         }
     }
 

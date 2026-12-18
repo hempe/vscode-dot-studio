@@ -115,10 +115,10 @@ public static class ChangeSignatureEngine
     {
         var start = await LocateAsync(document, request.Position, ct).ConfigureAwait(false);
         if (start is null) { return null; }
-        if (Refuse(start) is { } refused) { throw new InvalidOperationException(refused); }
+        if (Refuse(start) is { } refused) { throw new RefactoringRefusedException(refused); }
         var solution = document.Project.Solution;
         var (family, familyRefusal) = await FamilyAsync(start, solution, ct).ConfigureAwait(false);
-        if (familyRefusal is not null) { throw new InvalidOperationException(familyRefusal); }
+        if (familyRefusal is not null) { throw new RefactoringRefusedException(familyRefusal); }
 
         var edits = request.Parameters;
         var oldNames = start.Parameters.Select(p => p.Name).ToArray();
@@ -178,7 +178,7 @@ public static class ChangeSignatureEngine
                 }
             }
         }
-        if (missed.Count > 0) { throw new InvalidOperationException($"The declaration of {string.Join(", ", missed.Distinct())} cannot be changed (it is not in a document of the solution, a generated file for one)."); }
+        if (missed.Count > 0) { throw new RefactoringRefusedException($"The declaration of {string.Join(", ", missed.Distinct())} cannot be changed (it is not in a document of the solution, a generated file for one)."); }
         var declarations = declared.Count;
 
         // ---- the references to a renamed parameter
@@ -301,22 +301,22 @@ public static class ChangeSignatureEngine
         foreach (var edit in edits)
         {
             var name = edit.Name.Trim();
-            if (!SyntaxFacts.IsValidIdentifier(name) || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None) { throw new InvalidOperationException($"'{edit.Name}' is not a valid parameter name."); }
-            if (!names.Add(name)) { throw new InvalidOperationException($"Two parameters are called '{name}'."); }
-            if (edit.Type.Trim().Length == 0 || SyntaxFactory.ParseTypeName(edit.Type).GetDiagnostics().Any(x => x.Severity == DiagnosticSeverity.Error)) { throw new InvalidOperationException($"'{edit.Type}' is not a type."); }
+            if (!SyntaxFacts.IsValidIdentifier(name) || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None) { throw new RefactoringRefusedException($"'{edit.Name}' is not a valid parameter name."); }
+            if (!names.Add(name)) { throw new RefactoringRefusedException($"Two parameters are called '{name}'."); }
+            if (edit.Type.Trim().Length == 0 || SyntaxFactory.ParseTypeName(edit.Type).GetDiagnostics().Any(x => x.Severity == DiagnosticSeverity.Error)) { throw new RefactoringRefusedException($"'{edit.Type}' is not a type."); }
             if (edit.OldIndex is { } index)
             {
-                if (index < 0 || index >= oldNames.Length || !seenOld.Add(index)) { throw new InvalidOperationException("The parameter list does not match the method."); }
+                if (index < 0 || index >= oldNames.Length || !seenOld.Add(index)) { throw new RefactoringRefusedException("The parameter list does not match the method."); }
                 continue;
             }
-            if (edit.DefaultValue is { Length: > 0 } fallback && !IsExpression(fallback)) { throw new InvalidOperationException($"'{fallback}' is not a value."); }
-            if (edit.CallSiteValue is { Length: > 0 } passed && !IsExpression(passed)) { throw new InvalidOperationException($"'{passed}' is not a value."); }
-            if (string.IsNullOrWhiteSpace(edit.DefaultValue) && string.IsNullOrWhiteSpace(edit.CallSiteValue)) { throw new InvalidOperationException($"{name} is new and has no default value: say what the calls pass for it."); }
+            if (edit.DefaultValue is { Length: > 0 } fallback && !IsExpression(fallback)) { throw new RefactoringRefusedException($"'{fallback}' is not a value."); }
+            if (edit.CallSiteValue is { Length: > 0 } passed && !IsExpression(passed)) { throw new RefactoringRefusedException($"'{passed}' is not a value."); }
+            if (string.IsNullOrWhiteSpace(edit.DefaultValue) && string.IsNullOrWhiteSpace(edit.CallSiteValue)) { throw new RefactoringRefusedException($"{name} is new and has no default value: say what the calls pass for it."); }
         }
-        if (start.IsExtensionMethod && edits.FirstOrDefault()?.OldIndex != 0) { throw new InvalidOperationException("The first parameter of an extension method (this) stays where it is."); }
+        if (start.IsExtensionMethod && edits.FirstOrDefault()?.OldIndex != 0) { throw new RefactoringRefusedException("The first parameter of an extension method (this) stays where it is."); }
         var unchanged = edits.Count == oldNames.Length
             && edits.Select((e, i) => e.OldIndex == i && e.Name.Trim() == oldNames[i] && e.Type.Trim() == oldTypes[i]).All(same => same);
-        if (unchanged) { throw new InvalidOperationException("Nothing changed."); }
+        if (unchanged) { throw new RefactoringRefusedException("Nothing changed."); }
     }
 
     private static bool IsExpression(string text) => !SyntaxFactory.ParseExpression(text).GetDiagnostics().Any(x => x.Severity == DiagnosticSeverity.Error);

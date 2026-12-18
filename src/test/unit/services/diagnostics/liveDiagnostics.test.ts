@@ -165,6 +165,33 @@ describe('LiveDiagnostics', () => {
         expect(messages(tracker.update([[uri(F), [build(4, 'e')]]], files(), files(F)), F)).toEqual(['e [/repo/Api/Api.csproj]']);
     });
 
+    test('a closed live file the language server keeps reporting on (fullSolution analysis) lists each error once (#33)', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), live(4, 'e'), live(6, 'w', Warning)]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        // The server still reports the closed file: the same errors, not a second copy
+        expect(messages(tracker.update([[uri(A), [build(4, 'e'), live(4, 'e'), live(6, 'w', Warning)]]], files(), files()), A)).toEqual(['e', 'w']);
+        expect(messages(tracker.update([[uri(A), [build(4, 'e'), live(4, 'e'), live(6, 'w', Warning)]]], files(), files(A)), A)).toEqual(['e', 'w']);
+        // Its server clears a closed file's diagnostics (openFiles scope): the saved errors stay
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A)), A)).toEqual(['e', 'w']);
+    });
+
+    test("a closed live file the language server reports other errors for lists the server's result, also when it then reports nothing (#33)", () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.update([[uri(A), [build(4, 'e'), live(4, 'e')]]], files(A), files(A));
+        tracker.closed(normalizePath(A));
+        // A change in another file breaks this one too: the server reports the closed file, the saved copy goes
+        expect(messages(tracker.update([[uri(A), [build(4, 'e'), live(4, 'e'), live(8, 'other')]]], files(), files(A)), A)).toEqual(['e', 'other']);
+        // Then fixed from elsewhere: the server's empty result counts, neither the saved nor the build's error comes back
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A)), A)).toEqual([]);
+        expect(messages(tracker.update([], files(), files(A)), A)).toEqual([]);
+        // The next build lists the build's result again
+        tracker.buildStarted();
+        expect(messages(tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A)), A)).toEqual(['e [/repo/Api/Api.csproj]']);
+    });
+
     test('non-file diagnostics pass through', () => {
         const tracker = new LiveDiagnostics();
         const git = { fsPath: A, scheme: 'git' } as any;

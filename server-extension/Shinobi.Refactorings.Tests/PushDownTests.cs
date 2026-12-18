@@ -118,7 +118,7 @@ public class PushDownTests
     {
         const string source = Animals + "\npublic class Bird : Animal { public void Rest() { } }";
         var h = new Harness(("A.cs", source));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Push(h, "A.cs", source, ["void Rest"], ["Bird"]));
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => Push(h, "A.cs", source, ["void Rest"], ["Bird"]));
     }
 
     [Fact]

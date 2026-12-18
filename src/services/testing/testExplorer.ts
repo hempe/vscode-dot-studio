@@ -847,8 +847,16 @@ export class TestExplorer implements vscode.Disposable {
         if (collector === 'none' && !coverage.answers.has(project.projectPath)) {
             await this.offerCodeCoverage([projectRun.state], coverage);
             if (coverage.answers.get(project.projectPath) === 'added') {
-                // Added after this run's build: built again with it
-                await this.deps.build(project.projectPath, BuildConfiguration.active, text => run.appendOutput(terminal(text)), project.targetFramework, signal);
+                // Added after this run's build: built again with it; a failed build is reported as run() does (not run on the old build)
+                let output = '';
+                const built = await this.deps.build(project.projectPath, BuildConfiguration.active, text => { output += text; run.appendOutput(terminal(text)); }, project.targetFramework, signal);
+                if (token.isCancellationRequested) {
+                    return;
+                }
+                if (!built) {
+                    (projectRun.items ?? this.leaves(projectRun.state.item, [])).forEach(item => { run.errored(item, new vscode.TestMessage(buildFailure(output))); status?.result(item.id); });
+                    return;
+                }
                 collector = this.collectorOf(project, coverage);
             }
         }

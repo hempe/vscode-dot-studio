@@ -1295,6 +1295,41 @@ describe('Run with Coverage', () => {
             expect(started[started.length - 1]).toContain('--coverage');
         });
 
+        it('without a collector, found after the run\'s build: when the build after adding the package fails, the tests are errored with its errors, not run on the old build (#37)', async () => {
+            let reads = 0;
+            let added = false;
+            // Before the run's build the project looked like one with a collector (not restored yet); after it, it has none
+            const coverage = coverageDeps({
+                readAssets: () => ++reads === 1 ? assets({ 'coverlet.collector': '6.0.4', 'Microsoft.NET.Test.Sdk': '17.0.0' })
+                    : assets(added ? { 'Microsoft.Testing.Platform': '1.9.1', 'Microsoft.Testing.Extensions.CodeCoverage': '18.0.6' } : { 'Microsoft.Testing.Platform': '1.9.1' }),
+                offerCodeCoverage: async () => 'add' as const,
+            });
+            coverage.deps.addCodeCoverage = async (project: string, version: string | undefined) => { coverage.calls.push(`add ${path.basename(project)} ${version}`); added = true; return undefined; };
+            let builds = 0;
+            const started: string[][] = [];
+            const tests = explorer({
+                coverage: coverage.deps,
+                start: async (_project: unknown, args: string[]) => { started.push(args); return replayApp(args); },
+                build: async (_p: string, _c: string, output: (text: string) => void) => {
+                    if (++builds === 1) { return true; }
+                    output('/w/X3.csproj : error NU1101: Unable to find package Microsoft.Testing.Extensions.CodeCoverage\n');
+                    return false;
+                },
+            });
+            await tests.refresh(false);
+            reads = 0;
+            const runs = started.length;
+
+            await profile(3).handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
+
+            expect(coverage.calls).toContain('add X3.csproj 1.9.1');
+            expect(builds).toBe(2);
+            expect(started.length).toBe(runs);
+            expect(mock.runs[0].events).toEqual(expect.arrayContaining(['errored Adds', 'errored Fails']));
+            expect(mock.runs[0].messages.get('Adds').message).toBe('Build failed:\n/w/X3.csproj : error NU1101: Unable to find package Microsoft.Testing.Extensions.CodeCoverage');
+            expect(coverage.sink.added).toEqual([]);
+        });
+
         it('without a collector: Cancel skips the project\'s tests', async () => {
             const coverage = coverageDeps({ readAssets: () => assets({ 'Microsoft.Testing.Platform': '1.9.1' }), offerCodeCoverage: async () => undefined });
             const started: string[][] = [];

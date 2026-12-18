@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { t } from '../../core/i18n';
+import { stripBom } from '../../core/jsonc';
 
 /** A solution filter (`.slnf`): the solution it filters and the projects it loads (absolute, normalized) */
 export interface SolutionFilter {
@@ -30,7 +31,8 @@ export async function readSolutionFilter(
     read: (file: string) => Promise<string> = file => fs.promises.readFile(file, 'utf8'),
     exists: (file: string) => boolean = fs.existsSync,
 ): Promise<SolutionFilter> {
-    const json = JSON.parse(await read(filterPath)) as { solution?: { path?: unknown; projects?: unknown } };
+    // A filter saved as UTF-8 with a byte order mark (Notepad, PowerShell 5) opens as in MSBuild and Visual Studio
+    const json = JSON.parse(stripBom(await read(filterPath))) as { solution?: { path?: unknown; projects?: unknown } };
     const relative = json.solution?.path;
     if (typeof relative !== 'string' || !relative) {
         throw new Error(t('{0} has no solution.path', path.basename(filterPath)));
@@ -71,7 +73,7 @@ export function solutionFilterContent(solutionPath: string, projectPaths: readon
  */
 export async function retargetSolutionFilter(filterPath: string, newSolutionPath: string): Promise<{ before: string; after: string }> {
     const before = await fs.promises.readFile(filterPath, 'utf8');
-    const json = JSON.parse(before) as { solution?: { path?: unknown } };
+    const json = JSON.parse(stripBom(before)) as { solution?: { path?: unknown } };
     const old = json.solution?.path;
     if (!json.solution || typeof old !== 'string') {
         throw new Error(t('{0} has no solution.path', path.basename(filterPath)));
@@ -80,7 +82,8 @@ export async function retargetSolutionFilter(filterPath: string, newSolutionPath
     json.solution.path = path.isAbsolute(toNative(old))
         ? newSolutionPath
         : path.relative(path.dirname(filterPath), newSolutionPath).split(path.sep).join(separator);
-    let after = JSON.stringify(json, null, 2) + (/\r?\n$/.test(before) ? '\n' : '');
+    // A byte order mark stays
+    let after = (before === stripBom(before) ? '' : '\uFEFF') + JSON.stringify(json, null, 2) + (/\r?\n$/.test(before) ? '\n' : '');
     if (before.includes('\r\n')) {
         after = after.replace(/\n/g, '\r\n');
     }

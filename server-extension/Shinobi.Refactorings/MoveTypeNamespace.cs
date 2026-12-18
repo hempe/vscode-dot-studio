@@ -67,13 +67,13 @@ public static class MoveTypeNamespaceEngine
     {
         var a = await AnalyzeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (a is null) { return null; }
-        if (a.Refusal is not null) { throw new InvalidOperationException(a.Refusal); }
+        if (a.Refusal is not null) { throw new RefactoringRefusedException(a.Refusal); }
         var target = request.Namespace.Trim();
         if (!NamespaceName.IsMatch(target) || target.Split('.').Any(part => !SyntaxFacts.IsValidIdentifier(part)))
         {
-            throw new InvalidOperationException($"'{target}' is not a valid namespace.");
+            throw new RefactoringRefusedException($"'{target}' is not a valid namespace.");
         }
-        if (target == a.Current) { throw new InvalidOperationException($"{a.Symbol.Name} is in {target} already."); }
+        if (target == a.Current) { throw new RefactoringRefusedException($"{a.Symbol.Name} is in {target} already."); }
         if (document.FilePath is null) { return null; }
 
         var solution = document.Project.Solution;

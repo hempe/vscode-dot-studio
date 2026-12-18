@@ -88,25 +88,25 @@ public static class ExtractSuperclassEngine
     {
         var context = await AnalyzeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (context is null) { return null; }
-        if (context.Refusal is not null) { throw new InvalidOperationException(context.Refusal); }
+        if (context.Refusal is not null) { throw new RefactoringRefusedException(context.Refusal); }
         if (document.FilePath is not { } path) { return null; }
 
         var baseName = request.BaseName;
         if (!SyntaxFacts.IsValidIdentifier(baseName) || baseName == context.Symbol.Name)
         {
-            throw new InvalidOperationException($"'{baseName}' is not a valid name for the new base class.");
+            throw new RefactoringRefusedException($"'{baseName}' is not a valid name for the new base class.");
         }
         var byId = context.Members.ToDictionary(m => m.Id, m => m.Syntax);
         var chosen = new HashSet<string>(request.MemberIds);
         if (chosen.Count == 0) { return null; }
         if (chosen.Any(id => !byId.ContainsKey(id)) || request.AbstractIds.Any(id => !chosen.Contains(id)))
         {
-            throw new InvalidOperationException("The file changed since the members were listed; try again.");
+            throw new RefactoringRefusedException("The file changed since the members were listed; try again.");
         }
         var abstractIds = new HashSet<string>(request.AbstractIds);
         foreach (var id in abstractIds)
         {
-            if (AbstractDeclaration(byId[id]) is null) { throw new InvalidOperationException($"'{PartialSupport.HeaderOf(byId[id])}' cannot be made abstract."); }
+            if (AbstractDeclaration(byId[id]) is null) { throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(byId[id])}' cannot be made abstract."); }
         }
 
         var ordered = context.Members.Where(m => chosen.Contains(m.Id)).ToList();
@@ -117,11 +117,11 @@ public static class ExtractSuperclassEngine
         foreach (var (syntax, id) in ordered.Where(m => !abstractIds.Contains(m.Id)))
         {
             var (deps, blocked) = DependenciesOf(context, syntax);
-            if (blocked is not null) { throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
+            if (blocked is not null) { throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
             var missing = deps.Where(d => !chosen.Contains(d)).Select(d => PartialSupport.HeaderOf(byId[d])).ToList();
             if (missing.Count > 0)
             {
-                throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' uses {string.Join(", ", missing.Select(m => $"'{m}'"))}, which stays in {context.Symbol.Name} and cannot be reached from the base class; move it as well.");
+                throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' uses {string.Join(", ", missing.Select(m => $"'{m}'"))}, which stays in {context.Symbol.Name} and cannot be reached from the base class; move it as well.");
             }
         }
 

@@ -112,11 +112,11 @@ public static class UseBaseTypeEngine
         var found = await ExtractInterfaceSupport.FindTypeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (found is null) { return null; }
         var source = found.Value.Symbol;
-        if (Refusal(source) is { } refusal) { throw new InvalidOperationException(refusal); }
+        if (Refusal(source) is { } refusal) { throw new RefactoringRefusedException(refusal); }
         var target = Targets(document, source).Select(t => t.Type).FirstOrDefault(t => IdOf(t) == request.TargetId)
-            ?? throw new InvalidOperationException("The target is no longer a base type of this type; try again.");
+            ?? throw new RefactoringRefusedException("The target is no longer a base type of this type; try again.");
         var groups = await PlanAsync(document, source, ForExisting(document, source, target), ct).ConfigureAwait(false);
-        if (groups.Count == 0) { throw new InvalidOperationException($"No use of {source.Name} can name {target.Name} instead: they all use something only {source.Name} has."); }
+        if (groups.Count == 0) { throw new RefactoringRefusedException($"No use of {source.Name} can name {target.Name} instead: they all use something only {source.Name} has."); }
         var empty = new ExtractInterfaceResult([], null, null);
         return await ChooseAsync(document, empty, groups, source.Name, target.Name, ct).ConfigureAwait(false);
     }
