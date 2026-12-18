@@ -3,6 +3,7 @@ import { execFile } from 'child_process';
 import { logger } from '../../../core/logger';
 import { DevCertStatus, parseDevCertStatus, shouldCheck } from './devCertStatus';
 import { t } from '../../../core/i18n';
+import { readLaunchProfiles } from '../launch/launchProfiles';
 
 const log = logger('DevCert');
 
@@ -95,6 +96,21 @@ export function checkDevCertificateBeforeStart(profiles: ReadonlyArray<{ applica
         && !globalState.get<boolean>(DISMISSED_KEY);
     if (profiles.some(profile => shouldCheck(profile, enabled, session !== undefined))) {
         session = checkAndPrompt();
+    }
+}
+
+/**
+ * F5 and every other start through a launch configuration (VS Code's Start Debugging, the Run view, the Solution Explorer's Start
+ * Debugging): a `coreclr` launch whose `launchSettingsProfile` has an https:// applicationUrl is checked like the starts above (#50).
+ * Resolved before the variables are substituted, so it runs ahead of the providers that change the configuration's type.
+ */
+export class DevCertDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
+    resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
+        if (config.request === 'launch' && typeof config.launchSettingsProfile === 'string' && typeof config.cwd === 'string') {
+            const projectDir = folder ? config.cwd.replace(/\$\{workspaceFolder\}/g, folder.uri.fsPath) : config.cwd;
+            checkDevCertificateBeforeStart([readLaunchProfiles(projectDir).find(profile => profile.name === config.launchSettingsProfile)]);
+        }
+        return config;
     }
 }
 
