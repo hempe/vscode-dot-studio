@@ -370,6 +370,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
             case 'getSolutionData':
                 log.debug('Handling getSolutionData request');
+                // The page asks when it (re)loads (shown again, or reloaded for a new icon theme's folder): it starts without the icon theme (#55)
+                this._iconThemeSent = false;
                 await this._sendCachedData();
                 break;
 

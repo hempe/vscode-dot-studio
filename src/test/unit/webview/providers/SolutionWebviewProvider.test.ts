@@ -333,7 +333,21 @@ describe('loading the tree', () => {
         await view.send({ type: 'getSolutionData' });
         expect(view.ofType('solutionData')).toHaveLength(1);
         expect(mockBuildTree).toHaveBeenCalledTimes(1);
-        expect(view.ofType('iconTheme')).toHaveLength(0);
+    });
+
+    it('a page that loads again (it asks for the tree) gets the icon theme again: it starts without one (#55)', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'getSolutionData' });
+        expect(view.ofType('iconTheme')).toEqual([{ type: 'iconTheme', payload: { theme: { name: 'seti' } } }]);
+    });
+
+    it('a new icon theme from another extension (its folder reloads the page) reaches the reloaded page (#55)', async () => {
+        const { view } = await loaded();
+        iconTheme.themeRoot = { toString: () => 'other-theme-root' };
+        fire('iconTheme');
+        // The page reloads for the new resource folder and asks for the tree again: the theme is sent once more
+        await view.send({ type: 'getSolutionData' });
+        expect(view.ofType('iconTheme')).toHaveLength(2);
     });
 
     it('sends new markers when the diagnostics change, and the icon theme when it changes', async () => {

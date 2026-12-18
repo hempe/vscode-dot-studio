@@ -4,9 +4,9 @@
 // after the file is closed; the next build lists the build's result again. PriceCalculator.cs, never opened, keeps the build's entry throughout.
 // Run by check-error-list-live.mjs (Microsoft's C# extension in CI) and check-error-list-live-open-vsx.mjs (muhammad-sammy.csharp from Open VSX).
 import { execSync } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick } from './lib.mjs';
 import { waitForCSharp } from './lib-refactor.mjs';
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
@@ -113,5 +113,99 @@ export async function errorListLive(csharp) {
         await win.waitForTimeout(3000);
         listed = await waitFor(['CS0168', 'CS8602'], 120);
         check('after the next build: CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+    } finally { await app.close(); }
+}
+
+/**
+ * docs/error-list.md, "Where the entries come from": build tasks of your own in .vscode/tasks.json count as builds. "my build" (a shell
+ * `dotnet build`, the default build task: Ctrl+Shift+B) and "my msbuild" (`dotnet msbuild` as a process, in no group, its problem matcher
+ * written as `{ "base": "$msCompile" }`, which the task API does not report by name: it counts by its command). Each time: CS0168 is fixed
+ * live in the open Order.cs, saved and closed (it leaves the Error List), then written back into the closed file on disk (no build: it
+ * stays away); the task's build brings the closed file's changed result back. CS8602 (PriceCalculator.cs, never opened) stays.
+ */
+export async function errorListLiveTasks(csharp) {
+    const ws = prepareWorkspace({});
+    const tasksJson = join(ws.folder, '.vscode/tasks.json');
+    const tasks = JSON.parse(readFileSync(tasksJson, 'utf8'));
+    tasks.tasks.push(
+        { label: 'my build', type: 'shell', command: 'echo ran > my-build-ran.txt; dotnet build Contoso.slnx /property:GenerateFullPaths=true /consoleloggerparameters:NoSummary',
+            group: { kind: 'build', isDefault: true }, problemMatcher: '$msCompile' },
+        { label: 'my msbuild', type: 'process', command: 'dotnet', args: ['msbuild', 'Contoso.slnx', '/property:GenerateFullPaths=true', '/consoleloggerparameters:NoSummary'],
+            problemMatcher: { base: '$msCompile' } },
+    );
+    writeFileSync(tasksJson, JSON.stringify(tasks, null, 4));
+    const order = join(ws.folder, 'src/Shop.Core/Orders/Order.cs');
+    const original = readFileSync(order, 'utf8');
+    execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
+    const { app, win } = await launch(ws, { csharp });
+    const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+    const frameWith = async selector => {
+        for (let i = 0; i < 60; i++) {
+            for (const f of win.frames()) if (await f.locator(selector).count().catch(() => 0) > 0) return f;
+            await win.waitForTimeout(500);
+        }
+        throw new Error(`no frame with ${selector}`);
+    };
+    const written = () => existsSync(dll) ? statSync(dll).mtimeMs : 0;
+    /** Runs a build and waits until Shop.Core.dll is written again */
+    const build = async start => {
+        const before = written();
+        await start();
+        for (let i = 0; i < 120 && written() === before; i++) await win.waitForTimeout(1000);
+        return written() !== before;
+    };
+    const ctrlShiftB = async () => {
+        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+        await win.keyboard.press('Control+Shift+b');
+    };
+    const runTask = async () => {
+        await runCommand(win, 'Tasks: Run Task');
+        await pickQuick(win, /^my msbuild\b/, 30);
+    };
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        check('the C# language server loaded the solution', await waitForCSharp(ws, win));
+
+        check('Ctrl+Shift+B builds', await build(ctrlShiftB));
+        check('with the default build task of tasks.json, "my build"', existsSync(join(ws.folder, 'my-build-ran.txt')));
+        await runCommand(win, 'Show Error List');
+        const el = await frameWith('table tbody tr.row');
+        const codes = async () => (await el.locator('tbody tr.row td:nth-child(2)').allInnerTexts()).sort();
+        const waitFor = async (expected, seconds = 60) => {
+            for (let i = 0; i < seconds * 2 && JSON.stringify(await codes()) !== JSON.stringify(expected); i++) await win.waitForTimeout(500);
+            return codes();
+        };
+        let listed = await waitFor(['CS0168', 'CS8602'], 90);
+        check('after "my build": CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+
+        for (const [name, start] of [['the task "my msbuild" (dotnet msbuild, no group, { "base": "$msCompile" })', runTask], ['Ctrl+Shift+B ("my build")', ctrlShiftB]]) {
+            // Fixed live in the open file, saved and closed: CS0168 leaves without a build. The task's terminal took the panel: the
+            // Error List shown again first
+            await runCommand(win, 'Show Error List');
+            await win.waitForTimeout(1000);
+            await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
+            await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 });
+            await win.waitForTimeout(3000);
+            await win.keyboard.press('Control+g');
+            await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+            await win.keyboard.type('15');
+            await win.keyboard.press('Enter');
+            await win.waitForTimeout(500);
+            await win.keyboard.press('Control+Shift+k');
+            await win.keyboard.press('Control+s');
+            listed = await waitFor(['CS8602']);
+            check(`before ${name}: fixed in the open file, CS0168 leaves`, JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
+            await runCommand(win, 'View: Close All Editors');
+            await win.waitForTimeout(3000);
+            // The error back in the closed file, on disk: no build yet, it stays away
+            writeFileSync(order, original);
+            await win.waitForTimeout(6000);
+            listed = await codes();
+            check(`before ${name}: written back into the closed file, CS0168 does not show without a build`, JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
+            check(`${name} builds`, await build(start));
+            listed = await waitFor(['CS0168', 'CS8602'], 90);
+            check(`${name} counts as a build: the closed file's changed result (CS0168) shows`, JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+        }
     } finally { await app.close(); }
 }

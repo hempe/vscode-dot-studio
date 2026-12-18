@@ -11,6 +11,7 @@ import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
 import { IconThemeContext, themeFontFamily } from './IconThemeContext';
 import { fontGlyph, resolveThemeIcon } from '../../../shared/iconTheme';
+import { iconColor } from '../../iconColors';
 
 const log = logger('TreeNode');
 export const TreeNode: React.FC<TreeNodeProps> = ({
@@ -175,37 +176,37 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
         switch (node.type) {
             case 'solution': return {
                 icon: 'project',
-                color: '#d294e2', // Updated solution color
+                color: iconColor('solution'), // Updated solution color
                 border: true
             };
             case 'solutionFolder':
                 return {
                     icon: node.expanded ? 'folder-opened' : 'folder',
-                    color: '#d8ac6a' // Folder color
+                    color: iconColor('folder') // Folder color
                 };
             case 'project': {
                 // MSBuild projects that are not .NET projects: braces in JavaScript yellow for a JavaScript project (.esproj; the codicons
                 // have no JavaScript logo), a database for a SQL database project, the plain project icon for the others
-                if (node.projectKind === 'javascript') return { icon: 'json', color: '#F1E05A', border: true };
-                if (node.projectKind === 'sql') return { icon: 'database', color: '#D7BA7D', border: true };
-                if (node.projectKind === 'msbuild') return { icon: 'project', color: '#C5C5C5', border: true };
+                if (node.projectKind === 'javascript') return { icon: 'json', color: iconColor('javascript'), border: true };
+                if (node.projectKind === 'sql') return { icon: 'database', color: iconColor('sql'), border: true };
+                if (node.projectKind === 'msbuild') return { icon: 'project', color: iconColor('msbuild'), border: true };
                 // As in Visual Studio: the kind of project by its icon (web, test, else code), the language by its colour
                 const fileName = (node.fileName || '').toLowerCase();
-                const color = fileName.endsWith('.vbproj') ? '#68217A' // Visual Basic purple
-                    : fileName.endsWith('.fsproj') ? '#378BBA' // F# blue
-                        : '#3BA745'; // C# green
+                const color = fileName.endsWith('.vbproj') ? iconColor('vb') // Visual Basic purple
+                    : fileName.endsWith('.fsproj') ? iconColor('fsharp') // F# blue
+                        : iconColor('csharp'); // C# green
                 const icon = node.isTestProject ? 'beaker' : node.isWebProject ? 'globe' : 'file-code';
                 return { icon, color, border: true };
             }
             case 'folder':
                 // Special folder names with specific icons
-                if (node.name === 'Dependencies') return { icon: 'references', color: '#dcdcdc' };
-                if (node.name === 'Properties') return { icon: 'wrench', color: '#dcdcdc' };
-                if (node.name === 'wwwroot') return { icon: 'globe', color: '#dcdcdc' };
-                if (node.name === 'Connected Services') return { icon: 'plug', color: '#dcdcdc' };
+                if (node.name === 'Dependencies') return { icon: 'references', color: iconColor('neutral') };
+                if (node.name === 'Properties') return { icon: 'wrench', color: iconColor('neutral') };
+                if (node.name === 'wwwroot') return { icon: 'globe', color: iconColor('neutral') };
+                if (node.name === 'Connected Services') return { icon: 'plug', color: iconColor('neutral') };
                 return {
                     icon: node.expanded ? 'folder-opened' : 'folder',
-                    color: '#d8ac6a' // Folder color
+                    color: iconColor('folder') // Folder color
                 };
             case 'file':
             case 'generatedFile':
@@ -214,73 +215,73 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
 
                 // C# files - Green color for code files
                 if (fileName.endsWith('.cs')) {
-                    return { icon: 'file-code', color: '#3BA745' };
+                    return { icon: 'file-code', color: iconColor('csharp') };
                 }
 
                 // VB.NET files
-                if (fileName.endsWith('.vb')) return { icon: 'file-code', color: '#68217A' };
+                if (fileName.endsWith('.vb')) return { icon: 'file-code', color: iconColor('vb') };
 
                 // F# files
-                if (fileName.endsWith('.fs') || fileName.endsWith('.fsx')) return { icon: 'file-code', color: '#378BBA' };
+                if (fileName.endsWith('.fs') || fileName.endsWith('.fsx')) return { icon: 'file-code', color: iconColor('fsharp') };
 
                 // Configuration files
-                if (fileName === 'appsettings.json' || fileName.startsWith('appsettings.')) return { icon: 'settings-gear', color: '#dcdcdc' };
-                if (fileName.endsWith('.config')) return { icon: 'settings-gear', color: '#dcdcdc' };
-                if (fileName === 'web.config' || fileName === 'app.config') return { icon: 'settings-gear', color: '#dcdcdc' };
+                if (fileName === 'appsettings.json' || fileName.startsWith('appsettings.')) return { icon: 'settings-gear', color: iconColor('neutral') };
+                if (fileName.endsWith('.config')) return { icon: 'settings-gear', color: iconColor('neutral') };
+                if (fileName === 'web.config' || fileName === 'app.config') return { icon: 'settings-gear', color: iconColor('neutral') };
 
                 // Project/build files
-                if (fileName.endsWith('.csproj') || fileName.endsWith('.vbproj') || fileName.endsWith('.fsproj')) return { icon: 'project', color: '#dcdcdc' };
-                if (sln(fileName)) return { icon: 'project', color: '#68217a' };
-                if (fileName === 'global.asax') return { icon: 'globe', color: '#dcdcdc' };
+                if (fileName.endsWith('.csproj') || fileName.endsWith('.vbproj') || fileName.endsWith('.fsproj')) return { icon: 'project', color: iconColor('neutral') };
+                if (sln(fileName)) return { icon: 'project', color: iconColor('vb') };
+                if (fileName === 'global.asax') return { icon: 'globe', color: iconColor('neutral') };
 
                 // Web files
-                if (fileName.endsWith('.cshtml') || fileName.endsWith('.vbhtml')) return { icon: 'file-code', color: '#dcdcdc' };
-                if (fileName.endsWith('.aspx') || fileName.endsWith('.ascx')) return { icon: 'globe', color: '#dcdcdc' };
-                if (fileName.endsWith('.master')) return { icon: 'globe', color: '#dcdcdc' };
-                if (fileName.endsWith('.css')) return { icon: 'file-code', color: '#dcdcdc' };
-                if (fileName.endsWith('.js')) return { icon: 'file-code', color: '#dcdcdc' };
-                if (fileName.endsWith('.ts')) return { icon: 'file-code', color: '#3178C6' };
-                if (fileName.endsWith('.html') || fileName.endsWith('.htm')) return { icon: 'file-code', color: '#dcdcdc' };
+                if (fileName.endsWith('.cshtml') || fileName.endsWith('.vbhtml')) return { icon: 'file-code', color: iconColor('neutral') };
+                if (fileName.endsWith('.aspx') || fileName.endsWith('.ascx')) return { icon: 'globe', color: iconColor('neutral') };
+                if (fileName.endsWith('.master')) return { icon: 'globe', color: iconColor('neutral') };
+                if (fileName.endsWith('.css')) return { icon: 'file-code', color: iconColor('neutral') };
+                if (fileName.endsWith('.js')) return { icon: 'file-code', color: iconColor('neutral') };
+                if (fileName.endsWith('.ts')) return { icon: 'file-code', color: iconColor('typescript') };
+                if (fileName.endsWith('.html') || fileName.endsWith('.htm')) return { icon: 'file-code', color: iconColor('neutral') };
 
                 // Resources
-                if (fileName.endsWith('.resx')) return { icon: 'file-code', color: '#dcdcdc' };
-                if (fileName.endsWith('.xaml')) return { icon: 'file-code', color: '#dcdcdc' };
+                if (fileName.endsWith('.resx')) return { icon: 'file-code', color: iconColor('neutral') };
+                if (fileName.endsWith('.xaml')) return { icon: 'file-code', color: iconColor('neutral') };
 
                 // Data files - JSON as gray
-                if (fileName.endsWith('.json')) return { icon: 'json', color: '#dcdcdc' };
-                if (fileName.endsWith('.xml')) return { icon: 'file-code', color: '#dcdcdc' };
-                if (fileName.endsWith('.sql')) return { icon: 'database', color: '#dcdcdc' };
+                if (fileName.endsWith('.json')) return { icon: 'json', color: iconColor('neutral') };
+                if (fileName.endsWith('.xml')) return { icon: 'file-code', color: iconColor('neutral') };
+                if (fileName.endsWith('.sql')) return { icon: 'database', color: iconColor('neutral') };
 
                 // Documentation
-                if (fileName.endsWith('.md')) return { icon: 'markdown', color: '#dcdcdc' };
-                if (fileName.endsWith('.txt')) return { icon: 'file-text', color: '#dcdcdc' };
-                if (fileName === 'readme.md' || fileName === 'readme.txt') return { icon: 'info', color: '#dcdcdc' };
+                if (fileName.endsWith('.md')) return { icon: 'markdown', color: iconColor('neutral') };
+                if (fileName.endsWith('.txt')) return { icon: 'file-text', color: iconColor('neutral') };
+                if (fileName === 'readme.md' || fileName === 'readme.txt') return { icon: 'info', color: iconColor('neutral') };
 
                 // Build/CI files
-                if (fileName.endsWith('.yml') || fileName.endsWith('.yaml')) return { icon: 'file-code', color: '#dcdcdc' };
-                if (fileName === 'dockerfile' || fileName.startsWith('dockerfile.')) return { icon: 'package', color: '#dcdcdc' };
+                if (fileName.endsWith('.yml') || fileName.endsWith('.yaml')) return { icon: 'file-code', color: iconColor('neutral') };
+                if (fileName === 'dockerfile' || fileName.startsWith('dockerfile.')) return { icon: 'package', color: iconColor('neutral') };
 
                 // Default file icon
-                return { icon: 'file', color: '#dcdcdc' };
+                return { icon: 'file', color: iconColor('neutral') };
 
-            case 'dependencies': return { icon: 'references', color: '#dcdcdc' };
+            case 'dependencies': return { icon: 'references', color: iconColor('neutral') };
             case 'dependencyCategory':
                 // Use different icons for different dependency categories
-                if (node.name === 'Analyzers') return { icon: 'search', color: '#dcdcdc' };
-                if (node.name === 'Packages') return { icon: 'package', color: '#dcdcdc' };
-                if (node.name === 'Projects') return { icon: 'project', color: '#dcdcdc' };
-                if (node.name === 'Assemblies') return { icon: 'library', color: '#dcdcdc' };
-                if (node.name === 'Frameworks') return { icon: 'server-environment', color: '#dcdcdc' };
-                return { icon: 'folder', color: '#d8ac6a' };
+                if (node.name === 'Analyzers') return { icon: 'search', color: iconColor('neutral') };
+                if (node.name === 'Packages') return { icon: 'package', color: iconColor('neutral') };
+                if (node.name === 'Projects') return { icon: 'project', color: iconColor('neutral') };
+                if (node.name === 'Assemblies') return { icon: 'library', color: iconColor('neutral') };
+                if (node.name === 'Frameworks') return { icon: 'server-environment', color: iconColor('neutral') };
+                return { icon: 'folder', color: iconColor('folder') };
             case 'dependency':
-            case 'transitivePackage': return { icon: 'package', color: '#dcdcdc' };
-            case 'transitiveProject': return { icon: 'file-code', color: '#dcdcdc' };
-            case 'analyzer': return { icon: 'search', color: '#dcdcdc' };
-            case 'sourceGenerator': return { icon: 'gear', color: '#dcdcdc' };
-            case 'connectedServices': return { icon: 'plug', color: '#dcdcdc' };
-            case 'frameworkReference': return { icon: 'server-environment', color: '#dcdcdc' };
-            case 'grpcReference': return { icon: 'radio-tower', color: '#dcdcdc' };
-            default: return { icon: 'file', color: '#dcdcdc' };
+            case 'transitivePackage': return { icon: 'package', color: iconColor('neutral') };
+            case 'transitiveProject': return { icon: 'file-code', color: iconColor('neutral') };
+            case 'analyzer': return { icon: 'search', color: iconColor('neutral') };
+            case 'sourceGenerator': return { icon: 'gear', color: iconColor('neutral') };
+            case 'connectedServices': return { icon: 'plug', color: iconColor('neutral') };
+            case 'frameworkReference': return { icon: 'server-environment', color: iconColor('neutral') };
+            case 'grpcReference': return { icon: 'radio-tower', color: iconColor('neutral') };
+            default: return { icon: 'file', color: iconColor('neutral') };
         }
     };
 

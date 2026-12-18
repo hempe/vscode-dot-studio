@@ -302,6 +302,7 @@ export class PackageBrowseService {
      * This respects nuget.config and private feeds
      */
     private static async searchAcrossConfiguredSources(options: PackageSearchOptions): Promise<NuGetPackage[]> {
+        let searchFailure: Error | undefined;
         try {
             // Get all configured sources from nuget.config
             const sources = await this.getPackageSources();
@@ -314,9 +315,11 @@ export class PackageBrowseService {
 
             // One chosen source, or the enabled ones (the first 3, to keep a search quick)
             const chosen = options.source ? sources.filter(source => source.name === options.source) : searchableSources(sources).slice(0, 3);
+            const searched: PackageSource[] = [];
             for (const source of chosen) {
                 if (source.enabled && !source.isLocal) {
                     log.debug(`Searching source: ${source.name} (${source.url})`);
+                    searched.push(source);
                     searchPromises.push(this.searchSingleSource(source, options));
                 }
             }
@@ -324,13 +327,21 @@ export class PackageBrowseService {
             // Wait for all searches to complete
             const results = await Promise.allSettled(searchPromises);
 
+            const failures: string[] = [];
             results.forEach((result, index) => {
                 if (result.status === 'fulfilled') {
                     allResults.push(...result.value.filter(pkg => allowedBySourceMapping(mapping, pkg)));
                 } else {
-                    log.warn(`Search failed for source ${index}:`, result.reason);
+                    const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+                    log.warn(`Search failed for source ${searched[index].name}:`, result.reason);
+                    failures.push(`${searched[index].name}: ${reason}`);
                 }
             });
+            // Every searched source failed: the search failed (the manager says why), it did not find nothing (#61)
+            if (failures.length > 0 && failures.length === results.length) {
+                searchFailure = new Error(failures.join('; '));
+                throw searchFailure;
+            }
 
             // Remove duplicates based on package ID
             const uniquePackages = this.deduplicatePackages(allResults);
@@ -339,6 +350,9 @@ export class PackageBrowseService {
             return uniquePackages.slice(0, options.take || 20);
 
         } catch (error) {
+            if (error === searchFailure) {
+                throw error;
+            }
             log.error('Error searching across configured sources:', error);
             // Ultimate fallback - try nuget.org V3 API directly
             try {
@@ -366,8 +380,9 @@ export class PackageBrowseService {
             return found.map(pkg => ({ ...pkg, source: source.name }));
 
         } catch (error) {
+            // The caller tells a source that failed from one that found nothing (#61)
             log.error(`Error searching source ${source.name}:`, error);
-            return [];
+            throw error;
         }
     }
 
