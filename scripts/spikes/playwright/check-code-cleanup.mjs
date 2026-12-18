@@ -7,11 +7,13 @@
 // - shinobi.codeCleanup.severity: a rule the .editorconfig sets to suggestion (use var) is left alone with error and fixed with info
 // - a project pinned to the 8.0 SDK by its global.json: the unused using stays, and goes once the .editorconfig raises IDE0005 to warning
 // - a project that cannot restore: the error names the step, Show Output opens the Code Cleanup output with dotnet format's message
+// - review fixes batch 6 (2): a project whose .editorconfig sets IDE0130 to warning, with a namespace that does not match its folder: the run
+//   finishes (it failed at "Applying code style fixes") and leaves the namespace alone
 // Not covered: the Sort Usings quick action (the C# extension's own).
 // dotnet format restores the sample's projects (nuget.org) and needs the .NET SDK 10 and 8 (CI installs both).
 import { execFileSync } from 'node:child_process';
 import { EOL } from 'node:os';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, quickItems, pickQuick, waitForToast, clearToasts, editorTabs,
@@ -137,6 +139,28 @@ try {
         check('the three steps', (await steps()).length === 3, JSON.stringify(await steps()));
         check('another project\'s file stays messy', read('tests/Shop.Core.Tests/MessyTest.cs') === files['tests/Shop.Core.Tests/MessyTest.cs']);
         await clearToasts(win);
+    });
+
+    await part('IDE0130', async () => {
+        // IDE0130 (namespace does not match the folder) at warning: its fix crashed `dotnet format style` ("Changing document properties is not
+        // supported"), the run failed at "Applying code style fixes"; Code Cleanup leaves the namespace to Sync Namespaces
+        const editorconfig = 'src/Shop.Worker/.editorconfig';
+        const wrong = 'src/Shop.Worker/Jobs/Wrong.cs';
+        writeFileSync(path(editorconfig), lines('[*.cs]', 'dotnet_diagnostic.IDE0130.severity = warning'));
+        mkdirSync(path('src/Shop.Worker/Jobs'), { recursive: true });
+        writeFileSync(path(wrong), messy('Elsewhere.Somewhere', 'Wrong'));
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker', 'Jobs']);
+        await watchProgress();
+        await contextMenu(win, tree, 'Shop.Worker', ['Code Cleanup']);
+        const outcome = await waitForToast(win, /Code Cleanup finished|Code Cleanup failed/, 300);
+        const text = outcome ? await outcome.innerText() : await toastText();
+        check('with IDE0130 at warning and a namespace that does not match its folder, Code Cleanup of the project finishes', !!outcome && /Code Cleanup finished/.test(text), text);
+        check('it does not fail at "Applying code style fixes"', !/failed at "Applying code style fixes"/.test(text), text);
+        check('the three steps ran', (await steps()).length === 3, JSON.stringify(await steps()));
+        check('the file is cleaned, its namespace left alone', cleaned(read(wrong)) && /namespace Elsewhere\.Somewhere;/.test(read(wrong)), read(wrong));
+        await clearToasts(win);
+        rmSync(path(editorconfig));
+        rmSync(path(wrong));
     });
 
     await part('Cancel', async () => {

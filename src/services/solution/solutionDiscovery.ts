@@ -56,7 +56,7 @@ export class SolutionDiscovery {
             return { kind: 'temporary', key: workspaceRoots[0], name: path.basename(workspaceRoots[0]), projects };
         }
         // Not waited for: the tree shows "No solution" meanwhile and must show a solution created or opened while the notification is
-        // still open (#52); one notification at a time, not one per refresh of the tree
+        // still open (#52, #58); one notification at a time, not one per refresh of the tree
         if (!this.offering) {
             this.offering = this.offerSolution().finally(() => { this.offering = undefined; });
         }
