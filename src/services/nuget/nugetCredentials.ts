@@ -27,6 +27,27 @@ export function userConfigDir(home = os.homedir()): string {
         : path.join(home, '.nuget', 'NuGet');
 }
 
+/**
+ * The folder of the machine-wide NuGet configs, as NuGet finds it: `%ProgramFiles(x86)%\NuGet\Config` on Windows, elsewhere
+ * `NuGet/Config` below `NUGET_COMMON_APPLICATION_DATA` or `/etc/opt`
+ */
+export function machineWideConfigDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+    const root = platform === 'win32'
+        ? env['ProgramFiles(x86)'] ?? env.ProgramFiles ?? 'C:\\Program Files (x86)'
+        : env.NUGET_COMMON_APPLICATION_DATA || '/etc/opt';
+    return path.join(root, 'NuGet', 'Config');
+}
+
+/** The machine-wide NuGet configs (the `*.config` files of that folder), sorted by name */
+export function machineWideConfigFiles(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string[] {
+    const dir = machineWideConfigDir(env, platform);
+    try {
+        return fs.readdirSync(dir).filter(name => /\.config$/i.test(name)).sort((a, b) => a.localeCompare(b, 'en')).map(name => path.join(dir, name));
+    } catch {
+        return [];
+    }
+}
+
 /** The NuGet.Config files NuGet reads for `startDir`, closest first: every folder up to the root, then the user config */
 export function nugetConfigFiles(startDir: string, home = os.homedir()): string[] {
     const files: string[] = [];
@@ -140,25 +161,30 @@ export function setClearTextPassword(content: string, sourceName: string, userna
     const inSection = block && /<packageSourceCredentials\b/i.test(masked.slice(0, block.index))
         && /<\/packageSourceCredentials>/i.test(masked.slice(block.index));
     if (block && inSection) {
+        // Matched on the inner text without comments (same offsets): a password or user name in a comment is neither replaced nor counted (#44)
         let inner = block.inner;
-        const existing = /<add\b[^>]*\bkey\s*=\s*"(ClearTextPassword|Password)"[^>]*>/gi;
-        const replaced = inner.replace(existing, () => add('ClearTextPassword', token));
-        // Keep a single password entry
-        let seen = false;
-        inner = replaced.replace(/[ \t]*<add\b[^>]*\bkey\s*=\s*"ClearTextPassword"[^>]*>\r?\n?/gi, match => {
-            if (seen) {
-                return '';
-            }
-            seen = true;
-            return match;
-        });
-        if (!seen) {
-            const indent = /\n([ \t]*)<add\b/.exec(inner)?.[1] ?? '      ';
+        const maskedInner = masked.slice(block.index + block.open.length, block.index + block.open.length + block.inner.length);
+        const passwords = [...maskedInner.matchAll(/[ \t]*<add\b[^>]*\bkey\s*=\s*"(?:ClearTextPassword|Password)"[^>]*>(\r?\n)?/gi)];
+        if (passwords.length > 0) {
+            // The first one becomes the new ClearTextPassword in its place; a single password entry is kept
+            let edited = '';
+            let last = 0;
+            passwords.forEach((match, index) => {
+                edited += inner.slice(last, match.index);
+                if (index === 0) {
+                    edited += `${/^[ \t]*/.exec(match[0])![0]}${add('ClearTextPassword', token)}${match[1] ?? ''}`;
+                }
+                last = match.index + match[0].length;
+            });
+            inner = edited + inner.slice(last);
+        } else {
+            const indent = /\n([ \t]*)<add\b/.exec(maskedInner)?.[1] ?? '      ';
             inner = `${inner.replace(/\s*$/, '')}${nl}${indent}${add('ClearTextPassword', token)}${nl}${/\n([ \t]*)$/.exec(block.inner)?.[1] ?? '    '}`;
         }
-        if (!/\bkey\s*=\s*"Username"/i.test(inner)) {
-            const indent = /\n([ \t]*)<add\b/.exec(inner)?.[1] ?? '      ';
-            inner = inner.replace(/<add\b/i, match => `${add('Username', username)}${nl}${indent}${match}`);
+        if (!/\bkey\s*=\s*"Username"/i.test(maskedInner)) {
+            const indent = /\n([ \t]*)<add\b/.exec(withoutComments(inner))?.[1] ?? '      ';
+            const at = withoutComments(inner).search(/<add\b/i);
+            inner = `${inner.slice(0, at)}${add('Username', username)}${nl}${indent}${inner.slice(at)}`;
         }
         return content.slice(0, block.index) + block.open + inner + block.close + content.slice(block.index + block.length);
     }

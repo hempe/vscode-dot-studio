@@ -239,6 +239,36 @@ describe('setClearTextPassword input handling', () => {
         expect(findCredential([{ path: 'x', content: result }], 'MyFeed')).toMatchObject({ username: 'u', password: 'tok' });
     });
 
+    it('replaces the real password, not one in a comment inside the source\'s credentials (#44)', () => {
+        const content = `<configuration>
+  <packageSourceCredentials>
+    <MyFeed>
+      <add key="Username" value="me" />
+      <!-- <add key="ClearTextPassword" value="old-token" /> -->
+      <add key="ClearTextPassword" value="expired" />
+    </MyFeed>
+  </packageSourceCredentials>
+</configuration>`;
+        const result = setClearTextPassword(content, 'MyFeed', 'me', 'a&b<c');
+        expect(result).toBe(content.replace('value="expired"', 'value="a&amp;b&lt;c"'));
+        expect(findCredential([{ path: 'x', content: result }], 'MyFeed')).toMatchObject({ username: 'me', password: 'a&b<c' });
+    });
+
+    it('adds a password next to a commented-out one, and a user name next to a commented-out one', () => {
+        const content = `<configuration>
+  <packageSourceCredentials>
+    <MyFeed>
+      <!-- <add key="Username" value="old-user" /> -->
+      <!-- <add key="ClearTextPassword" value="old-token" /> -->
+    </MyFeed>
+  </packageSourceCredentials>
+</configuration>`;
+        const result = setClearTextPassword(content, 'MyFeed', 'me', 'tok');
+        expect(result).toContain('<!-- <add key="Username" value="old-user" /> -->');
+        expect(result).toContain('<!-- <add key="ClearTextPassword" value="old-token" /> -->');
+        expect(findCredential([{ path: 'x', content: result }], 'MyFeed')).toMatchObject({ username: 'me', password: 'tok' });
+    });
+
     it('writes a user name with $ patterns literally', () => {
         const content = `<configuration>
   <packageSourceCredentials>

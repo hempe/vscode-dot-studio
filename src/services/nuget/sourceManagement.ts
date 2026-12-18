@@ -1,12 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { execDotnet } from './dotnetCli';
-import { nugetConfigFiles } from './nugetCredentials';
+import { machineWideConfigFiles, nugetConfigFiles } from './nugetCredentials';
 import { configStartDir } from './feedAuth';
 import { PackageBrowseService } from './packageBrowseService';
 import { NuGetV3Service } from './nugetV3Service';
 import { ManagedSource } from './types';
 import { decodeXml } from './configXml';
+import { t } from '../../core/i18n';
 
 /** The first of the config files (closest first, as NuGet reads them) that adds a source with this name to `packageSources` */
 export function definingFile(files: readonly { path: string; content: string }[], name: string): string | undefined {
@@ -53,9 +54,9 @@ export function enableSourceArgs(name: string, enabled: boolean): string[] {
     return ['nuget', enabled ? 'enable' : 'disable', 'source', name];
 }
 
-/** The sources as `dotnet nuget list source` reports them, with the config file that adds each */
+/** The sources as `dotnet nuget list source` reports them, with the config file that adds each (the machine-wide ones last, as NuGet reads them) */
 export async function listManagedSources(startDir = configStartDir()): Promise<ManagedSource[]> {
-    const files = nugetConfigFiles(startDir).map(file => {
+    const files = [...nugetConfigFiles(startDir), ...machineWideConfigFiles()].map(file => {
         try {
             return { path: file, content: fs.readFileSync(file, 'utf8') };
         } catch {
@@ -90,12 +91,36 @@ export async function addSource(name: string, url: string, location: SourceLocat
     await NuGetV3Service.clearCaches();
 }
 
-/** Removes the source from the config file that adds it */
+/**
+ * Removes the source from the config file that adds it. A machine-wide config that cannot be written is refused with the reason,
+ * and a removal after which the source is still listed (`dotnet nuget remove source` reports success for a source it did not
+ * remove: one of a file it does not know) is an error, not silence (#41).
+ */
 export async function removeSource(name: string, startDir = configStartDir()): Promise<void> {
     const sources = await listManagedSources(startDir);
     const file = sources.find(source => source.name === name)?.file;
+    if (file && machineWideConfigFiles().includes(file) && !writable(file)) {
+        throw new Error(t('{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.', name, file));
+    }
     await run(removeSourceArgs(name, file), startDir);
     await NuGetV3Service.clearCaches();
+    const left = (await listManagedSources(startDir)).find(source => source.name === name);
+    if (left) {
+        throw new Error(!file
+            ? t('{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.', name)
+            : !left.file || left.file === file
+                ? t('{0} is still a package source: it was not removed from {1}.', name, file)
+                : t('{0} was removed from {1}, and {2} defines it too.', name, file, left.file));
+    }
+}
+
+function writable(file: string): boolean {
+    try {
+        fs.accessSync(file, fs.constants.W_OK);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 export async function setSourceEnabled(name: string, enabled: boolean, startDir = configStartDir()): Promise<void> {

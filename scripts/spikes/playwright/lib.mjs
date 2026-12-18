@@ -401,45 +401,64 @@ export async function openNuGetManager(win) {
     return findFrame(win, /Browse\s+Installed\s+Updates/);
 }
 
-/** A minimal NuGet V3 feed over a folder of Id.Version.nupkg files (search, registration, flat container); read per request, so a package packed later shows up. Returns { url, close }. */
-export async function startFeed(dir) {
+/**
+ * A minimal NuGet V3 feed over a folder of Id.Version.nupkg files (search, registration, flat container); read per request, so a package packed later shows up.
+ * A file's version may carry build metadata (`X.16.0.0+build.nupkg`, renamed after `dotnet pack`): the feed lists it with it and serves it without, as NuGet asks.
+ * Options: `authorize(req)` false answers 401 (a feed that needs a token); `description(id)` the package's description; `nugetOrg: true` behaves as nuget.org does
+ * for SemVer 2 versions (dotted prerelease labels, build metadata): search leaves them out without `semVerLevel=2.0.0`, the unversioned registration leaves them out,
+ * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
+ */
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, nugetOrg = false } = {}) {
     const { createServer } = await import('node:http');
+    const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
-    const packages = () => ls(dir).map(f => /^(.+?)\.(\d+\.\d+\.\d+(?:-[\w.]+)?)\.nupkg$/.exec(f)).filter(Boolean).map(m => ({ id: m[1], version: m[2], file: join(dir, m[0]) }));
-    const versions = id => packages().filter(p => p.id.toLowerCase() === id.toLowerCase()).map(p => p.version).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const normal = version => version.replace(/\+.*$/, '').toLowerCase();
+    const semVer2 = version => /\+/.test(version) || /-[^+]*\./.test(version);
+    const packages = () => ls(dir).map(f => /^(.+?)\.(\d+(?:\.\d+){2,3}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\.nupkg$/.exec(f)).filter(Boolean).map(m => ({ id: m[1], version: m[2], file: join(dir, m[0]) }));
+    const versions = (id, all = true) => packages().filter(p => p.id.toLowerCase() === id.toLowerCase() && (all || !semVer2(p.version))).map(p => p.version).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const requests = [];
     const server = createServer((req, res) => {
         const url = new URL(req.url, 'http://x');
+        requests.push({ path: url.pathname + url.search, authorization: req.headers.authorization, agent: req.headers['user-agent'] });
+        if (authorize && !authorize(req)) { res.statusCode = 401; res.setHeader('www-authenticate', 'Basic realm="feed"'); return res.end(); }
         const base = `http://127.0.0.1:${server.address().port}`;
-        const json = body => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
+        const json = (body, gzip = false) => {
+            res.setHeader('content-type', 'application/json; charset=utf-8');
+            if (!gzip) return res.end(JSON.stringify(body));
+            res.setHeader('content-encoding', 'gzip');
+            res.end(gzipSync(Buffer.from(JSON.stringify(body))));
+        };
         let m;
         if (url.pathname === '/v3/index.json') {
             return json({ version: '3.0.0', resources: [
                 { '@id': `${base}/search`, '@type': 'SearchQueryService' },
+                ...(nugetOrg ? [{ '@id': `${base}/reg1/`, '@type': 'RegistrationsBaseUrl' }] : []),
                 { '@id': `${base}/reg/`, '@type': 'RegistrationsBaseUrl/3.6.0' },
                 { '@id': `${base}/flat/`, '@type': 'PackageBaseAddress/3.0.0' },
             ] });
         }
         if (url.pathname === '/search') {
             const q = (url.searchParams.get('q') ?? '').toLowerCase();
-            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q));
-            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id); return { id, version: v.at(-1), description: `${id} from the private feed`, authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
+            const all = !nugetOrg || url.searchParams.get('semVerLevel') === '2.0.0';
+            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length);
+            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
         }
-        if ((m = /^\/reg\/([^/]+)\/index\.json$/.exec(url.pathname))) {
-            const v = versions(m[1]);
+        if ((m = /^\/(reg1?)\/([^/]+)\/index\.json$/.exec(url.pathname))) {
+            const v = versions(m[2], m[1] === 'reg');
             if (!v.length) { res.statusCode = 404; return res.end(); }
-            const id = packages().find(p => p.id.toLowerCase() === m[1].toLowerCase()).id;
-            return json({ count: 1, items: [{ '@id': `${base}/reg/${m[1]}/page`, count: v.length, lower: v[0], upper: v.at(-1), items: v.map(version => ({
-                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: 'Me', description: `${id} from the private feed`, listed: true }, packageContent: `${base}/flat/${m[1]}/${version}/${m[1]}.${version}.nupkg` })) }] });
+            const id = packages().find(p => p.id.toLowerCase() === m[2].toLowerCase()).id;
+            return json({ count: 1, items: [{ '@id': `${base}/${m[1]}/${m[2]}/page`, count: v.length, lower: v[0], upper: v.at(-1), items: v.map(version => ({
+                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: 'Me', description: description(id), listed: true }, packageContent: `${base}/flat/${m[2]}/${normal(version)}/${m[2]}.${normal(version)}.nupkg` })) }] }, nugetOrg && m[1] === 'reg');
         }
-        if ((m = /^\/flat\/([^/]+)\/index\.json$/.exec(url.pathname))) return json({ versions: versions(m[1]) });
+        if ((m = /^\/flat\/([^/]+)\/index\.json$/.exec(url.pathname))) return json({ versions: versions(m[1]).map(normal) });
         if ((m = /^\/flat\/([^/]+)\/([^/]+)\/.+\.nupkg$/.exec(url.pathname))) {
-            const p = packages().find(x => x.id.toLowerCase() === m[1].toLowerCase() && x.version === m[2]);
+            const p = packages().find(x => x.id.toLowerCase() === m[1].toLowerCase() && normal(x.version) === m[2].toLowerCase());
             if (p) { res.setHeader('content-type', 'application/octet-stream'); return res.end(read(p.file)); }
         }
         res.statusCode = 404; res.end();
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    return { url: `http://127.0.0.1:${server.address().port}/v3/index.json`, close: () => server.close() };
+    return { url: `http://127.0.0.1:${server.address().port}/v3/index.json`, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
 }
 
 

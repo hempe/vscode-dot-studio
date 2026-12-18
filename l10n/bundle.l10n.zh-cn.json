@@ -1318,4 +1318,8 @@
   "Discovering tests failed: {0}": "发现测试失败：{0}",
   "Invalid project file: missing </Project>": "项目文件无效：缺少 </Project>",
   "Invalid .slnx file: missing <Solution> root element": ".slnx 文件无效：缺少 <Solution> 根元素"
+  "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} 定义在全局 NuGet 配置 {1} 中：在那里删除它需要管理员权限。",
+  "{0} is still a package source: it was not removed from {1}.": "{0} 仍是包源：未能从 {1} 中删除它。",
+  "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} 仍是包源：dotnet nuget 未找到定义它的 NuGet 配置。",
+  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。"
 }
