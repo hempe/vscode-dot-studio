@@ -18,6 +18,7 @@ Unreleased.
 - **NuGet in project files after a failed lookup:** a package whose lookup failed once (a feed that did not answer) lost its outdated underline, hover and version completion for 10 minutes; a failed lookup is now asked again after 30 seconds (#37).
 - **NuGet manager: a project that gets a package through others no longer says "Not installed"** ([#38](https://github.com/hempe/vscode-dot-studio/issues/38)): in the solution's manager, when one project referenced a package (a vulnerable `System.Security.Cryptography.Pkcs 9.0.11`) and others got the very same version through packages or project references, their rows in the details' project list said "Not installed"; they now show `9.0.11 (transitive)`, marked when vulnerable, with the hover that shows how they get it.
 - **NuGet manager opened again shows the last lists while it reloads** ([#40](https://github.com/hempe/vscode-dot-studio/issues/40)): a manager whose tab was closed and opened again showed empty lists ("No packages installed") until the new ones were read, instead of the lists of the last time with "Showing the last result while the lists are read again..."; the old lists were sent before the manager's page listened and got lost.
+- **A refused Add File... or Add Folder... no longer leaves its name row:** after an error ("already exists", or a name such as `a/b` or `CON` that is refused), the row with the name input stayed in the tree and took no more keys; now it goes, as after Escape (#39).
 
 ## 1.3.0
 

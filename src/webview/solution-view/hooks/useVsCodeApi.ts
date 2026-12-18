@@ -247,6 +247,9 @@ export const useVsCodeApi = () => {
                         return prev;
                     });
                     break;
+                case 'removeTemporaryNode':
+                    setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId));
+                    break;
                 case 'activeFileChanged':
                     // Nothing in the tree shows it: no state, so an editor switch does not render the tree
                     break;
