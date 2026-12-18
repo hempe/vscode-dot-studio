@@ -72,12 +72,14 @@ jobs:
         working-directory: scripts/spikes/playwright
         run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
 
-      # Checks that launch with { csharp: true } take the C# extension from ~/.vscode/extensions; { csharp: 'open-vsx' } the Open VSX one from ~/.vscode-oss/extensions
+      # Checks that launch with { csharp: true } take the C# extension from ~/.vscode/extensions; { csharp: 'open-vsx' } the Open VSX one from ~/.vscode-oss/extensions;
+      # { csharp: 'pre-release' } Microsoft's pre-release from ~/.vscode-prerelease/extensions
       - name: Install the C# extension
         working-directory: scripts/spikes/playwright
         run: |
           if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
           if grep -q "csharp: 'open-vsx'" "${{ matrix.check }}"; then node ci-install-csharp.mjs open-vsx; fi
+          if grep -q "csharp: 'pre-release'" "${{ matrix.check }}"; then node ci-install-csharp.mjs pre-release; fi
 
       # check-vscodium.mjs only: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI
       - name: Download VSCodium and package the extension

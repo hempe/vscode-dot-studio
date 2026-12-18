@@ -65,27 +65,40 @@ export function prepareWorkspace(settings = {}, files = {}) {
 
 const template = join(tempRoot, 'shinobi-pw-profile-template');
 
+/** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
+ *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too) */
+export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
+
+/** Links the installed C# extension (and the .NET runtime extension it needs) into the run's extensions folder, as capture.sh does
+ *  (`csharp` as launch() takes it). Before anything is installed there: VS Code registers a folder's extensions in its extensions.json once
+ *  and drops a link made after that */
+export function linkCSharp({ work }, csharp) {
+    mkdirSync(join(work, 'extensions'), { recursive: true });
+    const openVsx = csharp === 'open-vsx';
+    const preRelease = csharp === 'pre-release';
+    const wanted = preRelease
+        ? [['.vscode-prerelease', 'ms-dotnettools.csharp-'], ['.vscode-prerelease', 'ms-dotnettools.vscode-dotnet-runtime-']]
+        : [['.vscode-oss', 'muhammad-sammy.csharp-'], ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
+    for (const [dir, prefix] of wanted) {
+        const root = join(extensionsHome, dir, 'extensions');
+        const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
+        if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
+        if (!found && preRelease && prefix === 'ms-dotnettools.csharp-') throw new Error(`no ms-dotnettools.csharp in ${root} (node ci-install-csharp.mjs pre-release)`);
+        if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));
+    }
+    const linked = readdirSync(join(work, 'extensions')).filter(n => /csharp-/.test(n));
+    console.log(`C# extension: ${linked.join(', ')}`);
+}
+
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
- *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
+ *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
  *  later runs start from a copy of it and need no dialog (about 10 s less). */
 export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
-    if (csharp) {
-        // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
-        mkdirSync(join(work, 'extensions'), { recursive: true });
-        const openVsx = csharp === 'open-vsx';
-        const wanted = [['.vscode-oss', 'muhammad-sammy.csharp-'], ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
-        for (const [dir, prefix] of wanted) {
-            const root = join(homedir(), dir, 'extensions');
-            const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
-            if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
-            if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));
-        }
-        const linked = readdirSync(join(work, 'extensions')).filter(n => /csharp-/.test(n));
-        console.log(`C# extension: ${linked.join(', ')}`);
-    }
+    if (csharp) linkCSharp({ work }, csharp);
     const warm = existsSync(template);
-    if (warm) cpSync(template, join(work, 'profile'), { recursive: true });
+    // not the logs of the run that made the template: waitForCSharp read an old C# log as this run's (check-refactorings-chinese.mjs)
+    if (warm) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') });
     // Modal questions (Update All / Skip) must be in the page, not native dialogs that Playwright cannot see
     mkdirSync(join(work, 'profile/User'), { recursive: true });
     // Context menus, the open/save dialogs and the terminal drawn in the page, where Playwright reaches them
@@ -309,6 +322,35 @@ export async function installExtension({ work }, extension) {
     const main = process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs';
     execFileSync(process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron', [join(main, '..', 'out/cli.js'), main, ...target],
         { stdio: 'inherit', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } });
+}
+
+/** A text of the extension host or a webview in Chinese, by its English key in l10n/bundle.l10n.zh-cn.json, with {0}... filled in
+ *  (throws when the bundle has no Chinese text for it, so a check never compares English with English) */
+export function zh(key, ...args) {
+    const bundle = JSON.parse(readFileSync(join(repo, 'l10n/bundle.l10n.zh-cn.json'), 'utf8'));
+    if (!bundle[key] || bundle[key] === key) throw new Error(`bundle.l10n.zh-cn.json has no Chinese text for "${key}"`);
+    return bundle[key].replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]));
+}
+
+/** Makes the test profile start VS Code in Chinese: installs the language pack MS-CEINTL.vscode-language-pack-zh-hans into the run's
+ *  extensions folder (never the user's) and starts VS Code once, which writes languagepacks.json into the profile (the CLI that installs
+ *  the pack does not; without it `--locale=zh-cn` stays English). Returns the arguments for launch(): `launch(ws, { args: await chinese(ws) })`.
+ *  `options` are launch()'s of the later starts: with { csharp } the C# extension is linked before the pack is installed, since VS Code
+ *  registers the folder's extensions in its extensions.json then and drops a link made later (the Solution Explorer then said the C#
+ *  extension was missing) */
+export async function chinese(ws, options = {}) {
+    if (options.csharp) linkCSharp(ws, options.csharp);
+    await installExtension(ws, 'MS-CEINTL.vscode-language-pack-zh-hans');
+    // the profile template that launch copies must not bring one that names the language pack of an earlier run's folder
+    const languagePacks = join(ws.work, 'profile', 'languagepacks.json');
+    const templatePacks = join(template, 'languagepacks.json');
+    rmSync(templatePacks, { force: true });
+    const first = await launch(ws, { csharp: options.csharp ?? false, args: ['--locale=zh-cn'] });
+    for (let i = 0; i < 120 && !existsSync(languagePacks); i++) await first.win.waitForTimeout(250);
+    await first.app.close();
+    rmSync(templatePacks, { force: true });
+    if (!existsSync(languagePacks) || !readFileSync(languagePacks, 'utf8').includes('"zh-cn"')) throw new Error('the language pack is not registered in the profile (no zh-cn in languagepacks.json)');
+    return ['--locale=zh-cn'];
 }
 
 /** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch(). */
@@ -564,7 +606,8 @@ export async function modal(win, seconds = 15) {
     for (let i = 0; i < seconds * 4; i++) {
         if (await box.isVisible().catch(() => false)) {
             const text = (await box.innerText()).replace(/\s+/g, ' ').trim();
-            return { text, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
+            const buttons = (await box.locator('.dialog-buttons-row .monaco-button').allInnerTexts().catch(() => [])).map(label => label.trim()).filter(Boolean);
+            return { text, buttons, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
         }
         await win.waitForTimeout(250);
     }
