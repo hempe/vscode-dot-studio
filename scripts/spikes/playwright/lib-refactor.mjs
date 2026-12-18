@@ -2,9 +2,9 @@
 // language server's load, the cursor on a name, Ctrl+. and the forms in the editor area. They need the C# extension: a check launches
 // with { csharp: true } (CI installs it for checks that contain that text).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { prepareFixture, findFrame, modal, toasts, check, runCommand } from './lib.mjs';
+import { repo, prepareFixture, findFrame, modal, toasts, check, runCommand, screenshotFailure } from './lib.mjs';
 
 /** A copy of src/__fixtures__/refactorings in the temp folder, restored (the language server loads the projects faster) */
 export function prepareRefactorings(settings = {}, files = {}) {
@@ -30,7 +30,8 @@ export function logText(ws, namePart) {
 /** Waits until the C# language server has loaded the solution (its log says so); true when it did */
 export async function waitForCSharp(ws, win, seconds = 240) {
     for (let i = 0; i < seconds; i++) {
-        if (/Completed \(re\)load/.test(logText(ws, 'C#'))) return true;
+        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载"
+        if (/Completed \(re\)load|项目的\(重新\)加载/.test(logText(ws, 'C#'))) return true;
         await win.waitForTimeout(1000);
     }
     return false;
@@ -79,6 +80,8 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
     await win.keyboard.type(path.split('/').slice(-2).join('/'));
     await win.waitForTimeout(1200);
+    // the file's row (the search can take longer after a start, check-refactorings-chinese.mjs once pressed Enter on no rows)
+    await win.locator('.quick-input-widget .monaco-list-row').filter({ hasText: path.split('/').pop() }).first().waitFor({ timeout: 15000 }).catch(() => {});
     await win.keyboard.press('Enter');
     await win.waitForTimeout(1500);
     await win.keyboard.press('Control+g');
@@ -257,4 +260,96 @@ export async function notificationText(win, pattern, seconds = 30) {
     const rows = (await win.locator('.notifications-center .notification-list-item').allInnerTexts().catch(() => [])).map(text => text.replace(/\s+/g, ' ').trim());
     await runCommand(win, 'Notifications: Hide Notifications');
     return rows.find(text => pattern.test(text)) ?? '';
+}
+
+/** A copy of this extension whose two assemblies of the server extension (out/server-extension/roslyn-5.13/Shinobi.Refactorings.dll,
+ *  out/server-extension/Shinobi.Refactorings.dll) are renamed, for launch(ws, { extensionPath }): the refactorings cannot load. Directories
+ *  are linked (a junction on Windows needs no rights), files copied, out/server-extension copied with the assemblies renamed */
+export function extensionWithoutRefactorings(ws) {
+    const extension = join(ws.work, 'extension');
+    const link = (from, to) => statSync(from).isDirectory() ? symlinkSync(from, to, process.platform === 'win32' ? 'junction' : 'dir') : copyFileSync(from, to);
+    mkdirSync(join(extension, 'out'), { recursive: true });
+    for (const entry of readdirSync(repo)) {
+        if (['out', '.git', '.claude'].includes(entry)) continue;
+        link(join(repo, entry), join(extension, entry));
+    }
+    for (const entry of readdirSync(join(repo, 'out'))) {
+        if (entry !== 'server-extension') link(join(repo, 'out', entry), join(extension, 'out', entry));
+    }
+    cpSync(join(repo, 'out/server-extension'), join(extension, 'out/server-extension'), { recursive: true });
+    for (const dll of ['out/server-extension/roslyn-5.13/Shinobi.Refactorings.dll', 'out/server-extension/Shinobi.Refactorings.dll']) {
+        renameSync(join(extension, dll), join(extension, `${dll}.off`));
+    }
+    return extension;
+}
+
+/** Websites VS Code opens (Report Issue, links) are recorded in its main process instead of starting a browser, on every system:
+ *  Electron's shell.openExternal, which VS Code's main process calls for http(s) links, is replaced. `openedUrls(app)` lists them */
+export async function recordOpenedUrls(app) {
+    await app.evaluate(({ shell }) => {
+        globalThis.__shinobiOpened = [];
+        shell.openExternal = async url => { globalThis.__shinobiOpened.push(url); };
+    });
+}
+
+/** The websites VS Code asked to open since recordOpenedUrls */
+export const openedUrls = app => app.evaluate(() => globalThis.__shinobiOpened ?? []);
+
+const OURS = /^(Extract superclass|Extract class|Extract members to partial class|Pull members up|Use base type where possible)/;
+const SERVER_OWN = /^Extract (interface|base class)\.\.\./;
+
+/** With an extension of extensionWithoutRefactorings: the first Ctrl+. on a class lists the server's own refactorings and none of ours,
+ *  the warning `warning` (a RegExp of its text in the display language) shows once, naming the C# extension and its version, and its
+ *  button `report` ("Report Issue" or its translation) opens a new GitHub issue with that version. The URL is taken from VS Code's
+ *  question before it opens a website (if it asks: in the page with window.dialogStyle custom) and from shell.openExternal in the main
+ *  process (recordOpenedUrls), so no browser starts on any system. `full(version)` gives the whole text expected for the C# extension
+ *  and version the warning names; `serverOwn` and `ours` match the server's own entries on a class and ours (default: English). Call
+ *  recordOpenedUrls(app) first */
+export async function checkUnavailableWarning(app, win, ws, { warning, report, full, serverOwn = SERVER_OWN, ours = OURS }) {
+    await cursorOnName(win, ws, 'Zoo.Core/Animals/Dog.cs', 'public class Dog', 'Dog');
+    // The server's own entries on a class: its Extract interface... and Extract base class... (in the display language: the server's
+    // texts are translated too)
+    const items = await codeActions(win, serverOwn, 15);
+    await win.keyboard.press('Escape');
+    const listed = items.some(item => serverOwn.test(item));
+    check('Ctrl+. still lists the server\'s own refactorings', listed, JSON.stringify(items));
+    if (!listed) await screenshotFailure(win);
+    check('and none of ours', !items.some(item => ours.test(item)), JSON.stringify(items));
+    // The server refuses to activate a missing assembly (an error of its own, not "No handler found"): the warning shows for that too
+    const text = await toastText(win, warning, 20);
+    check(`the warning ${warning} shows`, !!text, JSON.stringify(await toasts(win)));
+    if (!text) return;
+    check('it names the C# extension and its version', /(ms-dotnettools|muhammad-sammy)\.csharp \d+\.\d+/.test(text), text);
+    // `full(version)`: the whole text expected for the C# extension and version the toast names
+    const installed = /(?:ms-dotnettools|muhammad-sammy)\.csharp \d[\w.-]*/.exec(text)?.[0];
+    if (full && installed) check(`its text is "${full(installed)}"`, text.includes(full(installed)), text);
+    // more Ctrl+. on another class: no second warning. The toast goes into the notification centre after a while, so the warnings are
+    // counted there (it lists the toasts too)
+    await cursorOnName(win, ws, 'Zoo.Core/Animals/Cat.cs', 'public class Cat', 'Cat');
+    await codeActionsOnce(win);
+    await codeActionsOnce(win);
+    await win.keyboard.press('Escape');
+    await runCommand(win, 'Notifications: Show Notifications');
+    await win.waitForTimeout(1500);
+    const centre = win.locator('.notifications-center .notification-list-item').filter({ hasText: warning });
+    const warnings = (await centre.allInnerTexts().catch(() => [])).map(line => line.replace(/\s+/g, ' ').trim());
+    check('the warning shows once', warnings.length === 1, JSON.stringify(warnings));
+    if (warnings.length > 0) {
+        await centre.first().hover();
+        await centre.first().getByRole('button', { name: report }).click();
+        // VS Code asks before it opens a website that is not a trusted domain: the question names the address
+        const ask = await modal(win, 10);
+        const asked = ask ? decodeURIComponent(ask.text) : '';
+        if (ask) await ask.press(ask.buttons.find(label => /^(Open|打开)$/.test(label)) ?? 'Open');
+        let opened = [];
+        for (let i = 0; i < 20 && opened.length === 0; i++) {
+            opened = (await openedUrls(app)).map(url => decodeURIComponent(url));
+            if (opened.length === 0) await win.waitForTimeout(500);
+        }
+        const url = opened.at(-1) ?? '';
+        console.log(`      ${ask ? 'VS Code asked before opening it; ' : ''}opened: ${url.slice(0, 160)}`);
+        check(`${report} opens a new GitHub issue with the C# extension's version`, /github\.com\/hempe\/vscode-dot-studio\/issues\/new/.test(url) && /csharp \d+\.\d+/.test(url), url || asked);
+        if (ask) check('VS Code\'s question before it opens the website names the new issue', /issues\/new/.test(asked), asked);
+    }
+    await runCommand(win, 'Notifications: Hide Notifications');
 }
