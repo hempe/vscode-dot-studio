@@ -1270,5 +1270,9 @@
   "A nuget.config already exists in the solution folder.": "A nuget.config already exists in the solution folder.",
   "No solution is open.": "No solution is open.",
   "The publish profile {0} no longer exists.": "The publish profile {0} no longer exists.",
-  "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).": "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework)."
+  "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).": "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).",
+  "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.",
+  "{0} is still a package source: it was not removed from {1}.": "{0} is still a package source: it was not removed from {1}.",
+  "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.",
+  "{0} was removed from {1}, and {2} defines it too.": "{0} was removed from {1}, and {2} defines it too."
 }

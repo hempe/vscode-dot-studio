@@ -1270,5 +1270,9 @@
   "A nuget.config already exists in the solution folder.": "解决方案文件夹中已存在 nuget.config。",
   "No solution is open.": "没有打开的解决方案。",
   "The publish profile {0} no longer exists.": "发布配置文件 {0} 已不存在。",
-  "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).": "调试 .NET Framework 测试需要 Microsoft C# 扩展（ms-dotnettools.csharp）的 clr 调试器，但它未安装；Open VSX 的 C# 扩展只能调试 .NET (Core)。请改为运行这些测试，或在新式 .NET 目标框架上调试（选择框架）。"
+  "Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).": "调试 .NET Framework 测试需要 Microsoft C# 扩展（ms-dotnettools.csharp）的 clr 调试器，但它未安装；Open VSX 的 C# 扩展只能调试 .NET (Core)。请改为运行这些测试，或在新式 .NET 目标框架上调试（选择框架）。",
+  "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} 定义在全局 NuGet 配置 {1} 中：在那里删除它需要管理员权限。",
+  "{0} is still a package source: it was not removed from {1}.": "{0} 仍是包源：未能从 {1} 中删除它。",
+  "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} 仍是包源：dotnet nuget 未找到定义它的 NuGet 配置。",
+  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。"
 }
