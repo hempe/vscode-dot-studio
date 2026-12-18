@@ -11,6 +11,8 @@ export interface PackageGraph {
     readonly packages: Map<string, { readonly id: string; readonly version: string; readonly dependencies: string[] }>;
     /** The projects this one references, with the ids they depend on: packages only they bring in are transitive here too */
     readonly projectReferences?: { readonly id: string; readonly dependencies: string[] }[];
+    /** The shared frameworks of this framework (`Microsoft.NETCore.App`...; none for .NET Framework), sorted */
+    readonly frameworkReferences?: string[];
 }
 
 export interface ResolvedPackage {
@@ -86,7 +88,17 @@ export function parsePackageGraph(assetsJson: string, framework?: string): Packa
         direct: Object.keys(assets.project?.frameworks?.[alias]?.dependencies ?? {}),
         packages,
         projectReferences,
+        frameworkReferences: Object.keys(assets.project?.frameworks?.[alias]?.frameworkReferences ?? {}).sort((a, b) => a.localeCompare(b)),
     };
+}
+
+/**
+ * The shared frameworks under Dependencies > Frameworks for the framework picked with Select Framework, from the last restore: the
+ * evaluation of a multi-targeted project gives its first framework's (#53). Undefined without a pick or when restore does not
+ * have that framework (then the evaluation's stay).
+ */
+export function chosenFrameworkReferences(graph: PackageGraph | undefined, framework: string | undefined): string[] | undefined {
+    return framework && graph?.framework === framework ? graph.frameworkReferences : undefined;
 }
 
 /** The graphs of all the frameworks a project targets (a package may exist for one of them only) */

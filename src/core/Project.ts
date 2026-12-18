@@ -32,6 +32,8 @@ import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
 import { globLiteral } from '../services/shared/globLiteral';
 import { referencedProjectPaths } from '../services/solution/projectDependencies';
+import { activeFrameworkOf } from '../services/project/projectFramework';
+import { chosenFrameworkReferences, readPackageGraph } from '../services/nuget/packageGraph';
 
 export interface ProjectFileNode {
     name: string;
@@ -762,6 +764,12 @@ export class Project {
 
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
     private frameworkNames(): string[] {
+        // A multi-targeted project: the framework picked with Select Framework, as restore recorded it
+        const framework = activeFrameworkOf(this._projectPath);
+        const chosen = framework ? chosenFrameworkReferences(readPackageGraph(this._projectPath, framework), framework) : undefined;
+        if (chosen) {
+            return chosen;
+        }
         const evaluated = ProjectItemsService.instance.get(this._projectPath)?.frameworks;
         const names = evaluated?.length ? evaluated.map(framework => framework.name) : this.dependencies.filter(dep => dep.type === 'FrameworkReference').map(dep => dep.name);
         return [...new Set(names)].sort((a, b) => a.localeCompare(b));
