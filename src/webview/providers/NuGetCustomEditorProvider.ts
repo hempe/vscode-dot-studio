@@ -117,7 +117,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             message => {
                 if (message.type === 'getNuGetData') {
                     entry.includePrerelease = message.payload.includePrerelease;
-                    // The webview listens now (a message sent before its script ran would be lost): Update... can be told
+                    // The webview listens now (a message sent before its script ran would be lost): Update... can be told,
+                    // and the lists of the last time shown while the new ones are read (#40)
+                    this._listening.add(webviewPanel.webview);
+                    this._showLastData(webviewPanel.webview, context, message.payload.includePrerelease);
                     this.deliverOpenAt(document.uri.toString());
                 }
                 return this._handleMessage(message, context, webviewPanel.webview);
@@ -276,7 +279,19 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     // The last data sent per manager (in memory, for this session): a manager that opens, or comes back after its tab was closed, shows
     // the previous lists at once, marked as old, while the new ones are worked out (the solution's take half a minute on a big one)
     private readonly _lastData = new Map<string, NuGetViewData>();
+    /** The webviews that were sent lists (old or new): old lists are shown once, and never after new ones */
     private readonly _showedData = new WeakSet<vscode.Webview>();
+    /** The webviews whose script listens (they asked for their data): what is posted before that is lost (#40) */
+    private readonly _listening = new WeakSet<vscode.Webview>();
+
+    /** Shows the lists of the last time, marked as old, to a webview that listens and has no lists yet */
+    private _showLastData(webview: vscode.Webview, context: { type: 'project' | 'solution', target: string }, includePrerelease: boolean) {
+        const previous = this._lastData.get(`${context.type}|${context.target}|${includePrerelease}`);
+        if (previous && this._listening.has(webview) && !this._showedData.has(webview)) {
+            sendToUi(webview, { type: 'nugetData', payload: { ...previous, stale: true } });
+            this._showedData.add(webview);
+        }
+    }
 
     private async _sendData(
         webview: vscode.Webview,
@@ -284,11 +299,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         includePrerelease: boolean) {
 
         const cacheKey = `${context.type}|${context.target}|${includePrerelease}`;
-        const previous = this._lastData.get(cacheKey);
-        if (previous && !this._showedData.has(webview)) {
-            sendToUi(webview, { type: 'nugetData', payload: { ...previous, stale: true } });
-        }
-        this._showedData.add(webview);
+        this._showLastData(webview, context, includePrerelease);
         try {
             // Get NuGet data based on context (project vs solution)
             const nugetData = await getNuGetData(context, includePrerelease);
@@ -307,6 +318,8 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                 cache.delete(cache.keys().next().value!);
             }
             sendToUi(webview, { type: 'nugetData', payload: fresh });
+            // New lists went out (perhaps before the script listened: then its own request brings them again): no old ones after them
+            this._showedData.add(webview);
 
         } catch (error) {
             log.error('Error updating NuGet webview:', error);
