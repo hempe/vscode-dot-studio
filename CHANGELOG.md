@@ -16,6 +16,7 @@ Unreleased.
 - **A refactoring's internal error no longer looks like its refusal:** a bug in a refactoring (such as .NET's "Sequence contains no elements") showed as "... was not applied. Nothing was changed." with the exception's text as the reason; now only the refactoring's own reasons are shown that way, and a bug is reported as "... failed" and logged as an error (#37).
 - **Run with Coverage after adding Microsoft.Testing.Extensions.CodeCoverage:** when the build after adding the package failed, the tests ran on the previous build without coverage; now they are marked errored with the build's errors, as in a normal run (#37).
 - **NuGet in project files after a failed lookup:** a package whose lookup failed once (a feed that did not answer) lost its outdated underline, hover and version completion for 10 minutes; a failed lookup is now asked again after 30 seconds (#37).
+- **Moving a folder of C# files updates the files that use its types:** after Cut/Paste, drag and drop or a rename of a folder, Update All changed only the namespace declarations ("the files that use them were not updated") and the build failed, because the C# language server never saw the files at their new place; it is now made to reload the project first, so its "Change namespace" action also changes the `using` lines of the other files (#42).
 
 ## 1.3.0
 
