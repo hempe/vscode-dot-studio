@@ -36,6 +36,19 @@ describe('vstestClient', () => {
         ]);
     });
 
+    it('fails a discovery that found nothing because of an error, with VSTest\'s message (#46: a framework without its runtime)', async () => {
+        const session = await connectVsTest(replay('MissingRuntime-discover'));
+        const discovering = session.discover(['/repo/UnitTests/bin/Debug/net9.0/UnitTests.dll']);
+        await expect(discovering).rejects.toThrow(/exited with error: You must install or update \.NET[\s\S]*version '9\.0\.0'/);
+        await session.close();
+    });
+
+    it('does not fail a discovery for the informational messages of the adapter', async () => {
+        const session = await connectVsTest(replay('XUnit2Tests-discover'));
+        await expect(session.discover(['/repo/x.dll'])).resolves.toHaveLength(4);
+        await session.close();
+    });
+
     it('groups NUnit tests by their fully qualified names (NUnit reports no type and method)', async () => {
         const session = await connectVsTest(replay('NUnitTests-discover'));
         const cases = await session.discover(['/repo/tests/Shop.Core.NUnitTests/bin/Debug/net10.0/Shop.Core.NUnitTests.dll']);

@@ -122,6 +122,9 @@ export function vstestResultNode(result: VsTestResult): TestNode {
     };
 }
 
+/** `TestMessageLevel.Error` of a `TestSession.Message` */
+const TEST_MESSAGE_ERROR = 2;
+
 /** A connected vstest.console */
 export interface VsTestSession {
     /** The test cases in the test assemblies; `runSettings` from `vstestRunSettings`, else the default */
@@ -163,6 +166,8 @@ export function connectVsTest(start: (port: number) => Promise<TestApp>, timeout
             const send = (messageType: string, payload?: unknown) =>
                 socket.write(encode({ Version: PROTOCOL_VERSION, MessageType: messageType, Payload: payload ?? null }));
             const logListeners: ((message: string) => void)[] = [];
+            /** The errors vstest.console reports during a discovery (a test host that could not start: a framework without its runtime) */
+            let discoveryErrors: string[] | undefined;
             /** Handles the messages of the current operation (discovery or a run) */
             let handler: ((message: any) => void) | undefined;
             let failCurrent: ((error: Error) => void) | undefined;
@@ -183,6 +188,10 @@ export function connectVsTest(start: (port: number) => Promise<TestApp>, timeout
                             break;
                         case 'TestSession.Message':
                             logListeners.forEach(listener => listener(message.Payload?.Message ?? ''));
+                            if (message.Payload?.MessageLevel === TEST_MESSAGE_ERROR && message.Payload?.Message) {
+                                // Without the exception's type, which VSTest puts first (TestPlatformException: Testhost process ...)
+                                discoveryErrors?.push(String(message.Payload.Message).replace(/^[\w.]+Exception: /, ''));
+                            }
                             break;
                         default:
                             handler?.(message);
@@ -209,12 +218,16 @@ export function connectVsTest(start: (port: number) => Promise<TestApp>, timeout
             const session: VsTestSession = {
                 discover: async (sources, runSettings) => {
                     const found: VsTestCase[] = [];
+                    const errors: string[] = [];
+                    discoveryErrors = errors;
                     const done = operation<VsTestCase[]>(message => {
                         if (message.MessageType === 'TestDiscovery.TestFound') {
                             found.push(...(message.Payload ?? []));
                         } else if (message.MessageType === 'TestDiscovery.Completed') {
                             found.push(...(message.Payload?.LastDiscoveredTests ?? []));
-                            return found;
+                            discoveryErrors = undefined;
+                            // Nothing found because of an error (#46): the reason, not an empty project
+                            return found.length === 0 && errors.length > 0 ? Promise.reject(new Error(errors.join('\n'))) : found;
                         }
                         return undefined;
                     });

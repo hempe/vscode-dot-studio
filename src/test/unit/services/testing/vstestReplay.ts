@@ -10,7 +10,9 @@ export const recording = (name: string): any[] => fs.readFileSync(path.join(__di
 /** A fake vstest.console: connects to the port and answers our requests from a recorded session */
 export function replay(name: string, sent: any[] = []) {
     const messages = recording(name);
-    const discovery = messages.filter(m => m.MessageType.startsWith('TestDiscovery.'));
+    // The discovery's messages, with vstest.console's log messages among them (up to its end)
+    const discoveryEnd = messages.findIndex(m => m.MessageType === 'TestDiscovery.Completed');
+    const discovery = discoveryEnd < 0 ? [] : messages.slice(0, discoveryEnd + 1).filter(m => m.MessageType.startsWith('TestDiscovery.') || m.MessageType === 'TestSession.Message');
     const execution = messages.filter(m => m.MessageType.startsWith('TestExecution.') && m.MessageType !== 'TestExecution.AttachDebugger');
     return async (port: number) => {
         const socket = net.connect(port, '127.0.0.1');

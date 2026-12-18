@@ -4,7 +4,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { privateTempDir } from '../../core/privateTemp';
 import { createHash } from 'crypto';
-import { spawn, execFile } from 'child_process';
+import { spawn } from 'child_process';
+import { execFileInTree } from '../../core/processTree';
 import { logger } from '../../core/logger';
 import { sln } from '../../core/utils';
 import { RequestQueue } from '../../core/requestQueue';
@@ -175,9 +176,10 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     evaluate: evaluateTestProject,
     platform: () => process.platform,
     build: (projectPath, configuration, output, targetFramework, signal) => new Promise(resolve => {
-        execFile('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
-            // maxBuffer: thousands of warnings are more than the 1 MiB default, which would kill the build and report it as failed
-            { cwd: path.dirname(projectPath), timeout: 600000, maxBuffer: 256 * 1024 * 1024, signal }, (error, stdout, stderr) => {
+        // Cancel ends the build with the tools it started (#43); the output is not capped (thousands of warnings are more than
+        // execFile's default 1 MiB, which killed the build and reported it as failed)
+        execFileInTree('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
+            { cwd: path.dirname(projectPath), timeout: 600000 }, signal, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);
                 resolve(!error);
             });

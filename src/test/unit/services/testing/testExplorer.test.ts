@@ -516,6 +516,16 @@ describe('TestExplorer', () => {
             ]);
         });
 
+        it('says on the project why discovery found nothing (#46: a framework without its runtime)', async () => {
+            await vstestExplorer('XUnit2Tests-discover', {
+                startVsTest: async (project: any, port: number) => replayVsTest(project.projectPath === nunit ? 'MissingRuntime-discover' : 'XUnit2Tests-discover')(port),
+            }).refresh(false);
+
+            expect(mock.controller.items.get(nunit).error).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
+            expect(mock.controller.items.get(nunit).children.size).toBe(0);
+            expect(mock.controller.items.get(xunit2).error).toBeUndefined();
+        });
+
         it('runs them and reports the results', async () => {
             const tests = vstestExplorer('XUnit2Tests-discover');
             await tests.refresh(false);

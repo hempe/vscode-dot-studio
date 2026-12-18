@@ -1,0 +1,79 @@
+import { ChildProcess, execFile, spawn, SpawnOptions } from 'child_process';
+
+/**
+ * Ends a process and the processes it started (the tools of a build: an `Exec` task, MSBuild's nodes), as Ctrl+C in a terminal
+ * does: taskkill /T on Windows, elsewhere a signal to its process group (the process must have been started `detached`, which
+ * makes it the leader of a group of its own, see `execFileInTree`)
+ */
+export function killProcessTree(pid: number, platform: NodeJS.Platform = process.platform, run: typeof execFile = execFile): void {
+    if (platform === 'win32') {
+        run('taskkill', ['/pid', String(pid), '/T', '/F'], () => { /* gone already */ });
+        return;
+    }
+    try {
+        process.kill(-pid, 'SIGTERM');
+    } catch {
+        try {
+            process.kill(pid, 'SIGTERM');
+        } catch {
+            // gone already
+        }
+    }
+}
+
+export interface TreeOptions {
+    readonly cwd?: string;
+    readonly env?: NodeJS.ProcessEnv;
+    /** Ends the tree after this many milliseconds */
+    readonly timeout?: number;
+}
+
+/**
+ * Like `execFile` (the output collected, `callback` with an error when the process failed or was ended), but a cancel through
+ * `signal` (or the timeout) ends the process with everything it started. Node's own `signal` option ends only the process: a
+ * cancelled `dotnet build` went, the tool its `Exec` task ran kept running (#43). Outside Windows the process gets a process
+ * group of its own for that (`detached`, which `execFile` does not pass on)
+ */
+export function execFileInTree(
+    file: string,
+    args: readonly string[],
+    options: TreeOptions,
+    signal: AbortSignal | undefined,
+    callback: (error: Error | null, stdout: string, stderr: string) => void,
+): ChildProcess {
+    const spawnOptions: SpawnOptions = { cwd: options.cwd, env: options.env, windowsHide: true, detached: process.platform !== 'win32' };
+    const child = spawn(file, args, spawnOptions);
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.on('data', chunk => { stdout += String(chunk); });
+    child.stderr?.on('data', chunk => { stderr += String(chunk); });
+    let ended = false;
+    let cancelled = false;
+    const end = () => {
+        if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+            cancelled = true;
+            killProcessTree(child.pid);
+        }
+    };
+    const timer = options.timeout ? setTimeout(end, options.timeout) : undefined;
+    const finish = (error: Error | null) => {
+        if (ended) {
+            return;
+        }
+        ended = true;
+        if (timer) {
+            clearTimeout(timer);
+        }
+        signal?.removeEventListener('abort', end);
+        callback(error, stdout, stderr);
+    };
+    if (signal?.aborted) {
+        end();
+    } else {
+        signal?.addEventListener('abort', end, { once: true });
+    }
+    child.on('error', error => finish(error));
+    child.on('close', (code, signalName) => finish(code === 0 && !cancelled ? null
+        : new Error(cancelled ? `${file} was cancelled` : `${file} exited with ${code ?? signalName}`)));
+    return child;
+}
