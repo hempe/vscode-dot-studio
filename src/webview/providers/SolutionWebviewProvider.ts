@@ -18,6 +18,7 @@ import { BackendCmd } from '../../types/commands/backend';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
 import * as fs from 'fs';
+import { t } from '../../core/i18n';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { filterHash, isSolutionFilter } from '../../services/solution/solutionFilter';
 import { pathKey } from '../../services/project/items/projectItems';
@@ -123,7 +124,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 sendToUi(this.webview, {
                     type: 'error',
                     payload: {
-                        message: 'Failed to load solution data'
+                        message: t('The solution data could not be loaded: {0}', error instanceof Error ? error.message : String(error))
                     }
                 });
 

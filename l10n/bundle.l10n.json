@@ -1317,5 +1317,6 @@
   "Could not prepare vstest.console.exe for Mono: {0}": "Could not prepare vstest.console.exe for Mono: {0}",
   "Discovering tests failed: {0}": "Discovering tests failed: {0}",
   "Invalid project file: missing </Project>": "Invalid project file: missing </Project>",
-  "Invalid .slnx file: missing <Solution> root element": "Invalid .slnx file: missing <Solution> root element"
+  "Invalid .slnx file: missing <Solution> root element": "Invalid .slnx file: missing <Solution> root element",
+  "The solution data could not be loaded: {0}": "The solution data could not be loaded: {0}"
 }
