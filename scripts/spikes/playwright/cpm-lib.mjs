@@ -199,3 +199,41 @@ export async function search(win, manager, query) {
     if (process.env.CPM_DEBUG) console.log(`search box: ${await box.inputValue().catch(e => e.message)}`);
     await until(win, async () => !/Browse \(0\)/.test(await text(manager)), 30);
 }
+
+/** lib.mjs's launch arguments that make the extension's log channel keep its debug lines (each evaluation logs its start and end there) */
+export const DEBUG_LOG = ['--log=shinobi.dotnet-studio:debug'];
+
+/**
+ * The lines of the extension's log channel ("Shinobi .NET Studio", the file VS Code writes below the profile's logs folder): the newest
+ * window's file, [] before it exists
+ */
+export function extensionLog(ws) {
+    const found = [];
+    const walk = dir => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name === 'Shinobi .NET Studio.log') found.push(full);
+        }
+    };
+    const logs = join(ws.work, 'profile', 'logs');
+    if (existsSync(logs)) walk(logs);
+    const newest = found.sort().pop();
+    return newest ? readFileSync(newest, 'utf8').split(/\r?\n/).filter(Boolean) : [];
+}
+
+/** The lines of the extension's log that start an evaluation ("[ProjectItems] Evaluating <project>") */
+export const isEvaluation = line => /\[ProjectItems\] Evaluating /.test(line);
+
+/** Waits until no evaluation runs and the extension's log has had no new line for `ms` (at most `timeout` ms) */
+export async function logQuiet(win, ws, ms = 6000, timeout = 120000) {
+    let last = extensionLog(ws).length, since = Date.now();
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+        await win.waitForTimeout(500);
+        const lines = extensionLog(ws);
+        const running = lines.filter(isEvaluation).length - lines.filter(l => /\[ProjectItems\] Evaluated /.test(l)).length;
+        if (lines.length !== last) { last = lines.length; since = Date.now(); } else if (Date.now() - since >= ms && running <= 0) return true;
+    }
+    return false;
+}

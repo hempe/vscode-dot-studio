@@ -9,9 +9,12 @@
 // - Debug Test on Fx2Adds and Fx3Adds with a breakpoint in each: on Windows the debugger stops there (Microsoft's `clr` debugger, the C#
 //   debugger for .NET Framework; coreclr cannot attach to it); elsewhere it is refused with the message that .NET Framework tests can't be
 //   debugged outside Windows, and no debug session starts
+// - with Mono: VSTest runs from its copy `vstest-mono-18.0.1` in the extension's global storage (no other user can change it), none is
+//   made in the temp folder
 // Without Mono (Linux CI): the tests of both projects report that Mono is needed.
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part, pickMenu, screenshotFailure } from './lib.mjs';
 
@@ -81,6 +84,7 @@ const files = {
     'Fx.XUnit3/CalculatorTests.cs': XUNIT3,
     '.vscode/settings.json': '{}\n',
 };
+const started = Date.now();
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'Fx');
 for (const [path, text] of Object.entries(files)) {
@@ -177,6 +181,17 @@ try {
             const text = await outputText();
             check('without Mono: the run says Mono is needed', /need Mono/.test(text), text.slice(-1500));
         }
+    });
+
+    if (hasMono) await part('the Mono runner copy', async () => {
+        // VSTest under Mono runs from a copy of the runner in the extension's global storage, not in the shared temp folder
+        const storage = join(work, 'profile', 'User', 'globalStorage', 'shinobi.dotnet-studio');
+        const copy = join(storage, 'vstest-mono-18.0.1');
+        const listed = existsSync(storage) ? readdirSync(storage) : [];
+        check('the runner copy vstest-mono-18.0.1 is in the extension\'s global storage', existsSync(join(copy, 'vstest.console.exe')) && existsSync(join(copy, 'TestHostNetFramework', 'vstest.console.exe')), JSON.stringify(listed));
+        check('no other user can change it', existsSync(copy) && (statSync(copy).mode & 0o022) === 0, existsSync(copy) ? (statSync(copy).mode & 0o777).toString(8) : 'missing');
+        const shared = join(tempRoot, `shinobi-dotnet-${userInfo().username}`, 'vstest-mono-18.0.1');
+        check('none was made in the temp folder', !existsSync(shared) || statSync(shared).mtimeMs < started, shared);
     });
 
     /** Debug Test from the Testing view on `name` with a breakpoint in it */
