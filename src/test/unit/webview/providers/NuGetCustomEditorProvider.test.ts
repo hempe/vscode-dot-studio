@@ -137,6 +137,9 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         const slow = new Promise<unknown>(resolve => { finish = () => resolve({ installedPackages: [{ id: 'Serilog', currentVersion: '2.0.0' }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] }); });
         (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementationOnce(() => slow);
         const second = await openEditor(provider);
+        // Its script runs and asks for the data
+        const asked = second.receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        await flush();
 
         const sent = second.webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === 'nugetData');
         expect(sent).toHaveLength(1);
@@ -144,11 +147,40 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         expect(sent[0].payload.installedPackages[0].currentVersion).toBe('1.0.0');
 
         finish();
+        await asked;
         await flush();
         const all = second.webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === 'nugetData');
-        expect(all).toHaveLength(2);
-        expect(all[1].payload.stale).toBeUndefined();
-        expect(all[1].payload.installedPackages[0].currentVersion).toBe('2.0.0');
+        expect(all.slice(1).every(message => message.payload.stale === undefined && message.payload.installedPackages[0].currentVersion === '2.0.0')).toBe(true);
+        expect(all.length).toBeGreaterThan(1);
+    });
+
+    test('the last data reaches a manager that opens again once its script listens (#40: a message posted before was lost)', async () => {
+        const provider = new NuGetCustomEditorProvider({} as any, {} as any);
+        await openEditor(provider);
+
+        let finish: () => void = () => { };
+        const slow = new Promise<unknown>(resolve => { finish = () => resolve({ installedPackages: [{ id: 'Serilog', currentVersion: '2.0.0' }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] }); });
+        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(() => slow);
+        const second = await openEditor(provider);
+        // What was posted before the webview's script ran is gone: only what comes after its first request counts
+        second.webview.postMessage.mockClear();
+        const asked = second.receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        await flush();
+        const before = second.webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === 'nugetData');
+        expect(before).toHaveLength(1);
+        expect(before[0].payload.stale).toBe(true);
+        expect(before[0].payload.installedPackages[0].currentVersion).toBe('1.0.0');
+
+        finish();
+        await asked;
+        await flush();
+        const all = second.webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === 'nugetData');
+        expect(all[all.length - 1].payload.stale).toBeUndefined();
+        expect(all[all.length - 1].payload.installedPackages[0].currentVersion).toBe('2.0.0');
+        // Old data is shown once, not again for later requests
+        await second.receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        await flush();
+        expect(second.webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.payload?.stale)).toHaveLength(1);
     });
 
     test('requests that come while a refresh runs share one more refresh, with the newest choice', async () => {

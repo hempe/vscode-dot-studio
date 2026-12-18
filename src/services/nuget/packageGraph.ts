@@ -289,7 +289,8 @@ export interface TransitivePackage<P> {
     readonly versionsInUse: string[];
     /** Projects that get the package through others */
     readonly projects: P[];
-    /** The version(s) each of those projects gets (by project path; more than one when its frameworks differ) */
+    /** The version(s) each project gets through others (by project path; more than one when its frameworks differ), also a project
+     *  that gets the version another project references (then the entry may have no `projects`: the manager folds it into the top-level one) */
     readonly projectVersions: Record<string, string[]>;
     /** The top-level packages that bring it in; with the project's name when there are several projects */
     readonly transitiveReferencedBy: string[];
@@ -316,13 +317,16 @@ export function collectTransitivePackages<P>(projects: readonly { project: P & {
     for (const { project, graph } of projects) {
         for (const [key, referrers] of transitiveReferrers(graph)) {
             const resolved = graph.packages.get(key)!;
-            if (directVersions.get(key)?.has(resolved.version)) {
-                continue;
-            }
             const entry = byId.get(key) ?? { id: resolved.id, currentVersion: resolved.version, versionsInUse: [], projects: [], projectVersions: {}, transitiveReferencedBy: [] };
+            // What the project gets, also in the very version another project references (#38: its row in the project list said
+            // "Not installed"); the manager folds this into that top-level package
             const projectVersions = entry.projectVersions[project.path] ??= [];
             if (!projectVersions.includes(resolved.version)) {
                 projectVersions.push(resolved.version);
+            }
+            byId.set(key, entry);
+            if (directVersions.get(key)?.has(resolved.version)) {
+                continue;
             }
             if (!entry.versionsInUse.includes(resolved.version)) {
                 entry.versionsInUse.push(resolved.version);
