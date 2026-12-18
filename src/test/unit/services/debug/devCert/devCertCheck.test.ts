@@ -232,4 +232,51 @@ describe('devCertCheck', () => {
             expect(env.terminals).toHaveLength(2);
         });
     });
+
+    describe('F5: starts through a launch configuration (#50)', () => {
+        const fs = require('fs') as typeof import('fs');
+        const os = require('os') as typeof import('os');
+        const path = require('path') as typeof import('path');
+        let workspace: string;
+        const folder = () => ({ uri: { fsPath: workspace } }) as any;
+        const resolve = (config: Record<string, unknown>) =>
+            new mod.DevCertDebugConfigurationProvider().resolveDebugConfiguration(folder(), config as any);
+
+        beforeEach(() => {
+            workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'devcert-'));
+            fs.mkdirSync(path.join(workspace, 'src', 'Web', 'Properties'), { recursive: true });
+            fs.writeFileSync(path.join(workspace, 'src', 'Web', 'Properties', 'launchSettings.json'), JSON.stringify({
+                profiles: { http: { commandName: 'Project', ...http }, https: { commandName: 'Project', ...https } },
+            }));
+        });
+        afterEach(() => fs.rmSync(workspace, { recursive: true, force: true }));
+
+        it('checks a launch with an https launch profile and returns the configuration unchanged', async () => {
+            const config = { type: 'coreclr', request: 'launch', name: 'Startup', launchSettingsProfile: 'https', cwd: '${workspaceFolder}/src/Web' };
+
+            expect(resolve(config)).toBe(config);
+            await flush();
+
+            expect(env.execCalls).toEqual([['dev-certs', 'https', '--check-trust-machine-readable']]);
+            expect(env.warnings).toHaveLength(1);
+        });
+
+        it('checks nothing for an http profile, an attach, or a configuration without a launch profile', async () => {
+            resolve({ type: 'coreclr', request: 'launch', launchSettingsProfile: 'http', cwd: '${workspaceFolder}/src/Web' });
+            resolve({ type: 'coreclr', request: 'attach', processId: 1 });
+            resolve({ type: 'coreclr', request: 'launch', cwd: '${workspaceFolder}/src/Web' });
+            resolve({ type: 'coreclr', request: 'launch', launchSettingsProfile: 'missing', cwd: '${workspaceFolder}/src/Web' });
+            await flush();
+
+            expect(env.execCalls).toEqual([]);
+        });
+
+        it('checks once per session together with the other ways to start', async () => {
+            mod.checkDevCertificateBeforeStart([https]);
+            resolve({ type: 'coreclr', request: 'launch', launchSettingsProfile: 'https', cwd: path.join(workspace, 'src', 'Web') });
+            await flush();
+
+            expect(env.execCalls).toHaveLength(1);
+        });
+    });
 });

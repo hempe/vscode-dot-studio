@@ -64,7 +64,7 @@ import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { attachToProcess } from './services/debug/attach/attachToProcess';
 import { startWithHotReload } from './services/debug/hotReload/startWithHotReload';
-import { initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
+import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
@@ -420,6 +420,8 @@ export function activate(context: vscode.ExtensionContext) {
         // Visual Studio's View > Solution Explorer (Ctrl+Alt+L) and View > Error List
         // Start without debugging where the debugger would attach anyway (netcoredbg of the Open VSX C# extension)
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
+        // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
+        vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(
             `${SolutionWebviewProvider.viewType}.focus`)),

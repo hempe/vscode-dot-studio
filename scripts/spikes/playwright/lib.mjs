@@ -94,8 +94,12 @@ export function linkCSharp({ work }, csharp) {
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
  *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
  *  later runs start from a copy of it and need no dialog (about 10 s less). */
-export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
     if (csharp) linkCSharp({ work }, csharp);
+ *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension; { env } adds to the environment of VS Code only
+ *  (a HOME of its own for VS Code while the C# extension is still found in the real one). The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
+export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo, env = {} } = {}) {
+        }
+    }
     const warm = existsSync(template);
     // not the logs of the run that made the template: waitForCSharp read an old C# log as this run's (check-refactorings-chinese.mjs)
     if (warm) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') });
@@ -126,7 +130,7 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
             `--extensionDevelopmentPath=${extensionPath}`,
             '--disable-workspace-trust', '--new-window', ...args, folder,
         ],
-        env: { ...process.env, WAYLAND_DISPLAY: '' },
+        env: { ...process.env, WAYLAND_DISPLAY: '', ...env },
         timeout: 60000,
     });
     const win = await app.firstWindow();
