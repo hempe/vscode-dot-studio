@@ -17,7 +17,7 @@ import { connectTestApp, TestApp, TestNode, TestSession } from './testingPlatfor
 import { buildTestTree, outcomeOf, TreeEntry } from './testTree';
 import { evaluateTestProject, isTestProjectCandidate, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
 import { connectVsTest, VsTestCase, vstestCaseNode, vstestResultNode, VsTestSession } from './vstestClient';
-import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
+import { clrDebuggerMissing, monoDebugUnsupported, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
@@ -514,7 +514,7 @@ export class TestExplorer implements vscode.Disposable {
             }
         } catch (error) {
             log.error(`Discovering the tests of ${state.project.projectPath} failed:`, error);
-            state.item.error = `Discovering tests failed: ${error instanceof Error ? error.message : error}`;
+            state.item.error = t('Discovering tests failed: {0}', error instanceof Error ? error.message : String(error));
             state.item.description = ''; // not undefined: VS Code keeps the old description when it is set to undefined
             return false;
         }
@@ -1070,7 +1070,7 @@ export class TestExplorer implements vscode.Disposable {
     private debugRefusal(project: TestProject): string | undefined {
         const type = testDebugType(project, this.deps.platform());
         if (!type) {
-            return MONO_DEBUG_UNSUPPORTED;
+            return monoDebugUnsupported();
         }
         return type === 'clr' && this.deps.clrDebugger && !this.deps.clrDebugger() ? clrDebuggerMissing() : undefined;
     }
