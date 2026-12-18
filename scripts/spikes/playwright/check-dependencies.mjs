@@ -1,9 +1,10 @@
 // manual-testing.md, "Dependencies > Frameworks" and "Project onto Dependencies": the framework references of the sample projects, and a project dragged onto
-// another's Dependencies adds a ProjectReference (twice: "already referenced"; a cycle: refused). Not covered: the pointer shape, a net10.0 project
-// onto a net8.0 one, a FrameworkReference written while the view is open.
-import { readFileSync } from 'node:fs';
+// another's Dependencies adds a ProjectReference (twice: "already referenced"; a cycle: refused); a `<FrameworkReference Include="Microsoft.WindowsDesktop.App" />`
+// written into Shop.Core.csproj from outside while the tree is open shows under Frameworks without a reload. Not covered: the pointer shape, a net10.0
+// project onto a net8.0 one.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const csproj = p => readFileSync(join(ws.folder, 'src', p), 'utf8');
@@ -67,4 +68,19 @@ try {
     await drag(row('Shop.Web'), row('Dependencies', 0));
     const cycle = await toast();
     check('Shop.Web onto Shop.Core\'s Dependencies would be circular', /circular/i.test(cycle) && csproj('Shop.Core/Shop.Core.csproj') === before, cycle);
+
+    // A FrameworkReference written from outside (EnableWindowsTargeting: Linux evaluates Microsoft.WindowsDesktop.App only with it)
+    await part('framework reference written', async () => {
+        await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
+        const file = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
+        writeFileSync(file, readFileSync(file, 'utf8').replace('</Project>', '  <PropertyGroup>\n    <EnableWindowsTargeting>true</EnableWindowsTargeting>\n  </PropertyGroup>\n  <ItemGroup>\n    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />\n  </ItemGroup>\n</Project>'));
+        let frameworks = [];
+        for (let i = 0; i < 60; i++) {
+            frameworks = await below('Frameworks');
+            if (frameworks.some(n => n.startsWith('Microsoft.WindowsDesktop.App'))) break;
+            await win.waitForTimeout(500);
+        }
+        check('Shop.Core\'s Frameworks lists Microsoft.WindowsDesktop.App within 30 s, without a reload', frameworks.some(n => n.startsWith('Microsoft.WindowsDesktop.App')), JSON.stringify(frameworks));
+        check('next to Microsoft.NETCore.App', frameworks.some(n => n.startsWith('Microsoft.NETCore.App')), JSON.stringify(frameworks));
+    });
 } finally { await app.close(); }

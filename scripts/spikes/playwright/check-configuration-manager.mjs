@@ -1,11 +1,12 @@
 // manual-testing.md, "Configuration Manager": opens from the palette; with only Any CPU there is no solution platform; the grid's Build checkbox decides
 // what `dotnet build` of the solution builds; configurations and platforms can be added, renamed and removed (the last one cannot), the .slnx keeps its
 // formatting; the tab follows an edit of the solution file on disk. The sample is a .slnx.
-// Not covered: the same on a `.sln`, the solution's context menu and the title bar's menu (native), Select Solution Platform and F5/Pack mapping.
+// It also opens from the solution's context menu and from the toolbar's configuration menu (Debug ▾ > Configuration Manager...).
+// Not covered: the same on a `.sln`, Select Solution Platform and F5/Pack mapping.
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, contextMenu, editorTabs, part, check } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const slnxPath = join(ws.folder, 'Contoso.slnx');
@@ -13,7 +14,7 @@ const slnx = () => readFileSync(slnxPath, 'utf8');
 const original = slnx();
 const { app, win } = await launch(ws);
 try {
-    await openSolutionExplorer(win);
+    const tree = await openSolutionExplorer(win);
     await win.keyboard.press('Control+Shift+p');
     await win.keyboard.type('.NET: Configuration Manager');
     await win.waitForTimeout(1200);
@@ -81,4 +82,26 @@ try {
     writeFileSync(slnxPath, original.replace('<Solution>', '<Solution>\n  <Configurations>\n    <BuildType Name="Debug" />\n    <BuildType Name="Disk" />\n  </Configurations>'));
     await win.waitForTimeout(5000);
     check('the tab follows an edit of the solution file on disk', await cm.getByLabel('Rename Disk').count() === 1, (await cm.locator('.names').first().innerText().catch(() => '')).replace(/\s+/g, ' ') + ' | file has Disk: ' + /Disk/.test(slnx()));
+
+    // The other two ways to open it: the solution's context menu and the toolbar's configuration menu (each with the tab closed before)
+    const cmTabs = async () => (await editorTabs(win)).filter(t => /Configuration Manager/.test(t)).length;
+    const closeTab = async () => {
+        for (let i = 0; i < 5 && await cmTabs() > 0; i++) {
+            await win.locator('.tabs-container .tab').filter({ hasText: 'Configuration Manager' }).first().locator('.codicon-close, .tab-actions .action-label').first().click().catch(() => {});
+            await win.waitForTimeout(800);
+        }
+        return await cmTabs() === 0;
+    };
+    const opened = async () => { for (let i = 0; i < 30; i++) { if (await cmTabs() === 1) return true; await win.waitForTimeout(500); } return false; };
+    await part('context menu', async () => {
+        check('the tab can be closed', await closeTab(), JSON.stringify(await editorTabs(win)));
+        await contextMenu(win, tree, 'Contoso', ['Configuration Manager...']);
+        check('the solution\'s context menu > Configuration Manager... opens the tab', await opened(), JSON.stringify(await editorTabs(win)));
+    });
+    await part('toolbar menu', async () => {
+        check('the tab can be closed', await closeTab(), JSON.stringify(await editorTabs(win)));
+        await tree.getByRole('button', { name: 'Solution Configuration' }).click();
+        await tree.getByRole('menuitem', { name: 'Configuration Manager...', exact: true }).click();
+        check('the toolbar\'s configuration menu (Debug) > Configuration Manager... opens the tab', await opened(), JSON.stringify(await editorTabs(win)));
+    });
 } finally { await app.close(); }
