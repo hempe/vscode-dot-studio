@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { applyFrameworkContext, contextFor, projectOfFile } from '../../../../services/code/projectContext';
+import { applyChosenFramework, applyFrameworkContext, contextFor, projectOfFile } from '../../../../services/code/projectContext';
 
 const p = (...parts: string[]) => path.join(path.resolve('/repo'), ...parts);
 const projects = [
@@ -54,5 +54,25 @@ describe('applyFrameworkContext', () => {
         const run = jest.fn().mockRejectedValue(new Error("command 'csharp.changeProjectContext' not found"));
         await expect(applyFrameworkContext([doc(p('Lib', 'A.cs')), doc(p('Web', 'B.cs'))], 'net10.0', projects, run)).resolves.toBeUndefined();
         expect(run).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('applyChosenFramework', () => {
+    // The solution's active framework falls back to the startup project's: the language context follows only the pick (#51)
+    const solution = { solutionPath: p('App.slnx'), projects: new Map(projects.map(project => [project.projectPath, project])), getActiveFramework: () => 'net10.0' };
+
+    it('Auto (no pick) switches nothing, not even to the startup project\'s framework', async () => {
+        const run = jest.fn();
+        await applyChosenFramework([doc(p('Lib', 'A.cs'))], solution, () => undefined, run);
+        expect(run).not.toHaveBeenCalled();
+    });
+
+    it('a pick switches to it', async () => {
+        const run = jest.fn().mockResolvedValue(undefined);
+        const chosen = jest.fn().mockReturnValue('net472');
+        const lib = doc(p('Lib', 'A.cs'));
+        await applyChosenFramework([lib], solution, chosen, run);
+        expect(chosen).toHaveBeenCalledWith(p('App.slnx'));
+        expect(run.mock.calls).toEqual([['csharp.changeProjectContext', lib, { projectName: 'Lib', tfm: 'net472' }]]);
     });
 });

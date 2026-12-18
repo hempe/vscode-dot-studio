@@ -33,7 +33,7 @@ jest.mock('../../../../../services/code/namespaceService', () => ({
     },
 }));
 
-import { runSyncNamespaces } from '../../../../../services/code/namespaceSync/runSyncNamespaces';
+import { runSyncNamespaces, syncFileNamespace } from '../../../../../services/code/namespaceSync/runSyncNamespaces';
 
 let dir: string;
 beforeEach(() => {
@@ -77,5 +77,48 @@ describe('runSyncNamespaces', () => {
         expect(range.start).toEqual({ line: 0, character: 11 });
         expect(resolveCount).toBeGreaterThan(5);
         expect(showWarningMessage.mock.calls[0][0]).toContain('offered no fix for one file');
+    });
+});
+
+describe('syncFileNamespace', () => {
+    const vscode = jest.requireMock('vscode');
+    const changeNamespace = { title: "Change namespace to 'Demo'", edit: { entries: () => [] } };
+
+    beforeEach(() => vscode.workspace.applyEdit.mockResolvedValue(true));
+
+    it('asks the server again until it offers its fix for a file it has not seen yet (a file just moved), up to the deadline', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong.Place;\nclass A {}\n');
+        // no fix for the first two asks (the server still has the file at its old place), then the fix; after it is applied, none
+        let asks = 0;
+        executeCommand.mockImplementation(async () => (++asks === 3 ? [changeNamespace] : []));
+        expect(await syncFileNamespace(file, Date.now() + 5000, 10)).toBe(true);
+        expect(asks).toBe(4);
+    });
+
+    it('asks once without a deadline (or after it)', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong.Place;\nclass A {}\n');
+        executeCommand.mockResolvedValue([]);
+        expect(await syncFileNamespace(file)).toBe(false);
+        expect(executeCommand).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up at the deadline', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong.Place;\nclass A {}\n');
+        executeCommand.mockResolvedValue([]);
+        const started = Date.now();
+        expect(await syncFileNamespace(file, started + 200, 20)).toBe(false);
+        expect(Date.now() - started).toBeLessThan(2000);
+        expect(executeCommand.mock.calls.length).toBeGreaterThan(2);
+    });
+
+    it('does not wait for a file whose namespace matches already', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Demo;\nclass A {}\n');
+        executeCommand.mockResolvedValue([]);
+        expect(await syncFileNamespace(file, Date.now() + 5000, 10)).toBe(false);
+        expect(executeCommand).toHaveBeenCalledTimes(1);
     });
 });

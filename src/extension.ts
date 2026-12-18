@@ -22,7 +22,7 @@ import { SlnxMigration } from './services/solution/slnxMigration';
 import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
-import { applyFrameworkContext } from './services/code/projectContext';
+import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
 import { applySolutionExplorerLocation as moveSolutionExplorer } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
@@ -306,8 +306,7 @@ export function activate(context: vscode.ExtensionContext) {
         if (!solution) {
             return Promise.resolve();
         }
-        const projects = [...solution.projects.values()].map(project => ({ name: project.name, projectPath: project.projectPath, frameworks: project.frameworks }));
-        return applyFrameworkContext(documents, solution.getActiveFramework() ?? undefined, projects, (command, ...args) => vscode.commands.executeCommand(command, ...args));
+        return applyPickedFramework(documents, solution, solutionPath => FrameworkChoice.get(solutionPath), (command, ...args) => vscode.commands.executeCommand(command, ...args));
     };
 
     // Register commands
@@ -320,7 +319,11 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)
-        FrameworkChoice.onDidChange(() => void applyChosenFramework(vscode.workspace.textDocuments)),
+        FrameworkChoice.onDidChange(() => {
+            void applyChosenFramework(vscode.workspace.textDocuments);
+            // Open Dependencies rows (Packages, Analyzers, Frameworks) show the picked framework's; they kept the old one until closed (#53)
+            solutionWebviewProvider.refresh();
+        }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
             if (editor) {
                 void applyChosenFramework([editor.document]);

@@ -1,4 +1,4 @@
-import { collectTransitivePackages, dependencyPaths, packageDependencies, parsePackageGraph, parsePackageGraphs, targetNameOfAlias, transitiveReferrers } from '../../../../services/nuget/packageGraph';
+import { chosenFrameworkReferences, collectTransitivePackages, dependencyPaths, packageDependencies, parsePackageGraph, parsePackageGraphs, targetNameOfAlias, transitiveReferrers } from '../../../../services/nuget/packageGraph';
 import { foldTransitiveIntoInstalled } from '../../../../services/nuget/transitiveFold';
 
 const assets = (targets: Record<string, Record<string, unknown>>, direct: Record<string, string[]>) => JSON.stringify({
@@ -293,4 +293,29 @@ describe('dependencyPaths (how a project gets a package)', () => {
         expect(dependencyPaths(graph, 'Target').map(path => path.hops)).toEqual([['A 1.0.0', 'B 1.0.0', 'Target 1.0.0']]);
     });
 });
+});
+
+describe('the shared frameworks of the chosen framework (#53)', () => {
+    // A net10.0;net471 library as restore writes it: only net10.0 has frameworkReferences
+    const json = JSON.stringify({
+        targets: { 'net10.0': {}, '.NETFramework,Version=v4.7.1': { 'Microsoft.NETFramework.ReferenceAssemblies/1.0.3': { type: 'package' } } },
+        project: { frameworks: {
+            'net10.0': { targetAlias: 'net10.0', frameworkReferences: { 'Microsoft.NETCore.App': { privateAssets: 'all' }, 'Microsoft.AspNetCore.App': { privateAssets: 'none' } } },
+            'net471': { targetAlias: 'net471', dependencies: { 'Microsoft.NETFramework.ReferenceAssemblies': { target: 'Package' } } },
+        } },
+    });
+
+    it('lists the frameworkReferences of each framework, none for .NET Framework', () => {
+        expect(parsePackageGraph(json, 'net10.0')?.frameworkReferences).toEqual(['Microsoft.AspNetCore.App', 'Microsoft.NETCore.App']);
+        expect(parsePackageGraph(json, 'net471')?.frameworkReferences).toEqual([]);
+    });
+
+    it('chosenFrameworkReferences: only for the framework picked, when restore has it', () => {
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net471'), 'net471')).toEqual([]);
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net10.0'), 'net10.0')).toEqual(['Microsoft.AspNetCore.App', 'Microsoft.NETCore.App']);
+        // not restored for it (or no pick): MSBuild's evaluation stays
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net8.0'), 'net8.0')).toBeUndefined();
+        expect(chosenFrameworkReferences(undefined, 'net471')).toBeUndefined();
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net10.0'), undefined)).toBeUndefined();
+    });
 });
