@@ -84,4 +84,17 @@ describe('SolutionDiscovery.discover', () => {
         expect(await SolutionDiscovery.discover([root])).toBeNull();
         expect(ui.offered).toBe(1);
     });
+
+    it('a folder without projects does not wait for the offer to be answered (#58)', async () => {
+        touch('package.json');
+        // A notification nobody answers: its promise stays pending
+        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockReturnValue(new Promise<null>(() => undefined));
+        try {
+            const result = await Promise.race([SolutionDiscovery.discover([root]), new Promise(resolve => setTimeout(() => resolve('still waiting'), 200))]);
+            expect(result).toBeNull();
+            expect(offer).toHaveBeenCalledTimes(1);
+        } finally {
+            offer.mockRestore();
+        }
+    });
 });

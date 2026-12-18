@@ -55,7 +55,10 @@ export class SolutionDiscovery {
         if (projects.length > 0) {
             return { kind: 'temporary', key: workspaceRoots[0], name: path.basename(workspaceRoots[0]), projects };
         }
-        return this.offerSolution();
+        // Not awaited: an unanswered notification kept the Solution Explorer on "Loading the solution..." and the discovery of a
+        // solution created meanwhile waiting behind it (#58); the view shows the same two actions as its empty state
+        void this.offerSolution();
+        return null;
     }
 
     /** Nothing remembered: the next discovery looks in the folders again (a remembered filter that no longer opens) */
