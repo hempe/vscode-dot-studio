@@ -151,7 +151,8 @@ export class ProjectFileNuGet implements vscode.CompletionItemProvider, vscode.H
             if (token.isCancellationRequested) {
                 return undefined;
             }
-            const found = await PackageBrowseService.searchPackages({ query: context.typed.trim(), take: 20 });
+            // A feed that cannot be reached: no completions (the search fails, #61)
+            const found = await PackageBrowseService.searchPackages({ query: context.typed.trim(), take: 20 }).catch(() => []);
             const items = found.map((pkg, index) => {
                 const item = new vscode.CompletionItem({ label: pkg.id, description: pkg.currentVersion }, vscode.CompletionItemKind.Module);
                 item.range = range;

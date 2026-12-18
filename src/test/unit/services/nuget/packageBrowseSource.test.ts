@@ -4,6 +4,8 @@ jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window:
 jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
+import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 
 const source = (name: string, enabled = true) => ({ name, url: `https://${name}/index.json`, enabled, isLocal: false });
 
@@ -41,6 +43,29 @@ describe('PackageBrowseService.searchPackages with a source', () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ ...source('folder'), isLocal: true }]);
         await PackageBrowseService.searchPackages({ query: 'serilog', source: 'folder' });
         expect(searched).toEqual([]);
+    });
+
+    it('a chosen source that cannot be reached fails the search with its reason, instead of finding nothing (#61)', async () => {
+        jest.spyOn(NuGetV3Service, 'searchPackages').mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:9'));
+        (PackageBrowseService as any).searchSingleSource.mockRestore();
+        jest.spyOn(NuGetCredentialManager, 'getSourceToken').mockResolvedValue(undefined as any);
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('Unreachable')]);
+        await expect(PackageBrowseService.searchPackages({ query: 'serilog', source: 'Unreachable' })).rejects.toThrow('Unreachable: connect ECONNREFUSED 127.0.0.1:9');
+    });
+
+    it('All: one source that fails leaves the results of the others; all failing fails the search (#61)', async () => {
+        (PackageBrowseService as any).searchSingleSource.mockRestore();
+        jest.spyOn(NuGetCredentialManager, 'getSourceToken').mockResolvedValue(undefined as any);
+        jest.spyOn(NuGetV3Service, 'searchPackages').mockImplementation(async (url: string) => {
+            if (url.includes('birs')) {
+                return [{ id: 'Found', currentVersion: '1.0.0', versions: ['1.0.0'] }] as any;
+            }
+            throw new Error('timed out');
+        });
+        const results = await PackageBrowseService.searchPackages({ query: 'serilog' });
+        expect(results.map(result => result.id)).toEqual(['Found']);
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('four')]);
+        await expect(PackageBrowseService.searchPackages({ query: 'serilog' })).rejects.toThrow(/nuget\.org: timed out/);
     });
 
     it('does not search a disabled source, even when chosen', async () => {
