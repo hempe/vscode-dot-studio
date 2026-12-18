@@ -35,6 +35,12 @@ import {
     waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot,
 } from './lib.mjs';
 
+// Linux only: the browser stand-in is an xdg-open script, Shop.Web's process is found by its port with `ss`
+if (process.platform !== 'linux') {
+    console.log('SKIP  check-startup-profiles.mjs runs on Linux only (xdg-open stand-in, ss)');
+    process.exit(0);
+}
+// launch's { csharp: true } (CI installs Microsoft's for it), or the Open VSX one with CSHARP=open-vsx
 const csharp = process.env.CSHARP === 'open-vsx' ? 'open-vsx' : true;
 const PROFILE = 'Web and Cli';
 
