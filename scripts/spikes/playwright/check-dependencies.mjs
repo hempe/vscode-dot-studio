@@ -1,10 +1,12 @@
 // manual-testing.md, "Dependencies > Frameworks" and "Project onto Dependencies": the framework references of the sample projects, and a project dragged onto
 // another's Dependencies adds a ProjectReference (twice: "already referenced"; a cycle: refused), with the link pointer (the effect the tree gives
 // the dragover); a library dropped onto Dependencies > Projects is referenced too; a net10.0 project onto a net8.0 one shows the SDK's message
-// and leaves the project file as it was. Not covered: a FrameworkReference written while the view is open.
+// and leaves the project file as it was.
+// A `<FrameworkReference Include="Microsoft.WindowsDesktop.App" />` written into Shop.Core.csproj from outside while the tree is open
+// shows under Frameworks without a reload.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, recordDragEvents, takeDragEvents } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, recordDragEvents, takeDragEvents } from './lib.mjs';
 
 const library = framework => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
 // Two more libraries in the solution: Old (net8.0) and Shop.Extra (net10.0)
@@ -106,4 +108,19 @@ try {
     const incompatible = await toast();
     check('Shop.Core (net10.0) onto Old (net8.0): the SDK\'s message', /incompatible targeted frameworks/i.test(incompatible) && /net8\.0/.test(incompatible), incompatible);
     check('and Old.csproj is unchanged', csproj('Old/Old.csproj') === oldBefore, csproj('Old/Old.csproj'));
+
+    // A FrameworkReference written from outside (EnableWindowsTargeting: Linux evaluates Microsoft.WindowsDesktop.App only with it)
+    await part('framework reference written', async () => {
+        await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
+        const file = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
+        writeFileSync(file, readFileSync(file, 'utf8').replace('</Project>', '  <PropertyGroup>\n    <EnableWindowsTargeting>true</EnableWindowsTargeting>\n  </PropertyGroup>\n  <ItemGroup>\n    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />\n  </ItemGroup>\n</Project>'));
+        let frameworks = [];
+        for (let i = 0; i < 60; i++) {
+            frameworks = await below('Frameworks');
+            if (frameworks.some(n => n.startsWith('Microsoft.WindowsDesktop.App'))) break;
+            await win.waitForTimeout(500);
+        }
+        check('Shop.Core\'s Frameworks lists Microsoft.WindowsDesktop.App within 30 s, without a reload', frameworks.some(n => n.startsWith('Microsoft.WindowsDesktop.App')), JSON.stringify(frameworks));
+        check('next to Microsoft.NETCore.App', frameworks.some(n => n.startsWith('Microsoft.NETCore.App')), JSON.stringify(frameworks));
+    });
 } finally { await app.close(); }

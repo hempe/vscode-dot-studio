@@ -1,9 +1,10 @@
 // manual-testing.md, "New Project / Add New Item with a global.json pinning an older SDK": the New Project wizard shows that SDK's templates and options
 // (net8.0 and not net10.0 under the pinned 8.0 SDK, both without a global.json), and Create works (no "Invalid option(s)", a net8.0 project is written).
-// Not covered: Add New Item (reached from the native context menus only).
+// Add New Item from a folder's context menu shows the pinned SDK's item templates (8.0's "NUnit 3 Test Item", not 10.0's "MSTest Test Class")
+// and Add writes the item (API Controller with read/write actions) without "Invalid option(s)"; without a global.json the 10.0 templates show.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, findFrame, sh, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, sh, part, check } from './lib.mjs';
 
 const sdks = await sh({ folder: '.' }, 'dotnet --list-sdks');
 check('an 8.0 SDK and a newer one are installed (the check needs both)', /^8\.0\./m.test(sdks) && /^(9|10)\./m.test(sdks), sdks);
@@ -65,4 +66,48 @@ const free = prepareWorkspace({});
 await wizard(free, 'free', async ({ wiz }) => {
     const list = await frameworks(wiz);
     check('without global.json the framework option lists net10.0', list.some(t => t.startsWith('net10.0')), JSON.stringify(list));
+});
+
+// Add New Item: a folder's context menu > Add New Item... lists the item templates of the SDK that global.json selects
+async function itemWizard(ws, body) {
+    const { app, win } = await launch(ws);
+    try {
+        const tree = await openSolutionExplorer(win);
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+        await contextMenu(win, tree, 'Pricing', ['Add New Item...']);
+        const wiz = await findFrame(win, /Add New Item to/, 60);
+        if (!wiz) { check('Add New Item opens', false); return; }
+        await wiz.locator('[role=listbox] [role=option]').first().waitFor({ timeout: 60000 });
+        await win.waitForTimeout(2000);
+        const names = (await wiz.locator('[role=listbox] [role=option]').allTextContents()).map(t => t.trim());
+        await body({ win, wiz, names });
+    } finally { await app.close(); }
+}
+const listed = (names, name) => names.some(n => n.startsWith(name));
+
+await part('add new item pinned', async () => {
+    const ws = prepareWorkspace({}, { 'global.json': JSON.stringify({ sdk: { version: sdk8, rollForward: 'disable' } }) });
+    await itemWizard(ws, async ({ win, wiz, names }) => {
+        check('pinned: Add New Item lists the 8.0 SDK\'s "NUnit 3 Test Item"', listed(names, 'NUnit 3 Test Item'), JSON.stringify(names));
+        check('and not 10.0\'s "MSTest Test Class"', !listed(names, 'MSTest Test Class'), JSON.stringify(names));
+        await wiz.getByPlaceholder('Search templates').fill('API Controller');
+        await win.waitForTimeout(800);
+        await wiz.locator('[role=listbox] [role=option]').filter({ hasText: /^API Controller/ }).first().click();
+        await win.waitForTimeout(500);
+        await wiz.locator('#name').fill('OrdersController');
+        await wiz.locator('#option-actions').check();
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        const file = join(ws.folder, 'src/Shop.Core/Pricing/OrdersController.cs');
+        for (let i = 0; i < 60 && !(existsSync(file) && /\[HttpPost\]/.test(readFileSync(file, 'utf8'))); i++) await win.waitForTimeout(1000);
+        check('pinned: Add writes the API Controller with its actions', existsSync(file) && /\[HttpPost\]/.test(readFileSync(file, 'utf8')), existsSync(file) ? readFileSync(file, 'utf8').slice(0, 300) : 'no file');
+        const text = (await wiz.locator('body').innerText().catch(() => '')) + (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).join(' ');
+        check('and says nothing about invalid options', !/Invalid option/i.test(text), text.slice(0, 300));
+    });
+});
+
+await part('add new item free', async () => {
+    await itemWizard(prepareWorkspace({}), async ({ names }) => {
+        check('without global.json Add New Item lists 10.0\'s "MSTest Test Class"', listed(names, 'MSTest Test Class'), JSON.stringify(names));
+        check('and not "NUnit 3 Test Item"', !listed(names, 'NUnit 3 Test Item'), JSON.stringify(names));
+    });
 });

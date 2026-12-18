@@ -1,12 +1,13 @@
 // manual-testing.md, "Configuration Manager", on a `.sln` and a `.slnx`: Copy settings from, the last configuration cannot be removed, the grid's Configuration
 // decides which configuration a project builds in under `dotnet build` of the solution, a renamed configuration leaves the projects building in their own Release,
 // and the active solution configuration chosen in the tab is what Ctrl+Shift+B builds. check-configuration-manager.mjs covers the rest on the .slnx.
-// Not covered: the platform column of the grid, Select Solution Platform in the title bar (native menu), F5 and Pack using the mapped configuration.
+// The grid's Platform column on `src/__fixtures__/configurations` (Any CPU and x64): App set to x64 under Debug|Any CPU builds into App/bin/x64/Debug.
+// Not covered: F5 and Pack using the mapped configuration.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, sh, writeSln, check } from './lib.mjs';
+import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check } from './lib.mjs';
 
-for (const kind of ['slnx', 'sln']) {
+for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async () => {
     const ws = prepareWorkspace({});
     const solution = `Contoso.${kind}`;
     if (kind === 'sln') {
@@ -29,7 +30,7 @@ for (const kind of ['slnx', 'sln']) {
             if (!cm) await win.waitForTimeout(500);
         }
         check(`[${kind}] the tab opens`, !!cm);
-        if (!cm) continue;
+        if (!cm) return;
         const settle = () => win.waitForTimeout(1800);
         const pick = async (label, option) => { await cm.getByLabel(label, { exact: true }).click(); await cm.getByRole('option', { name: option, exact: true }).click(); await settle(); };
 
@@ -69,4 +70,37 @@ for (const kind of ['slnx', 'sln']) {
         check(`[${kind}] with Debug the only one, its Remove button is disabled`, await cm.getByLabel('Remove Debug').isDisabled(), String(await cm.locator('.names').first().innerText().catch(() => '')));
         check(`[${kind}] the file lists no Release or Qa configuration any more`, !/\|(Release|Qa)\b|"(Release|Qa)"/.test(text()), text().slice(-600));
     } finally { await app.close(); }
-}
+});
+
+// The Platform column against `dotnet build`: the fixture's solution has Any CPU and x64; App (its project file says it builds for both) is set to x64
+// under Debug|Any CPU in the grid, and `dotnet build` of the solution in Debug|Any CPU writes App/bin/x64/Debug
+await part('platform column', async () => {
+    const project = platforms => `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n${platforms ? `    <Platforms>${platforms}</Platforms>\n` : ''}  </PropertyGroup>\n</Project>\n`;
+    const ws = prepareFixture('configurations', {}, { 'src/App/App.csproj': project('AnyCPU;x64'), 'src/App/App.cs': 'namespace App;\n\npublic class Thing { }\n', 'src/Lib/Lib.csproj': project() });
+    // One solution in the folder (the .sln twin would make the extension ask which one)
+    rmSync(join(ws.folder, 'Sample.sln'));
+    const { app, win } = await launch(ws);
+    try {
+        await openSolutionExplorer(win);
+        await win.keyboard.press('Control+Shift+p');
+        await win.keyboard.type('.NET: Configuration Manager');
+        await win.waitForTimeout(1200);
+        await win.keyboard.press('Enter');
+        const cm = await findFrame(win, /Configuration Manager[\s\S]*App/, 40);
+        check('[platform] the tab opens on the fixture', !!cm);
+        if (!cm) return;
+        await win.waitForTimeout(1500);
+        check('[platform] the active solution platform is Any CPU', /Any CPU/.test(await cm.getByLabel('Active solution platform', { exact: true }).innerText()), await cm.getByLabel('Active solution platform', { exact: true }).innerText());
+        check('[platform] App builds for Any CPU before', /Any ?CPU/.test(await cm.getByLabel('App platform', { exact: true }).innerText()), await cm.getByLabel('App platform', { exact: true }).innerText());
+        await cm.getByLabel('App platform', { exact: true }).click();
+        await cm.getByRole('option', { name: 'x64', exact: true }).click();
+        await win.waitForTimeout(1800);
+        const slnx = readFileSync(join(ws.folder, 'Sample.slnx'), 'utf8');
+        check('[platform] the solution maps App to x64 under Debug|Any CPU', /Project Path="src\/App\/App\.csproj"[^>]*>[\s\S]*?<Platform[^>]*Project="x64"/.test(slnx), slnx);
+        const output = await sh(ws, 'dotnet build Sample.slnx -c Debug -p:Platform="Any CPU" -nologo');
+        const x64 = join(ws.folder, 'src/App/bin/x64/Debug/net10.0/App.dll');
+        check('[platform] dotnet build of the solution writes App/bin/x64/Debug', existsSync(x64), output.slice(-800));
+        check('[platform] and not App/bin/Debug (Any CPU)', !existsSync(join(ws.folder, 'src/App/bin/Debug')));
+        check('[platform] Lib stays Any CPU (bin/Debug)', existsSync(join(ws.folder, 'src/Lib/bin/Debug/net10.0/Lib.dll')), output.slice(-800));
+    } finally { await app.close(); }
+});
