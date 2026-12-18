@@ -243,6 +243,49 @@ describe('Project file tree with the item overlay', () => {
         }
     });
 
+    // #45: a file of a wildcard stayed in the tree as missing after it was deleted; MSBuild tells whether it was an item of its own
+    type Deleted = { handleFileDeleted(uri: { fsPath: string }): Promise<void> };
+    const remove = async (project: Project, name: string) => {
+        fs.rmSync(path.join(dir, name), { force: true });
+        await (project as unknown as Deleted).handleFileDeleted({ fsPath: path.join(dir, name) });
+    };
+
+    test('deleting files the item list includes causes one evaluation', async () => {
+        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+            Items: { None: ['a.txt', 'b.txt', 'c.txt'].map(name => ({ Identity: name, FullPath: path.join(dir, name) })) },
+        }), dir));
+        ['a.txt', 'b.txt', 'c.txt'].forEach(name => fs.writeFileSync(path.join(dir, name), ''));
+        const project = await newProject();
+        const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
+        evaluate.mockClear();
+        jest.useFakeTimers();
+        try {
+            for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+                await remove(project, name);
+            }
+            expect(evaluate).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(evaluate).toHaveBeenCalledTimes(1);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('deleting a file the item list does not include causes no evaluation', async () => {
+        withItems();
+        const project = await newProject();
+        const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
+        evaluate.mockClear();
+        jest.useFakeTimers();
+        try {
+            await remove(project, 'Old.cs');
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(evaluate).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test('bursts of new files and a project file edit while MSBuild runs start one more MSBuild, not one per burst', async () => {
         const project = await newProject();
         (ProjectItemsService.instance.evaluate as jest.Mock).mockRestore();

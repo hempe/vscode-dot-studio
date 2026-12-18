@@ -296,7 +296,12 @@ export class Project {
         if (filePath === this._projectPath) {
             this.projectFileDeleted();
         } else {
-            // Other file deleted - update file tree
+            // A file of the item list: a wildcard's leaves the project, an item of its own stays as missing; only MSBuild tells
+            // which (until it has, the tree shows it as missing), once per burst of deletions (#45)
+            const items = ProjectItemsService.instance.get(this._projectPath);
+            if (items?.isIncluded(filePath) || items?.hasIncludedUnder(filePath)) {
+                this.scheduleReevaluation();
+            }
             await this.handleFileSystemChange(filePath, 'deleted');
         }
     }

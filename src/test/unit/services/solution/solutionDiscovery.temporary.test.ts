@@ -84,4 +84,24 @@ describe('SolutionDiscovery.discover', () => {
         expect(await SolutionDiscovery.discover([root])).toBeNull();
         expect(ui.offered).toBe(1);
     });
+
+    // #52: the discovery waited for the answer, and the tree's updates (a solution created or opened meanwhile) waited behind it
+    it('does not wait for the answer to the offer, and offers once while it is open', async () => {
+        touch('readme.txt');
+        const vscode = jest.requireMock('vscode');
+        let answer: (choice: string | undefined) => void = () => undefined;
+        const shown = jest.spyOn(vscode.window, 'showInformationMessage').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+        try {
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            expect(shown).toHaveBeenCalledTimes(1);
+            answer(undefined);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            expect(shown).toHaveBeenCalledTimes(2);
+        } finally {
+            answer(undefined);
+            shown.mockRestore();
+        }
+    });
 });
