@@ -4,18 +4,22 @@
 // - .NET: Select Solution Platform... lists them (the active one marked current); x64 makes the title "Debug | x64"; Release from the toolbar "Release | x64"
 // - Pack on App under Release|x64 packs App's Release for x64 (bin/x64/Release); Pack on Lib packs the configuration and platform the solution maps
 //   it to (bin/Debug, Any CPU); the messages name each package and its folder
+// - F5 (with the C# extension) starts the configuration and platform the solution maps to: App and Lib made console apps that write their
+//   assembly's path; Release|x64: App runs from bin/x64/Release, Lib (mapped to Debug|Any CPU) from bin/Debug; Debug|x64: App from bin/x64/Debug
 // - with one platform left in the solution file the title and the menu name no platform
-// Not covered: F5 with the mapped configuration and platform (the debugger).
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, quickItems, pickQuick, waitForToast, clearToasts, part, check } from './lib.mjs';
+import { prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, quickItems, pickQuick, waitForToast, clearToasts, part, check, runCommand, menuLabels } from './lib.mjs';
 
+// Libraries (Pack is offered on libraries only); for F5 they become console apps that write the path of their assembly into location.txt
+// in the working folder (the project's)
 const library = name => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`.replace('</PropertyGroup>', `  <RootNamespace>${name}</RootNamespace>\n  </PropertyGroup>`);
+const program = name => `namespace ${name};\n\npublic class ${name}Class\n{\n    public static void Main() => System.IO.File.WriteAllText("location.txt", typeof(${name}Class).Assembly.Location);\n}\n`;
 const ws = prepareFixture('configurations', {}, {
     'src/App/App.csproj': library('App'),
-    'src/App/AppClass.cs': 'namespace App;\n\npublic class AppClass\n{\n}\n',
+    'src/App/AppClass.cs': program('App'),
     'src/Lib/Lib.csproj': library('Lib'),
-    'src/Lib/LibClass.cs': 'namespace Lib;\n\npublic class LibClass\n{\n}\n',
+    'src/Lib/LibClass.cs': program('Lib'),
 });
 // One solution in the folder (with two the extension asks which one to open)
 rmSync(join(ws.folder, 'Sample.sln'));
@@ -26,7 +30,9 @@ const packages = project => {
     return existsSync(bin) ? readdirSync(bin, { recursive: true }).map(file => String(file).replace(/\\/g, '/')).filter(file => file.endsWith('.nupkg')) : [];
 };
 
-const { app, win } = await launch(ws, { args: ['--password-store=basic'] });
+const location = project => { try { return readFileSync(join(ws.folder, 'src', project, 'location.txt'), 'utf8').replace(/\\/g, '/'); } catch { return ''; } };
+
+const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
@@ -96,6 +102,41 @@ try {
         check('Pack on Lib names Lib.1.0.0.nupkg', !!lib, await toastText());
         check('packed in the configuration and platform the solution maps Release|x64 to (Debug, Any CPU): bin/Debug', JSON.stringify(packages('Lib')) === JSON.stringify(['Debug/Lib.1.0.0.nupkg']), JSON.stringify(packages('Lib')));
         await clearToasts(win);
+    });
+
+    await part('F5 with the platform', async () => {
+        /** F5 on the project (made the startup project first): the path its assembly ran from */
+        const f5 = async project => {
+            rmSync(join(ws.folder, 'src', project, 'location.txt'), { force: true });
+            await contextMenu(win, tree, project, ['Set as Startup Project']);
+            await win.waitForTimeout(2000);
+            await runCommand(win, 'Debug: Start Debugging');
+            await until(() => location(project), 240);
+            // The app ends by itself; the session too
+            await until(async () => !await win.locator('.debug-toolbar').isVisible().catch(() => false), 30);
+            return location(project);
+        };
+        for (const project of ['App', 'Lib']) {
+            const file = join(ws.folder, 'src', project, `${project}.csproj`);
+            writeFileSync(file, readFileSync(file, 'utf8').replace('<TargetFramework>', '<OutputType>Exe</OutputType>\n    <TargetFramework>'));
+        }
+        // The menus offer Set as Startup Project once MSBuild says they are executables
+        for (const project of ['App', 'Lib']) {
+            check(`${project} as a console app can be the startup project`, await until(async () => (await menuLabels(win, tree, project)).includes('Set as Startup Project'), 60));
+        }
+        let ran = await f5('App');
+        check('Release|x64: F5 runs App from bin/x64/Release', /\/App\/bin\/x64\/Release\/net10\.0\/App\.dll$/.test(ran), ran || '(did not run)');
+        ran = await f5('Lib');
+        check('Release|x64: F5 runs Lib in what the solution maps it to (Debug, Any CPU): bin/Debug', /\/Lib\/bin\/Debug\/net10\.0\/Lib\.dll$/.test(ran), ran || '(did not run)');
+        await menuButton.click();
+        await tree.getByRole('menuitemradio', { name: 'Debug', exact: true }).click();
+        check('Debug from the toolbar: Debug | x64', await until(async () => /Debug \| x64/.test(await header())), await header());
+        ran = await f5('App');
+        check('Debug|x64: F5 runs App from bin/x64/Debug', /\/App\/bin\/x64\/Debug\/net10\.0\/App\.dll$/.test(ran), ran || '(did not run)');
+        // Back to Release for the part below
+        await menuButton.click();
+        await tree.getByRole('menuitemradio', { name: 'Release', exact: true }).click();
+        await until(async () => /Release \| x64/.test(await header()));
     });
 
     await part('one platform', async () => {

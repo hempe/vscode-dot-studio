@@ -10,13 +10,16 @@
 //   the app a console window of its own: GetConsoleWindow is not 0, no shell is on that console (in the integrated terminal pwsh and vsdbg
 //   share it), input is not redirected. On Linux VS Code starts terminal.external.linuxExec with vsdbg's launcher; here that is a script
 //   that logs its call and runs the command (CI has no terminal emulator): it must be called
-// With the Open VSX C# extension (netcoredbg), which ignores "console": with both settings the marker is in the Debug Console and the
-// app's input and output are redirected; on Linux no external terminal is started.
+// - externalTerminal with Ctrl+F5, the project menu's Debug > Start New Instance and a startup profile (Demo.slnLaunch, Hello on Start):
+//   on Linux the external terminal is started each time, the marker is in no VS Code terminal
+// - internalConsole: the marker is in the Debug Console and Console.ReadLine gets no line (null, or it waits: the app writes readline.json when it returns)
+// With the Open VSX C# extension (netcoredbg), which ignores "console": with every setting the marker is in the Debug Console and the
+// app's input and output are redirected; on Linux no external terminal is started (also for Ctrl+F5, which the extension runs itself).
 // Run by check-debug-console.mjs (Microsoft's) and check-debug-console-open-vsx.mjs (muhammad-sammy.csharp).
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs } from './lib.mjs';
+import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs, pickQuick } from './lib.mjs';
 
 const PROGRAM = `using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -37,6 +40,11 @@ if (OperatingSystem.IsWindows())
 }
 Console.WriteLine("HELLO-CONSOLE-MARKER");
 File.WriteAllText("started.json", JsonSerializer.Serialize(info));
+// What Console.ReadLine gets when the input is redirected (the Debug Console has no input), on a thread of its own: it may wait
+if (Console.IsInputRedirected)
+{
+    new Thread(() => File.WriteAllText("readline.json", JsonSerializer.Serialize(new { line = Console.ReadLine() }))) { IsBackground = true }.Start();
+}
 var counter = 0;
 while (true)
 {
@@ -253,6 +261,84 @@ export async function debugConsole(csharp) {
                 }
             }
             await stop('externalTerminal');
+        });
+
+        /** Starts Hello by `how` (Ctrl+F5 does not stop at the breakpoint); the external terminal's calls during the run, the terminals' text */
+        const runBy = async (label, how, debugged) => {
+            rmSync(join(project, 'started.json'), { force: true });
+            await runCommand(win, 'Terminal: Kill All Terminals');
+            await win.waitForTimeout(1000);
+            const calls = () => (existsSync(terminalLog) ? readFileSync(terminalLog, 'utf8') : '').split('\n').filter(Boolean).length;
+            const before = calls();
+            await how();
+            const ran = await waitFor(async () => startedInfo() !== undefined, 300);
+            if (!ran) await screenshotFailure(win);
+            check(`${label}: Hello starts`, ran, (await allTerminalText()).slice(-1500));
+            const info = startedInfo();
+            if (info) started.push(info.pid);
+            if (debugged) check(`${label}: the debugger stops at the breakpoint`, await waitFor(async () => await pausedLine() > 0, 60));
+            else { await win.waitForTimeout(2000); check(`${label}: no debugger stops it`, await pausedLine() === 0); }
+            await win.waitForTimeout(1500);
+            const text = await allTerminalText();
+            const result = { info, newCalls: calls() - before, inTerminal: text.includes('HELLO-CONSOLE-MARKER') };
+            await stop(label);
+            return result;
+        };
+
+        await part('externalTerminal: Ctrl+F5, Start New Instance, a startup profile', async () => {
+            // The setting is still externalTerminal (above)
+            const ways = [
+                ['Ctrl+F5', async () => {
+                    await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } }).catch(() => {});
+                    await win.keyboard.press('Control+F5');
+                }, false],
+                ['Debug > Start New Instance', async () => {
+                    const tree = await openSolutionExplorer(win);
+                    await contextMenu(win, tree, 'Hello', ['Debug', 'Start New Instance']);
+                }, true],
+                ['a startup profile', async () => {
+                    writeFileSync(join(folder, 'Demo.slnLaunch'), JSON.stringify([{ Name: 'Hello only', Projects: [{ Path: 'Hello\\Hello.csproj', Action: 'Start' }] }], null, 2));
+                    await win.waitForTimeout(2000);
+                    await runCommand(win, '.NET: Select Startup Profile...');
+                    await pickQuick(win, /^Hello only/);
+                    await waitFor(async () => /"compounds"/.test(readFileSync(join(folder, '.vscode/launch.json'), 'utf8')), 20);
+                    await runCommand(win, 'Debug: Start Debugging');
+                }, true],
+            ];
+            for (const [label, how, debugged] of ways) {
+                const { info, newCalls, inTerminal } = await runBy(`externalTerminal, ${label}`, how, debugged);
+                if (!info) continue;
+                check(`externalTerminal, ${label}: the app's output is in no VS Code terminal`, !inTerminal);
+                if (!honoursConsole) {
+                    await inDebugConsole(`externalTerminal, ${label}`, info);
+                    if (process.platform === 'linux') check(`externalTerminal, ${label}: netcoredbg starts no external terminal`, newCalls === 0, String(newCalls));
+                } else if (process.platform === 'linux') {
+                    check(`externalTerminal, ${label}: the external terminal is started (terminal.external.linuxExec)`, newCalls === 1, String(newCalls));
+                } else if (process.platform === 'win32') {
+                    check(`externalTerminal, ${label}: the app has a console window of its own`, Number(info.consoleWindow) !== 0, JSON.stringify(info));
+                }
+            }
+            // Back to the single startup project for the part below
+            rmSync(join(folder, 'Demo.slnLaunch'), { force: true });
+            await waitFor(async () => !/"compounds"/.test(readFileSync(join(folder, '.vscode/launch.json'), 'utf8')), 20);
+        });
+
+        await part('internalConsole', async () => {
+            setConsole('internalConsole');
+            check('changing the setting rewrites "console": "internalConsole" in launch.json', await waitFor(async () => launchConsole() === 'internalConsole', 30), String(launchConsole()));
+            rmSync(join(project, 'readline.json'), { force: true });
+            const info = await startAndStop('internalConsole');
+            if (info) {
+                const shown = await waitFor(async () => (await debugConsoleText('HELLO-CONSOLE-MARKER')).includes('HELLO-CONSOLE-MARKER'), 20);
+                check('internalConsole: the app\'s output is in the Debug Console', shown, await debugConsoleText(''));
+                check('internalConsole: the app\'s input is redirected', info.inputRedirected === true, JSON.stringify(info));
+                const readLine = () => { try { return JSON.parse(readFileSync(join(project, 'readline.json'), 'utf8')); } catch { return undefined; } };
+                // The Debug Console has no input: ReadLine returns null (input closed) or keeps waiting (an open pipe nobody writes to)
+                await waitFor(async () => readLine() !== undefined, 5);
+                console.log(`      internalConsole: ReadLine ${readLine() ? `returned ${JSON.stringify(readLine().line)}` : 'still waits after 5 s'}`);
+                check('internalConsole: Console.ReadLine gets nothing (null, or it keeps waiting)', (readLine()?.line ?? null) === null, JSON.stringify(readLine()));
+            }
+            await stop('internalConsole');
         });
     } finally {
         await app.close();

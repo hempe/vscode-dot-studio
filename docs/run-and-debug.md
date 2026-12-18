@@ -52,7 +52,7 @@ Profiles use Visual Studio's own file (Visual Studio 2022 17.11 and later): `<So
 
 ### Configure Startup Projects
 
-Right-click the solution > **Configure Startup Projects...** (also in the toolbar's ⚙ menu and the command palette) opens the tab, like Visual Studio's Solution Properties > Configure Startup Projects:
+Right-click the solution > **Configure Startup Projects...** (also in the command palette) opens the tab, like Visual Studio's Solution Properties > Configure Startup Projects:
 
 - **Single startup project** and a dropdown of the projects that can be started: the same as **Set as Startup Project**, applied when you pick one. Choosing the radio goes back to the single startup project.
 - **Multiple startup projects** shows the profiles of the solution above a table with every project of the solution (default action None):
@@ -65,7 +65,7 @@ Right-click the solution > **Configure Startup Projects...** (also in the toolba
 
 Keys of a profile that this extension does not know stay as they are when you apply.
 
-**Select Startup Profile...** in the toolbar's ⚙ menu (shown once a `.slnLaunch` file exists) or the command palette chooses what F5 starts: `Single: <project>` (the startup project) or a profile; profiles of the `.user` file are marked "user file". The active profile's name shows next to the view title instead of the framework (`Debug · Feature Profile`). **Set as Startup Project** on a project goes back to a single startup project. The choice is kept per workspace.
+**Select Startup Profile...** in the Solution Explorer toolbar's Debug dropdown and framework dropdown, the status bar's startup picker (there once a `.slnLaunch` file exists) or the command palette chooses what F5 starts: `Single: <project>` (the startup project) or a profile; profiles of the `.user` file are marked "user file". The active profile's name shows next to the view title instead of the framework (`Debug · Feature Profile`). **Set as Startup Project** on a project goes back to a single startup project. The choice is kept per workspace.
 
 | | |
 |---|---|
@@ -97,7 +97,7 @@ How it works: the profile is written to `.vscode/launch.json` as one configurati
 
 ## Debug / Release
 
-The ⚙ button in the Solution Explorer's toolbar switches the solution configuration for builds, F5 and tests, with the configurations the solution file defines. The active configuration (and framework, or the [startup profile](#startup-profiles-several-startup-projects)) shows next to the view title and is kept per workspace.
+The Debug dropdown (Solution Configuration) in the Solution Explorer's toolbar switches the solution configuration for builds, F5 and tests, with the configurations the solution file defines. The active configuration (and framework, or the [startup profile](#startup-profiles-several-startup-projects)) shows next to the view title and is kept per workspace.
 
 Solutions with several platforms (Any CPU, x64) add **Select Solution Platform...** to that menu, and the view title shows both (`Debug | x64`). Which configuration and platform each project builds in, and whether it builds, is set in the [Configuration Manager](configuration-manager.md); F5 and the build before it use the project's mapped values.
 
