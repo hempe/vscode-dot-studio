@@ -79,6 +79,10 @@ export class Solution {
      */
     public readonly onDidParse = this._parseEmitter.event;
 
+    private _projectFrameworksEmitter = new vscode.EventEmitter<string>();
+    /** Fires with a project's path when its target frameworks changed (its file edited) */
+    public readonly onDidChangeProjectFrameworks = this._projectFrameworksEmitter.event;
+
     /** Settles when the solution is loaded; rejects with the reason if it could not be loaded */
     public readonly ready: Promise<void>;
 
@@ -574,6 +578,7 @@ export class Solution {
                         log.debug(`Project ${project.name} changed, forwarding to solution`);
                         this._changeEmitter.fire(); // Forward to solution listeners
                     });
+                    project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath));
 
                     this._projects.set(absolutePath, project);
 
@@ -1000,6 +1005,7 @@ export class Solution {
         // Dispose event emitter
         this._changeEmitter.dispose();
         this._parseEmitter.dispose();
+        this._projectFrameworksEmitter.dispose();
         this._retargetEmitter.dispose();
         this._closeEmitter.dispose();
 

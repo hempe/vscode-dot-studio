@@ -174,6 +174,7 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
         getProject: (_path: string) => undefined,
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
         onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
+        onDidChangeProjectFrameworks: (listener: Listener) => mockOn(`projectFrameworks:${solutionPath}`)(listener),
         onDidClose: (listener: Listener) => mockOn(`solutionClose:${solutionPath}`)(listener),
     };
 }
