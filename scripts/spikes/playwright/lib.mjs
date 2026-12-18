@@ -68,8 +68,9 @@ const template = join(tempRoot, 'shinobi-pw-profile-template');
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
  *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
- *  later runs start from a copy of it and need no dialog (about 10 s less). */
-export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
+ *  later runs start from a copy of it and need no dialog (about 10 s less). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
+ *  a `folder` of null starts an empty window (args can name a file to open instead). */
+export async function launch({ work, folder }, { csharp = false, userSettings = {}, args = [], extensionPath = repo, workspaceTrust = false } = {}) {
     if (csharp) {
         // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
         mkdirSync(join(work, 'extensions'), { recursive: true });
@@ -110,8 +111,10 @@ export async function launch({ work, folder }, { csharp = false, userSettings = 
             ...(code ? [] : [process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs']),
             '--disable-gpu', '--no-sandbox', ...(process.env.PW_LOG ? [`--log=${process.env.PW_LOG}`] : []),
             `--user-data-dir=${work}/profile`, `--extensions-dir=${work}/extensions`,
-            `--extensionDevelopmentPath=${extensionPath}`,
-            '--disable-workspace-trust', '--new-window', ...args, folder,
+            // extensionPath null: no development copy (the extension installed into the profile, from a .vsix)
+            ...(extensionPath ? [`--extensionDevelopmentPath=${extensionPath}`] : []),
+            // workspaceTrust: VS Code asks whether to trust the folder (Restricted Mode); folder null: an empty window (or only what args open)
+            ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
         env: { ...process.env, WAYLAND_DISPLAY: '' },
         timeout: 60000,

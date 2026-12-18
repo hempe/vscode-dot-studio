@@ -79,14 +79,15 @@ jobs:
           if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
           if grep -q "csharp: 'open-vsx'" "${{ matrix.check }}"; then node ci-install-csharp.mjs open-vsx; fi
 
-      # check-vscodium.mjs only: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI
+      # check-vscodium.mjs: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI;
+      # check-restricted-mode.mjs: the .vsix (a development copy of the extension runs in Restricted Mode anyway)
       - name: Download VSCodium and package the extension
-        if: matrix.check == 'check-vscodium.mjs'
+        if: matrix.check == 'check-vscodium.mjs' || matrix.check == 'check-restricted-mode.mjs'
         working-directory: scripts/spikes/playwright
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"
+          if [ "${{ matrix.check }}" = check-vscodium.mjs ]; then echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"; fi
           (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
           echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
 
