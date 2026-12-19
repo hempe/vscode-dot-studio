@@ -8,9 +8,9 @@ import { PackageOperationsService } from '../nuget/packageOperationsService';
 import {
     CONNECTED_SERVICES, isValidReferenceName, newServiceReference, readServiceReference, ServiceReference, suggestReferenceName,
 } from './connectedService';
-import { findSvcutil, installSvcutil, runSvcutil, SvcutilInstall } from './svcutil';
+import { runSvcutil, SvcutilInstall } from './svcutil';
+import { ensureTool } from '../tools/toolInstallOffer';
 import { generateServiceReference, removeServiceReference } from './serviceReferenceGenerator';
-import { workspaceFolderOf } from '../solution/workspaceFolders';
 import { serviceReferencesOutput as outputChannel, showServiceReferenceFailure as showFailure } from './output';
 import { addGrpcReference } from '../grpc/grpcReferenceService';
 import { t } from '../../core/i18n';
@@ -31,31 +31,14 @@ async function targetFramework(projectPath: string): Promise<string | undefined>
     return (await DebugConfigService.extractTargetFrameworks(projectPath))[0];
 }
 
-/** The installed tool, or the user's choice to install it */
-export async function ensureSvcutil(projectDir: string): Promise<SvcutilInstall | undefined> {
-    const found = await findSvcutil(projectDir);
-    if (found) {
-        return found;
-    }
-    const local = t('Install for this Repository');
-    const global = t('Install Globally');
-    const choice = await vscode.window.showWarningMessage(
-        t('Service references need dotnet-svcutil. Installing it for the repository adds it to the repository\'s tool manifest (dotnet-tools.json), so the whole team gets the same version.'),
-        { modal: true }, local, global);
-    if (!choice) {
-        return undefined;
-    }
-    const install: SvcutilInstall = choice === local ? 'local' : 'global';
-    const workspaceDir = workspaceFolderOf(projectDir)?.uri.fsPath ?? projectDir;
-    const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: t('Installing dotnet-svcutil...') },
-        () => installSvcutil(install, workspaceDir));
-    outputChannel().appendLine(result.output);
-    if (result.code !== 0) {
-        void showFailure(t('Installing dotnet-svcutil failed.'));
-        return undefined;
-    }
-    return install;
+/** The installed tool, or the user's choice to install it (the same install as for every tool the extension needs) */
+export function ensureSvcutil(projectDir: string): Promise<SvcutilInstall | undefined> {
+    return ensureTool({
+        packageId: 'dotnet-svcutil',
+        cwd: projectDir,
+        question: t('Service references need dotnet-svcutil. Installing it for the repository adds it to the repository\'s tool manifest (dotnet-tools.json), so the whole team gets the same version.'),
+        output: outputChannel,
+    });
 }
 
 async function generate(projectPath: string, reference: ServiceReference, verb: 'Adding' | 'Updating'): Promise<void> {

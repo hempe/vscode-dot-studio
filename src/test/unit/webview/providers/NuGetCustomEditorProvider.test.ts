@@ -19,6 +19,8 @@ jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
     changePackageVersions: jest.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
     consolidatePackages: jest.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
     uninstallPackages: jest.fn(),
+    setUpdatesBlocked: jest.fn().mockResolvedValue({ cancelled: false, results: [] }),
+    solutionProjectStates: jest.fn().mockResolvedValue([{ name: 'A', path: '/repo/A/A.csproj' }, { name: 'B', path: '/repo/B/B.csproj' }]),
 }));
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
@@ -97,6 +99,29 @@ describe('NuGetCustomEditorProvider refreshes', () => {
             payload: { packages: [{ id: 'Serilog', currentVersion: '1.0.0', versions: ['2.0.0'], projects: [{ path: '/repo/App/App.csproj' }] }], includePrerelease: false },
         });
         expect(installedVersions(webview)).toEqual(['1.0.0', '2.0.0']);
+    });
+
+    test('Block Updates (right-click a package row) blocks it in the solution\'s projects of the manager in front, then shows the new data', async () => {
+        const { setUpdatesBlocked } = jest.requireMock('../../../../services/nuget/centralPackageOperations');
+        const provider = new NuGetCustomEditorProvider({} as any, {} as any);
+        const { webview } = await openEditor(provider);
+        installedVersion = '[1.0.0]';
+
+        await NuGetCustomEditorProvider.setUpdatesBlocked({ nugetPackageId: 'Serilog' }, true);
+
+        expect(setUpdatesBlocked).toHaveBeenCalledWith('Serilog', ['/repo/A/A.csproj', '/repo/B/B.csproj'], true);
+        expect(installedVersions(webview)).toEqual(['1.0.0', '[1.0.0]']);
+    });
+
+    test('a failed Block Updates says why', async () => {
+        const { setUpdatesBlocked } = jest.requireMock('../../../../services/nuget/centralPackageOperations');
+        const { window } = jest.requireMock('vscode');
+        setUpdatesBlocked.mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'Error installing Serilog: offline' }] });
+        await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
+
+        await NuGetCustomEditorProvider.setUpdatesBlocked({ nugetPackageId: 'Serilog' }, false);
+
+        expect(window.showErrorMessage).toHaveBeenCalledWith('Could not change the updates of Serilog: Error installing Serilog: offline');
     });
 
     test('an evaluation with new package versions refreshes the open editors once, with their prerelease choice', async () => {

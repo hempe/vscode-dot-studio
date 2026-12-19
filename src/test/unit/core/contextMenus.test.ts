@@ -10,6 +10,14 @@ describe('contextMenus', () => {
         expect(applyMenuContributions(packageJson)).toEqual(packageJson);
     });
 
+    test('webview/context entries of other webviews (the NuGet manager\'s package rows) are kept', () => {
+        const nuget = { command: 'shinobi.nuget.blockUpdates', when: "webviewId == 'shinobi.nugetPackageManager'", group: '01_updates@1' };
+        const generated = applyMenuContributions({ contributes: { menus: { 'webview/context': [nuget] } } });
+        expect(generated.contributes.menus['webview/context']).toContainEqual(nuget);
+        expect(packageJson.contributes.menus['webview/context'].filter((entry: { command?: string }) => entry.command?.startsWith('shinobi.nuget.')).map((entry: { command: string }) => entry.command))
+            .toEqual(['shinobi.nuget.blockUpdates', 'shinobi.nuget.allowUpdates']);
+    });
+
     test('every command is used by at least one menu', () => {
         const used = new Set([
             ...Object.values(contextMenus).flat(2),
@@ -178,10 +186,21 @@ describe('contextMenus', () => {
         expect(entries[0].when).toContain("nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded'");
         expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.addMigration',
+            'shinobi.solutionExplorer.listMigrations',
             'shinobi.solutionExplorer.updateDatabase',
             'shinobi.solutionExplorer.updateDatabaseToMigration',
             'shinobi.solutionExplorer.generateScript',
+            'shinobi.solutionExplorer.bundleMigrations',
             'shinobi.solutionExplorer.removeMigration',
+            'shinobi.solutionExplorer.optimizeDbContext',
+        ]);
+    });
+
+    it('offers Add New Scaffolded Item... on loaded web projects and their folders, after the Add items', () => {
+        const entries = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.addScaffoldedItem');
+        expect(entries.map(entry => [entry.when.replace(/^.*nodeType == /, ''), entry.group])).toEqual([
+            ["'project' && inWebProject && contextValue != 'unloaded' && contextValue != 'unavailable'", '02_group@7'],
+            ["'folder' && inWebProject", '01_group@6'],
         ]);
     });
 

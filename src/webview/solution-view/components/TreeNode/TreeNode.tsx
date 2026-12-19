@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -18,6 +18,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
     node,
     level,
     inTestProject,
+    inWebProject,
     onProjectAction,
     onToggleExpand,
     onNodeClick,
@@ -50,6 +51,8 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
 
     const nodeIdentifier = node.nodeId;
     const isInTestProject = inTestProject || node.isTestProject;
+    // Web projects and their folders offer Add New Scaffolded Item... (not an unloaded project: its menu has no Add items)
+    const isInWebProject = inWebProject || (node.type === 'project' && node.isWebProject === true && !node.isUnloaded);
     const isRenaming = renamingNodeId === nodeIdentifier || (node.isTemporary && node.isEditing);
     // Nodes with a move can be dragged, not while a name is being edited (the input needs the mouse)
     const canDrag = isDraggable(node) && !renamingNodeId && !node.isLoading;
@@ -344,6 +347,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     nodeType: node.type,
                     contextValue: node.contextValue,
                     ...(isInTestProject && { [IN_TEST_PROJECT]: true }),
+                    ...(isInWebProject && { [IN_WEB_PROJECT]: true }),
                     ...(node.usesEntityFramework && { [ENTITY_FRAMEWORK_PROJECT]: true }),
                     ...(node.canAddAspireOrchestration && { [ASPIRE_ORCHESTRATION_CANDIDATE]: true }),
                     ...(node.filterName && { [FILTER_OPEN]: true }),
@@ -474,6 +478,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                             node={child}
                             level={level + 1}
                             inTestProject={isInTestProject}
+                            inWebProject={isInWebProject}
                             onProjectAction={onProjectAction}
                             onToggleExpand={onToggleExpand}
                             onNodeClick={onNodeClick}

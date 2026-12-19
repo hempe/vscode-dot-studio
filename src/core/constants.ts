@@ -52,6 +52,21 @@ export function isExcluded(filePath: string, root?: string): boolean {
     const fileExtension = path.extname(filePath).toLowerCase();
     return inSkippedFolder || SKIP_FILE_EXTENSIONS.includes(fileExtension);
 }
+
+/**
+ * A solution, project, `Directory.*.props` or `launchSettings.json` file a window-wide watcher saw, to ignore: one in tooling
+ * output or metadata below `root` (bin, obj, node_modules, .git, .vs, .vscode), or a leftover by its extension. Folders like
+ * build, packages or coverage hold real project files (Nuke's `build/_build.csproj`, a monorepo's `packages/`), and the
+ * folders above `root` never count.
+ */
+export function isExcludedProjectFile(filePath: string, root?: string): boolean {
+    const path = require('path');
+    const relPath: string = root ? path.relative(root, path.dirname(filePath)) : '';
+    const segments = relPath.split(/[\\/]/);
+    const below = relPath !== '' && segments[0] !== '..' && !path.isAbsolute(relPath);
+    return (below && segments.some(segment => HARD_SKIP_DIRECTORIES.includes(segment)))
+        || SKIP_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());
+}
 /**
  * Check if a directory should be skipped during scanning
  */

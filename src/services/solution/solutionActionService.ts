@@ -11,6 +11,7 @@ import { UnloadedVisibility } from './unloadedVisibility';
 import { loadDependencies, reloadProjects, saveAsSolutionFilter, unloadProjects } from './actions/loadActions';
 import { packStarted } from '../build/pack';
 import { ConfigurationManagerPanel } from '../../webview/providers/ConfigurationManagerPanel';
+import { DotnetToolsPanel } from '../../webview/providers/DotnetToolsPanel';
 import { StartupProjectsPanel } from '../../webview/providers/StartupProjectsPanel';
 import { PublishPanel } from '../../webview/providers/PublishPanel';
 import { ProjectPropertiesPanel } from '../../webview/providers/ProjectPropertiesPanel';
@@ -19,7 +20,8 @@ import { runSyncNamespaces } from '../code/namespaceSync/runSyncNamespaces';
 import { projectForPath } from '../templates/templateService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { startWithHotReload } from '../debug/hotReload/startWithHotReload';
-import { openNewProjectWizard } from '../../webview/providers/TemplateWizardPanel';
+import { openNewProjectWizard, TemplateWizardPanel } from '../../webview/providers/TemplateWizardPanel';
+import { openScaffoldWizard } from '../../webview/providers/ScaffoldWizardPanel';
 import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
 import { addAspireOrchestratorSupport } from '../aspire/orchestrationCommand';
@@ -178,6 +180,9 @@ export class SolutionActionService {
             case 'removeMigration':
             case 'updateDatabaseToMigration':
             case 'generateScript':
+            case 'listMigrations':
+            case 'bundleMigrations':
+            case 'optimizeDbContext':
                 await runEfAction(cmd.action, nodeId.path);
                 break;
 
@@ -264,6 +269,10 @@ export class SolutionActionService {
                 await handleManageNuGetPackagesForSolution(nodeId);
                 break;
 
+            case 'manageDotnetTools':
+                DotnetToolsPanel.show();
+                break;
+
             case 'convertToCentralPackageManagement':
                 await handleConvertToCentralPackageManagement(nodeId);
                 break;
@@ -326,6 +335,16 @@ export class SolutionActionService {
             case 'addAspireOrchestratorSupport':
                 await addAspireOrchestratorSupport(nodeId.path);
                 break;
+
+            case 'addScaffoldedItem': {
+                // Into the clicked folder, or the project's own folder
+                const folder = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+                const project = nodeId.type === 'project' ? nodeId.path : (nodeId.type === 'folder' ? nodeId.project : undefined) ?? projectForPath(folder);
+                if (project && TemplateWizardPanel.extensionUri) {
+                    openScaffoldWizard(TemplateWizardPanel.extensionUri, project, folder);
+                }
+                break;
+            }
 
             case 'updateServiceReference':
                 await updateServiceReference(nodeId.path);

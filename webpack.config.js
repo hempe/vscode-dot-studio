@@ -57,7 +57,8 @@ module.exports = [
             'properties-view': './src/webview/properties-view/index.tsx',
             'refactor-view': './src/webview/refactor-view/index.tsx',
             'error-list': './src/webview/error-list/index.tsx',
-            'resx-view': './src/webview/resx-view/index.tsx'
+            'resx-view': './src/webview/resx-view/index.tsx',
+            'scaffold-wizard': './src/webview/scaffold-wizard/index.tsx'
         },
         output: {
             path: path.resolve(__dirname, 'out/webview'),

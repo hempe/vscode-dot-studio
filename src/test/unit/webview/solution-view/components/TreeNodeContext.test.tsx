@@ -55,4 +55,11 @@ describe('TreeNode context menu context', () => {
 
         expect(contexts(container).map(context => context.canAddAspireOrchestration)).toEqual([true, undefined, undefined]);
     });
+
+    it('marks a web project and everything in it, for Add New Scaffolded Item...; not an unloaded one', () => {
+        const web = (isUnloaded: boolean): ProjectNode => ({ ...project(false), isWebProject: true, isUnloaded });
+        expect(contexts(render(<TreeNode {...props} node={web(false)} />).container).map(context => context.inWebProject)).toEqual([true, true, true]);
+        expect(contexts(render(<TreeNode {...props} node={project(false)} />).container).map(context => context.inWebProject)).toEqual([undefined, undefined, undefined]);
+        expect(contexts(render(<TreeNode {...props} node={{ ...web(true), expanded: false }} />).container).map(context => context.inWebProject)).toEqual([undefined]);
+    });
 });

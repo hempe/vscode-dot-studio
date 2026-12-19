@@ -1,0 +1,111 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "HTTP",
+    "scopeName": "source.http",
+    "patterns": [
+        { "include": "#separator" },
+        { "include": "#comment" },
+        { "include": "#variableDefinition" },
+        { "include": "#request" },
+        { "include": "#response" }
+    ],
+    "repository": {
+        "separator": {
+            "match": "^###.*$",
+            "name": "comment.line.separator.http markup.heading.http"
+        },
+        "comment": {
+            "begin": "^\\s*(#|//)",
+            "beginCaptures": { "1": { "name": "punctuation.definition.comment.http" } },
+            "end": "$",
+            "name": "comment.line.http",
+            "patterns": [
+                {
+                    "match": "(@name)\\s*=?\\s*(\\S+)",
+                    "captures": {
+                        "1": { "name": "keyword.other.name.http" },
+                        "2": { "name": "entity.name.function.request-name.http" }
+                    }
+                }
+            ]
+        },
+        "variableReference": {
+            "match": "(\\{\\{)\\s*(\\$?[^}]*?)\\s*(\\}\\})",
+            "captures": {
+                "1": { "name": "punctuation.definition.variable.begin.http" },
+                "2": { "name": "variable.other.http" },
+                "3": { "name": "punctuation.definition.variable.end.http" }
+            }
+        },
+        "variableDefinition": {
+            "match": "^\\s*(@)([^\\s=]+)\\s*(=)\\s*(.*)$",
+            "captures": {
+                "1": { "name": "punctuation.definition.variable.http" },
+                "2": { "name": "variable.other.definition.http" },
+                "3": { "name": "keyword.operator.assignment.http" },
+                "4": { "name": "string.unquoted.http", "patterns": [{ "include": "#variableReference" }] }
+            }
+        },
+        "header": {
+            "match": "^\\s*([\\w!#$%&'*+.^`|~-]+)\\s*(:)\\s*(.*)$",
+            "captures": {
+                "1": { "name": "support.type.property-name.header.http" },
+                "2": { "name": "punctuation.separator.key-value.http" },
+                "3": { "name": "string.unquoted.header-value.http", "patterns": [{ "include": "#variableReference" }] }
+            }
+        },
+        "body": {
+            "patterns": [
+                {
+                    "begin": "^\\s*(?=[{\\[])",
+                    "end": "(?=^###)",
+                    "contentName": "meta.embedded.block.json",
+                    "patterns": [{ "include": "#comment" }, { "include": "#variableReference" }, { "include": "source.json" }]
+                },
+                {
+                    "begin": "^\\s*(?=<)",
+                    "end": "(?=^###)",
+                    "contentName": "meta.embedded.block.xml",
+                    "patterns": [{ "include": "#variableReference" }, { "include": "text.xml" }]
+                },
+                { "include": "#variableReference" }
+            ]
+        },
+        "request": {
+            "begin": "(?i)^\\s*(?:(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE|CONNECT)\\s+(\\S.*?)|(https?://\\S*|\\{\\{.*?\\}\\}\\S*))(?:\\s+(HTTP/[\\d.]+))?\\s*$",
+            "beginCaptures": {
+                "1": { "name": "keyword.control.http-method.http" },
+                "2": { "name": "string.other.url.http", "patterns": [{ "include": "#variableReference" }] },
+                "3": { "name": "string.other.url.http", "patterns": [{ "include": "#variableReference" }] },
+                "4": { "name": "constant.language.http-version.http" }
+            },
+            "end": "(?=^###)",
+            "patterns": [
+                {
+                    "begin": "\\G",
+                    "end": "^\\s*$",
+                    "patterns": [{ "include": "#comment" }, { "include": "#header" }]
+                },
+                { "include": "#comment" },
+                { "include": "#body" }
+            ]
+        },
+        "response": {
+            "begin": "^(HTTP/[\\d.]+)\\s+(\\d{3})\\s*(.*)$",
+            "beginCaptures": {
+                "1": { "name": "constant.language.http-version.http" },
+                "2": { "name": "constant.numeric.status-code.http" },
+                "3": { "name": "string.unquoted.reason-phrase.http" }
+            },
+            "end": "(?=^###)",
+            "patterns": [
+                {
+                    "begin": "\\G",
+                    "end": "^\\s*$",
+                    "patterns": [{ "include": "#header" }]
+                },
+                { "include": "#body" }
+            ]
+        }
+    }
+}

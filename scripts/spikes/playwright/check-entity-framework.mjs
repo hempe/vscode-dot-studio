@@ -3,7 +3,7 @@
 // configures itself) and Shop.Plain (no Entity Framework). SQLite, no database server; dotnet-ef is a local tool in the copy's tool manifest
 // (installed by the check into its throwaway HOME, nothing global).
 // - the submenu: on Shop.Web and Shop.Data, not on Shop.Plain, not on an unloaded project
-// - without dotnet-ef: the error offers Install dotnet-ef
+// - without dotnet-ef: the question to install it for the repository or globally (Cancel installs nothing)
 // - the library without a startup project: the message to set one
 // - Add Migration... asks the name, the DbContext (a picker with two), the terminal runs `dotnet ef migrations add` and the files appear;
 //   on the library with the web project as startup project the command has --startup-project
@@ -11,11 +11,16 @@
 // - three migrations: Generate SQL Script... ("Reading the migrations...", From with (initial) first, To with the last first): No gives an
 //   untitled SQL editor with CREATE TABLE, Yes fails with EF's "not currently supported for SQLite" and Show Output
 // - Update Database to Migration... lists applied / not applied, goes forward without asking, asks before going back (Cancel does nothing)
+// - List Migrations: `dotnet ef migrations list` in the terminal, "(Pending)" after the migrations the database does not have
+// - Bundle Migrations...: runtime (This machine first), self-contained No/Yes, the save dialog; the efbundle file runs and applies the
+//   migrations to a new database
+// - Optimize DbContext: `dotnet ef dbcontext optimize` writes CompiledModels/ShopContextModel.cs
 // Needs the .NET 10 SDK; restores from nuget.org.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt,
+    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt, answerFileDialog,
     modal, waitForToast, clearToasts, terminalText, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 
@@ -53,9 +58,12 @@ try {
 
     await part('without dotnet-ef', async () => {
         await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
-        const error = await waitForToast(win, /dotnet-ef tool is not installed/, 60);
-        check('the error says dotnet-ef is not installed', !!error, await toastText());
-        check('and offers Install dotnet-ef', !!error && await error.getByRole('button', { name: 'Install dotnet-ef' }).count() === 1, error ? await error.innerText() : '');
+        // The same install as every tool (Manage .NET Tools): for the repository's tool manifest or globally; Cancel installs nothing
+        const question = await modal(win, 60);
+        check('a question says Entity Framework needs dotnet-ef', !!question && /need the dotnet-ef tool/.test(question.text), question?.text ?? await toastText());
+        check('and offers to install it for the repository or globally', !!question && ['Install for this Repository', 'Install Globally'].every(b => question.buttons.includes(b)), JSON.stringify(question?.buttons));
+        if (question) await question.press('Cancel');
+        check('nothing is installed (no tool manifest)', !existsSync(join(ws.folder, 'dotnet-tools.json')) && !existsSync(join(ws.folder, '.config', 'dotnet-tools.json')));
         await clearToasts(win);
         const quick = await quickInput(win, 1);
         check('no name is asked', !quick, quick ? await quick.innerText() : '');
@@ -63,8 +71,9 @@ try {
 
     await part('menus', async () => {
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
-        check('Shop.Web has the Entity Framework submenu with its five items',
-            ['Add Migration...', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Remove Last Migration'].every(l => webMenu.includes(l)), JSON.stringify(webMenu));
+        check('Shop.Web has the Entity Framework submenu with its eight items',
+            ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
+                .every(l => webMenu.includes(l)), JSON.stringify(webMenu));
         const plain = await menuLabels(win, tree, 'Shop.Plain');
         check('Shop.Plain (no Entity Framework package) has no such submenu', plain.length > 0 && !plain.includes('Entity Framework'), JSON.stringify(plain));
         const data = await menuLabels(win, tree, 'Shop.Data');
@@ -221,6 +230,19 @@ try {
         await clearToasts(win);
     });
 
+    await part('list migrations', async () => {
+        await contextMenu(win, tree, 'Shop.Web', ef(['List Migrations']));
+        await pickQuick(win, /ShopContext/, 180);
+        // Initial is applied, AddPrice and AddStock are not
+        const listed = await until(async () => new RegExp(`${migrationId('AddStock')} \\(Pending\\)`).test(await terminal()), 180);
+        await until(taskEnded, 60);
+        const text = await terminal();
+        check('the terminal ran dotnet ef migrations list with the project and the context',
+            new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations list --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+        check('and lists the migrations, (Pending) after those the database does not have',
+            listed && new RegExp(`${migrationId('Initial')}(?! \\(Pending)`).test(text) && new RegExp(`${migrationId('AddPrice')} \\(Pending\\)`).test(text), text.slice(-800));
+    });
+
     await part('update database to migration', async () => {
         await contextMenu(win, tree, 'Shop.Web', ef(['Update Database to Migration...']));
         await pickQuick(win, /ShopContext/, 180);
@@ -248,6 +270,41 @@ try {
         await win.waitForTimeout(5000);
         check('Cancel does nothing (still at AddStock)', (await applied()).length === 3, JSON.stringify(await efList()).slice(0, 800));
         check('and no update to Initial ran', !new RegExp(`database update ${migrationId('Initial')}`).test(await terminal()), (await terminal()).slice(-600));
+    });
+
+    await part('bundle migrations', async () => {
+        const rid = `${platform === 'win32' ? 'win' : platform === 'darwin' ? 'osx' : 'linux'}-${arch}`;
+        const bundle = join(ws.folder, platform === 'win32' ? 'efbundle.exe' : 'efbundle');
+        await contextMenu(win, tree, 'Shop.Web', ef(['Bundle Migrations...']));
+        await pickQuick(win, /ShopContext/, 180);
+        await until(async () => (await quickItems(win)).some(i => /^This machine/.test(i)), 30);
+        const runtimes = await quickItems(win);
+        check(`the runtime: This machine (${rid}) first, then the usual ones`, runtimes[0]?.startsWith(`This machine (${rid})`) && runtimes.includes('linux-x64') && runtimes.includes('win-x64'), JSON.stringify(runtimes));
+        await pickQuick(win, /^This machine/);
+        await until(async () => (await quickItems(win)).some(i => /^Yes/.test(i)), 15);
+        const contained = await quickItems(win);
+        check('self-contained: No and Yes', /^No/.test(contained[0] ?? '') && /^Yes/.test(contained[1] ?? ''), JSON.stringify(contained));
+        await pickQuick(win, /^No/);
+        await answerFileDialog(win, bundle);
+        check('the bundle is written where the save dialog said', await until(() => existsSync(bundle), 300), readdirSync(ws.folder).join(', '));
+        await until(taskEnded, 60);
+        const text = await terminal();
+        check('the terminal ran dotnet ef migrations bundle with the output, --force, the project and the context',
+            new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations bundle --output \S*efbundle(\.exe)? --force --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+        const db = join(ws.folder, 'bundle.db');
+        const run = await sh(ws, `"${bundle}" --connection "Data Source=${db}" 2>&1`);
+        check('the bundle applies the three migrations to a new database', /Applying migration .*_AddStock/.test(run) && /Done/.test(run) && existsSync(db), run.slice(-800));
+    });
+
+    await part('optimize dbcontext', async () => {
+        const model = join(web, 'CompiledModels', 'ShopContextModel.cs');
+        await contextMenu(win, tree, 'Shop.Web', ef(['Optimize DbContext']));
+        await pickQuick(win, /ShopContext/, 180);
+        check('the compiled model is written to CompiledModels/', await until(() => existsSync(model), 240), existsSync(join(web, 'CompiledModels')) ? readdirSync(join(web, 'CompiledModels')).join(', ') : 'no CompiledModels');
+        await until(taskEnded, 60);
+        const text = await terminal();
+        check('the terminal ran dotnet ef dbcontext optimize with the project and the context',
+            new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef dbcontext optimize --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
     });
 
     await part('unloaded project', async () => {

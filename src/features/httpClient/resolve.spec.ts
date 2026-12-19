@@ -1,0 +1,88 @@
+import { parseHttpFile } from './httpFile';
+import { jsonPath, ResolveContext, resolveText, unknownVariables, xPath } from './resolve';
+
+const context = (text: string, overrides: Partial<ResolveContext> = {}): ResolveContext => ({
+    variables: parseHttpFile(text).variables,
+    environment: {},
+    dynamic: call => `<${call}>`,
+    named: () => undefined,
+    ...overrides,
+});
+
+describe('resolveText', () => {
+    it('replaces file variables defined before the line, also through other variables', () => {
+        const ctx = context('@hostname=localhost\n@port=44320\n@host={{hostname}}:{{port}}\nGET https://{{host}}/x');
+        expect(resolveText('https://{{host}}/x', 3, ctx)).toBe('https://localhost:44320/x');
+    });
+
+    it('a variable defined after the line is not seen; the last definition before it wins', () => {
+        const ctx = context('@a=1\nGET /{{a}}\n###\n@a=2\nGET /{{a}}\n###\n@b=3');
+        expect(resolveText('/{{a}}', 1, ctx)).toBe('/1');
+        expect(resolveText('/{{a}}', 4, ctx)).toBe('/2');
+        expect(() => resolveText('/{{b}}', 4, ctx)).toThrow(/b/);
+    });
+
+    it('file variables win over the environment; the environment fills the rest', () => {
+        const ctx = context('@HostAddress=https://contoso.com\nGET {{HostAddress}}{{Path}}', {
+            environment: { HostAddress: 'https://localhost:7128', Path: '/weatherforecast' },
+        });
+        expect(resolveText('{{HostAddress}}{{Path}}', 1, ctx)).toBe('https://contoso.com/weatherforecast');
+    });
+
+    it('an environment value that failed (an unsupported secret) is the error when used', () => {
+        const ctx = context('GET {{secret}}', { environment: { secret: { error: 'no vault' } } });
+        expect(() => resolveText('{{secret}}', 0, ctx)).toThrow('no vault');
+    });
+
+    it('$ functions go to dynamic, with spaces allowed around the name', () => {
+        expect(resolveText('{{ $randomInt 1 5 }}', 0, context(''))).toBe('<$randomInt 1 5>');
+    });
+
+    it('a variable that refers to itself is an error, not a hang', () => {
+        expect(() => resolveText('{{a}}', 5, context('@a={{a}}'))).toThrow(/a/);
+    });
+
+    it('request variables: body by JSONPath or *, headers by name, case-insensitive', () => {
+        const ctx = context('', {
+            named: name => name === 'login' ? {
+                request: { headers: [{ name: 'X-Id', value: '7' }], body: '{"user":"u"}' },
+                response: { headers: [{ name: 'Location', value: '/todos/1' }], body: '{"token":"abc","n":{"v":[1,2]}}' },
+            } : undefined,
+        });
+        expect(resolveText('Bearer {{login.response.body.$.token}}', 0, ctx)).toBe('Bearer abc');
+        expect(resolveText('{{login.response.body.$.n.v[1]}}', 0, ctx)).toBe('2');
+        expect(resolveText('{{login.response.body.$.n}}', 0, ctx)).toBe('{"v":[1,2]}');
+        expect(resolveText('{{login.response.body.*}}', 0, ctx)).toBe('{"token":"abc","n":{"v":[1,2]}}');
+        expect(resolveText('{{login.response.headers.location}}', 0, ctx)).toBe('/todos/1');
+        expect(resolveText('{{login.request.headers.X-Id}}', 0, ctx)).toBe('7');
+        expect(resolveText('{{login.request.body.$.user}}', 0, ctx)).toBe('u');
+    });
+
+    it('a request variable of a request not sent yet says to send it first', () => {
+        expect(() => resolveText('{{login.response.body.$.token}}', 0, context('')))
+            .toThrow(/login/);
+    });
+});
+
+describe('jsonPath and xPath', () => {
+    it('jsonPath: dots, indexes and quoted names', () => {
+        const value = { a: { 'b c': [10, { d: 'x' }] } };
+        expect(jsonPath(value, "$.a['b c'][1].d")).toBe('x');
+        expect(jsonPath(value, '$.a.missing')).toBeUndefined();
+    });
+
+    it('xPath: element paths, an index and an attribute', () => {
+        const xml = '<?xml version="1.0"?><root><token id="t1">abc</token><item>1</item><item>2</item></root>';
+        expect(xPath(xml, '/root/token')).toBe('abc');
+        expect(xPath(xml, '/root/item[2]')).toBe('2');
+        expect(xPath(xml, '/root/token/@id')).toBe('t1');
+        expect(xPath(xml, '/root/none')).toBeUndefined();
+    });
+});
+
+describe('unknownVariables', () => {
+    it('names the {{variables}} defined neither in the file before nor in any environment', () => {
+        const text = '@a=1\nGET /{{a}}/{{b}}/{{c}}/{{$guid}}/{{login.response.body.$.x}}\n###\n# @name login\nPOST /login';
+        expect(unknownVariables(text, new Set(['c']))).toEqual([{ name: 'b', line: 1, start: 11, end: 16 }]);
+    });
+});

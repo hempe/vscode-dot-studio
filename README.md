@@ -81,7 +81,7 @@ An Error List like Visual Studio's: a sortable, filterable table of errors, warn
 
 ### Tests
 
-xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace. **Run with Coverage** shows covered and missed lines with the collector your test project references (coverlet or Microsoft's, your `.runsettings` exclusions included), all target frameworks merged; coverage written by your own script shows too. While tests run, the status bar shows the **time left** (`Tests: 48/120 · about 1 min left`), from how long the tests took last time; `shinobi.tests.verbosity` sets how much a run writes to Test Results, like `dotnet test --verbosity`.
+xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace. **Run with Coverage** shows covered and missed lines with the collector your test project references (coverlet or Microsoft's, your `.runsettings` exclusions included), all target frameworks merged; coverage written by your own script shows too. While tests run, the status bar shows the **time left** (`Tests: 48/120 · about 1 min left`), from how long the tests took last time; `shinobi.tests.verbosity` sets how much a run writes to Test Results, like `dotnet test --verbosity`. The view follows edits of the test project files without a build (a framework taken out, a test package added), and a target framework whose .NET runtime is missing says which one (`net9.0: the .NET 9.0 runtime is not installed`).
 
 ![Test results next to the tests](docs/images/tests.png)
 
@@ -116,6 +116,10 @@ Set as Startup Project with its launch profiles (the status bar shows it with it
 Several startup projects work like Visual Studio's "Multiple startup projects": right-click the solution > Configure Startup Projects..., choose which projects start (with or without the debugger), their launch profile and order, and F5 starts them all. The profiles are stored in a `.slnLaunch` file next to the solution, the one Visual Studio reads, so a team shares them.
 
 ![Configure Startup Projects](docs/images/startup-projects.gif)
+
+Blazor WebAssembly as in Visual Studio: F5 on a standalone WebAssembly app or on a Blazor Web App's server opens a Chromium-based browser (Edge, Chrome, Brave, ...) and breakpoints in the `.razor` and `.cs` code that runs in the browser hit, with either C# extension.
+
+While stopped, the values of the method's local variables show at the end of the lines (`count = 42`), with both C# extensions. To stop on one exception type only, VS Code's Breakpoints section takes a condition on All Exceptions ([how](docs/run-and-debug.md#break-on-specific-exceptions)).
 
 Attach to Process (command palette) lists the running .NET programs with their project and ports and attaches the debugger to the one you pick.
 
@@ -176,6 +180,12 @@ Projects that reference Entity Framework Core get an **Entity Framework** submen
 A `.resx` opens as a table, like Visual Studio's Resource Explorer: name, neutral value, a column per culture file (`Strings.de.resx`, `Strings.fr.resx`) and comment. Add, rename (in every culture file), remove and edit in place; missing translations are marked, with a filter for them. The XML keeps everything else as it was, and undo, save and Open XML work as in a text editor.
 
 [Resource editor](docs/resx-editor.md)
+
+### .http files and Endpoints Explorer
+
+Send the requests of a `.http` file with the **Send request** link above each one; the response (status, headers, body, time) opens beside the editor. The format is Visual Studio's: `@variables`, environments in `http-client.env.json` (chosen in the status bar) and `.user` files, named requests and their responses in later requests, `{{$guid}}`, `{{$datetime}}` and the other functions. **Endpoints Explorer** lists the minimal API and controller endpoints of your web projects; **Generate Request** writes one into the project's `.http` file. No other extension needed.
+
+[.http files and Endpoints Explorer](docs/http-files.md)
 
 ### Connected Services
 
