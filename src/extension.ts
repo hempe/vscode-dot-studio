@@ -24,7 +24,7 @@ import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
-import { applySolutionExplorerLocation as moveSolutionExplorer, locationToApplyAtStartup } from './services/solution/solutionExplorerLocation';
+import { runSolutionExplorerPlan, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
@@ -283,18 +283,19 @@ export function activate(context: vscode.ExtensionContext) {
     // Where a view container sits is workbench state, not something the manifest sets: a container can be left in the
     // panel (moved there once), which hides it away from the left and right sidebars. "sidebar" also resets it to its
     // default place, the activity bar, i.e. the left sidebar. The commands: services/solution/solutionExplorerLocation.ts
-    // At startup only when the setting differs from the location applied last in this profile: the commands take the focus even when
-    // the view is already in place, and closed a Quick Open opened meanwhile (#67)
+    // At startup the location only when the setting differs from the one applied last in this profile: its commands take the focus
+    // even when the view is already in place, and closed a Quick Open opened meanwhile (#67). Otherwise the view is shown without the
+    // focus, as the plan run at every start used to show it (a folder opened for the first time shows VS Code's Explorer)
     const appliedLocationKey = 'shinobi.solutionExplorer.appliedLocation';
+    const execute = (command: string, ...args: unknown[]) => vscode.commands.executeCommand(command, ...args);
     const applySolutionExplorerLocation = (startup: boolean) => {
         const setting = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
-        const location = startup ? locationToApplyAtStartup(setting, context.globalState.get<string>(appliedLocationKey)) : setting;
+        const plan = startup
+            ? solutionExplorerStartupPlan(setting, context.globalState.get<string>(appliedLocationKey), SolutionWebviewProvider.viewType)
+            : solutionExplorerLocationPlan(setting, SolutionWebviewProvider.viewType);
         // manual is remembered too: a value chosen after it moves the view again, wherever it was dragged
         void context.globalState.update(appliedLocationKey, setting);
-        if (location === undefined) {
-            return;
-        }
-        void moveSolutionExplorer(location, SolutionWebviewProvider.viewType, (command, ...args) => vscode.commands.executeCommand(command, ...args))
+        void runSolutionExplorerPlan(plan, execute)
             .catch(() => { /* host without these commands: the view stays where it is */ });
     };
     applySolutionExplorerLocation(true);

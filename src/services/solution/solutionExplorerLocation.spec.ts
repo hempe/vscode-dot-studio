@@ -1,4 +1,4 @@
-import { applySolutionExplorerLocation, locationToApplyAtStartup, solutionExplorerLocationPlan } from './solutionExplorerLocation';
+import { applySolutionExplorerLocation, locationToApplyAtStartup, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './solutionExplorerLocation';
 
 const view = 'shinobi-solution-webview';
 const moveTo = (destinationId: string) => ({ command: 'vscode.moveViews', args: [{ viewIds: [view], destinationId }] });
@@ -97,5 +97,28 @@ describe('locationToApplyAtStartup', () => {
     it('manual: nothing to do', () => {
         expect(locationToApplyAtStartup('manual', undefined)).toBeUndefined();
         expect(locationToApplyAtStartup('manual', 'sidebar')).toBeUndefined();
+    });
+});
+
+describe('solutionExplorerStartupPlan', () => {
+    // The plan run at every start also brought the Solution Explorer to the front, and that is what showed it in a folder opened for the
+    // first time (VS Code shows its Explorer there): without it the solution was not looked for, no pick of several solutions, no
+    // "Could not load" (#67's first fix, 1.4 gate run 50423272510). The view is shown without taking the focus instead.
+    const show = { commands: [{ command: `${view}.focus`, args: [{ preserveFocus: true }] }] };
+
+    it('the location applied before: shows the view, the focus stays where it is', () => {
+        expect(solutionExplorerStartupPlan('sidebar', 'sidebar', view)).toEqual(show);
+        expect(solutionExplorerStartupPlan('explorer', 'explorer', view)).toEqual(show);
+        expect(solutionExplorerStartupPlan(undefined, 'sidebar', view)).toEqual(show);
+    });
+
+    it('a location to apply: its plan (which shows the view)', () => {
+        expect(solutionExplorerStartupPlan('sidebar', undefined, view)).toEqual(solutionExplorerLocationPlan('sidebar', view));
+        expect(solutionExplorerStartupPlan('explorer', 'sidebar', view)).toEqual(solutionExplorerLocationPlan('explorer', view));
+    });
+
+    it('manual: nothing, as before', () => {
+        expect(solutionExplorerStartupPlan('manual', 'manual', view)).toEqual({ commands: [] });
+        expect(solutionExplorerStartupPlan('manual', undefined, view)).toEqual({ commands: [] });
     });
 });

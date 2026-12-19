@@ -290,6 +290,6 @@ A folder with a solution and a filter still opens the solution: as in Visual Stu
 - `explorer`: a section of VS Code's Explorer, under the files (as vscode-solution-explorer has it); the activity bar icon goes away. Expand it from the Explorer, or press Ctrl+Alt+L.
 - `manual`: the extension does not move it; it stays where you drag it.
 
-The change applies right away, no reload. A value set while VS Code was closed (settings sync, the settings file) applies at the next start; a start with the value applied before leaves the Solution Explorer where it is and the focus where it was, so a Ctrl+P pressed while VS Code opens stays open. If you drag the Solution Explorer elsewhere, it stays there until you change the value.
+The change applies right away, no reload. A value set while VS Code was closed (settings sync, the settings file) applies at the next start; a start with the value applied before leaves the Solution Explorer where it is and shows it without taking the focus, so a Ctrl+P pressed while VS Code opens stays open. If you drag the Solution Explorer elsewhere, it stays there until you change the value.
 
 ![The Solution Explorer in VS Code's Explorer, under the files (location: explorer); no icon of its own in the activity bar](images/explorer-location.png)

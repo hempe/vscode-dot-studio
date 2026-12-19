@@ -60,6 +60,22 @@ export function locationToApplyAtStartup(location: string | undefined, lastAppli
     return wanted === 'manual' || (lastApplied !== undefined && normalized(lastApplied) === wanted) ? undefined : wanted;
 }
 
+/**
+ * What to run when the extension starts: the plan of a location to apply, else the view shown without taking the focus (`<view>.focus`
+ * with preserveFocus opens it as VS Code's own command does, the focus stays). Run at every start, the plan had also brought the Solution
+ * Explorer to the front, and only that showed it in a folder opened for the first time, where VS Code shows its Explorer: the solution
+ * was then not looked for at all (no pick of several solutions, no "Could not load"). manual: nothing.
+ */
+export function solutionExplorerStartupPlan(location: string | undefined, lastApplied: string | undefined, viewId: string): LocationPlan {
+    if (normalized(location) === 'manual') {
+        return { commands: [] };
+    }
+    const apply = locationToApplyAtStartup(location, lastApplied);
+    return apply !== undefined
+        ? solutionExplorerLocationPlan(apply, viewId)
+        : { commands: [{ command: `${viewId}.focus`, args: [{ preserveFocus: true }] }] };
+}
+
 type Execute = (command: string, ...args: unknown[]) => PromiseLike<unknown>;
 
 async function run(commands: LocationCommand[], execute: Execute): Promise<void> {
@@ -74,7 +90,11 @@ async function run(commands: LocationCommand[], execute: Execute): Promise<void>
 
 /** Runs the plan of the location; rejects when the fallback fails too (a host without these commands) */
 export async function applySolutionExplorerLocation(location: string | undefined, viewId: string, execute: Execute): Promise<void> {
-    const plan = solutionExplorerLocationPlan(location, viewId);
+    await runSolutionExplorerPlan(solutionExplorerLocationPlan(location, viewId), execute);
+}
+
+/** Runs a plan; its fallback when one of its commands fails; rejects when the fallback fails too */
+export async function runSolutionExplorerPlan(plan: LocationPlan, execute: Execute): Promise<void> {
     try {
         await run(plan.commands, execute);
     } catch (error) {
