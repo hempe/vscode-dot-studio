@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { t } from '../../../core/i18n';
+import { projectSdks } from '../../../parsers/projectKind';
 
 /** The settings of a Folder publish profile, as Visual Studio's publish settings dialog shows them */
 export interface FolderSettings {
@@ -322,22 +323,22 @@ export function containerArchiveFile(projectPath: string, archiveOutputPath: str
     return /\.tar\.gz$/i.test(archiveOutputPath.trim()) ? target : path.join(target, `${repository.split('/').pop()}.tar.gz`);
 }
 
-const sdkOf = (projectXml: string) => /<Project[^>]*\sSdk="([^"]+)"/.exec(projectXml)?.[1];
+const sdksOf = (projectXml: string) => projectSdks(withoutComments(projectXml));
 
 /**
  * A project the SDK builds no image for without `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>`: the Web and
  * Worker SDKs turn it on, a plain `Microsoft.NET.Sdk` project (a console app) needs it in the project or a Directory.Build.props
  */
 export function needsContainerSupport(projectXml: string, buildPropsXml: readonly string[] = []): boolean {
-    const sdk = sdkOf(projectXml);
-    if (!sdk || /Microsoft\.NET\.Sdk\.(Web|Worker|Razor)/i.test(sdk)) {
+    const sdks = sdksOf(projectXml);
+    if (!sdks.length || sdks.some(sdk => /Microsoft\.NET\.Sdk\.(Web|Worker|Razor)/i.test(sdk))) {
         return false;
     }
     return ![projectXml, ...buildPropsXml].some(xml => isTrue(property(xml, 'EnableSdkContainerSupport')));
 }
 
 /** Visual Studio gives a project that is not a web project its console target */
-export const isConsoleProject = (projectXml: string) => !/Microsoft\.NET\.Sdk\.(Web|Razor)/i.test(sdkOf(projectXml) ?? '');
+export const isConsoleProject = (projectXml: string) => !sdksOf(projectXml).some(sdk => /Microsoft\.NET\.Sdk\.(Web|Razor)/i.test(sdk));
 
 /** The publish folder on disk; profiles may use Visual Studio's backslashes */
 export function publishDirOf(projectPath: string, publishDir: string): string {

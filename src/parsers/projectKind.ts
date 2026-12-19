@@ -9,11 +9,11 @@ const isHostedClient = (projectXml: string) => /<StaticWebAssetProjectMode>\s*De
 /** SDKs whose projects build an executable without setting `OutputType` */
 const EXECUTABLE_SDKS = /^(Microsoft\.NET\.Sdk\.(Web|Worker|BlazorWebAssembly)|Aspire\.AppHost\.Sdk)(\/|$)/i;
 
-/** The SDKs of a project file, from `<Project Sdk="...">` and `<Sdk Name="..." />` */
-function projectSdks(projectXml: string): string[] {
+/** The SDKs of a project file, from `<Project Sdk="...">` and `<Sdk Name="..." />` (either quote) */
+export function projectSdks(projectXml: string): string[] {
     return [
-        ...[...projectXml.matchAll(/<Project\b[^>]*\bSdk\s*=\s*"([^"]+)"/gi)].flatMap(m => m[1].split(';')),
-        ...[...projectXml.matchAll(/<Sdk\b[^>]*\bName\s*=\s*"([^"]+)"/gi)].map(m => m[1]),
+        ...[...projectXml.matchAll(/<Project\b[^>]*\bSdk\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].flatMap(m => (m[1] ?? m[2]).split(';')),
+        ...[...projectXml.matchAll(/<Sdk\b[^>]*\bName\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map(m => m[1] ?? m[2]),
     ].map(sdk => sdk.trim());
 }
 

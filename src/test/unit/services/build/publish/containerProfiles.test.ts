@@ -307,4 +307,12 @@ describe('container registry profiles', () => {
         expect(isConsoleProject('<Project Sdk="Microsoft.NET.Sdk" />')).toBe(true);
         expect(isConsoleProject('<Project Sdk="Microsoft.NET.Sdk.Web" />')).toBe(false);
     });
+
+    it('reads the SDK from <Sdk Name> elements and single-quoted attributes too', () => {
+        expect(needsContainerSupport('<Project><Sdk Name="Microsoft.NET.Sdk" /></Project>')).toBe(true);
+        expect(needsContainerSupport('<Project Sdk=\'Microsoft.NET.Sdk\' />')).toBe(true);
+        expect(needsContainerSupport('<Project><Sdk Name=\'Microsoft.NET.Sdk.Web\' /></Project>')).toBe(false);
+        expect(isConsoleProject('<Project><Sdk Name="Microsoft.NET.Sdk.Web" /></Project>')).toBe(false);
+        expect(isConsoleProject('<Project Sdk=\'Microsoft.NET.Sdk.Razor\' />')).toBe(false);
+    });
 });
