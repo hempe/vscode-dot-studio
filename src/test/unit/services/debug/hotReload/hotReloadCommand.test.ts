@@ -16,7 +16,26 @@ describe('hotReloadArgs', () => {
         expect(args).toContain('--no-launch-profile');
         expect(args).not.toContain('--launch-profile');
         expect(args).not.toContain('--framework');
-        expect(args.slice(-2)).toEqual(['--configuration', 'Release']);
+        expect(args.slice(args.indexOf('--configuration'), args.indexOf('--configuration') + 2)).toEqual(['--configuration', 'Release']);
+    });
+
+    // #72: dotnet watch of SDK 11.0.101 crashes in any configuration but Debug unless the browser tools property is set (dotnet/sdk#57358)
+    it('outside Debug sets EnableHotReloadInRuntimeConfigDevFile, which keeps dotnet watch of SDK 11.0.101 from crashing (#72)', () => {
+        for (const configuration of ['Release', 'Staging']) {
+            const args = hotReloadArgs({ projectPath, launchProfile: 'http', configuration, framework: 'net10.0' });
+            expect(args).toContain('-property:EnableHotReloadInRuntimeConfigDevFile=true');
+        }
+    });
+
+    it('leaves Debug as it is (the SDK sets the property there itself), in any case', () => {
+        for (const configuration of ['Debug', 'debug']) {
+            expect(hotReloadArgs({ projectPath, configuration })).not.toContain('-property:EnableHotReloadInRuntimeConfigDevFile=true');
+        }
+    });
+
+    it('puts the platform after the workaround property', () => {
+        const args = hotReloadArgs({ projectPath, configuration: 'Release', properties: ['-property:Platform=x64'] });
+        expect(args.slice(-2)).toEqual(['-property:EnableHotReloadInRuntimeConfigDevFile=true', '-property:Platform=x64']);
     });
 
     it('passes MSBuild properties (the platform) last', () => {

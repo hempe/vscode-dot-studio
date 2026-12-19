@@ -18,7 +18,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, execSync, spawn } from 'node:child_process';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
     terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath,
@@ -119,6 +119,32 @@ const killAll = folder => {
     }
 };
 
+/** The TCP ports listened on, with their programs (a diagnostic) */
+const listeners = () => {
+    try {
+        return windows
+            ? execFileSync('powershell', ['-NoProfile', '-Command',
+                'Get-NetTCPConnection -State Listen | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) $($_.OwningProcess) $((Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName)" }'], { encoding: 'utf8' })
+            : execFileSync('ss', ['-ltnp'], { encoding: 'utf8' });
+    } catch (error) {
+        return String(error);
+    }
+};
+
+/** Runs a program for up to `seconds` (then ends it with what it started); its exit code (or "still running") and all its output */
+const runFor = (command, args, cwd, seconds) => new Promise(resolve => {
+    let output = '';
+    const child = spawn(command, args, { cwd, env: process.env, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', data => { output += data; });
+    child.stderr.on('data', data => { output += data; });
+    const timer = setTimeout(() => {
+        try { if (windows) execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
+        resolve({ code: `still running after ${seconds} s`, output });
+    }, seconds * 1000);
+    child.on('error', error => { clearTimeout(timer); resolve({ code: String(error), output }); });
+    child.on('close', code => { clearTimeout(timer); resolve({ code, output }); });
+});
+
 /** The page's three values, or undefined while the app does not answer */
 const page = async () => {
     const html = await fetch(url, { signal: AbortSignal.timeout(3000) }).then(r => r.text(), () => undefined);
@@ -136,6 +162,8 @@ const logLines = (work, pattern) => {
 };
 
 check(`port ${httpPort} is free before the run`, await portFree(httpPort));
+// The SDK dotnet picks here (CI runners have several; the newest wins)
+try { console.log(`      dotnet ${execFileSync('dotnet', ['--version'], { cwd: ws.folder, encoding: 'utf8' }).trim()}`); } catch { /* shown by the failures */ }
 execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
 
 const { app, win } = await launch(ws, {
@@ -272,6 +300,8 @@ try {
         await startFromTree(tree);
         watch = await newWatch(oldWatch);
         check('dotnet watch runs with --configuration Release', !!watch && watch.cmd.includes('--configuration Release'), watch?.cmd);
+        // #72: outside Debug, the property that keeps dotnet watch of SDK 11.0.101 from crashing (dotnet/sdk#57358)
+        check('and with -property:EnableHotReloadInRuntimeConfigDevFile=true', !!watch && watch.cmd.includes('-property:EnableHotReloadInRuntimeConfigDevFile=true'), watch?.cmd);
         // The Release build is a first build of the solution. The wait ends when dotnet watch ends (CI run 50408482202: it exited with
         // code 1, and VS Code closed its terminal with the output, #66)
         // A taller terminal holds more of a crash's output before VS Code closes it (more rows are in the page)
@@ -286,16 +316,41 @@ try {
             return (now = await page())?.pid > 0 && now.pid !== before || !watchProcesses(ws.folder).some(p => p.pid === watch?.pid);
         }, 240) && now?.pid > 0 && now.pid !== before;
         await runCommand(win, 'View: Toggle Maximized Panel').catch(() => {});
-        check('the app answers (a new process)', answered, `${before} -> ${now?.pid}; dotnet watch ${watchProcesses(ws.folder).some(p => p.pid === watch?.pid) ? 'runs' : 'has ended'}; `
-            + `notifications ${JSON.stringify(await toasts(win))}; terminal:\n${text.slice(-6000)}`);
-        const app = processes(ws.folder).find(p => !/\bwatch\b/.test(p.cmd) && /Shop\.Web/.test(p.cmd));
-        check('the app is the Release build', !!app && /[\\/]bin[\\/]Release[\\/]/.test(app.cmd), app?.cmd);
+        const detail = `${before} -> ${now?.pid}; dotnet watch ${watchProcesses(ws.folder).some(p => p.pid === watch?.pid) ? 'runs' : 'has ended'}; `
+            + `notifications ${JSON.stringify(await toasts(win))}; terminal:\n${text.slice(-6000)}`;
+        let known = false;
+        if (!answered) {
+            // On CI (never here) dotnet watch exits with code 1 at this point and VS Code closes its terminal with the output: what still
+            // runs and listens, then the same command outside VS Code with its whole output (CI runs 50408482202, 50423453023, 50428156798)
+            console.log(`      still running: ${JSON.stringify(processes(ws.folder))}`);
+            console.log(`      listening:\n${listeners()}`);
+            const args = ['watch', 'run', '--project', join(web, 'Shop.Web.csproj'), '--launch-profile', 'http', '--non-interactive', '--configuration', 'Release', '--framework', 'net10.0',
+                '-property:EnableHotReloadInRuntimeConfigDevFile=true'];
+            const { code, output } = await runFor('dotnet', args, web, 90);
+            console.log(`      the same command outside VS Code (dotnet ${args.join(' ')}) ended with ${code}:\n${output.slice(-12000)}`);
+            // SDK 11.0.101 (the runners' newest SDK, which dotnet picks) crashes in every configuration but Debug without the property
+            // above (KeyNotFoundException '1021', dotnet/sdk#57358, #72): said in the failure, which it still is
+            known = /The given key '1021' was not present in the dictionary/.test(text + output);
+            if (known) console.log('      dotnet watch hit dotnet/sdk#57358 (KeyNotFoundException 1021) although the extension works around it (#72)');
+        }
+        check('the app answers (a new process)', answered, detail);
+        if (answered) {
+            const app = processes(ws.folder).find(p => !/\bwatch\b/.test(p.cmd) && /Shop\.Web/.test(p.cmd));
+            check('the app is the Release build', !!app && /[\\/]bin[\\/]Release[\\/]/.test(app.cmd), app?.cmd);
+        }
         await tree.getByRole('button', { name: 'Solution Configuration' }).click();
         await tree.getByRole('menuitemradio', { name: 'Debug', exact: true }).click();
         await win.waitForTimeout(1000);
     });
 
     await part('closing the terminal ends dotnet watch and the app', async () => {
+        if (watchProcesses(ws.folder).length === 0) {
+            // The Release run failed: a Debug run to close
+            await clearToasts(win);
+            await startFromTree(tree);
+            watch = await newWatch();
+            await waitFor(async () => (await page())?.pid > 0, 240);
+        }
         check('dotnet watch and the app run before', processes(ws.folder).length >= 2, JSON.stringify(processes(ws.folder)));
         await closeWatchTerminal('Shop.Web (watch)');
         check('no "(watch)" terminal is left', await waitFor(async () => (await watchTabs()).length === 0, 15), JSON.stringify(await terminalTabs()));
