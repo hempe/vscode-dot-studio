@@ -201,24 +201,45 @@ export const hasResult = entry => ['passed', 'failed', 'errored', 'error', 'skip
 export const brief = entries => JSON.stringify(entries.map(e => `${e.key} [${e.state}]`));
 
 /**
- * Linux: what decides whether the C# debugger (vsdbg) can attach to a test host, for the log of a Debug Test that did not stop. vsdbg
- * attaches through the .NET runtime's debugger pipes (clr-debug-pipe-<pid>-*) in the temp folder of the test host, so a test host
- * with another temp folder, the diagnostics switched off (DOTNET_EnableDiagnostics) or another runtime install times out
- * ("Failed to attach to process: Unknown Error: 0x80131c08"); ptrace_scope is listed as well
+ * Linux: watches the processes of a Debug Test (vstest.console, the test host, vsdbg) from the click on, every 250 ms, for the log of
+ * a Debug Test that did not stop (CI: "Failed to attach to process: Unknown Error: 0x80131c08", the .NET debugger's timeout). Per
+ * process: when it came and went, its parent, executable, runtime (libcoreclr), temp folder and .NET variables, and whether its
+ * debugger pipes (clr-debug-pipe-<pid>-*, which vsdbg attaches through) are in /tmp. `stop()` returns the lines.
  */
-export function attachDiagnostics() {
-    if (process.platform !== 'linux') return '';
+export function watchAttach() {
+    if (process.platform !== 'linux') return { stop: () => '' };
+    const started = Date.now();
     const read = file => { try { return readFileSync(file, 'utf8'); } catch (error) { return `(${error.code})`; } };
-    const environ = pid => read(`/proc/${pid}/environ`).split('\0').filter(v => /^(TMPDIR|TMP|TEMP|DOTNET_|COMPlus_|CORECLR_|VSTEST_)/.test(v));
     const exe = pid => { try { return readlinkSync(`/proc/${pid}/exe`); } catch (error) { return `(${error.code})`; } };
-    const processes = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' }).split('\n').map(l => l.trim())
-        .filter(l => /testhost|vsdbg|vstest\.console/i.test(l));
-    const lines = [`ptrace_scope ${read('/proc/sys/kernel/yama/ptrace_scope').trim()}`, `TMPDIR of the check: ${process.env.TMPDIR ?? '(unset)'}`];
-    for (const line of processes) {
-        const pid = line.split(/\s+/)[0];
-        lines.push(`${line.slice(0, 220)}\n        exe ${exe(pid)}; env ${JSON.stringify(environ(pid))}`);
-    }
-    const pipes = dir => { try { return readdirSync(dir).filter(n => /^clr-debug-pipe|^dotnet-diagnostic/.test(n)); } catch { return []; } };
-    lines.push(`/tmp: ${JSON.stringify(pipes('/tmp'))}`);
-    return lines.join('\n      ');
+    const seen = new Map();
+    const tick = () => {
+        let lines = [];
+        try { lines = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' }).split('\n').map(l => l.trim()).filter(l => /testhost|vsdbg|vstest\.console/i.test(l)); } catch { return; }
+        const at = ((Date.now() - started) / 1000).toFixed(1);
+        const pipes = (() => { try { return readdirSync('/tmp').filter(n => n.startsWith('clr-debug-pipe-')); } catch { return []; } })();
+        const alive = new Set();
+        for (const line of lines) {
+            const [pid, ppid] = line.split(/\s+/);
+            alive.add(pid);
+            const entry = seen.get(pid) ?? { pid, ppid, args: line.split(/\s+/).slice(2).join(' ').slice(0, 260), from: at };
+            if (!entry.exe) {
+                entry.exe = exe(pid);
+                entry.env = read(`/proc/${pid}/environ`).split('\0').filter(v => /^(TMPDIR|TMP|TEMP|DOTNET_|COMPlus_|CORECLR_|VSTEST_)/.test(v));
+            }
+            const coreclr = read(`/proc/${pid}/maps`).split('\n').map(l => l.split(/\s+/).pop()).find(f => /libcoreclr\.so$/.test(f ?? ''));
+            if (coreclr) entry.coreclr = coreclr;
+            if (pipes.some(n => n.startsWith(`clr-debug-pipe-${pid}-`))) entry.pipes ??= at;
+            seen.set(pid, entry);
+        }
+        for (const entry of seen.values()) if (!alive.has(entry.pid) && !entry.to) entry.to = at;
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return {
+        stop: () => {
+            clearInterval(timer);
+            tick();
+            return [...seen.values()].map(e => `${e.pid} (parent ${e.ppid}, ${e.from} s to ${e.to ?? 'still running'}${e.to ? ' s' : ''}) ${e.args}\n        exe ${e.exe}; runtime ${e.coreclr ?? '(no libcoreclr seen)'}; debugger pipes in /tmp ${e.pipes ? `from ${e.pipes} s` : 'never seen'}; env ${JSON.stringify(e.env)}`).join('\n      ');
+        },
+    };
 }

@@ -9,7 +9,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
-import { testingView, hasResult, brief, attachDiagnostics } from './lib-testing.mjs';
+import { testingView, hasResult, brief, watchAttach } from './lib-testing.mjs';
 
 const windows = process.platform === 'win32';
 const runtimes = execFileSync('dotnet', ['--list-runtimes'], { encoding: 'utf8' });
@@ -73,7 +73,7 @@ execSync('dotnet restore Multi.slnx', { cwd: folder, stdio: 'ignore' });
 const frameworks = ['net8.0', 'net9.0', 'net472'];
 const item = framework => `UnitTests (${framework})`;
 const key = (framework, test) => `${item(framework)} > Multi.Tests > CalculatorTests > ${test}`;
-const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'] });
+const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'], userSettings: { 'csharp.debug.logging.diagnosticsLog.startDebuggingTracing': true, 'csharp.debug.logging.elapsedTiming': true } });
 try {
     await settle(win, await openSolutionExplorer(win));
     const t = testingView(win);
@@ -134,12 +134,12 @@ try {
         if (await glyphs() === 0) await win.keyboard.press('F9');
         check('the breakpoint is set', await t.waitFor(async () => await glyphs() > 0, 5));
         const debugConsole = () => win.locator('.repl').first().innerText().catch(() => '');
+        const watch = watchAttach();
         await t.rowAction(await t.rowOf(key('net8.0', 'Adds')), 'Debug Test');
-        // While the test host waits for the debugger: its process, temp folder and runtime, for the log (CI: the attach timed out)
-        await win.waitForTimeout(8000);
-        if (process.platform === 'linux') console.log(`      while attaching: ${attachDiagnostics()}`);
         // The Debug Console in the failure: why the debugger did not attach (CI once: "Failed to attach to process: Unknown Error: 0x80131c08")
         const stopped = await t.waitFor(async () => await continueButton.isVisible().catch(() => false) && await pausedLine() > 0, 240);
+        const processes = watch.stop();
+        if (!stopped && process.platform === 'linux') console.log(`      the processes of the Debug Test:\n      ${processes}\n      the Debug Console:\n${(await win.locator('.repl').first().innerText().catch(() => '')).slice(-6000)}`);
         const at = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
         check(`Debug Test on Adds (net8.0) stops at the breakpoint (line ${BREAKPOINT_LINE})`, stopped && at === BREAKPOINT_LINE, `stopped ${stopped}, line ${at}${stopped ? '' : `, Debug Console: ${(await debugConsole()).slice(-600)}`}`);
         for (let i = 0; i < 40 && (await toolbar.isVisible().catch(() => false) || await t.running()); i++) {

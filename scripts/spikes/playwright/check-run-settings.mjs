@@ -12,7 +12,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand } from './lib.mjs';
-import { testingView, hasResult, brief, attachDiagnostics } from './lib-testing.mjs';
+import { testingView, hasResult, brief, watchAttach } from './lib-testing.mjs';
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'RunSettings');
@@ -118,7 +118,7 @@ execSync('dotnet restore RunSettings.slnx', { cwd: folder, stdio: 'ignore' });
 const projects = ['A', 'B', 'C', 'MR'];
 /** The screens of resultsOutput, each without white space (the terminal wraps long lines anywhere) */
 const screens = output => output.split('\f').map(screen => screen.replace(/\s+/g, ''));
-const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'] });
+const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'], userSettings: { 'csharp.debug.logging.diagnosticsLog.startDebuggingTracing': true, 'csharp.debug.logging.elapsedTiming': true } });
 try {
     await settle(win, await openSolutionExplorer(win));
     const t = testingView(win);
@@ -175,11 +175,11 @@ try {
         const glyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
         if (await glyphs() === 0) await win.keyboard.press('F9');
         check(`${label}: the breakpoint is set`, await t.waitFor(async () => await glyphs() > 0, 5));
+        const watch = watchAttach();
         await t.rowAction(await t.rowOf(key), 'Debug Test');
-        // While the test host waits for the debugger: its process, temp folder and runtime, for the log (CI: the attach timed out)
-        await win.waitForTimeout(8000);
-        if (process.platform === 'linux') console.log(`      while attaching: ${attachDiagnostics()}`);
         const stopped = await t.waitFor(async () => await continueButton.isVisible().catch(() => false) && await pausedLine() > 0, 240);
+        const processes = watch.stop();
+        if (!stopped && process.platform === 'linux') console.log(`      the processes of the Debug Test:\n      ${processes}\n      the Debug Console:\n${(await win.locator('.repl').first().innerText().catch(() => '')).slice(-6000)}`);
         const at = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
         check(`${label}: the debugger stops at the breakpoint (line ${line})`, stopped && at === line, `stopped ${stopped}, line ${at}`);
         for (let i = 0; i < 40 && (await toolbar.isVisible().catch(() => false) || await t.running()); i++) {

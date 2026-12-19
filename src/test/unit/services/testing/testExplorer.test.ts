@@ -559,7 +559,7 @@ describe('TestExplorer', () => {
         });
 
         it('runs a test of the framework asked for when the frameworks\' test cases have the same id (xUnit v2 leaves the folder out of it)', async () => {
-            // The 1.4 gate (check-multi-target-tests.mjs): Debug Test on Adds (net8.0) started the net9.0 test host, whose test case,
+            // #69, the 1.4 gate (check-multi-target-tests.mjs): Debug Test on Adds (net8.0) started the net9.0 test host, whose test case,
             // discovered last, had replaced net8.0's under their common id
             const targetPath = (framework: string) => `/repo/tests/Shop.Core.NUnitTests/bin/Debug/${framework}/Shop.Core.NUnitTests.dll`;
             const ofFramework = (framework: string) => (message: any) => message.MessageType.startsWith('TestDiscovery.')
