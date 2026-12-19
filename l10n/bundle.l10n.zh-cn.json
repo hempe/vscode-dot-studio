@@ -1401,5 +1401,17 @@
   "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} 定义在全局 NuGet 配置 {1} 中：在那里删除它需要管理员权限。",
   "{0} is still a package source: it was not removed from {1}.": "{0} 仍是包源：未能从 {1} 中删除它。",
   "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} 仍是包源：dotnet nuget 未找到定义它的 NuGet 配置。",
-  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。"
+  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。",
+  "Block Updates": "阻止更新",
+  "Allow Updates": "允许更新",
+  "Block updates of {0} for every project that uses it?": "要为所有使用 {0} 的项目阻止其更新吗？",
+  "Allow updates of {0} for every project that uses it?": "要为所有使用 {0} 的项目允许其更新吗？",
+  "The version is set centrally in {0}, for {1}.": "该版本在 {0} 中集中设置，适用于 {1}。",
+  "Blocking updates of {0}...": "正在阻止 {0} 的更新...",
+  "Allowing updates of {0}...": "正在允许 {0} 的更新...",
+  "Could not change the updates of {0}: {1}": "无法更改 {0} 的更新设置：{1}",
+  "Updates are blocked: the project writes the exact version {0}. Right-click the package > Allow Updates to update it again.": "更新已阻止：项目写入了确切版本 {0}。右键单击该包 >“允许更新”可再次更新它。",
+  "Updates stay inside the version range {0} the project writes.": "更新限制在项目写入的版本范围 {0} 内。",
+  "Updates blocked: the project writes the exact version {0}": "更新已阻止：项目写入了确切版本 {0}",
+  "Updates blocked": "更新已阻止"
 }

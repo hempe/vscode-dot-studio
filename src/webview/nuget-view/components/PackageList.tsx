@@ -37,6 +37,10 @@ interface PackageListProps {
     onToggleCollapsed?: () => void;
     /** Position of the first package in the keyboard navigation of the whole tab */
     indexOffset?: number;
+    /** `data-vscode-context` of a row: its native context menu (Block Updates / Allow Updates) */
+    getRowContext?: (pkg: LocalNuGetPackage) => string | undefined;
+    /** The package's updates are blocked (an exact version): a lock after the name */
+    isBlocked?: (pkg: LocalNuGetPackage) => boolean;
 }
 
 export const PackageList: React.FC<PackageListProps> = ({
@@ -61,7 +65,9 @@ export const PackageList: React.FC<PackageListProps> = ({
     getAdvisory,
     collapsed,
     onToggleCollapsed,
-    indexOffset = 0
+    indexOffset = 0,
+    getRowContext,
+    isBlocked
 }) => {
     // Icons that did not load show the package emoji instead (React owns the element, so no innerHTML)
     const [brokenIcons, setBrokenIcons] = React.useState<ReadonlySet<string>>(new Set());
@@ -104,6 +110,7 @@ export const PackageList: React.FC<PackageListProps> = ({
                         ref={selectedIndex === index + indexOffset ? selectedItemRef : null}
                         role="option"
                         aria-selected={selectedIndex === index + indexOffset}
+                        data-vscode-context={getRowContext?.(pkg)}
                         style={{
                             padding: '12px',
                             borderBottom: '1px solid var(--vscode-panel-border)',
@@ -179,6 +186,14 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             }}>
                                                 {pkg.id}
                                             </span>
+                                            {isBlocked?.(pkg) && (
+                                                <span
+                                                    className="codicon codicon-lock"
+                                                    title={t('Updates blocked: the project writes the exact version {0}', pkg.currentVersion)}
+                                                    aria-label={t('Updates blocked')}
+                                                    style={{ marginLeft: '6px', fontSize: '12px', verticalAlign: 'middle', color: 'var(--vscode-descriptionForeground)' }}
+                                                />
+                                            )}
                                             {isGlobal(pkg, pkg.projects) && (
                                                 <span
                                                     title={t('GlobalPackageReference: every project gets it')}

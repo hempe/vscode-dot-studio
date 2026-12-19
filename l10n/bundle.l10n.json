@@ -1401,5 +1401,17 @@
   "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.",
   "{0} is still a package source: it was not removed from {1}.": "{0} is still a package source: it was not removed from {1}.",
   "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.",
-  "{0} was removed from {1}, and {2} defines it too.": "{0} was removed from {1}, and {2} defines it too."
+  "{0} was removed from {1}, and {2} defines it too.": "{0} was removed from {1}, and {2} defines it too.",
+  "Block Updates": "Block Updates",
+  "Allow Updates": "Allow Updates",
+  "Block updates of {0} for every project that uses it?": "Block updates of {0} for every project that uses it?",
+  "Allow updates of {0} for every project that uses it?": "Allow updates of {0} for every project that uses it?",
+  "The version is set centrally in {0}, for {1}.": "The version is set centrally in {0}, for {1}.",
+  "Blocking updates of {0}...": "Blocking updates of {0}...",
+  "Allowing updates of {0}...": "Allowing updates of {0}...",
+  "Could not change the updates of {0}: {1}": "Could not change the updates of {0}: {1}",
+  "Updates are blocked: the project writes the exact version {0}. Right-click the package > Allow Updates to update it again.": "Updates are blocked: the project writes the exact version {0}. Right-click the package > Allow Updates to update it again.",
+  "Updates stay inside the version range {0} the project writes.": "Updates stay inside the version range {0} the project writes.",
+  "Updates blocked: the project writes the exact version {0}": "Updates blocked: the project writes the exact version {0}",
+  "Updates blocked": "Updates blocked"
 }

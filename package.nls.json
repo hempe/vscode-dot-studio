@@ -205,5 +205,7 @@
   "submenu.shinobi.solutionExplorer.addAbove.label": "Add Above",
   "submenu.shinobi.solutionExplorer.addBelow.label": "Add Below",
   "command.shinobi.solutionExplorer.convertToCentralPackageManagement.title": "Convert to Central Package Management...",
-  "config.shinobi.debug.inlineValues.markdownDescription": "While debugging C#, show the values of the stopped method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`), as Rider does, with Microsoft's and with the Open VSX C# extension. VS Code's `#debug.inlineValues#` set to `off` turns them off for every language. Off: only what the C# extension shows (Microsoft's: none; the Open VSX one: VS Code's own guess with `debug.inlineValues` set to `on`)."
+  "config.shinobi.debug.inlineValues.markdownDescription": "While debugging C#, show the values of the stopped method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`), as Rider does, with Microsoft's and with the Open VSX C# extension. VS Code's `#debug.inlineValues#` set to `off` turns them off for every language. Off: only what the C# extension shows (Microsoft's: none; the Open VSX one: VS Code's own guess with `debug.inlineValues` set to `on`).",
+  "command.shinobi.nuget.blockUpdates.title": "Block Updates",
+  "command.shinobi.nuget.allowUpdates.title": "Allow Updates"
 }

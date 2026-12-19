@@ -10,6 +10,14 @@ describe('contextMenus', () => {
         expect(applyMenuContributions(packageJson)).toEqual(packageJson);
     });
 
+    test('webview/context entries of other webviews (the NuGet manager\'s package rows) are kept', () => {
+        const nuget = { command: 'shinobi.nuget.blockUpdates', when: "webviewId == 'shinobi.nugetPackageManager'", group: '01_updates@1' };
+        const generated = applyMenuContributions({ contributes: { menus: { 'webview/context': [nuget] } } });
+        expect(generated.contributes.menus['webview/context']).toContainEqual(nuget);
+        expect(packageJson.contributes.menus['webview/context'].filter((entry: { command?: string }) => entry.command?.startsWith('shinobi.nuget.')).map((entry: { command: string }) => entry.command))
+            .toEqual(['shinobi.nuget.blockUpdates', 'shinobi.nuget.allowUpdates']);
+    });
+
     test('every command is used by at least one menu', () => {
         const used = new Set([
             ...Object.values(contextMenus).flat(2),

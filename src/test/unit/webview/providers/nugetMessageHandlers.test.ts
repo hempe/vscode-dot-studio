@@ -275,6 +275,29 @@ describe('handleBulkUpdatePackages', () => {
         expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '5.0.0-beta', projects: ['/repo/App/App.csproj'] }]);
     });
 
+    it('skips a project whose version is blocked ([3.0.0]) and keeps a range\'s project inside it, as Visual Studio offers', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        const versions = ['3.0.0', '3.5.0', '4.0.0'];
+        const inProject = (path: string, currentVersion: string) => ({ path, packages: [{ id: 'serilog', currentVersion }] });
+        const mixed = {
+            id: 'Serilog', currentVersion: '3.0.0', versions,
+            projects: [inProject('/repo/A.csproj', '[3.0.0]'), inProject('/repo/B.csproj', '[3.0.0,4.0.0)'), inProject('/repo/C.csproj', '3.0.0')],
+        };
+
+        await handleBulkUpdatePackages(update([mixed, { id: 'Pinned', currentVersion: '[1.0.0]', versions: ['1.0.0', '2.0.0'] }]), webview as any, solution, host);
+
+        expect(change).toHaveBeenCalledWith([
+            { id: 'Serilog', version: '3.5.0', projects: ['/repo/B.csproj'] },
+            { id: 'Serilog', version: '4.0.0', projects: ['/repo/C.csproj'] },
+        ]);
+    });
+
+    it('in a project manager the package\'s own version counts: blocked, it is not updated', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [] });
+        await handleBulkUpdatePackages(update([{ ...serilog, currentVersion: '[3.0.0]' }]), webview as any, project, host);
+        expect(change).toHaveBeenCalledWith([]);
+    });
+
     it('tells when some or all updates failed', async () => {
         change.mockResolvedValueOnce({ cancelled: false, results: [{ success: true }, { success: false }] })
             .mockResolvedValueOnce({ cancelled: false, results: [{ success: false }, { success: false }] });

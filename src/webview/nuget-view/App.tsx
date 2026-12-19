@@ -21,6 +21,8 @@ import { NuGetViewData, UICmd } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
 import { withSourceVersions } from './sourceVersions';
+import { baseVersion } from '../../services/nuget/versionRange';
+import { offeredVersions, packageRowContext, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
 
 const log = logger('NuGetReact');
 
@@ -96,7 +98,6 @@ export const App: React.FC = () => {
     const [requestedReadmes, setRequestedReadmes] = useState<Set<string>>(new Set());
 
     // Helper function to determine if a version is prerelease using semver
-    const includePrereleaseFn = (includePrerelease: boolean): (versions: string) => boolean => VersionUtils.includePrerelease(includePrerelease);
     const compare = (a: string, b: string): number => VersionUtils.compare(a, b);
     const isPrerelease = (version: string): boolean => VersionUtils.isPrerelease(version);
 
@@ -119,19 +120,17 @@ export const App: React.FC = () => {
         const current = currentVersion || 'Unknown';
         const latest = latestVersion || 'Unknown';
 
-        // Handle version ranges like "[2.0.3, )" by extracting the actual version
-        const cleanCurrent = current.replace(/[\[\(\),\s]/g, '').split(',')[0] || current;
-        const cleanLatest = latest.replace(/[\[\(\),\s]/g, '').split(',')[0] || latest;
+        // A version range ("[2.0.3, )", "[3.0,4.0)") shows as its lower bound
+        const cleanCurrent = baseVersion(current) || current;
+        const cleanLatest = baseVersion(latest) || latest;
 
         return `v${cleanCurrent} → v${cleanLatest}`;
     };
 
     // Helper function to get version change text for Updates tab
     const getVersionChangeText = (pkg: LocalNuGetPackage): string => {
-        return formatVersionDisplay(
-            pkg.currentVersion,
-            pkg.versions?.filter(includePrereleaseFn(includePrerelease))
-                .sort(compare)[0]);
+        // The newest version inside the range the project writes (all of them for a plain version)
+        return formatVersionDisplay(pkg.currentVersion, updateTarget(pkg, includePrerelease));
     };
 
     // The package source of Installed, Updates and Consolidate ('' = all), one choice for the three as Visual Studio's one dropdown. Updates and
@@ -434,12 +433,12 @@ export const App: React.FC = () => {
 
     // Central Package Management: where the selected package's version comes from
     const centralNoteBlock = (pkg: LocalNuGetPackage) => {
-        const note = centralNote(pkg, data.projects);
-        return note && (
-            <div style={{ fontSize: '12px', color: 'var(--vscode-descriptionForeground)', marginBottom: '12px' }}>
+        const notes = [centralNote(pkg, data.projects), rangeNote(pkg)].filter(Boolean);
+        return notes.map(note => (
+            <div key={note} style={{ fontSize: '12px', color: 'var(--vscode-descriptionForeground)', marginBottom: '12px' }}>
                 {note}
             </div>
-        );
+        ));
     };
 
     const handleUninstallPackage = (pkg: LocalNuGetPackage, projects: string[]) => {
@@ -571,10 +570,10 @@ export const App: React.FC = () => {
             return [{ label: pkg.currentVersion, value: pkg.currentVersion }];
         }
 
-        // Filter versions based on prerelease setting
-        let filteredVersions = pkg.versions;
+        // Filter versions based on prerelease setting; a blocked or ranged reference offers only the versions its range allows
+        let filteredVersions = offeredVersions(pkg, pkg.versions);
         if (!includePrerelease) {
-            filteredVersions = pkg.versions.filter(version => !isPrerelease(version));
+            filteredVersions = filteredVersions.filter(version => !isPrerelease(version));
         }
 
         // Sort versions in descending order (newest first) using semver
@@ -951,6 +950,8 @@ export const App: React.FC = () => {
                     onPackageSelect={selectPackageWithDetails}
                     getPackageIconUrl={getPackageIconUrl}
                     title={t('Top-level packages')}
+                    getRowContext={packageRowContext}
+                    isBlocked={updatesBlocked}
                 />
                 {filteredTransitive.length > 0 && (
                     <PackageList
@@ -1087,6 +1088,8 @@ export const App: React.FC = () => {
                     showUpdateInfo={true}
                     getVersionChangeText={getVersionChangeText}
                     title={t('Updates')}
+                    getRowContext={packageRowContext}
+                    isBlocked={updatesBlocked}
                     showCheckboxes={true}
                     onPackageToggle={handlePackageToggle}
                 />
