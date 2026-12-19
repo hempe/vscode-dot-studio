@@ -4,9 +4,12 @@ import * as path from 'path';
 import { sln } from '../../core/utils';
 import { shouldSkipDirectory } from '../../core/constants';
 import { t } from '../../core/i18n';
+import { logger } from '../../core/logger';
 import { takePendingOpen } from './pendingOpen';
 import { findProjectFiles } from './tempSolution';
 import { isSolutionFilter } from './solutionFilter';
+
+const log = logger('SolutionDiscovery');
 
 /** What the Solution Explorer opens: a solution file, or a temporary solution with these projects */
 export type DiscoveredSolution =
@@ -58,7 +61,10 @@ export class SolutionDiscovery {
         // Not waited for: the tree shows "No solution" meanwhile and must show a solution created or opened while the notification is
         // still open (#52, #58); one notification at a time, not one per refresh of the tree
         if (!this.offering) {
-            this.offering = this.offerSolution().finally(() => { this.offering = undefined; });
+            this.offering = this.offerSolution()
+                // A command started from the notification that fails: nobody awaits this promise
+                .catch(error => { log.warn('The "No solution found" offer failed:', error); return null; })
+                .finally(() => { this.offering = undefined; });
         }
         return null;
     }
