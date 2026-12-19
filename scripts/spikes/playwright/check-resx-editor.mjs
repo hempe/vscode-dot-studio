@@ -156,6 +156,13 @@ try {
         await editor.getByLabel('New name').fill('  ');
         await editor.getByRole('button', { name: 'Add', exact: true }).click();
         check('an empty name is refused', await until(async () => (await alert.innerText().catch(() => '')).includes('A resource needs a name.')));
+        await editor.getByLabel('New name').fill('bye');
+        await editor.getByLabel('New value').fill('typed value');
+        await editor.getByRole('button', { name: 'Add', exact: true }).click();
+        check('adding a name the table has is refused', await until(async () => (await alert.innerText().catch(() => '')).includes('bye')), await alert.innerText().catch(() => ''));
+        check('a refused add keeps the typed name and value', await editor.getByLabel('New name').inputValue() === 'bye' && await editor.getByLabel('New value').inputValue() === 'typed value');
+        await editor.getByLabel('New name').fill('');
+        await editor.getByLabel('New value').fill('');
         check('the file is unchanged and not dirty', read('Strings.resx') === before && await dirty() === 0);
     });
 
