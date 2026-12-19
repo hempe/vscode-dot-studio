@@ -48,8 +48,11 @@ try {
     await (await modal(win))?.press('Save...');
     await answerFileDialog(win, join(ws.folder, 'Contoso.slnx'));
     const saved = join(ws.folder, 'Contoso.slnx');
-    for (let i = 0; i < 60 && !(existsSync(saved) && /Libs/.test(readFileSync(saved, 'utf8'))); i++) await win.waitForTimeout(500);
-    const xml = existsSync(saved) ? readFileSync(saved, 'utf8') : '';
+    // On Windows the file cannot be read while dotnet sln add writes it (EBUSY: it opens the file without sharing, run 50408482202):
+    // such a read counts as not written yet
+    const readSaved = () => { try { return readFileSync(saved, 'utf8'); } catch (error) { if (['EBUSY', 'EPERM', 'ENOENT'].includes(error.code)) return ''; throw error; } };
+    for (let i = 0; i < 60 && !/Libs/.test(readSaved()); i++) await win.waitForTimeout(500);
+    const xml = readSaved();
     check('Save writes Contoso.slnx next to the projects, with the projects', /src\/Shop\.Core\/Shop\.Core\.csproj/.test(xml) && /Shop\.Web\.csproj/.test(xml), xml);
     check('and the new solution folder in it', /<Folder Name="\/Libs\/"/.test(xml), xml);
     await settle(win, tree);
@@ -74,7 +77,23 @@ await part('Node folder', async () => {
     try {
         const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
         const toastText = async () => JSON.stringify(await win.locator('.notification-toast').allInnerTexts().catch(() => []));
-        const errorListTab = win.locator('.part.panel .composite-bar [aria-label^="Error List"], .part.panel .composite-bar .action-label[aria-label^="Error List"]');
+        /**
+         * The views of the panel: its tabs and those in its "Additional Views" menu. A narrow panel moves the last tabs there (on Windows
+         * the wider font moves the Error List there: run 50408482202 saw Problems, Output, Debug Console, Terminal, Additional Views)
+         */
+        const panelViews = async () => {
+            const tabs = await win.locator('.part.panel .composite-bar .action-label').evaluateAll(l => l.map(e => e.getAttribute('aria-label') ?? ''));
+            const more = win.locator('.part.panel .composite-bar .action-label[aria-label="Additional Views"]').first();
+            if (!await more.isVisible().catch(() => false)) return tabs;
+            await more.click();
+            const menu = win.locator('.context-view .monaco-menu:visible').first();
+            if (!await menu.waitFor({ timeout: 5000 }).then(() => true, () => false)) return tabs;
+            const hidden = (await menu.locator('.action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
+            await win.keyboard.press('Escape');
+            await win.waitForTimeout(300);
+            return [...tabs.filter(label => label !== 'Additional Views'), ...hidden];
+        };
+        const hasErrorList = async () => (await panelViews()).some(label => /^Error List/.test(label));
         const showPanel = async () => {
             if (!await win.locator('.part.panel').isVisible().catch(() => false)) await win.keyboard.press('Control+j');
             await win.locator('.part.panel').waitFor({ state: 'visible', timeout: 8000 });
@@ -99,7 +118,7 @@ await part('Node folder', async () => {
         check('nothing is created in the folder', readdirSync(folder).sort().join(',') === '.vscode,index.js,package.json', readdirSync(folder).join(','));
 
         await showPanel();
-        check('no Error List in the panel', await errorListTab.count() === 0, JSON.stringify(await win.locator('.part.panel .composite-bar .action-label').evaluateAll(l => l.map(e => e.getAttribute('aria-label')))));
+        check('no Error List in the panel', !await hasErrorList(), JSON.stringify(await panelViews()));
 
         // Ctrl+F5 and F5 from the editor of index.js: VS Code's own (its debugger picker for a folder without launch.json), not the extension's
         await win.keyboard.press('Control+p');
@@ -124,8 +143,7 @@ await part('Node folder', async () => {
         const created = await sh(ws, 'dotnet new sln -n Web --format slnx 2>&1');
         check('(dotnet new sln writes Web.slnx)', existsSync(join(folder, 'Web.slnx')), created);
         await showPanel();
-        check('with a solution the Error List is there', await until(async () => await errorListTab.count() > 0, 30),
-            JSON.stringify(await win.locator('.part.panel .composite-bar .action-label').evaluateAll(l => l.map(e => e.getAttribute('aria-label')))));
+        check('with a solution the Error List is there', await until(hasErrorList, 30), JSON.stringify(await panelViews()));
         await clearToasts(win);
         await win.locator('.editor-instance .view-lines').first().click();
         await win.keyboard.press('Control+F5');

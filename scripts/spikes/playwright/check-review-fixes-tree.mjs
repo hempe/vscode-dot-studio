@@ -281,9 +281,12 @@ const library = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <Ta
             ask = await modal(win);
             if (ask) await ask.press('Remove');
             expected = expected.replace('    <PackageReference Include="Humanizer.Core" Version="2.14.1" />\r\n', '');
-            const removed = await until(win, () => !/"Humanizer\.Core"/.test(app_()), 60);
+            // dotnet remove package writes the project file: it truncates it first, and a read meanwhile gets an empty file (Windows, run
+            // 50408482202: both checks read ""). The file counts as written once it is a project again
+            const written = () => /<\/Project>/.test(app_());
+            const removed = await until(win, () => written() && !/"Humanizer\.Core"/.test(app_()), 60);
             check('Remove on the package Humanizer.Core: only it goes, Humanizer.Core.de stays', removed && /"Humanizer\.Core\.de"/.test(app_()), app_());
-            check('and the project file keeps its comments, blank lines and CRLF (byte for byte)', app_() === expected, JSON.stringify(app_()));
+            check('and the project file keeps its comments, blank lines and CRLF (byte for byte)', await until(win, () => app_() === expected, 10), JSON.stringify(app_()));
         });
 
         await part('build, packages and coverage folders with compiled files', async () => {

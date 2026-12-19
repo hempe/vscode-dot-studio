@@ -76,7 +76,12 @@ try {
     await win.keyboard.press('Enter');
     // Wait for the results: no row is running or queued any more
     const rows = win.locator('.pane-body .monaco-list-row');
-    await rows.first().click();
+    // The list is focused and taken to its top with the keys, not by a click on its first row: after the walks above the list is
+    // scrolled and the first row in the page sits half under the view's header, which takes the click (Windows, run 50408482202)
+    await t.show();
+    await t.list.focus();
+    await win.keyboard.press('Home');
+    await win.waitForTimeout(300);
     const read = () => rows.evaluateAll(l => l.map(e => ({ text: e.innerText.replace(/\s+/g, ' '), state: [...e.querySelectorAll('.codicon')].map(c => c.className).join(' ').match(/testing-(passed|failed|error|queued|running)-icon/)?.[1] ?? '' })));
     for (let i = 0; i < 120; i++) {
         const now = await read();
