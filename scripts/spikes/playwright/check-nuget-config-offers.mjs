@@ -117,7 +117,10 @@ await part('legacy', async () => {
 
             // A build whose restore cannot find the package (dotnet does not read .nuget/NuGet.Config) asks once
             rmSync(join(ws.folder, 'App', 'obj'), { recursive: true, force: true });
-            rmSync(join(ws.work, 'home', '.nuget', 'packages', 'secret.lib'), { recursive: true, force: true });
+            // from the package folder dotnet uses (Windows: not home\.nuget\packages unless NUGET_PACKAGES says so, run 50408482202)
+            const globalPackages = (await sh(ws, 'dotnet nuget locals global-packages --list')).replace(/^[^:]*:\s*/, '').trim();
+            rmSync(join(globalPackages, 'secret.lib'), { recursive: true, force: true });
+            if (!globalPackages.startsWith(ws.work)) console.log(`NOTE  the package folder is outside the run's home: ${globalPackages}`);
             await runCommand(win, 'View: Close All Editors');
             await contextMenu(win, tree, 'Feeds', ['Build']);
             const failed = await notification(win, FAILED, 120);

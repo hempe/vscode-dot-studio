@@ -112,10 +112,14 @@ export async function launch({ work, folder }, { csharp = false, monoDebug = fal
     if (csharp) linkCSharp({ work }, csharp);
     if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
+    // Only into a profile that has not been started yet: copied again, the template took back what an earlier start of this run had stored
+    // (its workspace state: Don't Ask Again was forgotten at the next start when the run's first start had made the template, run 50408482202)
+    const startedMarker = join(work, 'profile', '.shinobi-started');
     // not the logs of the run that made the template: waitForCSharp read an old C# log as this run's (check-refactorings-chinese.mjs)
-    if (warm) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') });
+    if (warm && !existsSync(startedMarker)) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') && src !== join(template, '.shinobi-started') });
     // Modal questions (Update All / Skip) must be in the page, not native dialogs that Playwright cannot see
     mkdirSync(join(work, 'profile/User'), { recursive: true });
+    writeFileSync(startedMarker, '');
     // Context menus, the open/save dialogs and the terminal drawn in the page, where Playwright reaches them
     writeFileSync(join(work, 'profile/User/settings.json'), JSON.stringify({
         'window.dialogStyle': 'custom',
@@ -377,6 +381,9 @@ export function isolateHome(ws) {
     // Windows: NuGet and .NET look at USERPROFILE (package cache) and APPDATA (the user's NuGet.Config), not HOME
     if (process.platform === 'win32') {
         process.env.USERPROFILE = home;
+        // The package cache named, not left to USERPROFILE: NuGet finds the profile folder through Windows (the known folder), and a
+        // package a check deletes from home\.nuget\packages stayed in the runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
+        process.env.NUGET_PACKAGES = join(home, '.nuget', 'packages');
         process.env.APPDATA = join(home, 'AppData', 'Roaming');
         process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
         mkdirSync(process.env.APPDATA, { recursive: true });
