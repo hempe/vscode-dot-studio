@@ -74,7 +74,9 @@
     "workspaceContains:**/*.vbproj",
     "workspaceContains:**/*.fsproj",
     "onStartupFinished",
-    "onView:shinobi-solution-webview"
+    "onView:shinobi-solution-webview",
+    "onLanguage:http",
+    "onView:shinobi.endpointsExplorer"
   ],
   "main": "./out/extension.js",
   "l10n": "./l10n",
@@ -390,6 +392,13 @@
           "name": "%view.shinobi-solution-webview.name%",
           "icon": "$(folder-library)",
           "type": "webview"
+        },
+        {
+          "id": "shinobi.endpointsExplorer",
+          "name": "%view.shinobi.endpointsExplorer.name%",
+          "when": "shinobi.workspaceHasDotnetFiles",
+          "visibility": "collapsed",
+          "icon": "$(globe)"
         }
       ],
       "shinobi-error-list": [
@@ -1074,6 +1083,26 @@
         "command": "shinobi.solutionExplorer.properties",
         "title": "%command.shinobi.solutionExplorer.properties.title%",
         "category": ".NET"
+      },
+      {
+        "command": "shinobi.http.sendRequest",
+        "title": "%command.shinobi.http.sendRequest.title%",
+        "category": "HTTP"
+      },
+      {
+        "command": "shinobi.http.selectEnvironment",
+        "title": "%command.shinobi.http.selectEnvironment.title%",
+        "category": "HTTP"
+      },
+      {
+        "command": "shinobi.endpoints.generateRequest",
+        "title": "%command.shinobi.endpoints.generateRequest.title%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "shinobi.endpoints.refresh",
+        "title": "%command.shinobi.endpoints.refresh.title%",
+        "icon": "$(refresh)"
       }
     ],
     "submenus": [
@@ -2321,6 +2350,18 @@
         {
           "command": "shinobi.solutionExplorer.properties",
           "when": "false"
+        },
+        {
+          "command": "shinobi.http.sendRequest",
+          "when": "editorLangId == http"
+        },
+        {
+          "command": "shinobi.http.selectEnvironment",
+          "when": "editorLangId == http"
+        },
+        {
+          "command": "shinobi.endpoints.generateRequest",
+          "when": "false"
         }
       ],
       "shinobi.solutionExplorer.debug": [
@@ -2377,6 +2418,25 @@
         {
           "command": "shinobi.solutionExplorer.addExistingItemBelow",
           "group": "01_group@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "shinobi.endpoints.refresh",
+          "when": "view == shinobi.endpointsExplorer",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "shinobi.endpoints.generateRequest",
+          "when": "view == shinobi.endpointsExplorer && viewItem == shinobi.endpoint",
+          "group": "inline"
+        },
+        {
+          "command": "shinobi.endpoints.generateRequest",
+          "when": "view == shinobi.endpointsExplorer && viewItem == shinobi.endpoint",
+          "group": "navigation"
         }
       ]
     },
@@ -2507,6 +2567,18 @@
           ".sln"
         ],
         "configuration": "./syntaxes/sln.language.json"
+      },
+      {
+        "id": "http",
+        "aliases": [
+          "HTTP",
+          "http"
+        ],
+        "extensions": [
+          ".http",
+          ".rest"
+        ],
+        "configuration": "./syntaxes/http.language.json"
       }
     ],
     "grammars": [
@@ -2514,6 +2586,15 @@
         "language": "sln",
         "scopeName": "source.solution",
         "path": "./syntaxes/sln.grammar.json"
+      },
+      {
+        "language": "http",
+        "scopeName": "source.http",
+        "path": "./syntaxes/http.grammar.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.json": "json",
+          "meta.embedded.block.xml": "xml"
+        }
       }
     ]
   },

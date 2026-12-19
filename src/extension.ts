@@ -91,6 +91,8 @@ import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExpl
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
+import { registerHttpClient } from './features/httpClient/entry';
+import { registerEndpointsExplorer } from './features/endpoints/entry';
 
 const logger = loggerFn('Extensions');
 
@@ -129,6 +131,9 @@ export function activate(context: vscode.ExtensionContext) {
     void checkCSharpExtension(context);
     initDevCertCheck(context);
     registerInlineValues(context);
+    // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)
+    registerHttpClient(context);
+    registerEndpointsExplorer(context);
     new EditorConfigHint().register(context);
     initAspireHints(context);
     // An AppHost starts through Microsoft's Aspire extension once it is installed (and as a coreclr program again without it)

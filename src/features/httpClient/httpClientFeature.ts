@@ -57,7 +57,7 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         }
         const environment = chosenEnvironment(editor.document.uri);
         environmentStatus.text = `$(server-environment) ${environment ?? t('No environment')}`;
-        environmentStatus.tooltip = t('The environment of http-client.env.json the .http file\'s requests use; click to choose another');
+        environmentStatus.tooltip = t('The environment of http-client.env.json that the requests of .http files use; click to choose another');
         environmentStatus.show();
     };
 
