@@ -239,6 +239,15 @@ export function check(name, ok, detail = '') {
     if (!ok) process.exitCode = 1;
 }
 
+// The same path, also when one spells the drive letter in lower case (VS Code's Uri.fsPath: c:\...) and the other
+// in upper case (node, the shell: C:\...); only the drive letter, the rest must match as it is
+export const samePath = (a, b) => typeof a === 'string' && typeof b === 'string'
+    && a.replace(/^[a-z]:/i, d => d.toUpperCase()) === b.replace(/^[a-z]:/i, d => d.toUpperCase());
+
+// `dotnet` at the start of a command line in a task terminal: VS Code writes the program it resolved for a
+// ProcessExecution('dotnet'), on Windows "C:\Program Files\dotnet\dotnet.EXE" (with a space), on Linux "dotnet"
+export const DOTNET_IN_TERMINAL = String.raw`(?:[^\s*][^*\n]*?[\\/])?dotnet(?:\.[Ee][Xx][Ee])?`;
+
 // A name ending in * matches the start of the row's text (a package row carries its version)
 export const rowByName = (frame, name) => frame.locator('.tree-node').filter({ has: frame.locator(name.endsWith('*') ? `xpath=.//*[starts-with(normalize-space(.), "${name.slice(0, -1)}")]` : `xpath=.//*[normalize-space(.)="${name}"]`) }).first();
 

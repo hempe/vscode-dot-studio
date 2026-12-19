@@ -16,7 +16,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt,
-    modal, waitForToast, clearToasts, terminalText, isolateHome, sh, settle, part, check,
+    modal, waitForToast, clearToasts, terminalText, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 
 const ws = prepareFixture('entity-framework');
@@ -92,7 +92,7 @@ try {
         check('the migration files appear', await until(() => !!migrationFile('Initial') && migrations().some(f => /ShopContextModelSnapshot\.cs$/.test(f)), 180), JSON.stringify(migrations()));
         await until(taskEnded, 60);
         const text = await terminal();
-        check('the terminal ran dotnet ef migrations add with the project and the context', /dotnet ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext/.test(text), text.slice(-800));
+        check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
         check('a web project is its own startup project (no --startup-project)', !/migrations add Initial[^*]*--startup-project/.test(text), text.slice(-800));
         await clearToasts(win);
     });
@@ -144,7 +144,7 @@ try {
         check('the library\'s migration files appear', await until(() => !!migrationFile('Inventory', 'Shop.Data'), 180), JSON.stringify(migrations('Shop.Data')));
         await until(taskEnded, 60);
         const text = await terminal();
-        check('the command names the web project as --startup-project', /dotnet ef migrations add Inventory --project \S*Shop\.Data\.csproj --startup-project \S*Shop\.Web\.csproj --context Shop\.Data\.InventoryContext/.test(text), text.slice(-800));
+        check('the command names the web project as --startup-project', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Inventory --project \S*Shop\.Data\.csproj --startup-project \S*Shop\.Web\.csproj --context Shop\.Data\.InventoryContext`).test(text), text.slice(-800));
     });
 
     // Three migrations of ShopContext for the next parts: Initial (applied), AddPrice and AddStock (not applied)
@@ -236,7 +236,7 @@ try {
         check('forward: the database is at AddStock', await until(async () => (await applied()).length === 3, 180), JSON.stringify(await efList()).slice(0, 800));
         await until(taskEnded, 60);
         const text = await terminal();
-        check('in the terminal: dotnet ef database update <migration>', new RegExp(`dotnet ef database update ${migrationId('AddStock')} --project`).test(text), text.slice(-800));
+        check('in the terminal: dotnet ef database update <migration>', new RegExp(`${DOTNET_IN_TERMINAL} ef database update ${migrationId('AddStock')} --project`).test(text), text.slice(-800));
 
         // Back: asks; Cancel does nothing
         await contextMenu(win, tree, 'Shop.Web', ef(['Update Database to Migration...']));

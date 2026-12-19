@@ -16,6 +16,7 @@ import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
 import { itemNameProblem } from '../project/itemNames';
 import { projectFileKind } from '../../parsers/projectKind';
+import { upperCaseDrive } from '../../core/windowsPath';
 
 const log = logger('Templates');
 const RECENT_PROJECT_TEMPLATES = 'shinobi.recentProjectTemplates';
@@ -145,7 +146,7 @@ export async function newSolutionWizard(): Promise<WizardInit> {
         kind: 'project',
         title: t('Create a New Project'),
         templates: [...solutionTemplates, ...projectTemplates],
-        location: solutionWorkspaceFolder()?.uri.fsPath ?? os.homedir(),
+        location: upperCaseDrive(solutionWorkspaceFolder()?.uri.fsPath ?? os.homedir()),
         preferredValues: {},
         newSolution: true,
     };

@@ -36,6 +36,7 @@ import { handleMultiAction, multiSelectActions } from './actions/multiSelect';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import { NodeIdString } from '../../types/nodeId';
+import { upperCaseDrive } from '../../core/windowsPath';
 
 const log = logger('SolutionActionService');
 
@@ -211,7 +212,7 @@ export class SolutionActionService {
                 break;
 
             case 'copyFullPath':
-                await vscode.env.clipboard.writeText(nodeId.path);
+                await vscode.env.clipboard.writeText(upperCaseDrive(nodeId.path));
                 break;
 
             case 'rename':
