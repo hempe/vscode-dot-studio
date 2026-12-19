@@ -521,13 +521,28 @@ describe('TestExplorer', () => {
                 startVsTest: async (project: any, port: number) => replayVsTest(project.projectPath === nunit ? 'MissingRuntime-discover' : 'XUnit2Tests-discover')(port),
             }).refresh(false);
 
-            expect(mock.controller.items.get(nunit).error).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
+            // The missing runtime is named plainly (#9), instead of the test host's own text
+            expect(mock.controller.items.get(nunit).error).toBe('net9.0: the .NET 9.0 runtime is not installed');
             expect(mock.controller.items.get(nunit).children.size).toBe(0);
             expect(mock.controller.items.get(xunit2).error).toBeUndefined();
             // Also on the row itself: VS Code shows the error of an item already in the tree, without children, only once the tree is
             // drawn again (a run, Clear All Results); until then the row said nothing (the 1.4 gate, check-multi-target-tests.mjs)
-            expect(mock.controller.items.get(nunit).description).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
-            expect(mock.controller.items.get(nunit).description).not.toContain('\n');
+            expect(mock.controller.items.get(nunit).description).toBe('net9.0: the .NET 9.0 runtime is not installed');
+            expect(mock.controller.items.get(xunit2).description).toBe('');
+        });
+
+        it('puts the first line of any other discovery error on the row', async () => {
+            await vstestExplorer('XUnit2Tests-discover', {
+                startVsTest: async (project: any, port: number) => {
+                    if (project.projectPath === nunit) {
+                        throw new Error('\nThe test host crashed.\nStack trace follows');
+                    }
+                    return replayVsTest('XUnit2Tests-discover')(port);
+                },
+            }).refresh(false);
+
+            expect(mock.controller.items.get(nunit).error).toBe('Discovering tests failed: \nThe test host crashed.\nStack trace follows');
+            expect(mock.controller.items.get(nunit).description).toBe('Discovering tests failed: The test host crashed.');
             expect(mock.controller.items.get(xunit2).description).toBe('');
         });
 

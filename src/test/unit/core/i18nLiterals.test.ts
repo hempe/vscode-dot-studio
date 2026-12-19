@@ -33,6 +33,9 @@ const ALLOWED = new Set<string>([
     'src/services/shared/ratingPromptVsCode.ts: Open VSX',
     'src/services/templates/templateService.ts: `${name}.cs`', // a file name (the C# extension), put into "{0} already exists."
     'src/webview/providers/ResxEditorProvider.ts: `${base}.${name}.resx`', // a file name (a new culture file), put into "{0} already exists."
+    // An XML syntax error of a .resx file (`Bad tag (offset 120)`), shown inside the translated "{0} could not be read: {1}" like a
+    // compiler's message; resxDocument.ts is shared with the webview, which cannot use core/i18n
+    'src/services/resx/resxDocument.ts: `${message} (offset ${offset})`',
     'src/services/debug/hotReload/hotReloadCommand.ts: `${path.basename(projectPath, path.extname(projectPath))} (watch)`', // terminal name: the project and the `dotnet watch` command
     // Thrown errors that only a bug shows: what the tree or a check before asks for is missing (a node of the tree not in the
     // solution file, an id the extension made). English, for the bug report; the messages around them are translated (issue #49)
