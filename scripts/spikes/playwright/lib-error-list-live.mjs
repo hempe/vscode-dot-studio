@@ -6,7 +6,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText } from './lib.mjs';
 import { waitForCSharp } from './lib-refactor.mjs';
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
@@ -126,6 +126,7 @@ export async function errorListLive(csharp) {
  * in the tasks.json the C# extension generates) and -tl:off (`dotnet build` uses the terminal logger in a terminal, which ignores
  * ForceNoAlign). Otherwise, on Windows, a message in a long path is broken at the terminal's width and `$msCompile` reads
  * `\Order.cs(15,13): warning ...` with no folder (Miscellaneous Files, cannot be opened): docs/error-list.md.
+ * The tasks clear their terminal when they start, so the check sees each build's end ("Terminal will be reused") and its warnings.
  */
 export async function errorListLiveTasks(csharp) {
     const ws = prepareWorkspace({});
@@ -133,9 +134,9 @@ export async function errorListLiveTasks(csharp) {
     const tasks = JSON.parse(readFileSync(tasksJson, 'utf8'));
     tasks.tasks.push(
         { label: 'my build', type: 'shell', command: 'echo ran > my-build-ran.txt; dotnet build Contoso.slnx -tl:off /property:GenerateFullPaths=true "/consoleloggerparameters:NoSummary;ForceNoAlign"',
-            group: { kind: 'build', isDefault: true }, problemMatcher: '$msCompile' },
+            group: { kind: 'build', isDefault: true }, problemMatcher: '$msCompile', presentation: { clear: true } },
         { label: 'my msbuild', type: 'process', command: 'dotnet', args: ['msbuild', 'Contoso.slnx', '-tl:off', '/property:GenerateFullPaths=true', '/consoleloggerparameters:NoSummary;ForceNoAlign'],
-            problemMatcher: { base: '$msCompile' } },
+            problemMatcher: { base: '$msCompile' }, presentation: { clear: true } },
     );
     writeFileSync(tasksJson, JSON.stringify(tasks, null, 4));
     const order = join(ws.folder, 'src/Shop.Core/Orders/Order.cs');
@@ -151,11 +152,16 @@ export async function errorListLiveTasks(csharp) {
         throw new Error(`no frame with ${selector}`);
     };
     const written = () => existsSync(dll) ? statSync(dll).mtimeMs : 0;
-    /** Runs a build and waits until Shop.Core.dll is written again */
+    /** The task's terminal when its last build ended: what `$msCompile` read (printed when an entry lost its folder) */
+    let output = '';
+    /** Runs a build and waits until Shop.Core.dll is written again and the task has ended (its problem matcher has delivered all and
+     *  cleared the entries of the build before: the dll is written before that) */
     const build = async start => {
         const before = written();
         await start();
         for (let i = 0; i < 120 && written() === before; i++) await win.waitForTimeout(1000);
+        for (let i = 0; i < 60 && !/Terminal will be reused|press any key to close/i.test(output = await terminalText(win)); i++) await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000);
         return written() !== before;
     };
     const ctrlShiftB = async () => {
@@ -189,10 +195,14 @@ export async function errorListLiveTasks(csharp) {
         };
         /** The build's CS0168 knows its file: listed under its project, not Miscellaneous Files (what a path cut at the terminal's width
          *  gives); on a failure the path the problem matcher gave (the File cell's tooltip) */
+        /** Every row: code, project and the path the problem matcher gave (the File cell's tooltip) */
+        const rows = async () => el.locator('tbody tr.row').evaluateAll(trs => trs.map(tr =>
+            [...tr.querySelectorAll('td')].slice(1, 5).map((td, i) => i === 3 ? td.getAttribute('title') : td.textContent?.trim()).filter((_, i) => i !== 1).join(' | ')));
+        /** The task's terminal lines with the warnings, as they are (a line broken in a path shows here) */
+        const warningLines = () => JSON.stringify(output.split('\n').filter(l => /CS0168|CS8602|Order\.cs|PriceCalculator\.cs/.test(l)));
         const expectInProject = async when => {
-            const row = el.locator('tbody tr.row', { hasText: 'CS0168' });
-            const project = (await row.locator('td:nth-child(4)').innerText().catch(() => '')).trim();
-            check(`${when}: the build's CS0168 is in Shop.Core`, project === 'Shop.Core', `${project} (path ${JSON.stringify(await row.locator('td:nth-child(5)').getAttribute('title').catch(() => null))})`);
+            const project = (await el.locator('tbody tr.row', { hasText: 'CS0168' }).locator('td:nth-child(4)').innerText().catch(() => '')).trim();
+            check(`${when}: the build's CS0168 is in Shop.Core`, project === 'Shop.Core', `${project}; rows ${JSON.stringify(await rows())}; terminal ${warningLines()}`);
         };
         let listed = await waitFor(['CS0168', 'CS8602'], 90);
         check('after "my build": CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
@@ -227,7 +237,8 @@ export async function errorListLiveTasks(csharp) {
                 }
                 check(`${name} builds`, await build(start));
                 listed = await waitFor(['CS0168', 'CS8602'], 90);
-                check(`${name} counts as a build: the closed file's changed result (CS0168) shows`, JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+                check(`${name} counts as a build: the closed file's changed result (CS0168) shows`, JSON.stringify(listed) === '["CS0168","CS8602"]',
+                    `${JSON.stringify(listed)}; rows ${JSON.stringify(await rows())}; terminal ${warningLines()}`);
                 await expectInProject(`after ${name}`);
             });
         }
