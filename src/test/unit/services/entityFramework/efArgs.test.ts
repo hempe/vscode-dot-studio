@@ -1,5 +1,5 @@
 import {
-    efArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+    bundleFileName, currentRuntime, efArgs, efBundleArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from '../../../../services/entityFramework/efArgs';
 
 describe('Entity Framework tool arguments', () => {
@@ -101,5 +101,37 @@ describe('Entity Framework migrations: list, script, update to a migration', () 
 
     it('names the script file after the migrations', () => {
         expect(scriptFileName('Data', '0', '20261211165415_AddRating')).toBe('Data-0-20261211165415_AddRating.sql');
+    });
+});
+
+describe('Entity Framework: list, bundle, optimize', () => {
+    const target = { project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj' };
+
+    it('lists the migrations (Get-Migration) and optimizes the DbContext (Optimize-DbContext) with the target options', () => {
+        expect(efArgs('listMigrations', target)).toEqual(['ef', 'migrations', 'list', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
+        expect(efArgs('optimizeDbContext', { project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' })).toEqual(['ef', 'dbcontext', 'optimize', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
+    });
+
+    it('bundles into the chosen file, overwriting it (the save dialog asked), for this machine or a runtime, self-contained when asked', () => {
+        expect(efBundleArgs(target, { output: '/w/efbundle' })).toEqual([
+            'ef', 'migrations', 'bundle', '--output', '/w/efbundle', '--force', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
+        expect(efBundleArgs({ project: '/w/Web/Web.csproj' }, { output: '/w/efbundle', runtime: 'linux-x64', selfContained: true })).toEqual([
+            'ef', 'migrations', 'bundle', '--output', '/w/efbundle', '--force', '--self-contained', '--target-runtime', 'linux-x64', '--project', '/w/Web/Web.csproj']);
+        expect(efBundleArgs({ project: 'c:\\w\\Web.csproj' }, { output: 'c:\\w\\efbundle.exe', runtime: 'win-x64' })).toEqual([
+            'ef', 'migrations', 'bundle', '--output', 'C:\\w\\efbundle.exe', '--force', '--target-runtime', 'win-x64', '--project', 'C:\\w\\Web.csproj']);
+    });
+
+    it('names the bundle efbundle, with .exe for Windows', () => {
+        expect(bundleFileName('linux-x64')).toBe('efbundle');
+        expect(bundleFileName('osx-arm64')).toBe('efbundle');
+        expect(bundleFileName('win-x64')).toBe('efbundle.exe');
+        expect(bundleFileName('win-arm64')).toBe('efbundle.exe');
+    });
+
+    it('knows the runtime identifier of this machine', () => {
+        expect(currentRuntime('win32', 'x64')).toBe('win-x64');
+        expect(currentRuntime('linux', 'arm64')).toBe('linux-arm64');
+        expect(currentRuntime('darwin', 'arm64')).toBe('osx-arm64');
+        expect(currentRuntime('linux', 'ia32')).toBe('linux-x86');
     });
 });

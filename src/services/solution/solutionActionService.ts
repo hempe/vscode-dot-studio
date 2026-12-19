@@ -177,6 +177,9 @@ export class SolutionActionService {
             case 'removeMigration':
             case 'updateDatabaseToMigration':
             case 'generateScript':
+            case 'listMigrations':
+            case 'bundleMigrations':
+            case 'optimizeDbContext':
                 await runEfAction(cmd.action, nodeId.path);
                 break;
 

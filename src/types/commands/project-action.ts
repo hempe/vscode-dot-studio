@@ -336,6 +336,21 @@ export declare type GenerateScriptActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ListMigrationsActionCmd = {
+    readonly action: 'listMigrations';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type BundleMigrationsActionCmd = {
+    readonly action: 'bundleMigrations';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type OptimizeDbContextActionCmd = {
+    readonly action: 'optimizeDbContext';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UnloadProjectActionCmd = {
     readonly action: 'unloadProject';
     readonly nodeId: NodeIdString;
@@ -475,6 +490,9 @@ export type ProjectActionCmd =
     | RemoveMigrationActionCmd
     | UpdateDatabaseToMigrationActionCmd
     | GenerateScriptActionCmd
+    | ListMigrationsActionCmd
+    | BundleMigrationsActionCmd
+    | OptimizeDbContextActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
     | LoadDirectDependenciesActionCmd
