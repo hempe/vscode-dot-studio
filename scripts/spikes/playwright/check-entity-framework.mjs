@@ -51,6 +51,20 @@ try {
     const toastText = async () => JSON.stringify(await win.locator('.notification-toast').allInnerTexts());
     /** The terminal text on one line: long commands wrap */
     const terminal = async () => (await terminalText(win)).replace(/\s*\n\s*/g, '');
+    /**
+     * Records the terminal from now on (read every 300 ms, so a command line that scrolls out of the visible rows under a long output
+     * stays); the returned function stops and gives the rows seen, without any whitespace: a row that wraps at a space loses it
+     */
+    const recordTerminal = () => {
+        const seen = new Set();
+        let on = true;
+        const read = async () => { for (const line of (await terminalText(win)).split('\n')) seen.add(line); };
+        // ends with the window too (a part that failed before it asked for the text)
+        const loop = (async () => { try { while (on) { await read(); await win.waitForTimeout(300); } } catch { /* window closed */ } })();
+        return async () => { on = false; await loop; await read(); return [...seen].join('').replace(/\s+/g, ''); };
+    };
+    /** `dotnet` (a path before it, .exe on Windows) in the whitespace-free text of recordTerminal */
+    const DOTNET_NO_SPACE = String.raw`dotnet(?:\.exe)?`;
     const taskEnded = async () => /Terminal will be reused|press any key to close/i.test(await terminalText(win));
     const ef = path => ['Entity Framework', ...path];
     await expandPath(win, tree, ['Shop']);
@@ -232,13 +246,15 @@ try {
 
     await part('list migrations', async () => {
         await contextMenu(win, tree, 'Shop.Web', ef(['List Migrations']));
+        const recorded = recordTerminal();
         await pickQuick(win, /ShopContext/, 180);
         // Initial is applied, AddPrice and AddStock are not
         const listed = await until(async () => new RegExp(`${migrationId('AddStock')} \\(Pending\\)`).test(await terminal()), 180);
         await until(taskEnded, 60);
         const text = await terminal();
+        const all = await recorded();
         check('the terminal ran dotnet ef migrations list with the project and the context',
-            new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations list --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationslist--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`).test(all), all.slice(-800));
         check('and lists the migrations, (Pending) after those the database does not have',
             listed && new RegExp(`${migrationId('Initial')}(?! \\(Pending)`).test(text) && new RegExp(`${migrationId('AddPrice')} \\(Pending\\)`).test(text), text.slice(-800));
     });
@@ -285,12 +301,13 @@ try {
         const contained = await quickItems(win);
         check('self-contained: No and Yes', /^No/.test(contained[0] ?? '') && /^Yes/.test(contained[1] ?? ''), JSON.stringify(contained));
         await pickQuick(win, /^No/);
+        const recorded = recordTerminal();
         await answerFileDialog(win, bundle);
         check('the bundle is written where the save dialog said', await until(() => existsSync(bundle), 300), readdirSync(ws.folder).join(', '));
         await until(taskEnded, 60);
-        const text = await terminal();
+        const text = await recorded();
         check('the terminal ran dotnet ef migrations bundle with the output, --force, the project and the context',
-            new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations bundle --output \S*efbundle(\.exe)? --force --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationsbundle--output\S*?efbundle(\.exe)?--force--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`).test(text), text.slice(0, 1500));
         const db = join(ws.folder, 'bundle.db');
         const run = await sh(ws, `"${bundle}" --connection "Data Source=${db}" 2>&1`);
         check('the bundle applies the three migrations to a new database', /Applying migration .*_AddStock/.test(run) && /Done/.test(run) && existsSync(db), run.slice(-800));
@@ -299,12 +316,13 @@ try {
     await part('optimize dbcontext', async () => {
         const model = join(web, 'CompiledModels', 'ShopContextModel.cs');
         await contextMenu(win, tree, 'Shop.Web', ef(['Optimize DbContext']));
+        const recorded = recordTerminal();
         await pickQuick(win, /ShopContext/, 180);
         check('the compiled model is written to CompiledModels/', await until(() => existsSync(model), 240), existsSync(join(web, 'CompiledModels')) ? readdirSync(join(web, 'CompiledModels')).join(', ') : 'no CompiledModels');
         await until(taskEnded, 60);
-        const text = await terminal();
+        const text = await recorded();
         check('the terminal ran dotnet ef dbcontext optimize with the project and the context',
-            new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef dbcontext optimize --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`).test(text), text.slice(0, 1500));
     });
 
     await part('unloaded project', async () => {
