@@ -24,6 +24,7 @@ import { openNewProjectWizard, TemplateWizardPanel } from '../../webview/provide
 import { openScaffoldWizard } from '../../webview/providers/ScaffoldWizardPanel';
 import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
+import { addAspireOrchestratorSupport } from '../aspire/orchestrationCommand';
 import { runEfAction } from '../entityFramework/efCommands';
 import { handleConvertToCentralPackageManagement } from '../nuget/convertToCentralCommand';
 
@@ -329,6 +330,10 @@ export class SolutionActionService {
 
             case 'addServiceReference':
                 await addServiceReference(nodeId.path);
+                break;
+
+            case 'addAspireOrchestratorSupport':
+                await addAspireOrchestratorSupport(nodeId.path);
                 break;
 
             case 'addScaffoldedItem': {

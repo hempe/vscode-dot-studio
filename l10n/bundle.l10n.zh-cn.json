@@ -1567,5 +1567,21 @@
   "An API controller with REST actions to create, read, update, delete and list entities, using Entity Framework.": "使用 Entity Framework、具有创建、读取、更新、删除和列出实体的 REST 操作的 API 控制器。",
   "An empty Razor page with its PageModel class.": "空的 Razor 页面及其 PageModel 类。",
   "Razor pages to create, read, update, delete and list entities (Create, Delete, Details, Edit, Index), using Entity Framework.": "使用 Entity Framework 创建、读取、更新、删除和列出实体的 Razor 页面 (Create、Delete、Details、Edit、Index)。",
-  "ASP.NET Core Identity: its pages (login, register, account management) to override, with a DbContext for the users.": "ASP.NET Core 标识：可替代的页面（登录、注册、帐户管理），以及用户的 DbContext。"
+  "ASP.NET Core Identity: its pages (login, register, account management) to override, with a DbContext for the users.": "ASP.NET Core 标识：可替代的页面（登录、注册、帐户管理），以及用户的 DbContext。",
+  "{0} is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: {1}": "{0} 已加入 .NET Aspire 编排，但部分代码无法自动放置。请手动添加：{1}",
+  "{0} is registered in {1} and uses {2}.": "{0} 已在 {1} 中注册，并使用 {2}。",
+  "{0} targets {1}, and the installed .NET Aspire templates make projects for {2} or later, which {0} cannot reference. Change its target framework first.": "{0} 的目标框架是 {1}，而已安装的 .NET Aspire 模板创建的是 {2} 或更高版本的项目，{0} 无法引用它们。请先更改其目标框架。",
+  "{0} was registered in {1} already; it uses {2}.": "{0} 已在 {1} 中注册；它使用 {2}。",
+  "Adding .NET Aspire orchestration...": "正在添加 .NET Aspire 编排...",
+  "Add .NET Aspire orchestration to {0}?": "要为 {0} 添加 .NET Aspire 编排吗？",
+  "Creates the project {0} with dotnet new and adds it to the solution, registers {1} in the AppHost and references ServiceDefaults from it.": "使用 dotnet new 创建项目 {0} 并将其添加到解决方案，在 AppHost 中注册 {1}，并让它引用 ServiceDefaults。",
+  "Creates the projects {0} and {1} with dotnet new and adds them to the solution, registers {2} in the AppHost and references ServiceDefaults from it.": "使用 dotnet new 创建项目 {0} 和 {1} 并将它们添加到解决方案，在 AppHost 中注册 {2}，并让它引用 ServiceDefaults。",
+  "Creating {0} failed: {1}": "创建 {0} 失败：{1}",
+  "Installing the .NET Aspire project templates...": "正在安装 .NET Aspire 项目模板...",
+  "Installing the .NET Aspire project templates failed: {0}": "安装 .NET Aspire 项目模板失败：{0}",
+  ".NET Aspire orchestration is added to web and worker projects; {0} is neither.": ".NET Aspire 编排只能添加到 Web 项目和辅助角色项目；{0} 都不是。",
+  "The AppHost to register {0} in": "要在其中注册 {0} 的 AppHost",
+  "The .NET Aspire project templates are not installed. Install them with dotnet new install Aspire.ProjectTemplates?": "未安装 .NET Aspire 项目模板。要使用 dotnet new install Aspire.ProjectTemplates 安装吗？",
+  "The reference from {0} to {1} could not be added: {2}": "无法添加从 {0} 到 {1} 的引用：{2}",
+  "The ServiceDefaults project for {0}": "{0} 的 ServiceDefaults 项目"
 }

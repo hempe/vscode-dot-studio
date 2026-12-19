@@ -50,6 +50,12 @@ describe('TreeNode context menu context', () => {
         expect(contexts(container).map(context => context.inTestProject)).toEqual([undefined, undefined, undefined]);
     });
 
+    it('marks web and worker projects that can get Aspire orchestration, only the project row', () => {
+        const { container } = render(<TreeNode {...props} node={{ ...project(false), canAddAspireOrchestration: true }} />);
+
+        expect(contexts(container).map(context => context.canAddAspireOrchestration)).toEqual([true, undefined, undefined]);
+    });
+
     it('marks a web project and everything in it, for Add New Scaffolded Item...; not an unloaded one', () => {
         const web = (isUnloaded: boolean): ProjectNode => ({ ...project(false), isWebProject: true, isUnloaded });
         expect(contexts(render(<TreeNode {...props} node={web(false)} />).container).map(context => context.inWebProject)).toEqual([true, true, true]);
