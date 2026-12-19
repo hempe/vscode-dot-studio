@@ -7,22 +7,30 @@
 //   (the ReSharper warning, not "A C# extension is needed"), and its button opens the C# extension's page, where it can be enabled
 // - side by side: both enabled: no warning of ours, ReSharper is running (its setup tab opens), and F5 on a console project still
 //   starts it with the C# extension's debugger (vsdbg): ReSharper's own `coreclr` debugger stays out while it is not set up
+// - turned off without ReSharper (#81, a profile of its own): the general warning says the C# extension is installed but turned off and
+//   offers Show (its page, Enable), not Install (which did nothing for an installed extension). OBSERVE=1 clicks the first button
+//   instead and prints what happens (how #81 was seen with 1.4.0's Install)
 import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure } from './lib.mjs';
 
-const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
-const folder = join(work, 'Hello');
-const project = join(folder, 'Hello');
-mkdirSync(project, { recursive: true });
-mkdirSync(join(folder, '.vscode'), { recursive: true });
-writeFileSync(join(folder, '.vscode/settings.json'), '{}');
-writeFileSync(join(folder, 'Demo.slnx'), '<Solution>\n  <Project Path="Hello/Hello.csproj" />\n</Solution>\n');
-writeFileSync(join(project, 'Hello.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net8.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n</Project>\n');
-writeFileSync(join(project, 'Program.cs'), 'File.WriteAllText("started.json", "{}");\nConsole.WriteLine("HELLO-MARKER");\n');
-execSync('dotnet restore Demo.slnx', { cwd: folder, stdio: 'ignore' });
-const ws = { work, folder };
+/** A copy of the Hello console solution (restored) in a work folder of its own, so each copy has its own profile */
+function helloWorkspace() {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
+    const folder = join(work, 'Hello');
+    const project = join(folder, 'Hello');
+    mkdirSync(project, { recursive: true });
+    mkdirSync(join(folder, '.vscode'), { recursive: true });
+    writeFileSync(join(folder, '.vscode/settings.json'), '{}');
+    writeFileSync(join(folder, 'Demo.slnx'), '<Solution>\n  <Project Path="Hello/Hello.csproj" />\n</Solution>\n');
+    writeFileSync(join(project, 'Hello.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net8.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n</Project>\n');
+    writeFileSync(join(project, 'Program.cs'), 'File.WriteAllText("started.json", "{}");\nConsole.WriteLine("HELLO-MARKER");\n');
+    execSync('dotnet restore Demo.slnx', { cwd: folder, stdio: 'ignore' });
+    return { work, folder, project };
+}
+const ws = helloWorkspace();
+const project = ws.project;
 
 // The C# extension linked before anything is installed into the profile (lib.mjs linkCSharp), then ReSharper
 linkCSharp(ws, true, { microsoftOnly: true });
@@ -78,11 +86,17 @@ await part('side by side', async () => {
 const visibleActions = win => win.locator('.extension-editor .header .actions-container .action-label')
     .evaluateAll(labels => labels.filter(label => label.offsetParent !== null).map(label => label.textContent.trim()).filter(Boolean)).catch(() => []);
 
-await part('turned off', async () => {
-    // Turned off as a user does it (Extensions view > C# > Disable), not with --disable-extension: an extension "disabled by the
-    // environment" has no Enable button on its page
+/** Turns the C# extension off as a user does it (Extensions view > C# > Disable), not with --disable-extension: an extension "disabled
+ *  by the environment" has no Enable button on its page */
+async function turnOffCSharp(workspace) {
+    // The first start of a run keeps its profile as the template of the later ones (lib.mjs launch), with the extensions it turned off:
+    // that start must not be this one, or every later window of the run starts with the C# extension off
+    if (!existsSync(join(tempRoot, 'shinobi-pw-profile-template'))) {
+        const first = await launch(helloWorkspace());
+        await first.app.close();
+    }
     {
-        const { app, win } = await launch(ws, { csharp: true, microsoftOnly: true });
+        const { app, win } = await launch(workspace, { csharp: true, microsoftOnly: true });
         try {
             // from the Solution Explorer (the keys would go to ReSharper's setup tab, which has the focus at the start)
             await settle(win, await openSolutionExplorer(win));
@@ -106,22 +120,57 @@ await part('turned off', async () => {
             await app.close();
         }
     }
+}
+
+/** Clicks the warning's Show button (in the notification centre) and checks that the C# extension's page opens with Enable */
+async function showOpensPageWithEnable(win, warning, id, shot) {
+    await win.locator('.notifications-center .notification-list-item').filter({ hasText: warning }).getByRole('button', { name: `Show ${id}` }).click();
+    let tabs = [];
+    for (let i = 0; i < 20 && !(tabs = await editorTabs(win)).some(tab => /^Extension: /.test(tab)); i++) await win.waitForTimeout(500);
+    check('Show opens the C# extension\'s page', tabs.some(tab => /^Extension: C#/.test(tab)), JSON.stringify(tabs));
+    // The page offers Enable (the extension is installed but turned off); Install where it is missing
+    let actions = [];
+    for (let i = 0; i < 30 && !(actions = await visibleActions(win)).some(action => /^Enable/.test(action)); i++) await win.waitForTimeout(500);
+    if (process.env.PW_SHOTS) await win.screenshot({ path: join(process.env.PW_SHOTS, shot) });
+    check('the page offers Enable', actions.some(action => /^Enable/.test(action)), JSON.stringify(actions));
+}
+
+await part('turned off', async () => {
+    await turnOffCSharp(ws);
     const { app, win } = await launch(ws, { csharp: true, microsoftOnly: true });
     try {
         const text = await waitForNotification(win, OURS, 60);
         check('the ReSharper warning, not "A C# extension is needed"', !!text?.includes(WARNING), String(text));
         const id = text?.match(/Show (\S+)/)?.[1];
         check('its button is Show <the C# extension>', id === 'ms-dotnettools.csharp' || id === 'muhammad-sammy.csharp', String(text));
-        const button = win.locator('.notifications-center .notification-list-item').filter({ hasText: 'ReSharper for VS Code is installed without' }).getByRole('button', { name: `Show ${id}` });
-        await button.click();
-        let tabs = [];
-        for (let i = 0; i < 20 && !(tabs = await editorTabs(win)).some(tab => /^Extension: /.test(tab)); i++) await win.waitForTimeout(500);
-        check('Show opens the C# extension\'s page', tabs.some(tab => /^Extension: C#/.test(tab)), JSON.stringify(tabs));
-        // The page offers Enable (the extension is installed but turned off); Install where it is missing
-        let actions = [];
-        for (let i = 0; i < 30 && !(actions = await visibleActions(win)).some(action => /^Enable/.test(action)); i++) await win.waitForTimeout(500);
-        if (process.env.PW_SHOTS) await win.screenshot({ path: join(process.env.PW_SHOTS, 'pw-resharper-extension-page.png') });
-        check('the page offers Enable', actions.some(action => /^Enable/.test(action)), JSON.stringify(actions));
+        await showOpensPageWithEnable(win, 'ReSharper for VS Code is installed without', id, 'pw-resharper-extension-page.png');
+    } finally {
+        await app.close();
+    }
+});
+
+await part('turned off without ReSharper', async () => {
+    // #81: the general warning offered "Install ms-dotnettools.csharp" for a C# extension that is installed and only turned off
+    const plain = helloWorkspace();
+    linkCSharp(plain, true, { microsoftOnly: true });
+    await turnOffCSharp(plain);
+    const { app, win } = await launch(plain, { csharp: true, microsoftOnly: true });
+    try {
+        const text = await waitForNotification(win, /A C# extension is needed/, 60);
+        const item = win.locator('.notifications-center .notification-list-item').filter({ hasText: 'A C# extension is needed' });
+        const buttons = (await item.locator('.monaco-button').allInnerTexts()).map(label => label.trim()).filter(Boolean);
+        console.log(`      the warning: ${text}; its buttons: ${JSON.stringify(buttons)}`);
+        if (process.env.OBSERVE) {
+            // What the old Install button does with a turned-off extension
+            await item.getByRole('button', { name: buttons[0] }).click();
+            await win.waitForTimeout(15000);
+            console.log(`      after ${buttons[0]}: tabs ${JSON.stringify(await editorTabs(win))}, notifications ${JSON.stringify(await notifications(win))}`);
+            await win.screenshot({ path: join(process.env.PW_SHOTS ?? tempRoot, 'pw-observe-install.png') });
+            return;
+        }
+        check('the warning says the C# extension is turned off', !!text && /ms-dotnettools\.csharp is installed but turned off/.test(text), String(text));
+        check('its button is Show ms-dotnettools.csharp, not Install', buttons.includes('Show ms-dotnettools.csharp') && !buttons.some(label => /^Install/.test(label)), JSON.stringify(buttons));
+        await showOpensPageWithEnable(win, 'A C# extension is needed', 'ms-dotnettools.csharp', 'pw-csharp-turned-off-page.png');
     } finally {
         await app.close();
     }

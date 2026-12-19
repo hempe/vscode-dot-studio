@@ -8,10 +8,15 @@ const env = {
     updates: [] as unknown[][],
     infoChoice: undefined as string | undefined,
     infos: [] as string[],
+    /** The folders of the enabled extensions (VS Code's extensions folder holds extensions.json, the list of installed ones) */
+    extensionPaths: [] as string[],
 };
 
 jest.mock('vscode', () => ({
-    extensions: { getExtension: (id: string) => env.installed.includes(id) ? { id } : undefined },
+    extensions: {
+        getExtension: (id: string) => env.installed.includes(id) ? { id } : undefined,
+        get all() { return env.extensionPaths.map((extensionPath, i) => ({ id: `other.extension${i}`, extensionPath })); },
+    },
     env: { get uriScheme() { return env.uriScheme; } },
     window: {
         showWarningMessage: async (message: string, ...items: string[]) => {
@@ -33,6 +38,9 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
 }), { virtual: true });
 
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { checkCSharpExtension, checkOmniSharpForSlnx } from '../../../../services/shared/csharpExtensionCheck';
 
 describe('checkCSharpExtension', () => {
@@ -43,7 +51,49 @@ describe('checkCSharpExtension', () => {
 
     beforeEach(() => {
         state = new Map();
-        Object.assign(env, { installed: [], uriScheme: 'vscode', choice: undefined, warnings: [], commands: [] });
+        Object.assign(env, { installed: [], uriScheme: 'vscode', choice: undefined, warnings: [], commands: [], extensionPaths: [] });
+    });
+
+    describe('a C# extension installed but turned off', () => {
+        /** An extensions folder with extensions.json listing `ids` (as VS Code writes it: lowercase ids) and an enabled extension in it */
+        const extensionsFolder = (ids: string[]) => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-'));
+            fs.writeFileSync(path.join(dir, 'extensions.json'), JSON.stringify(ids.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
+            const enabled = path.join(dir, 'shinobi.dotnet-1.5.0');
+            fs.mkdirSync(enabled);
+            return enabled;
+        };
+
+        test.each([
+            ['vscode', ['ms-dotnettools.csharp'], 'ms-dotnettools.csharp'],
+            ['cursor', ['ms-dotnettools.csharp'], 'ms-dotnettools.csharp'],
+            ['vscode', ['muhammad-sammy.csharp'], 'muhammad-sammy.csharp'],
+            ['vscode', ['muhammad-sammy.csharp', 'ms-dotnettools.csharp'], 'ms-dotnettools.csharp'],
+            ['vscodium', ['ms-dotnettools.csharp', 'muhammad-sammy.csharp'], 'muhammad-sammy.csharp'],
+        ])('in %s with %j says %s is turned off and Show opens its page (Enable), not Install', async (uriScheme, ids, id) => {
+            env.uriScheme = uriScheme;
+            env.extensionPaths = [extensionsFolder(['shinobi.dotnet', ...ids])];
+            env.choice = 'Show';
+            await checkCSharpExtension(context());
+            expect(env.warnings).toEqual([`A C# extension is needed to debug projects and update namespaces. ${id} is installed but turned off.`]);
+            expect(env.commands).toEqual([['extension.open', id]]);
+        });
+
+        test('neither installed (extensions.json without them, or none found): Install as before', async () => {
+            env.extensionPaths = [extensionsFolder(['shinobi.dotnet']), '/nowhere/some.extension-1.0.0'];
+            env.choice = 'Install';
+            await checkCSharpExtension(context());
+            expect(env.warnings).toEqual([expect.stringContaining('Install ms-dotnettools.csharp or muhammad-sammy.csharp')]);
+            expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
+        });
+
+        test('next to ReSharper, Show opens the one that is turned off', async () => {
+            env.installed = ['JetBrains.resharper-code'];
+            env.extensionPaths = [extensionsFolder(['muhammad-sammy.csharp'])];
+            env.choice = 'Show';
+            await checkCSharpExtension(context());
+            expect(env.commands).toEqual([['extension.open', 'muhammad-sammy.csharp']]);
+        });
     });
 
     test.each(['ms-dotnettools.csharp', 'muhammad-sammy.csharp'])('is satisfied by %s', async id => {
