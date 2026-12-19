@@ -48,6 +48,14 @@ const windows = {
         return { work, folder };
     },
     empty: () => ({ work: mkdtempSync(join(tempRoot, 'shinobi-pw-')), folder: null }),
+    // a folder without .NET with a .http file open: the .http client (onLanguage:http) without a solution
+    http: () => {
+        const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
+        const folder = join(work, 'api');
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(join(folder, 'requests.http'), 'GET http://localhost:5000/health\n');
+        return { work, folder, args: [join(folder, 'requests.http')] };
+    },
 };
 
 const median = values => { const s = values.filter(v => v !== undefined).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : undefined; };
@@ -57,7 +65,8 @@ for (const [name, make] of Object.entries(windows)) {
     results[name] = { ms: [], hostMb: [], totalMb: [], texts: [] };
     for (let round = 0; round < rounds; round++) {
         const ws = make();
-        const { app, win } = await launch(ws, withoutExtension ? { extensionPath: null } : {});
+        // EXTENSION_PATH: another build of the extension (the branch it started from, for the numbers before)
+        const { app, win } = await launch(ws, { args: ws.args ?? [], ...(withoutExtension ? { extensionPath: null } : process.env.EXTENSION_PATH ? { extensionPath: process.env.EXTENSION_PATH } : {}) });
         // Activation, the solution's load and the first MSBuild evaluations have settled
         await win.waitForTimeout(20000);
         const tree = processTree(app.process().pid);
