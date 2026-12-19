@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, editorTabs, modal, contextMenu,
-    answerFileDialog, runCommand, pickQuick, terminalText, isolateHome,
+    answerFileDialog, runCommand, pickQuick, terminalText, isolateHome, samePath, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 
 const notes = Object.fromEntries(['n1', 'n2', 'n3', 'n4', 'n5'].map(n => [`src/Shop.Core/Notes/${n}.txt`, `${n}\n`]));
@@ -184,10 +184,12 @@ try {
         await contextMenu(win, tree, 'Catalog', ['Copy Full Path']);
         const wanted = join(ws.folder, 'src/Shop.Core/Catalog');
         let text = '';
-        check('Copy Full Path on a folder puts its full path on the clipboard', await until(async () => (text = await app.evaluate(({ clipboard }) => clipboard.readText())) === wanted, 10), text);
+        check('Copy Full Path on a folder puts its full path on the clipboard', await until(async () => (text = await app.evaluate(({ clipboard }) => clipboard.readText())) && samePath(text, wanted), 10), text);
+        // Visual Studio's spelling, not VS Code's c:\... (#65)
+        if (process.platform === 'win32') check('with the drive letter in upper case', /^[A-Z]:\\/.test(text), text);
         await contextMenu(win, tree, 'Product.cs', ['Copy Full Path']);
         const file = join(ws.folder, 'src/Shop.Core/Catalog/Product.cs');
-        check('and on a file its path', await until(async () => (text = await app.evaluate(({ clipboard }) => clipboard.readText())) === file, 10), text);
+        check('and on a file its path', await until(async () => (text = await app.evaluate(({ clipboard }) => clipboard.readText())) && samePath(text, file), 10), text);
     });
 
     await part('Open in Terminal', async () => {
@@ -298,7 +300,7 @@ try {
         // The task terminal is reused: collect the tasks it runs while the builds go on
         const tasks = new Set();
         const watch = setInterval(async () => {
-            for (const m of (await terminalText(win)).replace(/\n/g, '').matchAll(/Executing task: dotnet build \S*?(Shop\.\w+)\.csproj/g)) tasks.add(m[1]);
+            for (const m of (await terminalText(win)).replace(/\n/g, '').matchAll(new RegExp(String.raw`Executing task: ${DOTNET_IN_TERMINAL} build \S*?(Shop\.\w+)\.csproj`, 'g'))) tasks.add(m[1]);
         }, 300);
         const web = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
         const worker = join(ws.folder, 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll');

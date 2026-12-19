@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { join } from 'node:path';
 import {
     tempRoot, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, quickItems, pickQuick, runCommand,
-    answerFileDialog, isolateHome, writeSln, modal, screenshotFailure, waitForToast,
+    answerFileDialog, isolateHome, writeSln, modal, screenshotFailure, waitForToast, samePath,
 } from './lib.mjs';
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
@@ -155,7 +155,9 @@ await part('Create New Project... in an open folder (both layouts)', async () =>
         check('no solution: the offer to open or create one', !!offer);
         // Left open (#52: the tree waited for its answer and did not show the new solution): the palette's command instead
         const location = await createNewProject(win, 'Hello');
-        check('the location is the opened folder', location === ws.folder, location);
+        check('the location is the opened folder', samePath(location, ws.folder), location);
+        // Visual Studio's spelling, not VS Code's c:\... (#65)
+        if (process.platform === 'win32') check('with the drive letter in upper case', /^[A-Z]:\\/.test(location), location);
         const dir = join(ws.folder, 'Hello');
         check('a solution folder Hello with the solution and the project folder Hello/Hello', await until(() => !!solutionFileIn(dir) && existsSync(join(dir, 'Hello', 'Hello.csproj')), 180), JSON.stringify(existsSync(dir) ? readdirSync(dir) : []));
         check('opens in this window: the tree shows Hello', await waitForRoot(win, 'Hello', 60));

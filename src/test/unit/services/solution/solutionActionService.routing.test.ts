@@ -315,6 +315,12 @@ describe('project actions with the project path', () => {
         await run('copyFullPath', fileNode);
         expect(mockUi.clipboard).toEqual([fileNode.path]);
     });
+
+    it('Copy Full Path writes the drive letter in upper case, as Visual Studio does (VS Code opens folders as c:\\...)', async () => {
+        await run('copyFullPath', { type: 'folder', path: 'c:\\Users\\me\\src\\Shop.Core\\Catalog' });
+        await run('copyFullPath', { type: 'file', path: 'c:\\Users\\me\\src\\Shop.Core\\Catalog\\Product.cs' });
+        expect(mockUi.clipboard).toEqual(['C:\\Users\\me\\src\\Shop.Core\\Catalog', 'C:\\Users\\me\\src\\Shop.Core\\Catalog\\Product.cs']);
+    });
 });
 
 describe('Open in Terminal', () => {
