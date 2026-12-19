@@ -258,6 +258,45 @@ describe('NuGet manager: refresh and package source', () => {
             expect(shownVersion('Acme.Core')).toContain('v5.0.0');
         });
 
+        describe('Updates with a source chosen: the newest version of that feed, as Visual Studio', () => {
+            const onTwo = (id: string, own: string[], other: string[]) => ({
+                ...update(id, 'nuget.org'), versions: own, sourceNames: ['nuget.org', 'birs'], sourceVersions: { 'nuget.org': own, birs: other },
+            });
+            const openTwo = () => {
+                render(<App />);
+                post({
+                    type: 'nugetData',
+                    payload: {
+                        installedPackages: [], projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                        updatesAvailable: [onTwo('Serilog', ['3.0.0', '1.0.0'], ['2.0.0', '1.0.0']), onTwo('Acme.Core', ['2.0.0', '1.0.0'], ['1.0.0'])],
+                        consolidatePackages: [],
+                    },
+                });
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+            };
+            const rowOf = (id: string) => screen.getAllByText(id).map(element => element.closest('[role=option]')).find(Boolean) as HTMLElement;
+
+            it('shows the chosen feed\'s newest version, and leaves out a package that feed has no newer version of', () => {
+                openTwo();
+                expect(rowOf('Serilog').textContent).toContain('v1.0.0 → v3.0.0');
+                choose('birs');
+                expect(rowOf('Serilog').textContent).toContain('v1.0.0 → v2.0.0');
+                expect(screen.queryByText('Acme.Core')).toBeNull();
+                choose('All');
+                expect(rowOf('Acme.Core').textContent).toContain('v1.0.0 → v2.0.0');
+            });
+
+            it('Update Selected takes the chosen feed\'s versions', () => {
+                openTwo();
+                choose('birs');
+                fireEvent.click(screen.getByText('Select all'));
+                sent.length = 0;
+                fireEvent.click(screen.getByText('Update Selected (1)'));
+                const request = sent.find(message => message.type === 'bulkUpdatePackages');
+                expect(request.payload.packages.map((p: { id: string; versions: string[] }) => `${p.id} ${p.versions.join(',')}`)).toEqual(['Serilog 2.0.0,1.0.0']);
+            });
+        });
+
         describe('Block updates: an exact version blocks them, a range keeps them inside it, as in Visual Studio', () => {
             const ranged = (id: string, currentVersion: string) => ({ ...pkg(id), currentVersion, versions: ['4.0.0', '3.5.0', '3.0.0'] });
             const openRanged = () => {

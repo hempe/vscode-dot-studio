@@ -2,10 +2,10 @@
 // (`dotnet nuget list source` agrees, Browse's dropdown follows), Add writes the user's config or the solution's nuget.config, a duplicate name and a bad address show the
 // problem, Remove asks first and edits the file that defined it; with the setting off there is no tab. The Package source dropdown of Browse searches one feed; on Installed
 // every package stays listed with the chosen feed's versions (PrivLib: 2.0.0 from Priv, only its installed 1.0.0 from nuget.org), and the choice holds on Updates, where it
-// filters the list to one feed's packages; Refresh shows a package published meanwhile. The private feed is a folder with packed .nupkg files; HOME is a throwaway one.
+// filters the list to one feed's packages and offers that feed's newest version (Mirror: 2.0.0, Priv: 3.0.0); Refresh shows a package published meanwhile. The private feed is a folder with packed .nupkg files; HOME is a throwaway one.
 // Remove on a source of the solution's nuget.config edits that file only; a source of the machine-wide config (NUGET_COMMON_APPLICATION_DATA points
 // NuGet at a folder of the check instead of /etc/opt) is listed with its file, Remove edits it, and a read-only one is refused with the reason (#41).
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, openNuGetManager, isolateHome, userNuGetConfig, sh, startFeed, check, modal } from './lib.mjs';
 
@@ -25,7 +25,10 @@ writeFileSync(join(lib, 'C.cs'), 'public class C {}');
 const pack = version => sh({ folder: lib }, `dotnet pack -c Release -p:Version=${version} -o "${feed}"`);
 await pack('1.0.0'); await pack('2.0.0');
 const server = await startFeed(feed);
-const mirror = await startFeed(feed); // the same packages on a second feed (#11): a package on two sources shows under each
+// The same packages on a second feed (#11): a package on two sources shows under each. A copy of the folder: the 3.0.0 packed later is on Priv only
+const mirrorDir = join(ws.work, 'mirror-feed');
+cpSync(feed, mirrorDir, { recursive: true });
+const mirror = await startFeed(mirrorDir);
 // The private feed over HTTP, declared before the manager opens (restore needs allowInsecureConnections for http)
 writeFileSync(solutionConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Priv" value="${server.url}" allowInsecureConnections="true" />\n    <add key="Mirror" value="${mirror.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
 // The machine-wide config: NuGet reads <NUGET_COMMON_APPLICATION_DATA or /etc/opt>/NuGet/Config/*.config, on Windows %ProgramFiles(x86)%\\NuGet\\Config
@@ -184,6 +187,17 @@ try {
     await pack('3.0.0');
     await manager.locator('span[title="Refresh"] button').click();
     check('after Refresh the new version shows', await wait(async () => /3\.0\.0/.test(await body()), 40), (await body()).slice(0, 400));
+    // With a source chosen, Updates offers that feed's newest version, as Visual Studio: Mirror has 2.0.0, Priv 3.0.0
+    const privUpdate = () => manager.locator('[role="option"]').filter({ has: manager.getByText('PrivLib', { exact: true }) }).first().innerText();
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'Mirror', exact: true }).click();
+    check('Mirror: PrivLib is offered 2.0.0, its newest there', await wait(async () => /v1\.0\.0 → v2\.0\.0/.test(await privUpdate()), 10), await privUpdate().catch(() => ''));
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'Priv', exact: true }).click();
+    check('Priv: PrivLib is offered 3.0.0', await wait(async () => /v1\.0\.0 → v3\.0\.0/.test(await privUpdate()), 10), await privUpdate().catch(() => ''));
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'All', exact: true }).click();
+    await win.waitForTimeout(1000);
 
     // Remove on a source of the solution's nuget.config: asks, then only its line leaves that file
     await tab('Sources').click();
