@@ -16,6 +16,7 @@ Unreleased.
 
 ### Fixed
 
+- **A failed Start with dotnet watch (Hot Reload) keeps its terminal and says why** ([#66](https://github.com/hempe/vscode-dot-studio/issues/66)): when `dotnet watch` exited with an error (e.g. a `global.json` asking for an SDK that is not installed, a project it cannot load, a crash), VS Code closed the "(watch)" terminal and its output with the reason. The terminal now stays open with the output and "dotnet watch exited with code N. Press any key to close the terminal."; Ctrl+C, closing the terminal and a normal end still close it and end `dotnet watch` and the app, and Ctrl+R still restarts the app. `dotnet watch` now runs in `/bin/sh` (Linux, macOS) or Windows PowerShell inside the terminal.
 - **Live updates for a project under a folder named `build`, `packages`, `coverage`, `.nuget` and the like** ([#75](https://github.com/hempe/vscode-dot-studio/issues/75)): the folders the Solution Explorer skips (`bin`, `obj`, `node_modules`, `.git`, `.vs`, `.vscode`, `packages`, `.nuget`, `TestResults`, `coverage`, `build`) were looked for in the whole path from the workspace folder, or in the absolute path without one, so a project in Nuke's `build/` folder, in a monorepo's `packages/`, or in a repository under `~/build/` or `~/coverage/` got no live updates: an edit of the project file outside the editor and new or deleted files did not change the tree until the solution was opened again. Now only the folders inside the project count.
 ## 1.4.0
 
