@@ -13,11 +13,7 @@ const efRequest: ScaffoldRequest = {
 function fakeDeps(overrides: Partial<ScaffoldDeps> = {}) {
     const events: string[] = [];
     const deps: ScaffoldDeps = {
-        tools: {
-            isInstalled: async () => true,
-            installLocal: async (id, dir) => { events.push(`install tool ${id} in ${dir}`); return { code: 0, output: 'installed' }; },
-        },
-        repositoryDir: () => '/w',
+        ensureTool: async () => true,
         ask: async (message, detail, button) => { events.push(`ask ${message} | ${detail} | ${button}`); return true; },
         progress: (_title, task) => task(),
         projectPackages: async () => [{ id: 'Microsoft.EntityFrameworkCore.Sqlite', version: '10.0.16' }],
@@ -75,14 +71,12 @@ describe('runScaffold', () => {
         expect(events.some(e => e.startsWith('dotnet'))).toBe(false);
     });
 
-    it('no generator: asks, installs it into the repository\'s tool manifest; declined: cancelled', async () => {
-        const installedDeps = fakeDeps({ tools: { isInstalled: async () => false, installLocal: async (id, dir) => { installedDeps.events.push(`install ${id} ${dir}`); return { code: 0, output: '' }; } } });
-        await runScaffold(project, controllers, efRequest, installedDeps.deps);
-        expect(installedDeps.events[0]).toMatch(/^ask Scaffolding needs the dotnet-aspnet-codegenerator tool\. \| Install it into the repository's tool manifest .* \| Install$/);
-        expect(installedDeps.events[1]).toBe('install dotnet-aspnet-codegenerator /w');
-
-        const declined = fakeDeps({ tools: { isInstalled: async () => false, installLocal: async () => ({ code: 0, output: '' }) }, ask: async () => false });
-        expect(await runScaffold(project, controllers, efRequest, declined.deps)).toEqual({ kind: 'cancelled' });
+    it('the generator first (the shared .NET tools offer); not there and not installed: cancelled, nothing else', async () => {
+        const asked: string[] = [];
+        const { deps, events } = fakeDeps({ ensureTool: async dir => { asked.push(dir); return false; } });
+        expect(await runScaffold(project, controllers, efRequest, deps)).toEqual({ kind: 'cancelled' });
+        expect(asked).toEqual([path.dirname(project)]);
+        expect(events).toEqual([]);
     });
 
     it('the generator\'s failure (exit code 0 with a stack trace) is an error with its message', async () => {

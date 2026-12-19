@@ -1,18 +1,16 @@
 import * as path from 'path';
 import { t } from '../../core/i18n';
 import { ScaffoldRequest } from '../../types/scaffolding';
-import { DotnetTools } from './dotnetTool';
-import { ProcessResult } from '../serviceReferences/svcutil';
+import { ProcessResult } from '../tools/dotnetTools';
 import {
-    CODEGENERATOR_TOOL, NameProblem, PROVIDER_PACKAGES, codegeneratorArgs, generatedMainFile, nameProblem, packageVersion, requiredPackages,
+    NameProblem, PROVIDER_PACKAGES, codegeneratorArgs, generatedMainFile, nameProblem, packageVersion, requiredPackages,
     scaffoldFailure, scaffolder,
 } from './scaffolders';
 
 /** What scaffolding needs from VS Code, dotnet and NuGet; replaced in tests */
 export interface ScaffoldDeps {
-    readonly tools: DotnetTools;
-    /** The folder whose tool manifest gets the tool: the workspace folder of the project */
-    repositoryDir(projectDir: string): string;
+    /** The generator is there (restored from the tool manifest, or installed after asking): the shared .NET tools offer */
+    ensureTool(projectDir: string): Promise<boolean>;
     /** A modal question with a detail; true when `button` was pressed */
     ask(message: string, detail: string, button: string): Promise<boolean>;
     progress<T>(title: string, task: () => Promise<T>): Promise<T>;
@@ -76,17 +74,8 @@ export async function runScaffold(projectPath: string, folder: string, request: 
         return error(t('{0} exists already.', mainFile));
     }
 
-    if (!await deps.tools.isInstalled(CODEGENERATOR_TOOL, projectDir)) {
-        if (!await deps.ask(t('Scaffolding needs the dotnet-aspnet-codegenerator tool.'),
-            t("Install it into the repository's tool manifest (.config/dotnet-tools.json)? The whole team then gets the same version with dotnet tool restore."),
-            t('Install'))) {
-            return { kind: 'cancelled' };
-        }
-        const installed = await deps.progress(t('Installing dotnet-aspnet-codegenerator...'), () => deps.tools.installLocal(CODEGENERATOR_TOOL, deps.repositoryDir(projectDir)));
-        deps.log(installed.output);
-        if (installed.code !== 0) {
-            return error(t('Installing dotnet-aspnet-codegenerator failed: {0}', installed.output.trim().split(/\r?\n/).pop() ?? ''));
-        }
+    if (!await deps.ensureTool(projectDir)) {
+        return { kind: 'cancelled' };
     }
 
     const provider = request.provider ?? 'sqlserver';

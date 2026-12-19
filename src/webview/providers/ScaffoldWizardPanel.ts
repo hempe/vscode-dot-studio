@@ -5,12 +5,11 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
-import { IDENTITY_FILES, SCAFFOLDERS, providerOf } from '../../services/scaffolding/scaffolders';
+import { CODEGENERATOR_TOOL, IDENTITY_FILES, SCAFFOLDERS, providerOf } from '../../services/scaffolding/scaffolders';
 import { newDbContextName, scanProjectTypes } from '../../services/scaffolding/projectTypes';
 import { ScaffoldDeps, relativeFolder, runScaffold } from '../../services/scaffolding/scaffoldService';
-import { temporaryDotnetTools } from '../../services/scaffolding/dotnetTool';
-import { run } from '../../services/serviceReferences/svcutil';
-import { workspaceFolderOf } from '../../services/solution/workspaceFolders';
+import { ensureTool } from '../../services/tools/toolInstallOffer';
+import { runProcess } from '../../services/tools/dotnetTools';
 import { SolutionService } from '../../services/solution/solutionService';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
@@ -64,9 +63,12 @@ function referencedProjects(projectPath: string): string[] {
 }
 
 export const scaffoldDeps: ScaffoldDeps = {
-    // TEMPORARY: switch to the shared local tool service of Manage .NET Tools (feature/manage-dotnet-tools) once merged
-    tools: temporaryDotnetTools(),
-    repositoryDir: projectDir => workspaceFolderOf(projectDir)?.uri.fsPath ?? projectDir,
+    ensureTool: async projectDir => !!await ensureTool({
+        packageId: CODEGENERATOR_TOOL,
+        cwd: projectDir,
+        question: t("Scaffolding needs the dotnet-aspnet-codegenerator tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version."),
+        output: scaffoldingOutput,
+    }),
     ask: async (message, detail, button) => await vscode.window.showWarningMessage(message, { modal: true, detail }, button) === button,
     progress: (title, task) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, task)),
     projectPackages: packagesOf,
@@ -92,7 +94,7 @@ export const scaffoldDeps: ScaffoldDeps = {
         }
         return results;
     },
-    dotnet: (args, cwd) => run('dotnet', args, cwd, { DOTNET_CLI_TELEMETRY_OPTOUT: '1' }),
+    dotnet: (args, cwd) => runProcess('dotnet', args, cwd, { DOTNET_CLI_TELEMETRY_OPTOUT: '1' }),
     log: text => { if (text.trim()) { scaffoldingOutput().appendLine(text.trimEnd()); } },
     exists: file => fs.existsSync(file),
     open: async file => { await vscode.window.showTextDocument(vscode.Uri.file(file)); },
