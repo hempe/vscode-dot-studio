@@ -111,7 +111,7 @@ describe('Open Solution... with DotRush as the backend', () => {
     }));
 
     it('asks, names the solution in DotRush\'s setting and reloads its workspace', async () => {
-        await offerLanguageServerSolution(path.join(repo, 'Core.slnx'));
+        await offerLanguageServerSolution(path.join(repo, 'Core.slnx'), []);
         expect(mock.infos).toEqual([expect.stringContaining('dotrush.roslyn.projectOrSolutionFiles')]);
         expect(mock.writes).toEqual([['dotrush.roslyn.projectOrSolutionFiles', ['Core.slnx'], 2]]);
         expect(mock.commands).toEqual([['dotrush.reloadWorkspace']]);
@@ -119,7 +119,7 @@ describe('Open Solution... with DotRush as the backend', () => {
 
     it('nothing when DotRush already loads it', async () => {
         mock.value = [path.join(repo, 'Core.slnx')];
-        await offerLanguageServerSolution(path.join(repo, 'Core.slnx'));
+        await offerLanguageServerSolution(path.join(repo, 'Core.slnx'), []);
         expect(mock.infos).toEqual([]);
         expect(mock.writes).toEqual([]);
     });
@@ -127,7 +127,7 @@ describe('Open Solution... with DotRush as the backend', () => {
     it('a C# extension installed too: dotnet.defaultSolution as before, not DotRush\'s setting', async () => {
         mock.installed = ['ms-dotnettools.csharp', 'nromanov.dotrush'];
         try {
-            await offerLanguageServerSolution(path.join(repo, 'Core.slnx'));
+            await offerLanguageServerSolution(path.join(repo, 'Core.slnx'), []);
             expect(mock.writes).toEqual([['dotnet.defaultSolution', 'Core.slnx', 2]]);
             expect(mock.commands).toEqual([['dotnet.restartServer']]);
         } finally {
