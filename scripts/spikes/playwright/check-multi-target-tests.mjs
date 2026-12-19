@@ -88,7 +88,10 @@ try {
         await win.getByRole('button', { name: /Refresh Tests/i }).first().click();
         let entries = [];
         const runnable = frameworks.filter(f => runs[f]);
-        await t.waitFor(async () => { entries = await t.walk(); return runnable.every(f => t.leaves(entries, `${item(f)} >`).length >= 4); }, 400);
+        // The frameworks build one after the other (they share obj/): a framework without its runtime says "not built yet" until its
+        // build and discovery are done, after the others list their tests
+        const explained = f => { const why = `${entries.find(e => e.key === item(f))?.description ?? ''} ${t.leaves(entries, `${item(f)} >`).map(e => e.text).join(' ')}`; return why.trim() !== '' && !/not built yet/.test(why); };
+        await t.waitFor(async () => { entries = await t.walk(); return runnable.every(f => t.leaves(entries, `${item(f)} >`).length >= 4) && frameworks.filter(f => !runs[f]).every(explained); }, 400);
         console.log(`      the Testing view: ${brief(entries)}`);
         const top = entries.filter(e => e.level === 1).map(e => e.name);
         check('the Testing view lists UnitTests (net8.0), (net9.0) and (net472)', frameworks.every(f => top.includes(item(f))), JSON.stringify(top));
@@ -130,10 +133,12 @@ try {
         const glyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
         if (await glyphs() === 0) await win.keyboard.press('F9');
         check('the breakpoint is set', await t.waitFor(async () => await glyphs() > 0, 5));
+        const debugConsole = () => win.locator('.repl').first().innerText().catch(() => '');
         await t.rowAction(await t.rowOf(key('net8.0', 'Adds')), 'Debug Test');
+        // The Debug Console in the failure: why the debugger did not attach (CI once: "Failed to attach to process: Unknown Error: 0x80131c08")
         const stopped = await t.waitFor(async () => await continueButton.isVisible().catch(() => false) && await pausedLine() > 0, 240);
         const at = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
-        check(`Debug Test on Adds (net8.0) stops at the breakpoint (line ${BREAKPOINT_LINE})`, stopped && at === BREAKPOINT_LINE, `stopped ${stopped}, line ${at}`);
+        check(`Debug Test on Adds (net8.0) stops at the breakpoint (line ${BREAKPOINT_LINE})`, stopped && at === BREAKPOINT_LINE, `stopped ${stopped}, line ${at}${stopped ? '' : `, Debug Console: ${(await debugConsole()).slice(-600)}`}`);
         for (let i = 0; i < 40 && (await toolbar.isVisible().catch(() => false) || await t.running()); i++) {
             if (await continueButton.isVisible().catch(() => false)) await continueButton.click().catch(() => {});
             await win.waitForTimeout(1500);
