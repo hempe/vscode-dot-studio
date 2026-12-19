@@ -54,4 +54,13 @@ describe('Project kind', () => {
         expect(web.isWebProject).toBe(true);
         expect(app.isWebProject).toBe(false);
     });
+
+    test('web and worker apps can get Aspire orchestration, AppHosts, ServiceDefaults and libraries cannot', async () => {
+        const web = await project('Shop.Web', '<Project Sdk="Microsoft.NET.Sdk.Web">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        const worker = await project('Shop.Worker', '<Project Sdk="Microsoft.NET.Sdk.Worker">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        const appHost = await project('Shop.AppHost', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n'
+            + '  <ItemGroup>\n    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />\n  </ItemGroup>\n</Project>\n');
+        const defaults = await project('Shop.ServiceDefaults', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <IsAspireSharedProject>true</IsAspireSharedProject>\n  </PropertyGroup>\n</Project>\n');
+        expect([web, worker, appHost, defaults].map(p => p.canAddAspireOrchestration)).toEqual([true, true, false, false]);
+    });
 });

@@ -111,7 +111,7 @@ Add New Project and Add New Item wizards like Visual Studio's, with every `dotne
 
 Set as Startup Project with its launch profiles (the status bar shows it with its launch profile, like the start button of Visual Studio's toolbar; a click picks another), Open Launch Settings (creates `launchSettings.json` when there is none), F5, Ctrl+F5, Debug > Start New Instance, Debug/Release. The browser opens when the web app is ready.
 
-.NET Aspire: F5 on the AppHost opens the dashboard logged in; with Microsoft's Aspire extension next to Microsoft's C# extension, breakpoints hit in every service the AppHost starts. An AppHost that needs the Aspire CLI says so, with the install command.
+.NET Aspire: F5 on the AppHost opens the dashboard logged in; with Microsoft's Aspire extension next to Microsoft's C# extension, breakpoints hit in every service the AppHost starts. An AppHost that needs the Aspire CLI says so, with the install command. Right-click a web or worker project > Add .NET Aspire Orchestrator Support... creates the AppHost and ServiceDefaults and wires the project in, as in Visual Studio.
 
 Several startup projects work like Visual Studio's "Multiple startup projects": right-click the solution > Configure Startup Projects..., choose which projects start (with or without the debugger), their launch profile and order, and F5 starts them all. The profiles are stored in a `.slnLaunch` file next to the solution, the one Visual Studio reads, so a team shares them.
 

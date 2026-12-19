@@ -139,6 +139,11 @@ async function readCacheFile(cacheFile: string): Promise<TemplateInfo[]> {
 
 const templatesByFolder = new Map<string, Promise<TemplateInfo[]>>();
 
+/** Forgets the templates read so far: the next readTemplates lists them again (after `dotnet new install`) */
+export function forgetTemplates(): void {
+    templatesByFolder.clear();
+}
+
 /**
  * All installed templates, as the SDK that `dotnet new` runs in `cwd` (the solution's folder, where `global.json` may
  * pick an older SDK than the newest one) knows them. `dotnet new list` brings the cache of that SDK up to date, then

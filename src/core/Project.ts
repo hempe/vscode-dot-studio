@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
+import { isOrchestrationCandidate } from '../services/aspire/orchestration';
 import { isExecutableProject, isWebProject, usesEntityFramework, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
@@ -96,6 +97,7 @@ export class Project {
     private _isTestProject = false;
     private _usesEntityFramework = false;
     private _isWebProject = false;
+    private _canAddAspireOrchestration = false;
     private _isSdkStyle = false;
     private _changeEmitter = new vscode.EventEmitter<void>();
     private _isInitialized = false;
@@ -159,6 +161,11 @@ export class Project {
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
     get usesEntityFramework(): boolean {
         return this._usesEntityFramework;
+    }
+
+    /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
+    get canAddAspireOrchestration(): boolean {
+        return this._canAddAspireOrchestration;
     }
 
     /** Whether the project uses the web SDK (its icon in the tree, as in Visual Studio) */
@@ -419,6 +426,7 @@ export class Project {
             }
             this._usesEntityFramework = usesEntityFramework(withProps);
             this._isWebProject = isWebProject(projectXml);
+            this._canAddAspireOrchestration = isOrchestrationCandidate(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
 
             log.debug(`Parsed project ${this.name}: ${this._dependencies.length} dependencies, ${this._frameworks.length} frameworks`);
@@ -430,6 +438,7 @@ export class Project {
             this._isTestProject = false;
             this._usesEntityFramework = false;
             this._isWebProject = false;
+            this._canAddAspireOrchestration = false;
             this._isSdkStyle = false;
         }
     }

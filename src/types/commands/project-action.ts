@@ -112,6 +112,11 @@ export declare type AddNewItemActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type AddAspireOrchestratorSupportActionCmd = {
+    readonly action: 'addAspireOrchestratorSupport';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type AddServiceReferenceActionCmd = {
     readonly action: 'addServiceReference';
     readonly nodeId: NodeIdString;
@@ -435,6 +440,7 @@ export type ProjectActionCmd =
     | SetStartupProjectActionCmd
     | ChooseLaunchProfileActionCmd
     | AddServiceReferenceActionCmd
+    | AddAspireOrchestratorSupportActionCmd
     | AddNewItemActionCmd
     | UpdateServiceReferenceActionCmd
     | RemoveServiceReferenceActionCmd

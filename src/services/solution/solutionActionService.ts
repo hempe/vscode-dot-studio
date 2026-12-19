@@ -22,6 +22,7 @@ import { startWithHotReload } from '../debug/hotReload/startWithHotReload';
 import { openNewProjectWizard } from '../../webview/providers/TemplateWizardPanel';
 import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
+import { addAspireOrchestratorSupport } from '../aspire/orchestrationCommand';
 import { runEfAction } from '../entityFramework/efCommands';
 import { handleConvertToCentralPackageManagement } from '../nuget/convertToCentralCommand';
 
@@ -320,6 +321,10 @@ export class SolutionActionService {
 
             case 'addServiceReference':
                 await addServiceReference(nodeId.path);
+                break;
+
+            case 'addAspireOrchestratorSupport':
+                await addAspireOrchestratorSupport(nodeId.path);
                 break;
 
             case 'updateServiceReference':

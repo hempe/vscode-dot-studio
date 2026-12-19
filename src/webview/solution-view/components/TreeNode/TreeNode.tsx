@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -345,6 +345,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     contextValue: node.contextValue,
                     ...(isInTestProject && { [IN_TEST_PROJECT]: true }),
                     ...(node.usesEntityFramework && { [ENTITY_FRAMEWORK_PROJECT]: true }),
+                    ...(node.canAddAspireOrchestration && { [ASPIRE_ORCHESTRATION_CANDIDATE]: true }),
                     ...(node.filterName && { [FILTER_OPEN]: true }),
                     ...(node.hasUnloadedProjects && { [HAS_UNLOADED_PROJECTS]: true }),
                     ...(node.showsUnloaded && { [SHOWS_UNLOADED]: true }),

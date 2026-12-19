@@ -1,0 +1,264 @@
+const ui = {
+    answers: [] as (string | undefined)[],
+    infos: [] as string[],
+    warnings: [] as string[],
+    errors: [] as string[],
+    picks: [] as string[],
+};
+jest.mock('vscode', () => ({
+    window: {
+        showInformationMessage: jest.fn(async (message: string, ...rest: unknown[]) => {
+            ui.infos.push(message);
+            // Modal questions take the next answer; plain messages none
+            return typeof rest[0] === 'object' ? ui.answers.shift() : undefined;
+        }),
+        showWarningMessage: jest.fn(async (message: string) => { ui.warnings.push(message); return undefined; }),
+        showErrorMessage: jest.fn(async (message: string) => { ui.errors.push(message); return undefined; }),
+        showQuickPick: jest.fn(async (items: { label: string }[]) => { ui.picks.push(items.map(item => item.label).join(',')); return items[items.length - 1]; }),
+        withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    },
+    ProgressLocation: { Notification: 15 },
+    env: { language: 'en' },
+}), { virtual: true });
+jest.mock('../../../../services/templates/templateService', () => ({ dotnet: jest.fn() }));
+jest.mock('../../../../services/templates/templateCache', () => ({ readTemplates: jest.fn(), forgetTemplates: jest.fn() }));
+jest.mock('../../../../services/debug/aspire/aspireHints', () => ({ showAppHostHints: jest.fn() }));
+jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: {} }));
+jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: {} }));
+
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { addAspireOrchestratorSupport, OrchestrationDeps } from '../../../../services/aspire/orchestrationCommand';
+import { TemplateInfo } from '../../../../types/templateWizard';
+
+const template = (shortName: string): TemplateInfo => ({
+    identity: `Aspire.${shortName}`, name: shortName, shortName, description: '', type: 'project', tags: [],
+    options: [{ name: 'framework', symbol: 'Framework', type: 'choice', label: 'Framework', defaultValue: 'net10.0', choices: [{ value: 'net10.0', description: '' }, { value: 'net11.0', description: '' }] }],
+});
+
+const webProgram = 'var builder = WebApplication.CreateBuilder(args);\n\nvar app = builder.Build();\n\napp.MapGet("/", () => "Hi");\n\napp.Run();\n';
+
+describe('Add > .NET Aspire Orchestrator Support', () => {
+    let dir: string;
+    let solutionProjects: string[];
+    let templatesInstalled: boolean;
+    let commands: string[][];
+    let startup: { project: string; ask: boolean; profile?: string } | undefined;
+    let hints: string[];
+    let deps: OrchestrationDeps;
+
+    const write = (relative: string, text: string) => {
+        const file = path.join(dir, relative);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, text);
+        return file;
+    };
+    const read = (relative: string) => fs.readFileSync(path.join(dir, relative), 'utf8');
+    const webProject = (name: string, tfm = 'net10.0') => {
+        const file = write(`${name}/${name}.csproj`, `<Project Sdk="Microsoft.NET.Sdk.Web">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`);
+        write(`${name}/Program.cs`, webProgram);
+        solutionProjects.push(file);
+        return file;
+    };
+
+    /** What `dotnet new aspire-*` writes (Aspire 17.0.2), `dotnet new install` */
+    const fakeDotnet = async (args: string[]) => {
+        commands.push(args);
+        if (args[1] === 'install') {
+            templatesInstalled = true;
+            return { code: 0, output: 'Success' };
+        }
+        const [, shortName, , name, , out] = args;
+        const framework = args[args.indexOf('--framework') + 1] ?? 'net10.0';
+        if (shortName === 'aspire-servicedefaults') {
+            fs.mkdirSync(out, { recursive: true });
+            fs.writeFileSync(path.join(out, `${name}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n    <IsAspireSharedProject>true</IsAspireSharedProject>\n  </PropertyGroup>\n</Project>\n`);
+            fs.writeFileSync(path.join(out, 'Extensions.cs'), '// ServiceDefaults');
+        } else {
+            fs.mkdirSync(path.join(out, 'Properties'), { recursive: true });
+            fs.writeFileSync(path.join(out, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n  <ItemGroup>\n'
+                + '    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />\n    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.2" />\n  </ItemGroup>\n</Project>\n');
+            fs.writeFileSync(path.join(out, 'AppHost.cs'), 'var builder = DistributedApplication.CreateBuilder(args);\n\nbuilder.Build().Run();\n');
+        }
+        return { code: 0, output: 'The template was created successfully.' };
+    };
+
+    beforeEach(() => {
+        dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'aspire-orchestration-')));
+        write('Shop.slnx', '<Solution />');
+        solutionProjects = [];
+        templatesInstalled = true;
+        commands = [];
+        startup = undefined;
+        hints = [];
+        Object.assign(ui, { answers: [], infos: [], warnings: [], errors: [], picks: [] });
+        deps = {
+            solution: () => ({
+                solutionPath: path.join(dir, 'Shop.slnx'),
+                projectPaths: () => [...solutionProjects],
+                addProject: async file => { solutionProjects.push(file); },
+                setStartupProject: async (project, ask, profile) => { startup = { project, ask, profile }; },
+            }),
+            readTemplates: async () => templatesInstalled ? [template('aspire-apphost'), template('aspire-servicedefaults'), template('webapp')] : [template('webapp')],
+            forgetTemplates: jest.fn(),
+            dotnet: fakeDotnet,
+            addReference: async (project, reference) => {
+                const relative = path.relative(path.dirname(project), reference);
+                fs.writeFileSync(project, fs.readFileSync(project, 'utf8').replace('</Project>', `  <ItemGroup>\n    <ProjectReference Include="${relative}" />\n  </ItemGroup>\n</Project>`));
+                commands.push(['add', path.basename(project), 'reference', path.basename(reference)]);
+                return undefined;
+            },
+            launchProfileNames: () => ['https', 'http'],
+            appHostCreated: file => hints.push(file),
+        };
+    });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    it('the first project: asks once, creates the AppHost and ServiceDefaults, enlists the project, makes the AppHost the startup project', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(commands).toEqual([
+            ['new', 'aspire-servicedefaults', '-n', 'Shop.ServiceDefaults', '-o', path.join(dir, 'Shop.ServiceDefaults'), '--framework', 'net10.0'],
+            ['new', 'aspire-apphost', '-n', 'Shop.AppHost', '-o', path.join(dir, 'Shop.AppHost')],
+            ['add', 'Shop.Web.csproj', 'reference', 'Shop.ServiceDefaults.csproj'],
+        ]);
+        expect(solutionProjects.map(file => path.basename(file))).toEqual(['Shop.Web.csproj', 'Shop.ServiceDefaults.csproj', 'Shop.AppHost.csproj']);
+        expect(read('Shop.AppHost/AppHost.cs')).toBe('var builder = DistributedApplication.CreateBuilder(args);\n\nbuilder.AddDotnetProject("shop-web", "../Shop.Web/Shop.Web.csproj");\n\nbuilder.Build().Run();\n');
+        expect(read('Shop.Web/Program.cs')).toBe('var builder = WebApplication.CreateBuilder(args);\n\nbuilder.AddServiceDefaults();\n\nvar app = builder.Build();\n\napp.MapGet("/", () => "Hi");\n\napp.MapDefaultEndpoints();\n\napp.Run();\n');
+        expect(startup).toEqual({ project: path.join(dir, 'Shop.AppHost', 'Shop.AppHost.csproj'), ask: false, profile: 'https' });
+        expect(hints).toEqual([path.join(dir, 'Shop.AppHost', 'Shop.AppHost.csproj')]);
+        expect(ui.infos[0]).toBe('Add .NET Aspire orchestration to Shop.Web?');
+        expect(ui.infos[ui.infos.length - 1]).toBe('Shop.Web is registered in Shop.AppHost and uses Shop.ServiceDefaults.');
+        expect(ui.errors).toEqual([]);
+        expect(ui.warnings).toEqual([]);
+    });
+
+    it('a second project is only registered: no new projects, no question, the startup project stays', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+        await addAspireOrchestratorSupport(web, deps);
+        const api = webProject('Shop.Api');
+        commands = [];
+        startup = undefined;
+        ui.infos = [];
+
+        await addAspireOrchestratorSupport(api, deps);
+
+        expect(commands).toEqual([['add', 'Shop.Api.csproj', 'reference', 'Shop.ServiceDefaults.csproj']]);
+        expect(read('Shop.AppHost/AppHost.cs')).toContain('builder.AddDotnetProject("shop-web", "../Shop.Web/Shop.Web.csproj");\n\nbuilder.AddDotnetProject("shop-api", "../Shop.Api/Shop.Api.csproj");\n\nbuilder.Build().Run();');
+        expect(startup).toBeUndefined();
+        expect(ui.infos).toEqual(['Shop.Api is registered in Shop.AppHost and uses Shop.ServiceDefaults.']);
+    });
+
+    it('cancelled at the question: nothing changes', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = [undefined];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(commands).toEqual([]);
+        expect(read('Shop.Web/Program.cs')).toBe(webProgram);
+        expect(startup).toBeUndefined();
+    });
+
+    it('missing templates: offers dotnet new install Aspire.ProjectTemplates, then goes on', async () => {
+        const web = webProject('Shop.Web');
+        templatesInstalled = false;
+        ui.answers = ['Install', 'Add'];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(ui.infos[0]).toBe('The .NET Aspire project templates are not installed. Install them with dotnet new install Aspire.ProjectTemplates?');
+        expect(commands[0]).toEqual(['new', 'install', 'Aspire.ProjectTemplates']);
+        expect(deps.forgetTemplates).toHaveBeenCalled();
+        expect(fs.existsSync(path.join(dir, 'Shop.AppHost', 'Shop.AppHost.csproj'))).toBe(true);
+    });
+
+    it('missing templates and no install: nothing changes', async () => {
+        const web = webProject('Shop.Web');
+        templatesInstalled = false;
+        ui.answers = [undefined];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(commands).toEqual([]);
+        expect(solutionProjects).toEqual([web]);
+    });
+
+    it('a project on a framework older than the templates make: refused before anything is created', async () => {
+        const web = webProject('Shop.Web', 'net8.0');
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(ui.warnings).toEqual(['Shop.Web targets net8.0, and the installed .NET Aspire templates make projects for net10.0 or later, which Shop.Web cannot reference. Change its target framework first.']);
+        expect(commands).toEqual([]);
+    });
+
+    it('a Program.cs it cannot place the calls in: the reference and the registration are made, the lines named', async () => {
+        const web = webProject('Shop.Web');
+        const program = 'public class Program { public static void Main(string[] args) => CreateHostBuilder(args).Build().Run(); }\n';
+        write('Shop.Web/Program.cs', program);
+        ui.answers = ['Add'];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(read('Shop.Web/Program.cs')).toBe(program);
+        expect(read('Shop.AppHost/AppHost.cs')).toContain('AddDotnetProject("shop-web"');
+        expect(ui.warnings).toEqual(['Shop.Web is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: Program.cs: builder.AddServiceDefaults(); app.MapDefaultEndpoints();']);
+    });
+
+    it('an AppHost of Aspire 8 to 13: a ProjectReference and AddProject<Projects.X>', async () => {
+        const appHost = write('Shop.AppHost/Shop.AppHost.csproj', '<Project Sdk="Aspire.AppHost.Sdk/13.0.0">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
+        write('Shop.AppHost/AppHost.cs', 'var builder = DistributedApplication.CreateBuilder(args);\n\nbuilder.Build().Run();\n');
+        const defaults = write('Shop.ServiceDefaults/Shop.ServiceDefaults.csproj', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <IsAspireSharedProject>true</IsAspireSharedProject>\n  </PropertyGroup>\n</Project>\n');
+        solutionProjects.push(appHost, defaults);
+        const web = webProject('Shop.Web');
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(commands).toEqual([
+            ['add', 'Shop.Web.csproj', 'reference', 'Shop.ServiceDefaults.csproj'],
+            ['add', 'Shop.AppHost.csproj', 'reference', 'Shop.Web.csproj'],
+        ]);
+        expect(read('Shop.AppHost/AppHost.cs')).toContain('builder.AddProject<Projects.Shop_Web>("shop-web");');
+    });
+
+    it('a worker: AddServiceDefaults only', async () => {
+        const worker = write('Shop.Worker/Shop.Worker.csproj', '<Project Sdk="Microsoft.NET.Sdk.Worker">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        write('Shop.Worker/Program.cs', 'var builder = Host.CreateApplicationBuilder(args);\nvar host = builder.Build();\nhost.Run();\n');
+        solutionProjects.push(worker);
+        ui.answers = ['Add'];
+
+        await addAspireOrchestratorSupport(worker, deps);
+
+        expect(read('Shop.Worker/Program.cs')).toBe('var builder = Host.CreateApplicationBuilder(args);\n\nbuilder.AddServiceDefaults();\n\nvar host = builder.Build();\nhost.Run();\n');
+        expect(read('Shop.AppHost/AppHost.cs')).toContain('builder.AddDotnetProject("shop-worker", "../Shop.Worker/Shop.Worker.csproj");');
+    });
+
+    it('a folder named like the new project: the next free name', async () => {
+        write('Shop.AppHost/notes.txt', 'mine');
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(fs.existsSync(path.join(dir, 'Shop.AppHost1', 'Shop.AppHost1.csproj'))).toBe(true);
+        expect(read('Shop.AppHost/notes.txt')).toBe('mine');
+    });
+
+    it('a failed dotnet new: an error, nothing enlisted', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+        deps.dotnet = async args => { commands.push(args); return { code: 1, output: 'error: no network' }; };
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(ui.errors).toEqual(['Creating Shop.ServiceDefaults failed: error: no network']);
+        expect(read('Shop.Web/Program.cs')).toBe(webProgram);
+        expect(startup).toBeUndefined();
+    });
+});

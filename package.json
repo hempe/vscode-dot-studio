@@ -861,6 +861,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.addAspireOrchestratorSupport",
+        "title": "%command.shinobi.solutionExplorer.addAspireOrchestratorSupport.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.addServiceReference",
         "title": "%command.shinobi.solutionExplorer.addServiceReference.title%",
         "category": ".NET"
@@ -1892,6 +1897,11 @@
           "group": "01_group@4"
         },
         {
+          "command": "shinobi.solutionExplorer.addAspireOrchestratorSupport",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && canAddAspireOrchestration && contextValue != 'unloaded' && contextValue != 'unavailable'",
+          "group": "02_group@7"
+        },
+        {
           "submenu": "shinobi.solutionExplorer.addAbove",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && inCompileOrder",
           "group": "02_group@1"
@@ -2148,6 +2158,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.openLaunchSettings",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addAspireOrchestratorSupport",
           "when": "false"
         },
         {
