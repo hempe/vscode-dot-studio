@@ -2,7 +2,7 @@
 // Microsoft.NETFramework.ReferenceAssemblies from the SDK and `#if NET471` regions in two files; App targets net10.0 and is the startup
 // project), the C# extension in the profile. Select Framework lists Lib's frameworks; net10.0 picked first (the server may start a file on
 // either), then net471 with Lib's Which.cs open: the C# language status (the `{}` item's hover) says `Lib (net471)` and the `#if NET471`
-// region turns active while the `#else` one turns grey (the colours of their strings swap); Other.cs, opened later, comes up in net471 too;
+// region turns active while the `#else` one turns grey (the check colours the inactive token grey); Other.cs, opened later, comes up in net471 too;
 // Lib's Dependencies > Frameworks loses Microsoft.NETCore.App (#53); App keeps net10.0 in the Startup configuration; Auto switches nothing
 // back (#51).
 import { execFileSync } from 'node:child_process';
@@ -29,7 +29,15 @@ for (const [path, text] of Object.entries(files)) { mkdirSync(join(folder, path,
 execFileSync('dotnet', ['restore', 'Fw.slnx', '-nologo', '-v', 'q'], { cwd: folder, stdio: 'ignore' });
 const ws = { work, folder };
 
-const { app, win } = await launch(ws, { csharp: true });
+// The server marks an inactive region's text with the semantic token `excludedCode`, which the C# extension maps to the scope
+// support.other.excluded.cs. Few themes colour that scope: the inactive region then has the colour of an active one (on CI, run
+// 50408482202, VS Code 1.151 fell back to Abyss, which colours neither, and Dark Modern does not either). The check gives the token a
+// colour of its own, so an inactive region is told by it in any theme
+const INACTIVE = 'rgb(128, 128, 128)';
+const { app, win } = await launch(ws, { csharp: true, userSettings: {
+    'workbench.colorTheme': 'Default Dark Modern',
+    'editor.semanticTokenColorCustomizations': { rules: { excludedCode: '#808080' } },
+} });
 const until = async (fn, seconds) => { for (let i = 0; i < seconds * 2; i++) { const v = await fn(); if (v) return v; await win.waitForTimeout(500); } return false; };
 /** Opens a file with Ctrl+P */
 const openFile = async name => {
@@ -52,8 +60,8 @@ const projectContext = async () => {
     await win.waitForTimeout(300);
     return text;
 };
-/** The colour of the text (a string literal) on the editor line that contains `needle`: the C# extension draws an inactive region's text
- *  in one plain colour, an active one's string in the theme's string colour */
+/** The colour of the text (a string literal) on the editor line that contains `needle`: INACTIVE in an inactive region, the theme's
+ *  string colour in an active one */
 const lineColour = needle => win.locator('.editor-group-container.active .view-lines .view-line').evaluateAll((lines, n) => {
     const line = lines.find(l => (l.textContent ?? '').replace(/\u00a0/g, ' ').includes(n));
     const span = line && [...line.querySelectorAll('span span')].find(s => (s.textContent ?? '').includes(n.split(' ').pop()));
@@ -101,8 +109,8 @@ try {
         check('Select Framework lists net471 and net10.0 (Lib\'s, not only the startup project\'s)', items.some(i => /^net471/.test(i)) && items.some(i => /^net10\.0/.test(i)), JSON.stringify(items));
         check('net10.0: Which.cs is in Lib (net10.0)', await until(async () => /Lib \(net10\.0\)/.test(await projectContext()), 60), await projectContext());
         // the inactive region's colour shows once the server has classified the file
-        const start = await until(async () => { const r = await regions('which'); return r.framework && r.modern && r.framework !== r.modern && r; }, 60);
-        check('net10.0: the two regions have different colours (the NET471 one inactive)', !!start, JSON.stringify(await regions('which')));
+        const start = await until(async () => { const r = await regions('which'); return r.framework === INACTIVE && r.modern && r.modern !== INACTIVE && r; }, 60);
+        check('net10.0: the #if NET471 region is inactive, the #else region active', !!start, JSON.stringify(await regions('which')));
         const depsBefore = await dependencies();
         console.log(`note: Lib's Dependencies on net10.0: ${JSON.stringify(depsBefore)}`);
         check('net10.0: Lib\'s Dependencies > Frameworks has Microsoft.NETCore.App', frameworksOf(depsBefore).includes('Microsoft.NETCore.App'), JSON.stringify(depsBefore));
@@ -110,12 +118,12 @@ try {
         await select(/^net471/);
         const context = await until(async () => { const t = await projectContext(); return /Lib \(net471\)/.test(t) && t; }, 30);
         check('net471: the language status of Which.cs says Lib (net471)', !!context, await projectContext());
-        const swapped = await until(async () => { const r = await regions('which'); return r.framework === start.modern && r.modern === start.framework; }, 30);
-        check('the #if NET471 region is active now and the #else region greyed out (their colours swapped)', !!swapped, `${JSON.stringify(start)} -> ${JSON.stringify(await regions('which'))}`);
+        const swapped = await until(async () => { const r = await regions('which'); return r.modern === INACTIVE && r.framework && r.framework !== INACTIVE; }, 30);
+        check('the #if NET471 region is active now and the #else region inactive', !!swapped, `${JSON.stringify(start)} -> ${JSON.stringify(await regions('which'))}`);
 
         await openFile('Lib/Other.cs');
         check('Other.cs, opened later: Lib (net471)', await until(async () => /Lib \(net471\)/.test(await projectContext()), 30), await projectContext());
-        check('and its #if NET471 region is active', await until(async () => { const r = await regions('other'); return r.framework === start.modern && r.modern === start.framework; }, 30), JSON.stringify(await regions('other')));
+        check('and its #if NET471 region is active', await until(async () => { const r = await regions('other'); return r.modern === INACTIVE && r.framework && r.framework !== INACTIVE; }, 30), JSON.stringify(await regions('other')));
 
         const depsAfter = await dependencies();
         console.log(`note: Lib's Dependencies on net471: ${JSON.stringify(depsAfter)}`);
