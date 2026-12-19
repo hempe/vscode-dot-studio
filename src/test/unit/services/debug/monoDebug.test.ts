@@ -5,6 +5,7 @@ const mockShowError = jest.fn();
 const mockExecuteCommand = jest.fn();
 const mockGetExtension = jest.fn();
 const mockWithProgress = jest.fn();
+const extensionListeners: Array<() => void> = [];
 
 jest.mock('vscode', () => ({
     window: {
@@ -13,7 +14,13 @@ jest.mock('vscode', () => ({
         withProgress: (...args: unknown[]) => mockWithProgress(...args),
     },
     commands: { executeCommand: (...args: unknown[]) => mockExecuteCommand(...args) },
-    extensions: { getExtension: (...args: unknown[]) => mockGetExtension(...args) },
+    extensions: {
+        getExtension: (...args: unknown[]) => mockGetExtension(...args),
+        onDidChange: (listener: () => void) => {
+            extensionListeners.push(listener);
+            return { dispose: () => extensionListeners.splice(extensionListeners.indexOf(listener), 1) };
+        },
+    },
     ProgressLocation: { Notification: 15 },
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
 }), { virtual: true });
@@ -51,6 +58,7 @@ describe('ensureMonoDebugging installs Mono Debug', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        extensionListeners.length = 0;
         installed = false;
         installedFrom = undefined;
         mockGetExtension.mockImplementation(() => installed ? { id: MONO_DEBUG_EXTENSION } : undefined);
@@ -82,6 +90,35 @@ describe('ensureMonoDebugging installs Mono Debug', () => {
         expect(mockDownload).not.toHaveBeenCalled();
     });
 
+    // The command resolves when the extension is installed; the extension host learns of it a moment later (extensions.onDidChange)
+    const registerLater = () => setTimeout(() => {
+        installed = true;
+        [...extensionListeners].forEach(listener => listener());
+    }, 20);
+
+    it('waits for the extension host to see an extension installed by ID, and downloads nothing', async () => {
+        mockExecuteCommand.mockImplementation(() => {
+            registerLater();
+            return Promise.resolve();
+        });
+        expect(await ensureMonoDebugging()).toBe(true);
+        expect(mockDownload).not.toHaveBeenCalled();
+        expect(extensionListeners).toHaveLength(0);
+    });
+
+    it('waits for the extension host to see the installed .vsix', async () => {
+        const vsix = Buffer.from('vsix');
+        mockDownload.mockResolvedValue(vsix);
+        mockExecuteCommand.mockImplementation((_command: string, arg: unknown) => {
+            if (typeof arg === 'string') {
+                return Promise.reject(new Error(`Extension '${arg}' not found.`));
+            }
+            registerLater();
+            return Promise.resolve();
+        });
+        expect(await ensureMonoDebugging({ expectedSha256: createHash('sha256').update(vsix).digest('hex') })).toBe(true);
+    });
+
     it('downloads the pinned .vsix from Open VSX with progress when installing by ID fails, and installs the file', async () => {
         const vsix = Buffer.from('the real vsix');
         const sha = createHash('sha256').update(vsix).digest('hex');
@@ -106,7 +143,7 @@ describe('ensureMonoDebugging installs Mono Debug', () => {
             }
             return Promise.resolve();
         });
-        expect(await ensureMonoDebugging({ expectedSha256: createHash('sha256').update(vsix).digest('hex') })).toBe(true);
+        expect(await ensureMonoDebugging({ expectedSha256: createHash('sha256').update(vsix).digest('hex'), extensionWaitMs: 50 })).toBe(true);
         expect(mockDownload).toHaveBeenCalledTimes(1);
     });
 
