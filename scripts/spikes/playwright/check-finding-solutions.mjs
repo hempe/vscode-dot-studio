@@ -83,8 +83,12 @@ await part('two solutions: the pick, remembered, Open Solution... and Browse...'
             // The pick comes when the Solution Explorer looks for the solution
             const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
             await tab.waitFor({ timeout: 30000 });
-            if ((await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
-            const items = await until(async () => (await quickItems(win)).some(i => /Beta\.slnx/.test(i)), 30) ? await quickItems(win) : [];
+            // The extension shows the Solution Explorer at the start: the tab is clicked only when it did not, and not while the pick is
+            // up (a click into the workbench closes a quick pick: the empty state "No solution in this folder" and items [] in run
+            // 50423272510, where the click came as the view was being shown)
+            const listed = async () => (await quickItems(win)).some(i => /Beta\.slnx/.test(i));
+            if (!await until(listed, 15) && (await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
+            const items = await until(listed, 30) ? await quickItems(win) : [];
             const title = await win.locator('.quick-input-widget .quick-input-title').innerText().catch(() => '');
             check('two solutions: a pick lists both', items.some(i => /^Alpha\.slnx/.test(i)) && items.some(i => /^Beta\.slnx/.test(i)), JSON.stringify(items));
             check('titled Multiple Solution Files Found', /Multiple Solution Files Found/.test(title), title);

@@ -332,7 +332,10 @@ export async function checkUnavailableWarning(app, win, ws, { warning, report, f
     if (!listed) await screenshotFailure(win);
     check('and none of ours', !items.some(item => ours.test(item)), JSON.stringify(items));
     // The server refuses to activate a missing assembly (an error of its own, not "No handler found"): the warning shows for that too
-    const text = await toastText(win, warning, 20);
+    // As a toast or in the notification centre: Ctrl+. is not the only request for code actions, the light bulb of an editor restored at
+    // the start asks too, and the warning can come before the check looks. A toast is gone after 12 s (VS Code's timeout for a warning)
+    // or when Escape is pressed (notifications.hideToasts); the centre keeps it (check-refactorings-chinese.mjs, run 50423272510)
+    const text = await notificationText(win, warning, 20);
     check(`the warning ${warning} shows`, !!text, JSON.stringify(await toasts(win)));
     if (!text) return;
     check('it names the C# extension and its version', /(ms-dotnettools|muhammad-sammy)\.csharp \d+\.\d+/.test(text), text);
