@@ -23,9 +23,16 @@ public sealed class RefactoringRefusedException(string message) : Exception(mess
 /// interface from Microsoft.CodeAnalysis.ExternalAccess.Extensions into Microsoft.CodeAnalysis.Workspaces and passes the document in
 /// the context; the build for 5.13 and later (ExtensionsApi=5.13, see the project file) implements that one.
 /// </summary>
+#if HOST_DOTRUSH
+// The build for DotRush's server (prototype, ../Shinobi.Refactorings.DotRush): no handler interface there, its bridge calls ExecuteAsync
+public abstract class DocumentHandler<TMessage, TResponse>
+{
+#else
 public abstract class DocumentHandler<TMessage, TResponse> : IExtensionDocumentMessageHandler<TMessage, HandlerReply<TResponse>>
 {
-#if EXTENSIONS_API_5_13
+#endif
+#if HOST_DOTRUSH
+#elif EXTENSIONS_API_5_13
     public Task<HandlerReply<TResponse>> ExecuteAsync(TMessage message, ExtensionDocumentMessageContext context, CancellationToken cancellationToken)
         => ReplyAsync(() => ExecuteAsync(message, context.TextDocument as Document ?? throw new RefactoringRefusedException($"{context.TextDocument.Name} is not a source document."), cancellationToken));
 #else

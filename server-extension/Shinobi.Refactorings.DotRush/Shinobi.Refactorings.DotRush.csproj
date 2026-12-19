@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PROTOTYPE (probe/dotrush-2, issue #27; not built by the extension, not shipped): the refactorings of ../Shinobi.Refactorings for
+    DotRush's language server. DotRush has no extension-message request, but it loads every assembly named in its user setting
+    `dotrush.roslyn.analyzerAssemblies` into its server process (Assembly.LoadFrom) and instantiates the CodeRefactoringProviders in it.
+    Bridge.cs is such a provider: it keeps the server's Workspace and answers our extension's handler requests over a local socket.
+    Same sources as the other builds, without the server's handler interface (HOST_DOTRUSH in ExtensionApi.cs).
+    Build: dotnet build -c Release   (output bin/Release/net10.0/Shinobi.Refactorings.DotRush.dll)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Shinobi.Refactorings.DotRush</AssemblyName>
+    <RootNamespace>Shinobi.Refactorings</RootNamespace>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DefineConstants>$(DefineConstants);HOST_DOTRUSH</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);RS1038;RS1041</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shinobi.Refactorings/*.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DotRush 26.11.307 ships Roslyn 5.9; compiled against an older one, as the main build -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.0.0" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

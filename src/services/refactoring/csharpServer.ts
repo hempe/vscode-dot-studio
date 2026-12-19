@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
+import { DotRushBridge } from './dotRushBridge';
 
 const log = logger('CSharpServer');
 
@@ -298,6 +299,10 @@ export class CSharpServer {
 
     /** Runs the handler `handler` (a class of our assembly) on `document` and returns its JSON answer */
     async document<M, R>(document: vscode.Uri, handler: string, message: M): Promise<R | undefined> {
+        if (DotRushBridge.enabled()) {
+            // PROTOTYPE (probe/dotrush-2): the same handlers in DotRush's server, through our assembly's socket
+            return CSharpServer.unwrap<R>(handler, { response: JSON.stringify(await DotRushBridge.document(document, handler, message)) });
+        }
         if (this.incompatible) {
             throw this.incompatible;
         }
