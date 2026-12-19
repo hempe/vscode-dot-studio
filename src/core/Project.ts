@@ -777,7 +777,7 @@ export class Project {
 
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
     private frameworkNames(): string[] {
-        // A multi-targeted project: the framework picked with Select Framework, as restore recorded it
+        // A multi-targeted project: the framework the Packages node shows too (picked, startup's or first), as restore recorded it
         const framework = activeFrameworkOf(this._projectPath);
         const chosen = framework ? chosenFrameworkReferences(readPackageGraph(this._projectPath, framework), framework) : undefined;
         if (chosen) {
