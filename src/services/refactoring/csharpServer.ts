@@ -102,6 +102,12 @@ export class CSharpServer {
     private dispatchMethod = DISPATCH_DOCUMENT;
     /** The assembly whose handlers the server knows (the one for its Roslyn) */
     private assembly = 0;
+    /**
+     * The last registration found our handlers in one of the assemblies (its activation listed them, or it was registered already). Then a
+     * "No handler found" is about the document, not about the server: it looks the handlers up in the document's workspace, and a file whose
+     * project it has not loaded yet (the first seconds of a window, a reload) is in its miscellaneous files, where nothing is registered (#71)
+     */
+    private handlersTaken = false;
     /** Set once the server turned out not to take our assemblies: no more questions to it, the user was told once */
     private incompatible: ServerExtensionIncompatibleError | undefined;
     /** The user was told that the refactorings cannot run in this server */
@@ -169,6 +175,7 @@ export class CSharpServer {
                 if (reply === 'registered' || reply?.documentMessageHandlers?.length || reply?.workspaceMessageHandlers?.length) {
                     log.debug(`The server took the handlers of ${assemblyFilePath}`);
                     this.assembly = index;
+                    this.handlersTaken = true;
                     return;
                 }
             } catch (error) {
@@ -176,6 +183,8 @@ export class CSharpServer {
                 errors.push(error);
             }
         }
+        // No assembly's activation listed handlers: their types do not load in this server
+        this.handlersTaken = false;
         if (errors.length === this.assemblyPaths.length) {
             throw errors[0];
         }
@@ -319,8 +328,17 @@ export class CSharpServer {
             try {
                 reply = await dispatch();
             } catch (second) {
-                // Registered again and still unknown: the server does not take our assemblies
-                throw NO_HANDLER.test(messageOf(second)) ? this.markIncompatible(messageOf(second)) : second;
+                if (!NO_HANDLER.test(messageOf(second))) {
+                    throw second;
+                }
+                // The server took our handlers and still does not find them for this document: it is not in a loaded project yet (it
+                // is in the server's miscellaneous files while the solution loads), no action for it now; the next request asks again
+                if (this.handlersTaken) {
+                    log.debug(`${handler}: the server has not put ${document.toString()} into a loaded project yet`);
+                    throw second;
+                }
+                // Registered again, no handlers listed, and still unknown: the server does not take our assemblies
+                throw this.markIncompatible(messageOf(second));
             }
         }
         return CSharpServer.unwrap<R>(handler, reply);
