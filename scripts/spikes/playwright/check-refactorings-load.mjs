@@ -8,6 +8,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, settle, check, toasts } from './lib.mjs';
+import { cursorOnName } from './lib-refactor.mjs';
 
 const ws = prepareWorkspace({});
 execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
@@ -43,17 +44,9 @@ try {
     for (let i = 0; i < 180 && !csharpLog(); i++) await win.waitForTimeout(1000);
     check('the C# language server loaded the solution', !!csharpLog());
 
-    // Product.cs, the cursor on the class name
-    await win.keyboard.press('Control+p');
-    await win.keyboard.type('Product.cs');
-    await win.waitForTimeout(1000);
-    await win.keyboard.press('Enter');
-    await win.waitForTimeout(3000);
-    await win.keyboard.press('Control+f');
-    await win.keyboard.type('class Product');
-    await win.keyboard.press('Escape');
-    await win.keyboard.press('ArrowRight');
-    await win.keyboard.press('ArrowLeft');
+    // Product.cs, the cursor on the class name: opened until its tab is the active one (typed blind, Ctrl+P had opened nothing on
+    // Windows in run 50481418173, so Ctrl+. listed nothing and no build was taken)
+    await cursorOnName(win, ws, 'src/Shop.Core/Catalog/Product.cs', 'public partial class Product', 'Product');
 
     // The server needs a moment after the load for code actions; Ctrl+. again until ours are there
     let items = [];
