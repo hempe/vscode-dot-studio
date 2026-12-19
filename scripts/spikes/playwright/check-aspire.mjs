@@ -88,7 +88,9 @@ const lower = text => text.toLowerCase().replace(/\\/g, '/');
 const processes = () => allProcesses()
     .filter(p => p.pid !== process.pid && (lower(p.cmd).includes(lower(folder)) || (lower(p.cmd).includes(lower(ASPIRE_CLI)) && /\bdcp\b|Aspire\.Dashboard|aspire /i.test(p.cmd)))
         && !p.cmd.includes('check-aspire') && !/--extensionDevelopmentPath|--inspect=|[\\/]code(\.exe)?(\s|"|$)|electron|--type=|powershell/i.test(p.cmd));
-const named = (list, name) => list.filter(p => p.cmd.includes(name));
+/** The processes whose command line names `name` (slashes either way), without builds and MSBuild evaluations of the project (DCP and the
+ *  extension run `dotnet msbuild ... -getProperty:...` on it, which are not the running service) */
+const named = (list, name) => list.filter(p => lower(p.cmd).includes(lower(name)) && !/\bmsbuild\b|MSBuild\.dll|\bdotnet(\.exe)?"?\s+build\b/i.test(p.cmd));
 /** The TCP ports a process listens on */
 const portsOf = pid => windows
     ? execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -State Listen -OwningProcess ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort`], { encoding: 'utf8' })
