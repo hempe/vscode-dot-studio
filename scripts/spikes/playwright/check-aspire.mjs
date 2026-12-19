@@ -1,75 +1,99 @@
 // .NET Aspire AppHost as the startup project (1.5 item 2; probe: docs/superpowers/plans/2026-12-17-aspire-probe.md on probe/aspire).
-// Local only for now (needs the Aspire CLI, its templates and a starter solution; not in CI). Variants (VARIANT):
-//   open-vsx   (default) Code - OSS with the Open VSX C# extension (muhammad-sammy.csharp from ~/.vscode-oss): Set as Startup Project writes
+// Self-contained: its own HOME and DOTNET_CLI_HOME in the work folder; the Aspire templates (Aspire.ProjectTemplates 17.0.2) are installed
+// there and `dotnet new aspire-starter -n AspireShop` makes the solution; the Aspire CLI 17.0.2 is a dotnet tool in the work folder
+// (SOLUTION and ASPIRE_CLI, when set, name a starter folder and the folder of an `aspire` command instead). Variants (VARIANT):
+//   open-vsx   (default, the one CI runs) the Open VSX C# extension (muhammad-sammy.csharp, csharp: 'open-vsx'): Set as Startup Project writes
 //              a coreclr "Startup" whose serverReadyAction waits for the dashboard's login URL; F5 stops at a breakpoint in AppHost.cs and
 //              the browser gets the dashboard with its token (not the first "Now listening on"); Stop ends everything; Ctrl+F5 the same
 //   ms-aspire  Microsoft's VS Code (CODE_EXECUTABLE) with Microsoft's C# extension and Microsoft's Aspire extension (from EXT_DIR):
 //              "Startup" is the Aspire extension's `aspire` configuration; F5 stops in AppHost.cs and in ApiService (a service the AppHost
-//              starts), the dashboard opens with its token; Stop ends everything
+//              starts), the dashboard opens with its token; Stop ends everything. Local only (CI does not install the Aspire extension)
 //   ms-nocli   Microsoft's VS Code with Microsoft's C# extension only and no Aspire CLI on PATH: Set as Startup Project warns that the
 //              AppHost needs the Aspire CLI (with the install command) and suggests the Aspire extension; F5's failed build warns again
-// Environment: SOLUTION (the `dotnet new aspire-starter -n AspireShop` folder), ASPIRE_CLI (folder of the `aspire` command), EXT_DIR (a folder with
-// ms-dotnettools.csharp, its .NET runtime extension and microsoft-aspire.aspire-vscode), OPEN_VSX_EXT_DIR (default ~/.vscode-oss/extensions). Give the run its own HOME, DOTNET_CLI_HOME and TMPDIR (the Aspire
-// CLI trusts the development certificate of HOME on its first run), e.g.
-//   unset WAYLAND_DISPLAY; HOME=... TMPDIR=... HEAVY_TIMEOUT=20m ~/.heavy.sh xvfb-run -n 98 -s '-screen 0 1600x1000x24' node check-aspire.mjs
+// Windows: the browser checks are skipped (VS Code opens URLs through the Windows shell, which the check cannot watch; Linux has a fake
+// xdg-open that logs them); the rest runs. The development certificate is created, not trusted, in the isolated home; nothing here runs
+// `aspire run`, whose first run trusts it.
+//   unset WAYLAND_DISPLAY; TMPDIR=... HEAVY_TIMEOUT=20m ~/.heavy.sh xvfb-run -n 98 -s '-screen 0 1600x1000x24' node check-aspire.mjs
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { request } from 'node:https';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts } from './lib.mjs';
+import { delimiter, join } from 'node:path';
+import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome } from './lib.mjs';
 
 const VARIANT = process.env.VARIANT ?? 'open-vsx';
-const SOLUTION = process.env.SOLUTION;
-const ASPIRE_CLI = process.env.ASPIRE_CLI;
 const EXT_DIR = process.env.EXT_DIR;
-if (!SOLUTION || !ASPIRE_CLI) throw new Error('SOLUTION and ASPIRE_CLI are needed (see the header)');
 if (VARIANT !== 'open-vsx' && (!EXT_DIR || !process.env.CODE_EXECUTABLE)) throw new Error(`${VARIANT} needs CODE_EXECUTABLE and EXT_DIR`);
 const withCli = VARIANT !== 'ms-nocli';
 const withAspireExtension = VARIANT === 'ms-aspire';
+const windows = process.platform === 'win32';
 console.log(`variant: ${VARIANT}`);
 
 const work = mkdtempSync(join(tempRoot, 'aspire-pw-'));
 const folder = join(work, 'AspireShop');
-cpSync(SOLUTION, folder, { recursive: true, filter: src => !/[\\/](bin|obj|\.vscode)$/.test(src) });
+const ws = { work, folder };
+const home = isolateHome(ws);
+process.env.DOTNET_CLI_HOME = home;
+process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
+process.env.DOTNET_NOLOGO = '1';
+const run = (command, cwd = work) => execSync(command, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+
+if (process.env.SOLUTION) {
+    cpSync(process.env.SOLUTION, folder, { recursive: true, filter: src => !/[\\/](bin|obj|\.vscode)$/.test(src) });
+} else {
+    run('dotnet new install Aspire.ProjectTemplates::17.0.2');
+    run(`dotnet new aspire-starter -n AspireShop -o "${folder}"`);
+}
 mkdirSync(join(folder, '.vscode'), { recursive: true });
 writeFileSync(join(folder, '.vscode/settings.json'), JSON.stringify({ 'shinobi.debug.console': 'internalConsole' }, null, 2));
-const ws = { work, folder };
-
-// The extensions of the variant, linked into the profile's extensions folder
-const extensions = join(work, 'extensions');
-mkdirSync(extensions, { recursive: true });
-const link = (root, prefix) => {
-    const found = readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop();
-    if (!found) throw new Error(`no ${prefix}* in ${root}`);
-    symlinkSync(join(root, found), join(extensions, found));
-};
-if (VARIANT === 'open-vsx') {
-    for (const prefix of ['muhammad-sammy.csharp-', 'ms-dotnettools.vscode-dotnet-runtime-']) link(process.env.OPEN_VSX_EXT_DIR ?? join(homedir(), '.vscode-oss/extensions'), prefix);
-} else {
-    for (const prefix of ['ms-dotnettools.csharp-', 'ms-dotnettools.vscode-dotnet-runtime-', ...(withAspireExtension ? ['microsoft-aspire.aspire-vscode-'] : [])]) link(EXT_DIR, prefix);
+const solutionFile = readdirSync(folder).find(name => /^AspireShop\.slnx?$/.test(name));
+let ASPIRE_CLI = process.env.ASPIRE_CLI;
+if (!ASPIRE_CLI) {
+    ASPIRE_CLI = join(work, 'aspire-cli');
+    run(`dotnet tool install Aspire.Cli --version 17.0.2 --tool-path "${ASPIRE_CLI}"`);
 }
-console.log(`extensions: ${readdirSync(extensions).join(', ')}`);
+// The HTTPS development certificate of the isolated home (created, not trusted): the AppHost's https profile and the dashboard need one
+run('dotnet dev-certs https');
 
-// A fake xdg-open that logs what VS Code opens externally; the Aspire CLI on PATH (or not); no session bus (no keyring)
+// The extensions of the variant: the Open VSX C# extension through launch (CI installs it), the others linked from EXT_DIR
+if (VARIANT !== 'open-vsx') {
+    const extensions = join(work, 'extensions');
+    mkdirSync(extensions, { recursive: true });
+    for (const prefix of ['ms-dotnettools.csharp-', 'ms-dotnettools.vscode-dotnet-runtime-', ...(withAspireExtension ? ['microsoft-aspire.aspire-vscode-'] : [])]) {
+        const found = readdirSync(EXT_DIR).filter(n => n.startsWith(prefix)).sort().pop();
+        if (!found) throw new Error(`no ${prefix}* in ${EXT_DIR}`);
+        symlinkSync(join(EXT_DIR, found), join(extensions, found), 'junction');
+    }
+    console.log(`extensions: ${readdirSync(extensions).join(', ')}`);
+}
+
+// A fake xdg-open that logs what VS Code opens externally (Linux); the Aspire CLI on PATH (or not); no session bus (no keyring)
 const bin = join(work, 'bin');
 mkdirSync(bin, { recursive: true });
 const opened = join(work, 'opened.txt');
 writeFileSync(join(bin, 'xdg-open'), `#!/bin/sh\necho "$@" >> '${opened}'\nexit 0\n`);
 chmodSync(join(bin, 'xdg-open'), 0o755);
-const pathWithout = process.env.PATH.split(':').filter(dir => !existsSync(join(dir, 'aspire'))).join(':');
-process.env.PATH = `${bin}:${withCli ? `${ASPIRE_CLI}:` : ''}${pathWithout}`;
+const pathWithout = process.env.PATH.split(delimiter).filter(dir => !['aspire', 'aspire.exe'].some(exe => existsSync(join(dir, exe)))).join(delimiter);
+process.env.PATH = [bin, ...(withCli ? [ASPIRE_CLI] : []), pathWithout].join(delimiter);
 process.env.DBUS_SESSION_BUS_ADDRESS = 'disabled:';
-execSync('dotnet restore AspireShop.sln', { cwd: folder, stdio: 'ignore' });
+run(`dotnet restore ${solutionFile}`, folder);
 
+/** All processes (pid, command line): ps on Linux, Win32_Process on Windows */
+const allProcesses = () => windows
+    ? JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'],
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).map(p => ({ pid: p.ProcessId, cmd: `${p.CommandLine ?? p.Name ?? ''}` }))
+    : execSync('ps -eo pid=,args=', { encoding: 'utf8' }).split('\n').map(l => l.trim()).filter(Boolean)
+        .map(l => ({ pid: Number(l.split(' ')[0]), cmd: l.slice(l.indexOf(' ') + 1) }));
+const lower = text => text.toLowerCase().replace(/\\/g, '/');
 /** The processes of this run's solution and of the Aspire CLI's DCP (pid, command), not this script nor the editor */
-const processes = () => execSync('ps -eo pid=,args=', { encoding: 'utf8' }).split('\n').map(l => l.trim()).filter(Boolean)
-    .map(l => ({ pid: Number(l.split(' ')[0]), cmd: l.slice(l.indexOf(' ') + 1) }))
-    .filter(p => p.pid !== process.pid && (p.cmd.includes(folder) || (p.cmd.includes(ASPIRE_CLI) && /\bdcp\b|Aspire\.Dashboard|aspire /.test(p.cmd)))
-        && !p.cmd.includes('check-aspire') && !/--extensionDevelopmentPath|--inspect=|\/code(\s|$)|electron|--type=/.test(p.cmd));
+const processes = () => allProcesses()
+    .filter(p => p.pid !== process.pid && (lower(p.cmd).includes(lower(folder)) || (lower(p.cmd).includes(lower(ASPIRE_CLI)) && /\bdcp\b|Aspire\.Dashboard|aspire /i.test(p.cmd)))
+        && !p.cmd.includes('check-aspire') && !/--extensionDevelopmentPath|--inspect=|[\\/]code(\.exe)?(\s|"|$)|electron|--type=|powershell/i.test(p.cmd));
 const named = (list, name) => list.filter(p => p.cmd.includes(name));
 /** The TCP ports a process listens on */
-const portsOf = pid => [...execSync('ss -ltnpH || true', { encoding: 'utf8' }).matchAll(new RegExp(`:(\\d+)\\s+\\S+\\s+users:\\(\\("[^"]*",pid=${pid},`, 'g'))].map(m => Number(m[1]));
+const portsOf = pid => windows
+    ? execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -State Listen -OwningProcess ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort`], { encoding: 'utf8' })
+        .split(/\r?\n/).map(Number).filter(Boolean)
+    : [...execSync('ss -ltnpH || true', { encoding: 'utf8' }).matchAll(new RegExp(`:(\\d+)\\s+\\S+\\s+users:\\(\\("[^"]*",pid=${pid},`, 'g'))].map(m => Number(m[1]));
 /** GET over https or http, accepting the development certificate; resolves with the status or the error */
 const get = (url, ms = 5000) => new Promise(resolve => {
     if (url.startsWith('http:')) { fetch(url, { signal: AbortSignal.timeout(ms) }).then(r => resolve(r.status), e => resolve(`error ${e.message}`)); return; }
@@ -82,7 +106,7 @@ const lineOf = (file, text) => readFileSync(join(folder, file), 'utf8').split('\
 const openedUrls = () => existsSync(opened) ? readFileSync(opened, 'utf8').split('\n').filter(Boolean) : [];
 const launchJson = () => JSON.parse(readFileSync(join(folder, '.vscode/launch.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 
-const { app, win } = await launch(ws, { args: ['--password-store=basic'] });
+const { app, win } = await launch(ws, { args: ['--password-store=basic'], ...(VARIANT === 'open-vsx' && { csharp: 'open-vsx' }) });
 const waitFor = async (condition, seconds) => {
     for (let i = 0; i < seconds * 2; i++) {
         if (await condition()) return true;
@@ -138,6 +162,10 @@ const stopAndCheckGone = async label => {
 };
 /** Waits for the dashboard to be opened in the browser; true when the URL has the login token */
 const dashboardOpened = async (seconds, before = 0) => {
+    if (windows) {
+        console.log('SKIP  the browser: VS Code opens URLs through the Windows shell, which the check cannot watch');
+        return true;
+    }
     await waitFor(async () => openedUrls().length > before, seconds);
     const urls = openedUrls().slice(before);
     console.log(`      opened externally: ${JSON.stringify(urls)}`);
@@ -206,13 +234,16 @@ try {
             await waitFor(async () => named(processes(), 'AspireShop.ApiService').length > 0, 120);
             const api = named(processes(), 'AspireShop.ApiService/bin')[0] ?? named(processes(), 'AspireShop.ApiService')[0];
             check('ApiService runs', !!api);
-            await win.waitForTimeout(5000);
-            for (const port of api ? portsOf(api.pid) : []) {
-                for (const scheme of ['http', 'https']) {
-                    if (typeof await get(`${scheme}://localhost:${port}/health`, 3000) === 'number') { apiUrl = `${scheme}://localhost:${port}`; break; }
+            // The service listens a few seconds after it started (longer on a busy runner)
+            await waitFor(async () => {
+                for (const port of api ? portsOf(api.pid) : []) {
+                    for (const scheme of ['http', 'https']) {
+                        if (typeof await get(`${scheme}://localhost:${port}/health`, 3000) === 'number') { apiUrl = `${scheme}://localhost:${port}`; return true; }
+                    }
                 }
-                if (apiUrl) break;
-            }
+                return false;
+            }, 60);
+            console.log(`      ApiService process: ${api?.pid} ${api?.cmd.slice(0, 200)}; ports: ${JSON.stringify(api ? portsOf(api.pid) : [])}`);
             console.log(`      ApiService URL: ${apiUrl}`);
         });
 
@@ -246,6 +277,8 @@ try {
 } finally {
     await app.close().catch(() => {});
     // Whatever this run started and is still there
-    for (const p of processes()) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } }
+    for (const p of processes()) {
+        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+    }
     console.log(`work folder: ${work}`);
 }

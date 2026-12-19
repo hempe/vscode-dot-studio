@@ -49,4 +49,10 @@ describe('TreeNode context menu context', () => {
 
         expect(contexts(container).map(context => context.inTestProject)).toEqual([undefined, undefined, undefined]);
     });
+
+    it('marks web and worker projects that can get Aspire orchestration, only the project row', () => {
+        const { container } = render(<TreeNode {...props} node={{ ...project(false), canAddAspireOrchestration: true }} />);
+
+        expect(contexts(container).map(context => context.canAddAspireOrchestration)).toEqual([true, undefined, undefined]);
+    });
 });
