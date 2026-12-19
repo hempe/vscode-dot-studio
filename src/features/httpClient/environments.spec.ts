@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { environmentNames, environmentValues, findEnvironmentFile, flattenSecrets, loadEnvironments, userSecretsFile } from './environments';
+import { findProjectFolder, parseDotenv, environmentNames, environmentValues, findEnvironmentFile, flattenSecrets, loadEnvironments, userSecretsFile } from './environments';
 
 describe('environments (http-client.env.json)', () => {
     const shared = JSON.stringify({
@@ -64,5 +64,24 @@ describe('user secrets', () => {
 
     it('nested secrets read as config:key names', () => {
         expect(flattenSecrets({ config: { ApiKeyDev: 'k', n: 1 }, 'flat:key': 'v' })).toEqual({ 'config:ApiKeyDev': 'k', 'config:n': '1', 'flat:key': 'v' });
+    });
+});
+
+describe('.env files ($dotenv)', () => {
+    it('reads NAME=value lines, quotes taken off, comments skipped', () => {
+        expect(parseDotenv('# c\nUSERNAME=userFromDotenv\nQUOTED="a b"\nexport X = 1\n\nSINGLE=\'s\''))
+            .toEqual({ USERNAME: 'userFromDotenv', QUOTED: 'a b', X: '1', SINGLE: 's' });
+    });
+
+    it('the project folder: the nearest folder up with a project file, else the .http file\'s', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projfind-'));
+        try {
+            fs.mkdirSync(path.join(root, 'Api/Requests'), { recursive: true });
+            fs.writeFileSync(path.join(root, 'Api/Api.csproj'), '<Project />');
+            expect(findProjectFolder(path.join(root, 'Api/Requests'))).toBe(path.join(root, 'Api'));
+            expect(findProjectFolder(root)).toBe(root);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 });

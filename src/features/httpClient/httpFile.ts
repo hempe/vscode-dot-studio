@@ -118,3 +118,8 @@ function parseBlock(lines: string[], startLine: number, endLine: number, variabl
         endLine,
     };
 }
+
+/** The request whose block holds `line` (Send Request from the keyboard: the request at the cursor) */
+export function requestAt(requests: HttpRequestBlock[], line: number): HttpRequestBlock | undefined {
+    return requests.find(request => line >= request.startLine && line <= request.endLine);
+}

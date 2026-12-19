@@ -1,4 +1,4 @@
-import { parseHttpFile } from './httpFile';
+import { parseHttpFile, requestAt } from './httpFile';
 
 describe('parseHttpFile (Visual Studio dialect)', () => {
     it('splits requests at ### lines, with method, URL and HTTP version', () => {
@@ -90,6 +90,13 @@ describe('parseHttpFile (Visual Studio dialect)', () => {
     it('accepts a separator with text after ### and skips blocks without a request', () => {
         const file = parseHttpFile(['### first', '# only a comment', '### second', 'DELETE /x'].join('\n'));
         expect(file.requests.map(r => [r.method, r.url, r.line])).toEqual([['DELETE', '/x', 3]]);
+    });
+
+    it('requestAt: the request whose block holds a line', () => {
+        const { requests } = parseHttpFile('GET /a\n\n###\n# c\nGET /b\nX: 1\n');
+        expect(requestAt(requests, 1)?.url).toBe('/a');
+        expect(requestAt(requests, 3)?.url).toBe('/b');
+        expect(requestAt(requests, 2)).toBeUndefined();
     });
 
     it('lowercase methods are methods too', () => {

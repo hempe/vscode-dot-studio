@@ -111,3 +111,34 @@ export function flattenSecrets(value: unknown, prefix = ''): Record<string, stri
     }
     return result;
 }
+
+/** NAME=value lines of a .env file (dotenv's format: # comments, optional `export`, quotes around the value) */
+export function parseDotenv(text: string): Record<string, string> {
+    const values: Record<string, string> = {};
+    for (const line of text.split(/\r?\n/)) {
+        const match = /^\s*(?:export\s+)?([\w.-]+)\s*=\s*(.*?)\s*$/.exec(line);
+        if (match) {
+            const quoted = /^(["'])(.*)\1$/.exec(match[2]);
+            values[match[1]] = quoted ? quoted[2] : match[2];
+        }
+    }
+    return values;
+}
+
+/** The project's folder of a .http file in `folder`: the nearest folder up with a project file; `folder` itself without one */
+export function findProjectFolder(folder: string): string {
+    for (let current = folder; ; current = path.dirname(current)) {
+        let entries: string[] = [];
+        try {
+            entries = fs.readdirSync(current);
+        } catch {
+            // unreadable: go on up
+        }
+        if (entries.some(entry => /\.(cs|vb|fs)proj$/i.test(entry))) {
+            return current;
+        }
+        if (path.dirname(current) === current) {
+            return folder;
+        }
+    }
+}
