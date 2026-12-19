@@ -130,6 +130,8 @@ export async function launch({ work, folder }, { csharp = false, monoDebug = fal
         'chat.disableAIFeatures': true,
         'workbench.secondarySideBar.defaultVisibility': 'hidden',
         'workbench.startupEditor': 'none',
+        // the same colour theme everywhere: a fresh profile of VS Code 1.151 ends up in Abyss (checks that read colours set their own theme)
+        'workbench.colorTheme': 'Default Dark Modern',
         // a Release Notes tab (a profile that has not seen this version) takes the editor a check works in
         'update.showReleaseNotes': false,
         ...userSettings,

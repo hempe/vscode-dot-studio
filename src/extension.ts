@@ -84,7 +84,7 @@ import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
-import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
+import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 
 const logger = loggerFn('Extensions');
@@ -112,6 +112,8 @@ export function activate(context: vscode.ExtensionContext) {
         warn: message => logChannel.warn(message),
         error: message => logChannel.error(message),
     });
+    // What the C# language server opens at its start, read before anything of ours writes dotnet.defaultSolution (#64)
+    rememberLanguageServerStart();
     context.subscriptions.push(
         logChannel,
         { dispose: () => setLogSink(undefined) },
@@ -628,7 +630,7 @@ export function deactivate() {
  */
 function offerLanguageServer(opened: Solution | null): void {
     if (opened && UnloadedProjects.list(opened.solutionPath).length === 0) {
-        void offerLanguageServerSolution(opened.solutionPath);
+        void offerLanguageServerSolution(opened.solutionPath, [...opened.projects.keys()]);
     }
 }
 
