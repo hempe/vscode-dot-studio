@@ -3,7 +3,7 @@
 //   `dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework net10.0`
 //   (read from the process list: the terminal shows the program's output, not its command line); the app answers on the profile's port;
 //   Linux: the profile's launchBrowser opens the browser (a stand-in xdg-open records the URL; Windows: suppressed, no browser on the runner)
-// - a Razor string and a C# string changed and saved: "Hot reload succeeded" in the terminal, the page shows both, the same process (pid)
+// - a Razor string and a C# string changed and saved: "Hot reload succeeded" (SDK 10.0.1xx) or "C# and Razor changes applied" (10.0.4xx) in the terminal, the page shows both, the same process (pid)
 // - a rude edit (a method's parameter type changed): the app restarts (a new pid) and shows the page
 // - started again: the previous app ends, one "Shop.Web (watch)" terminal, a new watch process
 // - Release in the Solution Explorer's configuration dropdown: `--configuration Release`
@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
-    terminalText, waitForToast, screenshotFailure, expandPath,
+    terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath,
 } from './lib.mjs';
 
 const windows = process.platform === 'win32';
@@ -106,7 +106,10 @@ function processes(folder) {
         }).filter(Boolean);
     }
     const lower = folder.toLowerCase().replace(/\\/g, '/');
-    return all.filter(p => p.pid !== process.pid && p.cmd.toLowerCase().replace(/\\/g, '/').includes(lower) && /watch|Shop\.Web|Legacy\.App/i.test(p.cmd));
+    // Not the extension's `dotnet msbuild -getProperty:TargetPath` of the project (a change of the solution configuration asks it for the
+    // startup project's output): it names Shop.Web.csproj, is no part of the run and ends by itself
+    return all.filter(p => p.pid !== process.pid && p.cmd.toLowerCase().replace(/\\/g, '/').includes(lower) && /watch|Shop\.Web|Legacy\.App/i.test(p.cmd)
+        && !/\bmsbuild\b.*-getProperty:/i.test(p.cmd));
 }
 const watchProcesses = folder => processes(folder).filter(p => /\bwatch\b/.test(p.cmd) && /--non-interactive/.test(p.cmd));
 const killAll = folder => {
@@ -154,6 +157,8 @@ const terminalTabs = async () => win.locator('.terminal-tabs-entry').evaluateAll
 const watchTabs = async () => (await terminalTabs()).filter(tab => tab.name.includes('Shop.Web (watch)'));
 /** Closes the "(watch)" terminal: its tab is made the active one, then Terminal: Kill the Active Terminal Instance */
 const closeWatchTerminal = async name => {
+    // The notifications cover the right of the panel, where the tabs are (the certificate prompt; a failed run's "terminated with exit code")
+    await clearToasts(win);
     await win.locator('.terminal-tabs-entry').filter({ hasText: name }).first().click();
     await win.waitForTimeout(500);
     await runCommand(win, 'Terminal: Kill the Active Terminal Instance');
@@ -199,19 +204,20 @@ try {
     });
 
     await part('edits are applied while it runs', async () => {
-        const succeeded = async () => ((await terminalText(win)).match(/Hot reload succeeded/g) ?? []).length;
+        // SDK 10.0.1xx: "Hot reload succeeded."; 10.0.4xx: "C# and Razor changes applied in 548ms." (CI has 10.0.4xx)
+        const succeeded = async () => ((await terminalText(win)).match(/Hot reload succeeded|changes applied in \d+ ?ms/g) ?? []).length;
         const before = await succeeded();
         // dotnet watch (SDK 10.0.114) loses a change saved right after the app first answers: no "File updated", the page stays old
         // (also outside VS Code); a few seconds later every change is applied. A person saves later than that
         await win.waitForTimeout(10000);
         edit(indexPage, 'Razor one', 'Razor two');
         check('a Razor edit: the page shows "Razor two"', await waitFor(async () => (await page())?.razor === 'Razor two', 60), JSON.stringify(await page()));
-        check('the terminal says "Hot reload succeeded"', await waitFor(async () => await succeeded() > before, 20), (await terminalText(win)).slice(-1500));
+        check('the terminal says the edit was applied ("Hot reload succeeded" or "changes applied")', await waitFor(async () => await succeeded() > before, 20), (await terminalText(win)).slice(-1500));
         await win.waitForTimeout(3000);
         const afterRazor = await succeeded();
         edit(indexModel, 'Code one', 'Code two');
         check('a C# edit: the page shows "Code two"', await waitFor(async () => (await page())?.code === 'Code two', 60), JSON.stringify(await page()));
-        check('the terminal says "Hot reload succeeded" again', await waitFor(async () => await succeeded() > afterRazor, 20), (await terminalText(win)).slice(-1500));
+        check('the terminal says the edit was applied again', await waitFor(async () => await succeeded() > afterRazor, 20), (await terminalText(win)).slice(-1500));
         check('the same process serves the page (no restart)', (await page())?.pid === firstPid, `${firstPid} -> ${(await page())?.pid}`);
     });
 
@@ -242,11 +248,21 @@ try {
         await tree.getByRole('button', { name: 'Solution Configuration' }).click();
         await tree.getByRole('menuitemradio', { name: 'Release', exact: true }).click();
         await win.waitForTimeout(1500);
+        const before = (await page())?.pid;
         const oldWatch = watchProcesses(ws.folder).map(p => p.pid);
         await startFromTree(tree);
         watch = await newWatch(oldWatch);
         check('dotnet watch runs with --configuration Release', !!watch && watch.cmd.includes('--configuration Release'), watch?.cmd);
-        check('the app answers', await waitFor(async () => (await page())?.pid > 0, 240), (await terminalText(win)).slice(-1500));
+        // The Release build is a first build of the solution. The terminal goes away with its text when dotnet watch exits with an error
+        // (VS Code closes it and says "terminated with exit code"): the text is kept while waiting, and the wait ends when dotnet watch ends
+        let text = '';
+        let now;
+        const answered = await waitFor(async () => {
+            text = (await terminalText(win)) || text;
+            return (now = await page())?.pid > 0 && now.pid !== before || !watchProcesses(ws.folder).some(p => p.pid === watch?.pid);
+        }, 240) && now?.pid > 0 && now.pid !== before;
+        check('the app answers (a new process)', answered, `${before} -> ${now?.pid}; dotnet watch ${watchProcesses(ws.folder).some(p => p.pid === watch?.pid) ? 'runs' : 'has ended'}; `
+            + `notifications ${JSON.stringify(await toasts(win))}; terminal:\n${text.slice(-3000)}`);
         const app = processes(ws.folder).find(p => !/\bwatch\b/.test(p.cmd) && /Shop\.Web/.test(p.cmd));
         check('the app is the Release build', !!app && /[\\/]bin[\\/]Release[\\/]/.test(app.cmd), app?.cmd);
         await tree.getByRole('button', { name: 'Solution Configuration' }).click();

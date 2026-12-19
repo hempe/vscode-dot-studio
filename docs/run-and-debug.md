@@ -158,7 +158,7 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 
 ![Start with dotnet watch (Hot Reload)](images/hot-reload.gif)
 
-- **Save a file and the running app changes.** C# code and Razor pages and views: `dotnet watch` applies the change to the running process (the terminal says "Hot reload succeeded"); state in memory stays. Reload the page to see a server-side change.
+- **Save a file and the running app changes.** C# code and Razor pages and views: `dotnet watch` applies the change to the running process (the terminal says "Hot reload succeeded", or with SDK 10.0.4xx "C# and Razor changes applied"); state in memory stays. Reload the page to see a server-side change.
 - **Changes it cannot apply restart the app** ("rude edits", e.g. a new field in a struct, a changed method signature in some cases): the terminal says "Restart is needed to apply the changes", the app stops and starts again with a new process.
 - **Start it again** for the same project to restart it: the old terminal is closed first.
 - **Stop it by closing the terminal** (the trash icon of the terminal, or Ctrl+C in it). That stops `dotnet watch` and the app.

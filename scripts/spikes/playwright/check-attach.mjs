@@ -165,7 +165,11 @@ try {
         const attached = await until(async () => await toolbar.isVisible().catch(() => false), 90);
         check('a debug session starts', attached, JSON.stringify(await toasts(win)));
         if (!attached) return;
-        check('it is an attach (the toolbar has Disconnect, not Stop)', await win.locator('.debug-toolbar .codicon-debug-disconnect').count() > 0 && await win.locator('.debug-toolbar .codicon-debug-stop').count() === 0);
+        // The toolbar shows before the session is the focused one: its actions (Disconnect for an attach) follow a moment later
+        // (Windows CI read it 2 ms after the toolbar showed and failed, run 50408482202; Disconnect was there later and ended the session)
+        const toolbarIcons = async () => win.locator('.debug-toolbar .codicon').evaluateAll(icons => icons.map(i => [...i.classList].find(c => c.startsWith('codicon-debug-')) ?? ''));
+        const isAttach = async () => { const icons = await toolbarIcons(); return icons.includes('codicon-debug-disconnect') && !icons.includes('codicon-debug-stop'); };
+        check('it is an attach (the toolbar has Disconnect, not Stop)', await until(isAttach, 15), JSON.stringify(await toolbarIcons()));
         const sessionName = await win.locator('.debug-call-stack .monaco-list-row .session, .debug-call-stack .monaco-list-row').first().innerText().catch(() => '');
         console.log(`      call stack: ${sessionName.replace(/\s+/g, ' ')}`);
         await win.waitForTimeout(3000);
