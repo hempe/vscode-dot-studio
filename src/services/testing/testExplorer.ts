@@ -1192,6 +1192,8 @@ export class TestExplorer implements vscode.Disposable {
             }
         });
 
+        // The projects with results: an older host that names no app (or an app in no project's folder) fails only the others
+        const reported = new Set<ProjectRun>();
         try {
             // VSTest takes either whole assemblies or test cases: once a project runs only some tests, all go as test cases
             const testCases = projects.some(({ items }) => items)
@@ -1200,7 +1202,10 @@ export class TestExplorer implements vscode.Disposable {
             const runSettings = this.vstestSettings(first, text => run.appendOutput(terminal(text)));
             await session.run(
                 { ...(testCases ? { testCases } : { sources: projects.map(({ state }) => state.project.targetPath) }), runSettings },
-                results => results.map(vstestResultNode).forEach(report),
+                results => results.map(vstestResultNode).forEach(node => {
+                    projects.filter(({ state }) => this.vstestCases.get(state.item.id)?.has(node.uid)).forEach(project => reported.add(project));
+                    report(node);
+                }),
                 debug ? processId => this.deps.attachDebugger(first, processId) : undefined
             );
         } catch (error) {
@@ -1213,7 +1218,13 @@ export class TestExplorer implements vscode.Disposable {
         for (const message of new Set(missingRuntimes)) {
             const app = findMissingRuntime(message)?.app;
             const affected = app ? projects.filter(({ state }) => this.pathKey(path.dirname(state.project.targetPath)) === this.pathKey(path.dirname(app))) : [];
-            fail(message, affected.length > 0 ? affected : projects);
+            const silent = projects.filter(project => !reported.has(project));
+            if (affected.length > 0 || silent.length > 0) {
+                fail(message, affected.length > 0 ? affected : silent);
+            } else {
+                // Every project has results: the message stays in the run output
+                run.appendOutput(terminal(`${message}\n`));
+            }
         }
     }
 
