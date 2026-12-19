@@ -114,6 +114,43 @@ describe('syncFileNamespace', () => {
         expect(executeCommand.mock.calls.length).toBeGreaterThan(2);
     });
 
+    it('waits under a cancellable progress notification, not silently, and Cancel ends the wait (review: 30 s of nothing)', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong.Place;\nclass A {}\n');
+        executeCommand.mockResolvedValue([]);
+        const token = { isCancellationRequested: false };
+        const options: Array<{ cancellable?: boolean; title?: string }> = [];
+        const original = vscode.window.withProgress;
+        vscode.window.withProgress = (o: { cancellable?: boolean; title?: string }, task: (p: unknown, t: unknown) => Promise<unknown>) => {
+            options.push(o);
+            setTimeout(() => { token.isCancellationRequested = true; }, 50);
+            return task({ report: jest.fn() }, token);
+        };
+        try {
+            const started = Date.now();
+            expect(await syncFileNamespace(file, started + 30000, 10)).toBe(false);
+            expect(Date.now() - started).toBeLessThan(5000);
+            expect(options).toEqual([expect.objectContaining({ cancellable: true, title: expect.stringContaining('a.cs') })]);
+        } finally {
+            vscode.window.withProgress = original;
+        }
+    });
+
+    it('no progress notification when the server offers the fix at the first ask', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong.Place;\nclass A {}\n');
+        let asks = 0;
+        executeCommand.mockImplementation(async () => (++asks === 1 ? [changeNamespace] : []));
+        const original = vscode.window.withProgress;
+        vscode.window.withProgress = jest.fn();
+        try {
+            expect(await syncFileNamespace(file, Date.now() + 5000, 10)).toBe(true);
+            expect(vscode.window.withProgress).not.toHaveBeenCalled();
+        } finally {
+            vscode.window.withProgress = original;
+        }
+    });
+
     it('does not wait for a file whose namespace matches already', async () => {
         const file = path.join(dir, 'a.cs');
         fs.writeFileSync(file, 'namespace Demo;\nclass A {}\n');

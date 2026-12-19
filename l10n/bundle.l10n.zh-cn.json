@@ -8,6 +8,7 @@
   "{0}: Update namespace in '{1}'?\n\nFrom: {2}\nTo: {3}": "{0}：是否更新“{1}”中的命名空间？\n\n原命名空间：{2}\n新命名空间：{3}",
   "The namespace was changed in {0} file(s), but the files that use them were not updated: the C# language server's \"Change namespace\" action was not available (it needs the C# extension with the project loaded, see Sync Namespaces). Build to find the references.": "已在 {0} 个文件中更改命名空间，但使用这些命名空间的文件未更新：C# 语言服务器的“更改命名空间”操作不可用（需要已加载项目的 C# 扩展，请参阅“同步命名空间”）。请生成以查找引用。",
   "Failed to update namespace in '{0}'": "无法更新“{0}”中的命名空间",
+  "Waiting for the C# language server to load '{0}' at its new place...": "正在等待 C# 语言服务器在新位置加载“{0}”...",
   "{0}: {1} C# files have a namespace that does not match their new folder. Update them?": "{0}：{1} 个 C# 文件的命名空间与新文件夹不匹配。是否更新？",
   "Would you also like to rename the type '{0}' to '{1}' and all references to it?": "是否同时将类型“{0}”重命名为“{1}”，并更新所有引用？",
   " (cancelled after {0} of {1} files)": " （在 {0}/{1} 个文件后取消）",
