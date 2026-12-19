@@ -6,6 +6,7 @@ import { configStartDir } from '../../services/nuget/feedAuth';
 import * as path from 'path';
 import { NuGetManagerService } from '../../services/nuget/nugetManagerService';
 import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
+import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { logger } from '../../core/logger';
 import { NuGetWebview } from './views/NuGetWebview';
 import { sendToUi } from '../nuget-view/shared';
@@ -301,6 +302,8 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         const cacheKey = `${context.type}|${context.target}|${includePrerelease}`;
         this._showLastData(webview, context, includePrerelease);
         try {
+            // The sources as they are now (a nuget.config changed since the last load, #63); the lookups of this load share the one read
+            PackageBrowseService.invalidateSources();
             // Get NuGet data based on context (project vs solution)
             const nugetData = await getNuGetData(context, includePrerelease);
             // The dropdown of Browse; a feed that cannot be listed must not keep the lists away
