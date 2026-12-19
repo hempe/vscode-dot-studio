@@ -1463,5 +1463,17 @@
   "Line {0}, column {1}: <{2}> is not closed.": "Line {0}, column {1}: <{2}> is not closed.",
   "No resource named {0}.": "No resource named {0}.",
   "{0} is not a string.": "{0} is not a string.",
-  "Not a .resx file: <root> is missing.": "Not a .resx file: <root> is missing."
+  "Not a .resx file: <root> is missing.": "Not a .resx file: <root> is missing.",
+  "Block Updates": "Block Updates",
+  "Allow Updates": "Allow Updates",
+  "Block updates of {0} for every project that uses it?": "Block updates of {0} for every project that uses it?",
+  "Allow updates of {0} for every project that uses it?": "Allow updates of {0} for every project that uses it?",
+  "The version is set centrally in {0}, for {1}.": "The version is set centrally in {0}, for {1}.",
+  "Blocking updates of {0}...": "Blocking updates of {0}...",
+  "Allowing updates of {0}...": "Allowing updates of {0}...",
+  "Could not change the updates of {0}: {1}": "Could not change the updates of {0}: {1}",
+  "Updates are blocked: the project writes the exact version {0}. Right-click the package > Allow Updates to update it again.": "Updates are blocked: the project writes the exact version {0}. Right-click the package > Allow Updates to update it again.",
+  "Updates stay inside the version range {0} the project writes.": "Updates stay inside the version range {0} the project writes.",
+  "Updates blocked: the project writes the exact version {0}": "Updates blocked: the project writes the exact version {0}",
+  "Updates blocked": "Updates blocked"
 }

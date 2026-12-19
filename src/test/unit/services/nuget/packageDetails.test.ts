@@ -180,6 +180,19 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         expect(second?.sourceNames).toEqual(['nuget.org', 'birs']);
     });
 
+    it('keeps the versions of each source that has the package: the Package source of Installed shows that feed\'s versions', async () => {
+        serve({
+            'https://private/index.json': { statusCode: 200, body: index('private') },
+            'https://public/index.json': { statusCode: 200, body: index('public') },
+            'https://private/reg/serilog/index.json': { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('1.0.0', 'x'), entry('2.0.0', 'x')] }] } },
+            'https://public/reg/serilog/index.json': { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '3.0.0', items: [entry('1.0.0', 'x'), entry('3.0.0', 'x')] }] } },
+        });
+
+        const details = await NuGetV3Service.getPackageDetails('Serilog', [source('birs', 'private'), source('nuget.org', 'public'), source('other', 'other')]);
+
+        expect(details?.sourceVersions).toEqual({ birs: ['2.0.0', '1.0.0'], 'nuget.org': ['3.0.0', '1.0.0'] });
+    });
+
     it('Refresh forgets the details of a package, for a version published meanwhile', async () => {
         let newest = '1.0.0';
         jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {

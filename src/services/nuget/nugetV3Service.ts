@@ -232,7 +232,11 @@ export class NuGetV3Service {
         const withNames = (): NuGetPackage | null => {
             const found = packageSources.map((packageSource, i) => ({ packageSource, details: answers[i] })).filter(answer => !!answer.details);
             return found.length === 0 ? null
-                : { ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name) };
+                : {
+                    ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name),
+                    // The Package source of Installed shows the versions of the chosen feed
+                    sourceVersions: Object.fromEntries(found.map(answer => [answer.packageSource.name, answer.details!.versions ?? []])),
+                };
         };
         // The first source with the package, when every source before it has answered
         const settled = () => {

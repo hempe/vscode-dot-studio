@@ -691,6 +691,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.nuget.blockUpdates",
+        "title": "%command.shinobi.nuget.blockUpdates.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.allowUpdates",
+        "title": "%command.shinobi.nuget.allowUpdates.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.openFile",
         "title": "%command.shinobi.solutionExplorer.openFile.title%",
         "category": ".NET"
@@ -1955,6 +1965,16 @@
           "command": "shinobi.solutionExplorer.moveDown",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && canMoveDown",
           "group": "02_group@2"
+        },
+        {
+          "command": "shinobi.nuget.blockUpdates",
+          "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && !nugetUpdatesBlocked",
+          "group": "01_updates@1"
+        },
+        {
+          "command": "shinobi.nuget.allowUpdates",
+          "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && nugetUpdatesBlocked",
+          "group": "01_updates@2"
         }
       ],
       "explorer/context": [
@@ -2039,6 +2059,14 @@
         },
         {
           "command": "shinobi.solution.openInSolutionExplorer",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.nuget.blockUpdates",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.nuget.allowUpdates",
           "when": "false"
         },
         {

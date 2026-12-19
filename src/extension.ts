@@ -303,7 +303,7 @@ export function activate(context: vscode.ExtensionContext) {
         context,
         () => centralPackageWatchers.recheck()
     );
-    context.subscriptions.push(nugetCustomEditorProvider);
+    context.subscriptions.push(nugetCustomEditorProvider, ...NuGetCustomEditorProvider.registerCommands());
 
     context.subscriptions.push(
         vscode.window.registerWebviewViewProvider(

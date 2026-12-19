@@ -675,7 +675,9 @@ export function applyMenuContributions<T extends { contributes: any }>(pkg: T): 
                 ...otherMenus,
                 ...generated.submenuItems,
                 commandPalette: [...(contributes.menus?.commandPalette ?? []).filter((c: any) => !isGenerated(c)), ...generated.commandPalette],
-                'webview/context': generated.webviewContext,
+                // Entries for other webviews (the NuGet manager's package rows) are written in package.json by hand and kept
+                'webview/context': [...generated.webviewContext,
+                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !(entry.command ?? entry.submenu ?? '').startsWith(COMMAND_PREFIX))],
             },
             keybindings: [...(contributes.keybindings ?? []).filter((c: any) => !isGenerated(c)), ...generated.keybindings],
         },

@@ -211,5 +211,7 @@
   "command.shinobi.solutionExplorer.optimizeDbContext.title": "Optimize DbContext",
   "command.shinobi.solutionExplorer.manageDotnetTools.title": "Manage .NET Tools...",
   "command.shinobi.dotnetTools.open.title": "Manage .NET Tools...",
-  "command.shinobi.dotnetTools.restore.title": "Restore Tools"
+  "command.shinobi.dotnetTools.restore.title": "Restore Tools",
+  "command.shinobi.nuget.blockUpdates.title": "Block Updates",
+  "command.shinobi.nuget.allowUpdates.title": "Allow Updates"
 }
