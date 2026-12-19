@@ -12,6 +12,9 @@
 // - .NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project; with the `https` profile as startup profile it
 //   checks the HTTPS certificate (its log line; a prompt when the certificate is missing or untrusted); without a startup project it asks
 //   among the startable loaded projects
+// - a failed start (Shop.Worker with a global.json that asks for an SDK that is not installed, so dotnet watch exits with an error, #66):
+//   the terminal "Shop.Worker (watch)" stays open with the reason and "dotnet watch exited with code N. Press any key to close the
+//   terminal.", no "terminated with exit code" notification; a key closes it
 // - a .NET Framework project (fixture net-framework, net48): the message that dotnet watch cannot hot reload it, no terminal
 // The ports of the profiles are free ones picked for the run (other checks use 5184 and 7237).
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -253,8 +256,8 @@ try {
         await startFromTree(tree);
         watch = await newWatch(oldWatch);
         check('dotnet watch runs with --configuration Release', !!watch && watch.cmd.includes('--configuration Release'), watch?.cmd);
-        // The Release build is a first build of the solution. The terminal goes away with its text when dotnet watch exits with an error
-        // (VS Code closes it and says "terminated with exit code"): the text is kept while waiting, and the wait ends when dotnet watch ends
+        // The Release build is a first build of the solution. The wait ends when dotnet watch ends (CI run 50408482202: it exited with
+        // code 1, and the terminal of that time closed with its output); the terminal's last text goes into the failure
         let text = '';
         let now;
         const answered = await waitFor(async () => {
@@ -324,6 +327,33 @@ try {
         check('the picked Shop.Web runs with its first profile', !!watch && watch.cmd.includes('Shop.Web.csproj') && watch.cmd.includes('--launch-profile http'), watch?.cmd);
         await closeWatchTerminal('Shop.Web (watch)');
         check('closed, nothing is left', await waitFor(async () => processes(ws.folder).length === 0, 30), JSON.stringify(processes(ws.folder)));
+    });
+
+    await part('a failed start keeps its terminal and the reason', async () => {
+        // dotnet itself fails in the project folder: no SDK of that version (the extension's own dotnet calls fall back)
+        const globalJson = join(ws.folder, 'src/Shop.Worker/global.json');
+        writeFileSync(globalJson, JSON.stringify({ sdk: { version: '99.0.100', rollForward: 'disable' } }));
+        try {
+            await clearToasts(win);
+            await contextMenu(win, tree, 'Shop.Worker', ['Debug', 'Start with dotnet watch (Hot Reload)']);
+            const workerTabs = async () => (await terminalTabs()).filter(tab => tab.name.includes('Shop.Worker (watch)'));
+            const said = /dotnet watch exited with code \d+\. Press any key to close the terminal\./;
+            check('the terminal says "dotnet watch exited with code N. Press any key to close the terminal."',
+                await waitFor(async () => said.test(await terminalText(win)), 60), (await terminalText(win)).slice(-1500));
+            check('and keeps dotnet\'s output with the reason (the SDK 99.0.100 global.json asks for)', /99\.0\.100/.test(await terminalText(win)), (await terminalText(win)).slice(-1500));
+            await win.waitForTimeout(2000);
+            check('the terminal "Shop.Worker (watch)" stays open', (await workerTabs()).length === 1, JSON.stringify(await terminalTabs()));
+            check('no "terminated with exit code" notification', !(await toasts(win)).some(text => /terminated with exit code/.test(text)), JSON.stringify(await toasts(win)));
+            // (no clearToasts here: its Escape is a key, and a key closes the terminal)
+            await win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Worker (watch)' }).first().click();
+            // The key goes to the terminal itself (the tab list keeps the focus after the click on a tab)
+            await win.locator('.terminal-wrapper.active .xterm-screen').first().click();
+            await win.waitForTimeout(500);
+            await win.keyboard.press('Enter');
+            check('a key closes it', await waitFor(async () => (await workerTabs()).length === 0, 15), JSON.stringify(await terminalTabs()));
+        } finally {
+            rmSync(globalJson, { force: true });
+        }
     });
 } finally {
     await app.close();

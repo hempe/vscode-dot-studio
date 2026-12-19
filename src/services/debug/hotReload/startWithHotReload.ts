@@ -8,6 +8,7 @@ import { checkDevCertificateBeforeStart } from '../devCert/devCertCheck';
 import { SolutionService } from '../../solution/solutionService';
 import { UnloadedProjects } from '../../solution/unloadedProjects';
 import { hotReloadArgs, hotReloadTerminalName } from './hotReloadCommand';
+import { WatchPseudoterminal } from './watchTerminal';
 import { isNetFrameworkTarget } from '../../../parsers/targetFrameworks';
 import { t } from '../../../core/i18n';
 
@@ -19,7 +20,7 @@ const CLOSE_TIMEOUT = 5000;
 /**
  * "Start with dotnet watch (Hot Reload)": runs the project with `dotnet watch run` in a terminal named "<project> (watch)", without
  * the debugger. Edits are applied to the running app; edits it cannot apply restart it. Starting it again for the same
- * project restarts it; closing the terminal stops it.
+ * project restarts it; closing the terminal (or Ctrl+C in it) stops it. When dotnet watch fails, its terminal stays with the output.
  *
  * No debugger, on purpose: with netcoredbg (the debugger of the open-source C# extension) attached to the app
  * dotnet watch starts, the runtime refuses the update ("Assembly updates cannot be applied while a debugger is
@@ -57,11 +58,10 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
     const name = hotReloadTerminalName(target);
     await closeTerminals(name);
     log.info(`Starting ${projectName} with Hot Reload: dotnet ${args.join(' ')}`);
+    // A terminal of its own (not `shellPath: 'dotnet'`): it keeps dotnet watch's output when dotnet watch fails (#66)
     const terminal = vscode.window.createTerminal({
         name,
-        shellPath: 'dotnet',
-        shellArgs: args,
-        cwd: path.dirname(target),
+        pty: new WatchPseudoterminal({ command: 'dotnet', args, cwd: path.dirname(target) }),
         iconPath: new vscode.ThemeIcon('flame'),
     });
     terminal.show();
