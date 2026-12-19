@@ -630,6 +630,17 @@ describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
         expect(startup()).toMatchObject({ type: 'coreclr', launchSettingsProfile: 'http' });
     });
 
+    it('a profile given without asking wins over the one the previous startup project used (Add Aspire Orchestrator Support)', async () => {
+        env.pick = 'http';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+        env.pickItems = undefined;
+
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, false, 'https');
+
+        expect(env.pickItems).toBeUndefined();
+        expect(startup().launchSettingsProfile).toBe('https');
+    });
+
     it('Set as Startup Project shows the Aspire hints (missing CLI, the Aspire extension); a refresh does not', async () => {
         env.pick = 'https';
         await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);

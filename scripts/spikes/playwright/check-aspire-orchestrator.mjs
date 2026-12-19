@@ -1,0 +1,118 @@
+// Add .NET Aspire Orchestrator Support... (1.5 item 2; docs/run-and-debug.md#add-net-aspire-orchestrator-support) on a copy of
+// src/__fixtures__/aspire-orchestrator: Shop.Web (dotnet new web), Shop.Worker (dotnet new worker), Shop.Core (a library), net10.0.
+// Self-contained: its own HOME and DOTNET_CLI_HOME (the Aspire templates are installed there by the check's own Install click, not in the
+// machine's template cache); the Aspire CLI, which an Aspire 17 AppHost needs to build (ASPIRE009), is a dotnet tool in the work folder,
+// on PATH only for the check's own `dotnet build` (VS Code runs without it, so Set as Startup Project's missing-CLI hint shows).
+// - the entry is on Shop.Web and Shop.Worker, not on Shop.Core
+// - Shop.Web is the startup project with its `http` profile first
+// - on Shop.Web: the templates are missing, Install runs `dotnet new install Aspire.ProjectTemplates`; the question names the two projects;
+//   Shop.AppHost and Shop.ServiceDefaults appear in the tree and the solution; AppHost.cs registers shop-web by path; Shop.Web references
+//   ServiceDefaults and its Program.cs has AddServiceDefaults() and MapDefaultEndpoints(); the startup project is "Shop.AppHost: https"
+//   (not the http profile Shop.Web had); the missing Aspire CLI is named
+// - on Shop.Worker: no question, no new project; registered after shop-web, AddServiceDefaults() only; the startup project stays
+// - not on Shop.AppHost or Shop.ServiceDefaults
+// - `dotnet build Shop.slnx` (with the Aspire CLI) passes
+// Needs the .NET 10 SDK and nuget.org (templates, the CLI tool, the packages of the new projects). Linux and Windows.
+import { existsSync, readFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import {
+    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickInput, rowByName, modal, waitForToast,
+    clearToasts, isolateHome, sh, settle, part, check,
+} from './lib.mjs';
+
+const ENTRY = 'Add .NET Aspire Orchestrator Support...';
+const ws = prepareFixture('aspire-orchestrator');
+const home = isolateHome(ws);
+process.env.DOTNET_CLI_HOME = home;
+process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
+process.env.DOTNET_NOLOGO = '1';
+// An `aspire` of the machine on PATH would hide the missing-CLI hint
+process.env.PATH = process.env.PATH.split(delimiter).filter(dir => !['aspire', 'aspire.exe'].some(exe => existsSync(join(dir, exe)))).join(delimiter);
+const cliDir = join(ws.work, 'aspire-cli');
+const cli = await sh(ws, `dotnet tool install Aspire.Cli --version 17.0.2 --tool-path "${cliDir}" 2>&1`);
+check('the Aspire CLI installs into the work folder', /successfully installed/.test(cli), cli.slice(-600));
+
+const read = file => existsSync(join(ws.folder, file)) ? readFileSync(join(ws.folder, file), 'utf8') : '';
+
+const { app, win } = await launch(ws);
+try {
+    const tree = await openSolutionExplorer(win);
+    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+    const toastText = async () => JSON.stringify(await win.locator('.notification-toast').allInnerTexts());
+    const status = win.locator('.statusbar-item[id$="shinobi.startupProject"]');
+    const startup = async () => (await status.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+    await expandPath(win, tree, ['Shop']);
+    await settle(win, tree);
+
+    await part('menus', async () => {
+        check('Shop.Web has the entry', (await menuLabels(win, tree, 'Shop.Web')).includes(ENTRY));
+        check('Shop.Worker has the entry', (await menuLabels(win, tree, 'Shop.Worker')).includes(ENTRY));
+        const core = await menuLabels(win, tree, 'Shop.Core');
+        check('Shop.Core (a library) has not', core.length > 0 && !core.includes(ENTRY), JSON.stringify(core));
+    });
+
+    await part('Shop.Web as startup project with http', async () => {
+        await contextMenu(win, tree, 'Shop.Web', ['Set as Startup Project']);
+        if (await quickInput(win, 5)) await pickQuick(win, /^http\b/);
+        check('the startup project is "Shop.Web: http"', await until(async () => await startup() === 'Shop.Web: http'), await startup());
+    });
+
+    await part('the first project: templates, AppHost, ServiceDefaults', async () => {
+        await contextMenu(win, tree, 'Shop.Web', [ENTRY]);
+        const install = await modal(win, 60);
+        check('the missing templates are offered for install', install?.text.includes('dotnet new install Aspire.ProjectTemplates') && install.buttons.includes('Install'), install?.text);
+        await install?.press('Install');
+        const question = await modal(win, 300);
+        check('the question names Shop.Web and the two new projects', !!question && /Add \.NET Aspire orchestration to Shop\.Web\?/.test(question.text)
+            && question.text.includes('Shop.AppHost and Shop.ServiceDefaults'), question?.text);
+        await question?.press('Add');
+        const done = await waitForToast(win, /Shop\.Web is registered in Shop\.AppHost and uses Shop\.ServiceDefaults/, 300);
+        check('it says Shop.Web is registered', !!done, await toastText());
+        check('the templates went into the isolated DOTNET_CLI_HOME', existsSync(join(home, '.templateengine')));
+
+        await settle(win, tree);
+        check('the tree shows Shop.AppHost', await until(async () => await rowByName(tree, 'Shop.AppHost').count() > 0));
+        check('the tree shows Shop.ServiceDefaults', await rowByName(tree, 'Shop.ServiceDefaults').count() > 0);
+        const slnx = read('Shop.slnx');
+        check('both are in Shop.slnx', slnx.includes('Shop.AppHost/Shop.AppHost.csproj') && slnx.includes('Shop.ServiceDefaults/Shop.ServiceDefaults.csproj'), slnx);
+        const appHostCs = read('Shop.AppHost/AppHost.cs');
+        check('AppHost.cs registers shop-web by path', /builder\.AddDotnetProject\("shop-web", "\.\.\/Shop\.Web\/Shop\.Web\.csproj"\);\s+builder\.Build\(\)\.Run\(\);/.test(appHostCs), appHostCs);
+        check('Shop.Web references ServiceDefaults', /<ProjectReference Include="[.\\/]+Shop\.ServiceDefaults[\\/]Shop\.ServiceDefaults\.csproj"/.test(read('Shop.Web/Shop.Web.csproj')), read('Shop.Web/Shop.Web.csproj'));
+        const program = read('Shop.Web/Program.cs');
+        check('Shop.Web/Program.cs calls AddServiceDefaults() after CreateBuilder and MapDefaultEndpoints() before Run',
+            /CreateBuilder\(args\);\s+builder\.AddServiceDefaults\(\);[\s\S]*app\.MapDefaultEndpoints\(\);\s+app\.Run\(\);/.test(program), program);
+        check('the startup project is "Shop.AppHost: https" (the AppHost\'s first profile, not Shop.Web\'s http)', await until(async () => await startup() === 'Shop.AppHost: https', 30), await startup());
+        check('the missing Aspire CLI is named', !!await waitForToast(win, /builds only with the Aspire CLI/, 20), await toastText());
+        await clearToasts(win);
+    });
+
+    await part('a second project is only registered', async () => {
+        const projectsBefore = read('Shop.slnx').match(/<Project /g)?.length;
+        await contextMenu(win, tree, 'Shop.Worker', [ENTRY]);
+        const done = await waitForToast(win, /Shop\.Worker is registered in Shop\.AppHost and uses Shop\.ServiceDefaults/, 120);
+        check('it says Shop.Worker is registered, without a question', !!done && !await win.locator('.monaco-dialog-box').isVisible().catch(() => false), await toastText());
+        check('no new project', read('Shop.slnx').match(/<Project /g)?.length === projectsBefore, read('Shop.slnx'));
+        const appHostCs = read('Shop.AppHost/AppHost.cs');
+        check('AppHost.cs registers shop-worker after shop-web', /"shop-web"[\s\S]*builder\.AddDotnetProject\("shop-worker", "\.\.\/Shop\.Worker\/Shop\.Worker\.csproj"\);\s+builder\.Build\(\)/.test(appHostCs), appHostCs);
+        const program = read('Shop.Worker/Program.cs');
+        check('Shop.Worker/Program.cs calls AddServiceDefaults() and no MapDefaultEndpoints()', /builder\.AddServiceDefaults\(\);/.test(program) && !/MapDefaultEndpoints/.test(program), program);
+        check('the startup project stays "Shop.AppHost: https"', await startup() === 'Shop.AppHost: https', await startup());
+        await clearToasts(win);
+    });
+
+    await part('not on the AppHost or ServiceDefaults', async () => {
+        const appHost = await menuLabels(win, tree, 'Shop.AppHost');
+        check('Shop.AppHost has no entry', appHost.length > 0 && !appHost.includes(ENTRY), JSON.stringify(appHost));
+        const defaults = await menuLabels(win, tree, 'Shop.ServiceDefaults');
+        check('Shop.ServiceDefaults has no entry', defaults.length > 0 && !defaults.includes(ENTRY), JSON.stringify(defaults));
+    });
+
+    await part('the solution builds', async () => {
+        process.env.PATH = `${cliDir}${delimiter}${process.env.PATH}`;
+        const build = await sh(ws, 'dotnet build Shop.slnx 2>&1');
+        check('dotnet build Shop.slnx (with the Aspire CLI) passes', /Build succeeded/.test(build) && !/\berror\b/i.test(build.replace(/0 Error\(s\)/, '')), build.slice(-1500));
+    });
+} finally {
+    await app.close().catch(() => {});
+    console.log(`work folder: ${ws.work}`);
+}

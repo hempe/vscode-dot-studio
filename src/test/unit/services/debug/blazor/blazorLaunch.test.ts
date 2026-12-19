@@ -14,7 +14,7 @@ jest.mock('vscode', () => ({
     ConfigurationTarget: { Global: 1, Workspace: 2 },
 }), { virtual: true });
 
-import { blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, profileUrl, standaloneRunSettings } from '../../../../../services/debug/blazor/blazorLaunch';
+import { blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, profileUrl, standaloneRunSettings } from '../../../../../services/debug/blazor/blazorLaunch';
 import { LaunchProfile } from '../../../../../services/debug/launch/launchProfiles';
 
 const profile = (fields: Partial<LaunchProfile> = {}): LaunchProfile => ({ name: 'http', launchBrowser: true, applicationUrl: 'http://localhost:5266', ...fields });
@@ -102,5 +102,44 @@ describe('ensureWasmDebuggingWithoutVsdbg', () => {
         settings.values = { workspaceValue: false };
         await ensureWasmDebuggingWithoutVsdbg();
         expect(settings.updates).toEqual([]);
+    });
+});
+
+describe('hasWasmDebuggingProxy (#78)', () => {
+    const files = (contents: Record<string, string>) => ({
+        read: (file: string) => { if (!(file in contents)) throw new Error('ENOENT'); return contents[file]; },
+        sources: () => Object.keys(contents).filter(file => file.endsWith('.cs')),
+    });
+    const project = (packages: string) => `<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"><ItemGroup>${packages}</ItemGroup></Project>`;
+
+    it('a standalone app has it from the DevServer package, not from .NET 11\'s Gateway', () => {
+        const devServer = project('<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.14" PrivateAssets="all" />');
+        const gateway = project('<PackageReference Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.1" PrivateAssets="all" />');
+        const commented = project('<!-- <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" /> -->');
+        expect(hasWasmDebuggingProxy('standalone', '/a/App.csproj', files({ '/a/App.csproj': devServer }))).toBe(true);
+        expect(hasWasmDebuggingProxy('standalone', '/a/App.csproj', files({ '/a/App.csproj': gateway }))).toBe(false);
+        expect(hasWasmDebuggingProxy('standalone', '/a/App.csproj', files({ '/a/App.csproj': commented }))).toBe(false);
+        expect(hasWasmDebuggingProxy('standalone', '/a/App.csproj', files({}))).toBe(false);
+    });
+
+    it('a Blazor Web App\'s server has it when its code calls UseWebAssemblyDebugging (not in a comment)', () => {
+        const program = (body: string) => files({ '/a/Server.csproj': '<Project />', '/a/Program.cs': `var app = builder.Build();\n${body}\napp.Run();` });
+        expect(hasWasmDebuggingProxy('hosted', '/a/Server.csproj', program('    app.UseWebAssemblyDebugging();'))).toBe(true);
+        expect(hasWasmDebuggingProxy('hosted', '/a/Server.csproj', program(''))).toBe(false);
+        expect(hasWasmDebuggingProxy('hosted', '/a/Server.csproj', program('    // app.UseWebAssemblyDebugging();'))).toBe(false);
+    });
+
+    it('looks through the server\'s C# files, without bin and obj', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wasm-proxy-'));
+        try {
+            fs.mkdirSync(path.join(dir, 'Startup'), { recursive: true });
+            fs.mkdirSync(path.join(dir, 'obj'), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'obj', 'Generated.cs'), 'app.UseWebAssemblyDebugging();');
+            expect(hasWasmDebuggingProxy('hosted', path.join(dir, 'Server.csproj'))).toBe(false);
+            fs.writeFileSync(path.join(dir, 'Startup', 'Pipeline.cs'), 'app.UseWebAssemblyDebugging();');
+            expect(hasWasmDebuggingProxy('hosted', path.join(dir, 'Server.csproj'))).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

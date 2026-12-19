@@ -55,7 +55,11 @@ The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug 
 
 **Ctrl+F5** and Start Without Debugging run the app without the debugger and open its page in your default browser, as for other web projects.
 
-**With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs: with the default, the app did not start. With `false` it uses the debugging proxy of the app's development server, and breakpoints hit.
+**Stop** ends the app, as in Visual Studio. On Linux and macOS, a standalone .NET 11 app's development server (the Gateway) outlives the debugging that Microsoft's C# extension stops; the extension stops it then, so the next F5 gets the port.
+
+**With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs: with the default, the app did not start. With `false` it uses the app's debugging proxy (`/_framework/debug/ws-proxy`), and breakpoints hit.
+
+The .NET 11 templates no longer add that proxy: a standalone app is served by `Microsoft.AspNetCore.Components.Gateway` instead of `Microsoft.AspNetCore.Components.WebAssembly.DevServer`, and a Blazor Web App's server no longer calls `app.UseWebAssemblyDebugging()` (obsolete in .NET 11; Microsoft's C# extension debugs the browser's code through its own debugger instead). With the Open VSX C# extension and such an app, F5 starts the app without debugging its WebAssembly code (a Blazor Web App's server still in the debugger) and a message says so. Apps that still reference the DevServer package or call `UseWebAssemblyDebugging` keep debugging in the browser. With Microsoft's C# extension, both kinds of app are debugged.
 
 **What it needs:** a C# extension (either one; its `blazorwasm` debug type and VS Code's built-in JavaScript debugger do the work), the .NET SDK of the app, and a Chromium-based browser installed where the extension looks for it:
 
@@ -231,7 +235,25 @@ Restart VS Code afterwards: it reads PATH when it starts. AppHosts of Aspire 8, 
 
 C# Dev Kit is not needed for any of it. Installing or removing the Aspire extension rewrites the `Startup` configuration with the same launch profile; the profile picker, the status bar and the `StartupPreBuild` build stay as they are. With the Aspire extension the dashboard opens in the default browser when the profile has `launchBrowser`; otherwise its setting `aspire.dashboardBrowser` decides. Its own view (resources, logs, restart) is there too.
 
-**Project templates.** The Aspire templates are not part of the .NET SDK. After `dotnet new install Aspire.ProjectTemplates`, **Add > New Project...** lists them (Aspire Starter App, AppHost, ServiceDefaults, test projects). Visual Studio's **Add > .NET Aspire Orchestrator Support** is not there yet.
+**Project templates.** The Aspire templates are not part of the .NET SDK. After `dotnet new install Aspire.ProjectTemplates`, **Add > New Project...** lists them (Aspire Starter App, AppHost, ServiceDefaults, test projects).
+
+### Add .NET Aspire Orchestrator Support
+
+Visual Studio's **Add > .NET Aspire Orchestrator Support...**: right-click a web project (`Microsoft.NET.Sdk.Web`) or a worker (`Microsoft.NET.Sdk.Worker`) > **Add .NET Aspire Orchestrator Support...**. It is not on the AppHost, on ServiceDefaults (`IsAspireSharedProject`), on libraries or on test projects.
+
+The first time, when the solution has no AppHost or no ServiceDefaults, it asks once and then:
+
+1. creates `<Solution>.ServiceDefaults` and `<Solution>.AppHost` next to the solution file with `dotnet new aspire-servicedefaults` and `dotnet new aspire-apphost` (a number is added when the name or the folder is taken), and adds them to the solution. ServiceDefaults gets the project's target framework, so the project can reference it; a project on an older framework than the installed templates make (Aspire 17's: .NET 10 and later) is refused before anything is created, with a message;
+2. registers the project in the AppHost's `AppHost.cs` (`Program.cs` in older AppHosts), before `builder.Build().Run();`. The resource name is the project name in lower case, with hyphens for dots (`Shop.Web` becomes `shop-web`), and a number when the AppHost uses it already. How it is registered follows the AppHost's Aspire version:
+   - Aspire 17 (the `Aspire.Hosting.Dotnet` package): by path, `builder.AddDotnetProject("shop-web", "../Shop.Web/Shop.Web.csproj");`
+   - Aspire 8 to 13 (the `Aspire.AppHost.Sdk` SDK): a project reference from the AppHost and `builder.AddProject<Projects.Shop_Web>("shop-web");`
+3. adds a reference from the project to ServiceDefaults;
+4. adds `builder.AddServiceDefaults();` after `WebApplication.CreateBuilder(...)` and, in a web project, `app.MapDefaultEndpoints();` before `app.Run();` in the project's `Program.cs`. A worker gets `AddServiceDefaults()` after `Host.CreateApplicationBuilder(...)` only. This works for the top-level `Program.cs` the templates write; anything else (a `Startup` class, `Host.CreateDefaultBuilder`) keeps its code, and a message names the lines to add by hand;
+5. makes the new AppHost the startup project, with its first launch profile (`https` in the templates), and shows the Aspire hints of Set as Startup Project (the missing Aspire CLI, the Aspire extension).
+
+Run on a second project, it only registers it in the AppHost and does steps 3 and 4: no second AppHost, and the startup project stays. A project already registered is not added again. With several AppHosts or ServiceDefaults in the solution it asks which one.
+
+When the Aspire templates are missing it offers `dotnet new install Aspire.ProjectTemplates` (in Visual Studio they come with the Aspire workload). Creating the projects restores their packages, so it needs the NuGet feed.
 
 ## HTTPS development certificate
 
@@ -245,7 +267,7 @@ ASP.NET Core's `https://localhost` needs the HTTPS development certificate, and 
 - **.NET: Trust HTTPS Development Certificate** in the command palette does the same on demand: it says "The HTTPS development certificate is trusted." when it is, and trusts otherwise.
 - The setting `shinobi.debug.checkDevCertificate` (default on) switches the check on starts off.
 
-On Windows and macOS `dotnet dev-certs https --trust` opens the system's own confirmation. On Linux trusting is only partial: .NET's documentation says it sets up trust for the .NET tools (OpenSSL), not for browsers, which keep their own certificate stores and need manual steps that differ by distribution. After Trust Certificate the browser may keep warning on Linux; see [dotnet dev-certs](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs) and [Enforce HTTPS in ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl).
+On Windows and macOS `dotnet dev-certs https --trust` opens the system's own confirmation. On Windows (and macOS) the C# extension checks the certificate too, before a debug launch with an `https://` URL: with none trusted it shows a dialog of its own ("Create a trusted self-signed certificate?", Yes / More Information / Cancel), and the launch waits until it is answered. On Linux trusting is only partial: .NET's documentation says it sets up trust for the .NET tools (OpenSSL), not for browsers, which keep their own certificate stores and need manual steps that differ by distribution. After Trust Certificate the browser may keep warning on Linux; see [dotnet dev-certs](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs) and [Enforce HTTPS in ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl).
 
 ## While debugging
 

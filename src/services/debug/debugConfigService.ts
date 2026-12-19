@@ -18,7 +18,7 @@ import { Settings } from '../shared/settings';
 import { browserAction, LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
 import { t } from '../../core/i18n';
 import { blazorWebAssemblyKind } from '../../parsers/projectKind';
-import { BLAZOR_DEBUG_TYPE, BlazorKind, blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hostedClientProject, standaloneRunSettings } from './blazor/blazorLaunch';
+import { BLAZOR_DEBUG_TYPE, BlazorKind, blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, hostedClientProject, standaloneRunSettings } from './blazor/blazorLaunch';
 import { findChromiumBrowser } from './blazor/chromiumBrowser';
 import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
 import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, isAspireAppHostFile } from './aspire/aspireAppHost';
@@ -142,8 +142,8 @@ export class DebugConfigService {
     /**
      * Updates the workspace launch.json with the "Startup" configuration.
      * `askForProfile` (Set as Startup Project) lets the user pick the launch profile when the project has
-     * several; otherwise the profile already in the configuration is kept (`launchProfile` when there is none,
-     * e.g. coming back from a multi-project profile). Cancelling the pick changes nothing.
+     * several; otherwise `launchProfile` when given (coming back from a multi-project profile, a new Aspire AppHost), else
+     * the profile already in the configuration. Cancelling the pick changes nothing.
      * Replaces a multi-project "Startup" compound. Resolves with whether the configuration was written.
      */
     static updateStartupConfiguration(startupProjectPath: string, framework?: string, askForProfile = false, launchProfile?: string): Promise<boolean> {
@@ -199,7 +199,7 @@ export class DebugConfigService {
             const { config: startupConfig, framework: selectedFramework, configuration, platform, blazor } =
                 await this.launchConfiguration(absoluteProjectPath, workspacePath, framework, profile, 'Startup', 'StartupPreBuild');
             if (blazor && !blazor.debugsBrowser) {
-                this.warnNoBrowser(absoluteProjectPath);
+                this.warnNoBrowser(absoluteProjectPath, blazor.noProxy);
             }
 
             if (unchanged && !unchanged()) {
@@ -382,9 +382,12 @@ export class DebugConfigService {
         const cwd = `\${workspaceFolder}/${relativeProjectDir}`;
         const blazorKind = debugType === 'coreclr' ? this.blazorKind(projectPath) : undefined;
         const browser = blazorKind && mode === 'debug' ? findChromiumBrowser() : undefined;
-        if (blazorKind && browser) {
+        // The Open VSX C# extension debugs the browser's code only through the app's debugging proxy, which .NET 11's templates dropped (#78)
+        const netcoredbg = !!blazorKind && !!browser && debuggerIsNetcoredbg();
+        const noProxy = netcoredbg && !hasWasmDebuggingProxy(blazorKind, projectPath);
+        if (blazorKind && browser && !noProxy) {
             log.info(`${projectPath} is a Blazor WebAssembly app (${blazorKind}): debugging it with ${browser.name} (${browser.path})`);
-            if (debuggerIsNetcoredbg()) {
+            if (netcoredbg) {
                 await ensureWasmDebuggingWithoutVsdbg();
             }
             const wasmProject = blazorKind === 'standalone' ? projectPath : hostedClientProject(projectPath);
@@ -416,7 +419,7 @@ export class DebugConfigService {
             // An AppHost's first "Now listening on:" is its dashboard without the login token
             ...(debugType !== 'mono' && profile?.launchBrowser && { serverReadyAction: isAppHost ? dashboardBrowserAction() : browserAction(profile.launchUrl) })
         };
-        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false } };
+        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false, noProxy } };
     }
 
     /** Whether the project is a Blazor WebAssembly app (standalone or hosted), from its project file; a hosted app's client is not */
@@ -432,12 +435,20 @@ export class DebugConfigService {
     /** Projects already told that no browser was found, so a rewrite of their configuration does not say it again */
     private static readonly warnedNoBrowser = new Set<string>();
 
-    /** Without a Chromium-based browser F5 starts the app without debugging its WebAssembly code: said once per project and session */
-    private static warnNoBrowser(projectPath: string): void {
+    /**
+     * Without a Chromium-based browser, or with the Open VSX C# extension and an app without the debugging proxy (`noProxy`), F5 starts
+     * the app without debugging its WebAssembly code: said once per project and session
+     */
+    private static warnNoBrowser(projectPath: string, noProxy = false): void {
         if (this.warnedNoBrowser.has(projectPath)) {
             return;
         }
         this.warnedNoBrowser.add(projectPath);
+        if (noProxy) {
+            void vscode.window.showWarningMessage(t('{0} has no debugging proxy for its WebAssembly code (the .NET 11 Blazor templates no longer add one), which the Open VSX C# extension\'s debugger needs. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit. Microsoft\'s C# extension (ms-dotnettools.csharp) debugs it without the proxy.',
+                path.basename(projectPath, path.extname(projectPath))));
+            return;
+        }
         void vscode.window.showWarningMessage(t('No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit.',
             path.basename(projectPath, path.extname(projectPath))));
     }
@@ -577,7 +588,7 @@ export class DebugConfigService {
     /**
      * The launch profile for the "Startup" configuration: the user's pick when `ask` is set and the project
      * has several, else the profile already configured (if it still exists), else the first one.
-     * `preferred` stands in for the configured profile when launch.json has no "Startup" configuration.
+     * `preferred` (given by the caller: a remembered single startup project, a new AppHost) wins over the configured profile.
      * Returns undefined without profiles and null when the user cancels the pick.
      */
     private static async pickLaunchProfile(projectDir: string, launchJsonPath: string, ask: boolean, preferred?: string): Promise<LaunchProfile | undefined | null> {
@@ -586,7 +597,7 @@ export class DebugConfigService {
             return profiles[0];
         }
 
-        const current = configurationProfileName(readStartupConfig(launchJsonPath)) ?? preferred;
+        const current = preferred ?? configurationProfileName(readStartupConfig(launchJsonPath));
         if (ask) {
             const picked = await vscode.window.showQuickPick(
                 profiles.map(profile => ({

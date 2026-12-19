@@ -204,6 +204,16 @@ describe('contextMenus', () => {
         ]);
     });
 
+    it('offers Add .NET Aspire Orchestrator Support... on loaded web and worker projects, after the other Add items', () => {
+        const { webviewContext } = buildMenuContributions();
+        const entries = webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.addAspireOrchestratorSupport');
+        expect(entries).toHaveLength(1);
+        expect(entries[0].when).toContain("nodeType == 'project' && canAddAspireOrchestration && contextValue != 'unloaded'");
+        const serviceReference = webviewContext.find(entry => entry.command === 'shinobi.solutionExplorer.addServiceReference' && entry.when.includes("nodeType == 'project'"));
+        expect(entries[0].group.split('@')[0]).toBe(serviceReference!.group.split('@')[0]);
+        expect(Number(entries[0].group.split('@')[1])).toBeGreaterThan(Number(serviceReference!.group.split('@')[1]));
+    });
+
     it('offers Run Tests and Debug Tests on the solution and on everything in test projects', () => {
         const { webviewContext } = buildMenuContributions();
         const when = (command: string) => webviewContext

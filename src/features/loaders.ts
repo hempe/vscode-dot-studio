@@ -91,6 +91,9 @@ export const templateWizard = lazy(async () => {
 });
 
 
+/** Add > .NET Aspire Orchestrator Support...: the AppHost and ServiceDefaults projects */
+export const aspireOrchestration = () => import(/* webpackChunkName: "aspire-orchestration" */ '../services/aspire/orchestrationCommand');
+
 /** Add > New Scaffolded Item...: the scaffolding wizard */
 export const scaffoldWizard = () => import(/* webpackChunkName: "scaffold-wizard" */ '../webview/providers/ScaffoldWizardPanel');
 

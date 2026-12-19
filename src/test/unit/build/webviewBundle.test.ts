@@ -94,6 +94,7 @@ describe('extension bundle', () => {
         'webview/providers/StartupProjectsPanel.ts',
         'webview/providers/DotnetToolsPanel.ts',
         'webview/providers/ScaffoldWizardPanel.ts',
+        'services/aspire/orchestrationCommand.ts',
         'features/httpClient/httpClientFeature.ts',
         'features/endpoints/endpointsFeature.ts',
         'webview/providers/OptionsPanel.ts',

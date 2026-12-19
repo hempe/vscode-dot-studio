@@ -89,6 +89,8 @@ export interface ProjectNode {
     readonly compileOrder?: CompileOrderMoves;
     /** Project nodes that reference Entity Framework Core: their menu has the Entity Framework submenu */
     readonly usesEntityFramework?: boolean;
+    /** Web and worker project nodes that can get Add > .NET Aspire Orchestrator Support */
+    readonly canAddAspireOrchestration?: boolean;
     readonly nodeId: NodeIdString;
     /** File name of solution and project nodes (`Api.csproj`), whose `name` has no extension */
     readonly fileName?: string;

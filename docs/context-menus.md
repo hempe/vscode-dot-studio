@@ -218,6 +218,12 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Load Direct Dependencies |  | Reloads the unloaded projects the project references. |
 | Load Entire Dependency Tree |  | Reloads every unloaded project the project needs, also through other projects. |
 
+**On web and worker projects that are not an Aspire AppHost or ServiceDefaults**
+
+| Command | Key | What it does |
+|---|---|---|
+| Add .NET Aspire Orchestrator Support... |  | Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project. |
+
 **In web projects (the web SDK): the project and its folders**
 
 | Command | Key | What it does |

@@ -38,7 +38,7 @@ function outputChannel(): vscode.OutputChannel {
  * Runs dotnet in VS Code's language, as `readTemplates` does: in another one, each `dotnet new` rewrote the whole template cache.
  * Its output, shown under a translated message when it fails, is then in the wizard's language too.
  */
-function dotnet(args: string[], cwd: string): Promise<{ code: number; output: string }> {
+export function dotnet(args: string[], cwd: string): Promise<{ code: number; output: string }> {
     outputChannel().appendLine(`> dotnet ${args.join(' ')}`);
     return new Promise(resolve => {
         execFile('dotnet', args, { cwd, timeout: 300000, env: cliLanguageEnv(vscode.env?.language) }, (error, stdout, stderr) => {

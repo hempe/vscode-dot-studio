@@ -51,6 +51,7 @@ import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution
 import { isSolutionFilter } from './services/solution/solutionFilter';
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { solutionForProject } from './services/solution/solutionForProject';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
@@ -478,6 +479,8 @@ export function activate(context: vscode.ExtensionContext) {
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
+        // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
+        stopOrphanedDevServers(),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(
             `${SolutionWebviewProvider.viewType}.focus`)),
         // Visual Studio's File > Open > Solution: another solution or solution filter of the workspace, or any solution file

@@ -104,6 +104,57 @@ export function hostedClientProject(serverProjectPath: string, read: (file: stri
     });
 }
 
+/** The C# files of a project folder, without bin and obj */
+function projectSources(dir: string): string[] {
+    const found: string[] = [];
+    const walk = (folder: string, depth: number) => {
+        let entries: fs.Dirent[];
+        try {
+            entries = fs.readdirSync(folder, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(folder, entry.name);
+            if (entry.isDirectory() && depth < 6 && !/^(bin|obj|node_modules|\..*)$/i.test(entry.name)) {
+                walk(full, depth + 1);
+            } else if (entry.isFile() && entry.name.endsWith('.cs')) {
+                found.push(full);
+            }
+        }
+    };
+    walk(dir, 0);
+    return found;
+}
+
+/**
+ * Whether the app has the WebAssembly debugging proxy (`/_framework/debug/ws-proxy`) that the Open VSX C# extension's way of debugging
+ * the browser's code goes through (its debugger cannot use vsdbg's WebAssembly bridge). A standalone app has it from its development
+ * server, the `Microsoft.AspNetCore.Components.WebAssembly.DevServer` package; .NET 11's template serves the app with
+ * `Microsoft.AspNetCore.Components.Gateway` instead, which has none. A Blazor Web App's server has it from `app.UseWebAssemblyDebugging()`,
+ * which .NET 11's template no longer calls (obsolete there, ASPDEPR011). Microsoft's C# extension needs neither (#78).
+ */
+export function hasWasmDebuggingProxy(
+    kind: BlazorKind,
+    projectPath: string,
+    { read = (file: string) => fs.readFileSync(file, 'utf8'), sources = projectSources }: { read?: (file: string) => string; sources?: (dir: string) => string[] } = {}
+): boolean {
+    if (kind === 'standalone') {
+        try {
+            return /<PackageReference\b[^>]*\bInclude\s*=\s*["']Microsoft\.AspNetCore\.Components\.WebAssembly\.DevServer["']/i.test(read(projectPath).replace(/<!--[\s\S]*?-->/g, ''));
+        } catch {
+            return false;
+        }
+    }
+    return sources(path.dirname(projectPath)).some(file => {
+        try {
+            return /^(?!\s*\/\/).*\bUseWebAssemblyDebugging\s*\(/m.test(read(file));
+        } catch {
+            return false;
+        }
+    });
+}
+
 /**
  * A standalone WebAssembly app started without the browser debugger (Ctrl+F5, Start Without Debugging, no Chromium-based browser):
  * its development server through `dotnet run` (the app's dll does not serve itself), built before by the preLaunchTask
