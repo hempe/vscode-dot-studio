@@ -11,6 +11,8 @@ What is left to do, in the order that makes sense. What has been built is in the
 
 Bugs are [GitHub issues labelled bug](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Abug), each with the version it affects; the ones still to confirm are labelled `needs-repro`.
 
+- [ ] **Windows: your own build tasks can report a path cut to its file name** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70), affects 1.3.0): a task of your own in `tasks.json` with `$msCompile` reports `\Order.cs` instead of the full path, so the entry is listed under Miscellaneous Files and a double-click opens nothing. `ForceNoAlign` and `-tl:off` did not stop it. The likely cause is ConPTY breaking the lines of the task's terminal (not confirmed, and possibly VS Code's to fix: then it moves to Upstream fixes). The extension's own Build commands don't have it.
+
 ## Next
 
 - [ ] Automate the remaining entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick an entry only when the automated run has passed
