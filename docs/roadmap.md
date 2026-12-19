@@ -66,6 +66,7 @@ Alongside, docs and small checks:
 
 Before 1.5.0 ships (the last steps, in this order; each feature above is only done when its line here is ticked too):
 
+- [ ] The `.resx` editor's reasons for a broken file in the user's language: its XML reader (`src/services/resx/resxDocument.ts`, pure, shared with the webview) reports a code and the details (e.g. `unclosedTag` at an offset) instead of English text, and the extension host turns them into `t()` sentences with zh-cn entries (about 13); then drop its exception in `i18nLiterals.test.ts`
 - [ ] Docs: each feature's page explains how it works and what it needs (Test Explorer in tests.md, Aspire and Blazor and inline values and exceptions in run-and-debug.md, container publish in publish.md, the `.resx` editor in resx-editor.md, the `.editorconfig` hint in code-analysis.md), checked against the built feature; README store-page lines for the user-visible ones
 - [ ] Full Playwright run on Linux and Windows of the 1.5 branch (most new checks only ran locally on Linux: check-test-explorer-project-changes, check-aspire, check-container-publish, check-resx-editor, check-blazor-wasm-debug, check-inline-values)
 - [ ] Code review of the 1.5 changes, findings fixed or filed as issues
