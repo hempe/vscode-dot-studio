@@ -23,7 +23,7 @@ import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
-import { runSolutionExplorerPlan, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './services/solution/solutionExplorerLocation';
+import { lastAppliedLocation, runSolutionExplorerPlan, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
@@ -64,7 +64,7 @@ import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 import { registerHttpClient } from './features/httpClient/entry';
-import { registerEndpointsExplorer } from './features/endpoints/entry';
+import { ENDPOINTS_VIEW, registerEndpointsExplorer } from './features/endpoints/entry';
 import * as features from './features/loaders';
 import { REFACTORING_COMMANDS } from './services/refactoring/refactoringCommands';
 import type { TestExplorer } from './services/testing/testExplorer';
@@ -312,15 +312,23 @@ export function activate(context: vscode.ExtensionContext) {
     // At startup the location only when the setting differs from the one applied last in this profile: its commands take the focus
     // even when the view is already in place, and closed a Quick Open opened meanwhile (#67). Otherwise the view is shown without the
     // focus, as the plan run at every start used to show it (a folder opened for the first time shows VS Code's Explorer)
+    // Endpoints Explorer, below the Solution Explorer in our container, goes with it wherever the location puts it: our container is left
+    // empty and its activity bar icon goes away. The views moved are stored with the location: one applied before a view joined is
+    // applied again, once
     const appliedLocationKey = 'shinobi.solutionExplorer.appliedLocation';
+    const appliedViewsKey = 'shinobi.solutionExplorer.appliedViews';
+    const movedWith = [ENDPOINTS_VIEW];
+    const movedViews = [SolutionWebviewProvider.viewType, ...movedWith];
     const execute = (command: string, ...args: unknown[]) => vscode.commands.executeCommand(command, ...args);
     const applySolutionExplorerLocation = (startup: boolean) => {
         const setting = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
+        const lastApplied = lastAppliedLocation(context.globalState.get<string>(appliedLocationKey), context.globalState.get<string>(appliedViewsKey), movedViews);
         const plan = startup
-            ? solutionExplorerStartupPlan(setting, context.globalState.get<string>(appliedLocationKey), SolutionWebviewProvider.viewType)
-            : solutionExplorerLocationPlan(setting, SolutionWebviewProvider.viewType);
+            ? solutionExplorerStartupPlan(setting, lastApplied, SolutionWebviewProvider.viewType, movedWith)
+            : solutionExplorerLocationPlan(setting, SolutionWebviewProvider.viewType, movedWith);
         // manual is remembered too: a value chosen after it moves the view again, wherever it was dragged
         void context.globalState.update(appliedLocationKey, setting);
+        void context.globalState.update(appliedViewsKey, movedViews.join(','));
         void runSolutionExplorerPlan(plan, execute)
             .catch(() => { /* host without these commands: the view stays where it is */ });
     };

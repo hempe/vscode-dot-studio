@@ -1584,5 +1584,7 @@
   "The AppHost to register {0} in": "The AppHost to register {0} in",
   "The .NET Aspire project templates are not installed. Install them with dotnet new install Aspire.ProjectTemplates?": "The .NET Aspire project templates are not installed. Install them with dotnet new install Aspire.ProjectTemplates?",
   "The reference from {0} to {1} could not be added: {2}": "The reference from {0} to {1} could not be added: {2}",
-  "The ServiceDefaults project for {0}": "The ServiceDefaults project for {0}"
+  "The ServiceDefaults project for {0}": "The ServiceDefaults project for {0}",
+  "Show REST Client": "Show REST Client",
+  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page)."
 }

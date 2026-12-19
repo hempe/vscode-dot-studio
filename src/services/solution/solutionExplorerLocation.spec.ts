@@ -1,4 +1,4 @@
-import { applySolutionExplorerLocation, locationToApplyAtStartup, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './solutionExplorerLocation';
+import { applySolutionExplorerLocation, lastAppliedLocation, locationToApplyAtStartup, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './solutionExplorerLocation';
 
 const view = 'shinobi-solution-webview';
 const moveTo = (destinationId: string) => ({ command: 'vscode.moveViews', args: [{ viewIds: [view], destinationId }] });
@@ -120,5 +120,43 @@ describe('solutionExplorerStartupPlan', () => {
     it('manual: nothing, as before', () => {
         expect(solutionExplorerStartupPlan('manual', 'manual', view)).toEqual({ commands: [] });
         expect(solutionExplorerStartupPlan('manual', undefined, view)).toEqual({ commands: [] });
+    });
+});
+
+describe('views that move with the Solution Explorer (Endpoints Explorer)', () => {
+    const endpoints = 'shinobi.endpointsExplorer';
+    type Plan = { commands: { command: string; args: unknown[] }[]; otherwise?: { command: string; args: unknown[] }[] };
+    const moved = (plan: Plan) => [...plan.commands, ...(plan.otherwise ?? [])]
+        .filter(c => c.command === 'vscode.moveViews').map(c => (c.args[0] as { viewIds: string[] }).viewIds);
+
+    it('every location moves them together, the Solution Explorer first (it stays above)', () => {
+        for (const location of ['sidebar', 'secondary-sidebar', 'explorer']) {
+            const ids = moved(solutionExplorerLocationPlan(location, view, [endpoints]));
+            expect(ids.length).toBeGreaterThan(0);
+            expect(ids.every(found => JSON.stringify(found) === JSON.stringify([view, endpoints]))).toBe(true);
+        }
+    });
+
+    it('the startup plan of a location to apply moves them too; showing only focuses the Solution Explorer', () => {
+        expect(solutionExplorerStartupPlan('explorer', 'sidebar', view, [endpoints])).toEqual(solutionExplorerLocationPlan('explorer', view, [endpoints]));
+        expect(solutionExplorerStartupPlan('explorer', 'explorer', view, [endpoints]))
+            .toEqual({ commands: [{ command: `${view}.focus`, args: [{ preserveFocus: true }] }] });
+    });
+});
+
+describe('lastAppliedLocation', () => {
+    it('the stored location counts as applied when the same views were moved with it', () => {
+        expect(lastAppliedLocation('explorer', 'a,b', ['a', 'b'])).toBe('explorer');
+    });
+
+    it('a location applied before a view joined is applied again, so the new view follows (Endpoints Explorer in 1.5)', () => {
+        expect(lastAppliedLocation('explorer', undefined, ['a', 'b'])).toBeUndefined();
+        expect(lastAppliedLocation('secondary-sidebar', 'a', ['a', 'b'])).toBeUndefined();
+    });
+
+    it('sidebar and manual stay applied: the new view is contributed to the own container, and manual moves nothing', () => {
+        expect(lastAppliedLocation('sidebar', undefined, ['a', 'b'])).toBe('sidebar');
+        expect(lastAppliedLocation('manual', undefined, ['a', 'b'])).toBe('manual');
+        expect(lastAppliedLocation(undefined, undefined, ['a', 'b'])).toBeUndefined();
     });
 });
