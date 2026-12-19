@@ -16,6 +16,6 @@ Projects that reference Entity Framework Core (any `Microsoft.EntityFrameworkCor
 
 **DbContext:** found with `dotnet ef dbcontext list`; with more than one you pick which (`--context`).
 
-**The `dotnet-ef` tool** has to be installed, as a global tool or in a tool manifest (`dotnet-tools.json`). When it is missing, the extension offers to run `dotnet tool install --global dotnet-ef`.
+**The `dotnet-ef` tool** has to be installed, in the repository's tool manifest (`dotnet-tools.json`) or as a global tool. When the manifest lists it but it is not restored on this machine (a fresh clone), the extension runs `dotnet tool restore` first. When it is missing, you are asked to install it **for the repository** (into the tool manifest, created when there is none, so the whole team gets the same version) or **globally**, as in [Manage .NET Tools](dotnet-tools.md); the command then goes on.
 
 **Why the script opens unsaved:** like Visual Studio's `Script-Migration`, which opens the script in an editor. Nothing is written into the project (a script in the repository goes stale with the next migration), and Save As puts it where your deployment pipeline expects it. Reading the migrations for the script does not connect to the database (`--no-connect`); Update Database to Migration... does, to show which migrations are applied (when the database cannot be reached, it asks before any update that is not to the last migration).

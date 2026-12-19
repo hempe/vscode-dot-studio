@@ -20,7 +20,8 @@ jest.mock('vscode', () => ({
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
 jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: jest.fn() } }));
 jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: jest.fn() } }));
-jest.mock('../../../../services/serviceReferences/svcutil', () => ({ findSvcutil: jest.fn(), installSvcutil: jest.fn(), runSvcutil: jest.fn() }));
+jest.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: jest.fn() }));
+jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
 jest.mock('../../../../services/serviceReferences/serviceReferenceGenerator', () => ({ generateServiceReference: jest.fn(), removeServiceReference: jest.fn() }));
 jest.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcReference: jest.fn() }));
 
@@ -30,7 +31,8 @@ import * as path from 'path';
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
-import { findSvcutil, installSvcutil, runSvcutil } from '../../../../services/serviceReferences/svcutil';
+import { runSvcutil } from '../../../../services/serviceReferences/svcutil';
+import { findTool, installTool } from '../../../../services/tools/dotnetTools';
 import { generateServiceReference, removeServiceReference } from '../../../../services/serviceReferences/serviceReferenceGenerator';
 import {
     addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference,
@@ -62,7 +64,7 @@ describe('WCF service references', () => {
         mockWorkspace.workspaceFolders = [{ uri: { fsPath: dir } }];
         (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({ projects: new Map([[projectPath, {}]]) });
         (DebugConfigService.extractTargetFrameworks as jest.Mock).mockResolvedValue(['net8.0', 'net48']);
-        (findSvcutil as jest.Mock).mockResolvedValue('local');
+        (findTool as jest.Mock).mockResolvedValue({ scope: 'local', restored: true });
         (generateServiceReference as jest.Mock).mockResolvedValue({ success: true, output: 'svcutil done' });
     });
 
@@ -154,7 +156,7 @@ describe('WCF service references', () => {
         });
 
         it('runs the installed dotnet-svcutil and adds the packages the generated client needs', async () => {
-            (findSvcutil as jest.Mock).mockResolvedValue('global');
+            (findTool as jest.Mock).mockResolvedValue({ scope: 'global', restored: true });
             (PackageOperationsService.installPackage as jest.Mock).mockResolvedValue({ message: 'added System.ServiceModel.Http' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
@@ -181,47 +183,47 @@ describe('WCF service references', () => {
     });
 
     describe('installing dotnet-svcutil when it is missing', () => {
-        beforeEach(() => (findSvcutil as jest.Mock).mockResolvedValue(undefined));
+        beforeEach(() => (findTool as jest.Mock).mockResolvedValue(undefined));
 
         it('installs it for the repository, in the workspace folder, and then generates with it', async () => {
             mockWindow.showWarningMessage.mockResolvedValueOnce('Install for this Repository');
-            (installSvcutil as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
+            (installTool as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installSvcutil).toHaveBeenCalledWith('local', dir);
+            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'local', { cwd: path.dirname(projectPath), manifestDir: dir });
             await generated()[0].svcutil([], dir);
             expect(runSvcutil).toHaveBeenCalledWith('local', [], dir);
         });
 
         it('installs it globally when the user asks', async () => {
             mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
-            (installSvcutil as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
+            (installTool as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installSvcutil).toHaveBeenCalledWith('global', dir);
+            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: path.dirname(projectPath), manifestDir: dir });
             expect(generateServiceReference).toHaveBeenCalled();
         });
 
         it('installs next to the project when the project is outside every workspace folder', async () => {
             mockWorkspace.workspaceFolders = [];
             mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
-            (installSvcutil as jest.Mock).mockResolvedValue({ code: 0, output: '' });
+            (installTool as jest.Mock).mockResolvedValue({ code: 0, output: '' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installSvcutil).toHaveBeenCalledWith('global', path.dirname(projectPath));
+            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: path.dirname(projectPath), manifestDir: path.dirname(projectPath) });
         });
 
         it('does not generate when the user declines the install', async () => {
             mockWindow.showWarningMessage.mockResolvedValueOnce(undefined);
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installSvcutil).not.toHaveBeenCalled();
+            expect(installTool).not.toHaveBeenCalled();
             expect(generateServiceReference).not.toHaveBeenCalled();
         });
 
         it('reports a failed install and does not generate', async () => {
             mockWindow.showWarningMessage.mockResolvedValueOnce('Install for this Repository');
-            (installSvcutil as jest.Mock).mockResolvedValue({ code: 1, output: 'no network' });
+            (installTool as jest.Mock).mockResolvedValue({ code: 1, output: 'no network' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
             expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Installing dotnet-svcutil failed.', 'Show Output');

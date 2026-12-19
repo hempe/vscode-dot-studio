@@ -1,0 +1,79 @@
+import * as vscode from 'vscode';
+import { t } from '../../core/i18n';
+import { workspaceFolderOf } from '../solution/workspaceFolders';
+import { findTool, installTool, restoreTools, ToolScope } from './dotnetTools';
+
+/**
+ * The one way the extension's features get a .NET tool they need (Entity Framework's dotnet-ef, dotnet-svcutil, the
+ * scaffolding generator): a tool that is there is used; one the repository's manifest lists but this machine has not
+ * restored (a fresh clone) is restored; else the user is asked to install it for the repository (into the tool manifest,
+ * so the whole team gets the same version) or globally.
+ */
+
+export interface OutputLike {
+    appendLine(text: string): void;
+    show(): void;
+}
+
+let output: vscode.OutputChannel | undefined;
+
+/** The output of `dotnet tool` commands the extension runs */
+export function toolsOutput(): OutputLike {
+    return output ??= vscode.window.createOutputChannel('Shinobi .NET Studio: .NET Tools');
+}
+
+export interface ToolRequest {
+    /** The tool's package id (`dotnet-ef`) */
+    readonly packageId: string;
+    /** Where the tool will run (a project's folder): its manifest is found from there */
+    readonly cwd: string;
+    /** Why the feature needs it, asked before an install */
+    readonly question: string;
+    /** Where the CLI output goes; the .NET Tools output by default */
+    readonly output?: () => OutputLike;
+}
+
+async function showFailure(message: string, out: OutputLike): Promise<void> {
+    const showOutput = t('Show Output');
+    if (await vscode.window.showErrorMessage(message, showOutput) === showOutput) {
+        out.show();
+    }
+}
+
+/** Where the tool is (local: through the repository's manifest; global), or undefined when it is not there and was not installed */
+export async function ensureTool(request: ToolRequest): Promise<ToolScope | undefined> {
+    const out = (request.output ?? toolsOutput)();
+    const found = await findTool(request.packageId, request.cwd);
+    if (found?.restored) {
+        return found.scope;
+    }
+    if (found) {
+        const restored = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Notification, title: t('Restoring .NET tools...') },
+            () => restoreTools(request.cwd));
+        out.appendLine(restored.output);
+        if (restored.code !== 0) {
+            void showFailure(t('Restoring the .NET tools failed.'), out);
+            return undefined;
+        }
+        return found.scope;
+    }
+
+    const local = t('Install for this Repository');
+    const global = t('Install Globally');
+    const choice = await vscode.window.showWarningMessage(request.question, { modal: true }, local, global);
+    if (choice !== local && choice !== global) {
+        return undefined;
+    }
+    const scope: ToolScope = choice === local ? 'local' : 'global';
+    const manifestDir = workspaceFolderOf(request.cwd)?.uri.fsPath ?? request.cwd;
+    const result = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: t('Installing {0}...', request.packageId) },
+        () => installTool(request.packageId, scope, { cwd: request.cwd, manifestDir }));
+    out.appendLine(result.output);
+    if (result.code !== 0) {
+        void showFailure(t('Installing {0} failed.', request.packageId), out);
+        return undefined;
+    }
+    return scope;
+}

@@ -62,7 +62,6 @@
   "Where is the service description (.proto)?": "服务描述文件（.proto）在哪里？",
   "Address of the .proto file, e.g. https://raw.githubusercontent.com/.../greet.proto": ".proto 文件的地址，例如 https://raw.githubusercontent.com/.../greet.proto",
   "What to generate?": "要生成什么？",
-  "The dotnet-ef tool is not installed (a global tool, or a local one in a tool manifest).": "未安装 dotnet-ef 工具（可以是全局工具，也可以是工具清单中的本地工具）。",
   "Name of the migration": "迁移的名称",
   "AddCustomerTable": "AddCustomerTable",
   "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.": "需要 C# 扩展才能调试项目并更新命名空间。请安装 {0} 或 {1}。",
@@ -295,8 +294,6 @@
   "Change {0} to {1} in {2}: this also changes {3}. {4}": "将 {2} 中的 {0} 更改为 {1}：这也会更改 {3}。{4}",
   "Change {0}": "更改 {0}",
   " and ": "和",
-  "Installing dotnet-svcutil...": "正在安装 dotnet-svcutil...",
-  "Installing dotnet-svcutil failed.": "安装 dotnet-svcutil 失败。",
   "Adding service reference {0}...": "正在添加服务引用 {0}...",
   "Updating service reference {0}...": "正在更新服务引用 {0}...",
   "Adding service reference {0} failed.": "添加服务引用 {0} 失败。",
@@ -446,7 +443,6 @@
   "Show Output": "显示输出",
   "Yes": "是",
   "No": "否",
-  "Install dotnet-ef": "安装 dotnet-ef",
   "Save to user NuGet.Config": "保存到用户的 NuGet.Config",
   "Save Here Anyway": "仍然保存在这里",
   "Remove Link": "移除链接",
@@ -1401,5 +1397,10 @@
   "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} 定义在全局 NuGet 配置 {1} 中：在那里删除它需要管理员权限。",
   "{0} is still a package source: it was not removed from {1}.": "{0} 仍是包源：未能从 {1} 中删除它。",
   "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} 仍是包源：dotnet nuget 未找到定义它的 NuGet 配置。",
-  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。"
+  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。",
+  "Restoring .NET tools...": "正在还原 .NET 工具...",
+  "Restoring the .NET tools failed.": "还原 .NET 工具失败。",
+  "Installing {0}...": "正在安装 {0}...",
+  "Installing {0} failed.": "安装 {0} 失败。",
+  "Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.": "Entity Framework 的命令需要 dotnet-ef 工具。为此仓库安装会将其添加到仓库的工具清单 (dotnet-tools.json) 中，使整个团队使用相同的版本。"
 }
