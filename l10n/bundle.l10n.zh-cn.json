@@ -1302,6 +1302,7 @@
   "The edits could not be applied.": "无法应用这些编辑。",
   "The language server gave no edit for this selection, or one that touches other files.": "语言服务器没有为此选定内容提供编辑，或提供的编辑涉及其他文件。",
   "The C# extension is not available (or too old to send requests to its language server).": "C# 扩展不可用（或版本太旧，无法向其语言服务器发送请求）。",
+  "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.": "C# 语言服务器会保留已加载的项目，直到重新加载窗口：被排除的项目仍会出现在 IntelliSense 和“问题”中。",
   "The debugger could not be started (is a C# extension installed?).": "无法启动调试器（是否已安装 C# 扩展？）。",
   "The .slnLaunch file is not valid JSON: {0}": ".slnLaunch 文件不是有效的 JSON：{0}",
   "The .slnLaunch file must contain a JSON array of profiles": ".slnLaunch 文件必须包含由配置文件组成的 JSON 数组",

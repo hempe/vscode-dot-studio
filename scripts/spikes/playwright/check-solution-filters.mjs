@@ -8,13 +8,14 @@
 // - Reload Window opens the filter again
 // - Unload of a project with a changed open file: the question, Cancel keeps everything; Don't Save closes the tab without another prompt, the file unchanged
 // - with the C# extension (its own start): the filter loaded in the language server, Ctrl+Shift+B builds only its projects, F12 across them,
-//   no Problems of a project left out, a hidden project reloaded stays after Reload Window
+//   Reload Window offered for the projects the running server keeps (#64), no Problems of a project left out, a hidden project reloaded
+//   (no Reload Window offered) stays after Reload Window
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rowInfo, rows, settle, check, part, contextMenu,
-    pickQuick, answerFileDialog, modal, terminalText, editorTabs, quickInput, runCommand, clearToasts, screenshotFailure,
+    pickQuick, answerFileDialog, modal, terminalText, editorTabs, quickInput, runCommand, clearToasts, screenshotFailure, waitForToast, toasts,
 } from './lib.mjs';
 import { logText, cursorOnName } from './lib-refactor.mjs';
 
@@ -175,7 +176,8 @@ try {
 
 // manual-testing.md, "Solution filters (1.3.0) with a team's real .slnf", the parts with the C# extension: Shop.slnf opened (the language server gets
 // the filter of the loaded projects, as for Unload Project), with full-solution diagnostics and a warning in a file of Shop.Core and of Shop.Worker (left out):
-// Build (Ctrl+Shift+B) builds Shop.Web and Shop.Core and not the projects left out; F12 in Shop.Web lands in Shop.Core; the Problems panel has
+// the running server keeps the projects it loaded at its start (#64), so Reload Window is offered and the new window's server loads only
+// the filter's; Build (Ctrl+Shift+B) builds Shop.Web and Shop.Core and not the projects left out; F12 in Shop.Web lands in Shop.Core; the Problems panel has
 // Shop.Core's warning and none of Shop.Worker; Reload Project of the hidden Shop.Worker (Show Unloaded Projects) stays after Reload Window.
 await part('with the C# extension', async () => {
     const warn = (ns, cls) => `namespace ${ns};\n\npublic class ${cls}\n{\n    public void Run()\n    {\n        int unused;\n    }\n}\n`;
@@ -209,13 +211,34 @@ await part('with the C# extension', async () => {
         const serverProjects = existsSync(serverFilter) ? JSON.parse(readFileSync(serverFilter, 'utf8')).solution.projects.map(p => p.replace(/\\/g, '/')).sort() : [];
         check('C#: with Shop.Web and Shop.Core, not Shop.Worker', JSON.stringify(serverProjects) === JSON.stringify(['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Web/Shop.Web.csproj']), JSON.stringify(serverProjects));
 
+        // #64: the running server (it loaded all of Contoso.slnx at its start) only adds projects: it keeps Shop.Worker until the window
+        // reloads, which a notification offers; the new window's server opens the filter (dotnet.defaultSolution) and only its projects
+        await part('C#: Reload Window for the projects the server keeps', async () => {
+            const toast = await waitForToast(win, /keeps the projects it has loaded until the window reloads/, 30);
+            check('C#: a notification offers Reload Window (the server keeps the projects it has loaded)', !!toast && await toast.getByRole('button', { name: 'Reload Window' }).count() === 1, JSON.stringify(await toasts(win)));
+            const loads = csharpLog().split(`Loading ${serverFilter}`).length;
+            await toast.getByRole('button', { name: 'Reload Window' }).click();
+            await win.waitForTimeout(3000);
+            win = app.windows().at(-1);
+            await win.waitForLoadState('domcontentloaded');
+            tree = await openSolutionExplorer(win);
+            await settle(win, tree);
+            check('C#: after Reload Window "Shop (2 of N projects)"', await until(async () => (await solutionText()).includes(`Shop (2 of ${total} projects)`), 30), await solutionText());
+            // The new server's load of the filter, from its start: the projects it loads are listed until "Completed (re)load"
+            const fresh = () => csharpLog().split(`Loading ${serverFilter}`).slice(loads).join('\n');
+            check('C#: the new server loads the filter', await until(() => /Completed \(re\)load of \d+ project/.test(fresh()), 180), csharpLog().split('\n').slice(-6).join('\n'));
+            const loaded = [...fresh().matchAll(/Successfully completed load of (\S+)/g)].map(m => m[1].replace(/^.*[\\/]/, '')).sort();
+            check('C#: with Shop.Web and Shop.Core, not Shop.Worker', loaded.includes('Shop.Core.csproj') && loaded.includes('Shop.Web.csproj') && !loaded.includes('Shop.Worker.csproj'), JSON.stringify(loaded));
+        });
+
         await part('C#: build', async () => {
             await clearToasts(win);
             await win.keyboard.press('Control+Shift+b');
             let text = '';
             const done = await until(async () => { text += '\n' + (await terminalText(win)); return /\d+ Error\(s\)|Build FAILED|Terminal will be reused/.test(text); }, 240);
-            // The build filter the task builds (its command line): the projects it lists are what is built
-            const filterPath = /dotnet(?:\.exe)? build (\S+\.slnf)/.exec(text.replace(/\n/g, ''))?.[1];
+            // The build filter the task builds (its command line): the projects it lists are what is built. Windows names the program
+            // `C:\Program Files\dotnet\dotnet.EXE` (run 50408482202): the extension is matched in any case
+            const filterPath = /dotnet(?:\.exe)? build (\S+\.slnf)/i.exec(text.replace(/\n/g, ''))?.[1];
             const filterProjects = filterPath && existsSync(filterPath) ? JSON.parse(readFileSync(filterPath, 'utf8')).solution.projects.map(p => p.replace(/\\/g, '/')).sort() : [];
             check('C#: Ctrl+Shift+B builds a filter of Shop.Core and Shop.Web', done && JSON.stringify(filterProjects) === JSON.stringify(['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Web/Shop.Web.csproj']), `${filterPath} ${JSON.stringify(filterProjects)} ${text.slice(-600)}`);
             check('C#: the build succeeds (0 errors)', /\b0 Error\(s\)/.test(text), text.slice(-600));
@@ -237,10 +260,16 @@ await part('with the C# extension', async () => {
 
         await part('C#: problems', async () => {
             await win.keyboard.press('Control+Shift+m');
-            const problems = async () => (await win.locator('.markers-panel .monaco-list-row').allTextContents()).join(' | ');
-            check('C#: the Problems panel has the warning of Shop.Core (CoreWarning.cs)', await until(async () => /CoreWarning\.cs/.test(await problems()), 120), await problems());
+            // The panel's list draws only the rows in view: its filter narrows it to one file's entries
+            const filter = win.locator('.part.panel .viewpane-filter input, .part.panel .markers-panel-action-filter input').first();
+            const problems = async file => { await filter.fill(file); await win.waitForTimeout(500); return win.locator('.markers-panel .monaco-list-row').allTextContents(); };
+            // the server's own entry (the build's names the project file): its full-solution analysis has run
+            const live = rows => rows.some(row => /CS0168/.test(row) && !/\.csproj\]/.test(row));
+            check('C#: the Problems panel has the language server\'s warning of Shop.Core (CoreWarning.cs)', await until(async () => live(await problems('CoreWarning.cs')), 120), JSON.stringify(await problems('CoreWarning.cs')));
+            // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's
             await win.waitForTimeout(5000);
-            check('C#: and none of Shop.Worker, which the filter leaves out (WorkerWarning.cs)', !/WorkerWarning\.cs|Worker\.cs/.test(await problems()), await problems());
+            check('C#: and none of Shop.Worker, which the filter leaves out (WorkerWarning.cs)', (await problems('WorkerWarning.cs')).length === 0, JSON.stringify(await problems('WorkerWarning.cs')));
+            await filter.fill('');
             await win.keyboard.press('Control+Shift+m');
         });
 
@@ -248,8 +277,14 @@ await part('with the C# extension', async () => {
             await contextMenu(win, tree, 'Contoso', ['Show Unloaded Projects']);
             await expandPath(win, tree, ['Contoso', 'src']);
             await until(async () => (await names()).includes('Shop.Worker (unloaded)'));
+            await clearToasts(win);
+            const opens = csharpLog().split(`Loading ${serverFilter}`).length;
             await contextMenu(win, tree, 'Shop.Worker (unloaded)', ['Reload Project']);
             check('C#: Reload Project of the hidden Shop.Worker: "Shop (3 of N)"', await until(async () => (await solutionText()).includes(`Shop (3 of ${total} projects)`), 20), await solutionText());
+            // the server only gains a project: it opens the new filter, and no Reload Window is offered
+            check('C#: the server opens the filter with Shop.Worker', await until(() => csharpLog().split(`Loading ${serverFilter}`).length > opens, 30), csharpLog().split('\n').slice(-4).join('\n'));
+            await win.waitForTimeout(2000);
+            check('C#: without the Reload Window notification', !(await toasts(win)).some(text => /until the window reloads/.test(text)), JSON.stringify(await toasts(win)));
             await runCommand(win, 'Developer: Reload Window');
             await win.waitForTimeout(3000);
             win = app.windows().at(-1);

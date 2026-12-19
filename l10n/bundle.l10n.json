@@ -1302,6 +1302,7 @@
   "The edits could not be applied.": "The edits could not be applied.",
   "The language server gave no edit for this selection, or one that touches other files.": "The language server gave no edit for this selection, or one that touches other files.",
   "The C# extension is not available (or too old to send requests to its language server).": "The C# extension is not available (or too old to send requests to its language server).",
+  "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.": "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.",
   "The debugger could not be started (is a C# extension installed?).": "The debugger could not be started (is a C# extension installed?).",
   "The .slnLaunch file is not valid JSON: {0}": "The .slnLaunch file is not valid JSON: {0}",
   "The .slnLaunch file must contain a JSON array of profiles": "The .slnLaunch file must contain a JSON array of profiles",
