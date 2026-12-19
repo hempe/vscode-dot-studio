@@ -152,6 +152,11 @@ export function activate(context: vscode.ExtensionContext) {
     const updateDotnetContext = async () => {
         const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
         await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
+        // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
+        // (after the await above: activate() has made loadTestExplorer by then)
+        if (has) {
+            void loadTestExplorer();
+        }
     };
     void updateDotnetContext();
 
@@ -182,7 +187,7 @@ export function activate(context: vscode.ExtensionContext) {
     registerRenameSync(context);
     // The expired-token message needs the configured sources to know which feed a request went to
     setFeedSources(async () => (await features.packageBrowse()).PackageBrowseService.getPackageSources());
-    // The Test Explorer loads with the solution: the Solution Explorer asks for the tests once it has loaded one (or a test run from its menu)
+    // The Test Explorer loads after the activation in a .NET workspace (updateDotnetContext), or with the first request for tests
     let testExplorer: TestExplorer | undefined;
     let testExplorerLoading: Promise<TestExplorer> | undefined;
     const loadTestExplorer = () => testExplorerLoading ??= features.testing().then(({ createTestExplorer }) => {

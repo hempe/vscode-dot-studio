@@ -85,6 +85,11 @@ export const templateWizard = lazy(async () => {
 /** The refactorings of our server extension (Extract Interface, Pull Members Up, ...): asked for code actions in C# files */
 export const refactorings = lazy(async () => {
     const { Refactorings } = await import(/* webpackChunkName: "refactoring" */ './services/refactoring/refactorings');
+    // Their form (the refactoring chunk too) loads its webview from the extension's folder
+    const { RefactoringPanel } = await import(/* webpackChunkName: "refactoring" */ './webview/providers/RefactoringPanel');
+    if (context) {
+        RefactoringPanel.extensionUri ??= context.extensionUri;
+    }
     return new Refactorings(context?.extensionUri);
 });
 
@@ -111,5 +116,5 @@ export const centralPackageOperations = () => import(/* webpackChunkName: "nuget
 export const projectFileNuGet = () => import(/* webpackChunkName: "nuget" */ './services/nuget/projectFileNuGet');
 /** The .resx editor */
 export const resxEditor = () => import(/* webpackChunkName: "resx-editor" */ './webview/providers/ResxEditorProvider');
-/** The Test Explorer (loaded with the solution: the Solution Explorer asks for the tests once it is loaded) */
+/** The Test Explorer (loaded right after the activation in a .NET workspace, off the activation's path) */
 export const testing = () => import(/* webpackChunkName: "testing" */ './services/testing/testExplorerFeature');
