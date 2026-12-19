@@ -50,9 +50,9 @@ jest.mock('../../../../../services/debug/debugConfigService', () => ({
     },
 }));
 
-// The terminal's process (its own tests: watchTerminal.spec.ts)
+// The terminal's options (their own tests: watchTerminal.spec.ts)
 jest.mock('../../../../../services/debug/hotReload/watchTerminal', () => ({
-    WatchPseudoterminal: class { constructor(public process: { command: string; args: string[]; cwd: string }) { } },
+    watchTerminalOptions: (start: any) => ({ name: start.name, iconPath: { id: 'flame' }, watch: start }),
 }));
 
 jest.mock('../../../../../services/build/activeBuild', () => ({
@@ -107,12 +107,12 @@ describe('startWithHotReload', () => {
         expect(env.created).toHaveLength(1);
         const { options, shown } = env.created[0];
         expect(options.name).toBe('Shop.Web (watch)');
-        // A pseudoterminal that runs dotnet (#66: it keeps the output when dotnet watch fails), not `shellPath`
-        expect(options.shellPath).toBeUndefined();
-        expect(options.pty.process.command).toBe('dotnet');
-        expect(options.pty.process.cwd).toBe(path.dirname(web));
+        // Through the script of watchTerminal.ts (#66: it keeps the output when dotnet watch fails)
+        expect(options.watch.command).toBe('dotnet');
+        expect(options.watch.cwd).toBe(path.dirname(web));
+        expect(options.watch.message).toBe('dotnet watch exited with code {0}. Press any key to close the terminal.');
         expect(options.iconPath.id).toBe('flame');
-        expect(options.pty.process.args).toEqual([
+        expect(options.watch.args).toEqual([
             'watch', 'run', '--project', web, '--launch-profile', 'https', '--non-interactive',
             '--configuration', 'Debug', '--framework', 'net10.0',
         ]);
@@ -127,7 +127,7 @@ describe('startWithHotReload', () => {
 
         await startWithHotReload(web);
 
-        const args: string[] = env.created[0].options.pty.process.args;
+        const args: string[] = env.created[0].options.watch.args;
         expect(args).toContain('--no-launch-profile');
         expect(args[args.length - 1]).toBe('-property:Platform=x64');
     });

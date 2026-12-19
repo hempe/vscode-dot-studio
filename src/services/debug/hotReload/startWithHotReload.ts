@@ -8,7 +8,7 @@ import { checkDevCertificateBeforeStart } from '../devCert/devCertCheck';
 import { SolutionService } from '../../solution/solutionService';
 import { UnloadedProjects } from '../../solution/unloadedProjects';
 import { hotReloadArgs, hotReloadTerminalName } from './hotReloadCommand';
-import { WatchPseudoterminal } from './watchTerminal';
+import { watchTerminalOptions } from './watchTerminal';
 import { isNetFrameworkTarget } from '../../../parsers/targetFrameworks';
 import { t } from '../../../core/i18n';
 
@@ -58,12 +58,14 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
     const name = hotReloadTerminalName(target);
     await closeTerminals(name);
     log.info(`Starting ${projectName} with Hot Reload: dotnet ${args.join(' ')}`);
-    // A terminal of its own (not `shellPath: 'dotnet'`): it keeps dotnet watch's output when dotnet watch fails (#66)
-    const terminal = vscode.window.createTerminal({
+    // Through a small script (not `shellPath: 'dotnet'`): it keeps dotnet watch's output when dotnet watch fails (#66)
+    const terminal = vscode.window.createTerminal(watchTerminalOptions({
         name,
-        pty: new WatchPseudoterminal({ command: 'dotnet', args, cwd: path.dirname(target) }),
-        iconPath: new vscode.ThemeIcon('flame'),
-    });
+        cwd: path.dirname(target),
+        command: 'dotnet',
+        args,
+        message: t('dotnet watch exited with code {0}. Press any key to close the terminal.'),
+    }));
     terminal.show();
 }
 

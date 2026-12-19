@@ -5,6 +5,7 @@
 //   Linux: the profile's launchBrowser opens the browser (a stand-in xdg-open records the URL; Windows: suppressed, no browser on the runner)
 // - a Razor string and a C# string changed and saved: "Hot reload succeeded" (SDK 10.0.1xx) or "C# and Razor changes applied" (10.0.4xx) in the terminal, the page shows both, the same process (pid)
 // - a rude edit (a method's parameter type changed): the app restarts (a new pid) and shows the page
+// - keys reach dotnet watch: typed text, Backspace and Enter change nothing; Ctrl+R restarts the app, dotnet watch runs on
 // - started again: the previous app ends, one "Shop.Web (watch)" terminal, a new watch process
 // - Release in the Solution Explorer's configuration dropdown: `--configuration Release`
 // - closing the terminal (Terminal: Kill the Active Terminal Instance) leaves no dotnet watch or Shop.Web process of this copy
@@ -114,7 +115,9 @@ function processes(folder) {
     return all.filter(p => p.pid !== process.pid && p.cmd.toLowerCase().replace(/\\/g, '/').includes(lower) && /watch|Shop\.Web|Legacy\.App/i.test(p.cmd)
         && !/\bmsbuild\b.*-getProperty:/i.test(p.cmd));
 }
-const watchProcesses = folder => processes(folder).filter(p => /\bwatch\b/.test(p.cmd) && /--non-interactive/.test(p.cmd));
+// dotnet watch itself, not the terminal's script that runs it (VS Code's runtime with `-e eval(process.env.SHINOBI_WATCH_SCRIPT)`, #66),
+// whose command line holds dotnet watch's; processes() lists both
+const watchProcesses = folder => processes(folder).filter(p => /\bwatch\b/.test(p.cmd) && /--non-interactive/.test(p.cmd) && !/SHINOBI_WATCH_SCRIPT/.test(p.cmd));
 const killAll = folder => {
     for (const p of processes(folder)) {
         try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
@@ -232,6 +235,24 @@ try {
         check('a new process serves the page', restarted, `${before} -> ${now?.pid}`);
         check('it still shows the edits', now?.razor === 'Razor two' && now?.code === 'Code two', JSON.stringify(now));
         check('the same dotnet watch runs on', watchProcesses(ws.folder).some(p => p.pid === watch?.pid), JSON.stringify(watchProcesses(ws.folder)));
+    });
+
+    await part('keys reach dotnet watch in its terminal', async () => {
+        // The terminal is dotnet watch's console (#66 changed how it runs): typing does not disturb it, Ctrl+R restarts the app
+        await win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click();
+        await win.locator('.terminal-wrapper.active .xterm-screen').first().click();
+        await win.waitForTimeout(500);
+        const before = (await page())?.pid;
+        await win.keyboard.type('abc');
+        await win.keyboard.press('Backspace');
+        await win.keyboard.press('Enter');
+        await win.waitForTimeout(3000);
+        check('typed text, Backspace and Enter: the same app answers and dotnet watch runs on',
+            (await page())?.pid === before && watchProcesses(ws.folder).some(p => p.pid === watch?.pid), `${before} -> ${(await page())?.pid}`);
+        await win.keyboard.press('Control+R');
+        let now;
+        check('Ctrl+R restarts the app (a new process)', await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before, 120), `${before} -> ${now?.pid}`);
+        check('dotnet watch runs on', watchProcesses(ws.folder).some(p => p.pid === watch?.pid), JSON.stringify(watchProcesses(ws.folder)));
     });
 
     await part('started again: a new terminal', async () => {
