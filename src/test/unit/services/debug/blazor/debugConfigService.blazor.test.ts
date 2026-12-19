@@ -71,13 +71,19 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         fs.writeFileSync(projectPath, xml);
         return projectPath;
     };
-    const standalone = () => writeProject('WasmApp', '<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>');
-    const hosted = () => {
+    /** .NET 10's template: served by the DevServer, which has the debugging proxy; .NET 11's: by the Gateway, which has none */
+    const standalone = (server: 'DevServer' | 'Gateway' = 'DevServer') => writeProject('WasmApp', '<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
+        + `<ItemGroup><PackageReference Include="${server === 'DevServer' ? 'Microsoft.AspNetCore.Components.WebAssembly.DevServer' : 'Microsoft.AspNetCore.Components.Gateway'}" Version="11.0.1" PrivateAssets="all" /></ItemGroup></Project>`);
+    /** .NET 10's template calls app.UseWebAssemblyDebugging() in Development; .NET 11's does not (obsolete, ASPDEPR011) */
+    const hosted = (debuggingProxy = true) => {
         writeProject('WebApp.Client', '<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
             + '<StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode></PropertyGroup></Project>');
-        return writeProject('WebApp', '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
+        const projectPath = writeProject('WebApp', '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
             + '<ItemGroup><ProjectReference Include="..\\WebApp.Client\\WebApp.Client.csproj" />'
             + '<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" /></ItemGroup></Project>');
+        fs.writeFileSync(path.join(path.dirname(projectPath), 'Program.cs'), 'var app = WebApplication.CreateBuilder(args).Build();\n'
+            + (debuggingProxy ? 'if (app.Environment.IsDevelopment())\n{\n    app.UseWebAssemblyDebugging();\n}\n' : '') + 'app.Run();\n');
+        return projectPath;
     };
     const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations.find((config: any) => config.name === 'Startup');
 
@@ -175,6 +181,39 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         env.netcoredbg = true;
         await DebugConfigService.updateStartupConfiguration(standalone());
         expect(env.settingUpdates).toEqual([['wasm.debug.useVSDbg', false, 2]]);
+    });
+
+    describe('with the Open VSX C# extension, an app without the debugging proxy (.NET 11\'s templates, #78)', () => {
+        beforeEach(() => { env.netcoredbg = true; });
+
+        it('a standalone app on the Gateway runs without the browser debugger, and says why', async () => {
+            await DebugConfigService.updateStartupConfiguration(standalone('Gateway'));
+            expect(startup()).toMatchObject({ type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'http'] });
+            expect(env.settingUpdates).toEqual([]);
+            expect(env.warnings).toHaveLength(1);
+            expect(env.warnings[0]).toContain('no debugging proxy');
+            expect(env.warnings[0]).toContain('WasmApp');
+        });
+
+        it('a Blazor Web App\'s server without UseWebAssemblyDebugging: the server only in the debugger, said once', async () => {
+            await DebugConfigService.updateStartupConfiguration(hosted(false));
+            expect(startup()).toMatchObject({ type: 'coreclr', program: '${workspaceFolder}/WebApp/bin/Debug/net10.0/WebApp.dll' });
+            await DebugConfigService.refreshStartupConfiguration();
+            expect(env.warnings).toHaveLength(1);
+            expect(env.warnings[0]).toContain('no debugging proxy');
+        });
+
+        it('a server that still calls UseWebAssemblyDebugging keeps the browser debugger', async () => {
+            await DebugConfigService.updateStartupConfiguration(hosted(true));
+            expect(startup()).toMatchObject({ type: 'blazorwasm', hosted: true });
+            expect(env.warnings).toEqual([]);
+        });
+    });
+
+    it('Microsoft\'s C# extension debugs an app on the Gateway in the browser (through vsdbg, no proxy needed)', async () => {
+        await DebugConfigService.updateStartupConfiguration(standalone('Gateway'));
+        expect(startup()).toMatchObject({ type: 'blazorwasm' });
+        expect(env.warnings).toEqual([]);
     });
 
     it('a profile\'s project with Start Without Debugging gets the plain configuration', async () => {
