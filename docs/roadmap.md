@@ -11,6 +11,8 @@ What is left to do, in the order that makes sense. What has been built is in the
 
 Bugs are [GitHub issues labelled bug](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Abug), each with the version it affects; the ones still to confirm are labelled `needs-repro`.
 
+- [ ] Debug Test of VSTest tests doesn't stop at a breakpoint on GitHub's Ubuntu runner ([#68](https://github.com/hempe/vscode-dot-studio/issues/68)): the test host runs to the end without waiting for the debugger. Only seen there so far (check-multi-target-tests, check-run-settings; an expected failure in CI), not reproduced in an Ubuntu 26.04 container with the same SDK and C# extension. Next: log `startDebugging`'s answer for the attach and how long it took.
+
 ## Next
 
 - [ ] Automate the remaining entries of [manual-testing.md](manual-testing.md) that need no native menu, no debugger and no other OS; tick an entry only when the automated run has passed
