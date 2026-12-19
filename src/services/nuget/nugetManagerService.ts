@@ -393,7 +393,9 @@ export class NuGetManagerService {
             ] = await Promise.all([
                 this.getGroupedInstalledPackages(projectPath, true, allProjects),
                 this.getGroupedOutdatedPackages(includePrerelease, projectPath, true, allProjects),
-                this.getTransitivePackages(allProjects)
+                // Not folded into the installed ones as in the solution's manager: an entry without a project is a package the project
+                // references itself (for one framework) in the version it gets through others (for another), a top-level package only
+                this.getTransitivePackages(allProjects).then(packages => packages.filter(pkg => pkg.projects.length > 0))
             ]);
 
             return {
