@@ -1,0 +1,169 @@
+import {
+    SCAFFOLDERS, codegeneratorArgs, defaultName, generatedMainFile, nameProblem, packageVersion, pluralize, requiredPackages, scaffoldFailure,
+    providerOf, scaffolder,
+} from '../../../../services/scaffolding/scaffolders';
+import { ScaffoldRequest } from '../../../../types/scaffolding';
+
+const ef = (request: Partial<ScaffoldRequest>): ScaffoldRequest => ({
+    scaffolder: 'mvcControllerEf', name: 'ProductsController', model: 'Shop.Web.Product', dbContext: 'Shop.Web.ShopContext', newDbContext: false,
+    provider: 'sqlite', generateViews: true, referenceScripts: true, useLayout: true, layout: '', ...request,
+});
+
+describe('scaffolders', () => {
+    it('lists the Visual Studio scaffolders by category', () => {
+        expect(SCAFFOLDERS.map(s => s.name)).toEqual([
+            'MVC Controller - Empty',
+            'MVC Controller with read/write actions',
+            'MVC Controller with views, using Entity Framework',
+            'API Controller - Empty',
+            'API Controller with read/write actions',
+            'API Controller with actions, using Entity Framework',
+            'Razor Page - Empty',
+            'Razor Pages using Entity Framework (CRUD)',
+            'Identity',
+        ]);
+        expect(new Set(SCAFFOLDERS.map(s => s.category))).toEqual(new Set(['MVC', 'API', 'Razor Pages', 'Identity']));
+    });
+
+    describe('codegeneratorArgs', () => {
+        const project = '/w/Shop.Web/Shop.Web.csproj';
+        it('MVC controller with views using EF: model, context, provider, folder, scripts and default layout', () => {
+            expect(codegeneratorArgs(ef({}), project, 'Controllers')).toEqual([
+                'aspnet-codegenerator', '-p', project, 'controller', '-name', 'ProductsController', '-m', 'Shop.Web.Product', '-dc', 'Shop.Web.ShopContext',
+                '-dbProvider', 'sqlite', '-outDir', 'Controllers', '-scripts', '-udl',
+            ]);
+        });
+        it('without views, without scripts, a custom layout', () => {
+            expect(codegeneratorArgs(ef({ generateViews: false }), project, '')).toEqual([
+                'aspnet-codegenerator', '-p', project, 'controller', '-name', 'ProductsController', '-m', 'Shop.Web.Product', '-dc', 'Shop.Web.ShopContext',
+                '-dbProvider', 'sqlite', '-nv',
+            ]);
+            expect(codegeneratorArgs(ef({ referenceScripts: false, layout: '~/Views/Shared/_Admin.cshtml' }), project, '').slice(-2))
+                .toEqual(['-l', '~/Views/Shared/_Admin.cshtml']);
+            expect(codegeneratorArgs(ef({ referenceScripts: false, useLayout: false }), project, '')).not.toContain('-udl');
+        });
+        it('empty and read/write controllers', () => {
+            expect(codegeneratorArgs({ scaffolder: 'mvcControllerEmpty', name: 'HomeController' }, project, 'Controllers'))
+                .toEqual(['aspnet-codegenerator', '-p', project, 'controller', '-name', 'HomeController', '-outDir', 'Controllers']);
+            expect(codegeneratorArgs({ scaffolder: 'mvcControllerActions', name: 'OrdersController' }, project, '')).toEqual(
+                ['aspnet-codegenerator', '-p', project, 'controller', '-name', 'OrdersController', '-actions']);
+            expect(codegeneratorArgs({ scaffolder: 'apiControllerEmpty', name: 'ValuesController' }, project, '')).toEqual(
+                ['aspnet-codegenerator', '-p', project, 'controller', '-api', '-name', 'ValuesController']);
+            expect(codegeneratorArgs({ scaffolder: 'apiControllerActions', name: 'ValuesController' }, project, '')).toEqual(
+                ['aspnet-codegenerator', '-p', project, 'controller', '-api', '-name', 'ValuesController', '-actions']);
+        });
+        it('API controller with EF actions: no views', () => {
+            expect(codegeneratorArgs(ef({ scaffolder: 'apiControllerEf' }), project, 'Controllers')).toEqual([
+                'aspnet-codegenerator', '-p', project, 'controller', '-api', '-name', 'ProductsController', '-m', 'Shop.Web.Product', '-dc', 'Shop.Web.ShopContext',
+                '-dbProvider', 'sqlite', '-outDir', 'Controllers',
+            ]);
+        });
+        it('Razor pages: empty with a name, EF CRUD into the folder', () => {
+            expect(codegeneratorArgs({ scaffolder: 'razorPageEmpty', name: 'About' }, project, 'Pages')).toEqual(
+                ['aspnet-codegenerator', '-p', project, 'razorpage', 'About', 'Empty', '-outDir', 'Pages']);
+            expect(codegeneratorArgs(ef({ scaffolder: 'razorPagesEf', name: undefined }), project, 'Pages/Products')).toEqual([
+                'aspnet-codegenerator', '-p', project, 'razorpage', '-m', 'Shop.Web.Product', '-dc', 'Shop.Web.ShopContext', '-dbProvider', 'sqlite',
+                '-outDir', 'Pages/Products', '-scripts', '-udl',
+            ]);
+        });
+        it('Identity: context, provider, the chosen files or all, layout, user class, overwrite', () => {
+            expect(codegeneratorArgs({ scaffolder: 'identity', dbContext: 'Shop.Web.Data.IdentityContext', newDbContext: true, provider: 'sqlite', identityFiles: ['Account.Login', 'Account.Register'] }, project, 'Pages'))
+                .toEqual(['aspnet-codegenerator', '-p', project, 'identity', '-dc', 'Shop.Web.Data.IdentityContext', '-dbProvider', 'sqlite', '-fi', 'Account.Login;Account.Register']);
+            expect(codegeneratorArgs({ scaffolder: 'identity', dbContext: 'X', provider: 'sqlserver', identityFiles: [], layout: '~/Pages/Shared/_Layout.cshtml', userClass: 'ShopUser', overwrite: true }, project, ''))
+                .toEqual(['aspnet-codegenerator', '-p', project, 'identity', '-dc', 'X', '-dbProvider', 'sqlserver', '-l', '~/Pages/Shared/_Layout.cshtml', '-u', 'ShopUser', '-f']);
+        });
+    });
+
+    describe('requiredPackages', () => {
+        it('the code generation package always; EF Tools and the provider for EF scaffolders; Identity its two packages', () => {
+            expect(requiredPackages(scaffolder('mvcControllerEmpty'), 'sqlserver')).toEqual(['Microsoft.VisualStudio.Web.CodeGeneration.Design']);
+            expect(requiredPackages(scaffolder('razorPagesEf'), 'sqlite')).toEqual([
+                'Microsoft.VisualStudio.Web.CodeGeneration.Design', 'Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.Sqlite']);
+            expect(requiredPackages(scaffolder('apiControllerEf'), 'postgres')).toContain('Npgsql.EntityFrameworkCore.PostgreSQL');
+            expect(requiredPackages(scaffolder('identity'), 'sqlserver')).toEqual([
+                'Microsoft.VisualStudio.Web.CodeGeneration.Design', 'Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.SqlServer',
+                'Microsoft.AspNetCore.Identity.UI', 'Microsoft.AspNetCore.Identity.EntityFrameworkCore']);
+        });
+    });
+
+    describe('providerOf', () => {
+        it('the provider of the referenced packages, SQL Server (Visual Studio\'s default) without one', () => {
+            expect(providerOf(['Microsoft.EntityFrameworkCore.Sqlite', 'Microsoft.EntityFrameworkCore.Design'])).toBe('sqlite');
+            expect(providerOf(['npgsql.entityframeworkcore.postgresql'])).toBe('postgres');
+            expect(providerOf(['Microsoft.EntityFrameworkCore.Cosmos'])).toBe('cosmos');
+            expect(providerOf(['Microsoft.EntityFrameworkCore.SqlServer'])).toBe('sqlserver');
+            expect(providerOf([])).toBeUndefined();
+        });
+    });
+
+    describe('packageVersion', () => {
+        const versions = ['8.0.0', '8.0.7', '9.0.0', '10.0.0', '10.0.3', '11.0.0-preview.1'];
+        it('the newest stable version of the target framework\'s major version', () => {
+            expect(packageVersion('Microsoft.VisualStudio.Web.CodeGeneration.Design', versions, 'net10.0', [])).toBe('10.0.3');
+            expect(packageVersion('Microsoft.VisualStudio.Web.CodeGeneration.Design', versions, 'net8.0', [])).toBe('8.0.7');
+        });
+        it('no version of that major: the newest older one', () => {
+            expect(packageVersion('X', ['8.0.1', '9.0.2', '11.0.0'], 'net10.0', [])).toBe('9.0.2');
+        });
+        it('Entity Framework packages take the version of the Entity Framework Core the project has', () => {
+            expect(packageVersion('Microsoft.EntityFrameworkCore.Tools', ['10.0.16', '10.0.20'], 'net10.0',
+                [{ id: 'Microsoft.EntityFrameworkCore.Sqlite', version: '10.0.16' }])).toBe('10.0.16');
+            expect(packageVersion('Microsoft.EntityFrameworkCore.Tools', ['10.0.16', '10.0.20'], 'net10.0', [])).toBe('10.0.20');
+        });
+        it('no versions known: undefined (dotnet picks)', () => {
+            expect(packageVersion('X', [], 'net10.0', [])).toBeUndefined();
+        });
+    });
+
+    describe('names', () => {
+        it('pluralizes model names as the generator does for controller names', () => {
+            expect(pluralize('Product')).toBe('Products');
+            expect(pluralize('Category')).toBe('Categories');
+            expect(pluralize('Day')).toBe('Days');
+            expect(pluralize('Box')).toBe('Boxes');
+            expect(pluralize('Address')).toBe('Addresses');
+        });
+        it('default names like Visual Studio\'s', () => {
+            expect(defaultName('mvcControllerEmpty')).toBe('HomeController');
+            expect(defaultName('apiControllerActions')).toBe('ValuesController');
+            expect(defaultName('razorPageEmpty')).toBe('Index');
+            expect(defaultName('mvcControllerEf', 'Shop.Web.Category')).toBe('CategoriesController');
+            expect(defaultName('apiControllerEf', 'Order')).toBe('OrdersController');
+        });
+        it('a controller name must be an identifier ending with Controller', () => {
+            expect(nameProblem('mvcControllerEmpty', 'HomeController')).toBeUndefined();
+            expect(nameProblem('mvcControllerEmpty', 'Home')).toBe('controllerSuffix');
+            expect(nameProblem('apiControllerEf', '1Controller')).toBeDefined();
+            expect(nameProblem('razorPageEmpty', 'About')).toBeUndefined();
+            expect(nameProblem('razorPageEmpty', 'My Page')).toBeDefined();
+            expect(nameProblem('razorPageEmpty', '')).toBeDefined();
+        });
+    });
+
+    describe('generatedMainFile', () => {
+        it('the file that opens afterwards, relative to the project', () => {
+            expect(generatedMainFile({ scaffolder: 'mvcControllerEf', name: 'ProductsController' }, 'Controllers')).toBe('Controllers/ProductsController.cs');
+            expect(generatedMainFile({ scaffolder: 'apiControllerEmpty', name: 'ValuesController' }, '')).toBe('ValuesController.cs');
+            expect(generatedMainFile({ scaffolder: 'razorPageEmpty', name: 'About' }, 'Pages')).toBe('Pages/About.cshtml');
+            expect(generatedMainFile({ scaffolder: 'razorPagesEf' }, 'Pages/Products')).toBe('Pages/Products/Index.cshtml');
+            expect(generatedMainFile({ scaffolder: 'identity' }, '')).toBe('ScaffoldingReadMe.txt');
+        });
+    });
+
+    describe('scaffoldFailure', () => {
+        it('a stack trace means the generator failed although it exits with 0; the reason is the line above it', () => {
+            const output = 'Building project ...\nRunning the generator \'controller\'...\nTo scaffold, install the following Entity Framework core packages and try again: Microsoft.EntityFrameworkCore.SqlServer.\n   at Microsoft.VisualStudio.Web.CodeGeneration.ActionInvoker.<BuildCommandLine>b__6_0()\n   at Microsoft.Extensions.CommandLineUtils.CommandLineApplication.Execute(String[] args)\nRunTime 00:00:03.16\n';
+            expect(scaffoldFailure(0, output)).toBe('To scaffold, install the following Entity Framework core packages and try again: Microsoft.EntityFrameworkCore.SqlServer.');
+        });
+        it('a failed build: exit code 1, the first compiler error', () => {
+            const output = '/w/Broken.cs(1,15): error CS1513: } expected [/w/Shop.Web.csproj]\n    1 Error(s)\n';
+            expect(scaffoldFailure(1, output)).toBe('/w/Broken.cs(1,15): error CS1513: } expected [/w/Shop.Web.csproj]');
+        });
+        it('success: undefined', () => {
+            expect(scaffoldFailure(0, 'Added Controller : \'/Controllers/ProductsController.cs\'.\nRunTime 00:00:05.42')).toBeUndefined();
+        });
+        it('a failure without a recognizable line: the last line', () => {
+            expect(scaffoldFailure(2, 'something\nwent wrong\n')).toBe('went wrong');
+        });
+    });
+});
