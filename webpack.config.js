@@ -63,6 +63,8 @@ module.exports = [
             path: path.resolve(__dirname, 'out/webview'),
             filename: '[name]/bundle.js'
         },
+        // Webviews load from disk inside VS Code; webpack's 244 KiB default is for websites. Still warns on a real blow-up
+        performance: { maxAssetSize: 512 * 1024, maxEntrypointSize: 512 * 1024 },
         resolve: {
             extensions: ['.tsx', '.ts', '.js', '.jsx']
         },
