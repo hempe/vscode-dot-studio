@@ -145,7 +145,11 @@ export const App: React.FC = () => {
     const advisoryFilterActive = advisoryFilter.vulnerable || advisoryFilter.deprecated;
     const transitiveShown = transitiveExpanded || advisoryFilterActive;
     const fromListSource = (pkg: LocalNuGetPackage) => !listSource || (pkg.sourceNames ?? (pkg.sourceName ? [pkg.sourceName] : [])).includes(listSource);
-    const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource);
+    // With a source chosen, Updates offers that feed's newest version (as Visual Studio): a package it has no newer version of is not listed
+    const fromChosenFeed = (pkg: LocalNuGetPackage) => pkg.sourceVersions ? withSourceVersions(pkg, listSource) : pkg;
+    const hasUpdate = (pkg: LocalNuGetPackage) => VersionUtils.isOutdated(pkg.currentVersion, updateTarget(pkg, includePrerelease));
+    const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource).map(fromChosenFeed)
+        .filter(pkg => !listSource || !pkg.sourceVersions || hasUpdate(pkg));
 
     // Fetch data when includePrerelease changes
     useEffect(() => {
@@ -643,7 +647,9 @@ export const App: React.FC = () => {
 
     const handleBulkUpdate = () => {
         // Selected is selected: a ticked package a filter hides is updated too
-        const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected);
+        // the chosen feed's versions where that feed has an update; a ticked package the source hides keeps the versions it was ticked with
+        const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected)
+            .map(pkg => { const chosen = fromChosenFeed(pkg); return hasUpdate(chosen) ? chosen : pkg; });
         if (selectedPackages.length > 0) {
             setLoading(true);
             sendToBackend({
@@ -1071,7 +1077,7 @@ export const App: React.FC = () => {
 
             <TwoPanel
                 onKeyDown={handleKeyDown}
-                selection={selectedPackage}
+                selection={selectedPackage && fromChosenFeed(selectedPackage)}
                 left={(
                 <PackageList
                     getAdvisory={advisoryOf}
