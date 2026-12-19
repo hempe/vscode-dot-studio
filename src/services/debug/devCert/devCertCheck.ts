@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { execFile } from 'child_process';
+import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { DevCertStatus, parseDevCertStatus, shouldCheck } from './devCertStatus';
 import { t } from '../../../core/i18n';
@@ -107,11 +108,35 @@ export function checkDevCertificateBeforeStart(profiles: ReadonlyArray<{ applica
 export class DevCertDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
     resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
         if (config.request === 'launch' && typeof config.launchSettingsProfile === 'string' && typeof config.cwd === 'string') {
-            const projectDir = folder ? config.cwd.replace(/\$\{workspaceFolder\}/g, folder.uri.fsPath) : config.cwd;
-            checkDevCertificateBeforeStart([readLaunchProfiles(projectDir).find(profile => profile.name === config.launchSettingsProfile)]);
+            const projectDir = resolveCwd(config.cwd, folder);
+            if (projectDir) {
+                checkDevCertificateBeforeStart([readLaunchProfiles(projectDir).find(profile => profile.name === config.launchSettingsProfile)]);
+            }
         }
         return config;
     }
+}
+
+/**
+ * The folder a launch configuration's `cwd` names, with the workspace folder variables VS Code substitutes later
+ * (`${workspaceFolder}`, `${workspaceFolder:Name}`, `${fileWorkspaceFolder}`) and a relative path taken from the workspace
+ * folder. Undefined when a variable has no value here.
+ */
+function resolveCwd(cwd: string, folder: vscode.WorkspaceFolder | undefined): string | undefined {
+    const editor = vscode.window.activeTextEditor;
+    const fileFolder = editor ? vscode.workspace.getWorkspaceFolder(editor.document.uri) : undefined;
+    let unresolved = false;
+    const resolved = cwd.replace(/\$\{(workspaceFolder|fileWorkspaceFolder)(?::([^}]+))?\}/g, (_match, variable: string, name?: string) => {
+        const named = name !== undefined ? vscode.workspace.workspaceFolders?.find(candidate => candidate.name === name)
+            : variable === 'fileWorkspaceFolder' ? fileFolder
+            : folder;
+        unresolved ||= !named;
+        return named?.uri.fsPath ?? '';
+    });
+    if (unresolved) {
+        return undefined;
+    }
+    return path.isAbsolute(resolved) ? resolved : folder ? path.resolve(folder.uri.fsPath, resolved) : undefined;
 }
 
 /** "Trust HTTPS Development Certificate": trusts on demand, even when the setting or Don't Ask Again silences the start check */
