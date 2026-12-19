@@ -210,14 +210,44 @@ function targetFrameworkProperty(msbuildJson: string): string | undefined {
     }
 }
 
+/** MSBuild could not evaluate the project (a typo in the XML, an SDK that global.json asks for and isn't installed, a missing import); the message is MSBuild's error output */
+export class ProjectReadError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'ProjectReadError';
+    }
+}
+
+/**
+ * MSBuild's JSON answer to `-getProperty`; ProjectReadError with its error output when it failed without one
+ * (with `-getProperty` it writes the errors to stderr, some older SDKs to stdout)
+ */
+export function msbuildOutput(error: Error | null, stdout: string, stderr: string): string {
+    if (!error) {
+        return stdout;
+    }
+    try {
+        JSON.parse(stdout);
+        return stdout;
+    } catch {
+        throw new ProjectReadError(stderr.trim() || stdout.trim() || error.message);
+    }
+}
+
 function getTestProperties(projectPath: string, configuration: string, extra: string[]): Promise<string> {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
         execFile('dotnet', [
             'msbuild', projectPath, '-nologo',
             '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:TargetPath', '-getProperty:VSTestConsolePath', '-getProperty:RunSettingsFilePath',
             '-getProperty:ProjectAssetsFile',
             `-property:Configuration=${configuration}`, ...extra, ...BACKGROUND_MSBUILD_ARGS,
-        ], { cwd: path.dirname(projectPath), timeout: 60000 }, (_error, stdout) => resolve(stdout ?? ''));
+        ], { cwd: path.dirname(projectPath), timeout: 60000 }, (error, stdout, stderr) => {
+            try {
+                resolve(msbuildOutput(error, stdout ?? '', stderr ?? ''));
+            } catch (readError) {
+                reject(readError);
+            }
+        });
     });
 }
 
@@ -246,7 +276,7 @@ export function testProjectFrom(projectPath: string, msbuildJson: string, framew
  * A multi-targeted project has no TargetPath as a whole: it is evaluated again for the framework chooseTestFramework
  * chooses, the solution's selected framework (`selectedFramework`) when the project targets it.
  */
-/** The target frameworks of a multi-targeted project; none for a project with one */
+/** The target frameworks of a multi-targeted project; none for a project with one. ProjectReadError when MSBuild can't read it */
 export async function testFrameworks(projectPath: string): Promise<string[]> {
     return multiTargetFrameworks(await getTestProperties(projectPath, 'Debug', ['-getProperty:TargetFramework', '-getProperty:TargetFrameworks']));
 }

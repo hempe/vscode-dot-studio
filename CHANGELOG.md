@@ -16,6 +16,7 @@ Unreleased.
 
 ### Fixed
 
+- **A test project whose file MSBuild cannot read stays in the Testing view** ([#77](https://github.com/hempe/vscode-dot-studio/issues/77)): a saved typo in the project file, an SDK that `global.json` asks for and that isn't installed, or a missing import took the project's items out of the view with their tests, without a reason. Now the items stay with their tests and say *The project file cannot be read:* with MSBuild's first error line (the whole error in the log), until the file reads again.
 - **Live updates for a project under a folder named `build`, `packages`, `coverage`, `.nuget` and the like** ([#75](https://github.com/hempe/vscode-dot-studio/issues/75)): the folders the Solution Explorer skips (`bin`, `obj`, `node_modules`, `.git`, `.vs`, `.vscode`, `packages`, `.nuget`, `TestResults`, `coverage`, `build`) were looked for in the whole path from the workspace folder, or in the absolute path without one, so a project in Nuke's `build/` folder, in a monorepo's `packages/`, or in a repository under `~/build/` or `~/coverage/` got no live updates: an edit of the project file outside the editor and new or deleted files did not change the tree until the solution was opened again. Now only the folders inside the project count.
 ## 1.4.0
 

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { chooseTestFramework, isTestProjectCandidate, multiTargetFrameworks, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { chooseTestFramework, isTestProjectCandidate, msbuildOutput, multiTargetFrameworks, ProjectReadError, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
 
 const project = (items: string, properties = '') =>
     `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${properties}</PropertyGroup><ItemGroup>${items}</ItemGroup></Project>`;
@@ -30,6 +30,24 @@ describe('test projects', () => {
         expect(parseTestProperties('{"Properties":{"IsTestingPlatformApplication":"false","TargetPath":"/r/N.dll","VSTestConsolePath":"/sdk/vstest.console.dll"}}'))
             .toEqual({ testingPlatform: false, targetPath: '/r/N.dll', vstestConsolePath: '/sdk/vstest.console.dll' });
         expect(parseTestProperties('error MSB1009')).toEqual({ testingPlatform: false });
+    });
+
+    it('says why MSBuild could not read the project (its error output) instead of an empty answer (#77)', () => {
+        const json = '{"Properties":{"TargetPath":"/r/X3.dll"}}';
+        expect(msbuildOutput(null, json, '')).toBe(json);
+        // An exit code with the JSON there (a warning treated as an error): the answer counts
+        expect(msbuildOutput(new Error('exit 1'), json, '')).toBe(json);
+        const stderr = '/r/X3.csproj(3,3): error MSB4025: The project file could not be loaded. The \'PropertyGroup\' start tag on line 2 position 2 does not match the end tag of \'PropertyGrup\'. Line 3, position 3.\n';
+        let thrown: unknown;
+        try {
+            msbuildOutput(new Error('Command failed'), '', stderr);
+        } catch (error) {
+            thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(ProjectReadError);
+        expect((thrown as Error).message).toBe(stderr.trim());
+        expect(() => msbuildOutput(new Error('Command failed'), '\n', '')).toThrow('Command failed');
+        expect(() => msbuildOutput(new Error('x'), 'X.csproj : error MSB4236: The SDK \'Microsoft.NET.Sdk\' specified could not be found.\n', '')).toThrow(/MSB4236/);
     });
 });
 
