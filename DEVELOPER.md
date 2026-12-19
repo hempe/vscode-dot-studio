@@ -50,6 +50,7 @@ To try your changes, press **F5** in VS Code with this launch configuration in `
 ```
 src/
 ├── extension.ts            # Entry point: registers the views, editors, commands and watchers
+├── features.ts             # The features loaded when first used (webpack chunks, see below)
 ├── core/                   # Solution and Project models, solution folder editing, context menu definitions, logger, caches
 ├── handlers/               # .sln / .slnx file handlers
 ├── parsers/                # .sln, .slnx and project file parsers and text editors
@@ -75,6 +76,16 @@ scripts/spikes/playwright/  # checks that drive the real VS Code (see below)
 ```
 
 There are two webpack bundles: the extension (Node) and the webviews (browser). Webview code must not import `vscode` or Node modules, not even through shared files; a test builds the webview bundles to catch it. [CLAUDE.md](CLAUDE.md) describes the architecture in more detail.
+
+### Code loaded per feature
+
+The activation loads only `out/extension.js` (about 650 KB): the Solution Explorer's tree, the solution model, the build and F5 wiring, and the registration of every command, view and editor. The features used now and then are chunks of their own in `out/chunks/` (the panels, the NuGet manager and the NuGet client, the Test Explorer, the refactorings, the `.resx` editor, Entity Framework, service references, code cleanup, attach, Hot Reload), loaded by webpack's `import()` the first time they are used. `src/features.ts` has one loader per feature; on its first load a feature gets what it needs of the extension's context there (its `extensionUri`, the workspace state).
+
+- **Use a feature through `src/features.ts`,** never through a static `import` from the startup code: one static import puts the feature, and everything it imports, back into `extension.js`. `src/test/unit/build/webviewBundle.test.ts` builds the bundle and fails when a listed feature is in `extension.js`; add a new feature to its list.
+- **Commands register at activation, their code loads on the call:** an active extension whose contributed command is not registered answers "command not found". The refactorings' command ids are in `services/refactoring/refactoringCommands.ts` for that (a test compares them with the refactorings). The custom editors and the refactorings' code action provider are registered as small stand-ins that load the real one on the first call; the Test Explorer loads when the Solution Explorer asks for the tests of a loaded solution; NuGet in project files when a project or `Directory.*` file opens in an editor.
+- **Packaging:** `.vscodeignore` lets `out/chunks/*.js` into the `.vsix` (a test checks it); without them every lazily loaded feature fails.
+- The extension activates where .NET is: `workspaceContains` for solution and project files, the language of a solution or project file opened without a folder (`sln`, our `slnf` for solution filters, VS Code's `xml` for `.slnx` and project files), a `coreclr` or `dotnet-run` launch, and VS Code's implicit events for our commands, views, editors and task type. Not `onStartupFinished`: a window without .NET does not load the extension until one of its commands, views or editors is used.
+- `scripts/spikes/playwright/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory, in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
 
 ## Conventions
 
