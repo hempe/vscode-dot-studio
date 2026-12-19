@@ -94,7 +94,7 @@ describe('the request cache without the extension storage folder', () => {
     });
 });
 
-// The NuGet client loads with the first feature that needs it (src/features.ts): the storage folder activate() set is where it goes then
+// The NuGet client loads with the first feature that needs it (src/features/loaders.ts): the storage folder activate() set is where it goes then
 describe('the request cache in the extension storage folder', () => {
     afterEach(() => { service.persistentCache = null; setExtensionStoragePath(undefined); });
 

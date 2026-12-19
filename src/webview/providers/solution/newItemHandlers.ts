@@ -8,7 +8,7 @@ import { logger } from '../../../core/logger';
 import { NodeIdString } from '../../../types/nodeId';
 import { sendToUi } from '../../nuget-view/shared';
 import { projectForPath } from '../../../services/templates/templateService';
-import { templateWizard } from '../../../features';
+import { templateWizard } from '../../../features/loaders';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
 import { addToFsharpProject } from '../../../services/solution/actions/compileOrderActions';

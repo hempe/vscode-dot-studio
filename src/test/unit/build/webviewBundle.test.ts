@@ -36,7 +36,7 @@ describe('webview bundles build', () => {
 // The extension host has no window or document: code shared with the webviews (the NuGet view's shared.ts, the message
 // types) must not touch them when loaded, or activation fails with "window is not defined". Build the host bundle and load
 // it in plain Node with a stand-in for `vscode`. The same build shows what the activation loads: the features of
-// src/features.ts are chunks of their own (out/chunks), loaded when first used, not part of extension.js.
+// src/features/loaders.ts are chunks of their own (out/chunks), loaded when first used, not part of extension.js.
 describe('extension bundle', () => {
     const fs = require('fs') as typeof import('fs');
     const os = require('os') as typeof import('os');
@@ -92,6 +92,9 @@ describe('extension bundle', () => {
         'webview/providers/ProjectPropertiesPanel.ts',
         'webview/providers/ConfigurationManagerPanel.ts',
         'webview/providers/StartupProjectsPanel.ts',
+        'webview/providers/DotnetToolsPanel.ts',
+        'features/httpClient/httpClientFeature.ts',
+        'features/endpoints/endpointsFeature.ts',
         'webview/providers/OptionsPanel.ts',
         'webview/providers/TemplateWizardPanel.ts',
         'webview/providers/RefactoringPanel.ts',
@@ -117,11 +120,11 @@ describe('extension bundle', () => {
     });
 
     it('writes the features into chunks/ by name', () => {
-        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js']));
+        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js', 'dotnet-tools.js', 'http-client.js', 'endpoints.js']));
     });
 });
 
-// The package takes only the files .vscodeignore lets in: without the chunks every feature of src/features.ts fails to load
+// The package takes only the files .vscodeignore lets in: without the chunks every feature of src/features/loaders.ts fails to load
 describe('.vscodeignore', () => {
     it('packs the chunks next to extension.js', () => {
         const fs = require('fs') as typeof import('fs');

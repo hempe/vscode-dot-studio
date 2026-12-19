@@ -40,6 +40,9 @@
   "command.shinobi.solutionExplorer.updateDatabaseToMigration.title": "将数据库更新到迁移...",
   "command.shinobi.solutionExplorer.generateScript.title": "生成 SQL 脚本...",
   "command.shinobi.solutionExplorer.removeMigration.title": "移除最后一个迁移",
+  "command.shinobi.solutionExplorer.listMigrations.title": "列出迁移",
+  "command.shinobi.solutionExplorer.bundleMigrations.title": "捆绑迁移...",
+  "command.shinobi.solutionExplorer.optimizeDbContext.title": "优化 DbContext",
   "command.shinobi.solutionExplorer.pack.title": "打包",
   "command.shinobi.solutionExplorer.publish.title": "发布...",
   "command.shinobi.solutionExplorer.configurationManager.title": "配置管理器...",
@@ -205,5 +208,15 @@
   "submenu.shinobi.solutionExplorer.addAbove.label": "在上方添加",
   "submenu.shinobi.solutionExplorer.addBelow.label": "在下方添加",
   "command.shinobi.solutionExplorer.convertToCentralPackageManagement.title": "转换为中央包管理...",
-  "config.shinobi.debug.inlineValues.markdownDescription": "调试 C# 时，在已停止方法中直到停止行的各行末尾显示其局部变量和参数的值（`count = 42`），与 Rider 一样，适用于 Microsoft 的 C# 扩展和 Open VSX 的 C# 扩展。将 VS Code 的 `#debug.inlineValues#` 设为 `off` 会对所有语言关闭它们。关闭：只显示 C# 扩展自身显示的内容（Microsoft 的：无；Open VSX 的：在 `debug.inlineValues` 设为 `on` 时 VS Code 自己的推测）。"
+  "config.shinobi.debug.inlineValues.markdownDescription": "调试 C# 时，在已停止方法中直到停止行的各行末尾显示其局部变量和参数的值（`count = 42`），与 Rider 一样，适用于 Microsoft 的 C# 扩展和 Open VSX 的 C# 扩展。将 VS Code 的 `#debug.inlineValues#` 设为 `off` 会对所有语言关闭它们。关闭：只显示 C# 扩展自身显示的内容（Microsoft 的：无；Open VSX 的：在 `debug.inlineValues` 设为 `on` 时 VS Code 自己的推测）。",
+  "command.shinobi.solutionExplorer.manageDotnetTools.title": "管理 .NET 工具...",
+  "command.shinobi.dotnetTools.open.title": "管理 .NET 工具...",
+  "command.shinobi.dotnetTools.restore.title": "还原工具",
+  "command.shinobi.nuget.blockUpdates.title": "阻止更新",
+  "command.shinobi.nuget.allowUpdates.title": "允许更新",
+  "view.shinobi.endpointsExplorer.name": "终结点资源管理器",
+  "command.shinobi.http.sendRequest.title": "发送请求",
+  "command.shinobi.http.selectEnvironment.title": "选择环境",
+  "command.shinobi.endpoints.generateRequest.title": "生成请求",
+  "command.shinobi.endpoints.refresh.title": "刷新"
 }

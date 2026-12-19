@@ -28,11 +28,28 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 **No IntelliSense, or "OmniSharp only supports ... .sln" in the C# output.** OmniSharp, the old language server of `muhammad-sammy.csharp`, can't load `.slnx`. This extension makes the Roslyn language server the default (`"dotnet.server.useOmnisharp": false`); if you set `true` yourself, set it back to `false` and reload the window.
 
-**"A C# extension is needed" / F5 does nothing.** Install `ms-dotnettools.csharp` (VS Code) or `muhammad-sammy.csharp` (VSCodium, Cursor, Windsurf and other Open VSX editors, where Microsoft's is not licensed); it provides the debugger.
+**"A C# extension is needed" / F5 does nothing.** Install `ms-dotnettools.csharp` (VS Code) or `muhammad-sammy.csharp` (VSCodium, Cursor, Windsurf and other Open VSX editors, where Microsoft's is not licensed); it provides the debugger. If it is installed but turned off, the message says so and **Show ms-dotnettools.csharp** opens its page, where **Enable** turns it on.
 
 **"The refactorings of Shinobi .NET Studio cannot run in the language server of ..."** The C# extension was updated to a version whose language server changed the interface the refactorings use (Extract Interface, Pull Members Up and the others of [Refactorings](enhanced-refactorings.md)), or the language server could not load them (`Shinobi.Refactorings.dll` missing or damaged in the extension's `out/server-extension` folder, for example removed by an antivirus; reinstalling the extension restores it). Ctrl+. still offers the server's own refactorings and the rest of the extension works; the message says it once per window. Update Shinobi .NET Studio, or go back to the previous C# extension version (Extensions view > the C# extension > Install Specific Version); **Report Issue** opens a GitHub issue with the version filled in.
 
 **F5 starts the wrong thing.** F5 runs the configuration selected in VS Code's Run and Debug view; select `Startup` there, or set the startup project again.
+
+## Using with ReSharper for VS Code
+
+JetBrains' [ReSharper for VS Code](https://marketplace.visualstudio.com/items?itemName=JetBrains.ReSharper-code) (`JetBrains.resharper-code`) brings its own language server, debugger, Solution Explorer and test runner. It is free only for non-commercial use (commercial use needs a ReSharper, dotUltimate or All Products Pack subscription), and before it does anything it asks, in a tab of its own, for a region, the acceptance of the JetBrains User Agreement and then a JetBrains account or licence. JetBrains recommend turning Microsoft's C# extension off while you use it. This extension needs a C# extension (`ms-dotnettools.csharp` or `muhammad-sammy.csharp`) for parts of what it does, so the two ways behave differently:
+
+**Both on (the C# extension and ReSharper).** Everything of this extension keeps working. F5 uses the C# extension's debugger (vsdbg). VS Code lets only one extension provide the `coreclr` debugger; once ReSharper is set up it reports that its own debugger is "blocked by another extension's active debugger". ReSharper also suggests turning the C# extension off; with this extension, leave it on. JetBrains point out that completion lists can then show items twice, and the editor's problems (and so the Error List for open files) can list one problem once from each language server.
+
+**The C# extension turned off.** This extension says it once ("ReSharper for VS Code is installed without a C# extension..."; **Show ms-dotnettools.csharp** opens the extension's page, where **Enable** turns it back on). What stops working:
+
+- the refactorings of [Refactorings](enhanced-refactorings.md) (they run in the C# extension's language server), the namespace updates after a move and Sync Namespaces, the rename of a type with its file, and Attach to Process;
+- the Error List's live results: for open `.cs` files it keeps the last build's entries (ReSharper's own findings are listed next to them) until the next build.
+
+F5, Ctrl+F5 and Debug Tests go to ReSharper's debugger, which works only after ReSharper's setup and with its licence; before that, F5 ends with VS Code's "Couldn't find a debug adapter descriptor for debug type 'coreclr'". Building, the Solution Explorer, the NuGet manager and running tests from the Test Explorer don't need a C# extension.
+
+Once ReSharper is set up it adds its own Solution Explorer (in the Explorer side bar) and its own "ReSharper Tests" to the Testing view, next to this extension's; use one of each, or hide ReSharper's view from the Explorer's **...** menu.
+
+Checked on 2026-12-19 with ReSharper 2026.3.2 and C# 11.10.7, without ReSharper's setup (a check must not accept JetBrains' agreement); what needs the setup is in [manual testing](manual-testing.md).
 
 ## Build errors
 
@@ -66,7 +83,7 @@ Open an issue at [github.com/hempe/vscode-dot-studio/issues](https://github.com/
 ## Known limitations
 
 - Encrypted NuGet passwords (Windows DPAPI) can't be read outside Windows; the NuGet manager stores a new token as clear text, or use the Azure Artifacts Credential Provider.
-- Publish targets other than Folder (Azure, container registries, FTP, IIS) are listed but not published yet.
+- Publish: Folder and container registry profiles publish; Azure App Service, FTP and IIS profiles, and container profiles built from a Dockerfile, are listed but published from Visual Studio ([Publish](publish.md)).
 - .NET Framework 4.x: SDK-style projects that target it (`net48`, or `net48;net10.0`) show in the tree, build and use the NuGet manager like any other, on Linux too (the SDK supplies the reference assemblies). On Linux and macOS they run and debug with Mono and the Mono Debug extension ([Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)); on Windows, and for ASP.NET on .NET Framework, use Visual Studio.
 - Old-style (non-SDK) project files and `packages.config` aren't supported.
 

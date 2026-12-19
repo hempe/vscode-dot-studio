@@ -69,3 +69,20 @@ describe('sourcesProviding (the feed filter of Updates and Consolidate, #11)', (
         expect(sourcesProviding(mapping, 'Serilog', ['Company Feed', 'nuget.org'])).toEqual(['nuget.org']);
     });
 });
+
+describe('PackageBrowseService.getPackageDetails with Package Source Mapping', () => {
+    afterEach(() => { jest.restoreAllMocks(); enabled = true; });
+
+    it('keeps the versions of the mapped sources only: the Package source of Installed offers no version from a source the mapping refuses', async () => {
+        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
+        jest.spyOn(NuGetV3Service, 'getPackageDetails').mockResolvedValue({
+            id: 'Company.Core', currentVersion: '9.9.9', versions: ['9.9.9'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'Company Feed'],
+            sourceVersions: { 'nuget.org': ['9.9.9'], 'Company Feed': ['1.0.0'] },
+        });
+
+        const details = await PackageBrowseService.getPackageDetails('Company.Core', source('x') as any);
+
+        expect(details?.sourceNames).toEqual(['Company Feed']);
+        expect(details?.sourceVersions).toEqual({ 'Company Feed': ['1.0.0'] });
+    });
+});

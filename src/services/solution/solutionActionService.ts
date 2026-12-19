@@ -25,8 +25,8 @@ import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import { NodeIdString } from '../../types/nodeId';
 import { upperCaseDrive } from '../../core/windowsPath';
-// The rarely used actions load their code when first used (src/features.ts)
-import * as features from '../../features';
+// The rarely used actions load their code when first used (src/features/loaders.ts)
+import * as features from '../../features/loaders';
 
 const log = logger('SolutionActionService');
 
@@ -167,6 +167,9 @@ export class SolutionActionService {
             case 'removeMigration':
             case 'updateDatabaseToMigration':
             case 'generateScript':
+            case 'listMigrations':
+            case 'bundleMigrations':
+            case 'optimizeDbContext':
                 await (await features.entityFramework()).runEfAction(cmd.action, nodeId.path);
                 break;
 
@@ -251,6 +254,10 @@ export class SolutionActionService {
 
             case 'manageNuGetPackagesForSolution':
                 await handleManageNuGetPackagesForSolution(nodeId);
+                break;
+
+            case 'manageDotnetTools':
+                (await features.dotnetToolsPanel()).show();
                 break;
 
             case 'convertToCentralPackageManagement':

@@ -78,6 +78,8 @@ try {
         await pick(panel.locator('#new-target'), 'Container registry');
         check('Target > Container registry shows the container settings', /Publish to a container registry/.test(await body()), (await body()).slice(0, 300));
         check('the image name shows the default, shop-web', await panel.locator('#container-repository').getAttribute('placeholder') === 'shop-web');
+        // A registry typed before the file option is turned on: greyed out, not saved, not in the image name
+        await panel.locator('#container-registry').fill('localhost:5000');
         await panel.locator('#container-archive').check();
         check('the file option starts with bin/container/ and turns the registry off',
             await panel.locator('#container-archive-path').inputValue() === 'bin/container/' && await panel.locator('#container-registry').isDisabled());
@@ -86,6 +88,7 @@ try {
         const file = join(profiles, 'ContainerProfile.pubxml');
         check('Finish creates ContainerProfile.pubxml in Visual Studio\'s shape', await until(() => /<WebPublishMethod>Container<\/WebPublishMethod>/.test(xml(file))
             && /<ContainerPublishMethod>NetSdk<\/ContainerPublishMethod>/.test(xml(file)) && /<ContainerArchiveOutputPath>bin\/container\/<\/ContainerArchiveOutputPath>/.test(xml(file))), xml(file));
+        check('a .tar.gz profile saves no registry', !/RegistryUrl|<ContainerRegistry/.test(xml(file)), xml(file));
         check('the summary names the file', await until(async () => (await summary())['Image file']?.endsWith('shop-web.tar.gz')), JSON.stringify(await summary()));
 
         await panel.getByRole('button', { name: 'Publish', exact: true }).click();

@@ -10,11 +10,12 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer, command by command |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | This extension's keys, and Visual Studio's keys in VS Code |
 | [Project Properties](project-properties.md) | The Properties tab of a project: Application, Build, Package and Debug (launch profiles), where each value comes from, Override here and Clear |
-| [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Attach to Process, HTTPS development certificate |
+| [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Blazor WebAssembly, .NET Aspire, Attach to Process, Hot Reload, HTTPS development certificate, break on specific exceptions, variable values in the editor |
 | [Error List](error-list.md) | Errors, warnings and messages as a table |
 | [Code analysis](code-analysis.md) | More rules than the built-in ones (analyzer packages, `AnalysisMode`, `EnforceCodeStyleInBuild`), severities in `.editorconfig` and from Ctrl+., where the results show |
-| [Tests](tests.md) | The Test Explorer for Microsoft.Testing.Platform and VSTest projects |
+| [Tests](tests.md) | The Test Explorer for Microsoft.Testing.Platform and VSTest projects: run, debug, run settings, code coverage, following project file changes, missing runtimes |
 | [NuGet](nuget.md) | Browse, Installed (with transitive packages), Updates, Consolidate, private feeds |
+| [.NET Tools](dotnet-tools.md) | Manage .NET Tools: Browse, Installed and Updates for the repository's tool manifest (`dotnet-tools.json`) and your global tools; Restore Tools after a clone |
 | [Templates](templates.md) | Add New Project and Add New Item |
 | [Configuration Manager](configuration-manager.md) | Solution configurations and platforms, and what each project builds in |
 | [Code Cleanup](code-cleanup.md) | Format, remove unused usings and apply `.editorconfig` fixes on a file, folder, project or solution |
@@ -23,6 +24,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Publish](publish.md) | The Publish tab: Folder and container registry profiles |
 | [Entity Framework](entity-framework.md) | Add Migration, Update Database (also to a picked migration), Generate SQL Script and Remove Last Migration from a project's context menu |
 | [Resource editor (.resx)](resx-editor.md) | `.resx` files as a table of name, neutral value, a column per culture file and comment: add, rename (in all culture files), remove, missing translations, the generated `Designer.cs` |
+| [.http files and Endpoints Explorer](http-files.md) | Send the requests of `.http` files in Visual Studio's format (variables, environments in `http-client.env.json`, request variables, `{{$…}}` functions), the response beside the editor; the endpoints of web projects and Generate Request |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |
 | [Settings](settings.md) | This extension's settings, the Options tab (Visual Studio's Tools > Options pages for them) and the C# extension defaults it changes |
 | [Troubleshooting](troubleshooting.md) | The log, common problems, reporting a bug |

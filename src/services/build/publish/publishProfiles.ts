@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { t } from '../../../core/i18n';
+import { projectSdks } from '../../../parsers/projectKind';
 
 /** The settings of a Folder publish profile, as Visual Studio's publish settings dialog shows them */
 export interface FolderSettings {
@@ -241,7 +242,8 @@ export const CONTAINER_RUNTIMES = ['linux-x64', 'linux-arm64', 'linux-musl-x64',
 export function applyContainerSettings(xml: string, settings: ContainerSettings, defaultRepository: string): string {
     const optional = (value: string | undefined) => value?.trim() || undefined;
     let result = xml;
-    const registry = optional(settings.registry);
+    // A .tar.gz profile has no registry: the SDK writes the file and pushes nowhere
+    const registry = optional(settings.archiveOutputPath) ? undefined : optional(settings.registry);
     const hasUrl = hasProperty(result, 'RegistryUrl');
     const hasContainerRegistry = hasProperty(result, 'ContainerRegistry');
     if (hasUrl || !hasContainerRegistry) {
@@ -309,9 +311,9 @@ export function defaultContainerRepository(projectPath: string, projectXml: stri
     return assemblyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/** The image as the registry knows it: `registry/repository:tag` (the first tag) */
+/** The image as the registry knows it: `registry/repository:tag` (the first tag); in a .tar.gz file `repository:tag` */
 export function containerImageName(settings: ContainerSettings, defaultRepository: string): string {
-    const registry = settings.registry.trim();
+    const registry = settings.archiveOutputPath?.trim() ? '' : settings.registry.trim();
     const tag = settings.tag.split(';').map(part => part.trim()).find(Boolean) ?? 'latest';
     return `${registry ? `${registry}/` : ''}${settings.repository?.trim() || defaultRepository}:${tag}`;
 }
@@ -322,22 +324,22 @@ export function containerArchiveFile(projectPath: string, archiveOutputPath: str
     return /\.tar\.gz$/i.test(archiveOutputPath.trim()) ? target : path.join(target, `${repository.split('/').pop()}.tar.gz`);
 }
 
-const sdkOf = (projectXml: string) => /<Project[^>]*\sSdk="([^"]+)"/.exec(projectXml)?.[1];
+const sdksOf = (projectXml: string) => projectSdks(withoutComments(projectXml));
 
 /**
  * A project the SDK builds no image for without `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>`: the Web and
  * Worker SDKs turn it on, a plain `Microsoft.NET.Sdk` project (a console app) needs it in the project or a Directory.Build.props
  */
 export function needsContainerSupport(projectXml: string, buildPropsXml: readonly string[] = []): boolean {
-    const sdk = sdkOf(projectXml);
-    if (!sdk || /Microsoft\.NET\.Sdk\.(Web|Worker|Razor)/i.test(sdk)) {
+    const sdks = sdksOf(projectXml);
+    if (!sdks.length || sdks.some(sdk => /Microsoft\.NET\.Sdk\.(Web|Worker|Razor)/i.test(sdk))) {
         return false;
     }
     return ![projectXml, ...buildPropsXml].some(xml => isTrue(property(xml, 'EnableSdkContainerSupport')));
 }
 
 /** Visual Studio gives a project that is not a web project its console target */
-export const isConsoleProject = (projectXml: string) => !/Microsoft\.NET\.Sdk\.(Web|Razor)/i.test(sdkOf(projectXml) ?? '');
+export const isConsoleProject = (projectXml: string) => !sdksOf(projectXml).some(sdk => /Microsoft\.NET\.Sdk\.(Web|Razor)/i.test(sdk));
 
 /** The publish folder on disk; profiles may use Visual Studio's backslashes */
 export function publishDirOf(projectPath: string, publishDir: string): string {

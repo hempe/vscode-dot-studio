@@ -105,6 +105,7 @@ export const menuCommands = {
     manageNuGetPackages: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for the project.' },
     manageUserSecrets: { title: 'Manage User Secrets', description: "Opens the project's `secrets.json` in your user profile (outside the repository); adds a `UserSecretsId` to the project first if it has none." },
     manageNuGetPackagesForSolution: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for all projects of the solution, with Consolidate.' },
+    manageDotnetTools: { title: 'Manage .NET Tools...', description: "Opens the .NET Tools tab: Browse (NuGet packages of type DotnetTool, with their README and commands), Installed (the repository's tools from its tool manifest `dotnet-tools.json`, and your global ones) and Updates; installs for the repository (the manifest, created when there is none) or globally, and restores the manifest's tools." },
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
@@ -128,6 +129,9 @@ export const menuCommands = {
     updateDatabase: { title: 'Update Database', description: 'Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking.' },
     updateDatabaseToMigration: { title: 'Update Database to Migration...', description: 'Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost.' },
     generateScript: { title: 'Generate SQL Script...', description: 'Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it.' },
+    listMigrations: { title: 'List Migrations', description: 'Runs `dotnet ef migrations list` in a task: the migrations of the project, oldest first, "(Pending)" after those the database does not have yet (when the database cannot be reached, without that).' },
+    bundleMigrations: { title: 'Bundle Migrations...', description: 'Builds a migrations bundle with `dotnet ef migrations bundle`: an executable (`efbundle`) that updates a database without the SDK or the source, for deployments. Asks for the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and where to save it.' },
+    optimizeDbContext: { title: 'Optimize DbContext', description: 'Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into `CompiledModels/` of the project, for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes.' },
     removeMigration: { title: 'Remove Last Migration', description: 'Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking.' },
     pack: { title: 'Pack', description: "Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went." },
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
@@ -161,7 +165,7 @@ export type MenuCommandAction = keyof typeof menuCommands;
 /** Submenus of the context menus, e.g. Visual Studio's "Debug >" on projects */
 export const submenus = {
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", items: ['startNewInstance', 'startWithoutDebugging', 'startWithHotReload'] },
-    entityFramework: { label: 'Entity Framework', description: 'Migrations of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'removeMigration'] },
+    entityFramework: { label: 'Entity Framework', description: 'Migrations and the compiled model of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration', 'optimizeDbContext'] },
     addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", items: ['addNewItemAbove', 'addExistingItemAbove'] },
     addBelow: { label: 'Add Below', description: "F# projects: Visual Studio's Add Below, new or existing files right below the clicked file in the compile order.", items: ['addNewItemBelow', 'addExistingItemBelow'] },
 } as const satisfies Record<string, { readonly label: string; readonly description: string; readonly items: readonly MenuCommandAction[] }>;
@@ -180,7 +184,7 @@ const isSubmenu = (item: MenuCommandAction | SubmenuId): item is SubmenuId => it
 export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<Record<`${NodeType}.${string}`, Menu>>> = {
     solution: [
         ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addNewItem', 'addSolutionItem'],
-        ['manageNuGetPackagesForSolution', 'convertToCentralPackageManagement'],
+        ['manageNuGetPackagesForSolution', 'manageDotnetTools', 'convertToCentralPackageManagement'],
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
         [], // showUnloadedProjects or hideUnloadedProjects, saveAsSolutionFilter around unloaded projects and solution filters
         ['codeCleanup'],
@@ -671,7 +675,9 @@ export function applyMenuContributions<T extends { contributes: any }>(pkg: T): 
                 ...otherMenus,
                 ...generated.submenuItems,
                 commandPalette: [...(contributes.menus?.commandPalette ?? []).filter((c: any) => !isGenerated(c)), ...generated.commandPalette],
-                'webview/context': generated.webviewContext,
+                // Entries for other webviews (the NuGet manager's package rows) are written in package.json by hand and kept
+                'webview/context': [...generated.webviewContext,
+                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !(entry.command ?? entry.submenu ?? '').startsWith(COMMAND_PREFIX))],
             },
             keybindings: [...(contributes.keybindings ?? []).filter((c: any) => !isGenerated(c)), ...generated.keybindings],
         },

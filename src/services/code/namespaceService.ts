@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import { namespaceSegment } from '../templates/itemTemplates';
 import { logger } from '../../core/logger';
 import { SolutionService } from '../solution/solutionService';
-import { syncNamespaces } from '../../features';
+import { syncNamespaces } from '../../features/loaders';
 
 const log = logger('NamespaceService');
 

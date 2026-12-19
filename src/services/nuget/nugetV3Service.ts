@@ -148,6 +148,30 @@ export class NuGetV3Service {
         }
     }
 
+    /**
+     * The `.nupkg` of a package version from a source's package content resource (`PackageBaseAddress/3.0.0`), or undefined
+     * when the source has none or does not have the version. Not cached: read once for what is shown (a tool's commands).
+     */
+    static async downloadPackage(sourceUrl: string, packageId: string, version: string, accessToken?: string): Promise<Buffer | undefined> {
+        const serviceIndex = await this.fetchServiceIndex(upgradeNuGetOrgUrl(sourceUrl), accessToken);
+        const base: string | undefined = (serviceIndex?.resources ?? []).find((resource: { '@type'?: string }) => resource['@type'] === 'PackageBaseAddress/3.0.0')?.['@id'];
+        if (!base) {
+            return undefined;
+        }
+        const id = packageId.toLowerCase();
+        const lowerVersion = version.toLowerCase();
+        const result = await this.getBytes(`${base.replace(/\/?$/, '/')}${id}/${lowerVersion}/${id}.${lowerVersion}.nupkg`, accessToken);
+        return result.statusCode === 200 ? result.bytes : undefined;
+    }
+
+    private static getBytes(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
+        const headers: Record<string, string> = { 'User-Agent': 'DotNet-Extension-VSCode/1.0' };
+        if (accessToken) {
+            headers['Authorization'] = `Basic ${accessToken}`;
+        }
+        return httpGet(url, { headers, raw: true, maxBytes: 100 * 1024 * 1024 });
+    }
+
     private static packageCache: Map<string, { timestamp: number, request: Promise<NuGetPackage | null> }> = new Map();
     /** How long the details wait for the sources before the first that has the package, before they come without them */
     private static readonly SOURCE_GRACE_MS = 500;
@@ -210,7 +234,11 @@ export class NuGetV3Service {
         const withNames = (): NuGetPackage | null => {
             const found = packageSources.map((packageSource, i) => ({ packageSource, details: answers[i] })).filter(answer => !!answer.details);
             return found.length === 0 ? null
-                : { ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name) };
+                : {
+                    ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name),
+                    // The Package source of Installed shows the versions of the chosen feed
+                    sourceVersions: Object.fromEntries(found.map(answer => [answer.packageSource.name, answer.details!.versions ?? []])),
+                };
         };
         // The first source with the package, when every source before it has answered
         const settled = () => {
@@ -400,6 +428,9 @@ export class NuGetV3Service {
 
         if (options.skip) {
             url.searchParams.set('skip', options.skip.toString());
+        }
+        if (options.packageType) {
+            url.searchParams.set('packageType', options.packageType);
         }
 
         return url.toString();

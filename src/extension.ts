@@ -10,9 +10,9 @@ import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTas
 import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
-import { CentralPackageWatchers } from './services/nuget/centralPackageWatchers';
+import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
-import { isExcluded } from './core/constants';
+import { isExcludedProjectFile } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
@@ -30,6 +30,7 @@ import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { ShowAllFiles } from './services/solution/showAllFiles';
 import { DebugConfigService } from './services/debug/debugConfigService';
 import { initializeTemplates } from './services/templates/templateService';
+import { offerToolRestore, restoreToolsCommand } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { setFeedSources } from './services/nuget/feedAuth';
 import { setExtensionStoragePath } from './core/extensionStorage';
@@ -61,7 +62,9 @@ import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExpl
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
-import * as features from './features';
+import { registerHttpClient } from './features/httpClient/entry';
+import { registerEndpointsExplorer } from './features/endpoints/entry';
+import * as features from './features/loaders';
 import { REFACTORING_COMMANDS } from './services/refactoring/refactoringCommands';
 import type { TestExplorer } from './services/testing/testExplorer';
 import type { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditorProvider';
@@ -111,6 +114,9 @@ export function activate(context: vscode.ExtensionContext) {
     void checkCSharpExtension(context);
     initDevCertCheck(context);
     registerInlineValues(context);
+    // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)
+    registerHttpClient(context);
+    registerEndpointsExplorer(context);
     new EditorConfigHint().register(context);
     initAspireHints(context);
     // An AppHost starts through Microsoft's Aspire extension once it is installed (and as a coreclr program again without it)
@@ -126,7 +132,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Handle specific file changes for targeted updates
     const handleFileChange = (uri: vscode.Uri, changeType: 'created' | 'changed' | 'deleted') => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath)))
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath)))
             return;
 
         const filePath = uri.fsPath;
@@ -182,7 +188,7 @@ export function activate(context: vscode.ExtensionContext) {
     // The NuGet client's cache (it loads with the first feature that asks a feed)
     setExtensionStoragePath(context.globalStorageUri.fsPath);
     initializeMonoVsTest(context.globalStorageUri.fsPath);
-    // The features loaded when first used (src/features.ts) take what they need of the context from here
+    // The features loaded when first used (src/features/loaders.ts) take what they need of the context from here
     features.initFeatures(context);
     registerRenameSync(context);
     // The expired-token message needs the configured sources to know which feed a request went to
@@ -235,6 +241,14 @@ export function activate(context: vscode.ExtensionContext) {
         iconThemeService
     );
 
+    // After a clone: the tools of the repository's tool manifest are not on this machine yet (one message, Restore Tools)
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+        if (solutionPath) {
+            void offerToolRestore(path.dirname(solutionPath)).catch(error => logger.warn('Could not check the .NET tools:', error));
+        }
+    }));
+
     // Asks for a review rarely and late (14 days, 5 days of use, twice at most), in the store this editor installs from
     const ratingPrompt = new RatingPrompt(context.globalState);
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
@@ -264,13 +278,13 @@ export function activate(context: vscode.ExtensionContext) {
     projectFileNuGetFor(vscode.workspace.textDocuments);
     context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => projectFileNuGetFor([document])));
 
-    // Props files change what projects contain and their package versions: every project is evaluated again
+    // Directory.Build.props/targets change what projects contain: every project is evaluated again
     const reevaluateAllProjects = async () => {
         const solution = SolutionService.getActiveSolution();
         await Promise.all([...(solution?.projects.values() ?? [])].map(project => project.reevaluateItems()));
     };
     // Files Directory.Packages.props imports (and props outside the workspace, re-checked when the NuGet editor gets focus)
-    const centralPackageWatchers = new CentralPackageWatchers(reevaluateAllProjects);
+    const centralPackageWatchers = new CentralPackageWatchers(reevaluateProjectsUsing);
     context.subscriptions.push(centralPackageWatchers);
 
     // The NuGet Package Manager editor, made when the first one opens
@@ -318,6 +332,11 @@ export function activate(context: vscode.ExtensionContext) {
 
     // The custom editors: their code loads with the first editor of their kind
     context.subscriptions.push(
+        // Block updates / Allow updates on a package row of the NuGet manager (the manager is open, so its code is loaded)
+        vscode.commands.registerCommand('shinobi.nuget.blockUpdates', async (row?: { nugetPackageId?: string }) =>
+            (await features.nugetEditor()).NuGetCustomEditorProvider.setUpdatesBlocked(row, true)),
+        vscode.commands.registerCommand('shinobi.nuget.allowUpdates', async (row?: { nugetPackageId?: string }) =>
+            (await features.nugetEditor()).NuGetCustomEditorProvider.setUpdatesBlocked(row, false)),
         vscode.window.registerCustomEditorProvider(NUGET_EDITOR_VIEW_TYPE, {
             resolveCustomTextEditor: async (document, panel, token) => (await nugetEditorProvider()).resolveCustomTextEditor(document, panel, token),
         }),
@@ -514,6 +533,14 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', async () => (await features.configurationManagerPanel()).show()),
+        vscode.commands.registerCommand('shinobi.dotnetTools.open', async () => (await features.dotnetToolsPanel()).show()),
+        vscode.commands.registerCommand('shinobi.dotnetTools.restore', async () => {
+            const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+            const folder = solutionPath ? path.dirname(solutionPath) : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            if (folder) {
+                await restoreToolsCommand(folder);
+            }
+        }),
         vscode.commands.registerCommand('shinobi.options.open', async () => (await features.optionsPanel()).show()),
         vscode.commands.registerCommand('shinobi.startupProjects.open', async () => (await features.startupProjectsPanel()).show()),
         vscode.commands.registerCommand('shinobi.projectProperties.open', async () => (await features.projectPropertiesPanel()).showForActiveEditorOrPick()),
@@ -604,7 +631,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(startupStatusBar);
     const launchSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
         const startupProject = DebugConfigService.getStartupProject();
@@ -622,7 +649,7 @@ export function activate(context: vscode.ExtensionContext) {
     // Directory.Build.props/targets change what every project below contains, Directory.Packages.props its package versions
     const buildPropsWatcher = vscode.workspace.createFileSystemWatcher('**/Directory.{Build.props,Build.targets,Packages.props}');
     const handleBuildPropsChange = async (uri: vscode.Uri) => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
         // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
@@ -631,7 +658,8 @@ export function activate(context: vscode.ExtensionContext) {
         if (OwnWrites.isOwn(uri.fsPath)) {
             return;
         }
-        await reevaluateAllProjects();
+        // Directory.Packages.props: only the projects it applies to (#59); Directory.Build.props/targets: every project
+        await (/^Directory\.Packages\.props$/i.test(path.basename(uri.fsPath)) ? reevaluateProjectsUsing([uri.fsPath]) : reevaluateAllProjects());
     };
     buildPropsWatcher.onDidCreate(handleBuildPropsChange);
     buildPropsWatcher.onDidChange(handleBuildPropsChange);

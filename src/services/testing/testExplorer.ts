@@ -16,7 +16,7 @@ import { EMIT_GENERATED_FILES } from '../diagnostics/analyzers';
 import { Settings } from '../shared/settings';
 import { connectTestApp, TestApp, TestNode, TestSession } from './testingPlatformClient';
 import { buildTestTree, outcomeOf, TreeEntry } from './testTree';
-import { evaluateTestProject, isTestProjectCandidate, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
+import { evaluateTestProject, isTestProjectCandidate, ProjectReadError, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
 import { connectVsTest, VsTestCase, vstestCaseNode, vstestResultNode, VsTestSession } from './vstestClient';
 import { clrDebuggerMissing, monoDebugUnsupported, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
@@ -41,9 +41,9 @@ export interface TestExplorerDeps {
     /** Project files of the active solution */
     projects(): string[];
     readProject(projectPath: string): string;
-    /** The target frameworks of a multi-targeted project; none for a project with one */
+    /** The target frameworks of a multi-targeted project; none for a project with one. ProjectReadError when MSBuild can't read the project */
     frameworks(projectPath: string): Promise<string[]>;
-    /** MSBuild's view of a test project, for `framework` when it is multi-targeted */
+    /** MSBuild's view of a test project, for `framework` when it is multi-targeted. ProjectReadError when MSBuild can't read the project */
     evaluate(projectPath: string, configuration: string, framework?: string): Promise<TestProject | undefined>;
     platform(): NodeJS.Platform;
     /** Saves the open edits, so the build that comes next sees them (Visual Studio saves before Run Tests builds) */
@@ -295,6 +295,8 @@ interface ProjectState {
     project: TestProject;
     item: vscode.TestItem;
     discoveredAt?: number;
+    /** MSBuild could not read the project file at the last look: the item says why and keeps its tests until it reads again */
+    unreadable?: true;
 }
 
 /** A project in a run: its tests to run, or undefined for all of them */
@@ -493,69 +495,100 @@ export class TestExplorer implements vscode.Disposable {
         const evaluated = only ? candidates.filter(projectPath => only.has(this.pathKey(projectPath)) || !seen.has(this.pathKey(projectPath))) : candidates;
 
         // A few test projects at a time: each step starts dotnet (MSBuild, the build, the test app)
-        await Promise.all(evaluated.map(projectPath => dotnetQueue.next(async () => {
-            const frameworks = await this.deps.frameworks(projectPath);
-            // Items of frameworks the project no longer has (or of the project as a whole, now that it has several) go at once, not
-            // after the other frameworks were evaluated and discovered
-            const expected = new Set(frameworks.length > 0 ? frameworks.map(framework => `${projectPath}|${framework}`) : [projectPath]);
-            for (const [key, { project }] of [...this.states]) {
-                if (project.projectPath === projectPath && !expected.has(key)) {
-                    this.dropState(key);
-                }
+        await Promise.all(evaluated.map(projectPath => dotnetQueue.next(() => this.refreshProject(projectPath, configuration, build).catch(error => {
+            if (!(error instanceof ProjectReadError)) {
+                throw error;
             }
-            const kept = new Set<string>();
-            // Every target framework is tested, as in Visual Studio. Their builds share obj/, so one after the other
-            for (const framework of frameworks.length > 0 ? frameworks : [undefined]) {
-                const project = await this.deps.evaluate(projectPath, configuration, framework);
-                if (!project) {
+            this.projectUnreadable(projectPath, error.message);
+        }))));
+    }
+
+    /**
+     * MSBuild could not read the project file (a saved typo, an SDK global.json asks for that isn't installed, a missing import):
+     * its items stay with their tests, as in Visual Studio, and say why with MSBuild's first error line; the whole text is in the log
+     */
+    private projectUnreadable(projectPath: string, msbuildError: string): void {
+        log.error(`MSBuild could not read ${projectPath}:`, msbuildError);
+        const reason = t('The project file cannot be read: {0}', msbuildError.split(/\r?\n/).find(line => line.trim() !== '')?.trim() ?? '');
+        for (const state of this.states.values()) {
+            if (state.project.projectPath === projectPath) {
+                state.unreadable = true;
+                state.item.error = reason;
+                // On the row as well, as for a failed discovery (VS Code shows a new error only once the tree is drawn again)
+                state.item.description = reason;
+            }
+        }
+    }
+
+    /** Evaluates a test project again (each framework), builds it when asked, and discovers what changed */
+    private async refreshProject(projectPath: string, configuration: string, build: boolean): Promise<void> {
+        const frameworks = await this.deps.frameworks(projectPath);
+        // Items of frameworks the project no longer has (or of the project as a whole, now that it has several) go at once, not
+        // after the other frameworks were evaluated and discovered
+        const expected = new Set(frameworks.length > 0 ? frameworks.map(framework => `${projectPath}|${framework}`) : [projectPath]);
+        for (const [key, { project }] of [...this.states]) {
+            if (project.projectPath === projectPath && !expected.has(key)) {
+                this.dropState(key);
+            }
+        }
+        const kept = new Set<string>();
+        // Every target framework is tested, as in Visual Studio. Their builds share obj/, so one after the other
+        for (const framework of frameworks.length > 0 ? frameworks : [undefined]) {
+            const project = await this.deps.evaluate(projectPath, configuration, framework);
+            if (!project) {
+                continue;
+            }
+            if (project.targetFramework) {
+                log.info(`${path.basename(projectPath)}: testing ${project.targetFramework}`);
+            }
+            if (!project.testingPlatform && !project.vstestConsolePath) {
+                log.info(`${path.basename(projectPath)} uses VSTest, but MSBuild doesn't say where vstest.console is`);
+                continue;
+            }
+            const key = stateKey(project);
+            kept.add(key);
+            let state = this.states.get(key);
+            if (!state || state.project.targetPath !== project.targetPath) {
+                const name = path.parse(projectPath).name;
+                const item = this.controller.createTestItem(key, project.targetFramework ? `${name} (${project.targetFramework})` : name, vscode.Uri.file(projectPath));
+                this.controller.items.add(item);
+                state = { project, item };
+                this.states.set(key, state);
+            } else {
+                // What MSBuild says now (a restore since, a run settings file set)
+                state.project = project;
+            }
+            // It reads again: what discovery says from here on
+            if (state.unreadable) {
+                delete state.unreadable;
+                state.item.error = undefined;
+                state.item.description = '';
+            }
+            if (build) {
+                let output = '';
+                if (!await buildQueue.next(() => this.deps.build(projectPath, configuration, text => { output += text; }, project.targetFramework))) {
+                    state.item.error = buildFailure(output);
+                    log.info(`${path.basename(projectPath)}: ${buildFailure(output)}`);
                     continue;
                 }
-                if (project.targetFramework) {
-                    log.info(`${path.basename(projectPath)}: testing ${project.targetFramework}`);
-                }
-                if (!project.testingPlatform && !project.vstestConsolePath) {
-                    log.info(`${path.basename(projectPath)} uses VSTest, but MSBuild doesn't say where vstest.console is`);
-                    continue;
-                }
-                const key = stateKey(project);
-                kept.add(key);
-                let state = this.states.get(key);
-                if (!state || state.project.targetPath !== project.targetPath) {
-                    const name = path.parse(projectPath).name;
-                    const item = this.controller.createTestItem(key, project.targetFramework ? `${name} (${project.targetFramework})` : name, vscode.Uri.file(projectPath));
-                    this.controller.items.add(item);
-                    state = { project, item };
-                    this.states.set(key, state);
-                } else {
-                    // What MSBuild says now (a restore since, a run settings file set)
-                    state.project = project;
-                }
-                if (build) {
-                    let output = '';
-                    if (!await buildQueue.next(() => this.deps.build(projectPath, configuration, text => { output += text; }, project.targetFramework))) {
-                        state.item.error = buildFailure(output);
-                        log.info(`${path.basename(projectPath)}: ${buildFailure(output)}`);
+                // The build restored it: MSBuild now knows whether it is a test project and how its tests run
+                if (state.project.notRestored) {
+                    const restored = await this.deps.evaluate(projectPath, configuration, framework);
+                    if (!restored) {
+                        kept.delete(key);
                         continue;
                     }
-                    // The build restored it: MSBuild now knows whether it is a test project and how its tests run
-                    if (state.project.notRestored) {
-                        const restored = await this.deps.evaluate(projectPath, configuration, framework);
-                        if (!restored) {
-                            kept.delete(key);
-                            continue;
-                        }
-                        state.project = restored;
-                    }
-                }
-                await this.discoverIfChanged(state);
-            }
-            // A framework taken out of the project file
-            for (const [key, { project }] of [...this.states]) {
-                if (project.projectPath === projectPath && !kept.has(key)) {
-                    this.dropState(key);
+                    state.project = restored;
                 }
             }
-        })));
+            await this.discoverIfChanged(state);
+        }
+        // A framework taken out of the project file
+        for (const [key, { project }] of [...this.states]) {
+            if (project.projectPath === projectPath && !kept.has(key)) {
+                this.dropState(key);
+            }
+        }
     }
 
     private dropState(key: string): void {
@@ -781,7 +814,7 @@ export class TestExplorer implements vscode.Disposable {
                 }
                 // Evaluated before its first restore: how its tests run (Microsoft.Testing.Platform or VSTest) is known now
                 if (state.project.notRestored) {
-                    state.project = await this.deps.evaluate(state.project.projectPath, configuration, state.project.targetFramework) ?? state.project;
+                    state.project = await this.deps.evaluate(state.project.projectPath, configuration, state.project.targetFramework).catch(() => undefined) ?? state.project;
                 }
                 // Not discovered for this build yet (never built, or a framework not built before): discover first,
                 // so the results have tests to go to and the tree fills in
@@ -1159,6 +1192,8 @@ export class TestExplorer implements vscode.Disposable {
             }
         });
 
+        // The projects with results: an older host that names no app (or an app in no project's folder) fails only the others
+        const reported = new Set<ProjectRun>();
         try {
             // VSTest takes either whole assemblies or test cases: once a project runs only some tests, all go as test cases
             const testCases = projects.some(({ items }) => items)
@@ -1167,7 +1202,10 @@ export class TestExplorer implements vscode.Disposable {
             const runSettings = this.vstestSettings(first, text => run.appendOutput(terminal(text)));
             await session.run(
                 { ...(testCases ? { testCases } : { sources: projects.map(({ state }) => state.project.targetPath) }), runSettings },
-                results => results.map(vstestResultNode).forEach(report),
+                results => results.map(vstestResultNode).forEach(node => {
+                    projects.filter(({ state }) => this.vstestCases.get(state.item.id)?.has(node.uid)).forEach(project => reported.add(project));
+                    report(node);
+                }),
                 debug ? processId => this.deps.attachDebugger(first, processId) : undefined
             );
         } catch (error) {
@@ -1180,7 +1218,13 @@ export class TestExplorer implements vscode.Disposable {
         for (const message of new Set(missingRuntimes)) {
             const app = findMissingRuntime(message)?.app;
             const affected = app ? projects.filter(({ state }) => this.pathKey(path.dirname(state.project.targetPath)) === this.pathKey(path.dirname(app))) : [];
-            fail(message, affected.length > 0 ? affected : projects);
+            const silent = projects.filter(project => !reported.has(project));
+            if (affected.length > 0 || silent.length > 0) {
+                fail(message, affected.length > 0 ? affected : silent);
+            } else {
+                // Every project has results: the message stays in the run output
+                run.appendOutput(terminal(`${message}\n`));
+            }
         }
     }
 

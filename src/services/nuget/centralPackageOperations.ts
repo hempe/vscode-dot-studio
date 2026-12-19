@@ -10,6 +10,7 @@ import { PackageOperationResult } from './types';
 import { centralFiles } from './centralPackages';
 import { applyPackageEdits, declaredGlobals, importChain } from './centralPackageFiles';
 import { PackageEdit } from './centralPackageEdits';
+import { baseVersion, blockedVersion, isBlockedVersion } from './versionRange';
 import { changesOnlyItself, findVersionProperties, propertyEdit, propertyQuestion } from './versionProperties';
 import { pathKey } from '../project/items/projectItems';
 import { projectFileKind } from '../../parsers/projectKind';
@@ -173,6 +174,9 @@ async function apply(edits: Parameters<typeof applyPackageEdits>[0]): Promise<{ 
     }
 }
 
+/** Global packages written in the props files: a package every project opted out of shows in no evaluation */
+const writtenGlobals = (packages: { propsPath?: string }) => packages.propsPath ? declaredGlobals(importChain(packages.propsPath)) : [];
+
 /**
  * Install or update packages (one entry per package, with the projects it is for). Central versions are edited once
  * per package; when that reaches projects that were not selected, one confirmation lists them, with "Set for this
@@ -182,9 +186,7 @@ export async function changePackageVersions(
     changes: readonly { id: string; version: string; projects: readonly string[] }[], scope: VersionScope = 'shared', host: OperationsHost = vscodeHost,
 ): Promise<OperationOutcome> {
     const states = await host.states([...new Set(changes.flatMap(change => change.projects))]);
-    // Global packages written in the props files: a package every project opted out of shows in no evaluation
-    const written = (packages: { propsPath?: string }) => packages.propsPath ? declaredGlobals(importChain(packages.propsPath)) : [];
-    const plan = (chosen: VersionScope) => changes.map(change => planVersionChange(change.id, change.version, change.projects, states, chosen, written));
+    const plan = (chosen: VersionScope) => changes.map(change => planVersionChange(change.id, change.version, change.projects, states, chosen, writtenGlobals));
     let plans: VersionChangePlan[] = plan(scope);
 
     const question = confirmationText(plans);
@@ -201,6 +203,11 @@ export async function changePackageVersions(
         }
     }
 
+    return runPlans(plans, states, host);
+}
+
+/** Writes what the plans say (asking about versions written as properties), runs `dotnet add package` for the projects without CPM, restores */
+async function runPlans(plans: readonly VersionChangePlan[], states: readonly ProjectState[], host: OperationsHost): Promise<OperationOutcome> {
     const edits = await resolveVersionProperties(plans.flatMap(candidate => candidate.edits), states, host);
     if (!edits) {
         return { cancelled: true, results: [] };
@@ -226,6 +233,45 @@ export async function changePackageVersions(
     }
     results.push(...(await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits))).filter(restore => !restore.success));
     return { cancelled: false, results };
+}
+
+/**
+ * Block updates (`block`) or allow them again: the exact version (`[3.1.1]`) or the plain one written where the version is,
+ * as Visual Studio reads it (its Updates tab offers nothing for an exact version). A central or global version is written once;
+ * when it applies to several projects the question names them. Projects without CPM go through `dotnet add package`. A version
+ * that is already so (or, for Allow, a range that is not an exact version) is left alone.
+ */
+export async function setUpdatesBlocked(id: string, projects: readonly string[], block: boolean, host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
+    const states = await host.states(projects);
+    const byVersion = new Map<string, string[]>();
+    for (const projectPath of projects) {
+        const written = states.find(state => same(state.path, projectPath))?.packages?.references.find(reference => reference.id.toLowerCase() === id.toLowerCase())?.version;
+        if (!written || isBlockedVersion(written) === block) {
+            continue;
+        }
+        const version = block ? blockedVersion(written) : baseVersion(written);
+        byVersion.set(version, [...(byVersion.get(version) ?? []), projectPath]);
+    }
+    const plans = [...byVersion].map(([version, paths]) => planVersionChange(id, version, paths, states, 'shared', writtenGlobals));
+    const shared = plans.filter(plan => plan.sharedFiles.length > 0);
+    if (shared.length > 0) {
+        // Everyone the central version applies to: the selected projects that take it from there and the others
+        const takers = (plan: VersionChangePlan) => states
+            .filter(state => plan.sharedFiles.some(file => same(file, state.packages?.references.find(reference => reference.id.toLowerCase() === id.toLowerCase())?.versionFile ?? '')))
+            .map(state => state.name);
+        const names = [...new Set(shared.flatMap(plan => [...takers(plan), ...plan.alsoChanges]))].sort();
+        if (names.length > 1) {
+            const files = [...new Set(shared.flatMap(plan => plan.sharedFiles))].map(file => path.basename(file)).join(', ');
+            const button = block ? t('Block Updates') : t('Allow Updates');
+            const choice = await host.ask(
+                block ? t('Block updates of {0} for every project that uses it?', id) : t('Allow updates of {0} for every project that uses it?', id),
+                t('The version is set centrally in {0}, for {1}.', files, names.join(', ')), button);
+            if (choice !== button) {
+                return { cancelled: true, results: [] };
+            }
+        }
+    }
+    return runPlans(plans, states, host);
 }
 
 /**

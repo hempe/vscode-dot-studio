@@ -1,6 +1,6 @@
 import {
-    addEntryEdits, applyEdits, emptyCultureFile, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
-    setCommentEdits, setValueEdits, validateResxName,
+    addEntryEdits, applyEdits, emptyCultureFile, isCultureName, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
+    setCommentEdits, setValueEdits, validateResxName, ResxError, ResxProblem,
 } from '../../../../services/resx/resxDocument';
 
 // What Visual Studio writes (header comment shortened; it holds <data> examples, which are not entries)
@@ -93,6 +93,37 @@ describe('parseResx', () => {
 
     it('refuses text that is not well-formed', () => {
         expect(() => parseResx('<root><data name="x></root>')).toThrow();
+    });
+
+    /** What the reader reports: a code and the details, no English text (the extension host translates it) */
+    const problemOf = (run: () => unknown): ResxProblem | undefined => {
+        try {
+            run();
+        } catch (error) {
+            return error instanceof ResxError ? error.problem : undefined;
+        }
+        return undefined;
+    };
+
+    it.each<[string, ResxProblem]>([
+        ['<root>\n  <!-- open', { code: 'missing', marker: '-->', line: 2, column: 7 }],
+        ['<root></ 1>', { code: 'badEndTag', line: 1, column: 7 }],
+        ['<root>\n</data>', { code: 'unexpectedEndTag', name: 'data', line: 2, column: 1 }],
+        ['<root><1/>', { code: 'badTag', line: 1, column: 7 }],
+        ['<root><data name="x"', { code: 'unclosedTag', line: 1, column: 7 }],
+        ['<root><data ="x"/>', { code: 'badAttribute', line: 1, column: 13 }],
+        ['<root><data name "x"/>', { code: 'equalsExpected', line: 1, column: 18 }],
+        ['<root><data name=x/>', { code: 'quoteExpected', line: 1, column: 18 }],
+        ['<root><data name="x></root>', { code: 'unclosedAttribute', line: 1, column: 18 }],
+        ['<root>\r\n  <data name="x">', { code: 'notClosed', name: 'data', line: 2, column: 3 }],
+    ])('reports %j as a code with its line and column', (text, problem) => {
+        expect(problemOf(() => parseResx(text))).toEqual(problem);
+    });
+
+    it('reports a missing resource, a read-only one and a file without <root> as codes', () => {
+        expect(problemOf(() => setValueEdits(VS, 'Nope', 'x'))).toEqual({ code: 'noResource', name: 'Nope' });
+        expect(problemOf(() => setValueEdits(VS, 'Logo', 'x'))).toEqual({ code: 'notString', name: 'Logo' });
+        expect(problemOf(() => addEntryEdits('<?xml version="1.0"?>\n<other />', { name: 'A', value: 'a' }))).toEqual({ code: 'noRoot' });
     });
 });
 
@@ -214,6 +245,22 @@ describe('resxGroup', () => {
 
     it('a dotted name that is no culture is a neutral file of its own', () => {
         expect(resxGroup('Errors.Validation.resx', siblings)).toEqual({ neutral: 'Errors.Validation.resx', cultures: [] });
+    });
+
+    it('a short dotted name that is no real culture is a neutral file of its own (as MSBuild AssignCulture)', () => {
+        const files = ['Messages.resx', 'Messages.Web.resx', 'Messages.App.resx', 'Messages.fr.resx', 'Messages.zh-Hans.resx', 'Messages.sr-Latn-RS.resx'];
+        expect(resxGroup('Messages.resx', files).cultures.map(c => c.culture)).toEqual(['fr', 'sr-Latn-RS', 'zh-Hans']);
+        expect(resxGroup('Messages.Web.resx', files)).toEqual({ neutral: 'Messages.Web.resx', cultures: [] });
+        expect(resxGroup('Messages.de-XX.resx', ['Messages.resx', 'Messages.de-XX.resx'])).toEqual({ neutral: 'Messages.de-XX.resx', cultures: [] });
+    });
+
+    it('isCultureName: real .NET cultures only', () => {
+        for (const name of ['de', 'de-CH', 'zh-Hans', 'sr-Latn-RS', 'es-419', 'zh-CHS', 'qps-ploc']) {
+            expect(isCultureName(name)).toBe(true);
+        }
+        for (const name of ['Web', 'App', 'api', 'ui', 'db', 'core', 'de-XX', 'Designer', '', 'x']) {
+            expect(isCultureName(name)).toBe(false);
+        }
     });
 
     it('a culture file without its neutral file stands alone', () => {

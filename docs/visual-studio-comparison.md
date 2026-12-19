@@ -38,8 +38,9 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Build, Rebuild, Clean, Ctrl+Shift+B | The same, from the tree, the toolbar and the keys; unloaded projects left out | ✅ |
 | Error List | A sortable, filterable table; the Solution Explorer marks files, folders and projects. Errors come from the last build; for open files the language server's live results replace the build's, as in Visual Studio's "Build + IntelliSense" | ≈ |
 | F5 / Ctrl+F5, Start New Instance | The same, through VS Code's Run and Debug with a `Startup` configuration | ✅ |
+| Blazor WebAssembly: F5 debugs the app in the browser | The same for a standalone app and a Blazor Web App's server, in the first Chromium-based browser installed (Edge, Chrome, Chromium, Brave, Vivaldi, Opera); no browser dropdown. See [Blazor WebAssembly](run-and-debug.md#blazor-webassembly) | ≈ |
 | .NET Aspire: F5 on the AppHost, the dashboard, breakpoints in the services | F5 and Ctrl+F5 start the AppHost and open the dashboard logged in; breakpoints in the services need Microsoft's C# extension with Microsoft's Aspire extension, otherwise only the AppHost is debugged. No Add > .NET Aspire Orchestrator Support yet. See [.NET Aspire](run-and-debug.md#net-aspire) | ≈ |
-| Debugger (breakpoints, Watch, Call Stack) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console | ➖ |
+| Debugger (breakpoints, Watch, Call Stack) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console; DataTips are the hover, and the stopped method's variable values also show at the end of the lines ([Variable values in the editor](run-and-debug.md#variable-values-in-the-editor)) | ➖ |
 | Exception Settings window | No window: the Breakpoints section's All Exceptions / User-Unhandled Exceptions filters, and Edit Condition... on All Exceptions with the types to break on or `!` types to ignore. With the Open VSX C# extension (netcoredbg) Edit Condition... is greyed out; see [Break on specific exceptions](run-and-debug.md#break-on-specific-exceptions) | ≈ |
 | Hot Reload | Start with dotnet watch (Hot Reload) runs `dotnet watch` without the debugger; with the debugger attached it is not possible with either debugger (the runtime refuses changes while one is attached) | ≈ |
 | Edit and Continue | Not available with netcoredbg | ❌ |
@@ -74,7 +75,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 | Visual Studio | Here | |
 |---|---|---|
-| Test Explorer | VS Code's Testing view for xUnit, NUnit, MSTest and TUnit on Microsoft.Testing.Platform and VSTest; run and debug from the gutter and from the tree | ≈ |
+| Test Explorer | VS Code's Testing view for xUnit, NUnit, MSTest and TUnit on Microsoft.Testing.Platform and VSTest; run and debug from the gutter and from the tree; follows edits of the test project files before a build, names a missing .NET runtime | ≈ |
 | Run settings (`.runsettings`) | Used when MSBuild names the file (`RunSettingsFilePath`), with its environment variables and, for VSTest, parallelism; see [Tests](tests.md#run-settings) | ✅ |
 | Code coverage | **Run with Coverage** in VS Code's Testing view, with the collector the project references (coverlet or Microsoft's); covered and missed lines in the Test Coverage view and the editor gutter, and Cobertura files a coverage script writes show there too; see [Tests](tests.md#code-coverage) | ≈ |
 | One build for the whole selection | One build per test project | ≈ |
@@ -98,7 +99,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Settings designer (`Settings.settings`) | Not offered: .NET Framework-era settings, modern .NET uses `appsettings.json`; its code generator exists only in Visual Studio, so the `.settings` file and `Settings.Designer.cs` are edited as text | ❌ |
 | T4 templates, Run Custom Tool | Not offered (legacy): the open source `dotnet-t4` tool, or the `T4.BuildTools` package at build time, runs most templates; not those that use Visual Studio's host (`EnvDTE`) | ❌ |
 | Git | VS Code's Source Control view | ➖ |
-| `.http` files | An extension such as REST Client | ➖ |
+| `.http` files, Endpoints Explorer | Send request, environments, request variables in Visual Studio's format; Endpoints Explorer reads the C# files (no Debug link, no endpoints found at run time); see [.http files](http-files.md) | ✅ |
 
 ## Connected services and data
 
@@ -134,7 +135,7 @@ What works differently from Visual Studio, and why:
 - **Keyboard shortcuts are VS Code's**, except for the ones this extension adds like Visual Studio's: F2 rename, Delete, Ctrl+C/X/V in the tree, Ctrl+Shift+B build, Ctrl+F5 run without debugging, Ctrl+[, S sync with the active document, Ctrl+K, Ctrl+E and Ctrl+Alt+L. Debugging and navigation keys are mostly the same; [Keyboard shortcuts](keyboard-shortcuts.md) lists where Visual Studio's keys differ.
 - **Sync Namespaces** on a project or folder changes the namespaces to match the folders and updates the references, through the C# language server; see [Sync Namespaces](sync-namespaces.md).
 - **Code Cleanup** formats, removes unused usings and applies `.editorconfig` fixes like Visual Studio's, from the tree and with Ctrl+K, Ctrl+E, but reads no Visual Studio cleanup profiles and does not sort usings; see [Code Cleanup](code-cleanup.md).
-- **`.http` files and `.editorconfig`.** Visual Studio sends the requests in `.http` files (the Web API template makes one); in VS Code that needs an extension such as REST Client (`humao.rest-client`). The C# extension applies `.editorconfig` to C# code; for other files VS Code needs the EditorConfig extension.
+- **`.editorconfig`.** The C# extension applies `.editorconfig` to C# code; for other files VS Code needs the EditorConfig extension.
 - **Databases.** Visual Studio's SQL Server Object Explorer isn't part of this extension. In VS Code, Microsoft's SQL Server (mssql) extension (`ms-mssql.mssql`) connects to SQL Server and Azure SQL and runs queries; in VSCodium, look for a database client on Open VSX. Entity Framework migrations run with `dotnet ef` in the terminal.
 - **Attach to Process** is a picker (**.NET: Attach to Process...**, palette and the arrow next to Start in the toolbar) that lists the running .NET programs; the launch configuration is the fallback. See [Run & Debug](run-and-debug.md#attach-to-process).
 - **Not on Linux and macOS at all:** running .NET Framework projects natively (SDK-style ones that target `net48` load and build, and run and debug with Mono, see [Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)), WinForms and WPF designers, IIS Web Deploy, and anything else that needs Windows.

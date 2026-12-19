@@ -67,6 +67,11 @@ export declare type ManageNuGetPackagesForSolutionActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ManageDotnetToolsActionCmd = {
+    readonly action: 'manageDotnetTools';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type ConvertToCentralPackageManagementActionCmd = {
     readonly action: 'convertToCentralPackageManagement';
     readonly nodeId: NodeIdString;
@@ -336,6 +341,21 @@ export declare type GenerateScriptActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ListMigrationsActionCmd = {
+    readonly action: 'listMigrations';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type BundleMigrationsActionCmd = {
+    readonly action: 'bundleMigrations';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type OptimizeDbContextActionCmd = {
+    readonly action: 'optimizeDbContext';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UnloadProjectActionCmd = {
     readonly action: 'unloadProject';
     readonly nodeId: NodeIdString;
@@ -425,6 +445,7 @@ export type ProjectActionCmd =
     | AddNewProjectActionCmd
     | ManageNuGetPackagesActionCmd
     | ManageNuGetPackagesForSolutionActionCmd
+    | ManageDotnetToolsActionCmd
     | ConvertToCentralPackageManagementActionCmd
     | AddProjectReferenceActionCmd
     | AddAssemblyReferenceActionCmd
@@ -475,6 +496,9 @@ export type ProjectActionCmd =
     | RemoveMigrationActionCmd
     | UpdateDatabaseToMigrationActionCmd
     | GenerateScriptActionCmd
+    | ListMigrationsActionCmd
+    | BundleMigrationsActionCmd
+    | OptimizeDbContextActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
     | LoadDirectDependenciesActionCmd

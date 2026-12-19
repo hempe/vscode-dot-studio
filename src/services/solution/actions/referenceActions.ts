@@ -7,7 +7,7 @@ import { createDotnetTask, DOTNET_TASK_TYPE } from '../../build/dotnetTaskProvid
 import { ProjectFileEditor } from '../../../parsers/projectFileEditor';
 import { addProjectReferences } from '../../project/projectReferences';
 import { removeDependencyEdit } from '../../project/dependencyRemoval';
-import { centralPackageOperations } from '../../../features';
+import { centralPackageOperations } from '../../../features/loaders';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
 

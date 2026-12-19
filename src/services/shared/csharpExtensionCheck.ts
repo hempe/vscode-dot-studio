@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 
@@ -15,7 +17,15 @@ export const CSHARP_EXTENSIONS = {
     openSource: 'muhammad-sammy.csharp',
 } as const;
 
+/**
+ * JetBrains' ReSharper for VS Code. JetBrains advise turning Microsoft's C# extension off next to it; it brings its own language
+ * server and a `coreclr` debugger (after its setup and with a licence), but not the Roslyn server our refactorings, namespace updates,
+ * Attach to Process and the Error List's live results use (probed 2026-12-19 with 2026.3.2, docs/troubleshooting.md)
+ */
+export const RESHARPER_EXTENSION = 'JetBrains.resharper-code';
+
 const DISMISSED_KEY = 'shinobi.csharpExtensionCheck.dismissed';
+const RESHARPER_DISMISSED_KEY = 'shinobi.csharpExtensionCheck.resharperDismissed';
 
 export function hasCSharpExtension(): boolean {
     return Object.values(CSHARP_EXTENSIONS).some(id => vscode.extensions.getExtension(id) !== undefined);
@@ -28,9 +38,45 @@ export function recommendedCSharpExtension(): string {
         : CSHARP_EXTENSIONS.openSource;
 }
 
-/** Warns (once, until dismissed) when no C# extension is installed and offers to install one */
+/**
+ * The C# extension that is installed but turned off (the recommended one first), or undefined. The API lists enabled extensions only;
+ * the extensions folder's `extensions.json` (next to the enabled extensions installed there, this one included) lists every installed
+ * one. Undefined where it cannot be read (a development host whose other extensions are built in, a remote window): Install then
+ */
+export function turnedOffCSharpExtension(): string | undefined {
+    const installed = new Set<string>();
+    for (const folder of new Set(vscode.extensions.all.map(extension => path.dirname(extension.extensionPath)))) {
+        try {
+            const entries: unknown = JSON.parse(fs.readFileSync(path.join(folder, 'extensions.json'), 'utf8'));
+            for (const entry of Array.isArray(entries) ? entries : []) {
+                const id = (entry as { identifier?: { id?: unknown } })?.identifier?.id;
+                if (typeof id === 'string') {
+                    installed.add(id.toLowerCase());
+                }
+            }
+        } catch {
+            // not an extensions folder (built-in extensions, a development copy)
+        }
+    }
+    const recommended = recommendedCSharpExtension();
+    return [recommended, ...Object.values(CSHARP_EXTENSIONS).filter(id => id !== recommended)].find(id => installed.has(id));
+}
+
+/** Warns (once, until dismissed) when no C# extension is enabled: offers to install one, or opens the page of one that is turned off */
 export async function checkCSharpExtension(context: vscode.ExtensionContext): Promise<void> {
-    if (hasCSharpExtension() || context.globalState.get<boolean>(DISMISSED_KEY)) {
+    if (hasCSharpExtension()) {
+        return;
+    }
+    const turnedOff = turnedOffCSharpExtension();
+    if (vscode.extensions.getExtension(RESHARPER_EXTENSION)) {
+        await checkReSharperWithoutCSharp(context, turnedOff ?? recommendedCSharpExtension());
+        return;
+    }
+    if (context.globalState.get<boolean>(DISMISSED_KEY)) {
+        return;
+    }
+    if (turnedOff) {
+        await showTurnedOff(context, turnedOff);
         return;
     }
 
@@ -50,6 +96,53 @@ export async function checkCSharpExtension(context: vscode.ExtensionContext): Pr
         await vscode.commands.executeCommand('workbench.extensions.installExtension', id);
     } else if (choice === dismiss) {
         await context.globalState.update(DISMISSED_KEY, true);
+    }
+}
+
+/**
+ * A C# extension that is installed and turned off: Install would do nothing (#81), its page has Enable
+ */
+async function showTurnedOff(context: vscode.ExtensionContext, id: string): Promise<void> {
+    log.info(`${id} is installed but turned off`);
+    const show = t('Show {0}', id);
+    const dismiss = t("Don't Show Again");
+    const choice = await vscode.window.showWarningMessage(
+        t('A C# extension is needed to debug projects and update namespaces. {0} is installed but turned off.', id),
+        show,
+        dismiss
+    );
+    if (choice === show) {
+        await vscode.commands.executeCommand('extension.open', id);
+    } else if (choice === dismiss) {
+        await context.globalState.update(DISMISSED_KEY, true);
+    }
+}
+
+/**
+ * ReSharper for VS Code without a C# extension (JetBrains advise turning Microsoft's off): says once what stops working. The C#
+ * extension is usually installed and only turned off, so the button opens its page (Enable there, or Install when it is missing)
+ * instead of installing it
+ */
+async function checkReSharperWithoutCSharp(context: vscode.ExtensionContext, id: string): Promise<void> {
+    if (context.globalState.get<boolean>(RESHARPER_DISMISSED_KEY)) {
+        return;
+    }
+
+    log.info(`ReSharper for VS Code without a C# extension, pointing to ${id}`);
+
+    const show = t('Show {0}', id);
+    const dismiss = t("Don't Show Again");
+    const choice = await vscode.window.showWarningMessage(
+        t("ReSharper for VS Code is installed without a C# extension. This extension's refactorings, namespace updates, Attach to Process and live Error List need {0} or {1}. F5, Ctrl+F5 and Debug Tests go to ReSharper's debugger, which works only after ReSharper's setup and with its licence.",
+            CSHARP_EXTENSIONS.microsoft, CSHARP_EXTENSIONS.openSource),
+        show,
+        dismiss
+    );
+
+    if (choice === show) {
+        await vscode.commands.executeCommand('extension.open', id);
+    } else if (choice === dismiss) {
+        await context.globalState.update(RESHARPER_DISMISSED_KEY, true);
     }
 }
 

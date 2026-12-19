@@ -1,6 +1,6 @@
 /**
  * The commands of the refactorings (their code actions run them). The startup code registers them before the refactoring chunk
- * (src/features.ts) has loaded: a command of an active extension that is not registered is "not found". Pure: no imports, so the
+ * (src/features/loaders.ts) has loaded: a command of an active extension that is not registered is "not found". Pure: no imports, so the
  * startup code does not pull the refactorings into extension.js. A test checks the list against the refactorings themselves.
  */
 export const REFACTORING_COMMANDS: readonly string[] = [
