@@ -162,6 +162,7 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 - **Changes it cannot apply restart the app** ("rude edits", e.g. a new field in a struct, a changed method signature in some cases): the terminal says "Restart is needed to apply the changes", the app stops and starts again with a new process.
 - **Start it again** for the same project to restart it: the old terminal is closed first.
 - **Stop it by closing the terminal** (the trash icon of the terminal, or Ctrl+C in it). That stops `dotnet watch` and the app.
+- **SDK 11.0.101: Release (any configuration but Debug) ends at once.** `dotnet watch` crashes with "An unexpected error occurred: System.Collections.Generic.KeyNotFoundException: The given key '1021' was not present in the dictionary", and VS Code closes the terminal and only says "The terminal process ... terminated with exit code: 1". It is a bug in `dotnet watch` itself ([dotnet/sdk#57358](https://github.com/dotnet/sdk/issues/57358)), also outside VS Code. Until it is fixed: use Debug, or pin an SDK 10 with a `global.json`, or set `<EnableHotReloadInRuntimeConfigDevFile>true</EnableHotReloadInRuntimeConfigDevFile>` in the project (checked 2026-12-19: with it the Release run starts).
 - **No debugger.** Breakpoints do not hit in an app started this way.
 - .NET Framework projects (`net48`, also with Mono) are not supported by `dotnet watch`: a message says so; use Start Without Debugging.
 - The HTTPS development certificate is checked as with the other ways of starting (see below).

@@ -154,7 +154,12 @@ try {
         await box.fill(String(viaApphost.child.pid));
         await win.waitForTimeout(800);
         const byPid = await visible();
-        check(`typing the pid ${viaApphost.child.pid} leaves its process`, byPid.some(l => l.includes(`(pid ${viaApphost.child.pid})`)) && byPid.every(l => l.includes(String(viaApphost.child.pid))), JSON.stringify(byPid));
+        // Like Visual Studio's filter, the typed text is looked for in the command line (the detail line) too: another program whose
+        // command line holds the number stays (Windows CI run 50428156798: Runner.Worker for pid 820). Every row left holds the number
+        const rowTexts = await win.locator('.quick-input-widget .quick-input-list .monaco-list-row').evaluateAll(rows => rows.map(row => row.textContent ?? ''));
+        const pid = String(viaApphost.child.pid);
+        check(`typing the pid ${pid} leaves its process`, byPid.some(l => l.includes(`(pid ${pid})`)) && rowTexts.every(text => text.includes(pid)),
+            JSON.stringify(rowTexts.map(text => text.slice(0, 200))));
     });
 
     await part('picking it attaches and the breakpoint stops a request', async () => {
