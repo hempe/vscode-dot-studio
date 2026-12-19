@@ -12,11 +12,12 @@ import {
     parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from './efArgs';
 import { t } from '../../core/i18n';
+import { ensureTool } from '../tools/toolInstallOffer';
 
 /** What the Entity Framework commands need from VS Code and the tool; replaced in tests */
 export interface EfDeps {
-    hasTool(cwd: string): Promise<boolean>;
-    offerToolInstall(): Promise<void>;
+    /** Whether `dotnet ef` runs in `cwd`: found, restored from the tool manifest, or installed after asking */
+    ensureTool(cwd: string): Promise<boolean>;
     isExecutable(project: string): boolean;
     solutionStartup(): string | null;
     /** The output of `dotnet ef dbcontext list` (it builds the project) */
@@ -43,8 +44,7 @@ export interface EfPickItem { readonly label: string; readonly description?: str
 export async function runEfAction(action: EfAction, project: string, deps: EfDeps = vscodeDeps): Promise<void> {
     const cwd = path.dirname(project);
     const name = path.basename(project, path.extname(project));
-    if (!await deps.hasTool(cwd)) {
-        await deps.offerToolInstall();
+    if (!await deps.ensureTool(cwd)) {
         return;
     }
 
@@ -215,15 +215,13 @@ export async function readGeneratedScript(file: string, generate: () => Promise<
 let efOutput: vscode.OutputChannel | undefined;
 
 const vscodeDeps: EfDeps = {
-    hasTool: cwd => execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false),
-    offerToolInstall: async () => {
-        const install = t('Install dotnet-ef');
-        const answer = await vscode.window.showErrorMessage(t('The dotnet-ef tool is not installed (a global tool, or a local one in a tool manifest).'), install);
-        if (answer === install) {
-            await vscode.tasks.executeTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
-                install, 'shinobi-dotnet', new vscode.ProcessExecution('dotnet', ['tool', 'install', '--global', 'dotnet-ef'])));
-        }
-    },
+    // `dotnet ef` runs (a global tool, a restored local one, or one on the PATH); else the same install as for every tool
+    ensureTool: async cwd => await execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false)
+        || !!await ensureTool({
+            packageId: 'dotnet-ef',
+            cwd,
+            question: t("Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version."),
+        }),
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     solutionStartup: () => DebugConfigService.getStartupProject(),
     listContexts: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Looking for DbContexts...') },

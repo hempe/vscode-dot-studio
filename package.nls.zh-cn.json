@@ -208,5 +208,8 @@
   "submenu.shinobi.solutionExplorer.addAbove.label": "在上方添加",
   "submenu.shinobi.solutionExplorer.addBelow.label": "在下方添加",
   "command.shinobi.solutionExplorer.convertToCentralPackageManagement.title": "转换为中央包管理...",
-  "config.shinobi.debug.inlineValues.markdownDescription": "调试 C# 时，在已停止方法中直到停止行的各行末尾显示其局部变量和参数的值（`count = 42`），与 Rider 一样，适用于 Microsoft 的 C# 扩展和 Open VSX 的 C# 扩展。将 VS Code 的 `#debug.inlineValues#` 设为 `off` 会对所有语言关闭它们。关闭：只显示 C# 扩展自身显示的内容（Microsoft 的：无；Open VSX 的：在 `debug.inlineValues` 设为 `on` 时 VS Code 自己的推测）。"
+  "config.shinobi.debug.inlineValues.markdownDescription": "调试 C# 时，在已停止方法中直到停止行的各行末尾显示其局部变量和参数的值（`count = 42`），与 Rider 一样，适用于 Microsoft 的 C# 扩展和 Open VSX 的 C# 扩展。将 VS Code 的 `#debug.inlineValues#` 设为 `off` 会对所有语言关闭它们。关闭：只显示 C# 扩展自身显示的内容（Microsoft 的：无；Open VSX 的：在 `debug.inlineValues` 设为 `on` 时 VS Code 自己的推测）。",
+  "command.shinobi.solutionExplorer.manageDotnetTools.title": "管理 .NET 工具...",
+  "command.shinobi.dotnetTools.open.title": "管理 .NET 工具...",
+  "command.shinobi.dotnetTools.restore.title": "还原工具"
 }

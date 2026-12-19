@@ -3,7 +3,7 @@
 // configures itself) and Shop.Plain (no Entity Framework). SQLite, no database server; dotnet-ef is a local tool in the copy's tool manifest
 // (installed by the check into its throwaway HOME, nothing global).
 // - the submenu: on Shop.Web and Shop.Data, not on Shop.Plain, not on an unloaded project
-// - without dotnet-ef: the error offers Install dotnet-ef
+// - without dotnet-ef: the question to install it for the repository or globally (Cancel installs nothing)
 // - the library without a startup project: the message to set one
 // - Add Migration... asks the name, the DbContext (a picker with two), the terminal runs `dotnet ef migrations add` and the files appear;
 //   on the library with the web project as startup project the command has --startup-project
@@ -58,9 +58,12 @@ try {
 
     await part('without dotnet-ef', async () => {
         await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
-        const error = await waitForToast(win, /dotnet-ef tool is not installed/, 60);
-        check('the error says dotnet-ef is not installed', !!error, await toastText());
-        check('and offers Install dotnet-ef', !!error && await error.getByRole('button', { name: 'Install dotnet-ef' }).count() === 1, error ? await error.innerText() : '');
+        // The same install as every tool (Manage .NET Tools): for the repository's tool manifest or globally; Cancel installs nothing
+        const question = await modal(win, 60);
+        check('a question says Entity Framework needs dotnet-ef', !!question && /need the dotnet-ef tool/.test(question.text), question?.text ?? await toastText());
+        check('and offers to install it for the repository or globally', !!question && ['Install for this Repository', 'Install Globally'].every(b => question.buttons.includes(b)), JSON.stringify(question?.buttons));
+        if (question) await question.press('Cancel');
+        check('nothing is installed (no tool manifest)', !existsSync(join(ws.folder, 'dotnet-tools.json')) && !existsSync(join(ws.folder, '.config', 'dotnet-tools.json')));
         await clearToasts(win);
         const quick = await quickInput(win, 1);
         check('no name is asked', !quick, quick ? await quick.innerText() : '');

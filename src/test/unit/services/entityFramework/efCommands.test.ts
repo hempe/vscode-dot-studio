@@ -15,8 +15,7 @@ const migrationsJson = [
     'data:    ]',
 ].join('\n');
 const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
-    hasTool: async () => true,
-    offerToolInstall: async () => { calls.push('offerInstall'); },
+    ensureTool: async () => true,
     isExecutable: project => project.endsWith('Web.csproj'),
     solutionStartup: () => '/w/Web/Web.csproj',
     listContexts: async () => 'Build succeeded.\nShop.ShopContext\n',
@@ -37,9 +36,14 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
 beforeEach(() => { calls.length = 0; });
 
 describe('runEfAction', () => {
-    it('offers to install dotnet-ef when the tool is missing and runs nothing', async () => {
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ hasTool: async () => false }));
-        expect(calls).toEqual(['offerInstall']);
+    it('runs nothing when dotnet-ef is missing and was not installed', async () => {
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ ensureTool: async cwd => { calls.push(`ensure in ${cwd}`); return false; } }));
+        expect(calls).toEqual(['ensure in /w/Data']);
+    });
+
+    it('goes on once dotnet-ef is there (found, restored or just installed)', async () => {
+        await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps({ ensureTool: async cwd => { calls.push(`ensure in ${cwd}`); return true; } }));
+        expect(calls).toEqual(['ensure in /w/Web', 'run Update Database (Web) in /w/Web: ef database update --project /w/Web/Web.csproj']);
     });
 
     it('adds a migration in a library with the solution startup project', async () => {
@@ -173,11 +177,12 @@ describe('List Migrations and Optimize DbContext', () => {
         expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --project /w/Web/Web.csproj --context Shop.ShopContext']);
     });
 
-    it('offers to install dotnet-ef first', async () => {
-        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ hasTool: async () => false }));
-        await runEfAction('listMigrations', '/w/Web/Web.csproj', deps({ hasTool: async () => false }));
-        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', deps({ hasTool: async () => false }));
-        expect(calls).toEqual(['offerInstall', 'offerInstall', 'offerInstall']);
+    it('makes sure dotnet-ef is there first, and runs nothing when it is not installed', async () => {
+        const ensureTool = async (cwd: string) => { calls.push(`ensure in ${cwd}`); return false; };
+        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ ensureTool }));
+        await runEfAction('listMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
+        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
+        expect(calls).toEqual(['ensure in /w/Web', 'ensure in /w/Web', 'ensure in /w/Web']);
     });
 });
 

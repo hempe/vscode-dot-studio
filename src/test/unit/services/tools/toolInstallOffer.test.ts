@@ -1,0 +1,104 @@
+// Making sure a tool a feature needs is there: found, restored, or installed for the repository or globally after asking
+const mockWindow = {
+    showWarningMessage: jest.fn(),
+    showErrorMessage: jest.fn(),
+    showInformationMessage: jest.fn(),
+    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    createOutputChannel: jest.fn(() => mockOutput),
+};
+const mockOutput = { appendLine: jest.fn(), show: jest.fn() };
+const mockWorkspace: { workspaceFolders: { uri: { fsPath: string } }[] } = { workspaceFolders: [] };
+
+jest.mock('vscode', () => ({
+    window: mockWindow,
+    workspace: mockWorkspace,
+    ProgressLocation: { Notification: 15 },
+}), { virtual: true });
+jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
+
+import { findTool, installTool, restoreTools } from '../../../../services/tools/dotnetTools';
+import { ensureTool } from '../../../../services/tools/toolInstallOffer';
+
+const QUESTION = 'Entity Framework needs dotnet-ef.';
+
+describe('ensureTool', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockWorkspace.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
+        (installTool as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
+        (restoreTools as jest.Mock).mockResolvedValue({ code: 0, output: 'restored' });
+    });
+
+    it('returns where the tool is when it is there, without asking', async () => {
+        (findTool as jest.Mock).mockResolvedValue({ id: 'dotnet-ef', scope: 'global', restored: true });
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo/src/Data', question: QUESTION })).toBe('global');
+        expect(mockWindow.showWarningMessage).not.toHaveBeenCalled();
+        expect(installTool).not.toHaveBeenCalled();
+    });
+
+    it('restores the tools of the manifest when it lists the tool but it is not restored (after a clone)', async () => {
+        (findTool as jest.Mock).mockResolvedValue({ id: 'dotnet-ef', scope: 'local', restored: false });
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo/src/Data', question: QUESTION })).toBe('local');
+        expect(restoreTools).toHaveBeenCalledWith('/repo/src/Data');
+        expect(mockWindow.showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed restore', async () => {
+        (findTool as jest.Mock).mockResolvedValue({ id: 'dotnet-ef', scope: 'local', restored: false });
+        (restoreTools as jest.Mock).mockResolvedValue({ code: 1, output: 'NU1301' });
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo', question: QUESTION })).toBeUndefined();
+        expect(mockOutput.appendLine).toHaveBeenCalledWith('NU1301');
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Restoring the .NET tools failed.', 'Show Output');
+    });
+
+    it('asks, and installs into the repository\'s manifest (created in the workspace folder when missing)', async () => {
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install for this Repository');
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo/src/Data', question: QUESTION })).toBe('local');
+        expect(mockWindow.showWarningMessage).toHaveBeenCalledWith(QUESTION, { modal: true }, 'Install for this Repository', 'Install Globally');
+        expect(installTool).toHaveBeenCalledWith('dotnet-ef', 'local', { cwd: '/repo/src/Data', manifestDir: '/repo' });
+        expect(mockOutput.appendLine).toHaveBeenCalledWith('installed');
+    });
+
+    it('installs globally when asked', async () => {
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo', question: QUESTION })).toBe('global');
+        expect(installTool).toHaveBeenCalledWith('dotnet-ef', 'global', { cwd: '/repo', manifestDir: '/repo' });
+    });
+
+    it('creates the manifest next to the project when it is outside every workspace folder', async () => {
+        mockWorkspace.workspaceFolders = [];
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install for this Repository');
+        await ensureTool({ packageId: 'dotnet-ef', cwd: '/elsewhere/App', question: QUESTION });
+        expect(installTool).toHaveBeenCalledWith('dotnet-ef', 'local', { cwd: '/elsewhere/App', manifestDir: '/elsewhere/App' });
+    });
+
+    it('installs nothing when the question is closed', async () => {
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce(undefined);
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo', question: QUESTION })).toBeUndefined();
+        expect(installTool).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed install with a button to the output', async () => {
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install for this Repository');
+        (installTool as jest.Mock).mockResolvedValue({ code: 1, output: 'no network' });
+        mockWindow.showErrorMessage.mockResolvedValueOnce('Show Output');
+        expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo', question: QUESTION })).toBeUndefined();
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Installing dotnet-ef failed.', 'Show Output');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(mockOutput.show).toHaveBeenCalled();
+    });
+
+    it('writes to the output the caller gives', async () => {
+        const own = { appendLine: jest.fn(), show: jest.fn() };
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
+        await ensureTool({ packageId: 'dotnet-svcutil', cwd: '/repo', question: QUESTION, output: () => own });
+        expect(own.appendLine).toHaveBeenCalledWith('installed');
+        expect(mockOutput.appendLine).not.toHaveBeenCalled();
+    });
+});

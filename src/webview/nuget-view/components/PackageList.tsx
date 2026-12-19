@@ -37,6 +37,8 @@ interface PackageListProps {
     onToggleCollapsed?: () => void;
     /** Position of the first package in the keyboard navigation of the whole tab */
     indexOffset?: number;
+    /** The row's React key, when id and version are not unique (a .NET tool installed for the repository and globally) */
+    getKey?: (pkg: LocalNuGetPackage) => string;
 }
 
 export const PackageList: React.FC<PackageListProps> = ({
@@ -61,7 +63,8 @@ export const PackageList: React.FC<PackageListProps> = ({
     getAdvisory,
     collapsed,
     onToggleCollapsed,
-    indexOffset = 0
+    indexOffset = 0,
+    getKey = pkg => `${pkg.id}-${pkg.currentVersion}`
 }) => {
     // Icons that did not load show the package emoji instead (React owns the element, so no innerHTML)
     const [brokenIcons, setBrokenIcons] = React.useState<ReadonlySet<string>>(new Set());
@@ -100,7 +103,7 @@ export const PackageList: React.FC<PackageListProps> = ({
             ) : (
                 uniquePackages.map((pkg, index) => (
                     <div
-                        key={`${pkg.id}-${pkg.currentVersion}`}
+                        key={getKey(pkg)}
                         ref={selectedIndex === index + indexOffset ? selectedItemRef : null}
                         role="option"
                         aria-selected={selectedIndex === index + indexOffset}

@@ -35,6 +35,8 @@ import { initializeTemplates } from './services/templates/templateService';
 import { openNewSolutionWizard, TemplateWizardPanel } from './webview/providers/TemplateWizardPanel';
 import { PublishPanel } from './webview/providers/PublishPanel';
 import { ConfigurationManagerPanel } from './webview/providers/ConfigurationManagerPanel';
+import { DotnetToolsPanel } from './webview/providers/DotnetToolsPanel';
+import { offerToolRestore, restoreToolsCommand } from './services/tools/toolRestoreOffer';
 import { OptionsPanel } from './webview/providers/OptionsPanel';
 import { StartupProjectsPanel } from './webview/providers/StartupProjectsPanel';
 import { ProjectPropertiesPanel } from './webview/providers/ProjectPropertiesPanel';
@@ -198,6 +200,7 @@ export function activate(context: vscode.ExtensionContext) {
     PublishPanel.extensionUri = context.extensionUri;
     PublishPanel.state = context.workspaceState;
     ConfigurationManagerPanel.extensionUri = context.extensionUri;
+    DotnetToolsPanel.extensionUri = context.extensionUri;
     OptionsPanel.extensionUri = context.extensionUri;
     OptionsPanel.manifest = context.extension.packageJSON;
     OptionsPanel.nls = OptionsPanel.loadNls(context.extensionUri.fsPath, vscode.env.language);
@@ -256,6 +259,14 @@ export function activate(context: vscode.ExtensionContext) {
         diagnosticsService,
         iconThemeService
     );
+
+    // After a clone: the tools of the repository's tool manifest are not on this machine yet (one message, Restore Tools)
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+        if (solutionPath) {
+            void offerToolRestore(path.dirname(solutionPath)).catch(error => logger.warn('Could not check the .NET tools:', error));
+        }
+    }));
 
     // Asks for a review rarely and late (14 days, 5 days of use, twice at most), in the store this editor installs from
     const ratingPrompt = new RatingPrompt(context.globalState);
@@ -520,6 +531,14 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }),
         vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),
+        vscode.commands.registerCommand('shinobi.dotnetTools.open', () => DotnetToolsPanel.show()),
+        vscode.commands.registerCommand('shinobi.dotnetTools.restore', async () => {
+            const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+            const folder = solutionPath ? path.dirname(solutionPath) : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            if (folder) {
+                await restoreToolsCommand(folder);
+            }
+        }),
         vscode.commands.registerCommand('shinobi.options.open', () => OptionsPanel.show()),
         vscode.commands.registerCommand('shinobi.startupProjects.open', () => StartupProjectsPanel.show()),
         vscode.commands.registerCommand('shinobi.projectProperties.open', () => ProjectPropertiesPanel.showForActiveEditorOrPick()),
