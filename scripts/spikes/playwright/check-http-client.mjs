@@ -104,6 +104,9 @@ try {
         await pickQuick(win, /^other\b/);
         check('the status bar shows other', await until(async () => await win.locator('.statusbar-item', { hasText: 'other' }).count() > 0));
         received.length = 0;
+        // The quick pick gives the focus back to the response beside (where the POST's response went), and lenses() looks in the
+        // active group: without this the lens click waited in the response's group (failed in every full run, also before the code split)
+        await win.locator('.tab', { hasText: 'requests.http' }).filter({ hasNotText: 'Response' }).first().click();
         await until(async () => await lenses().count() === 3);
         await lenses().nth(0).click();
         check('the request carries the other environment\'s value', await until(() => received.some(r => r.headers['x-env'] === 'other-tag')), JSON.stringify(received.map(r => r.headers['x-env'])));
