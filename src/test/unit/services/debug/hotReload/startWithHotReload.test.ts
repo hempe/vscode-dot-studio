@@ -50,6 +50,12 @@ jest.mock('../../../../../services/debug/debugConfigService', () => ({
     },
 }));
 
+// The shell that runs dotnet watch (its own tests: watchShell.spec.ts; sh on Linux and macOS, PowerShell on Windows; #66)
+jest.mock('../../../../../services/debug/hotReload/watchShell', () => ({
+    watchShell: (platform: string, command: string, args: string[], message: string) =>
+        ({ shellPath: `shell of ${platform}`, shellArgs: [command, message, '--', ...args] }),
+}));
+
 jest.mock('../../../../../services/build/activeBuild', () => ({
     activeProjectBuild: () => ({ configuration: 'Debug', platform: env.platform }),
 }));
@@ -73,6 +79,9 @@ jest.mock('../../../../../services/solution/unloadedProjects', () => ({
 }));
 
 import { startWithHotReload } from '../../../../../services/debug/hotReload/startWithHotReload';
+
+/** dotnet's arguments in the terminal's shell (the stand-in above) */
+const dotnetArgs = (options: any): string[] => options.shellArgs.slice(3);
 
 describe('startWithHotReload', () => {
     const web = path.resolve('src', 'Shop.Web', 'Shop.Web.csproj');
@@ -102,12 +111,15 @@ describe('startWithHotReload', () => {
         expect(env.created).toHaveLength(1);
         const { options, shown } = env.created[0];
         expect(options.name).toBe('Shop.Web (watch)');
-        expect(options.shellPath).toBe('dotnet');
         expect(options.cwd).toBe(path.dirname(web));
-        expect(options.shellArgs).toEqual([
+        expect((options.iconPath as { id: string }).id).toBe('flame');
+        // dotnet watch runs in the system's shell, which keeps its output when it fails (#66)
+        const args = [
             'watch', 'run', '--project', web, '--launch-profile', 'https', '--non-interactive',
             '--configuration', 'Debug', '--framework', 'net10.0',
-        ]);
+        ];
+        expect(options.shellPath).toBe(`shell of ${process.platform}`);
+        expect(options.shellArgs).toEqual(['dotnet', 'dotnet watch exited with code {0}. Press any key to close the terminal.', '--', ...args]);
         expect(shown).toBe(true);
         // The HTTPS certificate is checked like for the other ways of starting
         expect(devCertChecks).toEqual([[env.profile]]);
@@ -119,7 +131,7 @@ describe('startWithHotReload', () => {
 
         await startWithHotReload(web);
 
-        const args: string[] = env.created[0].options.shellArgs;
+        const args = dotnetArgs(env.created[0].options);
         expect(args).toContain('--no-launch-profile');
         expect(args[args.length - 1]).toBe('-property:Platform=x64');
     });

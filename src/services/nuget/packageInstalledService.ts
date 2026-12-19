@@ -19,8 +19,11 @@ export function withVersionSources(packages: BasicInstalledPackage[], evaluated:
     const byId = new Map(evaluated.references.map(reference => [reference.id.toLowerCase(), reference]));
     return packages.map(pkg => {
         const reference = byId.get(pkg.id.toLowerCase());
+        // The version MSBuild gives a top-level reference: `dotnet list` names the PackageVersion of a Directory.Packages.props
+        // also for a project that turned CPM off (Version="[8.0.0]" listed as 8.1.0)
         return reference ? {
             ...pkg, versionSource: reference.source,
+            ...(!pkg.transitivePackage && reference.version ? { currentVersion: reference.version } : {}),
             ...(reference.versionFile ? { versionFile: reference.versionFile } : {}),
             ...(reference.inherited ? { inherited: true as const } : {}),
         } : pkg;
@@ -141,8 +144,8 @@ export class PackageInstalledService {
      * This uses the same metadata enrichment as browse packages
      */
     static async getProjectPackagesWithMetadata(projectPath: string): Promise<(InstalledPackage & Partial<NuGetPackage>)[]> {
-        const basicPackages = await this.getProjectPackages(projectPath);
-        return PackageSharedService.enrichWithBrowseMetadata(basicPackages);
+        const [listed, evaluated] = await Promise.all([this.getProjectPackages(projectPath), ProjectItemsService.instance.evaluatePackages(projectPath)]);
+        return PackageSharedService.enrichWithBrowseMetadata(withVersionSources(listed, evaluated));
     }
 
     /**

@@ -8,15 +8,16 @@ import { SolutionService } from '../solution/solutionService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import {
-    EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, efArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
+    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, efArgs, efBundleArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
     parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from './efArgs';
 import { t } from '../../core/i18n';
+import { ensureTool } from '../tools/toolInstallOffer';
 
 /** What the Entity Framework commands need from VS Code and the tool; replaced in tests */
 export interface EfDeps {
-    hasTool(cwd: string): Promise<boolean>;
-    offerToolInstall(): Promise<void>;
+    /** Whether `dotnet ef` runs in `cwd`: found, restored from the tool manifest, or installed after asking */
+    ensureTool(cwd: string): Promise<boolean>;
     isExecutable(project: string): boolean;
     solutionStartup(): string | null;
     /** The output of `dotnet ef dbcontext list` (it builds the project) */
@@ -31,6 +32,10 @@ export interface EfDeps {
     scriptPath(fileName: string): string;
     script(args: string[], cwd: string, file: string): Promise<void>;
     fail(message: string, error: unknown): void;
+    /** The runtime identifier of this machine */
+    runtime(): string;
+    /** Where to write the bundle (a save dialog), or undefined */
+    askBundlePath(fileName: string): Promise<string | undefined>;
 }
 
 export interface EfPickItem { readonly label: string; readonly description?: string; readonly value: string }
@@ -39,8 +44,7 @@ export interface EfPickItem { readonly label: string; readonly description?: str
 export async function runEfAction(action: EfAction, project: string, deps: EfDeps = vscodeDeps): Promise<void> {
     const cwd = path.dirname(project);
     const name = path.basename(project, path.extname(project));
-    if (!await deps.hasTool(cwd)) {
-        await deps.offerToolInstall();
+    if (!await deps.ensureTool(cwd)) {
         return;
     }
 
@@ -74,6 +78,10 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         await runMigrationAction(action, target, name, cwd, contexts.length === 0, deps);
         return;
     }
+    if (action === 'bundleMigrations') {
+        await bundleMigrations(target, name, cwd, deps);
+        return;
+    }
     const updateQuestion = startup.startupProject
         ? t('Apply the pending migrations of {0} to the database with the configuration of {1}?', name, path.basename(startup.startupProject, path.extname(startup.startupProject)))
         : t('Apply the pending migrations of {0} to the database?', name);
@@ -84,9 +92,43 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
     if (action === 'removeMigration' && !await deps.confirm(t('Remove the last migration of {0}? Its files are deleted; this fails when it is already applied to the database.', name), t('Remove Migration'))) {
         return;
     }
-    await deps.run(efArgs(action, target, migrationName), cwd, action === 'addMigration'
-        ? t('Add Migration {0} ({1})', migrationName, name)
-        : action === 'updateDatabase' ? t('Update Database ({0})', name) : t('Remove Migration ({0})', name));
+    const labels: Record<typeof action, string> = {
+        addMigration: t('Add Migration {0} ({1})', migrationName, name),
+        updateDatabase: t('Update Database ({0})', name),
+        removeMigration: t('Remove Migration ({0})', name),
+        listMigrations: t('List Migrations ({0})', name),
+        optimizeDbContext: t('Optimize DbContext ({0})', name),
+    };
+    await deps.run(efArgs(action, target, migrationName), cwd, labels[action]);
+}
+
+/**
+ * Bundle Migrations... (Visual Studio's `Bundle-Migration`): an executable that applies the migrations, for a deployment
+ * that has no SDK and no source. Asks the runtime (this machine first), whether the .NET runtime goes in, and where.
+ */
+async function bundleMigrations(target: EfTarget, name: string, cwd: string, deps: EfDeps): Promise<void> {
+    const here = deps.runtime();
+    const runtime = await deps.pickItem([
+        { label: t('This machine ({0})', here), value: '' },
+        ...BUNDLE_RUNTIMES.map(rid => ({ label: rid, value: rid })),
+    ], t('For which runtime?'));
+    if (runtime === undefined) {
+        return;
+    }
+    const contained = await deps.pickItem([
+        { label: t('No'), description: t('the .NET runtime has to be installed where the bundle runs'), value: 'no' },
+        { label: t('Yes'), description: t('the bundle brings the .NET runtime along (larger)'), value: 'yes' },
+    ], t('Include the .NET runtime (self-contained)?'));
+    if (!contained) {
+        return;
+    }
+    const selfContained = contained === 'yes';
+    const output = await deps.askBundlePath(bundleFileName(runtime || here));
+    if (!output) {
+        return;
+    }
+    // A self-contained bundle needs a runtime identifier; this machine's when none was picked
+    await deps.run(efBundleArgs(target, { output, runtime: runtime || (selfContained ? here : undefined), selfContained }), cwd, t('Bundle Migrations ({0})', name));
 }
 
 /**
@@ -173,15 +215,13 @@ export async function readGeneratedScript(file: string, generate: () => Promise<
 let efOutput: vscode.OutputChannel | undefined;
 
 const vscodeDeps: EfDeps = {
-    hasTool: cwd => execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false),
-    offerToolInstall: async () => {
-        const install = t('Install dotnet-ef');
-        const answer = await vscode.window.showErrorMessage(t('The dotnet-ef tool is not installed (a global tool, or a local one in a tool manifest).'), install);
-        if (answer === install) {
-            await vscode.tasks.executeTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
-                install, 'shinobi-dotnet', new vscode.ProcessExecution('dotnet', ['tool', 'install', '--global', 'dotnet-ef'])));
-        }
-    },
+    // `dotnet ef` runs (a global tool, a restored local one, or one on the PATH); else the same install as for every tool
+    ensureTool: async cwd => await execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false)
+        || !!await ensureTool({
+            packageId: 'dotnet-ef',
+            cwd,
+            question: t("Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version."),
+        }),
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     solutionStartup: () => DebugConfigService.getStartupProject(),
     listContexts: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Looking for DbContexts...') },
@@ -203,6 +243,17 @@ const vscodeDeps: EfDeps = {
         const content = await readGeneratedScript(file, async () => { await execDotnet(args, { cwd, timeout: 180000 }); });
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'sql', content }));
     })),
+    runtime: () => currentRuntime(process.platform, process.arch),
+    askBundlePath: async fileName => {
+        const solution = SolutionService.getActiveSolution()?.solutionPath;
+        const folder = solution ? vscode.Uri.file(path.dirname(solution)) : solutionWorkspaceFolder()?.uri;
+        const uri = await vscode.window.showSaveDialog({
+            title: t('Bundle Migrations'),
+            saveLabel: t('Create Bundle'),
+            ...(folder ? { defaultUri: vscode.Uri.joinPath(folder, fileName) } : {}),
+        });
+        return uri?.fsPath;
+    },
     fail: (message, error) => {
         const output = efOutput ??= vscode.window.createOutputChannel('Shinobi .NET Studio: Entity Framework');
         const { stdout = '', stderr = '' } = (error ?? {}) as { stdout?: string; stderr?: string };

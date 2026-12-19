@@ -10,11 +10,12 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer, command by command |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | This extension's keys, and Visual Studio's keys in VS Code |
 | [Project Properties](project-properties.md) | The Properties tab of a project: Application, Build, Package and Debug (launch profiles), where each value comes from, Override here and Clear |
-| [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Attach to Process, HTTPS development certificate |
+| [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Blazor WebAssembly, .NET Aspire, Attach to Process, Hot Reload, HTTPS development certificate, break on specific exceptions, variable values in the editor |
 | [Error List](error-list.md) | Errors, warnings and messages as a table |
 | [Code analysis](code-analysis.md) | More rules than the built-in ones (analyzer packages, `AnalysisMode`, `EnforceCodeStyleInBuild`), severities in `.editorconfig` and from Ctrl+., where the results show |
-| [Tests](tests.md) | The Test Explorer for Microsoft.Testing.Platform and VSTest projects |
+| [Tests](tests.md) | The Test Explorer for Microsoft.Testing.Platform and VSTest projects: run, debug, run settings, code coverage, following project file changes, missing runtimes |
 | [NuGet](nuget.md) | Browse, Installed (with transitive packages), Updates, Consolidate, private feeds |
+| [.NET Tools](dotnet-tools.md) | Manage .NET Tools: Browse, Installed and Updates for the repository's tool manifest (`dotnet-tools.json`) and your global tools; Restore Tools after a clone |
 | [Templates](templates.md) | Add New Project and Add New Item |
 | [Configuration Manager](configuration-manager.md) | Solution configurations and platforms, and what each project builds in |
 | [Code Cleanup](code-cleanup.md) | Format, remove unused usings and apply `.editorconfig` fixes on a file, folder, project or solution |

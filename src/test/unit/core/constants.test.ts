@@ -1,4 +1,4 @@
-import { isExcluded, isSystemPath } from '../../../core/constants';
+import { isExcluded, isExcludedProjectFile, isSystemPath } from '../../../core/constants';
 
 describe('isSystemPath', () => {
     it('keeps the extension out of virtual and operating system folders', () => {
@@ -49,3 +49,25 @@ describe('isExcluded', () => {
     });
 });
 
+
+describe('isExcludedProjectFile (the window-wide watchers of solution, project and props files, #75)', () => {
+    it('a new project or props file under build, packages, coverage, .nuget or TestResults counts (Nuke, monorepos)', () => {
+        for (const file of ['/r/build/_build.csproj', '/r/build/Directory.Build.props', '/r/packages/Lib/Lib.csproj', '/r/packages/App/Properties/launchSettings.json',
+            '/r/coverage/Tool/Tool.csproj', '/r/packages/MyLib.Tests/MyLib.Tests.csproj', '/r/.nuget/Tool/Tool.csproj', '/r/src/TestResults/T/T.csproj', '/r/build/Build.slnx']) {
+            expect(isExcludedProjectFile(file, '/r')).toBe(false);
+        }
+    });
+
+    it('still ignores tooling output and metadata below the root: bin, obj, node_modules, .git, .vs, .vscode', () => {
+        for (const file of ['/r/App/bin/Debug/App.csproj', '/r/App/obj/Directory.Build.props', '/r/web/node_modules/edge-js/x.csproj', '/r/.git/x.sln',
+            '/r/.vs/App/x.csproj', '/r/.vscode/x.csproj']) {
+            expect(isExcludedProjectFile(file, '/r')).toBe(true);
+        }
+    });
+
+    it('does not look above the root, and ignores leftovers by extension', () => {
+        expect(isExcludedProjectFile('/home/u/obj/repo/App/App.csproj', '/home/u/obj/repo')).toBe(false);
+        expect(isExcludedProjectFile('/home/u/bin/App/App.csproj')).toBe(false);
+        expect(isExcludedProjectFile('/r/build/_build.csproj.user', '/r')).toBe(true);
+    });
+});

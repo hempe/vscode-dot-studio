@@ -230,6 +230,77 @@ describe('NuGet manager: refresh and package source', () => {
             expect(screen.getAllByText('Serilog')).toHaveLength(1);
         });
 
+        it('Installed has the dropdown too, as in Visual Studio: every package stays listed, the versions are the chosen feed\'s', () => {
+            render(<App />);
+            post({
+                type: 'nugetData',
+                payload: {
+                    installedPackages: [
+                        { ...pkg('Serilog'), versions: ['3.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'birs'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'], birs: ['2.0.0', '1.0.0'] } },
+                        { ...pkg('Acme.Core'), versions: ['5.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['5.0.0', '1.0.0'] } },
+                    ],
+                    projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                },
+            });
+            const shownVersion = (id: string) => screen.getAllByText(id).map(element => element.closest('[role=option]')).find(Boolean)!.textContent;
+            expect(shownVersion('Serilog')).toContain('v3.0.0');
+
+            choose('birs');
+            expect(shownVersion('Serilog')).toContain('v2.0.0');
+            expect(shownVersion('Acme.Core')).toContain('v1.0.0');
+            expect(shownVersion('Acme.Core')).not.toContain('v5.0.0');
+
+            // the same dropdown on Updates (one choice for the lists, as Visual Studio's one dropdown)
+            fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+            expect((screen.getByLabelText('Package source filter') as HTMLElement).textContent).toContain('birs');
+            fireEvent.click(screen.getByRole('tab', { name: 'Installed' }));
+            choose('All');
+            expect(shownVersion('Acme.Core')).toContain('v5.0.0');
+        });
+
+        describe('Block updates: an exact version blocks them, a range keeps them inside it, as in Visual Studio', () => {
+            const ranged = (id: string, currentVersion: string) => ({ ...pkg(id), currentVersion, versions: ['4.0.0', '3.5.0', '3.0.0'] });
+            const openRanged = () => {
+                const view = render(<App />);
+                post({
+                    type: 'nugetData',
+                    payload: {
+                        installedPackages: [ranged('Pinned', '[3.0.0]'), ranged('Ranged', '[3.0.0,4.0.0)'), ranged('Free', '3.0.0')],
+                        updatesAvailable: [ranged('Ranged', '[3.0.0,4.0.0)'), ranged('Free', '3.0.0')],
+                        projects: [project], searchResults: [],
+                    },
+                });
+                return view;
+            };
+            const rowOf = (id: string) => screen.getAllByText(id).map(element => element.closest('[role=option]')).find(Boolean) as HTMLElement;
+            const contextOf = (id: string) => JSON.parse(rowOf(id).getAttribute('data-vscode-context')!);
+
+            it('Installed and Updates rows carry the package and whether it is blocked, for the right-click menu', () => {
+                openRanged();
+                expect(contextOf('Pinned')).toEqual({ webviewSection: 'nugetPackage', nugetPackageId: 'Pinned', nugetUpdatesBlocked: true, preventDefaultContextMenuItems: true });
+                expect(contextOf('Free').nugetUpdatesBlocked).toBe(false);
+                expect(rowOf('Pinned').querySelector('.codicon-lock')).toBeTruthy();
+                expect(rowOf('Free').querySelector('.codicon-lock')).toBeNull();
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+                expect(contextOf('Ranged').nugetUpdatesBlocked).toBe(false);
+            });
+
+            it('the details say why: blocked, or kept inside the range', () => {
+                openRanged();
+                fireEvent.click(rowOf('Pinned'));
+                expect(screen.getByText(/Updates are blocked: the project writes the exact version \[3\.0\.0\]/)).toBeTruthy();
+                fireEvent.click(rowOf('Ranged'));
+                expect(screen.getByText(/Updates stay inside the version range \[3\.0\.0,4\.0\.0\)/)).toBeTruthy();
+            });
+
+            it('Updates shows the newest version inside the range', () => {
+                openRanged();
+                fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+                expect(rowOf('Ranged').textContent).toContain('v3.0.0 → v3.5.0');
+                expect(rowOf('Free').textContent).toContain('v3.0.0 → v4.0.0');
+            });
+        });
+
         describe('selected is selected: a filter does not change what was ticked (#10)', () => {
             const rowBox = (id: string) => screen.getAllByText(id).map(element => element.closest('div[style*="cursor: pointer"]')).find(Boolean)!.querySelector('input[type="checkbox"]') as HTMLInputElement;
             const filter = (text: string) => fireEvent.change(screen.getByTestId('tf'), { target: { value: text } });

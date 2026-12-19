@@ -44,7 +44,7 @@ Builds a container image of the project with the .NET SDK (no Dockerfile; Docker
 | Base image | Empty: the SDK picks it from the project (`mcr.microsoft.com/dotnet/aspnet:10.0` for a web app). Or one of your own, `mcr.microsoft.com/dotnet/aspnet:10.0-alpine` |
 | Target runtime | `linux-x64`, `linux-arm64`, `linux-musl-x64` (Alpine), `linux-musl-arm64` |
 | Configuration | Release by default |
-| Save as a .tar.gz file instead | Writes the image to a file (`bin/container/` gives `bin/container/shop-web.tar.gz`) instead of a registry. No Docker, Podman or registry needed, only access to the base image's registry. `docker load -i` or `podman load -i` reads it. Visual Studio doesn't offer this, but the SDK honours it in Visual Studio too |
+| Save as a .tar.gz file instead | Writes the image to a file (`bin/container/` gives `bin/container/shop-web.tar.gz`) instead of a registry. No Docker, Podman or registry needed, only access to the base image's registry. `docker load -i` or `podman load -i` reads it (as `shop-web:latest`). The **Registry** field is greyed out and not saved into the profile while this is on. Visual Studio doesn't offer this, but the SDK honours it in Visual Studio too |
 
 The profile is written as Visual Studio writes it: `RegistryUrl` for the registry (a profile with `ContainerRegistry` keeps it), `PublishImageTag` for one tag (several go into `ContainerImageTags`), `LastUsedBuildConfiguration` and `RuntimeIdentifier`. The image name, base image and file are added only when set. Everything else in the profile (Azure's resource fields, comments, imports) stays.
 
@@ -55,6 +55,19 @@ The profile is written as Visual Studio writes it: `RegistryUrl` for the registr
 **Console apps and other non-web projects** need `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` (web and worker projects have it). **Publish** offers to add it to the project file.
 
 **Not here:** profiles that build the image from a **Dockerfile** (Visual Studio's *Docker Desktop* container build: `DockerPublish`, or a `ContainerPublishMethod` other than `NetSdk`) need Visual Studio's container tools, which `dotnet publish` can't run. The tab says so; publish them from Visual Studio, or build with `docker build` / `podman build`. Container profiles that deploy to Azure App Service or Container Apps after the push stay with Visual Studio too.
+
+### When a container publish fails
+
+The tab says *Publish failed. See the terminal and the Error List.*; the reason is the SDK's, in the terminal. For a profile that pushes to a registry it adds the sign-in commands for that registry (and `az acr login -n <name>` for `*.azurecr.io`). Common reasons:
+
+- **The registry refused the sign-in** (`unauthorized`, `denied`, a 401): run the `docker login` / `podman login` / `az acr login` command the tab names in a terminal, then **Publish** again. A token that expired gives the same error.
+- **No Docker or Podman** with an empty **Registry**: the SDK has nowhere to load the image. Install one of them, fill in a registry, or tick **Save as a .tar.gz file instead**.
+- **The base image can't be pulled** (no network, a private base image): the SDK downloads the base image from its registry even for a `.tar.gz`; a private one needs a sign-in to its registry too.
+- **`MSB4057`, a container target that "does not exist in the project"**: the .NET SDK is older than 8.0.200 (`dotnet --version`; `global.json` may pin an older one).
+- **A console app without `EnableSdkContainerSupport`**: **Publish** asks to add it (**Add and Publish**). If the project file can't be changed (read-only, an unusual layout), it says *Could not add EnableSdkContainerSupport to ...*; add `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` to a `PropertyGroup` by hand.
+- **The form refuses a value:** the registry is a host with an optional port (no `https://`, no path), the image name is lowercase letters, digits and `. _ -` with `/` between parts, a tag is letters, digits and `_ . -` (not first), up to 128 characters.
+
+Nothing here runs `docker` itself: the tab can't show the image list, run the image or log in for you. To run what it built: `docker run -p 8080:8080 <image>` (the .NET 8+ base images listen on port 8080).
 
 ## Other targets
 

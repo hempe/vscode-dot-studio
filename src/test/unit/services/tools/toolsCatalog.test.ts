@@ -1,0 +1,82 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { readToolCommands, readToolsState, searchTools, ToolsCatalogDeps } from '../../../../services/tools/toolsCatalog';
+
+const nugetOrg = { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false };
+const feed = { name: 'Team', url: 'https://feed.test/index.json', enabled: true, isLocal: false };
+
+function deps(overrides: Partial<ToolsCatalogDeps> = {}): ToolsCatalogDeps {
+    return {
+        listGlobal: async () => [{ id: 'csharpier', version: '1.0.0', commands: ['csharpier'], scope: 'global' }],
+        details: async id => ({ id, currentVersion: '10.0.1', description: `${id} description`, authors: ['MS'], versions: ['10.0.1', '9.0.0', '8.0.0'] }),
+        sources: async () => [nugetOrg, { ...feed, enabled: false }],
+        search: async () => [{ id: 'dotnet-ef', currentVersion: '10.0.1', versions: ['10.0.1'], source: 'nuget.org' }],
+        download: async () => undefined,
+        token: async () => undefined,
+        restored: id => id !== 'dotnet-ef',
+        ...overrides,
+    };
+}
+
+describe('the tools catalog', () => {
+    let repo: string;
+    beforeEach(() => {
+        repo = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
+        fs.writeFileSync(path.join(repo, 'dotnet-tools.json'), JSON.stringify({ version: 1, isRoot: true, tools: { 'dotnet-ef': { version: '8.0.0', commands: ['dotnet-ef'] } } }));
+    });
+
+    it('lists the repository\'s tools and the global ones, marked, with whether the local ones are restored', async () => {
+        const state = await readToolsState(repo, repo, deps(), false);
+        expect(state.manifests).toEqual([path.join(repo, 'dotnet-tools.json')]);
+        expect(state.sources).toEqual(['nuget.org']);
+        expect(state.complete).toBe(false);
+        expect(state.installed).toEqual([
+            expect.objectContaining({ id: 'dotnet-ef', currentVersion: '8.0.0', scope: 'local', restored: false, commands: ['dotnet-ef'], manifest: path.join(repo, 'dotnet-tools.json') }),
+            expect.objectContaining({ id: 'csharpier', currentVersion: '1.0.0', scope: 'global', restored: true, commands: ['csharpier'] }),
+        ]);
+    });
+
+    it('with the details: description, authors, the versions for Updates, icon and README from nuget.org', async () => {
+        const state = await readToolsState(repo, repo, deps(), true);
+        expect(state.complete).toBe(true);
+        expect(state.installed[0]).toMatchObject({
+            id: 'dotnet-ef', currentVersion: '8.0.0', description: 'dotnet-ef description', versions: ['10.0.1', '9.0.0', '8.0.0'],
+            readmeUrl: 'https://api.nuget.org/v3-flatcontainer/dotnet-ef/8.0.0/readme',
+            iconUrl: 'https://api.nuget.org/v3-flatcontainer/dotnet-ef/8.0.0/icon',
+        });
+    });
+
+    it('sends no package id to nuget.org for README and icon when it is not a source', async () => {
+        const state = await readToolsState(repo, repo, deps({ sources: async () => [feed] }), true);
+        expect(state.installed[0].readmeUrl).toBeUndefined();
+        expect(state.installed[0].iconUrl).toBeUndefined();
+    });
+
+    it('lists the tools even when a package cannot be looked up', async () => {
+        const state = await readToolsState(repo, repo, deps({ details: async () => { throw new Error('offline'); } }), true);
+        expect(state.installed.map(tool => tool.id)).toEqual(['dotnet-ef', 'csharpier']);
+    });
+
+    it('searches packages of type DotnetTool, with their README on nuget.org', async () => {
+        const search = jest.fn(async () => [{ id: 'dotnet-ef', currentVersion: '10.0.1', versions: ['10.0.1'], source: 'nuget.org' }]);
+        const results = await searchTools('ef', 'nuget.org', deps({ search }));
+        expect(search).toHaveBeenCalledWith({ query: 'ef', source: 'nuget.org', packageType: 'DotnetTool', take: 50 });
+        expect(results[0].readmeUrl).toBe('https://api.nuget.org/v3-flatcontainer/dotnet-ef/10.0.1/readme');
+    });
+
+    it('reads the commands of a tool from its package, from the source it was found on first', async () => {
+        const download = jest.fn(async (url: string) => url.includes('feed.test') ? Buffer.from('x') : undefined);
+        const commands = await readToolCommands('team-tool', '1.0.0', 'Team', deps({ sources: async () => [nugetOrg, feed], download, token: async source => source.name === 'Team' ? 'secret' : undefined }),
+            () => ['team-tool']);
+        expect(commands).toEqual(['team-tool']);
+        expect(download).toHaveBeenCalledWith(feed.url, 'team-tool', '1.0.0', 'secret');
+        expect(download).toHaveBeenCalledTimes(1);
+    });
+
+    it('tries the other enabled sources when the named one does not have it, and has none when nobody does', async () => {
+        const download = jest.fn(async () => undefined);
+        expect(await readToolCommands('x', '1.0.0', undefined, deps({ sources: async () => [nugetOrg, feed], download }), () => ['never'])).toEqual([]);
+        expect(download).toHaveBeenCalledTimes(2);
+    });
+});

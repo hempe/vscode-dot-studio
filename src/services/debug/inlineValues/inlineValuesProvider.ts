@@ -6,13 +6,13 @@ const SETTING = 'inlineValues';
 interface DapScope { variablesReference: number; expensive?: boolean }
 interface DapVariable { name: string; value: string }
 
-/** The debug session of the stopped frame VS Code asks about */
+/**
+ * The debug session of the stopped frame VS Code asks about: the focused frame's. Frame IDs are per session, so no guess from
+ * the active session (blazorwasm and compound launches run several): another session would answer for a different frame.
+ */
 function sessionOf(frameId: number): vscode.DebugSession | undefined {
     const item = vscode.debug.activeStackItem;
-    if (item instanceof vscode.DebugStackFrame && item.frameId === frameId) {
-        return item.session;
-    }
-    return vscode.debug.activeDebugSession;
+    return item instanceof vscode.DebugStackFrame && item.frameId === frameId ? item.session : undefined;
 }
 
 /** The values of the frame's variables by name, from the debugger (its cheap scopes: Locals) */

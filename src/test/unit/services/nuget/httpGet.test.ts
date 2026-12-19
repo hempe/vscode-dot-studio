@@ -22,6 +22,14 @@ describe('httpGet (review A4-13)', () => {
         expect(await httpGet(`${base}/index.json`, { headers: {} })).toMatchObject({ statusCode: 200, body: '{"ok":true}' });
     });
 
+    it('gives the bytes as they came when asked for raw (a .nupkg)', async () => {
+        const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00, 0x80]);
+        const base = await serve((_req, res) => { res.end(bytes); });
+        const result = await httpGet(`${base}/a.nupkg`, { headers: {}, raw: true });
+        expect(result.statusCode).toBe(200);
+        expect(result.bytes).toEqual(bytes);
+    });
+
     it('follows redirects, relative ones too, and keeps the credentials on the same host only', async () => {
         const other = await serve((req, res) => { seen.push({ url: 'other', authorization: req.headers.authorization }); res.end('elsewhere'); });
         const base = await serve((req, res) => {

@@ -11,6 +11,7 @@ import { UnloadedVisibility } from './unloadedVisibility';
 import { loadDependencies, reloadProjects, saveAsSolutionFilter, unloadProjects } from './actions/loadActions';
 import { packStarted } from '../build/pack';
 import { ConfigurationManagerPanel } from '../../webview/providers/ConfigurationManagerPanel';
+import { DotnetToolsPanel } from '../../webview/providers/DotnetToolsPanel';
 import { StartupProjectsPanel } from '../../webview/providers/StartupProjectsPanel';
 import { PublishPanel } from '../../webview/providers/PublishPanel';
 import { ProjectPropertiesPanel } from '../../webview/providers/ProjectPropertiesPanel';
@@ -177,6 +178,9 @@ export class SolutionActionService {
             case 'removeMigration':
             case 'updateDatabaseToMigration':
             case 'generateScript':
+            case 'listMigrations':
+            case 'bundleMigrations':
+            case 'optimizeDbContext':
                 await runEfAction(cmd.action, nodeId.path);
                 break;
 
@@ -261,6 +265,10 @@ export class SolutionActionService {
 
             case 'manageNuGetPackagesForSolution':
                 await handleManageNuGetPackagesForSolution(nodeId);
+                break;
+
+            case 'manageDotnetTools':
+                DotnetToolsPanel.show();
                 break;
 
             case 'convertToCentralPackageManagement':
