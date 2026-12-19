@@ -140,7 +140,12 @@ class ResxEditorSession {
 
     private async postState(): Promise<void> {
         const base = path.basename(this.neutralPath).replace(/\.resx$/i, '');
-        const designer = fs.readdirSync(this.folder).find(file => file.toLowerCase() === `${base}.designer.cs`.toLowerCase());
+        let designer: string | undefined;
+        try {
+            designer = fs.readdirSync(this.folder).find(file => file.toLowerCase() === `${base}.designer.cs`.toLowerCase());
+        } catch {
+            // The folder is gone (deleted or renamed): no designer file, the open documents still show
+        }
         const state: ResxState = {
             neutral: path.basename(this.neutralPath),
             opened: path.basename(this.document.uri.fsPath),
