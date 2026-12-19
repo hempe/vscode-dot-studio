@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 const watcher = () => ({ onDidChange: jest.fn(), onDidCreate: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
-const env = { roots: [] as string[], projects: [] as { projectPath: string }[], open: true, solutionChanged: [] as (() => void)[] };
+const env = { roots: [] as string[], projects: [] as { projectPath: string; reevaluateItems?: jest.Mock }[], open: true, solutionChanged: [] as (() => void)[] };
 jest.mock('vscode', () => ({
     workspace: {
         createFileSystemWatcher: jest.fn(() => watcher()),
@@ -20,7 +20,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 
 import * as vscode from 'vscode';
 import { changedFiles, Stamp, watchPlan } from '../../../../services/nuget/centralPackageWatch';
-import { CentralPackageWatchers } from '../../../../services/nuget/centralPackageWatchers';
+import { CentralPackageWatchers, reevaluateProjectsUsing } from '../../../../services/nuget/centralPackageWatchers';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { parseMsbuildPackages } from '../../../../services/nuget/centralPackages';
 import { applyPackageEdits } from '../../../../services/nuget/centralPackageFiles';
@@ -113,12 +113,13 @@ describe('CentralPackageWatchers', () => {
         fs.writeFileSync(file, '<Project>\n  <ItemGroup />\n</Project>\n');
         await watchers.recheck();
         expect(reevaluate).toHaveBeenCalledTimes(1);
+        expect(reevaluate).toHaveBeenCalledWith([file]);
         watchers.dispose();
     });
 
     const createdWatchers = () => (vscode.workspace.createFileSystemWatcher as jest.Mock).mock;
 
-    test('a change seen by a watcher evaluates the projects again', () => {
+    test('a change seen by a watcher evaluates again the projects that use the changed file', () => {
         const reevaluate = jest.fn().mockResolvedValue(undefined);
         const watchers = new CentralPackageWatchers(reevaluate);
         const versions = path.join(dir, 'build', 'Versions.props');
@@ -127,7 +128,7 @@ describe('CentralPackageWatchers', () => {
         for (const event of [created.onDidChange, created.onDidCreate, created.onDidDelete]) {
             event.mock.calls[0][0]({ fsPath: versions });
         }
-        expect(reevaluate).toHaveBeenCalledTimes(3);
+        expect(reevaluate.mock.calls).toEqual([[[versions]], [[versions]], [[versions]]]);
         watchers.dispose();
     });
 
@@ -191,5 +192,25 @@ describe('CentralPackageWatchers', () => {
         env.solutionChanged.forEach(listener => listener());
         expect(created.dispose).toHaveBeenCalled();
         watchers.dispose();
+    });
+});
+
+describe('reevaluateProjectsUsing (#59)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test('evaluates again only the projects of the solution the changed files apply to', async () => {
+        const root = path.resolve('/work/two-solutions');
+        const app = { projectPath: path.join(root, 'One', 'App', 'App.csproj'), reevaluateItems: jest.fn().mockResolvedValue(undefined) };
+        const lib = { projectPath: path.join(root, 'Two', 'Lib', 'Lib.csproj'), reevaluateItems: jest.fn().mockResolvedValue(undefined) };
+        env.projects = [app, lib];
+        env.open = true;
+        const propsOf = (project: { projectPath: string }) => path.join(path.dirname(path.dirname(project.projectPath)), 'Directory.Packages.props');
+        jest.spyOn(ProjectItemsService.instance, 'packages').mockImplementation(projectPath => parseMsbuildPackages(JSON.stringify({
+            Properties: { ManagePackageVersionsCentrally: 'true', DirectoryPackagesPropsPath: propsOf({ projectPath }) },
+            Items: {},
+        }), projectPath));
+        await reevaluateProjectsUsing([propsOf(app)]);
+        expect(app.reevaluateItems).toHaveBeenCalledTimes(1);
+        expect(lib.reevaluateItems).not.toHaveBeenCalled();
     });
 });
