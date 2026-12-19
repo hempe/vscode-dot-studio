@@ -64,7 +64,14 @@ await part('after a reload', async () => {
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
         await win.waitForTimeout(1000);
         check('after a reload the button is still pressed', await button.getAttribute('aria-pressed') === 'true');
-        check('and Old still shows greyed out', await row('Old').count() > 0 && /\bexcluded\b/.test(await row('Old').evaluate(e => e.className).catch(() => '')));
+        // The project's rows come after the reload's other work: a busy machine shows Old a while after the button (Windows, run
+        // 50408482202: not there 1 s after the button read pressed, there when the check ended)
+        const greyedOld = async () => await row('Old').count() > 0 && /\bexcluded\b/.test(await row('Old').evaluate(e => e.className).catch(() => ''));
+        const since = Date.now();
+        let shown = false;
+        for (let i = 0; i < 40 && !(shown = await greyedOld()); i++) await win.waitForTimeout(500);
+        if (shown && Date.now() - since > 2000) console.log(`NOTE  Old showed ${Math.round((Date.now() - since) / 1000)} s after the button read pressed`);
+        check('and Old still shows greyed out', shown, JSON.stringify(await tree.locator('.tree-node').allInnerTexts()));
 
         // Another solution in the folder, opened with .NET: Open Solution...
         writeFileSync(join(ws.folder, 'Other.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');

@@ -140,8 +140,11 @@ try {
                 const box = description?.getBoundingClientRect();
                 let list = e.parentElement;
                 while (list && !/(auto|scroll)/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+                // The package id (one word, not wrapped) and the column it is in: how far the id alone goes past its column
+                const id = [...e.querySelectorAll('span')].find(s => s.textContent === 'Microsoft.AspNetCore.TestHost');
+                const idOverflow = id ? Math.max(0, id.getBoundingClientRect().right - id.parentElement.getBoundingClientRect().right) : 0;
                 return {
-                    row: e.scrollWidth, rowBox: e.getBoundingClientRect().width, list: listWidth, listRight: list.getBoundingClientRect().right,
+                    row: e.scrollWidth, rowBox: e.getBoundingClientRect().width, list: listWidth, listRight: list.getBoundingClientRect().right, idOverflow,
                     description: description?.textContent.slice(0, 160), right: box?.right, overflow: description && description.scrollWidth - description.clientWidth,
                     height: box?.height, line: style && parseFloat(style.lineHeight),
                 };
@@ -150,11 +153,15 @@ try {
         // The text the description wraps in: "...built from the source code at https://github.com/dotnet/<repo>/tree/<hash>"
         const longText = m => !!m.description && /github\.com\/dotnet\/\w+\/tree\//.test(m.description);
         const descriptionFits = m => longText(m) && m.overflow <= 0 && m.right <= m.listRight + 1 && m.height <= m.line * 2 + 1;
-        const fits = m => descriptionFits(m) && m.row <= m.list + 1 && m.rowBox <= m.list + 1;
+        // The row's content may go past the list only by what the package id goes past its column: a one-word id is not wrapped (as in
+        // Visual Studio), and with the Updates tab's checkbox and Windows' wider font it does not fit a list of 252 px (run 50408482202:
+        // content 276 px, the description within the list); anything else wider than the list fails
+        const fits = m => descriptionFits(m) && m.rowBox <= m.list + 1 && m.row <= m.list + 1 + m.idOverflow;
         for (const tab of ['Installed', 'Updates']) {
             await openTab(win, manager, tab);
             const m = await measure();
-            check(`${tab}: Microsoft.AspNetCore.TestHost's row is not wider than the list, its description at most two lines`, fits(m), JSON.stringify(m));
+            check(`${tab}: Microsoft.AspNetCore.TestHost's row is not wider than the list (but for the id), its description at most two lines`, fits(m), JSON.stringify(m));
+            if (m.idOverflow > 0) console.log(`NOTE  ${tab} at ${m.list} px: the package id goes ${Math.round(m.idOverflow)} px past its column`);
         }
         // A narrow editor: the window made narrow. The description wraps within the list there too (the package id, one word, may be wider
         // than such a list: that is not the description's doing)

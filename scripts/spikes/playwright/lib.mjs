@@ -193,8 +193,13 @@ export async function openSolutionExplorer(win) {
     if (!await open()) await tab.click();
     for (let i = 0; i < 60; i++) {
         if (i % 10 === 9 && !await open()) await tab.click();
-        const frame = win.frames().find(f => f.url().includes('fake.html'));
-        if (frame && await frame.locator('[data-vscode-context]').count().catch(() => 0) > 0) {
+        // Every webview's content frame is a fake.html: the Solution Explorer's is the one with rows. Not the first one: a window that
+        // reopens with the NuGet manager's editor can list that one first (check-nuget-advisories.mjs on Windows, run 50408482202)
+        let frame;
+        for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
+            if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) { frame = f; break; }
+        }
+        if (frame) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
@@ -429,10 +434,9 @@ export async function findFrame(win, pattern, seconds = 60) {
 
 /** Opens the NuGet manager for the solution (palette) and returns its frame once the tabs are there. */
 export async function openNuGetManager(win) {
-    await win.keyboard.press('Control+Shift+p');
-    await win.keyboard.type('Open NuGet Package Manager for Solution');
-    await win.waitForTimeout(1000);
-    await win.keyboard.press('Enter');
+    // runCommand waits for the palette before typing and runs the row of this title: typed blind into a window that had just opened, the
+    // text went in while the palette opened and Enter ran Configuration Manager (check-nuget-advisories.mjs, a new window, 2026-12-19)
+    await runCommand(win, '.NET: Open NuGet Package Manager for Solution');
     return findFrame(win, /Browse\s+Installed\s+Updates/);
 }
 

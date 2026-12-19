@@ -47,6 +47,10 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
 - The problems hint (DiagnosticsHint) covers the row below its row while the mouse rests on it: `expandPath` moves the mouse onto the view's toolbar after a click (a jump out of the webview gives the row no mouseleave in Playwright; a real pointer does).
 - Windows: `isolateHome` sets `USERPROFILE` and `APPDATA` too (NuGet ignores `HOME` there; `userNuGetConfig(home)` is the file), and the temp folder is used by its long name (`tempRoot`), not as `C:\Users\RUNNER~1`.
 - A part that opens its own window calls `screenshotFailure(win)` before closing it, so the failure has a screenshot.
+- Windows (run 50408482202): a file that `dotnet` is writing reads as empty (it truncates first) or fails with EBUSY (opened without
+  sharing): wait for the written content, not for a string to be gone. Every webview's frame is a `fake.html`: look for the one with
+  the content, not the first. Segoe UI is wider than Linux's fonts: panel tabs go into "Additional Views", one-word labels overflow
+  sooner. The first PowerShell of a runner can take over 15 s to start.
 
 ## Checks
 
