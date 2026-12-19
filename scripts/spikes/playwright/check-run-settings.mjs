@@ -118,7 +118,7 @@ execSync('dotnet restore RunSettings.slnx', { cwd: folder, stdio: 'ignore' });
 const projects = ['A', 'B', 'C', 'MR'];
 /** The screens of resultsOutput, each without white space (the terminal wraps long lines anywhere) */
 const screens = output => output.split('\f').map(screen => screen.replace(/\s+/g, ''));
-const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'], userSettings: { 'csharp.debug.logging.diagnosticsLog.startDebuggingTracing': true, 'csharp.debug.logging.elapsedTiming': true } });
+const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'] });
 try {
     await settle(win, await openSolutionExplorer(win));
     const t = testingView(win);

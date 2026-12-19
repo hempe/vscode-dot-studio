@@ -1066,9 +1066,7 @@ export class TestExplorer implements vscode.Disposable {
             await session.run(
                 { ...(testCases ? { testCases } : { sources: projects.map(({ state }) => state.project.targetPath) }), runSettings },
                 results => results.map(vstestResultNode).forEach(report),
-                // Once more when the attach fails: the first one in a window can time out while the debugger starts on a busy machine
-                // (vsdbg: "Failed to attach to process: Unknown Error: 0x80131c08", CORDBG_E_TIMEOUT), and the tests then ran without it
-                debug ? async processId => await this.deps.attachDebugger(first, processId) || await this.deps.attachDebugger(first, processId) : undefined
+                debug ? processId => this.deps.attachDebugger(first, processId) : undefined
             );
         } catch (error) {
             run.appendOutput(terminal(`${error instanceof Error ? error.message : error}\n`));

@@ -614,34 +614,6 @@ describe('TestExplorer', () => {
             expect(mock.runs[0].events).toEqual(expect.arrayContaining(['failed FailsOnPurpose', 'passed SumsTheLines']));
         });
 
-        it('attaches once more when the first attach fails (the 1.4 gate: vsdbg timed out, 0x80131c08, on the first Debug Test)', async () => {
-            const attempts: number[] = [];
-            const tests = vstestExplorer('NUnitTests-discover', {
-                attachDebugger: async (_project: any, processId: number) => { attempts.push(processId); return attempts.length > 1; },
-            });
-            await tests.refresh(false);
-            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-debug')(port);
-            const [, debug] = mock.controller.profiles;
-
-            await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
-
-            expect(attempts).toHaveLength(2);
-            expect(attempts[1]).toBe(attempts[0]);
-            expect(mock.runs[0].events).toEqual(expect.arrayContaining(['failed FailsOnPurpose', 'passed SumsTheLines']));
-        });
-
-        it('attaches no more than twice', async () => {
-            let attempts = 0;
-            const tests = vstestExplorer('NUnitTests-discover', { attachDebugger: async () => { attempts++; return false; } });
-            await tests.refresh(false);
-            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-debug')(port);
-            const [, debug] = mock.controller.profiles;
-
-            await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
-
-            expect(attempts).toBe(2);
-        });
-
         describe('run settings', () => {
             const team = '<RunSettings><RunConfiguration><MaxCpuCount>0</MaxCpuCount></RunConfiguration><DataCollectionRunSettings><DataCollectors /></DataCollectionRunSettings></RunSettings>';
             const evaluate = (settingsOf: (p: string) => string | undefined) => async (p: string) => ({

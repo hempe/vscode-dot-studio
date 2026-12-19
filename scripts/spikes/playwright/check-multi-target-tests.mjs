@@ -73,7 +73,7 @@ execSync('dotnet restore Multi.slnx', { cwd: folder, stdio: 'ignore' });
 const frameworks = ['net8.0', 'net9.0', 'net472'];
 const item = framework => `UnitTests (${framework})`;
 const key = (framework, test) => `${item(framework)} > Multi.Tests > CalculatorTests > ${test}`;
-const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'], userSettings: { 'csharp.debug.logging.diagnosticsLog.startDebuggingTracing': true, 'csharp.debug.logging.elapsedTiming': true } });
+const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'] });
 try {
     await settle(win, await openSolutionExplorer(win));
     const t = testingView(win);
