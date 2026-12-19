@@ -51,8 +51,22 @@ if (!ASPIRE_CLI) {
     ASPIRE_CLI = join(work, 'aspire-cli');
     run(`dotnet tool install Aspire.Cli --version 17.0.2 --tool-path "${ASPIRE_CLI}"`);
 }
-// The HTTPS development certificate of the isolated home (created, not trusted): the AppHost's https profile and the dashboard need one
+// The HTTPS development certificate (Linux: in the isolated home; Windows: the runner's own store, which HOME does not move): the AppHost's
+// https profile and the dashboard need one. Linux: created, not trusted. Windows: the C# extension checks it before a launch whose
+// applicationUrl is https and shows a modal "Security Warning ... no trusted development certificate was found" that holds the launch
+// until answered (CI run 50538612427: F5 never started); Yes would raise Windows' own trust prompt. On a GitHub runner (an administrator)
+// the check trusts the certificate in LocalMachine\Root, which raises no prompt, as a developer's machine has it trusted (Visual Studio
+// trusts it on install). Elsewhere on Windows the check trusts nothing: the modal is answered with Cancel and named in the output.
 run('dotnet dev-certs https');
+if (windows && process.env.GITHUB_ACTIONS === 'true') {
+    execFileSync('powershell', ['-NoProfile', '-Command', [
+        "$c = Get-ChildItem Cert:\\CurrentUser\\My | Where-Object { $_.Extensions.Oid.Value -contains '1.3.6.1.4.1.311.84.1.1' } | Sort-Object NotAfter | Select-Object -Last 1",
+        "$s = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')",
+        "$s.Open('ReadWrite'); $s.Add($c); $s.Close()",
+    ].join('; ')], { encoding: 'utf8' });
+    const trusted = (() => { try { run('dotnet dev-certs https --check --trust'); return true; } catch { return false; } })();
+    console.log(`      the runner's HTTPS development certificate trusted in LocalMachine\\Root; dotnet dev-certs https --check --trust: ${trusted ? 'trusted' : 'not trusted'}`);
+}
 
 // The extensions of the variant: the Open VSX C# extension through launch (CI installs it), the others linked from EXT_DIR
 if (VARIANT !== 'open-vsx') {
@@ -137,6 +151,14 @@ const setBreakpoint = async (path, line) => {
     return waitFor(async () => await glyphs() > before, 5);
 };
 const toolbar = win.locator('.debug-toolbar');
+/** Windows: the C# extension's modal about an untrusted HTTPS development certificate holds the launch; Cancel, and say so */
+const answerCertificateWarning = async () => {
+    const box = win.locator('.monaco-dialog-box').filter({ hasText: /trusted development certificate/ });
+    if (await box.isVisible().catch(() => false)) {
+        console.log(`      the C# extension asks: ${(await box.innerText()).replace(/\s+/g, ' ')}; answered Cancel`);
+        await box.getByRole('button', { name: 'Cancel', exact: true }).click().catch(() => {});
+    }
+};
 const texts = locator => locator.allInnerTexts().then(list => list.map(t => t.replace(/\s+/g, ' ').trim()), () => []);
 const pausedState = async () => ({
     paused: await toolbar.locator('.codicon-debug-continue').isVisible().catch(() => false),
@@ -228,7 +250,7 @@ try {
             const started = Date.now();
             await runCommand(win, 'Debug: Start Debugging');
             let state;
-            const atAppHost = await waitFor(async () => { state = await pausedState(); return state.paused; }, 300);
+            const atAppHost = await waitFor(async () => { await answerCertificateWarning(); state = await pausedState(); return state.paused; }, 300);
             console.log(`      ${Math.round((Date.now() - started) / 1000)} s to the first stop: ${JSON.stringify(state)}`);
             check('the debugger stops at the breakpoint in AppHost.cs', atAppHost && state.file === 'AppHost.cs' && Math.abs(state.cursorLine - appHostLine) <= 1, JSON.stringify(state));
             if (atAppHost) await win.keyboard.press('F5');
@@ -270,6 +292,7 @@ try {
         await part('Ctrl+F5', async () => {
             const before = openedUrls().length;
             await runCommand(win, 'Debug: Run Without Debugging');
+            await waitFor(async () => { await answerCertificateWarning(); return openedUrls().length > before; }, 20);
             check('Ctrl+F5: the browser gets the dashboard logged in', await dashboardOpened(240, before));
             check('Ctrl+F5: ApiService runs', await waitFor(async () => named(processes(), 'AspireShop.ApiService').length > 0, 120));
             await showRunAndDebug();
