@@ -85,7 +85,7 @@ There are two webpack bundles: the extension (Node) and the webviews (browser). 
 
 ## Checks in the real VS Code
 
-`scripts/spikes/playwright` drives VS Code through its UI with Playwright: about 30 checks of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Its [README](scripts/spikes/playwright/README.md) lists what each check covers.
+`scripts/spikes/playwright` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Its [README](scripts/spikes/playwright/README.md) lists what each check covers.
 
 ## CI
 
