@@ -44,6 +44,22 @@ export function solutionExplorerLocationPlan(location: string | undefined, viewI
         : { commands: sidebar };
 }
 
+/** The setting's value as the plan reads it: an unknown or missing value is the default, sidebar */
+const normalized = (location: string | undefined): string =>
+    location === 'manual' || (location !== undefined && containers.has(location)) ? location : 'sidebar';
+
+/**
+ * The location to apply when the extension starts, undefined for none. Where the view sits is workbench state that VS Code keeps, so a
+ * location applied once stays; and every command of a plan opens the view's container with the focus, also when the view is already
+ * there: run at every start, it closed a Quick Open (Ctrl+P) opened meanwhile and took the focus (#67). So only a location that differs
+ * from the one applied last (`lastApplied`, kept per profile; undefined when never applied) is applied; a change of the setting applies
+ * it at once anyway.
+ */
+export function locationToApplyAtStartup(location: string | undefined, lastApplied: string | undefined): string | undefined {
+    const wanted = normalized(location);
+    return wanted === 'manual' || (lastApplied !== undefined && normalized(lastApplied) === wanted) ? undefined : wanted;
+}
+
 type Execute = (command: string, ...args: unknown[]) => PromiseLike<unknown>;
 
 async function run(commands: LocationCommand[], execute: Execute): Promise<void> {

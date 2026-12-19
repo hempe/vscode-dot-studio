@@ -13,8 +13,9 @@ export function prepareRefactorings(settings = {}, files = {}) {
     return ws;
 }
 
-/** The text of the log files under the profile whose name contains `namePart` ("C#", "Shinobi .NET Studio") */
-export function logText(ws, namePart) {
+/** The text of the log files under the profile whose name contains `namePart` ("C#", "Shinobi .NET Studio"); `latest`: only those of
+ *  the newest start of VS Code (each start logs into a folder of its own, logs/<yyyymmddThhmmss>) */
+export function logText(ws, namePart, { latest = false } = {}) {
     const out = [];
     const walk = dir => {
         for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
@@ -23,15 +24,19 @@ export function logText(ws, namePart) {
             else if (entry.includes(namePart) && entry.endsWith('.log')) out.push(readFileSync(full, 'utf8'));
         }
     };
-    walk(join(ws.work, 'profile', 'logs'));
+    const logs = join(ws.work, 'profile', 'logs');
+    const newest = latest && existsSync(logs) ? readdirSync(logs).filter(name => /^\d{8}T\d{6}$/.test(name)).sort().pop() : undefined;
+    walk(latest ? (newest ? join(logs, newest) : join(logs, '-none-')) : logs);
     return out.join('\n');
 }
 
-/** Waits until the C# language server has loaded the solution (its log says so); true when it did */
+/** Waits until the C# language server of this start of VS Code has loaded the solution (its log says so); true when it did */
 export async function waitForCSharp(ws, win, seconds = 240) {
     for (let i = 0; i < seconds; i++) {
-        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载"
-        if (/Completed \(re\)load|项目的\(重新\)加载/.test(logText(ws, 'C#'))) return true;
+        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载".
+        // Only this start's log: a start before in the same profile (chinese() starts VS Code once to register the language pack, the
+        // second start of check-refactorings-chinese.mjs) has the line already, and the check went on before the server had loaded
+        if (/Completed \(re\)load|项目的\(重新\)加载/.test(logText(ws, 'C#', { latest: true }))) return true;
         await win.waitForTimeout(1000);
     }
     return false;
@@ -75,15 +80,26 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
     const line = lines.findIndex(text => text.includes(needle));
     if (line < 0) throw new Error(`${needle} is not in ${path}`);
     const column = lines[line].indexOf(needle) + offset + 1;
-    await win.keyboard.press('Escape');
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-    await win.keyboard.type(path.split('/').slice(-2).join('/'));
-    await win.waitForTimeout(1200);
-    // the file's row (the search can take longer after a start, check-refactorings-chinese.mjs once pressed Enter on no rows)
-    await win.locator('.quick-input-widget .monaco-list-row').filter({ hasText: path.split('/').pop() }).first().waitFor({ timeout: 15000 }).catch(() => {});
-    await win.keyboard.press('Enter');
-    await win.waitForTimeout(1500);
+    const name = path.split('/').pop();
+    const activeTab = win.locator('.editor-group-container.active .tab.active .label-name').first();
+    // Until the file's tab is the active one: a Quick Open that something closed again (the Solution Explorer's location applied at
+    // startup did, #67) opened no editor, and the check then pressed Ctrl+. on nothing (check-refactorings-chinese.mjs in run 50408482202)
+    let opened = false;
+    for (let attempt = 0; attempt < 3 && !opened; attempt++) {
+        await win.keyboard.press('Escape');
+        await win.keyboard.press('Control+p');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+        await win.keyboard.type(path.split('/').slice(-2).join('/'));
+        // the file's row (the search can take longer after a start, check-refactorings-chinese.mjs once pressed Enter on no rows)
+        await win.locator('.quick-input-widget .monaco-list-row').filter({ hasText: name }).first().waitFor({ timeout: 15000 }).catch(() => {});
+        await win.keyboard.press('Enter');
+        for (let i = 0; i < 20 && !opened; i++) {
+            opened = (await activeTab.innerText({ timeout: 1000 }).catch(() => '')).trim() === name;
+            if (!opened) await win.waitForTimeout(250);
+        }
+        if (!opened) console.log(`      Ctrl+P did not open ${path} (attempt ${attempt + 1})`);
+    }
+    if (!opened) throw new Error(`Ctrl+P did not open ${path}`);
     await win.keyboard.press('Control+g');
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
     await win.keyboard.type(`${line + 1}:${column}`);
