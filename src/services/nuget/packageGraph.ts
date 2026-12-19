@@ -340,11 +340,12 @@ export function collectTransitivePackages<P>(projects: readonly { project: P & {
             if (directVersions.get(key)?.has(resolved.version)) {
                 continue;
             }
+            // The highest of the versions in use: the entry was made with the first version seen, maybe one a project references itself
+            if (entry.versionsInUse.length === 0 || VersionUtils.compare(resolved.version, entry.currentVersion) < 0) {
+                entry.currentVersion = resolved.version;
+            }
             if (!entry.versionsInUse.includes(resolved.version)) {
                 entry.versionsInUse.push(resolved.version);
-            }
-            if (VersionUtils.compare(resolved.version, entry.currentVersion) < 0) {
-                entry.currentVersion = resolved.version;
             }
             // One entry per project and framework: a project and a referrer count once
             if (!entry.projects.includes(project)) {

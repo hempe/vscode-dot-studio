@@ -144,6 +144,20 @@ describe('packageGraph', () => {
             expect(older).toBeDefined();
         });
 
+        it('the current version is the highest one of those in use, not a version some project references itself', () => {
+            const direct = parsePackageGraph(assets({ 'net10.0': { 'Newtonsoft.Json/13.0.3': { type: 'package' } } }, { 'net10.0': ['Newtonsoft.Json'] }))!;
+            const through = (version: string) => parsePackageGraph(assets({ 'net10.0': {
+                [`Some.Lib/${version}`]: { type: 'package', dependencies: { 'Newtonsoft.Json': version } },
+                [`Newtonsoft.Json/${version}`]: { type: 'package' },
+            } }, { 'net10.0': ['Some.Lib'] }))!;
+            const cli = { name: 'Cli', path: '/repo/Cli/Cli.csproj' };
+            // Api references 13.0.3, Web gets 13.0.3 through Some.Lib (top-level, not in use here), Cli gets 12.0.1
+            const transitive = collectTransitivePackages([{ project: api, graph: direct }, { project: web, graph: through('13.0.3') }, { project: cli, graph: through('12.0.1') }]);
+            const json = transitive.find(pkg => pkg.id === 'Newtonsoft.Json')!;
+            expect(json.versionsInUse).toEqual(['12.0.1']);
+            expect(json.currentVersion).toBe('12.0.1');
+        });
+
         describe('as Acme.Core has them: several frameworks and project references', () => {
             // Localisation targets net471 and net10.0: Microsoft.Data.SqlClient (and so Pkcs) only exists for net10.0
             const multi = assets({

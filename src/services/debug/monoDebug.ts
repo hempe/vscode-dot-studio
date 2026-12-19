@@ -49,7 +49,7 @@ async function hasMono(): Promise<boolean> {
  * Makes sure a .NET Framework project can run here: the `mono` runtime and the Mono Debug extension.
  * Tells the user what is missing (and offers to install the extension); returns whether to go on.
  */
-export async function ensureMonoDebugging(options: { expectedSha256?: string } = {}): Promise<boolean> {
+export async function ensureMonoDebugging(options: { expectedSha256?: string; extensionWaitMs?: number } = {}): Promise<boolean> {
     if (!await hasMono()) {
         log.warn('mono was not found on the PATH');
         void vscode.window.showErrorMessage(
@@ -68,20 +68,48 @@ export async function ensureMonoDebugging(options: { expectedSha256?: string } =
     if (choice !== install) {
         return false;
     }
+    const waitMs = options.extensionWaitMs ?? EXTENSION_WAIT_MS;
     try {
         // VSCodium and other editors with the Open VSX gallery still find it by ID
         await vscode.commands.executeCommand('workbench.extensions.installExtension', MONO_DEBUG_EXTENSION);
+        if (await monoDebugRegistered(waitMs)) {
+            return true;
+        }
     } catch (error) {
         log.warn(`Installing ${MONO_DEBUG_EXTENSION} by ID failed: ${error instanceof Error ? error.message : String(error)}`);
     }
-    if (vscode.extensions.getExtension(MONO_DEBUG_EXTENSION)) {
-        return true;
+    return installMonoDebugFromOpenVsx(options.expectedSha256 ?? MONO_DEBUG_VSIX_SHA256, waitMs);
+}
+
+/** How long an installed Mono Debug may take to reach this extension host */
+const EXTENSION_WAIT_MS = 10000;
+
+/**
+ * Whether Mono Debug is there, waiting up to `timeoutMs` for it: the install command resolves once the extension is installed, the
+ * extension host learns of it a moment later (`extensions.onDidChange`)
+ */
+function monoDebugRegistered(timeoutMs: number): Promise<boolean> {
+    const present = () => vscode.extensions.getExtension(MONO_DEBUG_EXTENSION) !== undefined;
+    if (present()) {
+        return Promise.resolve(true);
     }
-    return installMonoDebugFromOpenVsx(options.expectedSha256 ?? MONO_DEBUG_VSIX_SHA256);
+    return new Promise(resolve => {
+        const done = () => {
+            clearTimeout(timer);
+            subscription.dispose();
+            resolve(present());
+        };
+        const subscription = vscode.extensions.onDidChange(() => {
+            if (present()) {
+                done();
+            }
+        });
+        const timer = setTimeout(done, timeoutMs);
+    });
 }
 
 /** Downloads the pinned Mono Debug .vsix from Open VSX, checks its SHA-256 and installs it; reports what went wrong */
-async function installMonoDebugFromOpenVsx(expectedSha256: string): Promise<boolean> {
+async function installMonoDebugFromOpenVsx(expectedSha256: string, waitMs: number): Promise<boolean> {
     let vsix: Buffer;
     try {
         vsix = await vscode.window.withProgress({
@@ -124,5 +152,5 @@ async function installMonoDebugFromOpenVsx(expectedSha256: string): Promise<bool
     } finally {
         await fs.promises.rm(folder, { recursive: true, force: true });
     }
-    return vscode.extensions.getExtension(MONO_DEBUG_EXTENSION) !== undefined;
+    return monoDebugRegistered(waitMs);
 }

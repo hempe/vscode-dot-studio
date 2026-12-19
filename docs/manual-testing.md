@@ -5,7 +5,7 @@ What still needs a person in VS Code itself: everything else is run by the unit 
 `BasicsTestProject` (Solution Explorer basics, see its README) is opened by "Run Extension"; `ApiDotNetTestProject`, opened by "Run Extension (ApiDotNetTestProject)", has an ASP.NET Core API with launch profiles (`Api`), a library (`Shared`), an xUnit v3 test project (`Shared.Tests`) and a console app with a WSDL for service references (`SoapClient`, `wsdl/CardOperations.wsdl`).
 
 ## Bug fixes to confirm
-- [ ] Install Mono Debug in Microsoft's VS Code ([#60](https://github.com/hempe/vscode-dot-studio/issues/60)), Linux or macOS with Mono, Mono Debug not installed: Ctrl+F5 on a `net48` project offers **Install ms-vscode.mono-debug**; pressing it shows "Downloading Mono Debug 0.16.3 from Open VSX...", then Mono Debug 0.16.3 is in the Extensions view and the next Ctrl+F5 starts the program (unit tests cover the download, checksum and error paths with VS Code's install command mocked; `check-net-framework-mono.mjs` installs it with `ci-install-csharp.mjs`, not with the button)
+- [ ] Install Mono Debug in Microsoft's VS Code ([#60](https://github.com/hempe/vscode-dot-studio/issues/60)), Linux or macOS with Mono, Mono Debug not installed: Ctrl+F5 on a `net48` project offers **Install ms-vscode.mono-debug**; pressing it shows "Downloading Mono Debug 0.16.3 from Open VSX...", then Mono Debug 0.16.3 is in the Extensions view and the program starts without another Ctrl+F5 (unit tests cover the download, checksum and error paths with VS Code's install command mocked; `check-net-framework-mono.mjs` installs it with `ci-install-csharp.mjs`, not with the button)
 
 ## Really needs manual testing
 

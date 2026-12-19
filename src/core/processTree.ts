@@ -5,7 +5,7 @@ import { ChildProcess, execFile, spawn, SpawnOptions } from 'child_process';
  * does: taskkill /T on Windows, elsewhere a signal to its process group (the process must have been started `detached`, which
  * makes it the leader of a group of its own, see `execFileInTree`)
  */
-export function killProcessTree(pid: number, platform: NodeJS.Platform = process.platform, run: typeof execFile = execFile): void {
+export function killProcessTree(pid: number, platform: NodeJS.Platform = process.platform, run: typeof execFile = execFile, leaderExited = false): void {
     if (platform === 'win32') {
         run('taskkill', ['/pid', String(pid), '/T', '/F'], () => { /* gone already */ });
         return;
@@ -13,6 +13,10 @@ export function killProcessTree(pid: number, platform: NodeJS.Platform = process
     try {
         process.kill(-pid, 'SIGTERM');
     } catch {
+        if (leaderExited) {
+            // Its pid may be another process's by now: only its group, which keeps the number while one of it runs
+            return;
+        }
         try {
             process.kill(pid, 'SIGTERM');
         } catch {
@@ -50,10 +54,17 @@ export function execFileInTree(
     let ended = false;
     let cancelled = false;
     const end = () => {
-        if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
-            cancelled = true;
-            killProcessTree(child.pid);
+        if (child.pid === undefined || ended) {
+            return;
         }
+        // 'close' waits for every holder of the output: the process may have exited while a tool it started (an Exec task's)
+        // still runs in its group (#43). Windows has no group: taskkill /T needs the process itself, and its pid may be reused
+        const leaderExited = child.exitCode !== null || child.signalCode !== null;
+        if (leaderExited && process.platform === 'win32') {
+            return;
+        }
+        cancelled = true;
+        killProcessTree(child.pid, process.platform, execFile, leaderExited);
     };
     const timer = options.timeout ? setTimeout(end, options.timeout) : undefined;
     const finish = (error: Error | null) => {
