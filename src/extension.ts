@@ -12,9 +12,9 @@ import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/Erro
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditorProvider';
 import { ResxEditorProvider } from './webview/providers/ResxEditorProvider';
-import { CentralPackageWatchers } from './services/nuget/centralPackageWatchers';
+import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
-import { isExcluded } from './core/constants';
+import { isExcludedProjectFile } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
@@ -146,7 +146,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Handle specific file changes for targeted updates
     const handleFileChange = (uri: vscode.Uri, changeType: 'created' | 'changed' | 'deleted') => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath)))
+        // Not in bin, obj, node_modules...; a project under build/ or packages/ counts (#75)
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath)))
             return;
 
         const filePath = uri.fsPath;
@@ -287,13 +288,13 @@ export function activate(context: vscode.ExtensionContext) {
     // NuGet in project files and Directory.*.props: completion of ids and versions, the newer version in the hover, outdated versions underlined
     context.subscriptions.push(...new ProjectFileNuGet().register());
 
-    // Props files change what projects contain and their package versions: every project is evaluated again
+    // Directory.Build.props/targets change what projects contain: every project is evaluated again
     const reevaluateAllProjects = async () => {
         const solution = SolutionService.getActiveSolution();
         await Promise.all([...(solution?.projects.values() ?? [])].map(project => project.reevaluateItems()));
     };
     // Files Directory.Packages.props imports (and props outside the workspace, re-checked when the NuGet editor gets focus)
-    const centralPackageWatchers = new CentralPackageWatchers(reevaluateAllProjects);
+    const centralPackageWatchers = new CentralPackageWatchers(reevaluateProjectsUsing);
     context.subscriptions.push(centralPackageWatchers);
 
     // Create NuGet custom editor provider
@@ -632,7 +633,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(startupStatusBar);
     const launchSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
         const startupProject = DebugConfigService.getStartupProject();
@@ -650,7 +651,7 @@ export function activate(context: vscode.ExtensionContext) {
     // Directory.Build.props/targets change what every project below contains, Directory.Packages.props its package versions
     const buildPropsWatcher = vscode.workspace.createFileSystemWatcher('**/Directory.{Build.props,Build.targets,Packages.props}');
     const handleBuildPropsChange = async (uri: vscode.Uri) => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
         // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
@@ -659,7 +660,8 @@ export function activate(context: vscode.ExtensionContext) {
         if (OwnWrites.isOwn(uri.fsPath)) {
             return;
         }
-        await reevaluateAllProjects();
+        // Directory.Packages.props: only the projects it applies to (#59); Directory.Build.props/targets: every project
+        await (/^Directory\.Packages\.props$/i.test(path.basename(uri.fsPath)) ? reevaluateProjectsUsing([uri.fsPath]) : reevaluateAllProjects());
     };
     buildPropsWatcher.onDidCreate(handleBuildPropsChange);
     buildPropsWatcher.onDidChange(handleBuildPropsChange);

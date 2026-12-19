@@ -1447,5 +1447,18 @@
   "Open a solution to manage its .NET tools.": "Open a solution to manage its .NET tools.",
   "Uninstalling {0}...": "Uninstalling {0}...",
   "Uninstalling {0} failed.": "Uninstalling {0} failed.",
-  "Updating {0} failed.": "Updating {0} failed."
+  "Updating {0} failed.": "Updating {0} failed.",
+  "Line {0}, column {1}: {2} is missing.": "Line {0}, column {1}: {2} is missing.",
+  "Line {0}, column {1}: an end tag without a valid name.": "Line {0}, column {1}: an end tag without a valid name.",
+  "Line {0}, column {1}: </{2}> does not close the open element.": "Line {0}, column {1}: </{2}> does not close the open element.",
+  "Line {0}, column {1}: a tag without a valid name.": "Line {0}, column {1}: a tag without a valid name.",
+  "Line {0}, column {1}: the tag is not closed.": "Line {0}, column {1}: the tag is not closed.",
+  "Line {0}, column {1}: an attribute without a valid name.": "Line {0}, column {1}: an attribute without a valid name.",
+  "Line {0}, column {1}: = expected after the attribute name.": "Line {0}, column {1}: = expected after the attribute name.",
+  "Line {0}, column {1}: the attribute value must be in quotes.": "Line {0}, column {1}: the attribute value must be in quotes.",
+  "Line {0}, column {1}: the attribute value is not closed.": "Line {0}, column {1}: the attribute value is not closed.",
+  "Line {0}, column {1}: <{2}> is not closed.": "Line {0}, column {1}: <{2}> is not closed.",
+  "No resource named {0}.": "No resource named {0}.",
+  "{0} is not a string.": "{0} is not a string.",
+  "Not a .resx file: <root> is missing.": "Not a .resx file: <root> is missing."
 }

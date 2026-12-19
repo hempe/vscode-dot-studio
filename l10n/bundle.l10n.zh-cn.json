@@ -1447,5 +1447,18 @@
   "Open a solution to manage its .NET tools.": "请打开一个解决方案以管理其 .NET 工具。",
   "Uninstalling {0}...": "正在卸载 {0}...",
   "Uninstalling {0} failed.": "卸载 {0} 失败。",
-  "Updating {0} failed.": "更新 {0} 失败。"
+  "Updating {0} failed.": "更新 {0} 失败。",
+  "Line {0}, column {1}: {2} is missing.": "第 {0} 行，第 {1} 列：缺少 {2}。",
+  "Line {0}, column {1}: an end tag without a valid name.": "第 {0} 行，第 {1} 列：结束标记没有有效的名称。",
+  "Line {0}, column {1}: </{2}> does not close the open element.": "第 {0} 行，第 {1} 列：</{2}> 与当前打开的元素不匹配。",
+  "Line {0}, column {1}: a tag without a valid name.": "第 {0} 行，第 {1} 列：标记没有有效的名称。",
+  "Line {0}, column {1}: the tag is not closed.": "第 {0} 行，第 {1} 列：标记未闭合。",
+  "Line {0}, column {1}: an attribute without a valid name.": "第 {0} 行，第 {1} 列：属性没有有效的名称。",
+  "Line {0}, column {1}: = expected after the attribute name.": "第 {0} 行，第 {1} 列：属性名称后应为 =。",
+  "Line {0}, column {1}: the attribute value must be in quotes.": "第 {0} 行，第 {1} 列：属性值必须用引号括起来。",
+  "Line {0}, column {1}: the attribute value is not closed.": "第 {0} 行，第 {1} 列：属性值未闭合。",
+  "Line {0}, column {1}: <{2}> is not closed.": "第 {0} 行，第 {1} 列：<{2}> 未闭合。",
+  "No resource named {0}.": "没有名为 {0} 的资源。",
+  "{0} is not a string.": "{0} 不是字符串。",
+  "Not a .resx file: <root> is missing.": "不是 .resx 文件：缺少 <root>。"
 }

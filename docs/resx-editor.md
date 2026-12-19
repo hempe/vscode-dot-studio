@@ -30,6 +30,8 @@ The editor changes the text of the files, so everything works as in a text edito
 
 A change to a culture file is saved together with the file the editor is open on: the editor says which files are changed but not saved yet ("Also changed, saved with Strings.resx: Strings.de.resx"), and Ctrl+S saves them all.
 
+A file of the group that is not well-formed XML (a merge conflict, an edit by hand) empties the table, and the editor says which file and where, in VS Code's language: "Strings.fr.resx could not be read: Line 3, column 3: <data> is not closed." Fix it in the XML; the table comes back as soon as the file can be read.
+
 **Open XML** (or Reopen Editor With... > Text Editor from the command palette or the tab's menu) shows the file as XML. To always open `.resx` files as XML, add to your settings:
 
 ```json

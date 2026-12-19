@@ -4,9 +4,17 @@ import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { centralFiles } from './centralPackages';
 import { importChain } from './centralPackageFiles';
-import { Stamp, changedFiles, watchPlan } from './centralPackageWatch';
+import { Stamp, changedFiles, projectsAffectedBy, watchPlan } from './centralPackageWatch';
 import { OwnWrites } from '../shared/ownWrites';
 import { globLiteral } from '../shared/globLiteral';
+
+/** Evaluates again the projects of the open solution that the changed props files (central package versions) apply to */
+export async function reevaluateProjectsUsing(changed: readonly string[]): Promise<void> {
+    const projects = [...(SolutionService.getActiveSolution()?.projects.values() ?? [])];
+    const affected = new Set(projectsAffectedBy(changed,
+        projects.map(project => ({ projectPath: project.projectPath, packages: ProjectItemsService.instance.packages(project.projectPath) }))));
+    await Promise.all(projects.filter(project => affected.has(project.projectPath)).map(project => project.reevaluateItems()));
+}
 
 /**
  * Watches the props files the solution's central package versions come from, beyond `Directory.Packages.props`
@@ -20,8 +28,8 @@ export class CentralPackageWatchers implements vscode.Disposable {
     private readonly stamps = new Map<string, Stamp>();
     private readonly subscriptions: { dispose(): void }[];
 
-    /** @param reevaluate evaluates every project of the solution again (what a props change needs) */
-    constructor(private readonly reevaluate: () => Promise<void>) {
+    /** @param reevaluate evaluates again the projects the changed files apply to */
+    constructor(private readonly reevaluate: (changed: string[]) => Promise<void>) {
         this.subscriptions = [
             ProjectItemsService.instance.onDidEvaluate(() => this.update()),
             SolutionService.onDidChangeActiveSolution(() => this.update()),
@@ -49,7 +57,7 @@ export class CentralPackageWatchers implements vscode.Disposable {
             const changed = (uri: vscode.Uri) => {
                 // An edit of the NuGet manager: it evaluates the projects itself, after the restore
                 if (!OwnWrites.isOwn(uri.fsPath)) {
-                    void this.reevaluate();
+                    void this.reevaluate([uri.fsPath]);
                 }
             };
             watcher.onDidChange(changed);
@@ -63,8 +71,9 @@ export class CentralPackageWatchers implements vscode.Disposable {
 
     /** Props files outside the workspace: evaluates again when one changed since the last look */
     async recheck(): Promise<void> {
-        if (changedFiles(this.plan().outside, this.stamps).some(file => !OwnWrites.isOwn(file))) {
-            await this.reevaluate();
+        const changed = changedFiles(this.plan().outside, this.stamps).filter(file => !OwnWrites.isOwn(file));
+        if (changed.length > 0) {
+            await this.reevaluate(changed);
         }
     }
 

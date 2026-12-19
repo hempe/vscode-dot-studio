@@ -4,6 +4,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
+import { resxErrorReason } from '../../services/resx/resxErrors';
 import {
     addEntryEdits, CULTURE_NAME, emptyCultureFile, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
     setCommentEdits, setValueEdits, validateResxName, type ResxFile, type ResxTextEdit,
@@ -54,7 +55,7 @@ class ResxEditorSession {
             panel.webview.onDidReceiveMessage((request: ResxRequest) => {
                 this.queue = this.queue.then(() => this.handle(request)).catch(error => {
                     log.error(`${request.type} failed:`, error);
-                    void this.post({ type: 'refused', message: errorReason(error) });
+                    void this.post({ type: 'refused', message: resxErrorReason(error) });
                 });
             }),
             vscode.workspace.onDidChangeTextDocument(event => {
@@ -127,7 +128,7 @@ class ResxEditorSession {
             try {
                 return parseResx(document.getText());
             } catch (error) {
-                throw new Error(t('{0} could not be read: {1}', path.basename(document.uri.fsPath), errorReason(error)));
+                throw new Error(t('{0} could not be read: {1}', path.basename(document.uri.fsPath), resxErrorReason(error)));
             }
         };
         const neutralDocument = await this.documentOf(this.neutralPath);
