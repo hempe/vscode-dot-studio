@@ -10,8 +10,6 @@ import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTas
 import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
-import { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditorProvider';
-import { ResxEditorProvider } from './webview/providers/ResxEditorProvider';
 import { CentralPackageWatchers } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
 import { isExcluded } from './core/constants';
@@ -32,39 +30,12 @@ import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { ShowAllFiles } from './services/solution/showAllFiles';
 import { DebugConfigService } from './services/debug/debugConfigService';
 import { initializeTemplates } from './services/templates/templateService';
-import { openNewSolutionWizard, TemplateWizardPanel } from './webview/providers/TemplateWizardPanel';
-import { PublishPanel } from './webview/providers/PublishPanel';
-import { ConfigurationManagerPanel } from './webview/providers/ConfigurationManagerPanel';
-import { OptionsPanel } from './webview/providers/OptionsPanel';
-import { StartupProjectsPanel } from './webview/providers/StartupProjectsPanel';
-import { ProjectPropertiesPanel } from './webview/providers/ProjectPropertiesPanel';
-import { RefactoringPanel } from './webview/providers/RefactoringPanel';
-import { CSharpServer, SERVER_EXTENSION_PATHS } from './services/refactoring/csharpServer';
-import { TypeRefactoring } from './services/refactoring/typeRefactoring';
-import { showRefactoringFailure } from './services/refactoring/applyResult';
-import { EXTRACT_INTERFACE } from './services/refactoring/extractInterface';
-import { EXTRACT_PARTIAL } from './services/refactoring/extractPartial';
-import { EXTRACT_SUPERCLASS } from './services/refactoring/extractSuperclass';
-import { PULL_UP } from './services/refactoring/pullUp';
-import { USE_BASE_TYPE } from './services/refactoring/useBaseType';
-import { PUSH_DOWN } from './services/refactoring/pushDown';
-import { CONVERT_TYPE } from './services/refactoring/convertType';
-import { EXTRACT_CLASS } from './services/refactoring/extractClass';
-import { MOVE_TYPE_NAMESPACE } from './services/refactoring/moveTypeNamespace';
-import { CHANGE_SIGNATURE } from './services/refactoring/changeSignature';
 import { registerRenameSync } from './services/code/renameSync';
-import { ExtractMethodChecked, EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED } from './services/refactoring/extractMethodChecked';
-import { runCodeCleanupOnActiveFile } from './services/code/codeCleanup/activeFileCleanup';
-import { TestExplorer } from './services/testing/testExplorer';
-import { defaultCoverageDeps } from './services/testing/codeCoverage/coverageDeps';
 import { setFeedSources } from './services/nuget/feedAuth';
-import { PackageBrowseService } from './services/nuget/packageBrowseService';
-import { NuGetV3Service } from './services/nuget/nugetV3Service';
+import { setExtensionStoragePath } from './core/extensionStorage';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
 import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
-import { attachToProcess } from './services/debug/attach/attachToProcess';
-import { startWithHotReload } from './services/debug/hotReload/startWithHotReload';
 import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
 import { EditorConfigHint } from './services/code/editorConfigHint';
@@ -81,18 +52,29 @@ import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
 import { Settings } from './services/shared/settings';
-import { NuGetManagerService } from './services/nuget/nugetManagerService';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
-import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
+import { isPackageFile } from './services/nuget/projectFilePackages';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
+import * as features from './features';
+import { REFACTORING_COMMANDS } from './services/refactoring/refactoringCommands';
+import type { TestExplorer } from './services/testing/testExplorer';
+import type { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditorProvider';
 
 const logger = loggerFn('Extensions');
+
+// The custom editors' view types (package.json), here so that registering them does not need their code
+const NUGET_EDITOR_VIEW_TYPE = 'shinobi.nugetPackageManager';
+const RESX_EDITOR_VIEW_TYPE = 'shinobi.resxEditor';
+// The kinds of the refactorings' code actions (Refactorings.metadata in the refactoring chunk)
+const REFACTORING_METADATA: vscode.CodeActionProviderMetadata = {
+    providedCodeActionKinds: [vscode.CodeActionKind.RefactorExtract, vscode.CodeActionKind.RefactorRewrite, vscode.CodeActionKind.RefactorMove],
+};
 
 async function startDebugWithStartupProject(): Promise<void> {
     try {
@@ -162,7 +144,7 @@ export function activate(context: vscode.ExtensionContext) {
         // Let the solution provider handle the specific file change
         solutionWebviewProvider.handleFileChange(filePath, changeType);
         // A test project file changed (TargetFrameworks, its test packages): the Test Explorer looks at it again, without a build
-        testExplorer.projectFilesChanged([filePath]);
+        testExplorer?.projectFilesChanged([filePath]);
     };
 
     // Context for when the workspace has .NET files: this extension also activates for its commands in other workspaces
@@ -192,42 +174,33 @@ export function activate(context: vscode.ExtensionContext) {
     UnloadedProjects.initialize(context.workspaceState);
     ShowAllFiles.initialize(context.workspaceState);
     initializeTemplates(context.globalState);
-    NuGetV3Service.initializeCache(context.globalStorageUri.fsPath);
+    // The NuGet client's cache (it loads with the first feature that asks a feed)
+    setExtensionStoragePath(context.globalStorageUri.fsPath);
     initializeMonoVsTest(context.globalStorageUri.fsPath);
-    TemplateWizardPanel.extensionUri = context.extensionUri;
-    PublishPanel.extensionUri = context.extensionUri;
-    PublishPanel.state = context.workspaceState;
-    ConfigurationManagerPanel.extensionUri = context.extensionUri;
-    OptionsPanel.extensionUri = context.extensionUri;
-    OptionsPanel.manifest = context.extension.packageJSON;
-    OptionsPanel.nls = OptionsPanel.loadNls(context.extensionUri.fsPath, vscode.env.language);
-    StartupProjectsPanel.extensionUri = context.extensionUri;
-    ProjectPropertiesPanel.extensionUri = context.extensionUri;
-    RefactoringPanel.extensionUri = context.extensionUri;
-    const csharpServer = new CSharpServer(SERVER_EXTENSION_PATHS.map(dll => vscode.Uri.joinPath(context.extensionUri, dll).fsPath));
-    const checkedExtractions = [EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED].map(extraction => new ExtractMethodChecked(csharpServer, extraction));
-    const typeRefactorings = [EXTRACT_INTERFACE, EXTRACT_PARTIAL, EXTRACT_SUPERCLASS, PULL_UP, USE_BASE_TYPE, PUSH_DOWN, CONVERT_TYPE, EXTRACT_CLASS, MOVE_TYPE_NAMESPACE, CHANGE_SIGNATURE].map(spec => new TypeRefactoring(csharpServer, spec));
+    // The features loaded when first used (src/features.ts) take what they need of the context from here
+    features.initFeatures(context);
     registerRenameSync(context);
     // The expired-token message needs the configured sources to know which feed a request went to
-    setFeedSources(() => PackageBrowseService.getPackageSources());
-    // The durations of the last test runs, for the time estimate in the status bar
-    const testDurationsKey = 'shinobi.tests.durations';
-    const testExplorer = new TestExplorer({
-        durations: { get: () => context.workspaceState.get(testDurationsKey), update: value => context.workspaceState.update(testDurationsKey, value) },
-        coverage: defaultCoverageDeps,
+    setFeedSources(async () => (await features.packageBrowse()).PackageBrowseService.getPackageSources());
+    // The Test Explorer loads with the solution: the Solution Explorer asks for the tests once it has loaded one (or a test run from its menu)
+    let testExplorer: TestExplorer | undefined;
+    let testExplorerLoading: Promise<TestExplorer> | undefined;
+    const loadTestExplorer = () => testExplorerLoading ??= features.testing().then(({ createTestExplorer }) => {
+        testExplorer = createTestExplorer(context.workspaceState);
+        context.subscriptions.push(testExplorer);
+        return testExplorer;
     });
     context.subscriptions.push(
-        testExplorer,
         // The Solution Explorer calls this once the solution is loaded: tests of built projects show right away
-        vscode.commands.registerCommand('shinobi.internal.refreshTests', () => testExplorer.refresh(false)),
+        vscode.commands.registerCommand('shinobi.internal.refreshTests', async () => (await loadTestExplorer()).refresh(false)),
         // "Run Tests" / "Debug Tests" in the Solution Explorer context menu
-        vscode.commands.registerCommand('shinobi.internal.runTests', (fsPath: string, debug: boolean) => testExplorer.runTestsAt(fsPath, debug))
+        vscode.commands.registerCommand('shinobi.internal.runTests', async (fsPath: string, debug: boolean) => (await loadTestExplorer()).runTestsAt(fsPath, debug))
     );
     // Test projects added to or removed from the solution come and go in the Test Explorer
     let solutionParseListener: vscode.Disposable | undefined;
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
         solutionParseListener?.dispose();
-        solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer.solutionChanged());
+        solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
 
     // Initialize framework dropdown service
@@ -266,15 +239,25 @@ export function activate(context: vscode.ExtensionContext) {
     }));
 
     // Dependencies > Packages notes newer versions (the Updates tab's answer); a new evaluation (an update, a restore) asks again
-    const packageUpdateNotes = new PackageUpdateNotes(Settings.nugetCheckForUpdates, projectPath => NuGetManagerService.outdatedForTree(projectPath));
+    const packageUpdateNotes = new PackageUpdateNotes(Settings.nugetCheckForUpdates, async projectPath => (await features.nugetManagerService()).NuGetManagerService.outdatedForTree(projectPath));
     setPackageUpdateNotes(packageUpdateNotes);
     context.subscriptions.push(
         packageUpdateNotes.onDidChange(() => solutionWebviewProvider.refresh()),
         ProjectItemsService.instance.onDidEvaluate(projectPath => packageUpdateNotes.invalidate(projectPath)),
     );
 
-    // NuGet in project files and Directory.*.props: completion of ids and versions, the newer version in the hover, outdated versions underlined
-    context.subscriptions.push(...new ProjectFileNuGet().register());
+    // NuGet in project files and Directory.*.props: completion of ids and versions, the newer version in the hover, outdated versions underlined.
+    // Its code (with the feeds' client) loads with the first such file opened in an editor (nothing to complete or underline before)
+    let projectFileNuGet: Promise<void> | undefined;
+    const projectFileNuGetFor = (documents: readonly vscode.TextDocument[]) => {
+        if (!projectFileNuGet && documents.some(document => document.uri.scheme === 'file' && isPackageFile(document.fileName))) {
+            projectFileNuGet = features.projectFileNuGet()
+                .then(({ ProjectFileNuGet }) => { context.subscriptions.push(...new ProjectFileNuGet().register()); })
+                .catch(error => { projectFileNuGet = undefined; logger.error('NuGet in project files did not load:', error); });
+        }
+    };
+    projectFileNuGetFor(vscode.workspace.textDocuments);
+    context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => projectFileNuGetFor([document])));
 
     // Props files change what projects contain and their package versions: every project is evaluated again
     const reevaluateAllProjects = async () => {
@@ -285,13 +268,13 @@ export function activate(context: vscode.ExtensionContext) {
     const centralPackageWatchers = new CentralPackageWatchers(reevaluateAllProjects);
     context.subscriptions.push(centralPackageWatchers);
 
-    // Create NuGet custom editor provider
-    const nugetCustomEditorProvider = new NuGetCustomEditorProvider(
-        context.extensionUri,
-        context,
-        () => centralPackageWatchers.recheck()
-    );
-    context.subscriptions.push(nugetCustomEditorProvider);
+    // The NuGet Package Manager editor, made when the first one opens
+    let nugetEditorLoading: Promise<NuGetCustomEditorProvider> | undefined;
+    const nugetEditorProvider = () => nugetEditorLoading ??= features.nugetEditor().then(({ NuGetCustomEditorProvider }) => {
+        const provider = new NuGetCustomEditorProvider(context.extensionUri, context, () => centralPackageWatchers.recheck());
+        context.subscriptions.push(provider);
+        return provider;
+    });
 
     context.subscriptions.push(
         vscode.window.registerWebviewViewProvider(
@@ -328,16 +311,18 @@ export function activate(context: vscode.ExtensionContext) {
         }
     }));
 
-    // Register custom editor provider
+    // The custom editors: their code loads with the first editor of their kind
     context.subscriptions.push(
-        vscode.window.registerCustomEditorProvider(
-            NuGetCustomEditorProvider.viewType,
-            nugetCustomEditorProvider
-        )
-    );
-    // .resx files open in the resource editor, as in Visual Studio (Reopen Editor With... > Text Editor for the XML)
-    context.subscriptions.push(
-        vscode.window.registerCustomEditorProvider(ResxEditorProvider.viewType, new ResxEditorProvider(context.extensionUri))
+        vscode.window.registerCustomEditorProvider(NUGET_EDITOR_VIEW_TYPE, {
+            resolveCustomTextEditor: async (document, panel, token) => (await nugetEditorProvider()).resolveCustomTextEditor(document, panel, token),
+        }),
+        // .resx files open in the resource editor, as in Visual Studio (Reopen Editor With... > Text Editor for the XML)
+        vscode.window.registerCustomEditorProvider(RESX_EDITOR_VIEW_TYPE, {
+            resolveCustomTextEditor: async (document, panel) => {
+                const { ResxEditorProvider } = await features.resxEditor();
+                return new ResxEditorProvider(context.extensionUri).resolveCustomTextEditor(document, panel);
+            },
+        })
     );
 
     const applyChosenFramework = (documents: readonly vscode.TextDocument[]) => {
@@ -350,11 +335,15 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Register commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('shinobi.openNuGetManager', (projectPath?: string, openAt?: { packageId: string }) => {
-            void NuGetCustomEditorProvider.openNuGetManager(projectPath, openAt);
+        vscode.commands.registerCommand('shinobi.openNuGetManager', async (projectPath?: string, openAt?: { packageId: string }) => {
+            // the provider first: the editor that opens needs it
+            await nugetEditorProvider();
+            void (await features.nugetEditor()).NuGetCustomEditorProvider.openNuGetManager(projectPath, openAt);
         }),
-        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', (solutionPath?: string, openAt?: { packageId: string }) => {
-            void NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath, openAt);
+        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', async (solutionPath?: string, openAt?: { packageId: string }) => {
+            // the provider first: the editor that opens needs it
+            await nugetEditorProvider();
+            void (await features.nugetEditor()).NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath, openAt);
         }),
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)
@@ -442,8 +431,8 @@ export function activate(context: vscode.ExtensionContext) {
             await refreshStartup();
             solutionWebviewProvider.refresh();
         }),
-        vscode.commands.registerCommand('shinobi.debug.attachToProcess', () => attachToProcess()),
-        vscode.commands.registerCommand('shinobi.debug.startWithHotReload', () => startWithHotReload()),
+        vscode.commands.registerCommand('shinobi.debug.attachToProcess', async () => (await features.attach()).attachToProcess()),
+        vscode.commands.registerCommand('shinobi.debug.startWithHotReload', async () => (await features.hotReload()).startWithHotReload()),
         vscode.commands.registerCommand('shinobi.debug.trustDevCertificate', () => trustDevCertificate()),
         vscode.commands.registerCommand('shinobi.solution.selectStartupProfile', () => selectStartupProfile()),
         StartupChoice.onDidChange(async () => {
@@ -519,20 +508,17 @@ export function activate(context: vscode.ExtensionContext) {
                 }
             }
         }),
-        vscode.commands.registerCommand('shinobi.configurationManager.open', () => ConfigurationManagerPanel.show()),
-        vscode.commands.registerCommand('shinobi.options.open', () => OptionsPanel.show()),
-        vscode.commands.registerCommand('shinobi.startupProjects.open', () => StartupProjectsPanel.show()),
-        vscode.commands.registerCommand('shinobi.projectProperties.open', () => ProjectPropertiesPanel.showForActiveEditorOrPick()),
-        ...checkedExtractions.flatMap(extraction => [
-            vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, extraction, ExtractMethodChecked.metadata),
-            vscode.commands.registerCommand(extraction.extraction.command, (uri: vscode.Uri, range: vscode.Range) => extraction.run(uri, range).catch(error => showRefactoringFailure(extraction.extraction.title, error))),
-        ]),
-        ...typeRefactorings.flatMap(refactoring => [
-            vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, refactoring, TypeRefactoring.metadata),
-            vscode.commands.registerCommand(refactoring.spec.command, (uri: vscode.Uri, position: vscode.Position) => refactoring.run(uri, position).catch(error => showRefactoringFailure(refactoring.spec.actionTitle, error))),
-        ]),
-        vscode.commands.registerCommand('shinobi.codeCleanup.file', () => runCodeCleanupOnActiveFile()),
-        vscode.commands.registerCommand('shinobi.solution.new', () => openNewSolutionWizard()),
+        vscode.commands.registerCommand('shinobi.configurationManager.open', async () => (await features.configurationManagerPanel()).show()),
+        vscode.commands.registerCommand('shinobi.options.open', async () => (await features.optionsPanel()).show()),
+        vscode.commands.registerCommand('shinobi.startupProjects.open', async () => (await features.startupProjectsPanel()).show()),
+        vscode.commands.registerCommand('shinobi.projectProperties.open', async () => (await features.projectPropertiesPanel()).showForActiveEditorOrPick()),
+        // The refactorings of our server extension: their code loads with the first question for code actions in a C# file
+        vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, {
+            provideCodeActions: async (document, range, actionContext, token) => (await features.refactorings()).provideCodeActions(document, range, actionContext, token),
+        }, REFACTORING_METADATA),
+        ...REFACTORING_COMMANDS.map(command => vscode.commands.registerCommand(command, async (...args: unknown[]) => (await features.refactorings()).run(command, args))),
+        vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
+        vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
         vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
         vscode.commands.registerCommand('shinobi.errorList.show', () => vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`)),
         vscode.commands.registerCommand('shinobi.internal.refreshSolution', () => {
@@ -635,7 +621,7 @@ export function activate(context: vscode.ExtensionContext) {
             return;
         }
         // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
-        testExplorer.projectFilesChanged([uri.fsPath]);
+        testExplorer?.projectFilesChanged([uri.fsPath]);
         // A version the NuGet manager wrote: it evaluates the projects itself, after the restore
         if (OwnWrites.isOwn(uri.fsPath)) {
             return;

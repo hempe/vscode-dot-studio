@@ -14,6 +14,8 @@ module.exports = [
         output: {
             path: path.resolve(__dirname, 'out'),
             filename: 'extension.js',
+            // The features loaded when first used (src/features.ts): one file each, read by require() at their first import()
+            chunkFilename: 'chunks/[name].js',
             libraryTarget: 'commonjs2'
         },
         externals: {
@@ -32,7 +34,9 @@ module.exports = [
                         options: {
                             transpileOnly: false,
                             compilerOptions: {
-                                noEmitOnError: true
+                                noEmitOnError: true,
+                                // import() stays import() for webpack, which makes a chunk of it (commonjs would turn it into require())
+                                module: 'esnext'
                             }
                         }
                     }

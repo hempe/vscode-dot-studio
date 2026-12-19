@@ -8,7 +8,7 @@ import { logger } from '../../../core/logger';
 import { NodeIdString } from '../../../types/nodeId';
 import { sendToUi } from '../../nuget-view/shared';
 import { projectForPath } from '../../../services/templates/templateService';
-import { openNewItemWizard, openNewSolutionItemWizard } from '.././TemplateWizardPanel';
+import { templateWizard } from '../../../features';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
 import { addToFsharpProject } from '../../../services/solution/actions/compileOrderActions';
@@ -42,7 +42,7 @@ export async function handleAddNewItemAction(parentNodeId: NodeIdString, positio
     // On the solution or a solution folder: a file next to the solution that becomes a solution item
     const type = NodeIdService.parse(parentNodeId)?.type;
     if (type === 'solution' || type === 'solutionFolder') {
-        await openNewSolutionItemWizard(parentNodeId);
+        await (await templateWizard()).openNewSolutionItemWizard(parentNodeId);
         return;
     }
     const node = NodeIdService.parse(parentNodeId);
@@ -53,7 +53,7 @@ export async function handleAddNewItemAction(parentNodeId: NodeIdString, positio
         log.error('Add New Item: no project for', parentNodeId);
         return;
     }
-    openNewItemWizard(parentDir, projectPath, anchor && position ? { position, anchor } : undefined);
+    (await templateWizard()).openNewItemWizard(parentDir, projectPath, anchor && position ? { position, anchor } : undefined);
 }
 
 /**

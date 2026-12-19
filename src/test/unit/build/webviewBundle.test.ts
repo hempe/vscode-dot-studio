@@ -35,39 +35,99 @@ describe('webview bundles build', () => {
 
 // The extension host has no window or document: code shared with the webviews (the NuGet view's shared.ts, the message
 // types) must not touch them when loaded, or activation fails with "window is not defined". Build the host bundle and load
-// it in plain Node with a stand-in for `vscode`.
-describe('extension bundle loads in Node', () => {
-    it('without a window', done => {
+// it in plain Node with a stand-in for `vscode`. The same build shows what the activation loads: the features of
+// src/features.ts are chunks of their own (out/chunks), loaded when first used, not part of extension.js.
+describe('extension bundle', () => {
+    const fs = require('fs') as typeof import('fs');
+    const os = require('os') as typeof import('os');
+    let out = '';
+    let built: { error: Error | null; errors: string[]; mainModules: string[]; chunkFiles: string[] };
+
+    beforeAll(done => {
         (globalThis as any).setImmediate ??= (fn: (...args: unknown[]) => void, ...args: unknown[]) => setTimeout(fn, 0, ...args);
         (globalThis as any).clearImmediate ??= (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle);
         const webpack = require('webpack');
-        const os = require('os') as typeof import('os');
-        const fs = require('fs') as typeof import('fs');
-        const { spawnSync } = require('child_process') as typeof import('child_process');
         const configs = require(path.join(__dirname, '../../../../webpack.config.js'));
         const extension = (Array.isArray(configs) ? configs : [configs]).find((config: { name?: string }) => config.name === 'extension');
-        const out = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'extension-build-')));
+        out = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'extension-build-')));
         webpack({ ...extension, mode: 'development', output: { ...extension.output, path: out } }, (error: Error | null, stats: any) => {
-            try {
-                expect(error).toBeNull();
-                expect(stats.hasErrors() ? stats.toJson({ all: false, errors: true }).errors.map((e: { message: string }) => e.message.split('\n')[0]) : []).toEqual([]);
-                const script = `
-                    const Module = require('module');
-                    const load = Module._load;
-                    const stand = () => new Proxy(function () {}, { get: (_t, key) => key === 'then' ? undefined : stand(), apply: () => stand(), construct: () => stand() });
-                    Module._load = function (request, ...rest) { return request === 'vscode' ? stand() : load.call(this, request, ...rest); };
-                    const exported = require(${JSON.stringify(path.join(out, 'extension.js'))});
-                    if (typeof exported.activate !== 'function') { throw new Error('no activate'); }
-                `;
-                const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
-                expect(result.stderr).not.toMatch(/window is not defined|document is not defined/);
-                expect(result.status).toBe(0);
-            } finally {
-                fs.rmSync(out, { recursive: true, force: true });
-            }
+            const json = stats?.toJson({ errors: true, chunks: true, chunkModules: true, modules: false, assets: false, reasons: false, source: false }) ?? { errors: [], chunks: [] };
+            const main = (json.chunks ?? []).find((chunk: { names: string[] }) => chunk.names.includes('main'));
+            const chunksDir = path.join(out, 'chunks');
+            built = {
+                error,
+                errors: (json.errors ?? []).map((e: { message: string }) => e.message.split('\n')[0]),
+                mainModules: (main?.modules ?? []).map((m: { name?: string; identifier: string }) => m.name ?? m.identifier),
+                chunkFiles: fs.existsSync(chunksDir) ? fs.readdirSync(chunksDir).filter(file => file.endsWith('.js')) : [],
+            };
             done();
         });
     }, 180000);
+
+    afterAll(() => fs.rmSync(out, { recursive: true, force: true }));
+
+    it('builds without errors', () => {
+        expect(built.error).toBeNull();
+        expect(built.errors).toEqual([]);
+    });
+
+    it('loads in Node without a window', () => {
+        const { spawnSync } = require('child_process') as typeof import('child_process');
+        const script = `
+            const Module = require('module');
+            const load = Module._load;
+            const stand = () => new Proxy(function () {}, { get: (_t, key) => key === 'then' ? undefined : stand(), apply: () => stand(), construct: () => stand() });
+            Module._load = function (request, ...rest) { return request === 'vscode' ? stand() : load.call(this, request, ...rest); };
+            const exported = require(${JSON.stringify(path.join(out, 'extension.js'))});
+            if (typeof exported.activate !== 'function') { throw new Error('no activate'); }
+        `;
+        const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
+        expect(result.stderr).not.toMatch(/window is not defined|document is not defined/);
+        expect(result.status).toBe(0);
+    });
+
+    // A static import of one of these from the startup code (extension.ts and what it imports) puts the feature back into extension.js
+    it.each([
+        'webview/providers/PublishPanel.ts',
+        'webview/providers/ProjectPropertiesPanel.ts',
+        'webview/providers/ConfigurationManagerPanel.ts',
+        'webview/providers/StartupProjectsPanel.ts',
+        'webview/providers/OptionsPanel.ts',
+        'webview/providers/TemplateWizardPanel.ts',
+        'webview/providers/RefactoringPanel.ts',
+        'services/refactoring/typeRefactoring.ts',
+        'services/refactoring/extractMethodChecked.ts',
+        'webview/providers/NuGetCustomEditorProvider.ts',
+        'services/nuget/nugetManagerService.ts',
+        'services/nuget/projectFileNuGet.ts',
+        'services/nuget/nugetV3Service.ts',
+        'webview/providers/ResxEditorProvider.ts',
+        'services/testing/testExplorer.ts',
+        'services/code/codeCleanup/codeCleanup.ts',
+        'services/code/namespaceSync/runSyncNamespaces.ts',
+        'services/entityFramework/efCommands.ts',
+        'services/serviceReferences/serviceReferenceService.ts',
+        'services/grpc/grpcReferenceService.ts',
+        'services/nuget/convertToCentralCommand.ts',
+        'services/debug/attach/attachToProcess.ts',
+        'services/debug/hotReload/startWithHotReload.ts',
+    ])('loads %s when first used, not at activation', source => {
+        expect(built.mainModules.length).toBeGreaterThan(0);
+        expect(built.mainModules.filter(name => name.endsWith(source))).toEqual([]);
+    });
+
+    it('writes the features into chunks/ by name', () => {
+        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js']));
+    });
+});
+
+// The package takes only the files .vscodeignore lets in: without the chunks every feature of src/features.ts fails to load
+describe('.vscodeignore', () => {
+    it('packs the chunks next to extension.js', () => {
+        const fs = require('fs') as typeof import('fs');
+        const lines = fs.readFileSync(path.join(__dirname, '../../../../.vscodeignore'), 'utf8').split('\n').map(line => line.trim());
+        expect(lines).toContain('!out/chunks/*.js');
+    });
 });
 
 // Types the Project Properties webview shares with the extension host: kept in files without runtime imports, so
