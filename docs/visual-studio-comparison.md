@@ -99,7 +99,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Settings designer (`Settings.settings`) | Not offered: .NET Framework-era settings, modern .NET uses `appsettings.json`; its code generator exists only in Visual Studio, so the `.settings` file and `Settings.Designer.cs` are edited as text | ❌ |
 | T4 templates, Run Custom Tool | Not offered (legacy): the open source `dotnet-t4` tool, or the `T4.BuildTools` package at build time, runs most templates; not those that use Visual Studio's host (`EnvDTE`) | ❌ |
 | Git | VS Code's Source Control view | ➖ |
-| `.http` files | An extension such as REST Client | ➖ |
+| `.http` files, Endpoints Explorer | Send request, environments, request variables in Visual Studio's format; Endpoints Explorer reads the C# files (no Debug link, no endpoints found at run time); see [.http files](http-files.md) | ✅ |
 
 ## Connected services and data
 
@@ -135,7 +135,7 @@ What works differently from Visual Studio, and why:
 - **Keyboard shortcuts are VS Code's**, except for the ones this extension adds like Visual Studio's: F2 rename, Delete, Ctrl+C/X/V in the tree, Ctrl+Shift+B build, Ctrl+F5 run without debugging, Ctrl+[, S sync with the active document, Ctrl+K, Ctrl+E and Ctrl+Alt+L. Debugging and navigation keys are mostly the same; [Keyboard shortcuts](keyboard-shortcuts.md) lists where Visual Studio's keys differ.
 - **Sync Namespaces** on a project or folder changes the namespaces to match the folders and updates the references, through the C# language server; see [Sync Namespaces](sync-namespaces.md).
 - **Code Cleanup** formats, removes unused usings and applies `.editorconfig` fixes like Visual Studio's, from the tree and with Ctrl+K, Ctrl+E, but reads no Visual Studio cleanup profiles and does not sort usings; see [Code Cleanup](code-cleanup.md).
-- **`.http` files and `.editorconfig`.** Visual Studio sends the requests in `.http` files (the Web API template makes one); in VS Code that needs an extension such as REST Client (`humao.rest-client`). The C# extension applies `.editorconfig` to C# code; for other files VS Code needs the EditorConfig extension.
+- **`.editorconfig`.** The C# extension applies `.editorconfig` to C# code; for other files VS Code needs the EditorConfig extension.
 - **Databases.** Visual Studio's SQL Server Object Explorer isn't part of this extension. In VS Code, Microsoft's SQL Server (mssql) extension (`ms-mssql.mssql`) connects to SQL Server and Azure SQL and runs queries; in VSCodium, look for a database client on Open VSX. Entity Framework migrations run with `dotnet ef` in the terminal.
 - **Attach to Process** is a picker (**.NET: Attach to Process...**, palette and the arrow next to Start in the toolbar) that lists the running .NET programs; the launch configuration is the fallback. See [Run & Debug](run-and-debug.md#attach-to-process).
 - **Not on Linux and macOS at all:** running .NET Framework projects natively (SDK-style ones that target `net48` load and build, and run and debug with Mono, see [Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)), WinForms and WPF designers, IIS Web Deploy, and anything else that needs Windows.

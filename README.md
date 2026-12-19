@@ -181,6 +181,12 @@ A `.resx` opens as a table, like Visual Studio's Resource Explorer: name, neutra
 
 [Resource editor](docs/resx-editor.md)
 
+### .http files and Endpoints Explorer
+
+Send the requests of a `.http` file with the **Send request** link above each one; the response (status, headers, body, time) opens beside the editor. The format is Visual Studio's: `@variables`, environments in `http-client.env.json` (chosen in the status bar) and `.user` files, named requests and their responses in later requests, `{{$guid}}`, `{{$datetime}}` and the other functions. **Endpoints Explorer** lists the minimal API and controller endpoints of your web projects; **Generate Request** writes one into the project's `.http` file. No other extension needed.
+
+[.http files and Endpoints Explorer](docs/http-files.md)
+
 ### Connected Services
 
 Add, update and remove WCF/SOAP service references, compatible with the ones Visual Studio made, and gRPC references from `.proto` files or URLs (client, server or both, with the packages).
