@@ -9,6 +9,8 @@ export interface TreeNodeProps {
     level: number;
     /** The node is in a test project (set for the children of a test project node) */
     inTestProject?: boolean;
+    /** The row is a web project or inside one: Add New Scaffolded Item... */
+    inWebProject?: boolean;
     onProjectAction: (action: ProjectActionCmd) => void;
     onToggleExpand: (nodeId: NodeIdString, nodeType: NodeType) => void;
     /** `toggle`: Ctrl/Cmd+click, `range`: Shift+click (multi-select) */

@@ -211,5 +211,6 @@
   "command.shinobi.solutionExplorer.optimizeDbContext.title": "Optimize DbContext",
   "command.shinobi.solutionExplorer.manageDotnetTools.title": "Manage .NET Tools...",
   "command.shinobi.dotnetTools.open.title": "Manage .NET Tools...",
-  "command.shinobi.dotnetTools.restore.title": "Restore Tools"
+  "command.shinobi.dotnetTools.restore.title": "Restore Tools",
+  "command.shinobi.solutionExplorer.addScaffoldedItem.title": "Add New Scaffolded Item..."
 }

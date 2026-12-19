@@ -188,6 +188,14 @@ describe('contextMenus', () => {
         ]);
     });
 
+    it('offers Add New Scaffolded Item... on loaded web projects and their folders, after the Add items', () => {
+        const entries = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.addScaffoldedItem');
+        expect(entries.map(entry => [entry.when.replace(/^.*nodeType == /, ''), entry.group])).toEqual([
+            ["'project' && inWebProject && contextValue != 'unloaded' && contextValue != 'unavailable'", '02_group@7'],
+            ["'folder' && inWebProject", '01_group@6'],
+        ]);
+    });
+
     it('offers Run Tests and Debug Tests on the solution and on everything in test projects', () => {
         const { webviewContext } = buildMenuContributions();
         const when = (command: string) => webviewContext

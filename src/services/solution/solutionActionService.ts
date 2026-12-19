@@ -20,7 +20,8 @@ import { runSyncNamespaces } from '../code/namespaceSync/runSyncNamespaces';
 import { projectForPath } from '../templates/templateService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { startWithHotReload } from '../debug/hotReload/startWithHotReload';
-import { openNewProjectWizard } from '../../webview/providers/TemplateWizardPanel';
+import { openNewProjectWizard, TemplateWizardPanel } from '../../webview/providers/TemplateWizardPanel';
+import { openScaffoldWizard } from '../../webview/providers/ScaffoldWizardPanel';
 import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
 import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
 import { runEfAction } from '../entityFramework/efCommands';
@@ -329,6 +330,16 @@ export class SolutionActionService {
             case 'addServiceReference':
                 await addServiceReference(nodeId.path);
                 break;
+
+            case 'addScaffoldedItem': {
+                // Into the clicked folder, or the project's own folder
+                const folder = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+                const project = nodeId.type === 'project' ? nodeId.path : (nodeId.type === 'folder' ? nodeId.project : undefined) ?? projectForPath(folder);
+                if (project && TemplateWizardPanel.extensionUri) {
+                    openScaffoldWizard(TemplateWizardPanel.extensionUri, project, folder);
+                }
+                break;
+            }
 
             case 'updateServiceReference':
                 await updateServiceReference(nodeId.path);
