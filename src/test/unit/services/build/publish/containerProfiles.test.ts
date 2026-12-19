@@ -235,7 +235,17 @@ describe('container registry profiles', () => {
         it('base image and the .tar.gz option are added and removed', () => {
             const added = applyContainerSettings(ghcr, { ...settingsOf(ghcr), baseImage: 'mcr.microsoft.com/dotnet/aspnet:10.0-alpine', archiveOutputPath: 'bin/container/' }, 'web');
             expect(parse(added).container).toMatchObject({ baseImage: 'mcr.microsoft.com/dotnet/aspnet:10.0-alpine', archiveOutputPath: 'bin/container/' });
-            expect(applyContainerSettings(added, { ...settingsOf(ghcr) }, 'web')).toBe(ghcr);
+            const removed = applyContainerSettings(added, { ...settingsOf(ghcr) }, 'web');
+            expect(parse(removed).container).toEqual(parse(ghcr).container);
+            expect(removed).not.toContain('ContainerArchiveOutputPath');
+        });
+
+        it('a .tar.gz profile has no registry (the SDK writes the file and ignores it)', () => {
+            const archived = applyContainerSettings(ghcr, { ...settingsOf(ghcr), archiveOutputPath: 'bin/container/' }, 'web');
+            expect(archived).not.toMatch(/RegistryUrl|<ContainerRegistry/);
+            expect(parse(archived).container).toMatchObject({ registry: '', archiveOutputPath: 'bin/container/' });
+            const both = sdkDefault.replace('</PropertyGroup>', '<RegistryUrl>a.io</RegistryUrl><ContainerRegistry>a.io</ContainerRegistry></PropertyGroup>');
+            expect(applyContainerSettings(both, { ...settingsOf(both), archiveOutputPath: 'out/' }, 'web')).not.toMatch(/RegistryUrl|<ContainerRegistry/);
         });
 
         it('a profile with Configuration keeps it there', () => {
@@ -293,6 +303,7 @@ describe('container registry profiles', () => {
     it('the image name and the .tar.gz file', () => {
         const settings = { ...defaultContainerSettings('x64'), registry: 'localhost:5000', tag: 'v1;latest' };
         expect(containerImageName(settings, 'shop-web')).toBe('localhost:5000/shop-web:v1');
+        expect(containerImageName({ ...settings, archiveOutputPath: 'bin/container/' }, 'shop-web')).toBe('shop-web:v1');
         expect(containerImageName({ ...settings, registry: '', repository: 'team/shop' }, 'shop-web')).toBe('team/shop:v1');
         expect(containerArchiveFile('/repo/Web/Web.csproj', 'bin/container/', 'team/shop')).toBe(path.resolve('/repo/Web/bin/container/shop.tar.gz'));
         expect(containerArchiveFile('/repo/Web/Web.csproj', 'out\\image.tar.gz', 'web')).toBe(path.resolve('/repo/Web/out/image.tar.gz'));

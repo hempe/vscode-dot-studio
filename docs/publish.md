@@ -44,7 +44,7 @@ Builds a container image of the project with the .NET SDK (no Dockerfile; Docker
 | Base image | Empty: the SDK picks it from the project (`mcr.microsoft.com/dotnet/aspnet:10.0` for a web app). Or one of your own, `mcr.microsoft.com/dotnet/aspnet:10.0-alpine` |
 | Target runtime | `linux-x64`, `linux-arm64`, `linux-musl-x64` (Alpine), `linux-musl-arm64` |
 | Configuration | Release by default |
-| Save as a .tar.gz file instead | Writes the image to a file (`bin/container/` gives `bin/container/shop-web.tar.gz`) instead of a registry. No Docker, Podman or registry needed, only access to the base image's registry. `docker load -i` or `podman load -i` reads it. Visual Studio doesn't offer this, but the SDK honours it in Visual Studio too |
+| Save as a .tar.gz file instead | Writes the image to a file (`bin/container/` gives `bin/container/shop-web.tar.gz`) instead of a registry. No Docker, Podman or registry needed, only access to the base image's registry. `docker load -i` or `podman load -i` reads it (as `shop-web:latest`). The **Registry** field is greyed out and not saved into the profile while this is on. Visual Studio doesn't offer this, but the SDK honours it in Visual Studio too |
 
 The profile is written as Visual Studio writes it: `RegistryUrl` for the registry (a profile with `ContainerRegistry` keeps it), `PublishImageTag` for one tag (several go into `ContainerImageTags`), `LastUsedBuildConfiguration` and `RuntimeIdentifier`. The image name, base image and file are added only when set. Everything else in the profile (Azure's resource fields, comments, imports) stays.
 

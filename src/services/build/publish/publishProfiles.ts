@@ -242,7 +242,8 @@ export const CONTAINER_RUNTIMES = ['linux-x64', 'linux-arm64', 'linux-musl-x64',
 export function applyContainerSettings(xml: string, settings: ContainerSettings, defaultRepository: string): string {
     const optional = (value: string | undefined) => value?.trim() || undefined;
     let result = xml;
-    const registry = optional(settings.registry);
+    // A .tar.gz profile has no registry: the SDK writes the file and pushes nowhere
+    const registry = optional(settings.archiveOutputPath) ? undefined : optional(settings.registry);
     const hasUrl = hasProperty(result, 'RegistryUrl');
     const hasContainerRegistry = hasProperty(result, 'ContainerRegistry');
     if (hasUrl || !hasContainerRegistry) {
@@ -310,9 +311,9 @@ export function defaultContainerRepository(projectPath: string, projectXml: stri
     return assemblyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/** The image as the registry knows it: `registry/repository:tag` (the first tag) */
+/** The image as the registry knows it: `registry/repository:tag` (the first tag); in a .tar.gz file `repository:tag` */
 export function containerImageName(settings: ContainerSettings, defaultRepository: string): string {
-    const registry = settings.registry.trim();
+    const registry = settings.archiveOutputPath?.trim() ? '' : settings.registry.trim();
     const tag = settings.tag.split(';').map(part => part.trim()).find(Boolean) ?? 'latest';
     return `${registry ? `${registry}/` : ''}${settings.repository?.trim() || defaultRepository}:${tag}`;
 }
