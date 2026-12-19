@@ -58,6 +58,9 @@ export class Solution {
     private _solutionFile?: SolutionFile;
     private _solutionText = '';
     private _configurationModel?: ConfigurationModel;
+    /** `configurationKey()` the projects' items were last shown for: an edit of ours (Configuration Manager) parses the file before
+     * the watcher's reload, so the reload compares with this, not with the model it finds */
+    private _shownConfigurationKey?: string;
     private _projects: Map<string, Project> = new Map();
     private _fileTree: Record<string, SolutionFileTreeNode> = {}; // Solution files tree structure
     private _isInitialized = false;
@@ -181,6 +184,7 @@ export class Solution {
         this._fileWatcher?.dispose();
         this.setupFileWatcher();
         await this.parseSolutionFile();
+        this._shownConfigurationKey = this.configurationKey();
         await this.initializeProjects();
         this._retargetEmitter.fire();
         this._changeEmitter.fire();
@@ -222,6 +226,7 @@ export class Solution {
 
             // Parse the solution file initially
             await this.parseSolutionFile();
+            this._shownConfigurationKey = this.configurationKey();
 
             // Initialize projects
             await this.initializeProjects();
@@ -378,7 +383,6 @@ export class Solution {
                 }
                 throw error;
             }
-            const configurationBefore = this.configurationKey();
             if (this._disposed) {
                 return;
             }
@@ -401,7 +405,9 @@ export class Solution {
             await this.initializeProjects(true);
             // Configuration Manager may have mapped the active configuration to another project configuration; any other edit
             // (Add Solution Folder, a project added) leaves the projects' items as they are, so their open folders are not read again
-            if (this.configurationKey() !== configurationBefore) {
+            const configuration = this.configurationKey();
+            if (configuration !== this._shownConfigurationKey) {
+                this._shownConfigurationKey = configuration;
                 this.showConfiguration();
             }
 
