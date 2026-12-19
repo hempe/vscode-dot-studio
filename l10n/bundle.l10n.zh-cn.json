@@ -1584,5 +1584,7 @@
   "The AppHost to register {0} in": "要在其中注册 {0} 的 AppHost",
   "The .NET Aspire project templates are not installed. Install them with dotnet new install Aspire.ProjectTemplates?": "未安装 .NET Aspire 项目模板。要使用 dotnet new install Aspire.ProjectTemplates 安装吗？",
   "The reference from {0} to {1} could not be added: {2}": "无法添加从 {0} 到 {1} 的引用：{2}",
-  "The ServiceDefaults project for {0}": "{0} 的 ServiceDefaults 项目"
+  "The ServiceDefaults project for {0}": "{0} 的 ServiceDefaults 项目",
+  "Show REST Client": "显示 REST Client",
+  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "还安装了 REST Client 扩展：两者都会发送 .http 文件中的请求，因此每个请求上方有两个链接。此扩展的客户端读取 Visual Studio 的 .http 格式；可以为此工作区关闭 REST Client（在其页面上选择“禁用(工作区)”）。"
 }

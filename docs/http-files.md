@@ -1,6 +1,6 @@
 # .http files and Endpoints Explorer
 
-Visual Studio's `.http` file editor and its Endpoints Explorer: send the requests of a `.http` file from the editor and see the response beside it, and list the endpoints of a web project to write requests for them. The format is Visual Studio's (see Microsoft's [Use .http files](https://learn.microsoft.com/aspnet/core/test/http-files)), so a `.http` file the team uses in Visual Studio works the same here. No other extension is needed; the REST Client extension (`humao.rest-client`) has a dialect of its own and is not needed for these files.
+Visual Studio's `.http` file editor and its Endpoints Explorer: send the requests of a `.http` file from the editor and see the response beside it, and list the endpoints of a web project to write requests for them. The format is Visual Studio's (see Microsoft's [Use .http files](https://learn.microsoft.com/aspnet/core/test/http-files)), so a `.http` file the team uses in Visual Studio works the same here. No other extension is needed; the REST Client extension (`humao.rest-client`) has a dialect of its own and is not needed for these files. With REST Client installed too, both put their links above each request: a message says so once per window and opens REST Client's page, where **Disable (Workspace)** turns it off for this workspace (**Don't Show Again** keeps the message away).
 
 The `.http` support works in any folder, also without a solution or a C# extension: it loads when the first `.http` or `.rest` file opens.
 
@@ -70,7 +70,7 @@ Secrets: a value `{ "provider": "AspnetUserSecrets", "secretName": "config:ApiKe
 
 ## Endpoints Explorer
 
-**Endpoints Explorer** is a view in the Solution Explorer's side bar (collapsed at first; it shows in workspaces with .NET projects). It lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
+**Endpoints Explorer** is a view below the Solution Explorer (collapsed at first; it shows in workspaces with .NET projects); it goes wherever `shinobi.solutionExplorer.location` puts the Solution Explorer (left side bar, secondary side bar or VS Code's Explorer). It lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
 
 Right-click an endpoint > **Generate Request** (or the **+** on its row) writes a request for it into `<project>.http` in the project's folder, as Visual Studio does: the file is created when it doesn't exist, starting with `@<project>_HostAddress = ` and the first URL of the project's first launch profile (`Properties/launchSettings.json`; `http://localhost:5000` without one), unless an environment defines that variable. The request:
 

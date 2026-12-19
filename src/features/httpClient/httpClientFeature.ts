@@ -12,6 +12,7 @@ import { allVariableNames, environmentNames, environmentValues, findProjectFolde
 import { EnvValue, StoredExchange, unknownVariables } from './resolve';
 import { buildRequest, formatResponse } from './exchange';
 import { sendRequest } from './send';
+import { showRestClientHint } from './restClientHint';
 
 const logger = loggerFn('HttpClient');
 
@@ -230,5 +231,14 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
     );
     vscode.workspace.textDocuments.forEach(updateDiagnostics);
     updateStatus();
+    // Once per window (this code loads once): REST Client puts its own links on the same files
+    const hintDismissedKey = 'shinobi.http.restClientHintDismissed';
+    void showRestClientHint({
+        installed: id => vscode.extensions.getExtension(id) !== undefined,
+        dismissed: () => context.globalState.get<boolean>(hintDismissedKey) ?? false,
+        dismiss: async () => { await context.globalState.update(hintDismissedKey, true); },
+        show: (message, ...buttons) => Promise.resolve(vscode.window.showInformationMessage(message, ...buttons)),
+        openExtension: async id => { await vscode.commands.executeCommand('extension.open', id); },
+    });
     return { sendRequest: send, selectEnvironment };
 }
