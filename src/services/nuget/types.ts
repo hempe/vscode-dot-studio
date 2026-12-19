@@ -89,6 +89,8 @@ export interface NuGetPackage {
     readonly sourceName?: string;
     /** Names of every configured source that has the package (the mapping allowing), for the feed filter: a package shows under each */
     readonly sourceNames?: readonly string[];
+    /** Per source name in `sourceNames`, the versions that source has (the Package source of Installed shows the chosen feed's) */
+    readonly sourceVersions?: Readonly<Record<string, readonly string[]>>;
     /** Per version, the packages it depends on (all target frameworks together); from the registration data */
     readonly dependencies?: Readonly<Record<string, readonly PackageDependency[]>>;
 }

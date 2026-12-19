@@ -20,6 +20,7 @@ import { VersionUtils } from '../../services/shared/versionUtils';
 import { NuGetViewData, UICmd } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
+import { withSourceVersions } from './sourceVersions';
 
 const log = logger('NuGetReact');
 
@@ -133,14 +134,17 @@ export const App: React.FC = () => {
                 .sort(compare)[0]);
     };
 
+    // The package source of Installed, Updates and Consolidate ('' = all), one choice for the three as Visual Studio's one dropdown. Updates and
+    // Consolidate show the packages that feed has (the ones to update from your own feed, say); Installed lists every package, with that feed's versions
+    const [listSource, setListSource] = useState('');
     // Compute filtered package lists
-    const filteredPackages = filterPackages(ensureArray(data.installedPackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter));
-    const filteredTransitive = filterPackages(ensureArray(data.transitivePackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter));
+    const filteredPackages = filterPackages(ensureArray(data.installedPackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter))
+        .map(pkg => withSourceVersions(pkg, listSource));
+    const filteredTransitive = filterPackages(ensureArray(data.transitivePackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter))
+        .map(pkg => withSourceVersions(pkg, listSource));
     // The transitive section starts collapsed; with Vulnerable or Deprecated on it is open, or the flagged ones in it would stay out of sight
     const advisoryFilterActive = advisoryFilter.vulnerable || advisoryFilter.deprecated;
     const transitiveShown = transitiveExpanded || advisoryFilterActive;
-    // The feed Updates and Consolidate show packages of ('' = all): the ones to update from your own feed, say
-    const [listSource, setListSource] = useState('');
     const fromListSource = (pkg: LocalNuGetPackage) => !listSource || (pkg.sourceNames ?? (pkg.sourceName ? [pkg.sourceName] : [])).includes(listSource);
     const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource);
 
@@ -783,7 +787,7 @@ export const App: React.FC = () => {
     );
     const sourceOptions = [{ value: '', label: t('All') }, ...[...(data.sources ?? [])].map(source => ({ value: source.name, label: source.name }))];
 
-    // Package source for Updates and Consolidate: filters the lists to the packages that feed gives (no new search)
+    // Package source for Installed, Updates and Consolidate: Updates and Consolidate show the packages that feed gives, Installed its versions (no new search)
     const listSourceSelect = (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <label htmlFor="nuget-list-source" style={{ fontSize: '13px', color: 'var(--vscode-foreground)' }}>{t('Package source:')}</label>
@@ -920,7 +924,8 @@ export const App: React.FC = () => {
                         style={{ flex: 1 }}
                     />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {listSourceSelect}
                     <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
                     <LabelledCheckbox checked={advisoryFilter.vulnerable} onChange={vulnerable => setAdvisoryFilter(prev => ({ ...prev, vulnerable }))} disabled={initializing}>{t('Vulnerable')}</LabelledCheckbox>
                     <LabelledCheckbox checked={advisoryFilter.deprecated} onChange={deprecated => setAdvisoryFilter(prev => ({ ...prev, deprecated }))} disabled={initializing}>{t('Deprecated')}</LabelledCheckbox>
@@ -930,7 +935,7 @@ export const App: React.FC = () => {
 
             <TwoPanel
                 onKeyDown={handleKeyDown}
-                selection={selectedPackage}
+                selection={selectedPackage && withSourceVersions(selectedPackage, listSource)}
                 left={(
                     <>
                 <PackageList

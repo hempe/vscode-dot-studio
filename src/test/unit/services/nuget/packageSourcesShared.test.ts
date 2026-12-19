@@ -39,3 +39,19 @@ describe('PackageBrowseService.getPackageSources', () => {
         expect(reads).toBe(2);
     });
 });
+
+describe('PackageSharedService.enrichWithBrowseMetadata', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('passes on the versions of each source, for the Package source of Installed', async () => {
+        const { PackageSharedService } = jest.requireActual('../../../../services/nuget/packageSharedService');
+        jest.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({
+            id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'birs'],
+            sourceVersions: { 'nuget.org': ['3.0.0'], birs: ['2.0.0'] },
+        });
+
+        const [enriched] = await PackageSharedService.enrichWithBrowseMetadata([{ id: 'Serilog', currentVersion: '1.0.0' }]);
+
+        expect(enriched.sourceVersions).toEqual({ 'nuget.org': ['3.0.0'], birs: ['2.0.0'] });
+    });
+});

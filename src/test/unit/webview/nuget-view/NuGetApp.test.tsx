@@ -230,6 +230,34 @@ describe('NuGet manager: refresh and package source', () => {
             expect(screen.getAllByText('Serilog')).toHaveLength(1);
         });
 
+        it('Installed has the dropdown too, as in Visual Studio: every package stays listed, the versions are the chosen feed\'s', () => {
+            render(<App />);
+            post({
+                type: 'nugetData',
+                payload: {
+                    installedPackages: [
+                        { ...pkg('Serilog'), versions: ['3.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'birs'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'], birs: ['2.0.0', '1.0.0'] } },
+                        { ...pkg('Acme.Core'), versions: ['5.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['5.0.0', '1.0.0'] } },
+                    ],
+                    projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                },
+            });
+            const shownVersion = (id: string) => screen.getAllByText(id).map(element => element.closest('[role=option]')).find(Boolean)!.textContent;
+            expect(shownVersion('Serilog')).toContain('v3.0.0');
+
+            choose('birs');
+            expect(shownVersion('Serilog')).toContain('v2.0.0');
+            expect(shownVersion('Acme.Core')).toContain('v1.0.0');
+            expect(shownVersion('Acme.Core')).not.toContain('v5.0.0');
+
+            // the same dropdown on Updates (one choice for the lists, as Visual Studio's one dropdown)
+            fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+            expect((screen.getByLabelText('Package source filter') as HTMLElement).textContent).toContain('birs');
+            fireEvent.click(screen.getByRole('tab', { name: 'Installed' }));
+            choose('All');
+            expect(shownVersion('Acme.Core')).toContain('v5.0.0');
+        });
+
         describe('selected is selected: a filter does not change what was ticked (#10)', () => {
             const rowBox = (id: string) => screen.getAllByText(id).map(element => element.closest('div[style*="cursor: pointer"]')).find(Boolean)!.querySelector('input[type="checkbox"]') as HTMLInputElement;
             const filter = (text: string) => fireEvent.change(screen.getByTestId('tf'), { target: { value: text } });
