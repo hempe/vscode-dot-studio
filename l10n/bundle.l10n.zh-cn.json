@@ -44,6 +44,7 @@
   "{0} targets .NET Framework ({1}), which dotnet watch cannot hot reload. Use Start Without Debugging instead.": "{0} 面向 .NET Framework（{1}），dotnet watch 无法热重载。请改用“开始执行（不调试）”。",
   "There is no project to start. Open a solution with a project that can be started.": "没有可启动的项目。请打开包含可启动项目的解决方案。",
   "Project to start with dotnet watch": "使用 dotnet watch 启动的项目",
+  "dotnet watch exited with code {0}. Press any key to close the terminal.": "dotnet watch 已退出，退出代码为 {0}。按任意键关闭终端。",
   "Attach to Process needs a C# extension for the debugger. Install {0}.": "附加到进程需要 C# 扩展提供的调试器。请安装 {0}。",
   "Could not list the running processes: {0}": "无法列出正在运行的进程：{0}",
   "No running .NET processes found. Start the app first, then attach.": "未找到正在运行的 .NET 进程。请先启动应用，然后再附加。",
