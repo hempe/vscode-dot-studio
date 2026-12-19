@@ -100,7 +100,7 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
         it('after a non-zero exit other than Ctrl+C (0xC000013A) says the message with the code and waits for a key, then passes the code on', () => {
             expect(script).toContain('$code = $LASTEXITCODE');
             expect(script).toContain('$code -ne 0 -and $code -ne -1073741510');
-            expect(script).toContain(`Write-Host ('dotnet watch 已退出，退出代码为 ' + $code + '。按任意键关闭终端。')`);
+            expect(script).toContain(`Write-Host ('dotnet watch 已退出，退出代码为 ' + $shown + '。按任意键关闭终端。')`);
             expect(script).toContain('[Console]::ReadKey($true)');
             expect(script.trimEnd().endsWith('exit $code')).toBe(true);
         });
@@ -108,7 +108,12 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
         it('a failure of the dotnet launcher (a negative code such as 0x8000809B, no SDK for global.json) gets the message too', () => {
             // $LASTEXITCODE is a signed Int32 (CI run 50534289010: -2147450725); only 0 and Ctrl+C's code skip the message
             expect(script).toContain('if ($code -ne 0 -and $code -ne -1073741510) {');
-            expect(script).not.toMatch(/\$code -(gt|ge|lt|le) /);
+            expect(script).toContain('$code -ne 0 -and $code -ne -1073741510');
+        });
+
+        it('a negative code is said with its hex form too, as people search for it: -2147450725 (0x8000809B)', () => {
+            // .NET formats a negative Int32 in hex as its 32 bits ('{0:X8}' -f -2147450725 is 8000809B); 0 and positive codes stay decimal
+            expect(script).toContain(`$shown = if ($code -lt 0) { '{0} (0x{1:X8})' -f $code, $code } else { "$code" }`);
         });
 
         it('a program that cannot be started: the reason and the message (exit code 1)', () => {

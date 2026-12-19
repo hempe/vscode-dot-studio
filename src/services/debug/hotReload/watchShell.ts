@@ -60,7 +60,9 @@ export function watchShell(platform: NodeJS.Platform, command: string, args: rea
         `try { & ${quotePowerShell(command)} @(${args.map(quotePowerShell).join(', ')}); $code = $LASTEXITCODE } catch { Write-Host $_; $code = 1 }`,
         `if ($code -ne 0 -and $code -ne ${WINDOWS_CTRL_C}) {`,
         `  Write-Host ''`,
-        `  Write-Host (${quotePowerShell(before)} + $code + ${quotePowerShell(after)})`,
+        // A negative code (the dotnet launcher's 0x8000809B: no SDK for global.json) also in hex, the form people search for
+        `  $shown = if ($code -lt 0) { '{0} (0x{1:X8})' -f $code, $code } else { "$code" }`,
+        `  Write-Host (${quotePowerShell(before)} + $shown + ${quotePowerShell(after)})`,
         `  [void][Console]::ReadKey($true)`,
         `}`,
         `exit $code`,
