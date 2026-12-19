@@ -63,6 +63,7 @@ Alongside, docs and small checks:
 - [ ] **A failed Start with dotnet watch keeps its output** (S-M, [#66](https://github.com/hempe/vscode-dot-studio/issues/66)): VS Code closes the "(watch)" terminal when `dotnet watch` exits with an error, and the reason goes with it. Tried for 1.4 and taken back (2026-12-19): a pseudoterminal (redirected input: dotnet watch ignores Ctrl+R), a Node script run by VS Code's executable (on Windows Code.exe has no console in the terminal: no output, the tab named "Code"), a task (name "… Task", no flame icon, dotnet watch ended in the keys check). Left to try: a shell wrapper per OS (sh; PowerShell `-EncodedCommand`) or a task with the open questions answered
 - [ ] **A changed `Directory.Packages.props` re-evaluates only the projects it applies to** (S, [#59](https://github.com/hempe/vscode-dot-studio/issues/59)): today every project of the solution is evaluated again (correct, but wasted MSBuild runs on large solutions). Moved from 1.4 (2026-12-19): an optimization, and a project left out by mistake would show stale versions — do it with tests for the import chain (`centralPackageFiles.ts` `importChain`), then the CPM checks on Linux and Windows
 - [ ] **New project files under a folder named `build`, `packages` and the like refresh the tree** (S, [#75](https://github.com/hempe/vscode-dot-studio/issues/75) follow-up): the project's own watcher is fixed in 1.5; the window-wide watcher for new project files in `extension.ts` still checks the path from the workspace folder, so a new `build/_build.csproj` gives no extra tree refresh
+- [ ] **ReSharper next to our extension** (S-M; moved from 1.9 on 2026-12-19): try it with `JetBrains.resharper-code` installed (Playwright profile); JetBrains advise turning off Microsoft's C# extension, which silently breaks our F5, Debug Tests and refactorings — `csharpExtensionCheck.ts` detects it and says so once; a Troubleshooting section "Using with ReSharper for VS Code"
 
 Before 1.5.0 ships (the last steps, in this order; each feature above is only done when its line here is ticked too):
 
@@ -73,9 +74,17 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 - [ ] Manual checks only a person can do (in manual-testing.md: Visual Studio opening our container profiles, the Aspire install command on Windows, Blazor in Edge/Chrome on Windows, …)
 - [ ] Screenshots and GIFs, last: the `.resx` editor, the container publish form, Blazor WebAssembly debugging, Aspire (dashboard, F5 through the Aspire extension), variable values in the editor, the missing-runtime message (exists: tests-missing-runtime.png), the `.editorconfig` hint — new `capture.sh` scenes, then a full capture run (ideally after capture.sh runs scenes in parallel)
 
+## 1.7: our own C# layer (exploration first, decided 2026-12-19)
+
+What the C# extensions cost us (see "Our own C# language server and debugger" under On request) is explored before anything is planned; three probes run in parallel, each with a written report on its own branch:
+
+- [ ] **Our own Roslyn language server** (probe `probe/own-roslyn-ls`): run `Microsoft.CodeAnalysis.LanguageServer` ourselves, without a C# extension; what works, what the C# extension adds on top that we would rebuild (Razor, project system, context picker), measured against it
+- [ ] **Our own debugger** (probe `probe/own-debugger`): netcoredbg or clrdbg behind our own debug type for F5, Ctrl+F5, Attach and Debug Test; per capability against vsdbg and the Open VSX extension's netcoredbg
+- [ ] **DotRush revisited** (probe `probe/dotrush-2`): what changed since the probe of 2026-12-16 (Razor, our refactorings in its server), support it as a third choice or not
+- [ ] Decision from the three reports (the user): what 1.7 builds, if anything
+
 ## 1.9 (later)
 
-- [ ] **ReSharper next to our extension** (S-M): try it with `JetBrains.resharper-code` installed (Playwright profile); JetBrains advise turning off Microsoft's C# extension, which silently breaks our F5, Debug Tests and refactorings — `csharpExtensionCheck.ts` detects it and says so once; a Troubleshooting section "Using with ReSharper for VS Code"
 - Wait for an issue: Go to Base for members, Value Tracking (through our server extension), live source-generator output, test-data inlay hints. Skip: postfix templates, smart completion, `.DotSettings`, JetBrains annotations, ReSharper Build
 
 Not planned for a version: Docker support / F5 inside a container (On request below: the team runs integration tests with Podman through Testcontainers, transparently); DotRush (#27, own branch, parked under On request).
