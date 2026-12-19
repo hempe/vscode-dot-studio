@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       checks: ${{ steps.list.outputs.checks }}
-      os: ${{ steps.list.outputs.os }}
+      linux: ${{ steps.list.outputs.linux }}
+      windows: ${{ steps.list.outputs.windows }}
     steps:
       - uses: actions/checkout@v7
       - id: list
@@ -33,89 +34,23 @@ jobs:
         run: |
           if [ -z "$CHECKS" ]; then CHECKS=$(cd scripts/spikes/playwright && ls check-*.mjs); fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
-          if [ "$OS" = both ] || [ -z "$OS" ]; then echo 'os=["ubuntu-latest","windows-latest"]' >> "$GITHUB_OUTPUT"; else echo "os=[\"$OS\"]" >> "$GITHUB_OUTPUT"; fi
+          if [ "$OS" != windows-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
+          if [ "$OS" != ubuntu-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
 
-  check:
-    name: ${{ matrix.check }} (${{ matrix.os }})
+
+  # One call per system (see playwright-os.yml: one matrix for both would exceed GitHub's 256 jobs)
+  linux:
     needs: list
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.list.outputs.os) }}
-        check: ${{ fromJSON(needs.list.outputs.checks) }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
+    if: needs.list.outputs.linux == 'true'
+    uses: ./.github/workflows/playwright-os.yml
+    with:
+      os: ubuntu-latest
+      checks: ${{ needs.list.outputs.checks }}
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      # The fixtures and the sample target .NET 8 and 10
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-
-      - run: npm ci
-      - run: npm run build:dev
-      - run: npm ci
-        working-directory: scripts/spikes/playwright
-
-      - name: Download VS Code
-        working-directory: scripts/spikes/playwright
-        run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
-
-      # Checks that launch with { csharp: true } take the C# extension from ~/.vscode/extensions; { csharp: 'open-vsx' } the Open VSX one from ~/.vscode-oss/extensions;
-      # { csharp: 'pre-release' } Microsoft's pre-release from ~/.vscode-prerelease/extensions
-      - name: Install the C# extension
-        working-directory: scripts/spikes/playwright
-        run: |
-          if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
-          if grep -q "csharp: 'open-vsx'" "${{ matrix.check }}"; then node ci-install-csharp.mjs open-vsx; fi
-          if grep -q "csharp: 'pre-release'" "${{ matrix.check }}"; then node ci-install-csharp.mjs pre-release; fi
-
-      # check-vscodium.mjs: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI;
-      # check-restricted-mode.mjs: the .vsix (a development copy of the extension runs in Restricted Mode anyway)
-      - name: Download VSCodium and package the extension
-        if: matrix.check == 'check-vscodium.mjs' || matrix.check == 'check-restricted-mode.mjs'
-        working-directory: scripts/spikes/playwright
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ matrix.check }}" = check-vscodium.mjs ]; then echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"; fi
-          (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
-          echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
-
-      # check-net-framework-mono.mjs only, Linux (it skips elsewhere): Mono runs the .NET Framework program, Microsoft's Mono Debug
-      # extension (ms-vscode.mono-debug, linked by launch's { monoDebug: true }) debugs it. check-net472-tests.mjs runs without Mono on
-      # purpose (its "Mono is needed" part)
-      - name: Install Mono and Mono Debug
-        if: matrix.check == 'check-net-framework-mono.mjs' && runner.os == 'Linux'
-        working-directory: scripts/spikes/playwright
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y mono-complete
-          node ci-install-csharp.mjs mono-debug
-
-      - name: Run ${{ matrix.check }}
-        working-directory: scripts/spikes/playwright
-        env:
-          PW_SHOTS: ${{ github.workspace }}/pw-shots
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node "${{ matrix.check }}"; else node "${{ matrix.check }}"; fi
-
-      # Also after a cancel (the job's time limit): the screenshots then show where the check stopped
-      - if: failure() || cancelled()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots-${{ matrix.os }}-${{ matrix.check }}
-          path: pw-shots/
-          if-no-files-found: ignore
-          retention-days: 30
+  windows:
+    needs: list
+    if: needs.list.outputs.windows == 'true'
+    uses: ./.github/workflows/playwright-os.yml
+    with:
+      os: windows-latest
+      checks: ${{ needs.list.outputs.checks }}
