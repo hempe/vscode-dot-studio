@@ -28,13 +28,16 @@ export function userConfigDir(home = os.homedir()): string {
 }
 
 /**
- * The folder of the machine-wide NuGet configs, as NuGet finds it: `%ProgramFiles(x86)%\NuGet\Config` on Windows, elsewhere
- * `NuGet/Config` below `NUGET_COMMON_APPLICATION_DATA` or `/etc/opt`
+ * The folder of the machine-wide NuGet configs, as NuGet finds it (NuGet.Client `NuGetEnvironment`, `CommonApplicationData`):
+ * `%ProgramFiles(x86)%\NuGet\Config` on Windows, `/Library/Application Support/NuGet/Config` on macOS (fixed: NuGet does not
+ * read `NUGET_COMMON_APPLICATION_DATA` there), elsewhere `NuGet/Config` below `NUGET_COMMON_APPLICATION_DATA` or `/etc/opt`
  */
 export function machineWideConfigDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
     const root = platform === 'win32'
         ? env['ProgramFiles(x86)'] ?? env.ProgramFiles ?? 'C:\\Program Files (x86)'
-        : env.NUGET_COMMON_APPLICATION_DATA || '/etc/opt';
+        : platform === 'darwin'
+            ? '/Library/Application Support'
+            : env.NUGET_COMMON_APPLICATION_DATA || '/etc/opt';
     return path.join(root, 'NuGet', 'Config');
 }
 
