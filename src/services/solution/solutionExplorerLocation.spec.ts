@@ -1,4 +1,4 @@
-import { applySolutionExplorerLocation, solutionExplorerLocationPlan } from './solutionExplorerLocation';
+import { applySolutionExplorerLocation, locationToApplyAtStartup, solutionExplorerLocationPlan } from './solutionExplorerLocation';
 
 const view = 'shinobi-solution-webview';
 const moveTo = (destinationId: string) => ({ command: 'vscode.moveViews', args: [{ viewIds: [view], destinationId }] });
@@ -69,5 +69,33 @@ describe('applySolutionExplorerLocation', () => {
         await expect(applySolutionExplorerLocation('sidebar', view, async command => {
             if (command === reset.command) throw new Error('no reset');
         })).rejects.toThrow('no reset');
+    });
+});
+
+describe('locationToApplyAtStartup', () => {
+    // Every command of a plan opens the view's container with the focus, also when the view is already there: run at each start, the
+    // plan closed a Quick Open (Ctrl+P) opened meanwhile and took the focus (#67)
+    it('the location applied before: nothing to do (the workbench kept where the view is)', () => {
+        expect(locationToApplyAtStartup('sidebar', 'sidebar')).toBeUndefined();
+        expect(locationToApplyAtStartup('explorer', 'explorer')).toBeUndefined();
+    });
+
+    it('never applied in this profile (the first start, or an update from a version that did not remember it): applies it', () => {
+        expect(locationToApplyAtStartup('sidebar', undefined)).toBe('sidebar');
+        expect(locationToApplyAtStartup(undefined, undefined)).toBe('sidebar');
+    });
+
+    it('changed while the extension did not run (settings sync, the settings file edited): applies it', () => {
+        expect(locationToApplyAtStartup('secondary-sidebar', 'sidebar')).toBe('secondary-sidebar');
+    });
+
+    it('an unknown value counts as the default, sidebar', () => {
+        expect(locationToApplyAtStartup('somewhere', 'sidebar')).toBeUndefined();
+        expect(locationToApplyAtStartup(undefined, 'sidebar')).toBeUndefined();
+    });
+
+    it('manual: nothing to do', () => {
+        expect(locationToApplyAtStartup('manual', undefined)).toBeUndefined();
+        expect(locationToApplyAtStartup('manual', 'sidebar')).toBeUndefined();
     });
 });
