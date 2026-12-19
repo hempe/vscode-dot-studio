@@ -35,6 +35,7 @@ Odd minor versions bring features and go out as pre-releases; even ones are bug 
 
 Alongside, docs and small checks:
 
+- [ ] **A failed Start with dotnet watch keeps its output** (S-M, [#66](https://github.com/hempe/vscode-dot-studio/issues/66)): VS Code closes the "(watch)" terminal when `dotnet watch` exits with an error, and the reason goes with it. Tried for 1.4 and taken back (2026-12-19): a pseudoterminal (redirected input: dotnet watch ignores Ctrl+R), a Node script run by VS Code's executable (on Windows Code.exe has no console in the terminal: no output, the tab named "Code"), a task (name "… Task", no flame icon, dotnet watch ended in the keys check). Left to try: a shell wrapper per OS (sh; PowerShell `-EncodedCommand`) or a task with the open questions answered
 - [ ] **Out of scope, with reasons in the docs** (S): add the missing ones to Not Planned (Parallel Stacks / Tasks windows, IntelliTrace, Snapshot Debugger, Live Unit Testing, Settings.settings designer and T4 "Run Custom Tool" — legacy)
 - [ ] **"More code analysis" docs section** (S): ReSharper's 2500 inspections vs Roslyn's few hundred — Roslynator, Meziantou, the test-framework analyzers, `AnalysisMode`, `EnforceCodeStyleInBuild`; results show in our Error List (from the ReSharper for VS Code comparison, 2026-12-11, `docs/superpowers/plans/2026-12-11-resharper-vsc-comparison.md`, local)
 - [ ] **Two quick checks** (S each, build only if missing): Roslyn's "configure severity" code actions in VS Code; inline values while debugging with both C# extensions

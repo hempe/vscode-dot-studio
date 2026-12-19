@@ -43,7 +43,6 @@
   "{0} targets .NET Framework ({1}), which dotnet watch cannot hot reload. Use Start Without Debugging instead.": "{0} targets .NET Framework ({1}), which dotnet watch cannot hot reload. Use Start Without Debugging instead.",
   "There is no project to start. Open a solution with a project that can be started.": "There is no project to start. Open a solution with a project that can be started.",
   "Project to start with dotnet watch": "Project to start with dotnet watch",
-  "dotnet watch exited with code {0}. Press any key to close the terminal.": "dotnet watch exited with code {0}. Press any key to close the terminal.",
   "Attach to Process needs a C# extension for the debugger. Install {0}.": "Attach to Process needs a C# extension for the debugger. Install {0}.",
   "Could not list the running processes: {0}": "Could not list the running processes: {0}",
   "No running .NET processes found. Start the app first, then attach.": "No running .NET processes found. Start the app first, then attach.",

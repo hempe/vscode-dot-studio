@@ -162,7 +162,6 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 - **Changes it cannot apply restart the app** ("rude edits", e.g. a new field in a struct, a changed method signature in some cases): the terminal says "Restart is needed to apply the changes", the app stops and starts again with a new process.
 - **Start it again** for the same project to restart it: the old terminal is closed first.
 - **Stop it by closing the terminal** (the trash icon of the terminal, or Ctrl+C in it). That stops `dotnet watch` and the app.
-- **When `dotnet watch` fails** (it exits with an error, e.g. a project it cannot load), its terminal stays open with the output and says "dotnet watch exited with code N. Press any key to close the terminal."
 - **No debugger.** Breakpoints do not hit in an app started this way.
 - .NET Framework projects (`net48`, also with Mono) are not supported by `dotnet watch`: a message says so; use Start Without Debugging.
 - The HTTPS development certificate is checked as with the other ways of starting (see below).
