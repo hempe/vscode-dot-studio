@@ -1,7 +1,9 @@
 // Helpers for the checks of the Testing view (VS Code's own view: plain DOM in the window, not a webview). Rows are read with their
 // place in the tree (the names of their parents), so tests of the same name in several projects (FailsOnPurpose, SumsTheLines) are told
 // apart: a key is `Project > Namespace > Class > Test`, as the view nests them.
-import { runCommand } from './lib.mjs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, readlinkSync } from 'node:fs';
+import { check, runCommand } from './lib.mjs';
 
 export const STATES = /testing-(passed|failed|errored|error|queued|running|skipped|unset)-icon/;
 
@@ -197,3 +199,61 @@ export const hasResult = entry => ['passed', 'failed', 'errored', 'error', 'skip
 
 /** `entries` in a short form for a failure's detail */
 export const brief = entries => JSON.stringify(entries.map(e => `${e.key} [${e.state}]`));
+
+/**
+ * Linux: watches the processes of a Debug Test (vstest.console, the test host, vsdbg) from the click on, every 250 ms, for the log of
+ * a Debug Test that did not stop (CI: "Failed to attach to process: Unknown Error: 0x80131c08", the .NET debugger's timeout). Per
+ * process: when it came and went, its parent, executable, runtime (libcoreclr), temp folder and .NET variables, and whether its
+ * debugger pipes (clr-debug-pipe-<pid>-*, which vsdbg attaches through) are in /tmp. `stop()` returns the lines.
+ */
+export function watchAttach() {
+    if (process.platform !== 'linux') return { stop: () => '' };
+    const started = Date.now();
+    const read = file => { try { return readFileSync(file, 'utf8'); } catch (error) { return `(${error.code})`; } };
+    const exe = pid => { try { return readlinkSync(`/proc/${pid}/exe`); } catch (error) { return `(${error.code})`; } };
+    const seen = new Map();
+    const tick = () => {
+        let lines = [];
+        try { lines = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' }).split('\n').map(l => l.trim()).filter(l => /testhost|vsdbg|vstest\.console/i.test(l)); } catch { return; }
+        const at = ((Date.now() - started) / 1000).toFixed(1);
+        const pipes = (() => { try { return readdirSync('/tmp').filter(n => n.startsWith('clr-debug-pipe-')); } catch { return []; } })();
+        const alive = new Set();
+        for (const line of lines) {
+            const [pid, ppid] = line.split(/\s+/);
+            alive.add(pid);
+            const entry = seen.get(pid) ?? { pid, ppid, args: line.split(/\s+/).slice(2).join(' ').slice(0, 260), from: at };
+            if (!entry.exe) {
+                entry.exe = exe(pid);
+                entry.env = read(`/proc/${pid}/environ`).split('\0').filter(v => /^(TMPDIR|TMP|TEMP|DOTNET_|COMPlus_|CORECLR_|VSTEST_)/.test(v));
+            }
+            const coreclr = read(`/proc/${pid}/maps`).split('\n').map(l => l.split(/\s+/).pop()).find(f => /libcoreclr\.so$/.test(f ?? ''));
+            if (coreclr) entry.coreclr = coreclr;
+            if (pipes.some(n => n.startsWith(`clr-debug-pipe-${pid}-`))) entry.pipes ??= at;
+            seen.set(pid, entry);
+        }
+        for (const entry of seen.values()) if (!alive.has(entry.pid) && !entry.to) entry.to = at;
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return {
+        stop: () => {
+            clearInterval(timer);
+            tick();
+            return [...seen.values()].map(e => `${e.pid} (parent ${e.ppid}, ${e.from} s to ${e.to ?? 'still running'}${e.to ? ' s' : ''}) ${e.args}\n        exe ${e.exe}; runtime ${e.coreclr ?? '(no libcoreclr seen)'}; debugger pipes in /tmp ${e.pipes ? `from ${e.pipes} s` : 'never seen'}; env ${JSON.stringify(e.env)}`).join('\n      ');
+        },
+    };
+}
+
+/**
+ * The check that Debug Test of a VSTest test stops at its breakpoint. A known bug on GitHub's Ubuntu runner only (#68): there the
+ * test host doesn't wait for the debugger and runs to the end (not reproduced in an Ubuntu 26.04 container with the same SDK and
+ * C# extension), so there it is an expected failure (XFAIL, XPASS once fixed); everywhere else a plain check
+ */
+export function checkVsTestDebugStop(name, ok, detail = '') {
+    if (process.env.GITHUB_ACTIONS && process.platform === 'linux') {
+        const reason = "#68: the test host doesn't wait for the debugger on GitHub's Ubuntu runner only";
+        console.log(`${ok ? 'XPASS' : 'XFAIL'}  ${name}${ok ? ` (${reason}: it stopped, the known bug may be fixed: make it a plain check)` : ` (${reason}) ${detail}`}`);
+        return;
+    }
+    check(name, ok, detail);
+}

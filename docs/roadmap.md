@@ -12,6 +12,7 @@ What is left to do, in the order that makes sense. What has been built is in the
 Bugs are [GitHub issues labelled bug](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Abug), each with the version it affects; the ones still to confirm are labelled `needs-repro`.
 
 - [ ] **Windows: your own build tasks can report a path cut to its file name** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70), affects 1.3.0): a task of your own in `tasks.json` with `$msCompile` reports `\Order.cs` instead of the full path, so the entry is listed under Miscellaneous Files and a double-click opens nothing. `ForceNoAlign` and `-tl:off` did not stop it. The likely cause is ConPTY breaking the lines of the task's terminal (not confirmed, and possibly VS Code's to fix: then it moves to Upstream fixes). The extension's own Build commands don't have it.
+- [ ] Debug Test of VSTest tests doesn't stop at a breakpoint on GitHub's Ubuntu runner ([#68](https://github.com/hempe/vscode-dot-studio/issues/68)): the test host runs to the end without waiting for the debugger. Only seen there so far (check-multi-target-tests, check-run-settings; an expected failure in CI), not reproduced in an Ubuntu 26.04 container with the same SDK and C# extension. Next: log `startDebugging`'s answer for the attach and how long it took.
 
 ## Next
 
