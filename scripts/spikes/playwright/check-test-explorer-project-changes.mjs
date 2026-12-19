@@ -3,6 +3,8 @@
 // outside VS Code, as a branch switch or another editor would.
 // - a framework added to TargetFrameworks: its item comes as "not built yet", the built framework keeps its tests; taken out again,
 //   its item goes; no build runs for either (the new framework's output folder stays missing)
+// - a project file MSBuild can't read (a saved typo, #77): the item stays with its tests and says "The project file cannot be read:"
+//   with MSBuild's first error line; fixed and saved, the message goes and the tests are still there
 // - a project added to the solution (.slnx edited) is no test project until it gets a test package: then it is listed "not built yet"
 //   (its restore does not have the package yet), and after a build (Ctrl+Shift+B) its tests are there; taken out of the solution, it goes
 // - a framework whose runtime is not installed: the item says "net9.0: the .NET 9.0 runtime is not installed" instead of dotnet's
@@ -85,6 +87,24 @@ try {
         const removed = await waitFor(async () => !await projectRow('MSTestMtp (net8.0)') && !await projectRow('MSTestMtp (net10.0)') && !!await projectRow('MSTestMtp'), 60);
         check('taken out again: MSTestMtp is one item again, net8.0 gone', removed, JSON.stringify(await rowTexts()));
         check('nothing was built for net8.0', !existsSync(at('MSTestMtp', 'bin', 'Debug', 'net8.0')));
+    });
+
+    await part('a project file MSBuild cannot read, then fixed', async () => {
+        const unreadable = 'The project file cannot be read:';
+        const row = async () => (await rowTexts()).find(text => text.startsWith('MSTestMtp') && text.includes(unreadable));
+        // A saved typo in an end tag: MSB4025, the file is no XML MSBuild can load
+        writeFileSync(mtpProject, mtpOriginal.replace('</PropertyGroup>', '</PropertyGrup>'));
+        const marked = await waitFor(async () => !!await row(), 60);
+        check('MSTestMtp stays, saying the project file cannot be read', marked, JSON.stringify(await rowTexts()));
+        check('with MSBuild\'s error (MSB4025)', !!(await row())?.includes('MSB4025'), JSON.stringify(await rowTexts()));
+        const seen = await walk();
+        check('its tests stay listed', seen.includes('MtpAdds'), JSON.stringify(seen));
+
+        writeFileSync(mtpProject, mtpOriginal);
+        const recovered = await waitFor(async () => !!await projectRow('MSTestMtp') && !(await rowTexts()).some(text => text.includes(unreadable)), 60);
+        check('fixed and saved: the message goes', recovered, JSON.stringify(await rowTexts()));
+        const after = await walk();
+        check('and the tests are still there', after.includes('MtpAdds'), JSON.stringify(after));
     });
 
     await part('a project added to the solution gets a test package', async () => {

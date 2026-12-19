@@ -12,6 +12,23 @@ function packageReferences(projectXml: string): string[] {
     return [...projectXml.matchAll(/<PackageReference\b[^>]*\bInclude\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map(match => (match[1] ?? match[2]).toLowerCase());
 }
 
+/**
+ * The package ids a project text references without a condition, lower case: references in a conditional ItemGroup, a
+ * `<Choose>` or with their own Condition may be left out of every restore, so their absence says nothing
+ */
+function unconditionalPackageReferences(projectXml: string): string[] {
+    const unconditional = projectXml
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<Choose\b[\s\S]*?<\/Choose>/gi, '')
+        .replace(/<ItemGroup\b[^>]*\bCondition\s*=[^>]*>[\s\S]*?<\/ItemGroup>/gi, '');
+    return [...unconditional.matchAll(/<PackageReference\b[^>]*>/gi)]
+        .filter(([element]) => !/\bCondition\s*=/i.test(element))
+        .flatMap(([element]) => {
+            const match = /\bInclude\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(element);
+            return match ? [(match[1] ?? match[2]).toLowerCase()] : [];
+        });
+}
+
 /** Projects that look like test projects; MSBuild then tells whether they run on Microsoft.Testing.Platform */
 export function isTestProjectCandidate(projectXml: string): boolean {
     const references = packageReferences(projectXml);
@@ -44,7 +61,7 @@ export function projectTextWithBuildProps(projectPath: string, readFile: (file: 
 /**
  * Whether the project file references a test package that its last restore (`project.assets.json`) does not have: a package added
  * from outside (an edit, a branch switch) that no restore has seen. MSBuild then says it is no test project, since the package's props
- * that make it one are not imported yet. False when the assets file can't be read.
+ * that make it one are not imported yet. False when the assets file can't be read. Conditional references don't count (see unconditionalPackageReferences).
  */
 export function testPackagesNotRestored(projectXml: string, assetsJson: string): boolean {
     let restored: Set<string>;
@@ -55,7 +72,7 @@ export function testPackagesNotRestored(projectXml: string, assetsJson: string):
         return false;
     }
     const tests = new Set(TEST_PACKAGES.map(id => id.toLowerCase()));
-    return packageReferences(projectXml).some(id => tests.has(id) && !restored.has(id));
+    return unconditionalPackageReferences(projectXml).some(id => tests.has(id) && !restored.has(id));
 }
 
 const msbuildQueue = new RequestQueue(4);
@@ -210,14 +227,44 @@ function targetFrameworkProperty(msbuildJson: string): string | undefined {
     }
 }
 
+/** MSBuild could not evaluate the project (a typo in the XML, an SDK that global.json asks for and isn't installed, a missing import); the message is MSBuild's error output */
+export class ProjectReadError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'ProjectReadError';
+    }
+}
+
+/**
+ * MSBuild's JSON answer to `-getProperty`; ProjectReadError with its error output when it failed without one
+ * (with `-getProperty` it writes the errors to stderr, some older SDKs to stdout)
+ */
+export function msbuildOutput(error: Error | null, stdout: string, stderr: string): string {
+    if (!error) {
+        return stdout;
+    }
+    try {
+        JSON.parse(stdout);
+        return stdout;
+    } catch {
+        throw new ProjectReadError(stderr.trim() || stdout.trim() || error.message);
+    }
+}
+
 function getTestProperties(projectPath: string, configuration: string, extra: string[]): Promise<string> {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
         execFile('dotnet', [
             'msbuild', projectPath, '-nologo',
             '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:TargetPath', '-getProperty:VSTestConsolePath', '-getProperty:RunSettingsFilePath',
             '-getProperty:ProjectAssetsFile',
             `-property:Configuration=${configuration}`, ...extra, ...BACKGROUND_MSBUILD_ARGS,
-        ], { cwd: path.dirname(projectPath), timeout: 60000 }, (_error, stdout) => resolve(stdout ?? ''));
+        ], { cwd: path.dirname(projectPath), timeout: 60000 }, (error, stdout, stderr) => {
+            try {
+                resolve(msbuildOutput(error, stdout ?? '', stderr ?? ''));
+            } catch (readError) {
+                reject(readError);
+            }
+        });
     });
 }
 
@@ -246,7 +293,7 @@ export function testProjectFrom(projectPath: string, msbuildJson: string, framew
  * A multi-targeted project has no TargetPath as a whole: it is evaluated again for the framework chooseTestFramework
  * chooses, the solution's selected framework (`selectedFramework`) when the project targets it.
  */
-/** The target frameworks of a multi-targeted project; none for a project with one */
+/** The target frameworks of a multi-targeted project; none for a project with one. ProjectReadError when MSBuild can't read it */
 export async function testFrameworks(projectPath: string): Promise<string[]> {
     return multiTargetFrameworks(await getTestProperties(projectPath, 'Debug', ['-getProperty:TargetFramework', '-getProperty:TargetFrameworks']));
 }

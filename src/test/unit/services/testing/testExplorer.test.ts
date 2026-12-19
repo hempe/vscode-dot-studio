@@ -91,6 +91,7 @@ import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplor
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
 import { DEFAULT_RUN_SETTINGS } from '../../../../services/testing/runSettings';
+import { ProjectReadError } from '../../../../services/testing/testProjects';
 import { clrDebuggerMissing, monoDebugUnsupported } from '../../../../services/testing/monoVsTest';
 
 const recording = fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/testing-platform/X3.jsonl'), 'utf8')
@@ -544,6 +545,41 @@ describe('TestExplorer', () => {
             expect(mock.controller.items.get(nunit).error).toBe('Discovering tests failed: \nThe test host crashed.\nStack trace follows');
             expect(mock.controller.items.get(nunit).description).toBe('Discovering tests failed: The test host crashed.');
             expect(mock.controller.items.get(xunit2).description).toBe('');
+        });
+
+        it('errors only the projects without results when a host the run can\'t match to a project misses its runtime (older hosts name no App)', async () => {
+            const tests = vstestExplorer('XUnit2Tests-discover');
+            await tests.refresh(false);
+            const { encode, VsTestReader } = require('../../../../services/testing/vstestClient');
+            const { recording } = require('./vstestReplay');
+            const execution = recording('XUnit2Tests-run').filter((m: any) => m.MessageType.startsWith('TestExecution.'));
+            // One session for both: xUnit's host runs its tests, NUnit's host (net9.0) does not start and says so without an App line
+            (tests as any).deps.startVsTest = async (_project: unknown, port: number) => {
+                const socket = net.connect(port, '127.0.0.1');
+                const reader = new VsTestReader();
+                const say = (message: unknown) => socket.write(encode(message));
+                socket.on('connect', () => say({ MessageType: 'TestSession.Connected', Payload: null }));
+                socket.on('data', (chunk: Buffer) => {
+                    for (const message of reader.push(chunk) as any[]) {
+                        if (message.MessageType === 'ProtocolVersion') say({ MessageType: 'ProtocolVersion', Payload: 7 });
+                        if (message.MessageType.startsWith('TestExecution.') && !message.MessageType.endsWith('Callback')) {
+                            say({ MessageType: 'TestSession.Message', Payload: { MessageLevel: 2, Message: "Testhost process exited with error: The framework 'Microsoft.NETCore.App', version '9.0.0' (x64) was not found." } });
+                            execution.forEach(say);
+                        }
+                        if (message.MessageType === 'TestSession.Terminate') socket.end();
+                    }
+                });
+                return { kill: () => socket.destroy(), output: () => '' };
+            };
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [mock.controller.items.get(xunit2), mock.controller.items.get(nunit)], exclude: [] }, token);
+
+            const [testRun] = mock.runs;
+            expect(testRun.events).toContain('passed NoDiscountBelowTen');
+            expect(testRun.events).not.toContain('errored NoDiscountBelowTen');
+            expect(testRun.events).toContain('errored SumsTheLines');
+            expect(testRun.messages.get('SumsTheLines').message).toBe('net9.0: the .NET 9.0 runtime is not installed');
         });
 
         it('runs them and reports the results', async () => {
@@ -1099,6 +1135,82 @@ describe('TestExplorer follows changes to test project files without a build', (
 
         expect(mock.controller.items.get(projectPath).description).toBe(NOT_BUILT);
         expect(started).toEqual([]);
+    });
+
+    describe('a project file MSBuild cannot read (#77)', () => {
+        const msbuildError = '/repo/X3/X3.csproj(3,3): error MSB4025: The project file could not be loaded. Line 3, position 3.\nsecond line';
+        /** A test project whose file reads, then not (a saved typo), then again */
+        const breaking = (frameworks: string[] = []) => {
+            let broken = false;
+            const solution = changing({
+                frameworks: async () => { if (broken) throw new ProjectReadError(msbuildError); return frameworks; },
+                evaluate: async (p: string, _configuration: string, framework?: string) => {
+                    if (broken) throw new ProjectReadError(msbuildError);
+                    return { projectPath: p, targetPath: `/repo/X3/bin/Debug/${framework ?? 'net10.0'}/X3.dll`, testingPlatform: true, ...(framework ? { targetFramework: framework } : {}) };
+                },
+            });
+            return { ...solution, setBroken: (value: boolean) => { broken = value; } };
+        };
+
+        it('keeps the item and its tests, with MSBuild\'s first error line as the reason', async () => {
+            const solution = breaking();
+            await solution.tests.refresh(false);
+            const tests = outline(mock.controller.items.get(projectPath).children);
+            expect(tests).toContain('  MathTests :3');
+
+            solution.setBroken(true);
+            solution.tests.projectFilesChanged([projectPath]);
+            await settle(solution.tests);
+
+            expect(labels()).toEqual(['X3']);
+            const item = mock.controller.items.get(projectPath);
+            const reason = 'The project file cannot be read: /repo/X3/X3.csproj(3,3): error MSB4025: The project file could not be loaded. Line 3, position 3.';
+            expect(item.error).toBe(reason);
+            expect(item.description).toBe(reason);
+            expect(outline(item.children)).toEqual(tests);
+            expect(solution.built).toEqual([]);
+        });
+
+        it('keeps every framework of a multi-targeted project', async () => {
+            const solution = breaking(['net8.0', 'net10.0']);
+            solution.builtFrameworks.add('net8.0');
+            await solution.tests.refresh(false);
+
+            solution.setBroken(true);
+            solution.tests.projectFilesChanged([projectPath]);
+            await settle(solution.tests);
+
+            expect(labels()).toEqual(['X3 (net8.0)', 'X3 (net10.0)']);
+            expect(mock.controller.items.get(`${projectPath}|net8.0`).error).toMatch(/^The project file cannot be read: .*MSB4025/);
+        });
+
+        it('recovers once the file reads again', async () => {
+            const solution = breaking();
+            await solution.tests.refresh(false);
+            const tests = outline(mock.controller.items.get(projectPath).children);
+            solution.setBroken(true);
+            solution.tests.projectFilesChanged([projectPath]);
+            await settle(solution.tests);
+
+            solution.setBroken(false);
+            solution.tests.projectFilesChanged([projectPath]);
+            await settle(solution.tests);
+
+            const item = mock.controller.items.get(projectPath);
+            expect(item.error).toBeUndefined();
+            expect(item.description).toBe('');
+            expect(outline(item.children)).toEqual(tests);
+        });
+
+        it('says so on a refresh with a build too, without building', async () => {
+            const solution = breaking();
+            await solution.tests.refresh(false);
+            solution.setBroken(true);
+            await solution.tests.refresh(true);
+
+            expect(mock.controller.items.get(projectPath).error).toMatch(/^The project file cannot be read: /);
+            expect(solution.built).toEqual([]);
+        });
     });
 
     describe('a missing .NET runtime', () => {
