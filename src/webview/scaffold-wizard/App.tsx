@@ -91,7 +91,8 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
         const firstModel = init.models[0]?.fullName ?? '';
         setSelected(scaffolder);
         setModel(firstModel);
-        setContext(init.dbContexts[0]?.fullName ?? NEW_CONTEXT);
+        // Identity needs an IdentityDbContext: a new one unless you pick yours
+        setContext(scaffolder.id === 'identity' ? NEW_CONTEXT : init.dbContexts[0]?.fullName ?? NEW_CONTEXT);
         setProvider(init.provider);
         setName(defaultName(scaffolder.id, firstModel));
         setNameEdited(false);

@@ -18,7 +18,7 @@ Visual Studio's **Add > New Scaffolded Item...**: right-click a web project (one
 
 **Model class and DbContext:** the lists hold the classes of the project and of the projects it references (directly or through others), read from their `.cs` files: classes and records that are not static, abstract or generic. A class is listed as DbContext when it derives from `DbContext`, `IdentityDbContext<...>` or another DbContext of these projects. Types that only come from packages are not listed.
 
-**A new DbContext:** pick **New DbContext...** and keep or change the suggested name (`<RootNamespace>.Data.<Project>Context`, as Visual Studio suggests). The generator writes the class, registers it in `Program.cs` (`AddDbContext` with the provider) and adds a connection string to `appsettings.json`. Then add a migration and update the database (right-click > [Entity Framework](entity-framework.md)).
+**A new DbContext:** pick **New DbContext...** (Identity starts with it: its DbContext must derive from `IdentityDbContext`) and keep or change the suggested name (`<RootNamespace>.Data.<Project>Context`, as Visual Studio suggests). The generator writes the class, registers it in `Program.cs` (`AddDbContext` with the provider) and adds a connection string to `appsettings.json`. Then add a migration and update the database (right-click > [Entity Framework](entity-framework.md)).
 
 **Database provider:** SQL Server, SQLite, PostgreSQL or Azure Cosmos DB. For an existing DbContext it is the one the project (or a project it references) uses and cannot be changed; for a new DbContext you choose (SQL Server is preselected when the project has no provider yet, as in Visual Studio).
 

@@ -7,6 +7,7 @@
 //   the controller opens; the tool is in .config/dotnet-tools.json, the packages in Shop.Web.csproj
 // - the same name again: the wizard says it exists and stays open
 // - Razor Pages using Entity Framework (CRUD) into Pages/Products: no question (all there), the five pages with their PageModels
+// - Identity with a new DbContext (SQLite): the Identity packages asked for, Login and Register in Areas/Identity, Program.cs registers it
 // - `dotnet build` of Shop.Web succeeds with the generated files
 // Needs the .NET 10 SDK; restores from nuget.org.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -117,6 +118,24 @@ try {
         const asked = await modal(win, 2);
         check('without a question (tool and packages are there)', !asked, asked?.text);
         check('Index.cshtml opens', await until(async () => (await editorTabs(win)).includes('Index.cshtml'), 30), JSON.stringify(await editorTabs(win)));
+    });
+
+    await part('identity', async () => {
+        const wiz = await openScaffolder('Shop.Web', 'Identity');
+        check('Identity starts with a new DbContext, SQLite as the project uses',
+            await wiz.locator('#new-context').inputValue() === 'Shop.Web.Data.ShopWebContext' && /SQLite/.test(await wiz.locator('#provider').innerText()),
+            `${await wiz.locator('#new-context').inputValue().catch(() => '')} ${await wiz.locator('#provider').innerText().catch(() => '')}`);
+        await wiz.getByLabel('Account.Login', { exact: true }).check();
+        await wiz.getByLabel('Account.Register', { exact: true }).check();
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        const packages = await modal(win, 120);
+        check('the packages question lists the Identity packages', !!packages && /Microsoft\.AspNetCore\.Identity\.UI 10\./.test(packages.text)
+            && /Microsoft\.AspNetCore\.Identity\.EntityFrameworkCore 10\./.test(packages.text), packages?.text);
+        await packages?.press('Add Packages');
+        const account = join(web, 'Areas', 'Identity', 'Pages', 'Account');
+        check('Login and Register are written into Areas/Identity', await until(() => ['Login', 'Register'].every(p => existsSync(join(account, `${p}.cshtml`))), 420), JSON.stringify(list(account)));
+        check('with the new DbContext registered in Program.cs', await until(() => /AddDefaultIdentity/.test(read(join(web, 'Program.cs'))) && /ShopWebContext/.test(read(join(web, 'Program.cs'))), 30),
+            read(join(web, 'Program.cs')));
     });
 
     await part('build', async () => {

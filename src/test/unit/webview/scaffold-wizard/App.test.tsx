@@ -91,7 +91,7 @@ describe('scaffold wizard', () => {
         expect((sent.pop() as Extract<ScaffoldWizardRequest, { type: 'create' }>).request).toMatchObject({ scaffolder: 'apiControllerEmpty', name: 'OrdersController' });
     });
 
-    it('Identity: override all files, or the chosen ones', () => {
+    it('Identity: a new DbContext by default; override all files, or the chosen ones', () => {
         const { sent, receive } = renderWizard();
         choose('Identity');
         expect(screen.queryByLabelText('Model class')).toBeNull();
@@ -101,7 +101,7 @@ describe('scaffold wizard', () => {
         fireEvent.click(screen.getByLabelText('Account.Register'));
         fireEvent.click(screen.getByRole('button', { name: 'Add' }));
         expect((sent.pop() as Extract<ScaffoldWizardRequest, { type: 'create' }>).request).toMatchObject({
-            scaffolder: 'identity', dbContext: 'Shop.Web.ShopContext', identityFiles: ['Account.Login', 'Account.Register'],
+            scaffolder: 'identity', dbContext: 'Shop.Web.Data.ShopWebContext', newDbContext: true, identityFiles: ['Account.Login', 'Account.Register'],
         });
         receive({ type: 'busy', busy: false }); // the host's answer: the wizard stays open (the question was cancelled)
         fireEvent.click(screen.getByLabelText('Override all files'));
