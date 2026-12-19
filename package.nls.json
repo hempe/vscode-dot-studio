@@ -218,5 +218,6 @@
   "command.shinobi.http.sendRequest.title": "Send Request",
   "command.shinobi.http.selectEnvironment.title": "Select Environment",
   "command.shinobi.endpoints.generateRequest.title": "Generate Request",
-  "command.shinobi.endpoints.refresh.title": "Refresh"
+  "command.shinobi.endpoints.refresh.title": "Refresh",
+  "command.shinobi.solutionExplorer.addScaffoldedItem.title": "Add New Scaffolded Item..."
 }

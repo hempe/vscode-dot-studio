@@ -1,0 +1,95 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { classesIn, newDbContextName, scanProjectTypes } from '../../../../services/scaffolding/projectTypes';
+
+describe('classesIn', () => {
+    it('finds classes and records with their namespace (file-scoped and block) and tells DbContexts apart', () => {
+        const source = `using Microsoft.EntityFrameworkCore;
+namespace Shop.Web;
+
+// class Commented {}
+public class ShopContext(DbContextOptions<ShopContext> options) : DbContext(options)
+{
+    public DbSet<Product> Products => Set<Product>();
+}
+
+public class Product
+{
+    public string Name { get; set; } = "class NotAClass";
+}
+
+public sealed record Order(int Id);
+internal static class Helpers {}
+public abstract class EntityBase {}
+public class Repository<T> {}
+public partial class AppIdentityContext : IdentityDbContext<IdentityUser> {}
+`;
+        expect(classesIn(source)).toEqual([
+            { fullName: 'Shop.Web.ShopContext', name: 'ShopContext', kind: 'dbContext', base: 'DbContext' },
+            { fullName: 'Shop.Web.Product', name: 'Product', kind: 'model', base: undefined },
+            { fullName: 'Shop.Web.Order', name: 'Order', kind: 'model', base: undefined },
+            { fullName: 'Shop.Web.AppIdentityContext', name: 'AppIdentityContext', kind: 'dbContext', base: 'IdentityDbContext' },
+        ]);
+    });
+
+    it('block namespaces and classes without a namespace', () => {
+        const source = `namespace A.B {
+    public class One { }
+}
+namespace C {
+    class Two : Base { }
+}`;
+        expect(classesIn(source).map(c => c.fullName)).toEqual(['A.B.One', 'C.Two']);
+        expect(classesIn('public class Global {}').map(c => c.fullName)).toEqual(['Global']);
+    });
+
+    it('migrations and the model snapshot are no models', () => {
+        const source = `namespace M;
+public partial class Initial : Migration {}
+partial class ShopContextModelSnapshot : ModelSnapshot {}`;
+        expect(classesIn(source)).toEqual([]);
+    });
+});
+
+describe('scanProjectTypes', () => {
+    let root: string;
+    beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-types-')); });
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    const write = (file: string, content: string) => {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), content);
+    };
+
+    it('the classes of the project and the projects it references, not bin/obj or nested projects; DbContexts deriving from DbContexts of the project', () => {
+        write('Web/Web.csproj', '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><ProjectReference Include="..\\Data\\Data.csproj" /></ItemGroup></Project>');
+        write('Web/Models/Product.cs', 'namespace Web.Models; public class Product {}');
+        write('Web/obj/Debug/Gen.cs', 'namespace Web; public class Generated {}');
+        write('Web/bin/Debug/Copy.cs', 'namespace Web; public class Copied {}');
+        write('Web/Tools/Tools.csproj', '<Project />');
+        write('Web/Tools/Tool.cs', 'namespace Tools; public class Tool {}');
+        write('Web/AuditContext.cs', 'namespace Web; public class AuditContext : BaseContext {}');
+        write('Data/Data.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+        write('Data/BaseContext.cs', 'namespace Data; public class BaseContext : DbContext {}');
+        write('Data/Customer.cs', 'namespace Data; public class Customer {}');
+        const types = scanProjectTypes(path.join(root, 'Web/Web.csproj'));
+        expect(types.models.map(t => t.fullName).sort()).toEqual(['Data.Customer', 'Web.Models.Product']);
+        expect(types.dbContexts.map(t => t.fullName).sort()).toEqual(['Data.BaseContext', 'Web.AuditContext']);
+    });
+
+    it('a reference cycle does not loop', () => {
+        write('A/A.csproj', '<Project><ItemGroup><ProjectReference Include="../B/B.csproj" /></ItemGroup></Project>');
+        write('B/B.csproj', '<Project><ItemGroup><ProjectReference Include="../A/A.csproj" /></ItemGroup></Project>');
+        write('B/X.cs', 'namespace B; public class X {}');
+        expect(scanProjectTypes(path.join(root, 'A/A.csproj')).models.map(t => t.fullName)).toEqual(['B.X']);
+    });
+});
+
+describe('newDbContextName', () => {
+    it('Visual Studio\'s suggestion: <RootNamespace>.Data.<Project>Context', () => {
+        expect(newDbContextName('/w/Shop.Web/Shop.Web.csproj', '<Project />')).toBe('Shop.Web.Data.ShopWebContext');
+        expect(newDbContextName('/w/My-App/My-App.csproj', '<Project><PropertyGroup><RootNamespace>Contoso.App</RootNamespace></PropertyGroup></Project>'))
+            .toBe('Contoso.App.Data.MyAppContext');
+        expect(newDbContextName('/w/my-app/my-app.csproj', '<Project />')).toBe('my_app.Data.myappContext');
+    });
+});

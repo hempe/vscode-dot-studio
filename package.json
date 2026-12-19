@@ -920,6 +920,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.addScaffoldedItem",
+        "title": "%command.shinobi.solutionExplorer.addScaffoldedItem.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.updateServiceReference",
         "title": "%command.shinobi.solutionExplorer.updateServiceReference.title%",
         "category": ".NET"
@@ -1966,6 +1971,16 @@
           "group": "01_group@4"
         },
         {
+          "command": "shinobi.solutionExplorer.addScaffoldedItem",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && inWebProject && contextValue != 'unloaded' && contextValue != 'unavailable'",
+          "group": "02_group@7"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addScaffoldedItem",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && inWebProject",
+          "group": "01_group@6"
+        },
+        {
           "submenu": "shinobi.solutionExplorer.addAbove",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && inCompileOrder",
           "group": "02_group@1"
@@ -2260,6 +2275,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.addServiceReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addScaffoldedItem",
           "when": "false"
         },
         {

@@ -23,6 +23,7 @@
   "command.shinobi.solutionExplorer.chooseLaunchProfile.title": "设置启动配置文件...",
   "command.shinobi.solutionExplorer.openLaunchSettings.title": "打开启动设置",
   "command.shinobi.solutionExplorer.addServiceReference.title": "添加服务引用...",
+  "command.shinobi.solutionExplorer.addScaffoldedItem.title": "添加新搭建基架的项...",
   "command.shinobi.solutionExplorer.updateServiceReference.title": "更新服务引用",
   "command.shinobi.solutionExplorer.removeServiceReference.title": "移除服务引用",
   "command.shinobi.solutionExplorer.updateGrpcReference.title": "更新 gRPC 引用",
