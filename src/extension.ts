@@ -14,7 +14,7 @@ import { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditor
 import { ResxEditorProvider } from './webview/providers/ResxEditorProvider';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
-import { isExcluded } from './core/constants';
+import { isExcludedProjectFile } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
@@ -144,7 +144,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Handle specific file changes for targeted updates
     const handleFileChange = (uri: vscode.Uri, changeType: 'created' | 'changed' | 'deleted') => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath)))
+        // Not in bin, obj, node_modules...; a project under build/ or packages/ counts (#75)
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath)))
             return;
 
         const filePath = uri.fsPath;
@@ -613,7 +614,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(startupStatusBar);
     const launchSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
         const startupProject = DebugConfigService.getStartupProject();
@@ -631,7 +632,7 @@ export function activate(context: vscode.ExtensionContext) {
     // Directory.Build.props/targets change what every project below contains, Directory.Packages.props its package versions
     const buildPropsWatcher = vscode.workspace.createFileSystemWatcher('**/Directory.{Build.props,Build.targets,Packages.props}');
     const handleBuildPropsChange = async (uri: vscode.Uri) => {
-        if (isExcluded(uri.fsPath, rootOf(uri.fsPath))) {
+        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
         // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
