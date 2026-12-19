@@ -15,6 +15,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Code analysis](code-analysis.md) | More rules than the built-in ones (analyzer packages, `AnalysisMode`, `EnforceCodeStyleInBuild`), severities in `.editorconfig` and from Ctrl+., where the results show |
 | [Tests](tests.md) | The Test Explorer for Microsoft.Testing.Platform and VSTest projects: run, debug, run settings, code coverage, following project file changes, missing runtimes |
 | [NuGet](nuget.md) | Browse, Installed (with transitive packages), Updates, Consolidate, private feeds |
+| [.NET Tools](dotnet-tools.md) | Manage .NET Tools: Browse, Installed and Updates for the repository's tool manifest (`dotnet-tools.json`) and your global tools; Restore Tools after a clone |
 | [Templates](templates.md) | Add New Project and Add New Item |
 | [Configuration Manager](configuration-manager.md) | Solution configurations and platforms, and what each project builds in |
 | [Code Cleanup](code-cleanup.md) | Format, remove unused usings and apply `.editorconfig` fixes on a file, folder, project or solution |

@@ -90,7 +90,8 @@ export class PackageBrowseService {
      * Uses NuGet V3 API to search public and private feeds
      */
     static async searchPackages(options: PackageSearchOptions): Promise<NuGetPackage[]> {
-        if (!options.query || options.query.trim().length < 2) {
+        // Tools: an empty search lists the most downloaded (Browse of Manage .NET Tools when it opens)
+        if (!options.packageType && (!options.query || options.query.trim().length < 2)) {
             return [];
         }
 

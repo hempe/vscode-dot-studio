@@ -15,7 +15,15 @@ export const CSHARP_EXTENSIONS = {
     openSource: 'muhammad-sammy.csharp',
 } as const;
 
+/**
+ * JetBrains' ReSharper for VS Code. JetBrains advise turning Microsoft's C# extension off next to it; it brings its own language
+ * server and a `coreclr` debugger (after its setup and with a licence), but not the Roslyn server our refactorings, namespace updates,
+ * Attach to Process and the Error List's live results use (probed 2026-12-19 with 2026.3.2, docs/troubleshooting.md)
+ */
+export const RESHARPER_EXTENSION = 'JetBrains.resharper-code';
+
 const DISMISSED_KEY = 'shinobi.csharpExtensionCheck.dismissed';
+const RESHARPER_DISMISSED_KEY = 'shinobi.csharpExtensionCheck.resharperDismissed';
 
 export function hasCSharpExtension(): boolean {
     return Object.values(CSHARP_EXTENSIONS).some(id => vscode.extensions.getExtension(id) !== undefined);
@@ -30,7 +38,14 @@ export function recommendedCSharpExtension(): string {
 
 /** Warns (once, until dismissed) when no C# extension is installed and offers to install one */
 export async function checkCSharpExtension(context: vscode.ExtensionContext): Promise<void> {
-    if (hasCSharpExtension() || context.globalState.get<boolean>(DISMISSED_KEY)) {
+    if (hasCSharpExtension()) {
+        return;
+    }
+    if (vscode.extensions.getExtension(RESHARPER_EXTENSION)) {
+        await checkReSharperWithoutCSharp(context);
+        return;
+    }
+    if (context.globalState.get<boolean>(DISMISSED_KEY)) {
         return;
     }
 
@@ -50,6 +65,35 @@ export async function checkCSharpExtension(context: vscode.ExtensionContext): Pr
         await vscode.commands.executeCommand('workbench.extensions.installExtension', id);
     } else if (choice === dismiss) {
         await context.globalState.update(DISMISSED_KEY, true);
+    }
+}
+
+/**
+ * ReSharper for VS Code without a C# extension (JetBrains advise turning Microsoft's off): says once what stops working. The C#
+ * extension is usually installed and only turned off, so the button opens its page (Enable there, or Install when it is missing)
+ * instead of installing it
+ */
+async function checkReSharperWithoutCSharp(context: vscode.ExtensionContext): Promise<void> {
+    if (context.globalState.get<boolean>(RESHARPER_DISMISSED_KEY)) {
+        return;
+    }
+
+    const id = recommendedCSharpExtension();
+    log.info(`ReSharper for VS Code without a C# extension, pointing to ${id}`);
+
+    const show = t('Show {0}', id);
+    const dismiss = t("Don't Show Again");
+    const choice = await vscode.window.showWarningMessage(
+        t("ReSharper for VS Code is installed without a C# extension. This extension's refactorings, namespace updates, Attach to Process and live Error List need {0} or {1}. F5, Ctrl+F5 and Debug Tests go to ReSharper's debugger, which works only after ReSharper's setup and with its licence.",
+            CSHARP_EXTENSIONS.microsoft, CSHARP_EXTENSIONS.openSource),
+        show,
+        dismiss
+    );
+
+    if (choice === show) {
+        await vscode.commands.executeCommand('extension.open', id);
+    } else if (choice === dismiss) {
+        await context.globalState.update(RESHARPER_DISMISSED_KEY, true);
     }
 }
 

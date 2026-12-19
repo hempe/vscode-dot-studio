@@ -61,8 +61,30 @@ export interface ResxFile {
 
 const NAME = /[A-Za-z_:][-\w.:]*/y;
 
-function fail(message: string, offset: number): never {
-    throw new Error(`${message} (offset ${offset})`);
+/** What is wrong with a .resx file or an edit, as a code with its details: the extension host words it in the user's language */
+export type ResxProblem =
+    | { code: 'missing'; marker: string; line: number; column: number }
+    | { code: 'badEndTag' | 'badTag' | 'unclosedTag' | 'badAttribute' | 'equalsExpected' | 'quoteExpected' | 'unclosedAttribute'; line: number; column: number }
+    | { code: 'unexpectedEndTag' | 'notClosed'; name: string; line: number; column: number }
+    | { code: 'noResource' | 'notString'; name: string }
+    | { code: 'noRoot' };
+
+/** Thrown by the reader and the edits; its message is only the code (for the log) */
+export class ResxError extends Error {
+    constructor(readonly problem: ResxProblem) {
+        super(problem.code);
+        this.name = 'ResxError';
+    }
+}
+
+/** A problem of the reader, without its position (added from the offset) */
+type Located = ResxProblem extends infer P ? P extends { line: number } ? Omit<P, 'line' | 'column'> : never : never;
+
+/** Line and column (from 1) of an offset of the text */
+function position(text: string, offset: number): { line: number; column: number } {
+    const before = text.slice(0, offset);
+    const lineStart = Math.max(before.lastIndexOf('\n'), before.lastIndexOf('\r')) + 1;
+    return { line: (before.match(/\r\n|\r|\n/g) ?? []).length + 1, column: offset - lineStart + 1 };
 }
 
 /** The elements of the text (positions only); comments, CDATA, processing instructions and the doctype are skipped */
@@ -70,10 +92,14 @@ function parseXml(text: string): XmlElement[] {
     const top: XmlElement[] = [];
     const open: XmlElement[] = [];
     let i = 0;
+    // A declaration (not an arrow): only that makes `never` narrow at the call sites
+    function fail(problem: Located, offset: number): never {
+        throw new ResxError({ ...problem, ...position(text, offset) } as ResxProblem);
+    }
     const skipTo = (marker: string, from: number) => {
         const at = text.indexOf(marker, from);
         if (at < 0) {
-            fail(`${marker} missing`, from);
+            fail({ code: 'missing', marker }, from);
         }
         return at + marker.length;
     };
@@ -94,12 +120,12 @@ function parseXml(text: string): XmlElement[] {
             NAME.lastIndex = lt + 2;
             const match = NAME.exec(text);
             if (!match) {
-                fail('Bad end tag', lt);
+                fail({ code: 'badEndTag' }, lt);
             }
             const close = skipTo('>', lt + 2);
             const element = open.pop();
             if (!element || element.name !== match[0]) {
-                fail(`Unexpected </${match[0]}>`, lt);
+                fail({ code: 'unexpectedEndTag', name: match[0] }, lt);
             }
             element.contentEnd = lt;
             element.end = close;
@@ -108,7 +134,7 @@ function parseXml(text: string): XmlElement[] {
             NAME.lastIndex = lt + 1;
             const match = NAME.exec(text);
             if (!match) {
-                fail('Bad tag', lt);
+                fail({ code: 'badTag' }, lt);
             }
             let j = lt + 1 + match[0].length;
             const attributes: XmlAttribute[] = [];
@@ -118,7 +144,7 @@ function parseXml(text: string): XmlElement[] {
                     j++;
                 }
                 if (j >= text.length) {
-                    fail('Unclosed tag', lt);
+                    fail({ code: 'unclosedTag' }, lt);
                 }
                 if (text.startsWith('/>', j)) {
                     selfClosing = true;
@@ -132,14 +158,14 @@ function parseXml(text: string): XmlElement[] {
                 NAME.lastIndex = j;
                 const attribute = NAME.exec(text);
                 if (!attribute) {
-                    fail('Bad attribute', j);
+                    fail({ code: 'badAttribute' }, j);
                 }
                 j += attribute[0].length;
                 while (/\s/.test(text[j] ?? '')) {
                     j++;
                 }
                 if (text[j] !== '=') {
-                    fail('= expected', j);
+                    fail({ code: 'equalsExpected' }, j);
                 }
                 j++;
                 while (/\s/.test(text[j] ?? '')) {
@@ -147,11 +173,11 @@ function parseXml(text: string): XmlElement[] {
                 }
                 const quote = text[j];
                 if (quote !== '"' && quote !== '\'') {
-                    fail('Quote expected', j);
+                    fail({ code: 'quoteExpected' }, j);
                 }
                 const valueEnd = text.indexOf(quote, j + 1);
                 if (valueEnd < 0 || text.slice(j + 1, valueEnd).includes('<')) {
-                    fail('Unclosed attribute', j);
+                    fail({ code: 'unclosedAttribute' }, j);
                 }
                 attributes.push({ name: attribute[0], value: decode(text.slice(j + 1, valueEnd)), valueStart: j + 1, valueEnd });
                 j = valueEnd + 1;
@@ -165,7 +191,7 @@ function parseXml(text: string): XmlElement[] {
         }
     }
     if (open.length) {
-        fail(`<${open[open.length - 1].name}> not closed`, open[open.length - 1].start);
+        fail({ code: 'notClosed', name: open[open.length - 1].name }, open[open.length - 1].start);
     }
     return top;
 }
@@ -258,10 +284,10 @@ function entryOf(file: ResxFile, name: string): ResxEntry | undefined {
 function editable(file: ResxFile, name: string): ResxEntry {
     const entry = entryOf(file, name);
     if (!entry) {
-        throw new Error(`No resource named ${name}`);
+        throw new ResxError({ code: 'noResource', name });
     }
     if (entry.readOnly) {
-        throw new Error(`${name} is not a string`);
+        throw new ResxError({ code: 'notString', name });
     }
     return entry;
 }
@@ -356,7 +382,7 @@ export function addEntryEdits(text: string, entry: { name: string; value: string
     }
     const file = parseResx(text);
     if (!file.root) {
-        throw new Error('Not a .resx file: <root> missing');
+        throw new ResxError({ code: 'noRoot' });
     }
     const element = dataElement(file, entry.name, entry.value, entry.comment);
     const last = file.entries[file.entries.length - 1]?.element ?? file.root.children[file.root.children.length - 1];

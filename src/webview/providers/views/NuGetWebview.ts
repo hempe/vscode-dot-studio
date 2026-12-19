@@ -4,11 +4,15 @@ import { getNonce } from './nonce';
 import { t, webviewL10n, webviewLanguage } from '../../../core/i18n';
 export class NuGetWebview {
 
-    /** `includePrerelease`: how "Include prerelease" starts (setting `shinobi.nuget.includePrerelease`) */
+    /**
+     * `includePrerelease`: how "Include prerelease" starts (setting `shinobi.nuget.includePrerelease`); `view`: `tools` for
+     * Manage .NET Tools, which runs in the same bundle (its lists and details are the NuGet manager's)
+     */
     public static getHtmlForWebview(
         extensionUri: vscode.Uri,
         webview: vscode.Webview,
-        includePrerelease = false): string {
+        includePrerelease = false,
+        view: 'packages' | 'tools' = 'packages'): string {
 
         const codiconsCss = webview.asWebviewUri(vscode.Uri.joinPath(
             extensionUri, 'out', 'webview', 'codicons', 'codicon.css'
@@ -27,7 +31,7 @@ export class NuGetWebview {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} https: data:; connect-src https://api.nuget.org; form-action 'none'; base-uri 'none';">
-    <title>${t('NuGet Package Manager')}</title>
+    <title>${view === 'tools' ? t('.NET Tools') : t('NuGet Package Manager')}</title>
     <link href="${codiconsCss}" rel="stylesheet">
     <style>
         ${allScrollbarsCss()}
@@ -49,7 +53,7 @@ export class NuGetWebview {
     </style>
 </head>
 <body>
-    <div id="root" data-include-prerelease="${includePrerelease}"></div>
+    <div id="root" data-include-prerelease="${includePrerelease}" data-view="${view}"></div>
     <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

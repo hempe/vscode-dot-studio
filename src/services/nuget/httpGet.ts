@@ -6,6 +6,8 @@ export interface HttpResult {
     body: string;
     statusCode: number;
     etag?: string;
+    /** With `raw`: the body's bytes as they came (`body` is then empty) */
+    bytes?: Buffer;
 }
 
 export interface HttpGetOptions {
@@ -17,6 +19,8 @@ export interface HttpGetOptions {
     /** Bytes of the (compressed) answer; more fails the request */
     maxBytes?: number;
     maxRedirects?: number;
+    /** The bytes instead of the text (a package, not JSON) */
+    raw?: boolean;
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
@@ -71,7 +75,9 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                 });
                 response.on('end', () => {
                     try {
-                        resolve({ statusCode: status, body: responseText(chunks, response.headers['content-encoding']), etag: response.headers['etag'] });
+                        resolve(options.raw
+                            ? { statusCode: status, body: '', bytes: Buffer.concat(chunks), etag: response.headers['etag'] }
+                            : { statusCode: status, body: responseText(chunks, response.headers['content-encoding']), etag: response.headers['etag'] });
                     } catch (error) {
                         reject(error);
                     }

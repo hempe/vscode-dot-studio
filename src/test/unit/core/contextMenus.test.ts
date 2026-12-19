@@ -178,10 +178,13 @@ describe('contextMenus', () => {
         expect(entries[0].when).toContain("nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded'");
         expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.addMigration',
+            'shinobi.solutionExplorer.listMigrations',
             'shinobi.solutionExplorer.updateDatabase',
             'shinobi.solutionExplorer.updateDatabaseToMigration',
             'shinobi.solutionExplorer.generateScript',
+            'shinobi.solutionExplorer.bundleMigrations',
             'shinobi.solutionExplorer.removeMigration',
+            'shinobi.solutionExplorer.optimizeDbContext',
         ]);
     });
 

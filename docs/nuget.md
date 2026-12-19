@@ -5,6 +5,7 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 - Right-click a **project** (or its Dependencies / Packages node) > **Manage NuGet Packages...**: packages of that project.
 - Right-click the **solution** > **Manage NuGet Packages...**: packages of all projects, with the Consolidate tab.
 - Right-click a **package** under Dependencies > Packages > **Update...**: the project's manager on the Updates tab with that package selected (on Installed when it has no update), as in Visual Studio. A manager that is already open goes to the package.
+- .NET tools (`dotnet ef`, `dotnet csharpier`) have their own tab with the same lists: right-click the solution > **Manage .NET Tools...**, see [.NET Tools](dotnet-tools.md).
 
 ## Tabs
 
@@ -118,7 +119,7 @@ After Consolidate or Update Selected, the Installed and Updates tabs show the ne
 
 ### Edits made outside the extension
 
-Edits to `Directory.Packages.props`, to any file it imports (directly or through other imports, also one that only defines properties used as versions), or to another props file that defines package versions, made by hand or by `git checkout`, show in the tree and in open NuGet managers after a moment (the projects are evaluated again). Imports whose path depends on properties other than `$(MSBuildThisFileDirectory)` are not followed. A props file outside the opened folder is checked when you switch to the NuGet manager (the tree shows its changes after that, or after a project file changes). A props file that imports no package versions yet is not watched until it has one.
+Edits to `Directory.Packages.props`, to any file it imports (directly or through other imports, also one that only defines properties used as versions), or to another props file that defines package versions, made by hand or by `git checkout`, show in the tree and in open NuGet managers after a moment (the projects that use the file are evaluated again: those whose `Directory.Packages.props` is the file or imports it, and those below it). Imports whose path depends on properties other than `$(MSBuildThisFileDirectory)` are not followed. A props file outside the opened folder is checked when you switch to the NuGet manager (the tree shows its changes after that, or after a project file changes). A props file that imports no package versions yet is not watched until it has one.
 
 ## Private feeds
 

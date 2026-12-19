@@ -594,6 +594,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.dotnetTools.open",
+        "title": "%command.shinobi.dotnetTools.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.dotnetTools.restore",
+        "title": "%command.shinobi.dotnetTools.restore.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.options.open",
         "title": "%command.shinobi.options.open.title%",
         "category": ".NET"
@@ -831,6 +841,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.manageDotnetTools",
+        "title": "%command.shinobi.solutionExplorer.manageDotnetTools.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
         "title": "%command.shinobi.solutionExplorer.convertToCentralPackageManagement.title%",
         "category": ".NET"
@@ -943,6 +958,21 @@
       {
         "command": "shinobi.solutionExplorer.generateScript",
         "title": "%command.shinobi.solutionExplorer.generateScript.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.listMigrations",
+        "title": "%command.shinobi.solutionExplorer.listMigrations.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.bundleMigrations",
+        "title": "%command.shinobi.solutionExplorer.bundleMigrations.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.optimizeDbContext",
+        "title": "%command.shinobi.solutionExplorer.optimizeDbContext.title%",
         "category": ".NET"
       },
       {
@@ -1127,9 +1157,14 @@
           "group": "02_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
+          "command": "shinobi.solutionExplorer.manageDotnetTools",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
           "group": "02_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "group": "02_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.build",
@@ -2127,6 +2162,10 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.manageDotnetTools",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
           "when": "false"
         },
@@ -2216,6 +2255,18 @@
         },
         {
           "command": "shinobi.solutionExplorer.generateScript",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.listMigrations",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.bundleMigrations",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.optimizeDbContext",
           "when": "false"
         },
         {
@@ -2343,20 +2394,32 @@
           "group": "01_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabase",
+          "command": "shinobi.solutionExplorer.listMigrations",
           "group": "01_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
+          "command": "shinobi.solutionExplorer.updateDatabase",
           "group": "01_group@3"
         },
         {
-          "command": "shinobi.solutionExplorer.generateScript",
+          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
           "group": "01_group@4"
         },
         {
-          "command": "shinobi.solutionExplorer.removeMigration",
+          "command": "shinobi.solutionExplorer.generateScript",
           "group": "01_group@5"
+        },
+        {
+          "command": "shinobi.solutionExplorer.bundleMigrations",
+          "group": "01_group@6"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeMigration",
+          "group": "01_group@7"
+        },
+        {
+          "command": "shinobi.solutionExplorer.optimizeDbContext",
+          "group": "01_group@8"
         }
       ],
       "shinobi.solutionExplorer.addAbove": [
