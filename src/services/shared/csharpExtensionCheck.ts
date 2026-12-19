@@ -38,20 +38,33 @@ export function recommendedCSharpExtension(): string {
         : CSHARP_EXTENSIONS.openSource;
 }
 
+/** The folders of an extensions folder's `.obsolete` (`{ "<folder>": true }`): extensions uninstalled but not yet removed */
+function readObsolete(folder: string): Set<string> {
+    try {
+        const obsolete: unknown = JSON.parse(fs.readFileSync(path.join(folder, '.obsolete'), 'utf8'));
+        return new Set(obsolete && typeof obsolete === 'object' ? Object.keys(obsolete).filter(key => (obsolete as Record<string, unknown>)[key]) : []);
+    } catch {
+        return new Set();
+    }
+}
+
 /**
  * The C# extension that is installed but turned off (the recommended one first), or undefined. The API lists enabled extensions only;
  * the extensions folder's `extensions.json` (next to the enabled extensions installed there, this one included) lists every installed
- * one. Undefined where it cannot be read (a development host whose other extensions are built in, a remote window): Install then
+ * one. An entry counts only while its folder is there and not in `.obsolete` (uninstalled, removed at a later start). Undefined where
+ * it cannot be read (a development host whose other extensions are built in, a remote window): Install then
  */
 export function turnedOffCSharpExtension(): string | undefined {
     const installed = new Set<string>();
     for (const folder of new Set(vscode.extensions.all.map(extension => path.dirname(extension.extensionPath)))) {
         try {
             const entries: unknown = JSON.parse(fs.readFileSync(path.join(folder, 'extensions.json'), 'utf8'));
+            const obsolete = readObsolete(folder);
             for (const entry of Array.isArray(entries) ? entries : []) {
-                const id = (entry as { identifier?: { id?: unknown } })?.identifier?.id;
-                if (typeof id === 'string') {
-                    installed.add(id.toLowerCase());
+                const { identifier, relativeLocation } = entry as { identifier?: { id?: unknown }; relativeLocation?: unknown };
+                if (typeof identifier?.id === 'string' && typeof relativeLocation === 'string'
+                    && !obsolete.has(relativeLocation) && fs.existsSync(path.join(folder, relativeLocation))) {
+                    installed.add(identifier.id.toLowerCase());
                 }
             }
         } catch {
