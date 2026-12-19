@@ -66,6 +66,8 @@
   "Name of the migration": "Name of the migration",
   "AddCustomerTable": "AddCustomerTable",
   "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.": "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.",
+  "ReSharper for VS Code is installed without a C# extension. This extension's refactorings, namespace updates, Attach to Process and live Error List need {0} or {1}. F5, Ctrl+F5 and Debug Tests go to ReSharper's debugger, which works only after ReSharper's setup and with its licence.": "ReSharper for VS Code is installed without a C# extension. This extension's refactorings, namespace updates, Attach to Process and live Error List need {0} or {1}. F5, Ctrl+F5 and Debug Tests go to ReSharper's debugger, which works only after ReSharper's setup and with its licence.",
+  "Show {0}": "Show {0}",
   "OmniSharp cannot load .slnx solutions, so C# IntelliSense will not work. Switch this workspace to the Roslyn language server (\"dotnet.server.useOmnisharp\": false)?": "OmniSharp cannot load .slnx solutions, so C# IntelliSense will not work. Switch this workspace to the Roslyn language server (\"dotnet.server.useOmnisharp\": false)?",
   "Reload the window to start the Roslyn language server.": "Reload the window to start the Roslyn language server.",
   "Service references need dotnet-svcutil. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.": "Service references need dotnet-svcutil. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.",
