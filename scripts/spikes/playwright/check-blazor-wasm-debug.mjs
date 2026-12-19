@@ -155,6 +155,42 @@ function debugging(win, folder) {
     return { waitFor, setBreakpoint, stopsAt, stop, state, startup: () => JSON.parse(readFileSync(join(folder, '.vscode/launch.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).configurations.find(c => c.name === 'Startup') };
 }
 
+/**
+ * Diagnostic (prints, checks nothing): how long the browser F5 uses takes to open its DevTools port when started as the JavaScript
+ * debugger starts it. The C# extension gives the browser 30 s (its `timeout`); on GitHub's Ubuntu runner Edge did not answer in time
+ * (run 50526483786: "Could not connect to debug target ... Could not find any debuggable target")
+ */
+async function browserStartup() {
+    const candidates = process.platform === 'win32'
+        ? [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean).map(root => join(root, 'Microsoft\\Edge\\Application\\msedge.exe'))
+        : ['microsoft-edge', 'microsoft-edge-stable', 'google-chrome', 'google-chrome-stable', 'chromium', 'brave'].flatMap(name => {
+            try { return [execSync(`command -v ${name}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()]; } catch { return []; }
+        });
+    const browser = candidates.find(file => existsSync(file));
+    if (!browser) { console.log('NOTE  browser: none found'); return; }
+    const profileDir = mkdtempSync(join(tempRoot, 'shinobi-browser-probe-'));
+    const port = 9333;
+    const { spawn } = await import('node:child_process');
+    const started = Date.now();
+    const child = spawn(browser, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', 'about:blank'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', d => { output += d; });
+    child.stderr.on('data', d => { output += d; });
+    let exited;
+    child.on('exit', code => { exited = code; });
+    let version;
+    while (Date.now() - started < 120000 && exited === undefined && !version) {
+        version = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) }).then(r => r.json(), () => undefined);
+        if (!version) await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    console.log(`NOTE  browser ${browser}: ${version ? `DevTools port open after ${((Date.now() - started) / 1000).toFixed(1)} s (${version.Browser})` : exited !== undefined ? `exited with ${exited} after ${((Date.now() - started) / 1000).toFixed(1)} s` : 'no DevTools port after 120 s'}`);
+    if (!version) console.log(output.split(/\r?\n/).slice(0, 30).map(line => `      ${line}`).join('\n'));
+    child.kill();
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    rmSync(profileDir, { recursive: true, force: true, maxRetries: 5 });
+}
+if (process.env.CI) await browserStartup();
+
 const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'exit 0' : `pkill -f "${work}" || true`); } catch { /* none */ } };
 
 // Microsoft's C# extension
