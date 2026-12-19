@@ -1,20 +1,27 @@
 // docs/run-and-debug.md, "Blazor WebAssembly": F5 on a Blazor WebAssembly app debugs its code in the browser, in the real VS Code with
-// the C# extension and a Chromium-based browser (locally whatever findChromiumBrowser finds first, Brave here; on GitHub's runners
-// Chrome on Linux, Edge on Windows). The apps come from `dotnet new` (blazorwasm, and blazor -int WebAssembly) in one .slnx; their
-// Counter page counts once a second (Greeter.Next from a timer), so breakpoints hit without a click in the browser.
+// the C# extension and a Chromium-based browser (locally whatever findChromiumBrowser finds first; on GitHub's runners Edge on both
+// systems). The apps come from `dotnet new` (blazorwasm, and blazor -int WebAssembly) of the SDK on PATH (11 on the runners) in one .slnx;
+// their Counter page counts once a second (Greeter.Next from a timer), so breakpoints hit without a click in the browser.
 // Microsoft's C# extension:
 // - Set as Startup Project on the standalone WasmApp asks for the profile; with "other" launch.json's Startup is a blazorwasm entry
 //   with that profile's page (http://localhost:5299/counter) and the browser
-// - F5 stops in Counter.razor's @code and in Greeter.cs, both in the browser's code (not the server's session); Stop ends the app
+// - F5 stops in Counter.razor's @code and in Greeter.cs, both in the browser's code (not the server's session); Stop ends the app,
+//   also .NET 11's development server on Linux (#80)
 // - Ctrl+F5 starts it without the debugger: it answers on 5299, opens the page in the default browser (a fake xdg-open here), and does
 //   not stop at the breakpoints
 // - the server of the Blazor Web App (WebApp): F5 stops in its Program.cs and, after Continue, in WebApp.Client's Counter.razor
-// The Open VSX C# extension (netcoredbg): F5 on WasmApp turns csharp.wasm.debug.useVSDbg off in the workspace and stops in Counter.razor
+// The Open VSX C# extension (netcoredbg), which debugs the browser's code only through the app's debugging proxy (#78):
+// - with .NET 11's template (the Gateway, no proxy): a message says so, F5 runs the app without stopping, Stop ends it
+// - with the DevServer package (.NET 10's template; swapped in on SDK 11): F5 turns csharp.wasm.debug.useVSDbg off in the workspace and
+//   stops in Counter.razor
+// On GitHub's Ubuntu runner Edge's sandbox helper is not setuid root, and Edge aborts at start ("The SUID sandbox helper binary was
+// found, but is not configured correctly", run 50534939658): the check sets it up as Edge's package does, and says how long the browser
+// takes to open its DevTools port (the C# extension waits 30 s)
 import { execSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts } from './lib.mjs';
 
 // The apps, once; each VS Code gets a copy
 const source = mkdtempSync(join(tempRoot, 'shinobi-blazor-src-'));
@@ -119,6 +126,11 @@ function debugging(win, folder) {
     const setBreakpoint = async (file, line) => {
         await openFile(file, line);
         const before = await glyphs();
+        // each file gets one breakpoint: one already there (Remove All Breakpoints did not reach it) would be toggled off by F9
+        if (before > 0) {
+            check(`a breakpoint in ${file} at line ${line} (already set)`, true);
+            return;
+        }
         await editor().locator('.view-lines').first().focus().catch(() => {});
         await win.keyboard.press('F9');
         check(`a breakpoint in ${file} at line ${line}`, await waitFor(async () => await glyphs() > before, 5));
@@ -156,11 +168,20 @@ function debugging(win, folder) {
 }
 
 /**
- * Diagnostic (prints, checks nothing): how long the browser F5 uses takes to open its DevTools port when started as the JavaScript
- * debugger starts it. The C# extension gives the browser 30 s (its `timeout`); on GitHub's Ubuntu runner Edge did not answer in time
- * (run 50526483786: "Could not connect to debug target ... Could not find any debuggable target")
+ * CI: whether the browser F5 uses opens its DevTools port when started as the JavaScript debugger starts it, and how fast (the C#
+ * extension waits 30 s, its `timeout`). On GitHub's Ubuntu runner Edge aborted at once (run 50534939658): its sandbox helper is not
+ * setuid root there, as Edge's package would set it up
  */
 async function browserStartup() {
+    const sandbox = '/opt/microsoft/msedge/msedge-sandbox';
+    if (process.platform === 'linux' && existsSync(sandbox)) {
+        try {
+            execSync(`sudo -n chown root:root ${sandbox} && sudo -n chmod 4755 ${sandbox}`, { stdio: ['ignore', 'pipe', 'pipe'] });
+            console.log(`NOTE  ${sandbox} set up as setuid root (the runner image's was not)`);
+        } catch (error) {
+            console.log(`NOTE  could not set up ${sandbox}: ${String(error.stderr ?? error).trim()}`);
+        }
+    }
     const candidates = process.platform === 'win32'
         ? [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean).map(root => join(root, 'Microsoft\\Edge\\Application\\msedge.exe'))
         : ['microsoft-edge', 'microsoft-edge-stable', 'google-chrome', 'google-chrome-stable', 'chromium', 'brave'].flatMap(name => {
@@ -185,6 +206,7 @@ async function browserStartup() {
     }
     console.log(`NOTE  browser ${browser}: ${version ? `DevTools port open after ${((Date.now() - started) / 1000).toFixed(1)} s (${version.Browser})` : exited !== undefined ? `exited with ${exited} after ${((Date.now() - started) / 1000).toFixed(1)} s` : 'no DevTools port after 120 s'}`);
     if (!version) console.log(output.split(/\r?\n/).slice(0, 30).map(line => `      ${line}`).join('\n'));
+    check('the browser starts and opens its DevTools port (what the C# extension waits for)', !!version);
     child.kill();
     await new Promise(resolve => setTimeout(resolve, 1000));
     rmSync(profileDir, { recursive: true, force: true, maxRetries: 5 });
@@ -280,8 +302,38 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
         await settle(win, tree);
         await expandPath(win, tree, ['Blazor']);
         const d = debugging(win, ws.folder);
-        await part('Open VSX: F5 on WasmApp stops in the browser\'s .razor', async () => {
+        const projectFile = join(ws.folder, 'WasmApp/WasmApp.csproj');
+        const gateway = /Microsoft\.AspNetCore\.Components\.Gateway/.test(readFileSync(projectFile, 'utf8'));
+        if (!gateway) console.log('NOTE  WasmApp has the DevServer (an SDK before 11): the part without the debugging proxy is skipped');
+        else await part('Open VSX: .NET 11\'s template (no debugging proxy) runs without the browser debugger and says why', async () => {
             await contextMenu(win, tree, 'WasmApp', ['Set as Startup Project']);
+            await pickQuick(win, /^http\b/);
+            const toast = await waitForToast(win, /has no debugging proxy/, 60);
+            check('a message says that WasmApp has no debugging proxy', !!toast, toast ? '' : 'no toast');
+            let startup;
+            await d.waitFor(async () => { try { startup = d.startup(); } catch { /* not yet */ } return startup?.type === 'dotnet-run'; }, 60);
+            check('launch.json\'s Startup runs the app without the browser debugger', startup?.type === 'dotnet-run', JSON.stringify(startup));
+            await clearToasts(win);
+            await d.setBreakpoint('WasmApp/Pages/Counter.razor', COUNTER_LINE);
+            await runCommand(win, 'View: Show Run and Debug');
+            await runCommand(win, 'Debug: Start Debugging');
+            check('F5: the app answers on the profile\'s port 5298', await d.waitFor(() => answers('http://localhost:5298/'), 240));
+            await win.waitForTimeout(8000);
+            check('F5: it does not stop in the browser\'s code', !(await d.state()).paused, JSON.stringify(await d.state()));
+            await d.stop(5298);
+            await runCommand(win, 'Debug: Remove All Breakpoints');
+        });
+        if (gateway) {
+            // the DevServer for the next part, as in .NET 10's template: it has the debugging proxy
+            writeFileSync(projectFile, readFileSync(projectFile, 'utf8').replace('Microsoft.AspNetCore.Components.Gateway', 'Microsoft.AspNetCore.Components.WebAssembly.DevServer'));
+            sh('dotnet restore WasmApp/WasmApp.csproj', ws.folder);
+        }
+        await part('Open VSX: F5 on WasmApp stops in the browser\'s .razor', async () => {
+            // Run and Debug took the side bar: the Solution Explorer's webview is a new frame when it shows again
+            const explorer = await openSolutionExplorer(win);
+            await settle(win, explorer);
+            // after the part before, WasmApp is the startup project already: its menu has Set Launch Profile... instead
+            await contextMenu(win, explorer, 'WasmApp', [gateway ? 'Set Launch Profile...' : 'Set as Startup Project']);
             await pickQuick(win, /^http\b/);
             await d.waitFor(async () => { try { return d.startup()?.type === 'blazorwasm'; } catch { return false; } }, 60);
             const settings = await d.waitFor(async () => /"csharp\.wasm\.debug\.useVSDbg":\s*false/.test(readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8')), 30);
