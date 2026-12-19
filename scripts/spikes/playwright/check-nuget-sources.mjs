@@ -1,6 +1,7 @@
 // manual-testing.md, NuGet manager: the Sources tab (setting shinobi.nuget.packageSources) lists the feeds with their files, the checkbox disables and enables a source
 // (`dotnet nuget list source` agrees, Browse's dropdown follows), Add writes the user's config or the solution's nuget.config, a duplicate name and a bad address show the
-// problem, Remove asks first and edits the file that defined it; with the setting off there is no tab. The Package source dropdown of Browse searches one feed; on Updates it
+// problem, Remove asks first and edits the file that defined it; with the setting off there is no tab. The Package source dropdown of Browse searches one feed; on Installed
+// every package stays listed with the chosen feed's versions (PrivLib: 2.0.0 from Priv, only its installed 1.0.0 from nuget.org), and the choice holds on Updates, where it
 // filters the list to one feed's packages; Refresh shows a package published meanwhile. The private feed is a folder with packed .nupkg files; HOME is a throwaway one.
 // Remove on a source of the solution's nuget.config edits that file only; a source of the machine-wide config (NUGET_COMMON_APPLICATION_DATA points
 // NuGet at a folder of the check instead of /etc/opt) is listed with its file, Remove edits it, and a read-only one is refused with the reason (#41).
@@ -140,6 +141,28 @@ try {
     await manager.getByRole('option', { name: 'All', exact: true }).click();
     await win.waitForTimeout(1000);
     check('All shows PrivLib once', await updatesCount() === 11, String(await updatesCount()));
+    // Installed has the dropdown too (one choice with Updates and Consolidate), as Visual Studio: every package stays listed, the versions are the chosen feed's
+    await tab('Installed').click();
+    const installedCount = async () => Number(/Top-level packages \((\d+)\)/.exec(await body())?.[1] ?? -1);
+    const privRow = () => manager.locator('[role="option"]').filter({ has: manager.getByText('PrivLib', { exact: true }) }).first();
+    await privRow().waitFor({ timeout: 30000 });
+    const allInstalled = await installedCount();
+    check('Installed has the Package source dropdown', await manager.getByLabel('Package source filter').isVisible(), (await body()).slice(0, 300));
+    check('under All, PrivLib shows its newest version, 2.0.0', /v2\.0\.0/.test(await privRow().innerText()), await privRow().innerText());
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
+    await win.waitForTimeout(1000);
+    check('nuget.org: every package stays listed, PrivLib too', await installedCount() === allInstalled && await privRow().count() === 1, `${allInstalled} -> ${await installedCount()}`);
+    check('nuget.org does not have PrivLib: only its installed 1.0.0', /v1\.0\.0/.test(await privRow().innerText()) && !/v2\.0\.0/.test(await privRow().innerText()), await privRow().innerText());
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'Priv', exact: true }).click();
+    await win.waitForTimeout(1000);
+    check('Priv: PrivLib shows 2.0.0 again', /v2\.0\.0/.test(await privRow().innerText()), await privRow().innerText());
+    await tab('Updates').click();
+    check('the choice holds on Updates: filtered to Priv, only PrivLib', await wait(async () => await updatesCount() === 1, 10), String(await updatesCount()));
+    await manager.getByLabel('Package source filter').click();
+    await manager.getByRole('option', { name: 'All', exact: true }).click();
+    await win.waitForTimeout(1000);
     // #10: selected is selected, a filter does not change what was ticked (nothing is updated here, only the button is read)
     const updateButton = () => manager.getByRole('button', { name: /^Update Selected/ });
     await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());

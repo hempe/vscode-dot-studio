@@ -120,6 +120,24 @@ describe('withVersionSources (project context: dotnet list, marked from the eval
         expect(withVersionSources(listed, undefined)).toBe(listed);
     });
 
+    test('the version is MSBuild\'s: dotnet list names the PackageVersion of a Directory.Packages.props for a project that turned CPM off', async () => {
+        const legacy = path.resolve('/repo/Legacy/Legacy.csproj');
+        const evaluated = { references: [{ id: 'Polly', version: '[8.0.0]', source: 'project', versionFile: legacy }] } as unknown as ProjectPackages;
+        const listed = [
+            { id: 'Polly', currentVersion: '8.1.0', projectPath: legacy, projectName: 'Legacy' },
+            { id: 'Polly.Core', currentVersion: '8.0.0', projectPath: legacy, projectName: 'Legacy', transitivePackage: true },
+        ];
+        expect(withVersionSources(listed, evaluated).map(pkg => pkg.currentVersion)).toEqual(['[8.0.0]', '8.0.0']);
+
+        // and the project's manager lists it so
+        jest.spyOn(PackageInstalledService, 'getProjectPackages').mockResolvedValue(listed);
+        const { ProjectItemsService } = jest.requireActual('../../../../services/project/items/projectItemsService');
+        jest.spyOn(ProjectItemsService.instance, 'evaluatePackages').mockResolvedValue(evaluated);
+        const { PackageSharedService } = jest.requireActual('../../../../services/nuget/packageSharedService');
+        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
+        expect((await PackageInstalledService.getProjectPackagesWithMetadata(legacy))[0].currentVersion).toBe('[8.0.0]');
+    });
+
     test('a reference written in a props file is marked inherited, from the evaluation and from the dependencies', async () => {
         const evaluated = { references: [{ id: 'Serilog', version: '3.1.1', source: 'central', versionFile: props, inherited: true }] } as unknown as ProjectPackages;
         expect(withVersionSources([{ id: 'Serilog', currentVersion: '3.1.1', projectPath: appPath, projectName: 'App' }], evaluated)[0].inherited).toBe(true);
