@@ -57,6 +57,25 @@ The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug 
 
 **With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs: with the default, the app did not start. With `false` it uses the debugging proxy of the app's development server, and breakpoints hit.
 
+**What it needs:** a C# extension (either one; its `blazorwasm` debug type and VS Code's built-in JavaScript debugger do the work), the .NET SDK of the app, and a Chromium-based browser installed where the extension looks for it:
+
+| | Where the browser is looked for |
+|---|---|
+| Windows | `Program Files`, `Program Files (x86)` and your `AppData\Local` (Edge is always there, so Edge is used) |
+| macOS | `/Applications/<name>.app` (not `~/Applications`) |
+| Linux | `PATH`, by the names `microsoft-edge`, `google-chrome`, `chromium`, `chromium-browser`, `brave`, `brave-browser`, `vivaldi`, `opera` (with `-stable` for Edge, Chrome and Vivaldi). A Flatpak browser is not found under those names |
+
+The `Startup` configuration is written with the browser found when you set the startup project (and at each later rewrite, see [Startup project](#startup-project)); a browser installed later is used after Set as Startup Project again. The same applies to Start New Instance and to Blazor projects in a [startup profile](#startup-profiles-several-startup-projects).
+
+**Differences from Visual Studio:** there is no browser dropdown in the toolbar; the order above decides. To use another installed Chromium-based browser, edit `browser` / `browserConfig.runtimeExecutable` in the `Startup` entry (a later rewrite puts the found one back). Hot Reload of the browser's code while debugging is not available (see [Hot Reload](#hot-reload)).
+
+**When it doesn't work:**
+
+- *No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts ... without debugging its WebAssembly code*: install one of them (on Linux, on `PATH` under one of the names above), then Set as Startup Project again. The message comes once per project and session.
+- **Breakpoints in the client stay hollow (unbound):** with the Open VSX C# extension, check that `csharp.wasm.debug.useVSDbg` is `false` (the extension sets it only when you had not set it yourself, in the user or workspace settings).
+- **The browser opens but stays blank, or on the wrong page:** the page is the launch profile's `applicationUrl` with its `launchUrl`; check the profile (Properties > Debug) and that no other program uses its port.
+- **A Blazor Web App's server is debugged but not its client:** the server must reference `Microsoft.AspNetCore.Components.WebAssembly.Server` in its own project file (a reference that comes only from `Directory.Build.props` is not seen), and the client project must use the `Microsoft.NET.Sdk.BlazorWebAssembly` SDK.
+
 ## Startup profiles (several startup projects)
 
 A startup profile starts several projects with one F5, like Visual Studio's "Multiple startup projects". Each project has an action: **Start** (with the debugger), **Start without debugging**, or none; they start in the profile's order.
@@ -296,5 +315,11 @@ The values are those of the stopped method only: variables declared further down
 
 - Turn it off with **`shinobi.debug.inlineValues`** (Options > Debugging > General > Show variable values in the editor). The C# extension's own behaviour is then back: none with Microsoft's; with the Open VSX one VS Code's own guess when `debug.inlineValues` is `on`.
 - VS Code's **`debug.inlineValues`** set to `off` turns inline values off for every language, these included.
+
+Selecting another frame in the Call Stack shows that frame's method with its values. Values come from the debugger's Locals as it formats them (`{string[0]}`, `Count = 3`), so they read like the Variables section.
+
+**No values show** when: the setting or `debug.inlineValues: "off"` turned them off; the stopped code is not in a `.cs` file open in the editor (a `.razor` file has none); the debugger has no locals for the frame (optimized Release code, code without symbols); or the name is not a local or parameter. Because it is a scan of the text, not the compiler, a value may be missing on unusual code (a local declared inside a deep expression); the Variables section always has them.
+
+**Visual Studio** shows variable values mainly in DataTips when you hover and in the Locals window; VS Code has both (hover, the Variables section) with either C# extension. The values at the end of the lines are an addition on top, as VS Code shows them for other languages.
 
 Why the extension does it: neither C# extension provides inline values. VS Code then guesses them by name only with `debug.inlineValues: "on"`, which works with the Open VSX extension's debugger (netcoredbg) but not with Microsoft's, whose debugger names variables with their type (`count [int]`), so VS Code's lookup by name finds none. This extension names the variables itself (a scan of the method, not a compiler) and takes the values from the debugger. Checked in December 2026 with VS Code 1.150 and both extensions (`ms-dotnettools.csharp` 11.10.7, `muhammad-sammy.csharp` 11.10.5).

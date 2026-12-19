@@ -88,11 +88,20 @@ The Testing view follows the project files without a build: an edit in VS Code o
 - **A test project added to or removed from the solution** comes and goes with it.
 - **`Directory.Build.props` / `Directory.Build.targets`:** the test projects below the file are read again.
 
-Discovering tests needs the built test app, so nothing new is discovered before a build; an edit that only changes the source files shows after the next build, as before.
+Discovering tests needs the built test app, so nothing new is discovered before a build; an edit that only changes the source files shows after the next build, as before. Visual Studio's Test Explorer also finds tests from the build.
+
+What it needs and what it leaves out:
+
+- Reading a project again runs MSBuild (`dotnet msbuild`) on it, so it needs the .NET SDK the project uses, as a build does. The project is not built or restored.
+- Only project files (`*.csproj`, `*.fsproj`, `*.vbproj`, any `*.*proj`) and `Directory.Build.props` / `Directory.Build.targets` count. `Directory.Packages.props`, `global.json`, `.runsettings` and imported files with other names do not: after a change there, press the Testing view's refresh button, which builds and discovers again.
+- VS Code reports changes only for files inside the opened folder. A project the solution references from outside it (`..\Shared\Shared.Tests.csproj`) is read again after a build, not after an edit.
+- A project file MSBuild cannot read (a saved typo in the XML) takes the project out of the view until it reads again; the view says nothing about why yet ([#77](https://github.com/hempe/vscode-dot-studio/issues/77)). Build the project to see MSBuild's error.
 
 ### A missing .NET runtime
 
-A framework whose runtime isn't installed (a `net9.0` target on a machine with .NET 8 and 10) cannot run its tests. The item says which runtime is missing next to its name, *net9.0: the .NET 9.0 runtime is not installed*, and so does a run of its tests; `dotnet`'s own message (with the frameworks it found and the download link) stays in the Test Results output and the log. ASP.NET Core and Windows Desktop runtimes are named the same way.
+A framework whose runtime isn't installed (a `net9.0` target on a machine with .NET 8 and 10) cannot run its tests. The item says which runtime is missing next to its name, *net9.0: the .NET 9.0 runtime is not installed*, and so does a run of its tests; `dotnet`'s own message (with the frameworks it found and the download link) stays in the Test Results output and the log. ASP.NET Core and Windows Desktop runtimes are named the same way (*the ASP.NET Core 8.0 runtime*, *the .NET Desktop 8.0 runtime*).
+
+To fix it, install that runtime (or the SDK of that version), or take the framework out of `TargetFrameworks`; `dotnet --list-runtimes` shows what is installed. The Testing view follows either without a reload: a removed framework's item goes at once, an installed runtime is used at the next refresh or run.
 
 ![The Testing view: MSTestMtp (net9.0) says net9.0: the .NET 9.0 runtime is not installed](images/tests-missing-runtime.png)
 
