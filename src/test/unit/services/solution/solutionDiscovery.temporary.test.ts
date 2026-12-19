@@ -120,4 +120,23 @@ describe('SolutionDiscovery.discover', () => {
             offer.mockRestore();
         }
     });
+
+    it('a command started from the offer that fails is logged, not an unhandled rejection, and the next discovery offers again', async () => {
+        touch('package.json');
+        const unhandled: unknown[] = [];
+        const listener = (reason: unknown) => unhandled.push(reason);
+        process.on('unhandledRejection', listener);
+        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockRejectedValueOnce(new Error('command failed'));
+        try {
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            await new Promise(resolve => setTimeout(resolve, 10));
+            expect(unhandled).toEqual([]);
+            offer.mockResolvedValueOnce(null);
+            await SolutionDiscovery.discover([root]);
+            expect(offer).toHaveBeenCalledTimes(2);
+        } finally {
+            process.off('unhandledRejection', listener);
+            offer.mockRestore();
+        }
+    });
 });

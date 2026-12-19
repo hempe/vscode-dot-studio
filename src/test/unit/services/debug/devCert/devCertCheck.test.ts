@@ -13,6 +13,9 @@ const env = {
     buttons: [] as string[],
     terminals: [] as Array<{ name: string; sent: string[] }>,
     closeListeners: [] as Array<(terminal: any) => void>,
+    /** The workspace's folders, and the folder of the file in the active editor */
+    folders: [] as Array<{ name: string; uri: { fsPath: string } }>,
+    editorFolder: undefined as { name: string; uri: { fsPath: string } } | undefined,
 };
 
 jest.mock('child_process', () => ({
@@ -28,8 +31,13 @@ jest.mock('child_process', () => ({
 }));
 
 jest.mock('vscode', () => ({
-    workspace: { getConfiguration: () => ({ get: () => env.setting }) },
+    workspace: {
+        getConfiguration: () => ({ get: () => env.setting }),
+        get workspaceFolders() { return env.folders; },
+        getWorkspaceFolder: () => env.editorFolder,
+    },
     window: {
+        get activeTextEditor() { return env.editorFolder ? { document: { uri: {} } } : undefined; },
         showWarningMessage: async (message: string, ...buttons: string[]) => { env.warnings.push(message); env.buttons = buttons; return env.answer; },
         showInformationMessage: async (message: string) => { env.infos.push(message); },
         createTerminal: (name: string) => {
@@ -64,7 +72,7 @@ describe('devCertCheck', () => {
 
     beforeEach(() => {
         Object.assign(env, { output: '[]', hold: undefined, execCalls: [], setting: true, dismissed: false, updates: [], warnings: [], infos: [],
-            answer: undefined, buttons: [], terminals: [], closeListeners: [] });
+            answer: undefined, buttons: [], terminals: [], closeListeners: [], folders: [], editorFolder: undefined });
         mod = load();
         mod.initDevCertCheck(context());
     });
@@ -269,6 +277,21 @@ describe('devCertCheck', () => {
             await flush();
 
             expect(env.execCalls).toEqual([]);
+        });
+
+        it.each([
+            ['the named workspace folder', '${workspaceFolder:App}/src/Web'],
+            ["the active file's workspace folder", '${fileWorkspaceFolder}/src/Web'],
+            ['a path relative to the workspace folder', 'src/Web'],
+            ['a relative path with ./', './src/Web'],
+        ])('finds the launch profile with a cwd of %s (review: the check skipped silently)', async (_name, cwd) => {
+            env.folders = [{ name: 'Other', uri: { fsPath: path.join(workspace, 'nowhere') } }, { name: 'App', uri: { fsPath: workspace } }];
+            env.editorFolder = { name: 'App', uri: { fsPath: workspace } };
+            new mod.DevCertDebugConfigurationProvider().resolveDebugConfiguration(
+                cwd.startsWith('${') ? undefined : folder(), { type: 'coreclr', request: 'launch', name: 'Web', launchSettingsProfile: 'https', cwd } as any);
+            await flush();
+
+            expect(env.execCalls).toHaveLength(1);
         });
 
         it('checks once per session together with the other ways to start', async () => {

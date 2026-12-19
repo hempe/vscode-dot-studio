@@ -93,9 +93,10 @@ export function parsePackageGraph(assetsJson: string, framework?: string): Packa
 }
 
 /**
- * The shared frameworks under Dependencies > Frameworks for the framework picked with Select Framework, from the last restore: the
- * evaluation of a multi-targeted project gives its first framework's (#53). Undefined without a pick or when restore does not
- * have that framework (then the evaluation's stay).
+ * The shared frameworks under Dependencies > Frameworks for the framework the tree shows (`activeFrameworkOf`: Select Framework's
+ * pick, else the startup's, else the first, as for Packages and Analyzers), from the last restore: the evaluation of a
+ * multi-targeted project gives its first framework's (#53). Undefined for a single framework or when restore does not have that
+ * framework (then the evaluation's stay); empty when restore recorded none (.NET Framework, .NET Standard).
  */
 export function chosenFrameworkReferences(graph: PackageGraph | undefined, framework: string | undefined): string[] | undefined {
     return framework && graph?.framework === framework ? graph.frameworkReferences : undefined;
