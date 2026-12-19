@@ -1,0 +1,218 @@
+{
+ "started": "2026-12-19T20:39:43.851Z",
+ "backend": [
+  "vscode.csharp",
+  "muhammad-sammy.csharp"
+ ],
+ "diagnostics Order.cs (CS0168 expected)": {
+  "ms": 6008,
+  "value": {
+   "value": [
+    "CS0168@15"
+   ],
+   "ms": 6008
+  }
+ },
+ "completion after \"_lines.\"": {
+  "ms": 380,
+  "value": {
+   "count": 115,
+   "hasAdd": true,
+   "first": [
+    "Add",
+    "AddRange",
+    "AddRange<>",
+    "Aggregate<>",
+    "AggregateBy<>"
+   ]
+  }
+ },
+ "hover on OrderLine": {
+  "ms": 105,
+  "value": [
+   "```csharp\n​OrderLine.OrderLine(string Product, int Quantity, decimal Price)\n```\n  \n"
+  ]
+ },
+ "definition of OrderLine": {
+  "ms": 23,
+  "value": [
+   "Order.cs:3"
+  ]
+ },
+ "references of Order.Add": {
+  "ms": 1354,
+  "value": [
+   "src/Shop.Core/Orders/Order.cs:13",
+   "tests/Shop.Core.NUnitTests/Orders/OrderTests.cs:12",
+   "tests/Shop.Core.NUnitTests/Orders/OrderTests.cs:27",
+   "tests/Shop.Core.Tests/Helpers/OrderBuilder.cs:11",
+   "tests/Shop.Core.Tests/Orders/OrderTests.cs:11",
+   "tests/Shop.Core.Tests/Orders/OrderTests.cs:12",
+   "tests/Shop.Core.Tests/Orders/OrderTests.cs:19",
+   "tests/Shop.Core.Tests/Orders/OrderTests.cs:26"
+  ]
+ },
+ "rename _lines -> _items": {
+  "ms": 401,
+  "value": [
+   "Order.cs: 4 edits"
+  ]
+ },
+ "document symbols": {
+  "ms": 2,
+  "value": [
+   "Shop.Core.Orders"
+  ]
+ },
+ "semantic tokens (count)": {
+  "ms": 14,
+  "value": 105
+ },
+ "folding ranges": {
+  "ms": 22,
+  "value": 2
+ },
+ "signature help in ThrowIfNegativeOrZero(": {
+  "ms": 884,
+  "value": [
+   "void ArgumentOutOfRangeException.ThrowIfNegativeOrZero<int>(int value, string? paramName = null)"
+  ]
+ },
+ "diagnostics PriceCalculator.cs (CS8602 expected)": {
+  "ms": 0,
+  "value": {
+   "value": [
+    "CS8602@9"
+   ],
+   "ms": 0
+  }
+ },
+ "inlay hints PriceCalculator.cs": {
+  "ms": 184,
+  "value": []
+ },
+ "format document Messy.cs": {
+  "ms": 192,
+  "value": {
+   "edits": 15,
+   "ms": 192
+  }
+ },
+ "format on type (\"}\")": {
+  "ms": 94,
+  "value": 9
+ },
+ "code actions on class Product (ours: Extract superclass...)": {
+  "ms": 707,
+  "value": {
+   "ms": 707,
+   "titles": [
+    "Generate constructor 'Product()'",
+    "Extract interface...",
+    "Extract base class...",
+    "Add 'DebuggerDisplay' attribute",
+    "Move type to namespace...",
+    "Extract class (choose members)...",
+    "Extract superclass (choose members)...",
+    "Extract members to partial class...",
+    "Extract interface (choose members)..."
+   ]
+  }
+ },
+ "code actions on unused variable (server fixes)": {
+  "ms": 495,
+  "value": [
+   "Remove unused variable [edit]",
+   "Fix All: Remove unused variable [roslyn.client.fixAllCodeAction]",
+   "Suppress or configure issues [roslyn.client.nestedCodeAction]"
+  ]
+ },
+ "generators: diagnostics ProductUse.cs (none expected)": {
+  "ms": 5003,
+  "value": [
+   "CS1061@5",
+   "CS0103@5"
+  ]
+ },
+ "generators: definition of Describe()": {
+  "ms": 18,
+  "value": {
+   "uris": []
+  }
+ },
+ "multi-target: tokens default context": {
+  "ms": 3006,
+  "value": {
+   "ten": [
+    "excludedCode"
+   ],
+   "eight": [
+    "controlKeyword",
+    "string",
+    "punctuation"
+   ]
+  }
+ },
+ "razor languageId": "aspnetcorerazor",
+ "razor: diagnostics Counter.razor (CS0103 expected)": {
+  "ms": 501,
+  "value": {
+   "value": [
+    "CS0103@13"
+   ],
+   "ms": 501
+  }
+ },
+ "razor: hover on currentCount": {
+  "ms": 20,
+  "value": [
+   "```csharp\n​(field) int Counter.currentCount\n```\n  \n"
+  ]
+ },
+ "razor: completion in @code after \"currentCount\"": {
+  "ms": 114,
+  "value": {
+   "count": 999,
+   "first": [
+    "currentCount",
+    "HostCurrentTransactionCallback",
+    "ConcurrentExclusiveSchedulerPair",
+    "ConcurrentBag<>",
+    "ConcurrentDictionary<>"
+   ]
+  }
+ },
+ "razor: completion in markup \"<butt\"": {
+  "ms": 120,
+  "value": {
+   "count": 188,
+   "first": [
+    "a",
+    "abbr",
+    "address",
+    "AntiforgeryToken - @using Microsoft.AspNetCore.Components.Forms",
+    "area",
+    "article",
+    "aside",
+    "audio"
+   ]
+  }
+ },
+ "razor: definition of IncrementCount from @onclick": {
+  "ms": 38,
+  "value": []
+ },
+ "razor: semantic tokens (count)": {
+  "ms": 8,
+  "value": 53
+ },
+ "cshtml languageId": "aspnetcorerazor",
+ "razor: hover on IndexModel in Index.cshtml": {
+  "ms": 3011,
+  "value": [
+   "```csharp\n​class Shop.Web.Pages.IndexModel\n```\n  \n"
+  ]
+ },
+ "finished": "2026-12-19T20:40:07.649Z",
+ "times": {}
+}

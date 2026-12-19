@@ -17,6 +17,7 @@ import { OwnWrites } from './services/shared/ownWrites';
 import { isExcluded } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
+import { registerOwnRoslynProbe } from './probes/ownRoslyn/ownRoslynServer';
 import { BuildConfiguration } from './services/build/buildConfiguration';
 import { activeProjectBuild } from './services/build/activeBuild';
 import { SlnxMigration } from './services/solution/slnxMigration';
@@ -127,6 +128,8 @@ export function activate(context: vscode.ExtensionContext) {
     logger.info('.NET Extension is now active!');
 
     void checkCSharpExtension(context);
+    // PROBE (probe/own-roslyn-ls): our own Roslyn language server, only with SHINOBI_PROBE_ROSLYN_DIR or its command
+    registerOwnRoslynProbe(context);
     initDevCertCheck(context);
     registerInlineValues(context);
     new EditorConfigHint().register(context);

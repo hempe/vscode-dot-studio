@@ -2507,6 +2507,16 @@
           ".sln"
         ],
         "configuration": "./syntaxes/sln.language.json"
+      },
+      {
+        "id": "aspnetcorerazor",
+        "aliases": [
+          "ASP.NET Razor"
+        ],
+        "extensions": [
+          ".cshtml",
+          ".razor"
+        ]
       }
     ],
     "grammars": [
@@ -2543,6 +2553,7 @@
     "minimatch": "^10.1.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "vscode-languageclient": "^12.0.0",
     "vscrui": "^1.1.0",
     "xml2js": "^0.6.2"
   },

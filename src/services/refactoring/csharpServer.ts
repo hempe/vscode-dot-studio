@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
+import { ownRoslynClient } from '../../probes/ownRoslyn/ownRoslynServer';
 
 const log = logger('CSharpServer');
 
@@ -40,7 +41,12 @@ function csharpExtension(): vscode.Extension<CSharpApi> | undefined {
 
 async function api(): Promise<CSharpApi | undefined> {
     const extension = csharpExtension();
-    return extension && (extension.isActive ? extension.exports : extension.activate());
+    if (!extension) {
+        // PROBE (probe/own-roslyn-ls): our own client to the server, when it runs; the same requests, sent by name
+        const own = ownRoslynClient();
+        return own && { experimental: { sendServerRequest: <R>(type: { method: string }, params: unknown, token: vscode.CancellationToken) => own.sendRequest<R>(type.method, params, token) } };
+    }
+    return extension.isActive ? extension.exports : extension.activate();
 }
 
 /**

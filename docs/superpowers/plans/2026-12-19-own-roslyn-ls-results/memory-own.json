@@ -1,0 +1,264 @@
+{
+ "peakLanguageServerMb": 550,
+ "settled": [
+  {
+   "pid": 3381712,
+   "rssMb": 562,
+   "cmd": "Microsoft.CodeAnalysis.LanguageServer"
+  }
+ ],
+ "samples": [
+  {
+   "s": 2,
+   "languageServerMb": 94,
+   "processes": 1
+  },
+  {
+   "s": 7,
+   "languageServerMb": 429,
+   "processes": 1
+  },
+  {
+   "s": 12,
+   "languageServerMb": 484,
+   "processes": 1
+  },
+  {
+   "s": 17,
+   "languageServerMb": 512,
+   "processes": 1
+  },
+  {
+   "s": 22,
+   "languageServerMb": 546,
+   "processes": 1
+  }
+ ],
+ "editSamples": [
+  {
+   "s": 3,
+   "languageServerMb": 562,
+   "processes": 2
+  },
+  {
+   "s": 4,
+   "languageServerMb": 563,
+   "processes": 1
+  },
+  {
+   "s": 5,
+   "languageServerMb": 563,
+   "processes": 1
+  },
+  {
+   "s": 6,
+   "languageServerMb": 571,
+   "processes": 1
+  },
+  {
+   "s": 7,
+   "languageServerMb": 573,
+   "processes": 1
+  },
+  {
+   "s": 8,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 9,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 10,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 11,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 12,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 13,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 14,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 15,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 16,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 17,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 18,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 19,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 20,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 21,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 22,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 23,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 24,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 25,
+   "languageServerMb": 578,
+   "processes": 1
+  },
+  {
+   "s": 26,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 27,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 28,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 29,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 30,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 31,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 32,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 33,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 34,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 35,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 36,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 37,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 38,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 39,
+   "languageServerMb": 576,
+   "processes": 1
+  },
+  {
+   "s": 40,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 41,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 42,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 43,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 44,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 45,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 46,
+   "languageServerMb": 577,
+   "processes": 1
+  },
+  {
+   "s": 47,
+   "languageServerMb": 577,
+   "processes": 1
+  }
+ ]
+}
