@@ -91,6 +91,9 @@ export const templateWizard = lazy(async () => {
 });
 
 
+/** Add > New Scaffolded Item...: the scaffolding wizard */
+export const scaffoldWizard = () => import(/* webpackChunkName: "scaffold-wizard" */ '../webview/providers/ScaffoldWizardPanel');
+
 /** The refactorings of our server extension (Extract Interface, Pull Members Up, ...): asked for code actions in C# files */
 export const refactorings = lazy(async () => {
     const { Refactorings } = await import(/* webpackChunkName: "refactoring" */ '../services/refactoring/refactorings');

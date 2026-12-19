@@ -93,6 +93,7 @@ describe('extension bundle', () => {
         'webview/providers/ConfigurationManagerPanel.ts',
         'webview/providers/StartupProjectsPanel.ts',
         'webview/providers/DotnetToolsPanel.ts',
+        'webview/providers/ScaffoldWizardPanel.ts',
         'features/httpClient/httpClientFeature.ts',
         'features/endpoints/endpointsFeature.ts',
         'webview/providers/OptionsPanel.ts',

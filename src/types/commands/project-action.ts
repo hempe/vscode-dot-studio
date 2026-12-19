@@ -117,6 +117,11 @@ export declare type AddNewItemActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type AddScaffoldedItemActionCmd = {
+    readonly action: 'addScaffoldedItem';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type AddServiceReferenceActionCmd = {
     readonly action: 'addServiceReference';
     readonly nodeId: NodeIdString;
@@ -456,6 +461,7 @@ export type ProjectActionCmd =
     | SetStartupProjectActionCmd
     | ChooseLaunchProfileActionCmd
     | AddServiceReferenceActionCmd
+    | AddScaffoldedItemActionCmd
     | AddNewItemActionCmd
     | UpdateServiceReferenceActionCmd
     | RemoveServiceReferenceActionCmd

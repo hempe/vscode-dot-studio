@@ -319,6 +319,17 @@ export class SolutionActionService {
                 await (await features.serviceReferences()).addServiceReference(nodeId.path);
                 break;
 
+            case 'addScaffoldedItem': {
+                // Into the clicked folder, or the project's own folder
+                const folder = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+                const project = nodeId.type === 'project' ? nodeId.path : (nodeId.type === 'folder' ? nodeId.project : undefined) ?? projectForPath(folder);
+                const extensionUri = features.featureContext()?.extensionUri;
+                if (project && extensionUri) {
+                    (await features.scaffoldWizard()).openScaffoldWizard(extensionUri, project, folder);
+                }
+                break;
+            }
+
             case 'updateServiceReference':
                 await (await features.serviceReferences()).updateServiceReference(nodeId.path);
                 break;
