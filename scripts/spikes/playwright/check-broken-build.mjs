@@ -4,7 +4,7 @@
 //   peek it opens) has the compiler's error line: the code (CS1001 and the like) and the file
 // - a test project whose build takes long (a target that sleeps 97 s before the build): Run All, wait until `dotnet build` of it runs
 //   (the process list), press the Testing view's Cancel: the `dotnet build` process and the sleep under it are gone within 10 s, and no
-//   test gets a result
+//   test gets a result after Cancel (a Microsoft.Testing.Platform project built before the slow one has run already and keeps its results)
 import { execFileSync } from 'node:child_process';
 import { rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,10 +12,10 @@ import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand
 import { testingView, brief } from './lib-testing.mjs';
 
 const windows = process.platform === 'win32';
-/** The command lines of the running processes */
+/** The command lines of the running processes (outside Windows with parent and process group: which group a tool of the build is in) */
 const processes = () => windows
     ? execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }'], { encoding: 'utf8' }).split(/\r?\n/)
-    : execFileSync('ps', ['-eo', 'pid,args'], { encoding: 'utf8' }).split('\n');
+    : execFileSync('ps', ['-eo', 'pid,ppid,pgid,args'], { encoding: 'utf8' }).split('\n');
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -71,22 +71,35 @@ try {
         const mine = line => line.includes(ws.folder) || line.includes('Shop.Core.XUnit2Tests');
         const builds = () => processes().filter(line => /dotnet(\.exe)?["]?\s+build\b/.test(line) && mine(line));
         const sleeps = () => processes().filter(line => windows ? /ping(\.exe)?\s+-n 98 127\.0\.0\.1/.test(line) : /(^|\s|\/)sleep 97\b/.test(line));
+        // The shell of the Exec task and MSBuild's nodes, for the log: where the sleep hangs in the tree
+        const tools = () => processes().filter(line => /\.exec\.cmd|nodemode/i.test(line));
         check('no sleep of an earlier run is running', sleeps().length === 0, JSON.stringify(sleeps()));
         await runCommand(win, 'Test: Run All Tests');
         // The other two projects build first (one build at a time): up to a few minutes until the slow one sleeps
         const sleeping = await t.waitFor(async () => sleeps().length > 0, 300);
-        const before = { builds: builds(), sleeps: sleeps() };
+        const before = { builds: builds(), sleeps: sleeps(), tools: tools() };
         console.log(`      before Cancel: ${JSON.stringify(before)}`);
         check('the slow build runs (dotnet build of the project and its sleep in the process list)', sleeping && before.builds.length > 0, JSON.stringify(before));
         if (!sleeping) return;
+        if (!windows) {
+            // ps: pid ppid pgid args. A sleep in another process group ran in a worker process an earlier build left running (node reuse),
+            // which the extension's Cancel does not reach (the gate's failure on Linux and Windows); the test run's build reuses none
+            const group = line => line.trim().split(/\s+/)[2];
+            const buildPid = before.builds[0]?.trim().split(/\s+/)[0];
+            check('the sleep runs in the process group of the test run\'s dotnet build (no worker process of an earlier build)', before.sleeps.every(line => group(line) === buildPid), JSON.stringify(before));
+        }
+        // What the run has given so far: a Microsoft.Testing.Platform project (Shop.Core.Tests) runs as soon as it is built, so when
+        // it is built before the slow one its tests have results before Cancel (the order of the projects is that of their discovery)
         await t.show();
+        const resultsBefore = new Map(t.leaves(await t.walk()).filter(e => !['unset', '', 'skipped', 'queued', 'running'].includes(e.state)).map(e => [e.key, e.state]));
+        console.log(`      results before Cancel: ${resultsBefore.size}`);
         const cancel = win.locator('.part.sidebar .pane-header .action-label[aria-label^="Cancel Test Run"], .part.sidebar .codicon-testing-cancel-icon').first();
         const visible = await cancel.waitFor({ timeout: 10000 }).then(() => true, () => false);
         check('the Testing view shows Cancel Test Run while the build runs', visible);
         const cancelledAt = Date.now();
         if (visible) await cancel.click(); else await runCommand(win, 'Test: Cancel Test Run');
         let after;
-        const gone = await t.waitFor(async () => { after = { builds: builds(), sleeps: sleeps() }; return after.builds.length === 0 && after.sleeps.length === 0; }, 10);
+        const gone = await t.waitFor(async () => { after = { builds: builds(), sleeps: sleeps(), tools: tools() }; return after.builds.length === 0 && after.sleeps.length === 0; }, 10);
         console.log(`      after Cancel (${((Date.now() - cancelledAt) / 1000).toFixed(1)} s): ${JSON.stringify(after)}`);
         check('within 10 s of Cancel dotnet build is gone', after.builds.length === 0, JSON.stringify(after.builds));
         check('within 10 s of Cancel the sleep under the build is gone too (the process tree)', gone, JSON.stringify(after.sleeps));
@@ -94,8 +107,8 @@ try {
         await win.waitForTimeout(3000);
         // VS Code itself marks the tests a cancelled run left queued as skipped
         const leaves = t.leaves(await t.walk());
-        const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state));
-        check('no test got a result (passed, failed or errored)', leaves.length >= 9 && results.length === 0, brief(results.length ? results : leaves));
+        const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state) && resultsBefore.get(e.key) !== e.state);
+        check('no test got a result after Cancel (passed, failed or errored)', leaves.length >= 9 && results.length === 0, brief(results.length ? results : leaves));
     });
 } finally {
     await app.close();

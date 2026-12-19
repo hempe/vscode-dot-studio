@@ -524,6 +524,11 @@ describe('TestExplorer', () => {
             expect(mock.controller.items.get(nunit).error).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
             expect(mock.controller.items.get(nunit).children.size).toBe(0);
             expect(mock.controller.items.get(xunit2).error).toBeUndefined();
+            // Also on the row itself: VS Code shows the error of an item already in the tree, without children, only once the tree is
+            // drawn again (a run, Clear All Results); until then the row said nothing (the 1.4 gate, check-multi-target-tests.mjs)
+            expect(mock.controller.items.get(nunit).description).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
+            expect(mock.controller.items.get(nunit).description).not.toContain('\n');
+            expect(mock.controller.items.get(xunit2).description).toBe('');
         });
 
         it('runs them and reports the results', async () => {
@@ -580,6 +585,34 @@ describe('TestExplorer', () => {
 
             expect(attached).toEqual([[nunit, expect.any(Number)]]);
             expect(mock.runs[0].events).toEqual(expect.arrayContaining(['failed FailsOnPurpose', 'passed SumsTheLines']));
+        });
+
+        it('attaches once more when the first attach fails (the 1.4 gate: vsdbg timed out, 0x80131c08, on the first Debug Test)', async () => {
+            const attempts: number[] = [];
+            const tests = vstestExplorer('NUnitTests-discover', {
+                attachDebugger: async (_project: any, processId: number) => { attempts.push(processId); return attempts.length > 1; },
+            });
+            await tests.refresh(false);
+            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-debug')(port);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
+
+            expect(attempts).toHaveLength(2);
+            expect(attempts[1]).toBe(attempts[0]);
+            expect(mock.runs[0].events).toEqual(expect.arrayContaining(['failed FailsOnPurpose', 'passed SumsTheLines']));
+        });
+
+        it('attaches no more than twice', async () => {
+            let attempts = 0;
+            const tests = vstestExplorer('NUnitTests-discover', { attachDebugger: async () => { attempts++; return false; } });
+            await tests.refresh(false);
+            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-debug')(port);
+            const [, debug] = mock.controller.profiles;
+
+            await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
+
+            expect(attempts).toBe(2);
         });
 
         describe('run settings', () => {
@@ -1121,10 +1154,19 @@ describe('testBuildArgs (the build before a test run)', () => {
             ['build', '/repo/X3/X3.csproj', '--configuration', 'Debug', '--framework', 'net10.0', '-nologo', '-consoleLoggerParameters:NoSummary', '-maxCpuCount:2', '-nodeReuse:false']);
     });
 
+    it('keeps no MSBuild worker process of other builds: Cancel has to reach every process of the build (#43)', () => {
+        // A reused node was started by an earlier build: it is not below this dotnet build (taskkill /T) nor in its process group,
+        // so an Exec task that ran in it outlived Cancel (the 1.4 release gate, check-broken-build.mjs, on Linux and Windows)
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        const args: string[] = testBuildArgs('/r/X.csproj', 'Debug', undefined, false, []);
+        expect(args).toContain('-nodeReuse:false');
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
+    });
+
     it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {
         const { testBuildArgs } = require('../../../../services/testing/testExplorer');
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'detailed')).toEqual(
-            ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed']);
+            ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed', '-nodeReuse:false']);
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal')).not.toContain('-verbosity:minimal');
     });
 });

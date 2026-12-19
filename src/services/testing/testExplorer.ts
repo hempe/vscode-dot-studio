@@ -162,11 +162,19 @@ async function attachToTestHost(project: TestProject, processId: number): Promis
     });
 }
 
-/** The build before a test run: the project, for one framework of a multi-targeted one, with the build options */
+/**
+ * The build before a test run: the project, for one framework of a multi-targeted one, with the build options. Without MSBuild's
+ * node reuse whatever `shinobi.build.reuseNodes` says: a worker process an earlier build left running is neither below this build
+ * (taskkill /T) nor in its process group, so the tool of an `Exec` task that ran in it outlived Cancel (#43); the build's own nodes
+ * are its children and end with it
+ */
 export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[], verbosity: TestVerbosity = 'minimal'): string[] {
     return ['build', projectPath, '--configuration', configuration, ...(targetFramework ? ['--framework', targetFramework] : []),
-        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity), ...buildOptions];
+        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity),
+        ...buildOptions.filter(option => option !== NO_NODE_REUSE), NO_NODE_REUSE];
 }
+
+const NO_NODE_REUSE = '-nodeReuse:false';
 
 const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     saveAll: async () => { await vscode.workspace.saveAll(false); },
@@ -516,8 +524,11 @@ export class TestExplorer implements vscode.Disposable {
             }
         } catch (error) {
             log.error(`Discovering the tests of ${state.project.projectPath} failed:`, error);
-            state.item.error = t('Discovering tests failed: {0}', error instanceof Error ? error.message : String(error));
-            state.item.description = ''; // not undefined: VS Code keeps the old description when it is set to undefined
+            const message = error instanceof Error ? error.message : String(error);
+            state.item.error = t('Discovering tests failed: {0}', message);
+            // Its first line on the row as well: VS Code shows the error of an item already in the tree, without children, only once
+            // the tree is drawn again (a run, Clear All Results), and until then the row said nothing
+            state.item.description = t('Discovering tests failed: {0}', message.split(/\r?\n/).find(line => line.trim() !== '')?.trim() ?? '');
             return false;
         }
         state.item.error = undefined;
@@ -1055,7 +1066,9 @@ export class TestExplorer implements vscode.Disposable {
             await session.run(
                 { ...(testCases ? { testCases } : { sources: projects.map(({ state }) => state.project.targetPath) }), runSettings },
                 results => results.map(vstestResultNode).forEach(report),
-                debug ? processId => this.deps.attachDebugger(first, processId) : undefined
+                // Once more when the attach fails: the first one in a window can time out while the debugger starts on a busy machine
+                // (vsdbg: "Failed to attach to process: Unknown Error: 0x80131c08", CORDBG_E_TIMEOUT), and the tests then ran without it
+                debug ? async processId => await this.deps.attachDebugger(first, processId) || await this.deps.attachDebugger(first, processId) : undefined
             );
         } catch (error) {
             run.appendOutput(terminal(`${error instanceof Error ? error.message : error}\n`));
