@@ -38,8 +38,9 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Build, Rebuild, Clean, Ctrl+Shift+B | The same, from the tree, the toolbar and the keys; unloaded projects left out | ✅ |
 | Error List | A sortable, filterable table; the Solution Explorer marks files, folders and projects. Errors come from the last build; for open files the language server's live results replace the build's, as in Visual Studio's "Build + IntelliSense" | ≈ |
 | F5 / Ctrl+F5, Start New Instance | The same, through VS Code's Run and Debug with a `Startup` configuration | ✅ |
+| Blazor WebAssembly: F5 debugs the app in the browser | The same for a standalone app and a Blazor Web App's server, in the first Chromium-based browser installed (Edge, Chrome, Chromium, Brave, Vivaldi, Opera); no browser dropdown. See [Blazor WebAssembly](run-and-debug.md#blazor-webassembly) | ≈ |
 | .NET Aspire: F5 on the AppHost, the dashboard, breakpoints in the services | F5 and Ctrl+F5 start the AppHost and open the dashboard logged in; breakpoints in the services need Microsoft's C# extension with Microsoft's Aspire extension, otherwise only the AppHost is debugged. No Add > .NET Aspire Orchestrator Support yet. See [.NET Aspire](run-and-debug.md#net-aspire) | ≈ |
-| Debugger (breakpoints, Watch, Call Stack) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console | ➖ |
+| Debugger (breakpoints, Watch, Call Stack) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console; DataTips are the hover, and the stopped method's variable values also show at the end of the lines ([Variable values in the editor](run-and-debug.md#variable-values-in-the-editor)) | ➖ |
 | Exception Settings window | No window: the Breakpoints section's All Exceptions / User-Unhandled Exceptions filters, and Edit Condition... on All Exceptions with the types to break on or `!` types to ignore. With the Open VSX C# extension (netcoredbg) Edit Condition... is greyed out; see [Break on specific exceptions](run-and-debug.md#break-on-specific-exceptions) | ≈ |
 | Hot Reload | Start with dotnet watch (Hot Reload) runs `dotnet watch` without the debugger; with the debugger attached it is not possible with either debugger (the runtime refuses changes while one is attached) | ≈ |
 | Edit and Continue | Not available with netcoredbg | ❌ |
@@ -74,7 +75,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 | Visual Studio | Here | |
 |---|---|---|
-| Test Explorer | VS Code's Testing view for xUnit, NUnit, MSTest and TUnit on Microsoft.Testing.Platform and VSTest; run and debug from the gutter and from the tree | ≈ |
+| Test Explorer | VS Code's Testing view for xUnit, NUnit, MSTest and TUnit on Microsoft.Testing.Platform and VSTest; run and debug from the gutter and from the tree; follows edits of the test project files before a build, names a missing .NET runtime | ≈ |
 | Run settings (`.runsettings`) | Used when MSBuild names the file (`RunSettingsFilePath`), with its environment variables and, for VSTest, parallelism; see [Tests](tests.md#run-settings) | ✅ |
 | Code coverage | **Run with Coverage** in VS Code's Testing view, with the collector the project references (coverlet or Microsoft's); covered and missed lines in the Test Coverage view and the editor gutter, and Cobertura files a coverage script writes show there too; see [Tests](tests.md#code-coverage) | ≈ |
 | One build for the whole selection | One build per test project | ≈ |
