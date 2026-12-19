@@ -184,6 +184,7 @@
   "config.shinobi.refactorings.disabled.label.changeSignature": "Change Signature",
   "command.shinobi.solutionExplorer.saveSolutionAs.title": "Save Solution As...",
   "debugger.dotnet-run.label": ".NET (start without debugging)",
+  "debugger.shinobi-dotnet.label": ".NET (own debugger, probe)",
   "command.shinobi.solutionExplorer.properties.title": "Properties",
   "command.shinobi.projectProperties.open.title": "Project Properties",
   "command.shinobi.solutionExplorer.addExistingItemAsLink.title": "Add Existing Item As Link...",

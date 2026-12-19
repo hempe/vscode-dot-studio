@@ -5,6 +5,7 @@ import { logger } from '../../../core/logger';
 import { SolutionService } from '../../solution/solutionService';
 import { solutionWorkspaceFolder } from '../../solution/workspaceFolders';
 import { hasCSharpExtension, recommendedCSharpExtension } from '../../shared/csharpExtensionCheck';
+import { ownDebuggerCommand } from '../ownDebugger/ownDebugger';
 import { decodeWindowsProcessOutput, parsePsOutput, parseWindowsProcesses, ProcessEntry, WINDOWS_PROCESS_SCRIPT } from './processList';
 import { parseLsof, parseNetstat, parseSs, PortsByPid } from './listeningPorts';
 import { findDotnetProcesses, SolutionProjectRef } from './dotnetProcesses';
@@ -72,7 +73,7 @@ function solutionProjects(): SolutionProjectRef[] {
 
 /** Visual Studio's Debug > Attach to Process: a picker with the running .NET programs, then a coreclr attach */
 export async function attachToProcess(): Promise<void> {
-    if (!hasCSharpExtension()) {
+    if (!hasCSharpExtension() && !ownDebuggerCommand()) {
         vscode.window.showWarningMessage(
             t('Attach to Process needs a C# extension for the debugger. Install {0}.', recommendedCSharpExtension()));
         return;

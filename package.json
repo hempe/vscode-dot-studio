@@ -79,11 +79,22 @@
   "main": "./out/extension.js",
   "l10n": "./l10n",
   "contributes": {
+    "breakpoints": [
+      { "language": "csharp" },
+      { "language": "razor" },
+      { "language": "aspnetcorerazor" }
+    ],
     "debuggers": [
       {
         "type": "dotnet-run",
         "label": "%debugger.dotnet-run.label%",
         "hiddenWhen": "true"
+      },
+      {
+        "type": "shinobi-dotnet",
+        "label": "%debugger.shinobi-dotnet.label%",
+        "hiddenWhen": "true",
+        "languages": ["csharp", "razor", "aspnetcorerazor"]
       }
     ],
     "csharpExtensionLoadPaths": [

@@ -111,6 +111,10 @@ export function linkMonoDebug({ work }) {
  *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
 export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+    // PROBE (probe/own-debugger): PW_OWN_DEBUGGER='["/path/netcoredbg","--interpreter=vscode"]' runs every check with our own debugger;
+    // PW_CSHARP=none leaves the C# extension out, PW_CSHARP=open-vsx takes the Open VSX one only
+    if (process.env.PW_OWN_DEBUGGER) userSettings = { ...userSettings, 'shinobi.probe.ownDebugger': JSON.parse(process.env.PW_OWN_DEBUGGER) };
+    if (process.env.PW_CSHARP && csharp) csharp = process.env.PW_CSHARP === 'none' ? false : process.env.PW_CSHARP;
     if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
     if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);

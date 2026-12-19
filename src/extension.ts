@@ -79,6 +79,7 @@ import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution
 import { isSolutionFilter } from './services/solution/solutionFilter';
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { registerOwnDebuggerProbe } from './services/debug/ownDebugger/ownDebugger';
 import { solutionForProject } from './services/solution/solutionForProject';
 import { Settings } from './services/shared/settings';
 import { NuGetManagerService } from './services/nuget/nugetManagerService';
@@ -460,6 +461,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.solution.previewSelectedItems', () => solutionWebviewProvider.togglePreviewSelectedItems()),
         vscode.commands.registerCommand('shinobi.solution.refresh', () => solutionWebviewProvider.refreshFromDisk()),
         // Visual Studio's View > Solution Explorer (Ctrl+Alt+L) and View > Error List
+        // PROBE (probe/own-debugger): our own debugger when "shinobi.probe.ownDebugger" names one; registered first, so it sees coreclr first
+        ...registerOwnDebuggerProbe(),
         // Start without debugging where the debugger would attach anyway (netcoredbg of the Open VSX C# extension)
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved

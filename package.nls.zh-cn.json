@@ -189,6 +189,7 @@
   "config.shinobi.refactorings.disabled.label.changeSignature": "更改签名",
   "command.shinobi.solutionExplorer.saveSolutionAs.title": "解决方案另存为...",
   "debugger.dotnet-run.label": ".NET（开始执行，不调试）",
+  "debugger.shinobi-dotnet.label": ".NET（自带调试器，试验）",
   "command.shinobi.solutionExplorer.properties.title": "属性",
   "command.shinobi.projectProperties.open.title": "项目属性",
   "command.shinobi.solutionExplorer.loadDirectDependencies.title": "加载直接依赖项",
