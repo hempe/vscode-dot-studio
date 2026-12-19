@@ -55,14 +55,36 @@ describe('checkCSharpExtension', () => {
     });
 
     describe('a C# extension installed but turned off', () => {
-        /** An extensions folder with extensions.json listing `ids` (as VS Code writes it: lowercase ids) and an enabled extension in it */
-        const extensionsFolder = (ids: string[]) => {
+        /**
+         * An extensions folder as VS Code keeps it: extensions.json listing `ids` (lowercase ids, each with its folder), the folders, an
+         * enabled extension in it; `missing` are listed without a folder, `obsolete` are in `.obsolete` (uninstalled, not yet cleaned up)
+         */
+        const extensionsFolder = (ids: string[], { missing = [] as string[], obsolete = [] as string[] } = {}) => {
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-'));
-            fs.writeFileSync(path.join(dir, 'extensions.json'), JSON.stringify(ids.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
+            const all = [...ids, ...missing, ...obsolete];
+            fs.writeFileSync(path.join(dir, 'extensions.json'), JSON.stringify(all.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
+            for (const id of [...ids, ...obsolete]) {
+                fs.mkdirSync(path.join(dir, `${id}-1.0.0`));
+            }
+            if (obsolete.length) {
+                fs.writeFileSync(path.join(dir, '.obsolete'), JSON.stringify(Object.fromEntries(obsolete.map(id => [`${id}-1.0.0`, true]))));
+            }
             const enabled = path.join(dir, 'shinobi.dotnet-1.5.0');
             fs.mkdirSync(enabled);
             return enabled;
         };
+
+        test.each([
+            ['uninstalled, not yet cleaned up (.obsolete)', { obsolete: ['muhammad-sammy.csharp'] }],
+            ['listed without its folder', { missing: ['muhammad-sammy.csharp'] }],
+        ])('an extension %s counts as not installed: Install', async (_name, layout) => {
+            env.uriScheme = 'vscodium';
+            env.extensionPaths = [extensionsFolder(['shinobi.dotnet'], layout)];
+            env.choice = 'Install';
+            await checkCSharpExtension(context());
+            expect(env.warnings).toEqual([expect.stringContaining('Install ms-dotnettools.csharp or muhammad-sammy.csharp')]);
+            expect(env.commands).toEqual([['workbench.extensions.installExtension', 'muhammad-sammy.csharp']]);
+        });
 
         test.each([
             ['vscode', ['ms-dotnettools.csharp'], 'ms-dotnettools.csharp'],
