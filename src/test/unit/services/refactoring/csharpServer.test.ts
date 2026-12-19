@@ -283,6 +283,27 @@ describe('CSharpServer', () => {
         expect(String((openExternal.mock.calls[0][0] as { value: string }).value)).toContain('issues/new?title=Refactorings%20do%20not%20load');
     });
 
+    it('a document the server has not put into a project yet (Ctrl+. or the lightbulb while it loads the solution) is no reason to give up for the window (#71)', async () => {
+        // The server took our handlers, but it looks them up in the document's workspace: until the project load is done the file is
+        // in its miscellaneous files, where nothing is registered, and every dispatch says "No handler found"
+        let loaded = false;
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('deactivate')) { return {}; }
+            if (type.method.includes('activate')) { return { workspaceMessageHandlers: [], documentMessageHandlers: ['H'] }; }
+            if (!loaded) { throw new Error('No handler found for message H.'); }
+            return { response: '{"value":{"ok":7}}' };
+        });
+        const server = new CSharpServer(['/new.dll', '/old.dll']);
+        const early = server.document(uri, 'H', {});
+        await expect(early).rejects.toThrow('No handler found for message H.');
+        await expect(early).rejects.not.toBeInstanceOf(ServerExtensionIncompatibleError);
+        expect(showWarningMessage).not.toHaveBeenCalled();
+        loaded = true;
+        expect(await server.document(uri, 'H', {})).toEqual({ ok: 7 });
+        expect(send.mock.calls.filter(call => call[0].method.includes('activate') && !call[0].method.includes('deactivate'))
+            .map(call => call[1].assemblyFilePath).every(path => path === '/new.dll')).toBe(true);
+    });
+
     it('tells it too when the server has neither name of the dispatch method', async () => {
         send.mockImplementation(async (type: { method: string }) => {
             if (type.method.includes('activate')) { return {}; }

@@ -113,11 +113,11 @@ export class ExtractMethodChecked implements vscode.CodeActionProvider {
         const resolved = native.edit ? native : await this.server.request<LspAction>('codeAction/resolve', native);
         const edits = resolved.edit ? editsOf(resolved.edit, uri.toString()) : undefined;
         if (!edits) {
-            throw new Error('The language server gave no edit for this selection, or one that touches other files.');
+            throw new Error(t('The language server gave no edit for this selection, or one that touches other files.'));
         }
         const result = await this.server.document<{ edits: ServerEdit[] }, ServerResult | null>(uri, 'Shinobi.Refactorings.CheckEditsHandler', { edits });
         if (!result) {
-            throw new Error('The language server gave no edits.');
+            throw new Error(t('The language server gave no edits.'));
         }
         await applyServerResult(uri, result, this.extraction.title);
     }

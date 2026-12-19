@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { isNetFrameworkTarget } from '../../parsers/targetFrameworks';
+import { t } from '../../core/i18n';
 
 export const CONNECTED_SERVICES = 'Connected Services';
 export const VS_METADATA_FILE = 'ConnectedService.json';
@@ -43,11 +44,12 @@ export function readServiceReference(folder: string): ServiceReference {
         text = fs.readFileSync(file, 'utf8');
         json = JSON.parse(text.replace(/^﻿/, ''));
     } catch (error) {
-        throw new Error(`${file} could not be read: ${error instanceof Error ? error.message : error}`);
+        // The reason (the file system's or the JSON parser's text) is an argument of the sentence
+        throw new Error(t('{0} could not be read: {1}', file, error instanceof Error ? error.message : String(error)));
     }
     const options = format === 'visualStudio' ? json?.ExtendedData : json?.options;
     if (!options || !Array.isArray(options.inputs) || options.inputs.length === 0) {
-        throw new Error(`${file} has no inputs`);
+        throw new Error(t('{0} has no inputs.', file));
     }
     return {
         folder,

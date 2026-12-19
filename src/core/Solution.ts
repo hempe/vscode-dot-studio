@@ -58,6 +58,9 @@ export class Solution {
     private _solutionFile?: SolutionFile;
     private _solutionText = '';
     private _configurationModel?: ConfigurationModel;
+    /** `configurationKey()` the projects' items were last shown for: an edit of ours (Configuration Manager) parses the file before
+     * the watcher's reload, so the reload compares with this, not with the model it finds */
+    private _shownConfigurationKey?: string;
     private _projects: Map<string, Project> = new Map();
     private _fileTree: Record<string, SolutionFileTreeNode> = {}; // Solution files tree structure
     private _isInitialized = false;
@@ -78,6 +81,10 @@ export class Solution {
      * `onDidChange`, which also fires for launch.json and project changes. For what depends on the project list only.
      */
     public readonly onDidParse = this._parseEmitter.event;
+
+    private _projectFrameworksEmitter = new vscode.EventEmitter<string>();
+    /** Fires with a project's path when its target frameworks changed (its file edited) */
+    public readonly onDidChangeProjectFrameworks = this._projectFrameworksEmitter.event;
 
     /** Settles when the solution is loaded; rejects with the reason if it could not be loaded */
     public readonly ready: Promise<void>;
@@ -177,6 +184,7 @@ export class Solution {
         this._fileWatcher?.dispose();
         this.setupFileWatcher();
         await this.parseSolutionFile();
+        this._shownConfigurationKey = this.configurationKey();
         await this.initializeProjects();
         this._retargetEmitter.fire();
         this._changeEmitter.fire();
@@ -218,6 +226,7 @@ export class Solution {
 
             // Parse the solution file initially
             await this.parseSolutionFile();
+            this._shownConfigurationKey = this.configurationKey();
 
             // Initialize projects
             await this.initializeProjects();
@@ -374,7 +383,6 @@ export class Solution {
                 }
                 throw error;
             }
-            const configurationBefore = this.configurationKey();
             if (this._disposed) {
                 return;
             }
@@ -397,7 +405,9 @@ export class Solution {
             await this.initializeProjects(true);
             // Configuration Manager may have mapped the active configuration to another project configuration; any other edit
             // (Add Solution Folder, a project added) leaves the projects' items as they are, so their open folders are not read again
-            if (this.configurationKey() !== configurationBefore) {
+            const configuration = this.configurationKey();
+            if (configuration !== this._shownConfigurationKey) {
+                this._shownConfigurationKey = configuration;
                 this.showConfiguration();
             }
 
@@ -574,6 +584,7 @@ export class Solution {
                         log.debug(`Project ${project.name} changed, forwarding to solution`);
                         this._changeEmitter.fire(); // Forward to solution listeners
                     });
+                    project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath));
 
                     this._projects.set(absolutePath, project);
 
@@ -1000,6 +1011,7 @@ export class Solution {
         // Dispose event emitter
         this._changeEmitter.dispose();
         this._parseEmitter.dispose();
+        this._projectFrameworksEmitter.dispose();
         this._retargetEmitter.dispose();
         this._closeEmitter.dispose();
 

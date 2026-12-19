@@ -37,8 +37,8 @@ export function testDebugType(project: TestProject, platform: NodeJS.Platform): 
 /** Debugging .NET Framework tests on Windows without the `clr` debug type (only Microsoft's C# extension has it; the Open VSX one does not) */
 export const clrDebuggerMissing = () => t("Debugging .NET Framework tests needs the clr debugger of Microsoft's C# extension (ms-dotnettools.csharp), which is not installed; the Open VSX C# extension debugs .NET (Core) only. Run them instead, or debug them on a modern .NET target framework (Select Framework).");
 
-export const MONO_DEBUG_UNSUPPORTED = 'Debugging .NET Framework tests is not supported outside Windows: they run under Mono, '
-    + 'and the C# debugger (coreclr) cannot attach to Mono processes. Run them instead, or debug them on a modern .NET target framework (Select Framework).';
+/** Debugging .NET Framework tests outside Windows */
+export const monoDebugUnsupported = () => t('Debugging .NET Framework tests is not supported outside Windows: they run under Mono, and the C# debugger (coreclr) cannot attach to Mono processes. Run them instead, or debug them on a modern .NET target framework (Select Framework).');
 
 /** What resolveMonoVsTestConsole needs from the machine; replaced in tests */
 export interface MonoVsTestDeps {
@@ -77,7 +77,7 @@ export function copyLayout(tools: string, root: string = workRoot()): string {
     const target = path.join(root, `vstest-mono-${MONO_VSTEST_VERSION}`);
     const consolePath = path.join(target, 'vstest.console.exe');
     if (fs.existsSync(target) && writableByOthers(target)) {
-        throw new Error(`${target} can be changed by other users; remove it and try again`);
+        throw new Error(t('{0} can be changed by other users; remove it and try again.', target));
     }
     if (!fs.existsSync(path.join(target, 'TestHostNetFramework', 'vstest.console.exe'))) {
         // Copied next to it and renamed, so a half-done copy is never used
@@ -114,14 +114,14 @@ const defaultDeps: MonoVsTestDeps = {
     layout: copyLayout,
 };
 
-export const MONO_MISSING = '.NET Framework test projects need Mono outside Windows, and `mono` is not on the PATH '
-    + "(VSTest: \"Could not find 'mono' host. Make sure that 'mono' is installed on the machine and is available in PATH environment variable.\"). "
-    + 'Install Mono, or run the tests on a modern .NET target framework (Select Framework).';
+/** Running .NET Framework tests without Mono; VSTest's own (English) message is quoted as it is */
+export const monoMissing = () => t('.NET Framework test projects need Mono outside Windows, and `mono` is not on the PATH (VSTest: "{0}"). Install Mono, or run the tests on a modern .NET target framework (Select Framework).',
+    "Could not find 'mono' host. Make sure that 'mono' is installed on the machine and is available in PATH environment variable.");
 
 /** vstest.console.exe for Mono, downloaded on first use; throws with the reason when .NET Framework tests cannot run */
 export async function resolveMonoVsTestConsole(deps: MonoVsTestDeps = defaultDeps): Promise<string> {
     if (!await deps.hasMono()) {
-        throw new Error(MONO_MISSING);
+        throw new Error(monoMissing());
     }
     const tools = (packages: string) => path.join(packages, MONO_VSTEST_PACKAGE.toLowerCase(), MONO_VSTEST_VERSION, 'tools', 'net462');
     const found = (packages: string | undefined) => !!packages && deps.exists(path.join(tools(packages), 'vstest.console.exe'));
@@ -130,13 +130,13 @@ export async function resolveMonoVsTestConsole(deps: MonoVsTestDeps = defaultDep
         const download = await deps.download();
         packages ??= await deps.globalPackagesFolder();
         if (!download.ok || !found(packages)) {
-            throw new Error(`Could not download ${MONO_VSTEST_PACKAGE} ${MONO_VSTEST_VERSION} (vstest.console.exe for Mono): ${download.output}`);
+            throw new Error(t('Could not download {0} {1} (vstest.console.exe for Mono): {2}', MONO_VSTEST_PACKAGE, MONO_VSTEST_VERSION, download.output));
         }
     }
     try {
         return deps.layout(tools(packages!));
     } catch (error) {
-        throw new Error(`Could not prepare vstest.console.exe for Mono: ${error instanceof Error ? error.message : error}`);
+        throw new Error(t('Could not prepare vstest.console.exe for Mono: {0}', error instanceof Error ? error.message : String(error)));
     }
 }
 

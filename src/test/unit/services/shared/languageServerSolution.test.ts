@@ -7,7 +7,7 @@ const app = path.join(root, 'App.slnx');
 const tools = path.join(root, 'tools', 'Tools.sln');
 
 function deps(overrides: Partial<LanguageServerSolutionDeps> = {}) {
-    const calls = { asked: [] as string[], written: [] as [string, string][], restarts: 0 };
+    const calls = { asked: [] as string[], written: [] as [string, string][], restarts: 0, opened: [] as string[] };
     const d: LanguageServerSolutionDeps = {
         csharpExtension: true,
         useOmnisharp: false,
@@ -16,19 +16,20 @@ function deps(overrides: Partial<LanguageServerSolutionDeps> = {}) {
         configured: () => '',
         ask: async name => { calls.asked.push(name); return true; },
         write: async (folder, value) => { calls.written.push([folder, value]); },
-        restart: async () => { calls.restarts++; },
+        open: async solution => { calls.restarts++; calls.opened.push(solution); },
         ...overrides,
     };
     return { d, calls };
 }
 
 describe('the C# language server follows the solution of the Solution Explorer', () => {
-    it('asks, then sets dotnet.defaultSolution (relative, forward slashes) and restarts the server', async () => {
+    it('asks, then sets dotnet.defaultSolution (relative, forward slashes) and has the running server open that solution', async () => {
         const { d, calls } = deps();
         await syncLanguageServerSolution(tools, d);
         expect(calls.asked).toEqual(['Tools.sln']);
         expect(calls.written).toEqual([[root, 'tools/Tools.sln']]);
-        expect(calls.restarts).toBe(1);
+        // the server reads the setting only at its first start: a restart alone reopened the solution it had (#47)
+        expect(calls.opened).toEqual([tools]);
     });
 
     it('changes nothing when the answer is no', async () => {

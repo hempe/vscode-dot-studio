@@ -2,9 +2,14 @@
 // Skip), Update All rewrites the namespaces and the references follow (the C# language server's rename, so the C# extension is in the profile);
 // Review Each asks per file; a single cut file asks about that file; Copy/Paste asks nothing; renaming a folder asks, and not when the namespaces
 // match already. Modal questions are HTML dialogs here (`window.dialogStyle: custom`, set by lib.mjs).
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check } from './lib.mjs';
+import {
+    prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, rowByName, contextMenu, modal, waitForToast, clearToasts, toasts,
+    editorTabs, runCommand, screenshotFailure,
+} from './lib.mjs';
+import { logText, waitForCSharp } from './lib-refactor.mjs';
 
 const cs = (ns, cls, extra = '') => `namespace ${ns};\n\npublic class ${cls} { ${extra} }\n`;
 const inventory = { 'src/Shop.Core/Inventory/A.cs': cs('Shop.Core.Inventory', 'AItem'), 'src/Shop.Core/Inventory/B.cs': cs('Shop.Core.Inventory', 'BItem'), 'src/Shop.Core/Inventory/C.cs': cs('Shop.Core.Inventory', 'CItem') };
@@ -32,7 +37,7 @@ async function session(name, files, run) {
     } finally { await app.close(); }
 }
 
-await session('cut a folder, Update All', { ...inventory, ...uses, ...editorconfig }, async ({ win, select, dialog, dialogText, buttons, read }) => {
+await part('cut a folder, Update All', () => session('cut a folder, Update All', { ...inventory, ...uses, ...editorconfig }, async ({ win, select, dialog, dialogText, buttons, read }) => {
     await select('Inventory');
     await win.keyboard.press('Control+x');
     await win.waitForTimeout(800);
@@ -46,10 +51,10 @@ await session('cut a folder, Update All', { ...inventory, ...uses, ...editorconf
     // The rename goes through the language server: wait for the files
     for (let i = 0; i < 60 && !/Shop\.Core\.Orders\.Inventory/.test(read('Orders/Inventory/C.cs')); i++) await win.waitForTimeout(1000);
     check('all three files have the new namespace', ['A', 'B', 'C'].every(n => /namespace Shop\.Core\.Orders\.Inventory;/.test(read(`Orders/Inventory/${n}.cs`))), read('Orders/Inventory/A.cs'));
-    // Not covered: the files that use them following (the server offers no "Change namespace" fix in this run, see the README)
-});
+    // The files that use them following: the part "the files using the moved types follow" (the server loaded first, IDE0130 on)
+}));
 
-await session('cut a folder, Review Each', { ...inventory, ...editorconfig }, async ({ win, select, dialog, dialogText, buttons, read }) => {
+await part('cut a folder, Review Each', () => session('cut a folder, Review Each', { ...inventory, ...editorconfig }, async ({ win, select, dialog, dialogText, buttons, read }) => {
     await select('Inventory');
     await win.keyboard.press('Control+x');
     await win.waitForTimeout(800);
@@ -70,9 +75,9 @@ await session('cut a folder, Review Each', { ...inventory, ...editorconfig }, as
     check('Review Each asks once per file', seen.length === 3 && seen.every((t, i) => t.includes(`Update namespace in '${'ABC'[i]}.cs'?`)), JSON.stringify(seen.map(t => t.slice(-90))));
     await win.waitForTimeout(3000);
     check('A.cs and C.cs were updated, B.cs was skipped', /Shop\.Core\.Orders\.Inventory/.test(read('Orders/Inventory/A.cs')) && /Shop\.Core\.Orders\.Inventory/.test(read('Orders/Inventory/C.cs')) && /namespace Shop\.Core\.Inventory;/.test(read('Orders/Inventory/B.cs')));
-});
+}));
 
-await session('a single file, Skip; a copy asks nothing', { 'src/Shop.Core/Single/S.cs': cs('Shop.Core.Single', 'SItem'), ...editorconfig }, async ({ win, tree, row, select, dialog, dialogText, buttons, read }) => {
+await part('a single file, Skip; a copy asks nothing', () => session('a single file, Skip; a copy asks nothing', { 'src/Shop.Core/Single/S.cs': cs('Shop.Core.Single', 'SItem'), ...editorconfig }, async ({ win, tree, row, select, dialog, dialogText, buttons, read }) => {
     await expandPath(win, tree, ['Single']);
     await select('S.cs');
     await win.keyboard.press('Control+x');
@@ -95,9 +100,9 @@ await session('a single file, Skip; a copy asks nothing', { 'src/Shop.Core/Singl
     await win.keyboard.press('Control+v');
     await win.waitForTimeout(5000);
     check('copy and paste asks nothing', await dialog().count() === 0);
-});
+}));
 
-await session('renaming a folder', { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.Matched', 'MItem'), ...editorconfig }, async ({ win, tree, select, dialog, dialogText, read }) => {
+await part('renaming a folder', () => session('renaming a folder', { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.Matched', 'MItem'), ...editorconfig }, async ({ win, tree, select, dialog, dialogText, read }) => {
     const rename = async (from, to) => {
         await select(from);
         await win.keyboard.press('F2');
@@ -118,4 +123,92 @@ await session('renaming a folder', { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.M
     await dialog().getByText('Skip', { exact: true }).click();
     await win.waitForTimeout(1500);
     check('Skip leaves the namespaces', /namespace Shop\.Core\.Catalog;/.test(read('Products/Product.cs')));
+}));
+
+// manual-testing.md, "Namespaces after Cut/Paste: that the files using the moved types follow" (and "Review fixes, batch 6" (1)): set up as
+// check-sync-namespaces.mjs does it (IDE0130 in .editorconfig; the server has loaded the projects: a probe folder synced first, tried again
+// until the server offers its fix), then cut a folder whose types are used in another folder and paste it: Update All changes the `using`
+// of the file that uses them, Shop.Core builds, no editor tab stays open. Without a C# extension the text fallback changes the declarations
+// only and a warning says the references were not updated.
+const ide0130 = { '.editorconfig': 'root = true\n\n[*.cs]\ndotnet_diagnostic.IDE0130.severity = warning\ndotnet_style_namespace_match_folder = true\n' };
+const usesBoth = {
+    'src/Shop.Core/Catalog/UsesInventory.cs': 'using Shop.Core.Inventory;\n\nnamespace Shop.Core.Catalog;\n\npublic class UsesInventory\n{\n    public AItem Item { get; } = new();\n    public BItem Other { get; } = new();\n}\n',
+    'src/Shop.Core/Probe/Probe.cs': 'namespace Shop.Core.NotProbe;\n\npublic class Probe\n{\n}\n',
+};
+/** Cuts the row `from` and pastes onto the row `to` */
+async function cutPaste(win, tree, from, to) {
+    await rowByName(tree, from).click();
+    await win.waitForTimeout(1000);
+    await win.keyboard.press('Control+x');
+    await win.waitForTimeout(800);
+    await rowByName(tree, to).click();
+    await win.waitForTimeout(1000);
+    await win.keyboard.press('Control+v');
+}
+const toastOf = async toast => toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
+
+await part('the files using the moved types follow', async () => {
+    console.log('cut a folder whose types are used elsewhere, Update All (server loaded, IDE0130 on)');
+    const ws = prepareWorkspace({}, { ...inventory, ...usesBoth, ...ide0130 });
+    execFileSync('dotnet', ['restore', 'Contoso.slnx', '-nologo', '-v', 'q'], { cwd: ws.folder, stdio: 'ignore' });
+    const read = p => readFileSync(join(ws.folder, 'src/Shop.Core', p), 'utf8');
+    const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+        check('the C# language server loaded the solution', await waitForCSharp(ws, win), logText(ws, 'C#').split('\n').slice(-5).join('\n'));
+        // The server offers its "Change namespace" fix only once it has the projects: Sync Namespaces on the probe until it does
+        let probe = '';
+        for (let attempt = 1; attempt <= 8 && !/Synced namespaces/.test(probe); attempt++) {
+            await clearToasts(win);
+            await contextMenu(win, tree, 'Probe', ['Sync Namespaces']);
+            await (await modal(win, 20))?.press('Sync');
+            probe = await toastOf(await waitForToast(win, /Synced namespaces|All namespaces already match|offered no fix/, 120));
+            if (!/Synced namespaces/.test(probe)) await win.waitForTimeout(10000);
+        }
+        check('the server offers its fix (the probe is synced)', /Synced namespaces in 1 of 1 files/.test(probe), probe);
+        await clearToasts(win);
+        await runCommand(win, 'View: Close All Editors');
+        await win.waitForTimeout(1000);
+
+        await cutPaste(win, tree, 'Inventory', 'Orders');
+        const question = await modal(win, 20);
+        check('one question for the three files', /3 C# files have a namespace that does not match their new folder/.test(question?.text ?? ''), question?.text);
+        await question?.press('Update All');
+        const summary = await toastOf(await waitForToast(win, /Namespace updates: updated/, 180));
+        check('Update All updated the three files', /updated 3 file/.test(summary) && !/skipped/.test(summary), summary || JSON.stringify(await toasts(win)));
+        check('the declarations have the new namespace', ['A', 'B', 'C'].every(n => /namespace Shop\.Core\.Orders\.Inventory;/.test(read(`Orders/Inventory/${n}.cs`))), read('Orders/Inventory/A.cs'));
+        const uses = read('Catalog/UsesInventory.cs');
+        check('the using of the file that uses them follows', /^using Shop\.Core\.Orders\.Inventory;$/m.test(uses) && !/^using Shop\.Core\.Inventory;$/m.test(uses), uses);
+        const warned = (await toasts(win)).filter(text => /were not updated/.test(text));
+        check('no warning that the references were not updated', warned.length === 0, JSON.stringify(warned));
+        const tabs = await editorTabs(win);
+        check('no editor tabs stay open', tabs.length === 0, JSON.stringify(tabs));
+        let build = '';
+        try { build = execFileSync('dotnet', ['build', 'src/Shop.Core/Shop.Core.csproj', '-nologo'], { cwd: ws.folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { build = `${e.stdout ?? ''}${e.stderr ?? ''}`; }
+        check('Shop.Core builds', /Build succeeded/.test(build), build.slice(-1500));
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+    }
+});
+
+await part('without a C# extension: the warning', async () => {
+    console.log('cut a folder, Update All without a C# extension');
+    const ws = prepareWorkspace({}, { ...inventory, ...usesBoth, ...ide0130 });
+    const read = p => readFileSync(join(ws.folder, 'src/Shop.Core', p), 'utf8');
+    const { app, win } = await launch(ws);
+    try {
+        const tree = await openSolutionExplorer(win);
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+        await cutPaste(win, tree, 'Inventory', 'Orders');
+        await (await modal(win, 20))?.press('Update All');
+        const text = await toastOf(await waitForToast(win, /files that use them were not updated/, 60));
+        check('a warning says the references were not updated (3 files)', /changed in 3 file\(s\), but the files that use them were not updated/.test(text), text || JSON.stringify(await toasts(win)));
+        check('the declarations changed (the text fallback)', /namespace Shop\.Core\.Orders\.Inventory;/.test(read('Orders/Inventory/A.cs')), read('Orders/Inventory/A.cs'));
+        check('the using of the file that uses them did not', /^using Shop\.Core\.Inventory;$/m.test(read('Catalog/UsesInventory.cs')), read('Catalog/UsesInventory.cs'));
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+    }
 });

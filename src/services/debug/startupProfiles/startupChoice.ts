@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
+import { t } from '../../../core/i18n';
 import { readSlnLaunch, renderSlnLaunch, slnLaunchPaths, StartupProfile } from './slnLaunch';
 
 const STATE_KEY = 'shinobi.solution.startupChoice';
@@ -69,7 +70,7 @@ export function writeStartupProfiles(solutionPath: string, source: ProfileSource
     try {
         text = renderSlnLaunch(existing, profiles);
     } catch (error) {
-        throw new Error(`${path.basename(filePath)} was not changed: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(t('{0} was not changed: {1}', path.basename(filePath), error instanceof Error ? error.message : String(error)));
     }
     if (text !== existing) {
         fs.writeFileSync(filePath, text, 'utf8');

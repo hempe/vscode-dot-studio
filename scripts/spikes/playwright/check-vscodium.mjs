@@ -7,11 +7,13 @@
 //   fork's own default server is OmniSharp, the manifest makes Roslyn the default), the NuGet manager opens with the solution's packages,
 //   F5 starts Shop.Web under netcoredbg, stops at a breakpoint in Index.cshtml.cs when the page is asked for, continues and Shift+F5 stops it.
 //   F5 under netcoredbg starts the app with its launch profile (URL, environment): fixed in 1.3.0, was an expected failure here.
+//   The Error List live: after Ctrl+Shift+B it lists CS0168 and CS8602; CS0168 fixed in the open Order.cs leaves without a build and does
+//   not come back when the file is saved and closed.
 // Needs VSCODIUM_EXECUTABLE (ci-download-vscodium.mjs prints it) and VSIX (npx vsce package --no-dependencies --out <file>); see the README.
 // Nothing of an installed VSCodium is used: its own user data, extensions and portable folder in the temp folder, no CLI hand-over to a running one.
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir } from './lib.mjs';
 
@@ -162,6 +164,53 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         for (let i = 0; i < 60 && !/Microsoft\.Extensions\.Hosting/.test(text); i++) { await win.waitForTimeout(1000); text = await manager.locator('body').innerText(); }
         check('its Installed tab lists the solution\'s packages', /Microsoft\.Extensions\.Hosting/.test(text) && /NUnit/.test(text), text.slice(0, 600));
         await win.keyboard.press('Control+w');
+    });
+
+    await step(win, 'Error List live', async () => {
+        // The build (Ctrl+Shift+B) lists CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); fixed in the open Order.cs, CS0168 leaves
+        // without a build (muhammad-sammy.csharp's live diagnostics replace the build's for the open file)
+        const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+        await win.keyboard.press('Control+Shift+b');
+        for (let i = 0; i < 120 && !existsSync(dll); i++) await win.waitForTimeout(1000);
+        check('Ctrl+Shift+B builds the sample', existsSync(dll));
+        await win.keyboard.press('Control+Shift+p');
+        await win.keyboard.type('Show Error List');
+        await win.waitForTimeout(1000);
+        await win.keyboard.press('Enter');
+        let el;
+        for (let i = 0; i < 60 && !el; i++) {
+            for (const f of win.frames()) if (await f.locator('table tbody tr.row').count().catch(() => 0) > 0) el = f;
+            if (!el) await win.waitForTimeout(500);
+        }
+        if (!el) throw new Error('the Error List shows no rows');
+        const codes = async () => (await el.locator('tbody tr.row td:nth-child(2)').allInnerTexts()).sort();
+        const waitFor = async (expected, seconds = 60) => {
+            for (let i = 0; i < seconds * 2 && JSON.stringify(await codes()) !== JSON.stringify(expected); i++) await win.waitForTimeout(500);
+            return codes();
+        };
+        let listed = await waitFor(['CS0168', 'CS8602'], 90);
+        check('after the build: CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+        await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
+        await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 });
+        await win.waitForTimeout(3000);
+        await win.keyboard.press('Control+g');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+        await win.keyboard.type('15');
+        await win.keyboard.press('Enter');
+        await win.waitForTimeout(500);
+        await win.keyboard.press('Control+Shift+k');
+        listed = await waitFor(['CS8602']);
+        check('fixed in the open Order.cs: CS0168 leaves without a build, CS8602 (file not open) stays', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
+        await win.keyboard.press('Control+s');
+        await win.waitForTimeout(1000);
+        await win.keyboard.press('Control+Shift+p');
+        await win.keyboard.type('View: Close All Editors');
+        await win.waitForTimeout(800);
+        await win.keyboard.press('Enter');
+        await win.waitForTimeout(6000);
+        listed = await codes();
+        check('saved and closed: CS0168 does not come back', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
     });
 
     await step(win, 'F5 with netcoredbg', async () => {

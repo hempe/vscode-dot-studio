@@ -53,7 +53,7 @@ export async function applyServerResult(uri: vscode.Uri, result: ServerResult, t
         edit.insert(created, new vscode.Position(0, 0), result.newFileContent);
     }
     if (!await vscode.workspace.applyEdit(edit)) {
-        throw new Error('The edits could not be applied.');
+        throw new Error(t('The edits could not be applied.'));
     }
     // Saved, so a build and the language server see the new file (an unsaved one is only in the editor); the file the user
     // was editing only when it had no other unsaved changes

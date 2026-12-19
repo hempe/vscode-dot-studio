@@ -102,4 +102,17 @@ describe('Solution reload and the active configuration', () => {
 
         expect(shown).toHaveBeenCalled();
     });
+
+    it('shows the configuration when Configuration Manager mapped a project (its edit parses the file before the watcher reloads it)', async () => {
+        solution = new Solution(file);
+        await solution.ready;
+        await changeTo(WITH_FOLDER);
+        shown.mockClear();
+
+        // Configuration Manager's save: editSolutionText writes and re-parses at once, then the watcher sees the write
+        await solution.editSolutionText(() => MAPPED);
+        await Promise.all(solutionWatcher().change.map(handler => handler()));
+
+        expect(shown).toHaveBeenCalled();
+    });
 });

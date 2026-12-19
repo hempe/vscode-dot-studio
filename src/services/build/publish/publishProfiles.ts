@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { t } from '../../../core/i18n';
 
 /** The settings of a Folder publish profile, as Visual Studio's publish settings dialog shows them */
 export interface FolderSettings {
@@ -400,13 +401,13 @@ export function listProfiles(projectPath: string): PublishProfile[] {
 export function profileNameProblem(value: string, currentName: string, takenNames: readonly string[]): string | undefined {
     const name = value.trim();
     if (!name) {
-        return 'Enter a name';
+        return t('Enter a name');
     }
     if (/[\\/:*?"<>|;,]/.test(name)) {
-        return 'The name can\'t contain \\ / : * ? " < > | ; ,';
+        return t('The name can\'t contain \\ / : * ? " < > | ; ,');
     }
     if (name.toLowerCase() !== currentName.toLowerCase() && takenNames.map(taken => taken.toLowerCase()).includes(name.toLowerCase())) {
-        return 'A profile with that name exists';
+        return t('A profile with that name exists');
     }
     return undefined;
 }

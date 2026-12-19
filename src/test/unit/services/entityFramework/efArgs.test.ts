@@ -12,6 +12,12 @@ describe('Entity Framework tool arguments', () => {
         expect(efArgs('removeMigration', target).slice(0, 3)).toEqual(['ef', 'migrations', 'remove']);
     });
 
+    it('writes the drive letter of the project paths in upper case (VS Code\'s c:\\... is not what Windows shows)', () => {
+        const windows = { project: 'c:\\w\\Data\\Data.csproj', startupProject: 'c:\\w\\Web\\Web.csproj' };
+        expect(efArgs('addMigration', windows, 'AddOrders')).toEqual([
+            'ef', 'migrations', 'add', 'AddOrders', '--project', 'C:\\w\\Data\\Data.csproj', '--startup-project', 'C:\\w\\Web\\Web.csproj']);
+    });
+
     it('accepts migration names that are class names, nothing else', () => {
         expect(migrationNameProblem('AddOrders_2')).toBeUndefined();
         for (const bad of ['', '  ', '1Orders', 'Add Orders', 'Add-Orders', 'Add.Orders', 'Ärger;']) {

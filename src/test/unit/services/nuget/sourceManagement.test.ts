@@ -5,7 +5,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
-import { addSource, addSourceArgs, definingFile, enableSourceArgs, removeSourceArgs, sourceProblem } from '../../../../services/nuget/sourceManagement';
+import { addSource, addSourceArgs, definingFile, enableSourceArgs, listManagedSources, removeSource, removeSourceArgs, sourceProblem } from '../../../../services/nuget/sourceManagement';
+import { machineWideConfigDir, machineWideConfigFiles } from '../../../../services/nuget/nugetCredentials';
+import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
 const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
@@ -53,4 +55,85 @@ describe('source management', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     }, 60000);
+});
+
+describe('machine-wide NuGet config (#41)', () => {
+    // NuGet.Client NuGetEnvironment.GetFolderPath(SpecialFolder.CommonApplicationData): macOS is fixed, the variable is read on Linux only
+    it('is where NuGet looks for it: NUGET_COMMON_APPLICATION_DATA or /etc/opt on Linux, /Library/Application Support on macOS, Program Files (x86) on Windows', () => {
+        expect(machineWideConfigDir({ NUGET_COMMON_APPLICATION_DATA: '/srv/common' }, 'linux')).toBe(path.join('/srv/common', 'NuGet', 'Config'));
+        expect(machineWideConfigDir({}, 'linux')).toBe(path.join('/etc/opt', 'NuGet', 'Config'));
+        expect(machineWideConfigDir({}, 'darwin')).toBe(path.join('/Library/Application Support', 'NuGet', 'Config'));
+        expect(machineWideConfigDir({ NUGET_COMMON_APPLICATION_DATA: '/srv/common' }, 'darwin')).toBe(path.join('/Library/Application Support', 'NuGet', 'Config'));
+        expect(machineWideConfigDir({ 'ProgramFiles(x86)': 'C:/PF86', ProgramFiles: 'C:/PF' }, 'win32')).toBe(path.join('C:/PF86', 'NuGet', 'Config'));
+        expect(machineWideConfigDir({ ProgramFiles: 'C:/PF' }, 'win32')).toBe(path.join('C:/PF', 'NuGet', 'Config'));
+    });
+
+    it('lists the .config files of that folder', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-machine-'));
+        try {
+            const config = path.join(dir, 'NuGet', 'Config');
+            fs.mkdirSync(config, { recursive: true });
+            fs.writeFileSync(path.join(config, 'b.config'), '<configuration />');
+            fs.writeFileSync(path.join(config, 'A.Config'), '<configuration />');
+            fs.writeFileSync(path.join(config, 'readme.txt'), '');
+            expect(machineWideConfigFiles({ NUGET_COMMON_APPLICATION_DATA: dir }, 'linux')).toEqual([path.join(config, 'A.Config'), path.join(config, 'b.config')]);
+            expect(machineWideConfigFiles({ NUGET_COMMON_APPLICATION_DATA: path.join(dir, 'none') }, 'linux')).toEqual([]);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    // These need a machine-wide folder the test can own, which dotnet takes from NUGET_COMMON_APPLICATION_DATA on Linux only
+    // (Windows: Program Files; macOS: always /Library/Application Support, which needs root). A read-only file means nothing to root.
+    const linux = process.platform === 'linux' && typeof process.getuid === 'function' && process.getuid() !== 0 && spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
+
+    describe('Remove', () => {
+        let dir: string;
+        let machineFile: string;
+        const saved = { home: process.env.HOME, common: process.env.NUGET_COMMON_APPLICATION_DATA };
+        beforeEach(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-machine-remove-'));
+            fs.mkdirSync(path.join(dir, 'home'));
+            fs.mkdirSync(path.join(dir, 'solution'));
+            fs.mkdirSync(path.join(dir, 'common', 'NuGet', 'Config'), { recursive: true });
+            machineFile = path.join(dir, 'common', 'NuGet', 'Config', 'Company.config');
+            fs.writeFileSync(machineFile, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Machine" value="${path.join(dir, 'packages')}" />\n  </packageSources>\n</configuration>\n`);
+            process.env.HOME = path.join(dir, 'home');
+            process.env.NUGET_COMMON_APPLICATION_DATA = path.join(dir, 'common');
+            // the sources are shared for a few seconds: each test reads its own
+            PackageBrowseService.invalidateSources();
+        });
+        afterEach(() => {
+            process.env.HOME = saved.home;
+            if (saved.common === undefined) {
+                delete process.env.NUGET_COMMON_APPLICATION_DATA;
+            } else {
+                process.env.NUGET_COMMON_APPLICATION_DATA = saved.common;
+            }
+            fs.chmodSync(machineFile, 0o644);
+            fs.rmSync(dir, { recursive: true, force: true });
+        });
+
+        linux('names the machine-wide file of a source and removes the source from it', async () => {
+            const solution = path.join(dir, 'solution');
+            const listed = (await listManagedSources(solution)).find(source => source.name === 'Machine');
+            expect(listed?.file).toBe(machineFile);
+            await removeSource('Machine', solution);
+            expect(fs.readFileSync(machineFile, 'utf8')).not.toContain('Machine');
+        }, 60000);
+
+        linux('says so when another config defines the removed source too', async () => {
+            const solution = path.join(dir, 'solution');
+            fs.writeFileSync(path.join(solution, 'nuget.config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Machine" value="${path.join(dir, 'packages')}" />\n  </packageSources>\n</configuration>\n`);
+            await expect(removeSource('Machine', solution)).rejects.toThrow(/Machine was removed from .*nuget\.config, and .*Company\.config defines it too/);
+            expect(fs.readFileSync(path.join(solution, 'nuget.config'), 'utf8')).not.toContain('Machine');
+        }, 60000);
+
+        linux('says that a machine-wide file it cannot write needs administrator rights, and changes nothing', async () => {
+            const before = fs.readFileSync(machineFile, 'utf8');
+            fs.chmodSync(machineFile, 0o444);
+            await expect(removeSource('Machine', path.join(dir, 'solution'))).rejects.toThrow(/Machine[\s\S]*Company\.config[\s\S]*administrator/);
+            expect(fs.readFileSync(machineFile, 'utf8')).toBe(before);
+        }, 60000);
+    });
 });

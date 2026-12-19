@@ -128,7 +128,7 @@ export class StartupProjectsPanel {
             singleProject: single ? relative(single) : undefined,
             active: resolved.kind === 'profile' ? { name: resolved.profile.name, shared: resolved.source === 'shared' } : undefined,
             profiles,
-            unreadable: [files.shared, files.user].filter(file => file.error).map(file => `${path.basename(file.path)} cannot be read: ${file.error}`),
+            unreadable: [files.shared, files.user].filter(file => file.error).map(file => t('{0} cannot be read: {1}', path.basename(file.path), file.error)),
         };
     }
 

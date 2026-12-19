@@ -91,7 +91,7 @@ import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplor
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
 import { DEFAULT_RUN_SETTINGS } from '../../../../services/testing/runSettings';
-import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED } from '../../../../services/testing/monoVsTest';
+import { clrDebuggerMissing, monoDebugUnsupported } from '../../../../services/testing/monoVsTest';
 
 const recording = fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/testing-platform/X3.jsonl'), 'utf8')
     .split('\n').filter(Boolean).map(line => JSON.parse(line));
@@ -516,6 +516,21 @@ describe('TestExplorer', () => {
             ]);
         });
 
+        it('says on the project why discovery found nothing (#46: a framework without its runtime)', async () => {
+            await vstestExplorer('XUnit2Tests-discover', {
+                startVsTest: async (project: any, port: number) => replayVsTest(project.projectPath === nunit ? 'MissingRuntime-discover' : 'XUnit2Tests-discover')(port),
+            }).refresh(false);
+
+            expect(mock.controller.items.get(nunit).error).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
+            expect(mock.controller.items.get(nunit).children.size).toBe(0);
+            expect(mock.controller.items.get(xunit2).error).toBeUndefined();
+            // Also on the row itself: VS Code shows the error of an item already in the tree, without children, only once the tree is
+            // drawn again (a run, Clear All Results); until then the row said nothing (the 1.4 gate, check-multi-target-tests.mjs)
+            expect(mock.controller.items.get(nunit).description).toMatch(/^Discovering tests failed: Testhost process .* exited with error: You must install or update \.NET/);
+            expect(mock.controller.items.get(nunit).description).not.toContain('\n');
+            expect(mock.controller.items.get(xunit2).description).toBe('');
+        });
+
         it('runs them and reports the results', async () => {
             const tests = vstestExplorer('XUnit2Tests-discover');
             await tests.refresh(false);
@@ -541,6 +556,33 @@ describe('TestExplorer', () => {
             const [item] = mock.statusItems;
             expect(item.texts.map((text: string) => text.replace(/^\$\(loading~spin\) /, ''))).toContainEqual(expect.stringMatching(/^Tests: \d+\/\d+ · running…$/));
             expect(item.disposed).toBe(true);
+        });
+
+        it('runs a test of the framework asked for when the frameworks\' test cases have the same id (xUnit v2 leaves the folder out of it)', async () => {
+            // #69, the 1.4 gate (check-multi-target-tests.mjs): Debug Test on Adds (net8.0) started the net9.0 test host, whose test case,
+            // discovered last, had replaced net8.0's under their common id
+            const targetPath = (framework: string) => `/repo/tests/Shop.Core.NUnitTests/bin/Debug/${framework}/Shop.Core.NUnitTests.dll`;
+            const ofFramework = (framework: string) => (message: any) => message.MessageType.startsWith('TestDiscovery.')
+                ? JSON.parse(JSON.stringify(message).replace(/"Source":"[^"]*"/g, `"Source":"${targetPath(framework)}"`))
+                : message;
+            const tests = vstestExplorer('NUnitTests-discover', {
+                projects: () => [nunit],
+                frameworks: async () => ['net8.0', 'net10.0'],
+                evaluate: async (p: string, _c: string, framework: string) => ({ projectPath: p, targetPath: targetPath(framework), testingPlatform: false, vstestConsolePath: '/sdk/vstest.console.dll', targetFramework: framework }),
+                startVsTest: async (project: any, port: number) => replayVsTest('NUnitTests-discover', [], ofFramework(project.targetFramework))(port),
+            });
+            await tests.refresh(false);
+            const sent: any[] = [];
+            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-run', sent)(port);
+            let net8: any;
+            mock.controller.items.forEach((item: any) => { if (item.label.endsWith('(net8.0)')) net8 = item; });
+            const orderTests = net8.children.get('namespace:Shop.Core.NUnitTests.Orders').children.get('class:Shop.Core.NUnitTests.Orders.OrderTests');
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [orderTests.children.get('6c9c8c82-38ae-7f87-8c24-0a264044ae98')], exclude: [] }, token);
+
+            const request = sent.find(m => m.MessageType === 'TestExecution.RunAllWithDefaultHost');
+            expect(request.Payload.TestCases.map((test: any) => test.Source)).toEqual([targetPath('net8.0')]);
         });
 
         it('runs the selected tests only, passing VSTest their test cases', async () => {
@@ -691,7 +733,7 @@ describe('TestExplorer', () => {
                 await debug.handler({ include: undefined, exclude: [] }, token);
 
                 expect(started).toEqual([nunit]);
-                expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
+                expect(mock.runs[0].output.join('')).toContain(monoDebugUnsupported());
             });
         });
 
@@ -731,8 +773,8 @@ describe('TestExplorer', () => {
                 await debug.handler({ include: [mock.controller.items.get(nunit)], exclude: [] }, token);
 
                 expect(started).toEqual([]);
-                expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
-                expect(mock.runs[0].messages.get('SumsTheLines').message).toBe(MONO_DEBUG_UNSUPPORTED);
+                expect(mock.runs[0].output.join('')).toContain(monoDebugUnsupported());
+                expect(mock.runs[0].messages.get('SumsTheLines').message).toBe(monoDebugUnsupported());
             });
 
             it('debugs them on Windows like other VSTest projects (with the clr debugger of Microsoft\'s C# extension)', async () => {
@@ -783,7 +825,7 @@ describe('TestExplorer', () => {
             await debug.handler({ include: [mock.controller.items.get(projectPath)], exclude: [] }, token);
 
             expect(starts).not.toContain(true);
-            expect(mock.runs[0].output.join('')).toContain(MONO_DEBUG_UNSUPPORTED);
+            expect(mock.runs[0].output.join('')).toContain(monoDebugUnsupported());
             expect(mock.runs[0].events).toContain('errored Adds');
         });
 
@@ -1367,10 +1409,19 @@ describe('testBuildArgs (the build before a test run)', () => {
             ['build', '/repo/X3/X3.csproj', '--configuration', 'Debug', '--framework', 'net10.0', '-nologo', '-consoleLoggerParameters:NoSummary', '-maxCpuCount:2', '-nodeReuse:false']);
     });
 
+    it('keeps no MSBuild worker process of other builds: Cancel has to reach every process of the build (#43)', () => {
+        // A reused node was started by an earlier build: it is not below this dotnet build (taskkill /T) nor in its process group,
+        // so an Exec task that ran in it outlived Cancel (the 1.4 release gate, check-broken-build.mjs, on Linux and Windows)
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        const args: string[] = testBuildArgs('/r/X.csproj', 'Debug', undefined, false, []);
+        expect(args).toContain('-nodeReuse:false');
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
+    });
+
     it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {
         const { testBuildArgs } = require('../../../../services/testing/testExplorer');
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'detailed')).toEqual(
-            ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed']);
+            ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed', '-nodeReuse:false']);
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal')).not.toContain('-verbosity:minimal');
     });
 });

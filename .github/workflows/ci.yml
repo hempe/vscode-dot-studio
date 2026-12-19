@@ -65,6 +65,8 @@ jobs:
       - run: npm ci
       # Proves that a .vsix can be built from this commit; the file is kept for download
       - run: npx vsce package --no-dependencies --out shinobi-dotnet-ci.vsix
+      # The package lists both THIRD_PARTY_NOTICES.txt, which name every runtime dependency with its licence and the Codicons line
+      - run: node scripts/checkPackageNotices.js
       - uses: actions/upload-artifact@v7
         with:
           name: vsix

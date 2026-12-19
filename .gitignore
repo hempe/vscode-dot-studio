@@ -3,7 +3,7 @@ out/
 *.vsix
 
 # Dependencies
-node_modules/
+node_modules
 
 # VS Code test binaries
 .vscode-test/

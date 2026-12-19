@@ -65,31 +65,63 @@ export function prepareWorkspace(settings = {}, files = {}) {
 
 const template = join(tempRoot, 'shinobi-pw-profile-template');
 
+/** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
+ *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too) */
+export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
+
+/** Links the installed C# extension (and the .NET runtime extension it needs) into the run's extensions folder, as capture.sh does
+ *  (`csharp` as launch() takes it). Before anything is installed there: VS Code registers a folder's extensions in its extensions.json once
+ *  and drops a link made after that */
+export function linkCSharp({ work }, csharp, { microsoftOnly = false } = {}) {
+    mkdirSync(join(work, 'extensions'), { recursive: true });
+    const openVsx = csharp === 'open-vsx';
+    const preRelease = csharp === 'pre-release';
+    // microsoftOnly: without the Open VSX one, which registers the same debug types (two blazorwasm providers would each start the app)
+    const wanted = preRelease
+        ? [['.vscode-prerelease', 'ms-dotnettools.csharp-'], ['.vscode-prerelease', 'ms-dotnettools.vscode-dotnet-runtime-']]
+        : [...(microsoftOnly ? [] : [['.vscode-oss', 'muhammad-sammy.csharp-']]), ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
+    for (const [dir, prefix] of wanted) {
+        // PW_MS_EXTENSIONS: another folder with Microsoft's C# extension (and its runtime extension), e.g. one installed into /tmp
+        const root = dir === '.vscode' && process.env.PW_MS_EXTENSIONS ? process.env.PW_MS_EXTENSIONS : join(extensionsHome, dir, 'extensions');
+        const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
+        if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
+        if (!found && preRelease && prefix === 'ms-dotnettools.csharp-') throw new Error(`no ms-dotnettools.csharp in ${root} (node ci-install-csharp.mjs pre-release)`);
+        if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));
+    }
+    const linked = readdirSync(join(work, 'extensions')).filter(n => /csharp-/.test(n));
+    console.log(`C# extension: ${linked.join(', ')}`);
+}
+
+/** Links Microsoft's Mono Debug extension (ms-vscode.mono-debug: the `mono` debug type for .NET Framework programs on Linux and macOS)
+ *  into the run's extensions folder, from <home>/.vscode/extensions (CI: ci-install-csharp.mjs mono-debug) or .vscode-oss; before anything
+ *  is installed there, as linkCSharp */
+export function linkMonoDebug({ work }) {
+    mkdirSync(join(work, 'extensions'), { recursive: true });
+    const found = ['.vscode', '.vscode-oss'].map(dir => join(extensionsHome, dir, 'extensions'))
+        .flatMap(root => existsSync(root) ? readdirSync(root).filter(n => n.startsWith('ms-vscode.mono-debug-')).map(n => join(root, n)) : []).sort().pop();
+    if (!found) throw new Error(`no ms-vscode.mono-debug in ${extensionsHome}/.vscode/extensions or .vscode-oss/extensions (node ci-install-csharp.mjs mono-debug)`);
+    const name = found.split(/[\\/]/).pop();
+    if (!existsSync(join(work, 'extensions', name))) symlinkSync(found, join(work, 'extensions', name));
+    console.log(`Mono Debug: ${name}`);
+}
+
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
- *  CI: ci-install-csharp.mjs open-vsx); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
- *  later runs start from a copy of it and need no dialog (about 10 s less). */
-export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, userSettings = {}, args = [], extensionPath = repo } = {}) {
-    if (csharp) {
-        // The installed C# extension (and the .NET runtime extension it needs) are linked into the profile's extensions folder, as capture.sh does
-        mkdirSync(join(work, 'extensions'), { recursive: true });
-        const openVsx = csharp === 'open-vsx';
-        // microsoftOnly: without the Open VSX one, which registers the same debug types (two blazorwasm providers would each start the app)
-        const wanted = [...(microsoftOnly ? [] : [['.vscode-oss', 'muhammad-sammy.csharp-']]), ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
-        for (const [dir, prefix] of wanted) {
-            // PW_MS_EXTENSIONS: another folder with Microsoft's C# extension (and its runtime extension), e.g. one installed into /tmp
-            const root = dir === '.vscode' && process.env.PW_MS_EXTENSIONS ? process.env.PW_MS_EXTENSIONS : join(homedir(), dir, 'extensions');
-            const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
-            if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
-            if (found && !existsSync(join(work, 'extensions', found))) symlinkSync(join(root, found), join(work, 'extensions', found));
-        }
-        const linked = readdirSync(join(work, 'extensions')).filter(n => /csharp-/.test(n));
-        console.log(`C# extension: ${linked.join(', ')}`);
-    }
+ *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { microsoftOnly } leaves the Open VSX one out; { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
+ *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
+ *  a `folder` of null starts an empty window (args can name a file to open instead). */
+export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+    if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
+    if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
-    if (warm) cpSync(template, join(work, 'profile'), { recursive: true });
+    // Only into a profile that has not been started yet: copied again, the template took back what an earlier start of this run had stored
+    // (its workspace state: Don't Ask Again was forgotten at the next start when the run's first start had made the template, run 50408482202)
+    const startedMarker = join(work, 'profile', '.shinobi-started');
+    // not the logs of the run that made the template: waitForCSharp read an old C# log as this run's (check-refactorings-chinese.mjs)
+    if (warm && !existsSync(startedMarker)) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') && src !== join(template, '.shinobi-started') });
     // Modal questions (Update All / Skip) must be in the page, not native dialogs that Playwright cannot see
     mkdirSync(join(work, 'profile/User'), { recursive: true });
+    writeFileSync(startedMarker, '');
     // Context menus, the open/save dialogs and the terminal drawn in the page, where Playwright reaches them
     writeFileSync(join(work, 'profile/User/settings.json'), JSON.stringify({
         'window.dialogStyle': 'custom',
@@ -100,6 +132,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         'chat.disableAIFeatures': true,
         'workbench.secondarySideBar.defaultVisibility': 'hidden',
         'workbench.startupEditor': 'none',
+        // the same colour theme everywhere: a fresh profile of VS Code 1.151 ends up in Abyss (checks that read colours set their own theme)
+        'workbench.colorTheme': 'Default Dark Modern',
         // a Release Notes tab (a profile that has not seen this version) takes the editor a check works in
         'update.showReleaseNotes': false,
         ...userSettings,
@@ -112,10 +146,12 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             ...(code ? [] : [process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs']),
             '--disable-gpu', '--no-sandbox', ...(process.env.PW_LOG ? [`--log=${process.env.PW_LOG}`] : []),
             `--user-data-dir=${work}/profile`, `--extensions-dir=${work}/extensions`,
-            `--extensionDevelopmentPath=${extensionPath}`,
-            '--disable-workspace-trust', '--new-window', ...args, folder,
+            // extensionPath null: no development copy (the extension installed into the profile, from a .vsix)
+            ...(extensionPath ? [`--extensionDevelopmentPath=${extensionPath}`] : []),
+            // workspaceTrust: VS Code asks whether to trust the folder (Restricted Mode); folder null: an empty window (or only what args open)
+            ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
-        env: { ...process.env, WAYLAND_DISPLAY: '' },
+        env: { ...process.env, WAYLAND_DISPLAY: '', ...env },
         timeout: 60000,
     });
     const win = await app.firstWindow();
@@ -159,8 +195,13 @@ export async function openSolutionExplorer(win) {
     if (!await open()) await tab.click();
     for (let i = 0; i < 60; i++) {
         if (i % 10 === 9 && !await open()) await tab.click();
-        const frame = win.frames().find(f => f.url().includes('fake.html'));
-        if (frame && await frame.locator('[data-vscode-context]').count().catch(() => 0) > 0) {
+        // Every webview's content frame is a fake.html: the Solution Explorer's is the one with rows. Not the first one: a window that
+        // reopens with the NuGet manager's editor can list that one first (check-nuget-advisories.mjs on Windows, run 50408482202)
+        let frame;
+        for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
+            if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) { frame = f; break; }
+        }
+        if (frame) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
@@ -210,6 +251,15 @@ export function check(name, ok, detail = '') {
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : ` ${detail}`}`);
     if (!ok) process.exitCode = 1;
 }
+
+// The same path, also when one spells the drive letter in lower case (VS Code's Uri.fsPath: c:\...) and the other
+// in upper case (node, the shell: C:\...); only the drive letter, the rest must match as it is
+export const samePath = (a, b) => typeof a === 'string' && typeof b === 'string'
+    && a.replace(/^[a-z]:/i, d => d.toUpperCase()) === b.replace(/^[a-z]:/i, d => d.toUpperCase());
+
+// `dotnet` at the start of a command line in a task terminal: VS Code writes the program it resolved for a
+// ProcessExecution('dotnet'), on Windows "C:\Program Files\dotnet\dotnet.EXE" (with a space), on Linux "dotnet"
+export const DOTNET_IN_TERMINAL = String.raw`(?:[^\s*][^*\n]*?[\\/])?dotnet(?:\.[Ee][Xx][Ee])?`;
 
 // A name ending in * matches the start of the row's text (a package row carries its version)
 export const rowByName = (frame, name) => frame.locator('.tree-node').filter({ has: frame.locator(name.endsWith('*') ? `xpath=.//*[starts-with(normalize-space(.), "${name.slice(0, -1)}")]` : `xpath=.//*[normalize-space(.)="${name}"]`) }).first();
@@ -313,6 +363,35 @@ export async function installExtension({ work }, extension) {
         { stdio: 'inherit', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } });
 }
 
+/** A text of the extension host or a webview in Chinese, by its English key in l10n/bundle.l10n.zh-cn.json, with {0}... filled in
+ *  (throws when the bundle has no Chinese text for it, so a check never compares English with English) */
+export function zh(key, ...args) {
+    const bundle = JSON.parse(readFileSync(join(repo, 'l10n/bundle.l10n.zh-cn.json'), 'utf8'));
+    if (!bundle[key] || bundle[key] === key) throw new Error(`bundle.l10n.zh-cn.json has no Chinese text for "${key}"`);
+    return bundle[key].replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]));
+}
+
+/** Makes the test profile start VS Code in Chinese: installs the language pack MS-CEINTL.vscode-language-pack-zh-hans into the run's
+ *  extensions folder (never the user's) and starts VS Code once, which writes languagepacks.json into the profile (the CLI that installs
+ *  the pack does not; without it `--locale=zh-cn` stays English). Returns the arguments for launch(): `launch(ws, { args: await chinese(ws) })`.
+ *  `options` are launch()'s of the later starts: with { csharp } the C# extension is linked before the pack is installed, since VS Code
+ *  registers the folder's extensions in its extensions.json then and drops a link made later (the Solution Explorer then said the C#
+ *  extension was missing) */
+export async function chinese(ws, options = {}) {
+    if (options.csharp) linkCSharp(ws, options.csharp);
+    await installExtension(ws, 'MS-CEINTL.vscode-language-pack-zh-hans');
+    // the profile template that launch copies must not bring one that names the language pack of an earlier run's folder
+    const languagePacks = join(ws.work, 'profile', 'languagepacks.json');
+    const templatePacks = join(template, 'languagepacks.json');
+    rmSync(templatePacks, { force: true });
+    const first = await launch(ws, { csharp: options.csharp ?? false, args: ['--locale=zh-cn'] });
+    for (let i = 0; i < 120 && !existsSync(languagePacks); i++) await first.win.waitForTimeout(250);
+    await first.app.close();
+    rmSync(templatePacks, { force: true });
+    if (!existsSync(languagePacks) || !readFileSync(languagePacks, 'utf8').includes('"zh-cn"')) throw new Error('the language pack is not registered in the profile (no zh-cn in languagepacks.json)');
+    return ['--locale=zh-cn'];
+}
+
 /** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch(). */
 export function isolateHome(ws) {
     const home = join(ws.work, 'home');
@@ -320,6 +399,9 @@ export function isolateHome(ws) {
     // Windows: NuGet and .NET look at USERPROFILE (package cache) and APPDATA (the user's NuGet.Config), not HOME
     if (process.platform === 'win32') {
         process.env.USERPROFILE = home;
+        // The package cache named, not left to USERPROFILE: NuGet finds the profile folder through Windows (the known folder), and a
+        // package a check deletes from home\.nuget\packages stayed in the runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
+        process.env.NUGET_PACKAGES = join(home, '.nuget', 'packages');
         process.env.APPDATA = join(home, 'AppData', 'Roaming');
         process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
         mkdirSync(process.env.APPDATA, { recursive: true });
@@ -354,52 +436,70 @@ export async function findFrame(win, pattern, seconds = 60) {
 
 /** Opens the NuGet manager for the solution (palette) and returns its frame once the tabs are there. */
 export async function openNuGetManager(win) {
-    await win.keyboard.press('Control+Shift+p');
-    await win.keyboard.type('Open NuGet Package Manager for Solution');
-    await win.waitForTimeout(1000);
-    await win.keyboard.press('Enter');
+    // runCommand waits for the palette before typing and runs the row of this title: typed blind into a window that had just opened, the
+    // text went in while the palette opened and Enter ran Configuration Manager (check-nuget-advisories.mjs, a new window, 2026-12-19)
+    await runCommand(win, '.NET: Open NuGet Package Manager for Solution');
     return findFrame(win, /Browse\s+Installed\s+Updates/);
 }
 
-/** A minimal NuGet V3 feed over a folder of Id.Version.nupkg files (search, registration, flat container); read per request, so a package packed later shows up. Returns { url, close }. */
-export async function startFeed(dir) {
+/**
+ * A minimal NuGet V3 feed over a folder of Id.Version.nupkg files (search, registration, flat container); read per request, so a package packed later shows up.
+ * A file's version may carry build metadata (`X.16.0.0+build.nupkg`, renamed after `dotnet pack`): the feed lists it with it and serves it without, as NuGet asks.
+ * Options: `authorize(req)` false answers 401 (a feed that needs a token); `description(id)` the package's description; `nugetOrg: true` behaves as nuget.org does
+ * for SemVer 2 versions (dotted prerelease labels, build metadata): search leaves them out without `semVerLevel=2.0.0`, the unversioned registration leaves them out,
+ * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
+ */
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, nugetOrg = false } = {}) {
     const { createServer } = await import('node:http');
+    const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
-    const packages = () => ls(dir).map(f => /^(.+?)\.(\d+\.\d+\.\d+(?:-[\w.]+)?)\.nupkg$/.exec(f)).filter(Boolean).map(m => ({ id: m[1], version: m[2], file: join(dir, m[0]) }));
-    const versions = id => packages().filter(p => p.id.toLowerCase() === id.toLowerCase()).map(p => p.version).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const normal = version => version.replace(/\+.*$/, '').toLowerCase();
+    const semVer2 = version => /\+/.test(version) || /-[^+]*\./.test(version);
+    const packages = () => ls(dir).map(f => /^(.+?)\.(\d+(?:\.\d+){2,3}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\.nupkg$/.exec(f)).filter(Boolean).map(m => ({ id: m[1], version: m[2], file: join(dir, m[0]) }));
+    const versions = (id, all = true) => packages().filter(p => p.id.toLowerCase() === id.toLowerCase() && (all || !semVer2(p.version))).map(p => p.version).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const requests = [];
     const server = createServer((req, res) => {
         const url = new URL(req.url, 'http://x');
+        requests.push({ path: url.pathname + url.search, authorization: req.headers.authorization, agent: req.headers['user-agent'] });
+        if (authorize && !authorize(req)) { res.statusCode = 401; res.setHeader('www-authenticate', 'Basic realm="feed"'); return res.end(); }
         const base = `http://127.0.0.1:${server.address().port}`;
-        const json = body => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
+        const json = (body, gzip = false) => {
+            res.setHeader('content-type', 'application/json; charset=utf-8');
+            if (!gzip) return res.end(JSON.stringify(body));
+            res.setHeader('content-encoding', 'gzip');
+            res.end(gzipSync(Buffer.from(JSON.stringify(body))));
+        };
         let m;
         if (url.pathname === '/v3/index.json') {
             return json({ version: '3.0.0', resources: [
                 { '@id': `${base}/search`, '@type': 'SearchQueryService' },
+                ...(nugetOrg ? [{ '@id': `${base}/reg1/`, '@type': 'RegistrationsBaseUrl' }] : []),
                 { '@id': `${base}/reg/`, '@type': 'RegistrationsBaseUrl/3.6.0' },
                 { '@id': `${base}/flat/`, '@type': 'PackageBaseAddress/3.0.0' },
             ] });
         }
         if (url.pathname === '/search') {
             const q = (url.searchParams.get('q') ?? '').toLowerCase();
-            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q));
-            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id); return { id, version: v.at(-1), description: `${id} from the private feed`, authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
+            const all = !nugetOrg || url.searchParams.get('semVerLevel') === '2.0.0';
+            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length);
+            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
         }
-        if ((m = /^\/reg\/([^/]+)\/index\.json$/.exec(url.pathname))) {
-            const v = versions(m[1]);
+        if ((m = /^\/(reg1?)\/([^/]+)\/index\.json$/.exec(url.pathname))) {
+            const v = versions(m[2], m[1] === 'reg');
             if (!v.length) { res.statusCode = 404; return res.end(); }
-            const id = packages().find(p => p.id.toLowerCase() === m[1].toLowerCase()).id;
-            return json({ count: 1, items: [{ '@id': `${base}/reg/${m[1]}/page`, count: v.length, lower: v[0], upper: v.at(-1), items: v.map(version => ({
-                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: 'Me', description: `${id} from the private feed`, listed: true }, packageContent: `${base}/flat/${m[1]}/${version}/${m[1]}.${version}.nupkg` })) }] });
+            const id = packages().find(p => p.id.toLowerCase() === m[2].toLowerCase()).id;
+            return json({ count: 1, items: [{ '@id': `${base}/${m[1]}/${m[2]}/page`, count: v.length, lower: v[0], upper: v.at(-1), items: v.map(version => ({
+                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: 'Me', description: description(id), listed: true }, packageContent: `${base}/flat/${m[2]}/${normal(version)}/${m[2]}.${normal(version)}.nupkg` })) }] }, nugetOrg && m[1] === 'reg');
         }
-        if ((m = /^\/flat\/([^/]+)\/index\.json$/.exec(url.pathname))) return json({ versions: versions(m[1]) });
+        if ((m = /^\/flat\/([^/]+)\/index\.json$/.exec(url.pathname))) return json({ versions: versions(m[1]).map(normal) });
         if ((m = /^\/flat\/([^/]+)\/([^/]+)\/.+\.nupkg$/.exec(url.pathname))) {
-            const p = packages().find(x => x.id.toLowerCase() === m[1].toLowerCase() && x.version === m[2]);
+            const p = packages().find(x => x.id.toLowerCase() === m[1].toLowerCase() && normal(x.version) === m[2].toLowerCase());
             if (p) { res.setHeader('content-type', 'application/octet-stream'); return res.end(read(p.file)); }
         }
         res.statusCode = 404; res.end();
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    return { url: `http://127.0.0.1:${server.address().port}/v3/index.json`, close: () => server.close() };
+    return { url: `http://127.0.0.1:${server.address().port}/v3/index.json`, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
 }
 
 
@@ -566,7 +666,8 @@ export async function modal(win, seconds = 15) {
     for (let i = 0; i < seconds * 4; i++) {
         if (await box.isVisible().catch(() => false)) {
             const text = (await box.innerText()).replace(/\s+/g, ' ').trim();
-            return { text, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
+            const buttons = (await box.locator('.dialog-buttons-row .monaco-button').allInnerTexts().catch(() => [])).map(label => label.trim()).filter(Boolean);
+            return { text, buttons, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
         }
         await win.waitForTimeout(250);
     }
@@ -724,4 +825,51 @@ export async function runAndFetch(cwd, args, url, env = {}) {
     if (process.platform === 'win32') spawn('taskkill', ['/pid', String(app.pid), '/T', '/F']);
     else try { process.kill(-app.pid); } catch { app.kill(); }
     return { answer, log };
+}
+
+/**
+ * Records the tree's drag events in its frame: every `dragstart`, and for every `dragover` the row under the mouse (its `.node-name`) and the
+ * effect the tree gave it. The listener is on `document` in the bubbling phase, so it runs after the row's handler: a row that refuses the drop
+ * does not call preventDefault, which is what makes the pointer "not allowed", so that is recorded as `none` (Chromium's dropEffect at that
+ * point is still its default). The pointer the OS draws from the effect is not ours.
+ */
+export async function recordDragEvents(frame) {
+    await frame.evaluate(() => {
+        if (window.__drag) return;
+        window.__drag = { over: [], starts: 0 };
+        document.addEventListener('dragstart', () => { window.__drag.starts++; });
+        document.addEventListener('dragover', e => {
+            const row = e.target instanceof Element ? e.target.closest('.tree-node') : null;
+            const name = row?.querySelector('.node-name')?.textContent.trim();
+            window.__drag.over.push({ name, effect: e.defaultPrevented ? e.dataTransfer.dropEffect : 'none' });
+        });
+    });
+}
+
+/** What `recordDragEvents` saw since the last call (and forgets it): { starts, over: [{ name, effect }] } */
+export async function takeDragEvents(frame) {
+    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, over: window.__drag.over }; window.__drag = { over: [], starts: 0 }; return taken; });
+}
+
+/** The effects recorded over the row with this name, without repeats in a row (`['move']`, `['none']`) */
+export const effectsOver = (events, name) => events.over.filter(e => e.name === name).map(e => e.effect).filter((e, i, all) => i === 0 || all[i - 1] !== e);
+
+/**
+ * Drags one row onto another with the real mouse (both locators); `atTarget()` runs while the mouse rests on the target, before the drop,
+ * `hold` ms more there first; `ctrl` holds Control from the start of the drag (a copy).
+ */
+export async function dragRow(win, from, to, { hold = 300, ctrl = false, atTarget, settleMs = 2000 } = {}) {
+    const centre = async locator => { await locator.scrollIntoViewIfNeeded(); const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const a = await centre(from);
+    await win.mouse.move(a.x, a.y, { steps: 3 });
+    await win.mouse.down();
+    if (ctrl) await win.keyboard.down('Control');
+    const b = await centre(to);
+    await win.mouse.move(b.x, b.y - 3, { steps: 12 });
+    await win.mouse.move(b.x, b.y, { steps: 4 });
+    if (hold) await win.waitForTimeout(hold);
+    if (atTarget) await atTarget();
+    await win.mouse.up();
+    if (ctrl) await win.keyboard.up('Control');
+    await win.waitForTimeout(settleMs);
 }

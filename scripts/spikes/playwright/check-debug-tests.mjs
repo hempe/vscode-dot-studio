@@ -7,10 +7,36 @@
 //   test host paused and the debugger attaches to it (both cases stop)
 // - Debug Tests in the Solution Explorer's menu on Shop.Core.XUnit2Tests (runTestsAt, its own code path): stops at the same breakpoint,
 //   all of the project's tests report (FailsOnPurpose failed)
+// manual-testing.md, "Visual Studio basics", its tests part: Run Tests and Debug Tests in the Solution Explorer's menus on the solution, a
+// folder and a file (Shop.Core.XUnit2Tests gets two more folders, Extra and More, written by the check, so a folder or a file is not the
+// whole project). Run Tests: the solution gives every project's tests a result, a folder or a file only its own tests (the results are
+// cleared before each). Debug Tests: on a folder (VSTest) and a file (Microsoft.Testing.Platform) the debugger stops at a breakpoint in
+// it, Continue, the results are only theirs; on the solution it stops at the breakpoint of TenPercentFromTen and every project reports.
 import { execSync } from 'node:child_process';
 import { prepareWorkspace, launch, openSolutionExplorer, check, part, pickMenu, settle, contextMenu, expandPath, runCommand } from './lib.mjs';
+import { testingView, hasResult, brief } from './lib-testing.mjs';
 
-const ws = prepareWorkspace({});
+const extraTests = (name, first, second) => `namespace Shop.Core.XUnit2Tests.${name};
+
+public class ${name}Tests
+{
+    [Fact]
+    public void ${first}()
+    {
+        var sum = 2 + 3;
+        Assert.Equal(5, sum);
+    }
+
+    [Fact]
+    public void ${second}() => Assert.Equal(1, 3 - 2);
+}
+`;
+// The line of `Assert.Equal(5, sum)` in both files
+const EXTRA_LINE = 9;
+const ws = prepareWorkspace({}, {
+    'tests/Shop.Core.XUnit2Tests/Extra/ExtraTests.cs': extraTests('Extra', 'ExtraAdds', 'ExtraSubtracts'),
+    'tests/Shop.Core.XUnit2Tests/More/MoreTests.cs': extraTests('More', 'MoreAdds', 'MoreSubtracts'),
+});
 // The restore before VS Code starts: the language server and the first build then find the packages
 execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
 const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
@@ -264,6 +290,121 @@ try {
         // Only this project's FailsOnPurpose has run in this window: a failed one is its
         const failing = [...(states.get('FailsOnPurpose') ?? [])];
         check('Solution Explorer: FailsOnPurpose of the project failed', failing.includes('failed'), JSON.stringify(failing));
+    });
+
+    // Run Tests and Debug Tests on the solution, a folder and a file (manual-testing.md, "Visual Studio basics", the tests part)
+    const t = testingView(win);
+    const projects = ['Shop.Core.Tests', 'Shop.Core.XUnit2Tests', 'Shop.Core.NUnitTests'];
+    const targets = {
+        extraFolder: { label: 'the folder Extra (VSTest)', path: ['Contoso', 'tests', 'Shop.Core.XUnit2Tests'], name: 'Extra', prefix: 'Shop.Core.XUnit2Tests > Shop.Core.XUnit2Tests.Extra >' },
+        moreFile: { label: 'the file MoreTests.cs (VSTest)', path: ['Contoso', 'tests', 'Shop.Core.XUnit2Tests', 'More'], name: 'MoreTests.cs', prefix: 'Shop.Core.XUnit2Tests > Shop.Core.XUnit2Tests.More >' },
+        catalogFolder: { label: 'the folder Catalog (Microsoft.Testing.Platform)', path: ['Contoso', 'tests', 'Shop.Core.Tests'], name: 'Catalog', prefix: 'Shop.Core.Tests > Shop.Core.Tests.Catalog >' },
+        pricingFile: { label: 'the file PriceCalculatorTests.cs (Microsoft.Testing.Platform)', path: ['Contoso', 'tests', 'Shop.Core.Tests', 'Pricing'], name: 'PriceCalculatorTests.cs', prefix: 'Shop.Core.Tests > Shop.Core.Tests.Pricing > PriceCalculatorTests >' },
+        productFile: { label: 'the file ProductTests.cs (Microsoft.Testing.Platform)', path: ['Contoso', 'tests', 'Shop.Core.Tests', 'Catalog'], name: 'ProductTests.cs', prefix: 'Shop.Core.Tests > Shop.Core.Tests.Catalog > ProductTests >' },
+    };
+    /** The Solution Explorer's menu item on a row (its webview is made anew when the view shows again: the frame is looked up each time) */
+    const fromTree = async (path, name, action) => {
+        const frame = await openSolutionExplorer(win);
+        await expandPath(win, frame, path);
+        await contextMenu(win, frame, name, [action]);
+    };
+    /** The tests below `prefix` have results (at least `minimum` of them), no other test has one */
+    const onlyThese = (label, entries, prefix, minimum = 2) => {
+        const mine = t.leaves(entries, prefix);
+        const others = t.leaves(entries).filter(e => !e.key.startsWith(prefix));
+        check(`${label}: its tests have results`, mine.length >= minimum && mine.every(hasResult), brief(mine));
+        check(`${label}: no other test has a result`, others.length >= 10 && !others.some(hasResult), brief(others.filter(hasResult)));
+        return mine;
+    };
+    const allDone = prefix => entries => t.leaves(entries, prefix).length >= 2 && t.leaves(entries, prefix).every(hasResult);
+    /** Continue at every stop until the test run has ended (a run of several projects has a debug session per project, with builds between them) */
+    const continueUntilRunEnds = async (seconds = 400) => {
+        let stops = 0;
+        let quietSince = 0;
+        for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
+            if (await continueButton.isVisible().catch(() => false)) {
+                await continueButton.click().catch(() => {});
+                stops++;
+                quietSince = 0;
+                await win.waitForTimeout(1500);
+                continue;
+            }
+            await t.show();
+            if (await toolbar.isVisible().catch(() => false) || await t.running()) {
+                quietSince = 0;
+            } else if (!quietSince) {
+                quietSince = Date.now();
+            } else if (Date.now() - quietSince > 5000) {
+                return { ended: true, stops };
+            }
+            await win.waitForTimeout(500);
+        }
+        return { ended: false, stops };
+    };
+
+    await part('Run Tests on a folder and a file', async () => {
+        await stopLeftover();
+        for (const target of [targets.extraFolder, targets.moreFile, targets.catalogFolder, targets.pricingFile]) {
+            await t.clearResults();
+            const entries = await t.runAndRead(() => fromTree(target.path, target.name, 'Run Tests'), allDone(target.prefix));
+            onlyThese(`Run Tests on ${target.label}`, entries, target.prefix);
+        }
+    });
+
+    await part('Run Tests on the solution', async () => {
+        await stopLeftover();
+        await t.clearResults();
+        const entries = await t.runAndRead(() => fromTree(['Contoso'], 'Contoso', 'Run Tests'), all => projects.every(p => allDone(`${p} >`)(all)));
+        for (const project of projects) {
+            const mine = t.leaves(entries, `${project} >`);
+            check(`Run Tests on the solution: every test of ${project} has a result`, mine.length >= 3 && mine.every(hasResult), brief(mine));
+        }
+        check('Run Tests on the solution: FailsOnPurpose failed in all three projects', entries.filter(e => e.name === 'FailsOnPurpose').length >= 3 && entries.filter(e => e.name === 'FailsOnPurpose').every(e => e.state === 'failed'), brief(entries.filter(e => e.name === 'FailsOnPurpose')));
+    });
+
+    /** Debug Tests from the tree's menu with a breakpoint at `line` of `file` in `method`: stops there, Continue to the end, the results */
+    const debugFromTree = async (label, target, file, line, method, variable) => {
+        await stopLeftover();
+        await t.clearResults();
+        await openFile(file, line);
+        check(`${label}: the breakpoint is set (F9)`, await setBreakpoint());
+        await fromTree(target.path, target.name, 'Debug Tests');
+        if (!await assertStopped(label, method, line, variable)) return;
+        const { ended, stops } = await continueUntilRunEnds();
+        check(`${label}: Continue runs the tests to the end`, ended, `continued ${stops} stops`);
+        let entries = [];
+        await t.waitFor(async () => { entries = await t.walk(); return allDone(target.prefix)(entries); }, 60);
+        const mine = onlyThese(label, entries, target.prefix);
+        check(`${label}: ${method} passed`, mine.find(e => e.name === method)?.state === 'passed', brief(mine));
+    };
+
+    await part('Debug Tests on a folder', () => debugFromTree('Debug Tests on the folder Extra (VSTest)', targets.extraFolder, 'Shop.Core.XUnit2Tests/Extra/ExtraTests.cs', EXTRA_LINE, 'ExtraAdds', 'sum'));
+    await part('Debug Tests on a file', () => debugFromTree('Debug Tests on the file ProductTests.cs (Microsoft.Testing.Platform)', targets.productFile, 'Shop.Core.Tests/Catalog/ProductTests.cs', 13, 'MapsToTheDto', 'this'));
+
+    await part('Debug Tests on the solution', async () => {
+        await stopLeftover();
+        await t.clearResults();
+        // The breakpoints of the parts before stay set (TenPercentFromTen, ExtraAdds, MapsToTheDto); the debugger also stops at the failed
+        // assertions of FailsOnPurpose and the exception of MultipliesByQuantity. Each stop before TenPercentFromTen's is continued
+        await fromTree(['Contoso'], 'Contoso', 'Debug Tests');
+        const paused = async seconds => waitFor(async () => { const s = await pausedState(); return s.paused && s.pausedLine > 0; }, seconds);
+        const atTarget = async () => { const s = await pausedState(); return s.cursorLine === 25 && hasFrame(s, 'TenPercentFromTen'); };
+        const passed = [];
+        for (let other = 0; other < 20 && await paused(300) && !await atTarget(); other++) {
+            passed.push(`${(await pausedState()).cursorLine} ${JSON.stringify((await pausedState()).selectedFrame).slice(0, 80)}`);
+            await continueButton.click();
+            await win.waitForTimeout(2000);
+        }
+        console.log(`      Debug Tests on the solution: stopped first at ${JSON.stringify(passed)}`);
+        if (!await assertStopped('Debug Tests on the solution', 'TenPercentFromTen', 25, 'quantity')) return;
+        const { ended, stops } = await continueUntilRunEnds(600);
+        check('Debug Tests on the solution: Continue runs the tests of every project to the end', ended, `continued ${stops} stops`);
+        let entries = [];
+        await t.waitFor(async () => { entries = await t.walk(); return projects.every(p => allDone(`${p} >`)(entries)); }, 60);
+        for (const project of projects) {
+            const mine = t.leaves(entries, `${project} >`);
+            check(`Debug Tests on the solution: every test of ${project} has a result`, mine.length >= 3 && mine.every(hasResult), brief(mine));
+        }
     });
 } finally {
     await app.close();

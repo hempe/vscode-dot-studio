@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { dotnetSlnAdd } from './dotnetSlnAdd';
+import { t } from '../../core/i18n';
 
 function dotnet(args: string[], cwd: string): Promise<{ code: number; output: string }> {
     return new Promise(resolve => {
@@ -25,7 +26,7 @@ export async function createSolutionFileWithProjects(file: string, projects: rea
         created = await dotnet(['new', 'sln', '-n', name, '-o', dir], dir);
     }
     if (created.code !== 0 || !fs.existsSync(file)) {
-        throw new Error(`dotnet new sln failed: ${created.output.trim().split(/\r?\n/).slice(0, 4).join(' ')}`);
+        throw new Error(t('dotnet new sln failed: {0}', created.output.trim().split(/\r?\n/).slice(0, 4).join(' ')));
     }
     if (projects.length > 0) {
         await dotnetSlnAdd(file, projects.map(project => path.relative(dir, project)), ['--in-root'], dir, dotnet);

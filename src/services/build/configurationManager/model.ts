@@ -1,3 +1,5 @@
+import { t } from '../../../core/i18n';
+
 /** A project's setting for one solution configuration|platform pair */
 export interface ProjectMapping {
     configuration: string;
@@ -52,14 +54,14 @@ export function setMapping(model: ConfigurationModel, project: string, configura
 function validName(name: string): string {
     const trimmed = name.trim();
     if (!trimmed || /[|"<>&]/.test(trimmed)) {
-        throw new Error(`"${name}" is an invalid name: it must not be empty or contain | " < > &`);
+        throw new Error(t('"{0}" is an invalid name: it must not be empty or contain | " < > &', name));
     }
     return trimmed;
 }
 
-function ensureNew(list: string[], name: string, kind: string): void {
+function ensureNew(list: string[], name: string, kind: 'configuration' | 'platform'): void {
     if (list.some(existing => existing.toLowerCase() === name.toLowerCase())) {
-        throw new Error(`The ${kind} "${name}" already exists`);
+        throw new Error(t(kind === 'configuration' ? 'The configuration "{0}" already exists' : 'The platform "{0}" already exists', name));
     }
 }
 
@@ -170,7 +172,7 @@ export function renamePlatform(model: ConfigurationModel, from: string, to: stri
 
 export function removeConfiguration(model: ConfigurationModel, name: string): ConfigurationModel {
     if (model.configurations.length <= 1) {
-        throw new Error('The last configuration cannot be removed');
+        throw new Error(t('The last configuration cannot be removed'));
     }
     const kept = dropPairs(model, 'configuration', existing => existing === name);
     return { ...kept, configurations: model.configurations.filter(existing => existing !== name) };
@@ -178,7 +180,7 @@ export function removeConfiguration(model: ConfigurationModel, name: string): Co
 
 export function removePlatform(model: ConfigurationModel, name: string): ConfigurationModel {
     if (model.platforms.length <= 1) {
-        throw new Error('The last platform cannot be removed');
+        throw new Error(t('The last platform cannot be removed'));
     }
     const kept = dropPairs(model, 'platform', existing => existing === name);
     return { ...kept, platforms: model.platforms.filter(existing => existing !== name) };

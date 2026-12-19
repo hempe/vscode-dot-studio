@@ -94,6 +94,21 @@ describe('a replaced project file', () => {
         expect(project.frameworks).toEqual(['net10.0']);
     });
 
+    it('says when the target frameworks changed (the startup configuration follows, GitHub issue #57), not for other edits', async () => {
+        let frameworkChanges = 0;
+        project.onDidChangeFrameworks(() => frameworkChanges++);
+        fs.writeFileSync(projectPath, NET8.replace('</PropertyGroup>', '<Nullable>enable</Nullable></PropertyGroup>'));
+        await fire(projectWatcher().change);
+        await settle();
+        expect(frameworkChanges).toBe(0);
+
+        fs.writeFileSync(projectPath, NET8.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;net10.0</TargetFrameworks>'));
+        await fire(projectWatcher().change);
+        await settle();
+        expect(project.frameworks).toEqual(['net8.0', 'net10.0']);
+        expect(frameworkChanges).toBe(1);
+    });
+
     it('stays alive and reads the new file when the deletion is followed by a change', async () => {
         fs.rmSync(projectPath);
         await fire(projectWatcher().remove);

@@ -119,6 +119,14 @@ export async function handleAddFolderAction(parentNodeId: NodeIdString, host: Ne
 }
 
 /**
+ * Takes the name row of New File / New Folder out of the tree when nothing was created (a refused name, an existing file): the
+ * row's input takes no more keys after Enter, and without a change on disk no refresh would remove it (#39)
+ */
+function removeNameRow(host: NewItemHost, nameRowId: NodeIdString): void {
+    sendToUi(host.webview, { type: 'removeTemporaryNode', payload: { nodeId: nameRowId } });
+}
+
+/**
  * Handles actual file creation when a temporary node is confirmed
  */
 export async function handleCreateFileAction(parentNodeId: NodeIdString, fileName: string, host: NewItemHost): Promise<void> {
@@ -135,6 +143,7 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         const problem = itemNameProblem(fileName);
         if (problem) {
             vscode.window.showErrorMessage(t('Cannot create "{0}": {1}', fileName, problem));
+            removeNameRow(host, parentNodeId);
             return;
         }
 
@@ -168,6 +177,7 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
     } catch (error) {
         log.error('Error creating file:', error);
         vscode.window.showErrorMessage(t('Error creating file: {0}', errorReason(error)));
+        removeNameRow(host, parentNodeId);
     }
 }
 
@@ -187,6 +197,7 @@ export async function handleCreateFolderAction(parentNodeId: NodeIdString, folde
         const problem = itemNameProblem(folderName);
         if (problem) {
             vscode.window.showErrorMessage(t('Cannot create "{0}": {1}', folderName, problem));
+            removeNameRow(host, parentNodeId);
             return;
         }
 
@@ -222,5 +233,6 @@ export async function handleCreateFolderAction(parentNodeId: NodeIdString, folde
     } catch (error) {
         log.error('Error creating folder:', error);
         vscode.window.showErrorMessage(t('Error creating folder: {0}', errorReason(error)));
+        removeNameRow(host, parentNodeId);
     }
 }

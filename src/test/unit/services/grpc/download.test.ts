@@ -67,7 +67,7 @@ describe('download', () => {
     });
 
     test('a web page (text/html) is refused', async () => {
-        await expect(download(`${base}/html`)).rejects.toThrow('answered with a web page (text/html), not a .proto file');
+        await expect(download(`${base}/html`)).rejects.toThrow('answered with a web page (text/html), not the file');
     });
 
     test('cancelled from the progress notification: rejects with DownloadCancelled', async () => {

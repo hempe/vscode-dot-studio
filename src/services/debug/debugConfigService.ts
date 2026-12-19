@@ -86,6 +86,25 @@ export class DebugConfigService {
         });
     }
 
+    /**
+     * The target frameworks of a project changed (its file edited): when it is the startup project, the "Startup" configuration is
+     * written again for `chosen` (the framework picked with Select Framework) if the project targets it, else for the newest. The
+     * framework in the StartupPreBuild task is only what was resolved for the old list (a single `net48`, say) and is not kept
+     * (GitHub issue #57).
+     */
+    static async startupFrameworksChanged(projectPath: string, chosen: string | undefined): Promise<void> {
+        await this.serialized(async () => {
+            const startup = this.readStartupBuild();
+            if (!startup || path.resolve(startup.projectPath) !== path.resolve(projectPath)) {
+                return;
+            }
+            const frameworks = await extractTargetFrameworks(startup.projectPath);
+            const framework = chosen && frameworks.includes(chosen) ? chosen : undefined;
+            log.info(`The target frameworks of the startup project changed (${frameworks.join(';')}): writing Startup for ${framework ?? 'the newest'}`);
+            await this.writeStartupConfiguration(startup.projectPath, framework);
+        });
+    }
+
     /** Project and framework of the "StartupPreBuild" task (`dotnet build <project> --framework <tfm> ...`) */
     private static readStartupBuild(): { projectPath: string; framework?: string } | undefined {
         try {

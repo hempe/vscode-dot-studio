@@ -49,6 +49,23 @@ describe('NuGet manager', () => {
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
     });
 
+    it('data that comes while Updates is open does not show the details of an installed package that has no update', () => {
+        render(<App />);
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        const update = { ...pkg('Feed.Metadata'), versions: ['16.0.0', '15.2.0'], currentVersion: '15.2.0' };
+
+        post({ type: 'nugetData', payload: { installedPackages: [pkg('Feed.FourPart'), update], projects: [project], searchResults: [], updatesAvailable: [update] } });
+
+        expect(screen.queryByText('Feed.FourPart')).toBeNull();
+        expect(screen.getByText('Select a package to view details')).toBeTruthy();
+    });
+
+    it('the first installed package is selected when the data comes with Installed open', () => {
+        const { container } = render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: [pkg('Serilog')], projects: [project], searchResults: [] } });
+        expect(container.querySelector('h2')?.textContent).toBe('Serilog');
+    });
+
     it('keeps the Browse results when the host sends a refresh without any', () => {
         openBrowse();
         post({ type: 'searchResults', payload: { searchResults: [pkg('Serilog'), pkg('Serilog.Sinks.Console')] } });

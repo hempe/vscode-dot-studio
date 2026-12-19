@@ -2,7 +2,10 @@
 // the menu has Remove Link and no Exclude From Project; Remove Link takes the line out of the project file, the file stays and the node leaves the tree; with the link
 // back, Delete asks "Delete the linked file 'Shared.cs'?" with the real path and the buttons Remove Link and Delete; Remove Link there does the same as the menu;
 // Delete moves Shared/Shared.cs to the trash; the linked file and a file of the project selected and the Delete key: the question names the linked file; a file
-// linked by two projects asks which project Remove Link is for.
+// linked by two projects asks which project Remove Link is for. A linked file from outside the project's folder (Shop.Worker links ..\Shared\Util.cs
+// as Helpers\Util.cs) with a build warning: the marker shows on the file, on the Helpers folder (also collapsed) and on the project. After the build's
+// restore the xUnit v2 test project (xunit.runner.visualstudio) lists none of the package's hidden links (xunit.abstractions.dll,
+// xunit.runner.visualstudio.testadapter.dll) while the linked files still show.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenu, contextMenuOn, menuLabels, modal, quickItems, isolateHome, part, settle, check } from './lib.mjs';
@@ -85,5 +88,42 @@ try {
         const items = await quickItems(win);
         check('a file linked by two projects: Remove Link asks which project', items.some(i => /Shop\.Core/.test(i)) && items.some(i => /Shop\.Worker/.test(i)), JSON.stringify(items));
         if (items.length) await win.keyboard.press('Escape');
+    });
+
+    await part('build warning of a linked file', async () => {
+        await win.keyboard.press('Escape');
+        writeFileSync(join(ws.folder, 'src/Shared/Util.cs'), 'namespace Shop.Shared;\n\n#warning linked\npublic static class Util { }\n');
+        const worker = join(ws.folder, 'src/Shop.Worker/Shop.Worker.csproj');
+        writeFileSync(worker, readFileSync(worker, 'utf8').replace('</Project>', '  <ItemGroup>\n    <Compile Include="..\\Shared\\Util.cs" Link="Helpers\\Util.cs" />\n  </ItemGroup>\n</Project>'));
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker']);
+        check('the Helpers folder of the link shows under Shop.Worker', await until(async () => !!await rowInfo(tree, 'Helpers'), 40));
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker', 'Helpers']);
+        check('with Util.cs in it', await until(async () => !!await rowInfo(tree, 'Util.cs'), 20));
+        const warned = name => rowsNamed(tree, name).then(rows => Promise.all(rows.map(r => r.locator.locator('.node-name.diagnostic-warning, .node-name.diagnostic-error').count()))).then(c => c.some(n => n > 0), () => false);
+        // The build task (a click on a row to focus the window could close it: the keys go to the window)
+        await win.keyboard.press('Control+Shift+b');
+        check('after Ctrl+Shift+B Util.cs has the warning marker', await until(() => warned('Util.cs'), 240), JSON.stringify(await tree.locator('.node-name[class*=diagnostic]').allTextContents()));
+        check('and so has its Helpers folder', await warned('Helpers'), JSON.stringify(await tree.locator('.node-name[class*=diagnostic]').allTextContents()));
+        check('and the project Shop.Worker', await warned('Shop.Worker'), JSON.stringify(await tree.locator('.node-name[class*=diagnostic]').allTextContents()));
+        // Collapsed: the folder keeps the marker
+        await (await rowsNamed(tree, 'Helpers'))[0].locator.click();
+        await win.keyboard.press('ArrowLeft');
+        await win.waitForTimeout(800);
+        check('Helpers collapsed (Util.cs hidden) keeps the marker', !await rowInfo(tree, 'Util.cs') && await warned('Helpers'), JSON.stringify(await tree.locator('.node-name[class*=diagnostic]').allTextContents()));
+    });
+
+    await part('xunit.runner.visualstudio', async () => {
+        // The build above restored the test projects
+        check('the build restored Shop.Core.XUnit2Tests', await until(() => existsSync(join(ws.folder, 'tests/Shop.Core.XUnit2Tests/obj/project.assets.json')), 120));
+        await expandPath(win, tree, ['Contoso', 'tests', 'Shop.Core.XUnit2Tests']);
+        await settle(win, tree);
+        const all = await tree.locator('.tree-node').evaluateAll(l => l.map(e => ({ name: e.textContent.trim(), depth: parseFloat(getComputedStyle(e).paddingLeft) || 0 })));
+        const at = all.findIndex(r => r.name === 'Shop.Core.XUnit2Tests');
+        const below = [];
+        for (let i = at + 1; at >= 0 && i < all.length && all[i].depth > all[at].depth; i++) below.push(all[i].name);
+        check('Shop.Core.XUnit2Tests shows its rows', below.length > 0, JSON.stringify(all.map(r => r.name)));
+        check('without xunit.abstractions.dll and xunit.runner.visualstudio.testadapter.dll', !below.some(n => /xunit\.abstractions\.dll|xunit\.runner\.visualstudio\.testadapter\.dll/.test(n)) && !all.some(r => /xunit\.(abstractions|runner\.visualstudio\.testadapter)\.dll/.test(r.name)), JSON.stringify(below));
+        await expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker', 'Helpers']);
+        check('a normal linked file still shows (Shop.Worker\'s Helpers\\Util.cs)', await until(async () => !!await rowInfo(tree, 'Util.cs'), 20));
     });
 } finally { await app.close(); }

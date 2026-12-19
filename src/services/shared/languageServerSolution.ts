@@ -15,13 +15,14 @@ export interface LanguageServerSolutionDeps {
     /** Whether to load this solution in the language server too (the setting goes into .vscode/settings.json, often the team's file) */
     ask(solutionName: string): Promise<boolean>;
     write(folder: string, value: string): Promise<void>;
-    restart(): Promise<void>;
+    /** Has the running server open this solution: it reads the setting only at its first start, and a restart reopens what it had */
+    open(solutionPath: string): Promise<void>;
 }
 
 /**
  * Visual Studio has one solution open for everything; in VS Code the C# language server picks its own (`dotnet.defaultSolution`, else
  * it asks when there are several). After the Solution Explorer opens another solution, this asks to load the same one in the server:
- * the setting, relative to the workspace folder, then a server restart. Nothing for a single solution, OmniSharp, no C# extension,
+ * the setting, relative to the workspace folder, and the running server opens it. Nothing for a single solution, OmniSharp, no C# extension,
  * or a solution outside the workspace folders (a temporary solution: the setting cannot name it).
  */
 export async function syncLanguageServerSolution(solutionPath: string, deps: LanguageServerSolutionDeps): Promise<void> {
@@ -44,5 +45,5 @@ export async function syncLanguageServerSolution(solutionPath: string, deps: Lan
         return;
     }
     await deps.write(folder, value);
-    await deps.restart();
+    await deps.open(solutionPath);
 }

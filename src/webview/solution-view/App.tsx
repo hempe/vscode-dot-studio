@@ -6,6 +6,7 @@ import { LoadingBar } from '../shared/LoadingBar';
 import { blocksVsCodeMenu } from '../shared/altKey';
 import { IconThemeContext, IconThemeFonts } from './components/TreeNode/IconThemeContext';
 import { t } from '../shared/i18n';
+import { iconColorCss } from './iconColors';
 
 
 export const App: React.FC = React.memo(() => {
@@ -49,6 +50,7 @@ export const App: React.FC = React.memo(() => {
         <IconThemeContext.Provider value={iconTheme}>
             <div className="solution-explorer" style={{ position: 'relative' }}>
                 <IconThemeFonts theme={iconTheme} />
+                <style>{iconColorCss()}</style>
                 <LoadingBar visible={refreshing} />
                 <Toolbar state={toolbar} onAction={toolbarAction} onChoose={toolbarChoose} />
                 <div className="content">

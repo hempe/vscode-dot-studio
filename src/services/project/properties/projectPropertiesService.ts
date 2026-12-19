@@ -11,6 +11,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { t } from '../../../core/i18n';
 import { parseTargetFrameworks } from '../../../parsers/targetFrameworks';
 import { diffRange } from '../../../parsers/xmlTextLines';
 import { readDeclaration, type Declaration } from '../../../parsers/projectPropertyScanner';
@@ -85,7 +86,7 @@ export const vscodeIo: PropertiesIo = {
             const edit = new vscode.WorkspaceEdit();
             edit.replace(document.uri, new vscode.Range(document.positionAt(change.range.start), document.positionAt(change.range.end)), change.replacement);
             if (!await vscode.workspace.applyEdit(edit)) {
-                throw new Error(`The change could not be applied to ${path.basename(file)}.`);
+                throw new Error(t('The change could not be applied to {0}.', path.basename(file)));
             }
             // Left unsaved on purpose: the change is the user's to save with whatever else they were editing
             return;

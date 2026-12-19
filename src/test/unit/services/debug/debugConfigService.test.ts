@@ -340,6 +340,54 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         expect(fs.statSync(launchJsonPath).mtimeMs).toBe(0);
     });
 
+    describe("the startup project's target frameworks change (GitHub issue #57)", () => {
+        const writeFrameworks = (frameworks: string) => fs.writeFileSync(projectPath,
+            `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><${frameworks.includes(';') ? 'TargetFrameworks' : 'TargetFramework'}>${frameworks}</${frameworks.includes(';') ? 'TargetFrameworks' : 'TargetFramework'}></PropertyGroup></Project>`);
+        const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0];
+
+        it('F5 moves to the newest framework when no framework was chosen (a single net48 project made net48;net10.0)', async () => {
+            writeFrameworks('net48');
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            expect(DebugConfigService.getActiveFramework()).toBe('net48');
+
+            writeFrameworks('net48;net10.0');
+            await DebugConfigService.startupFrameworksChanged(projectPath, undefined);
+
+            expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+            expect(startup().type).toBe('coreclr');
+            expect(startup().program).toBe('${workspaceFolder}/App/bin/Debug/net10.0/App.dll');
+        });
+
+        it('keeps the framework chosen with Select Framework when the project still targets it', async () => {
+            writeFrameworks('net10.0;net8.0');
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            writeFrameworks('net10.0;net8.0;net9.0');
+            await DebugConfigService.startupFrameworksChanged(projectPath, 'net8.0');
+
+            expect(DebugConfigService.getActiveFramework()).toBe('net8.0');
+        });
+
+        it('a chosen framework the project no longer targets gives way to the newest', async () => {
+            writeFrameworks('net10.0;net8.0');
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            writeFrameworks('net10.0;net9.0');
+            await DebugConfigService.startupFrameworksChanged(projectPath, 'net8.0');
+
+            expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        });
+
+        it('another project than the startup project changes nothing', async () => {
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            const before = fs.readFileSync(tasksJsonPath, 'utf8');
+
+            await DebugConfigService.startupFrameworksChanged(path.join(env.workspacePath, 'Other', 'Other.csproj'), undefined);
+
+            expect(fs.readFileSync(tasksJsonPath, 'utf8')).toBe(before);
+        });
+    });
+
     describe('launch profiles', () => {
         const writeLaunchSettings = (profiles: Record<string, object>) => {
             fs.mkdirSync(path.join(env.workspacePath, 'App', 'Properties'));

@@ -1,10 +1,12 @@
 // manual-testing.md, "transitive packages": Shop.Web > Dependencies > Packages > Microsoft.EntityFrameworkCore.Sqlite expands several levels;
 // the NuGet manager on the solution shows "Transitive packages (N)" collapsed under the top-level packages, a transitive package is marked
-// as such and has no uninstall. Not covered: the manager on a single project, Install adding a direct reference, and the "Transitively
-// referenced by" tooltip of a project's version.
-import { existsSync } from 'node:fs';
+// as such and has no uninstall. Shop.Web's own manager (from its menu): the collapsed "Transitive packages (N)", the hover over the
+// project's version showing what brings the package in, and Install on a transitive package making it a direct reference (the project
+// file gets the PackageReference, the package moves to the top-level list).
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, check, part } from './lib.mjs';
+import { closeEditors, packageRow, until, text } from './cpm-lib.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -66,4 +68,44 @@ try {
             check('and offer no uninstall', await manager.getByRole('button', { name: /uninstall|remove/i }).count() === 0 && await manager.getByText(/Remove package from selected projects/).count() === 0);
         }
     }
+
+    await part('the manager of a single project: the transitive section, the hover, Install', async () => {
+        await closeEditors(win);
+        await contextMenu(win, tree, 'Shop.Web', ['Manage NuGet Packages...']);
+        const manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 60);
+        check('Shop.Web\'s manager opens from its menu', !!manager);
+        await manager.getByRole('tab', { name: 'Installed', exact: true }).click();
+        const header = manager.getByText(/Transitive packages \(\d+\)/).first();
+        check('it lists "Transitive packages (N)"', await until(win, async () => await header.count() > 0, 90));
+        check('collapsed at first', await header.getAttribute('aria-expanded') === 'false');
+        const before = (await text(manager)).match(/Top-level packages \((\d+)\)/)?.[1];
+        await header.click();
+        await win.waitForTimeout(800);
+        const id = 'Microsoft.Data.Sqlite.Core';
+        await packageRow(manager, id).click();
+        await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
+        await win.waitForTimeout(1000);
+
+        // The project's version: what it gets, marked transitive; the hover names what brings it in
+        const version = manager.getByText(/^\d+\.\d+\.\d+\S* \(transitive\)$/).first();
+        check('the project list shows the version Shop.Web gets, "(transitive)"', await version.count() > 0, (await text(manager)).slice(-600));
+        await version.hover();
+        const tooltip = manager.locator('[role=tooltip]');
+        await until(win, async () => !/Loading/.test(await tooltip.first().innerText().catch(() => 'Loading')), 15);
+        const box = await tooltip.first().innerText().catch(() => '');
+        check('hovering it shows what brings it in: Shop.Web, then Microsoft.EntityFrameworkCore.Sqlite, down to the package', /Shop\.Web/.test(box) && /Microsoft\.EntityFrameworkCore\.Sqlite \d/.test(box) && new RegExp(`${id.replace(/\./g, '\\.')} \\d`).test(box), box);
+        await win.mouse.move(5, 5);
+
+        // Install makes it a direct reference
+        const project = join(ws.folder, 'src/Shop.Web/Shop.Web.csproj');
+        await manager.getByRole('button', { name: 'Install', exact: true }).click();
+        const referenced = await until(win, async () => readFileSync(project, 'utf8').includes(`Include="${id}"`), 120);
+        check('Install adds a PackageReference to Shop.Web.csproj', referenced, readFileSync(project, 'utf8'));
+        const moved = await until(win, async () => {
+            const body = await text(manager);
+            const top = body.split(/Transitive packages \(\d+\)/)[0];
+            return Number(body.match(/Top-level packages \((\d+)\)/)?.[1]) === Number(before) + 1 && top.includes(id);
+        }, 120);
+        check('and the package moves to the top-level packages', moved, `${before} before: ${(await text(manager)).slice(0, 800)}`);
+    });
 } finally { await app.close(); }

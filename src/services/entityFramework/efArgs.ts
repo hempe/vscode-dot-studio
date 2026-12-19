@@ -1,3 +1,5 @@
+import { upperCaseDrive } from '../../core/windowsPath';
+
 /** The `dotnet ef` actions of the Entity Framework menu */
 export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration' | 'generateScript' | 'updateDatabaseToMigration';
 
@@ -13,8 +15,8 @@ export interface EfTarget {
 /** The options that say which project, startup project and DbContext */
 function targetOptions(target: EfTarget): string[] {
     return [
-        '--project', target.project,
-        ...(target.startupProject ? ['--startup-project', target.startupProject] : []),
+        '--project', upperCaseDrive(target.project),
+        ...(target.startupProject ? ['--startup-project', upperCaseDrive(target.startupProject)] : []),
         ...(target.context ? ['--context', target.context] : []),
     ];
 }
