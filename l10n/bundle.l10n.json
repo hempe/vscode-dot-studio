@@ -1401,5 +1401,18 @@
   "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.",
   "{0} is still a package source: it was not removed from {1}.": "{0} is still a package source: it was not removed from {1}.",
   "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.",
-  "{0} was removed from {1}, and {2} defines it too.": "{0} was removed from {1}, and {2} defines it too."
+  "{0} was removed from {1}, and {2} defines it too.": "{0} was removed from {1}, and {2} defines it too.",
+  "Line {0}, column {1}: {2} is missing.": "Line {0}, column {1}: {2} is missing.",
+  "Line {0}, column {1}: an end tag without a valid name.": "Line {0}, column {1}: an end tag without a valid name.",
+  "Line {0}, column {1}: </{2}> does not close the open element.": "Line {0}, column {1}: </{2}> does not close the open element.",
+  "Line {0}, column {1}: a tag without a valid name.": "Line {0}, column {1}: a tag without a valid name.",
+  "Line {0}, column {1}: the tag is not closed.": "Line {0}, column {1}: the tag is not closed.",
+  "Line {0}, column {1}: an attribute without a valid name.": "Line {0}, column {1}: an attribute without a valid name.",
+  "Line {0}, column {1}: = expected after the attribute name.": "Line {0}, column {1}: = expected after the attribute name.",
+  "Line {0}, column {1}: the attribute value must be in quotes.": "Line {0}, column {1}: the attribute value must be in quotes.",
+  "Line {0}, column {1}: the attribute value is not closed.": "Line {0}, column {1}: the attribute value is not closed.",
+  "Line {0}, column {1}: <{2}> is not closed.": "Line {0}, column {1}: <{2}> is not closed.",
+  "No resource named {0}.": "No resource named {0}.",
+  "{0} is not a string.": "{0} is not a string.",
+  "Not a .resx file: <root> is missing.": "Not a .resx file: <root> is missing."
 }

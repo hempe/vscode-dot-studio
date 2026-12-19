@@ -1401,5 +1401,18 @@
   "{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.": "{0} 定义在全局 NuGet 配置 {1} 中：在那里删除它需要管理员权限。",
   "{0} is still a package source: it was not removed from {1}.": "{0} 仍是包源：未能从 {1} 中删除它。",
   "{0} is still a package source: dotnet nuget did not find the NuGet config that defines it.": "{0} 仍是包源：dotnet nuget 未找到定义它的 NuGet 配置。",
-  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。"
+  "{0} was removed from {1}, and {2} defines it too.": "已从 {1} 中删除 {0}，但 {2} 也定义了它。",
+  "Line {0}, column {1}: {2} is missing.": "第 {0} 行，第 {1} 列：缺少 {2}。",
+  "Line {0}, column {1}: an end tag without a valid name.": "第 {0} 行，第 {1} 列：结束标记没有有效的名称。",
+  "Line {0}, column {1}: </{2}> does not close the open element.": "第 {0} 行，第 {1} 列：</{2}> 与当前打开的元素不匹配。",
+  "Line {0}, column {1}: a tag without a valid name.": "第 {0} 行，第 {1} 列：标记没有有效的名称。",
+  "Line {0}, column {1}: the tag is not closed.": "第 {0} 行，第 {1} 列：标记未闭合。",
+  "Line {0}, column {1}: an attribute without a valid name.": "第 {0} 行，第 {1} 列：属性没有有效的名称。",
+  "Line {0}, column {1}: = expected after the attribute name.": "第 {0} 行，第 {1} 列：属性名称后应为 =。",
+  "Line {0}, column {1}: the attribute value must be in quotes.": "第 {0} 行，第 {1} 列：属性值必须用引号括起来。",
+  "Line {0}, column {1}: the attribute value is not closed.": "第 {0} 行，第 {1} 列：属性值未闭合。",
+  "Line {0}, column {1}: <{2}> is not closed.": "第 {0} 行，第 {1} 列：<{2}> 未闭合。",
+  "No resource named {0}.": "没有名为 {0} 的资源。",
+  "{0} is not a string.": "{0} 不是字符串。",
+  "Not a .resx file: <root> is missing.": "不是 .resx 文件：缺少 <root>。"
 }

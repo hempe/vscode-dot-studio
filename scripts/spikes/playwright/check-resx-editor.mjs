@@ -1,8 +1,8 @@
 // The resource editor (.resx, like Visual Studio's Resource Explorer): Strings.resx opened from the Solution Explorer shows a table of
 // name, neutral value, a column per culture file (Strings.de.resx, Strings.fr.resx) and comment, a missing translation marked; a value
 // edited, an entry added, renamed (in all culture files), a translation added in a culture file, a duplicate name refused, the filter,
-// Remove, saved with File: Save; the files keep everything else (header comment, schema, a file resource) as it was; Open XML.
-import { readFileSync } from 'node:fs';
+// Remove, saved with File: Save; the files keep everything else (header comment, schema, a file resource) as it was; a broken culture file written from outside says why (file, line, column) until it is fixed; Open XML.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, expandPath, rowByName, findFrame, editorTabs } from './lib.mjs';
 
@@ -175,6 +175,17 @@ try {
         await save();
         check('from Strings.resx, de and fr', !read('Strings.resx').includes('"Bye"') && !read('Strings.de.resx').includes('"Bye"') && !read('Strings.fr.resx').includes('"Bye"'));
         check('the header comment and the schema are still there', read('Strings.resx').includes('Microsoft ResX Schema (shortened)') && read('Strings.resx').includes('<xsd:element name="root" msdata:IsDataSet="true" />'));
+    });
+
+    await part('a culture file that is not well-formed: why, with line and column', async () => {
+        const broken = '<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <data name="Hello" xml:space="preserve">\n';
+        writeFileSync(file('Strings.fr.resx'), broken);
+        const alert = editor.locator('.error[role=alert]');
+        const expected = 'Strings.fr.resx could not be read: Line 3, column 3: <data> is not closed.';
+        check('the editor says which file, where and what', await until(async () => (await alert.allTextContents()).some(text => text.trim() === expected), 15),
+            JSON.stringify(await alert.allTextContents()));
+        writeFileSync(file('Strings.fr.resx'), fr);
+        check('fixed from outside: the table is back', await until(async () => await alert.count() === 0, 15));
     });
 
     await part('Open XML', async () => {
