@@ -90,8 +90,14 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
         await win.keyboard.press('Control+p');
         await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type(path.split('/').slice(-2).join('/'));
-        // the file's row (the search can take longer after a start, check-refactorings-chinese.mjs once pressed Enter on no rows)
-        await win.locator('.quick-input-widget .monaco-list-row').filter({ hasText: name }).first().waitFor({ timeout: 15000 }).catch(() => {});
+        // Enter once the file's row is the selected one (the search can take longer after a start, check-refactorings-chinese.mjs once
+        // pressed Enter on no rows). Not just once a row has its name: the recently opened files are listed before the typed text is
+        // searched, and Enter then opened the one at the top (Animal.cs for Dog.cs, check-refactor-use-base-type in run 50481418173)
+        const selected = win.locator('.quick-input-widget .monaco-list-row.focused .label-name').first();
+        for (let i = 0; i < 60; i++) {
+            if ((await selected.innerText({ timeout: 500 }).catch(() => '')).trim() === name) break;
+            await win.waitForTimeout(250);
+        }
         await win.keyboard.press('Enter');
         for (let i = 0; i < 20 && !opened; i++) {
             opened = (await activeTab.innerText({ timeout: 1000 }).catch(() => '')).trim() === name;
