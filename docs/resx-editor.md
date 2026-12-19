@@ -10,7 +10,7 @@ A cell of a culture column that is empty and marked (*No value*) is a **missing 
 
 - Typing a value into an empty culture cell adds the entry to that culture file.
 - Emptying a culture cell removes the entry from the culture file (the translation is missing again, so the neutral value is used). An empty neutral value stays an empty string.
-- **Add Language...** asks for a culture name (`fr`, `de-CH`) and creates `Strings.<culture>.resx` with the neutral file's header and no entries; it shows as a new column.
+- **Add Language...** asks for a culture name (`fr`, `de-CH`) and creates `Strings.<culture>.resx` with the neutral file's header and no entries; it shows as a new column. The file is written to disk at once and is not part of Ctrl+Z; delete it to take it back.
 
 ## Editing
 
@@ -54,6 +54,20 @@ To have the build generate the class (in `obj`, on every build, in VS Code, Visu
 ```
 
 The class is then compiled with the project (`Strings.Hello`), and the culture files become satellite assemblies as before. Checked with the .NET 10 SDK: `dotnet run` printed the `de` value through the generated `Strings.Hello`.
+
+## What it needs
+
+Nothing beyond the extension: the editor reads and writes the XML itself, without the .NET SDK or a C# extension. It is the default editor for `*.resx` in VS Code (see **Open XML** above to change that). The culture files are found by their names in the same folder, not through the project file: SDK-style projects embed every `.resx` (and build the culture files into satellite assemblies) without listing them, so a file made by **Add Language...** is built with the next build.
+
+## When something goes wrong
+
+- **`Strings.resx could not be read: ...`** instead of the table: the file (or one of its culture files, named in the message) is not XML the editor can read, with the reason and where (`Unclosed tag (offset 1234)`, `Not a .resx file: <root> missing`). **Open XML**, fix it there (the offset is the character position from the start of the file) and the table comes back. Nothing is changed while the table is not shown. These reasons are in English for now.
+- **`The change could not be made: the file is read-only or was changed meanwhile.`**: the file is write-protected (a checked-out file under a lock, file permissions), or another editor changed it between the table's last update and your edit. The table shows the file as it is now; make the change again.
+- **`There is already a resource named Title.`** / **`A resource needs a name.`**: see the naming rule above; nothing was changed.
+- **`Logo is not a string resource; change it in the XML.`**: the entry is an image, a file or another type; see above.
+- **A row marked *Not in the neutral file***: a culture file has an entry the neutral file doesn't (a resource removed from the neutral file elsewhere). At run time nothing can ask for it through the generated class. Type a neutral value to add it to the neutral file, or remove the row.
+- **`french is not a culture name.`** in Add Language...: the name must look like a culture name, a two- or three-letter language with optional parts (`de`, `de-CH`, `zh-Hans`, `sr-Latn-RS`). Whether .NET knows the culture is not checked; a culture it doesn't know is never picked at run time.
+- **The text in the app doesn't change** after editing here: the build embeds the `.resx`, so rebuild; and see [the generated class](#the-generated-class-stringsdesignercs) if `Strings.Designer.cs` is checked in.
 
 ## Differences from Visual Studio
 
