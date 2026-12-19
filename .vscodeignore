@@ -3,6 +3,9 @@
 **
 !out/extension.js
 !out/extension.js.LICENSE.txt
+# The features loaded when first used (src/features/loaders.ts), required by extension.js from here
+!out/chunks/*.js
+!out/chunks/*.js.LICENSE.txt
 !out/THIRD_PARTY_NOTICES.txt
 !out/webview/THIRD_PARTY_NOTICES.txt
 !out/webview/*/bundle.js

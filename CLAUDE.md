@@ -35,6 +35,8 @@ Two separate webpack bundles (see `webpack.config.js`):
 - **extension** (`target: node`, entry `src/extension.ts` → `out/extension.js`)
 - **webview** (`target: web`, React, entries `src/webview/solution-view/index.tsx` and `src/webview/nuget-view/index.tsx` → `out/webview/<name>/`), compiled with `src/webview/tsconfig.json`. Webview code must not import `vscode` or Node modules.
 
+The extension bundle is split: activation loads only `out/extension.js` (tree, solution model, build/F5, command registration); rarely used features are webpack chunks in `out/chunks/` loaded by `import()` on first use. Reach them through the loaders in `src/features/loaders.ts` (which also hand them `extensionUri` and other context), never through a static import from startup code; register commands and providers at activation with stand-ins that load the code on the call. `src/test/unit/build/webviewBundle.test.ts` fails when a listed feature lands in `extension.js` (add new ones to its list); `.vscodeignore` packs `out/chunks/*.js`. Activation is only where .NET is (no `onStartupFinished`); see DEVELOPER.md, "Code loaded per feature".
+
 ### Extension host
 
 - `src/extension.ts` registers the Solution Explorer webview view provider (twice: sidebar and secondary-sidebar, selected via `shinobi.solutionExplorer.location`), the NuGet custom editor (`*.nuget` / `shinobi.nugetPackageManager`), commands, and file watchers for `*.sln*` and `*.{csproj,vbproj,fsproj}` that forward to `SolutionWebviewProvider.handleFileChange`.

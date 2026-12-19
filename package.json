@@ -73,9 +73,13 @@
     "workspaceContains:**/*.csproj",
     "workspaceContains:**/*.vbproj",
     "workspaceContains:**/*.fsproj",
-    "onStartupFinished",
-    "onView:shinobi-solution-webview",
+    "onLanguage:sln",
+    "onLanguage:slnf",
+    "onLanguage:xml",
     "onLanguage:http",
+    "onDebugResolve:coreclr",
+    "onDebugResolve:dotnet-run",
+    "onView:shinobi-solution-webview",
     "onView:shinobi.endpointsExplorer"
   ],
   "main": "./out/extension.js",
@@ -2703,6 +2707,17 @@
           ".rest"
         ],
         "configuration": "./syntaxes/http.language.json"
+      },
+      {
+        "id": "slnf",
+        "aliases": [
+          "Solution Filter",
+          "slnf"
+        ],
+        "extensions": [
+          ".slnf"
+        ],
+        "configuration": "./syntaxes/slnf.language.json"
       }
     ],
     "grammars": [
@@ -2719,6 +2734,11 @@
           "meta.embedded.block.json": "json",
           "meta.embedded.block.xml": "xml"
         }
+      },
+      {
+        "language": "slnf",
+        "scopeName": "source.slnf",
+        "path": "./syntaxes/slnf.grammar.json"
       }
     ]
   },

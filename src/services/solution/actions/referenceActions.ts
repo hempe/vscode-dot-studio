@@ -7,7 +7,7 @@ import { createDotnetTask, DOTNET_TASK_TYPE } from '../../build/dotnetTaskProvid
 import { ProjectFileEditor } from '../../../parsers/projectFileEditor';
 import { addProjectReferences } from '../../project/projectReferences';
 import { removeDependencyEdit } from '../../project/dependencyRemoval';
-import { uninstallPackages } from '../../nuget/centralPackageOperations';
+import { centralPackageOperations } from '../../../features/loaders';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
 
@@ -222,7 +222,7 @@ export async function handleRemoveDependency(nodeId: NodeId): Promise<void> {
 export async function removeDependencyFromCsproj(projectPath: string, category: string, dependencyName: string): Promise<boolean> {
     try {
         if (category === 'packages') {
-            const { cancelled, results } = await uninstallPackages(dependencyName, [projectPath]);
+            const { cancelled, results } = await (await centralPackageOperations()).uninstallPackages(dependencyName, [projectPath]);
             return !cancelled && results.length > 0 && results.every(result => result.success);
         }
         const content = await fs.promises.readFile(projectPath, 'utf8');

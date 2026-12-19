@@ -7,7 +7,7 @@ export const HTTP_LANGUAGE_ID = 'http';
 
 export function registerHttpClient(context: vscode.ExtensionContext): void {
     let feature: Promise<HttpClientFeature> | undefined;
-    const load = () => feature ??= import('./httpClientFeature').then(module => module.activateHttpClient(context));
+    const load = () => feature ??= import(/* webpackChunkName: "http-client" */ './httpClientFeature').then(module => module.activateHttpClient(context));
     const isHttp = (document: vscode.TextDocument) => document.languageId === HTTP_LANGUAGE_ID;
     if (vscode.workspace.textDocuments.some(isHttp)) {
         void load();

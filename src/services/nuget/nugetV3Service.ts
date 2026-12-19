@@ -8,6 +8,7 @@ import { PersistentCache } from '../../core/persistentCache';
 import { BackgroundRefreshQueue } from '../../core/backgroundRefreshQueue';
 import * as path from 'path';
 import { privateTempDir } from '../../core/privateTemp';
+import { extensionStoragePath } from '../../core/extensionStorage';
 import { reportRejectedCredentials } from './feedAuth';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 
@@ -65,10 +66,10 @@ export class NuGetV3Service {
     /**
      * Initialize the caching system
      */
-    static initializeCache(storagePath?: string): void {
+    static initializeCache(storagePath = extensionStoragePath()): void {
         if (this.persistentCache) return; // Already initialized
 
-        // The extension's own storage folder (activate passes it); the shared temp folder only when nothing was passed
+        // The extension's own storage folder (activate() sets it, core/extensionStorage.ts); the shared temp folder only without one
         // (tests), and there this user's private folder: the cache holds responses of private feeds and must not be readable
         // or writable by other users
         const cacheDir = storagePath ? path.join(storagePath, 'nuget-requests') : privateTempDir('cache', 'nuget-requests');
@@ -88,6 +89,7 @@ export class NuGetV3Service {
         // The details of a package (its versions) and the feeds' service indexes are kept for minutes: Refresh must not keep serving them
         this.packageCache.clear();
         this.serviceIndexCache.clear();
+        this.initializeCache();
         await this.persistentCache?.clear();
     }
 

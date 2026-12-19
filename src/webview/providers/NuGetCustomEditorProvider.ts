@@ -378,14 +378,6 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         await provider._updateWebview(entry.panel.webview, entry.context, entry.includePrerelease);
     }
 
-    /** The commands of the package rows' context menu */
-    public static registerCommands(): vscode.Disposable[] {
-        return [
-            vscode.commands.registerCommand('shinobi.nuget.blockUpdates', (row?: { nugetPackageId?: string }) => NuGetCustomEditorProvider.setUpdatesBlocked(row, true)),
-            vscode.commands.registerCommand('shinobi.nuget.allowUpdates', (row?: { nugetPackageId?: string }) => NuGetCustomEditorProvider.setUpdatesBlocked(row, false)),
-        ];
-    }
-
     /**
      * Static method to open the NuGet Package Manager in the editor for a specific project
      */

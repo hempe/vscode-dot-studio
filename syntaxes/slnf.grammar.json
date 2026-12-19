@@ -1,0 +1,4 @@
+{
+    "scopeName": "source.slnf",
+    "patterns": [{ "include": "source.json" }]
+}
