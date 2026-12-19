@@ -395,9 +395,11 @@ try {
             await clearToasts(win);
             await contextMenu(win, tree, 'Shop.Worker', ['Debug', 'Start with dotnet watch (Hot Reload)']);
             const workerTabs = async () => (await terminalTabs()).filter(tab => tab.name.includes('Shop.Worker (watch)'));
-            const said = /dotnet watch exited with code \d+\. Press any key to close the terminal\./;
+            // Windows: the launcher's code for a missing SDK is 0x8000809B, which PowerShell's $LASTEXITCODE has as -2147450725, and
+            // the line wraps at the terminal's width (CI run 50534289010): the rows are read joined, without their line breaks
+            const said = /dotnet watch exited with code -?\d+\. Press any key to close the terminal\./;
             check('the terminal says "dotnet watch exited with code N. Press any key to close the terminal."',
-                await waitFor(async () => said.test(await terminalText(win)), 60), (await terminalText(win)).slice(-1500));
+                await waitFor(async () => said.test((await terminalText(win)).replace(/\n/g, '')), 60), (await terminalText(win)).slice(-1500));
             check('and keeps dotnet\'s output with the reason (the SDK 99.0.100 global.json asks for)', /99\.0\.100/.test(await terminalText(win)), (await terminalText(win)).slice(-1500));
             await win.waitForTimeout(2000);
             const tabs = await workerTabs();

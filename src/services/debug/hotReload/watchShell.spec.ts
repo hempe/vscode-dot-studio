@@ -105,6 +105,12 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
             expect(script.trimEnd().endsWith('exit $code')).toBe(true);
         });
 
+        it('a failure of the dotnet launcher (a negative code such as 0x8000809B, no SDK for global.json) gets the message too', () => {
+            // $LASTEXITCODE is a signed Int32 (CI run 50534289010: -2147450725); only 0 and Ctrl+C's code skip the message
+            expect(script).toContain('if ($code -ne 0 -and $code -ne -1073741510) {');
+            expect(script).not.toMatch(/\$code -(gt|ge|lt|le) /);
+        });
+
         it('a program that cannot be started: the reason and the message (exit code 1)', () => {
             expect(script).toMatch(/try \{[^}]*& 'dotnet'[^}]*\} catch \{ Write-Host \$_; \$code = 1 \}/);
         });
