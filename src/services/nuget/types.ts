@@ -161,6 +161,8 @@ export interface PackageSearchOptions {
     readonly take?: number;
     /** Number of results to skip (for pagination) */
     readonly skip?: number;
+    /** Only packages of this type (`DotnetTool` for Manage .NET Tools); with it, an empty query lists the most downloaded */
+    readonly packageType?: string;
 }
 
 /**
