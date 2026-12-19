@@ -213,5 +213,10 @@
   "command.shinobi.dotnetTools.open.title": "Manage .NET Tools...",
   "command.shinobi.dotnetTools.restore.title": "Restore Tools",
   "command.shinobi.nuget.blockUpdates.title": "Block Updates",
-  "command.shinobi.nuget.allowUpdates.title": "Allow Updates"
+  "command.shinobi.nuget.allowUpdates.title": "Allow Updates",
+  "view.shinobi.endpointsExplorer.name": "Endpoints Explorer",
+  "command.shinobi.http.sendRequest.title": "Send Request",
+  "command.shinobi.http.selectEnvironment.title": "Select Environment",
+  "command.shinobi.endpoints.generateRequest.title": "Generate Request",
+  "command.shinobi.endpoints.refresh.title": "Refresh"
 }
