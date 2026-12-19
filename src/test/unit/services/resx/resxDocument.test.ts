@@ -1,5 +1,5 @@
 import {
-    addEntryEdits, applyEdits, emptyCultureFile, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
+    addEntryEdits, applyEdits, emptyCultureFile, isCultureName, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
     setCommentEdits, setValueEdits, validateResxName, ResxError, ResxProblem,
 } from '../../../../services/resx/resxDocument';
 
@@ -245,6 +245,22 @@ describe('resxGroup', () => {
 
     it('a dotted name that is no culture is a neutral file of its own', () => {
         expect(resxGroup('Errors.Validation.resx', siblings)).toEqual({ neutral: 'Errors.Validation.resx', cultures: [] });
+    });
+
+    it('a short dotted name that is no real culture is a neutral file of its own (as MSBuild AssignCulture)', () => {
+        const files = ['Messages.resx', 'Messages.Web.resx', 'Messages.App.resx', 'Messages.fr.resx', 'Messages.zh-Hans.resx', 'Messages.sr-Latn-RS.resx'];
+        expect(resxGroup('Messages.resx', files).cultures.map(c => c.culture)).toEqual(['fr', 'sr-Latn-RS', 'zh-Hans']);
+        expect(resxGroup('Messages.Web.resx', files)).toEqual({ neutral: 'Messages.Web.resx', cultures: [] });
+        expect(resxGroup('Messages.de-XX.resx', ['Messages.resx', 'Messages.de-XX.resx'])).toEqual({ neutral: 'Messages.de-XX.resx', cultures: [] });
+    });
+
+    it('isCultureName: real .NET cultures only', () => {
+        for (const name of ['de', 'de-CH', 'zh-Hans', 'sr-Latn-RS', 'es-419', 'zh-CHS', 'qps-ploc']) {
+            expect(isCultureName(name)).toBe(true);
+        }
+        for (const name of ['Web', 'App', 'api', 'ui', 'db', 'core', 'de-XX', 'Designer', '', 'x']) {
+            expect(isCultureName(name)).toBe(false);
+        }
     });
 
     it('a culture file without its neutral file stands alone', () => {

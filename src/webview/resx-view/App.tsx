@@ -134,15 +134,25 @@ const Row: React.FC<{ row: ResxRow; cultures: string[]; post(request: ResxReques
 };
 
 /** The new row at the end, as in Visual Studio: a name, its neutral value and comment */
-const AddRow: React.FC<{ span: number; post(request: ResxRequest): void }> = ({ span, post }) => {
+const AddRow: React.FC<{ span: number; rows: readonly ResxRow[]; post(request: ResxRequest): void }> = ({ span, rows, post }) => {
     const [name, setName] = useState('');
     const [value, setValue] = useState('');
     const [comment, setComment] = useState('');
+    // The name just added: the fields clear once the table has it; a refused add (empty, duplicate) keeps the typed text
+    const [pending, setPending] = useState<string>();
+    useEffect(() => {
+        if (pending !== undefined && rows.some(row => row.name === pending)) {
+            setPending(undefined);
+            setName('');
+            setValue('');
+            setComment('');
+        }
+    }, [rows, pending]);
     const add = () => {
+        const trimmed = name.trim();
+        // A name the table already has (ignoring case) is refused: nothing to wait for
+        setPending(trimmed && !rows.some(row => row.name.toLowerCase() === trimmed.toLowerCase()) ? trimmed : undefined);
         post({ type: 'add', name, value, comment });
-        setName('');
-        setValue('');
-        setComment('');
     };
     const enter = (event: React.KeyboardEvent) => {
         if (event.key === 'Enter' && !event.shiftKey) {
@@ -256,7 +266,7 @@ export const App: React.FC<{ api: ResxApi }> = ({ api }) => {
                     <tbody key={revision}>
                         {rows.map(row => <Row key={row.name} row={row} cultures={cultures} post={post} />)}
                     </tbody>
-                    {!state.error && <tfoot><AddRow span={cultures.length} post={post} /></tfoot>}
+                    {!state.error && <tfoot><AddRow span={cultures.length} rows={state.rows} post={post} /></tfoot>}
                 </table>
             </div>
         </>

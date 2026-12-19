@@ -423,8 +423,33 @@ export function validateResxName(name: string, names: readonly string[], current
     return names.some(other => other !== current && other.toLowerCase() === lower) ? 'duplicate' : undefined;
 }
 
-/** A culture name as .NET puts it into a file name (de, de-CH, zh-Hans, sr-Latn-RS) */
-export const CULTURE_NAME = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
+/** The shape of a culture name as .NET puts it into a file name (de, de-CH, zh-Hans, sr-Latn-RS) */
+const CULTURE_NAME = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
+
+/** .NET culture names that the Unicode data doesn't know: the legacy Chinese names and the pseudo-locales */
+const DOTNET_ONLY_CULTURES = new Set(['zh-chs', 'zh-cht', 'qps-ploc', 'qps-ploca', 'qps-plocm']);
+
+let languageNames: Intl.DisplayNames | undefined;
+
+/**
+ * A real culture (de, de-CH, zh-Hans), not just a short name like `Web` or `App`: MSBuild's AssignCulture only takes
+ * cultures .NET knows, so `Messages.Web.resx` is a neutral resource of its own. Checked against the Unicode locale data
+ * (`Intl.DisplayNames` names only languages, scripts and regions it knows).
+ */
+export function isCultureName(name: string): boolean {
+    if (!CULTURE_NAME.test(name)) {
+        return false;
+    }
+    if (DOTNET_ONLY_CULTURES.has(name.toLowerCase())) {
+        return true;
+    }
+    try {
+        languageNames ??= new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+        return languageNames.of(name) !== undefined;
+    } catch {
+        return false;
+    }
+}
 
 /**
  * The files shown together: the neutral `X.resx` and its culture files `X.<culture>.resx` among the folder's files. A culture
@@ -435,7 +460,7 @@ export function resxGroup(fileName: string, siblings: readonly string[]): { neut
     const lowerSiblings = new Map(siblings.map(sibling => [sibling.toLowerCase(), sibling]));
     let base = fileName.replace(/\.resx$/i, '');
     const dot = base.lastIndexOf('.');
-    if (dot > 0 && CULTURE_NAME.test(base.slice(dot + 1))) {
+    if (dot > 0 && isCultureName(base.slice(dot + 1))) {
         const neutral = lowerSiblings.get(`${base.slice(0, dot)}.resx`.toLowerCase());
         if (neutral) {
             base = base.slice(0, dot);
@@ -448,7 +473,7 @@ export function resxGroup(fileName: string, siblings: readonly string[]): { neut
     const cultures = siblings
         .filter(sibling => sibling.toLowerCase().startsWith(prefix) && /\.resx$/i.test(sibling))
         .map(file => ({ culture: file.slice(prefix.length, -'.resx'.length), file }))
-        .filter(({ culture }) => CULTURE_NAME.test(culture))
+        .filter(({ culture }) => isCultureName(culture))
         .sort((a, b) => a.culture.localeCompare(b.culture));
     return { neutral, cultures };
 }

@@ -4,7 +4,7 @@ A `.resx` file opens in a table, like Visual Studio's [Resource Explorer](https:
 
 ## Culture files
 
-The culture files are the files of the same folder named `<name>.<culture>.resx`: `Strings.de.resx`, `Strings.de-CH.resx`, `Strings.zh-Hans.resx` next to `Strings.resx`. Each gets a column, headed with the culture and its language's name ("de", German). A name with a dot that is no culture, such as `Errors.Validation.resx`, is a file of its own.
+The culture files are the files of the same folder named `<name>.<culture>.resx`: `Strings.de.resx`, `Strings.de-CH.resx`, `Strings.zh-Hans.resx` next to `Strings.resx`. Each gets a column, headed with the culture and its language's name ("de", German). A name with a dot that is no culture .NET knows, such as `Errors.Validation.resx` or `Messages.Web.resx`, is a file of its own (as for MSBuild, which builds it into the main assembly, not a satellite assembly).
 
 A cell of a culture column that is empty and marked (*No value*) is a **missing translation**: the culture file has no entry for the name, and at run time the neutral value is used (.NET's culture fallback: `de-CH`, then `de`, then the neutral file). The toolbar counts the resources with missing translations; **Missing translations only** shows just them.
 

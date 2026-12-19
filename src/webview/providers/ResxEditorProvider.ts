@@ -6,7 +6,7 @@ import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import { resxErrorReason } from '../../services/resx/resxErrors';
 import {
-    addEntryEdits, CULTURE_NAME, emptyCultureFile, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
+    addEntryEdits, emptyCultureFile, isCultureName, parseResx, removeEntryEdits, renameEntryEdits, resxGroup, resxRows,
     setCommentEdits, setValueEdits, validateResxName, type ResxFile, type ResxTextEdit,
 } from '../../services/resx/resxDocument';
 import type { ResxMessage, ResxRequest, ResxState } from '../../types/resx';
@@ -141,7 +141,12 @@ class ResxEditorSession {
 
     private async postState(): Promise<void> {
         const base = path.basename(this.neutralPath).replace(/\.resx$/i, '');
-        const designer = fs.readdirSync(this.folder).find(file => file.toLowerCase() === `${base}.designer.cs`.toLowerCase());
+        let designer: string | undefined;
+        try {
+            designer = fs.readdirSync(this.folder).find(file => file.toLowerCase() === `${base}.designer.cs`.toLowerCase());
+        } catch {
+            // The folder is gone (deleted or renamed): no designer file, the open documents still show
+        }
         const state: ResxState = {
             neutral: path.basename(this.neutralPath),
             opened: path.basename(this.document.uri.fsPath),
@@ -292,7 +297,7 @@ class ResxEditorSession {
             prompt: t('Culture name of the new file {0}.<culture>.resx (de, de-CH, fr, zh-Hans)', base),
             validateInput: value => {
                 const name = value.trim();
-                if (!CULTURE_NAME.test(name)) {
+                if (!isCultureName(name)) {
                     return t('{0} is not a culture name.', name);
                 }
                 return this.cultures.some(existing => existing.culture.toLowerCase() === name.toLowerCase()) ? t('{0} already exists.', `${base}.${name}.resx`) : undefined;
