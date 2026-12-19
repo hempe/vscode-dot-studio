@@ -63,9 +63,14 @@ try {
         panel = await findFrame(win, /Publish Shop\.Web/, 40);
         return panel;
     };
+    // Closes the tab with its close button, not Ctrl+W: in CI run 50547029995 the tab closed but keyboard.press never returned, most
+    // likely because the key went into the publish webview, which the close took away between key down and key up
     const reopen = async () => {
-        await win.keyboard.press('Control+w');
-        await win.waitForTimeout(800);
+        const tab = win.locator('.tabs-container .tab').filter({ hasText: /Publish:? Shop\.Web/ }).first();
+        await tab.hover();
+        await tab.locator('.tab-actions .action-label').first().click();
+        await tab.waitFor({ state: 'detached', timeout: 10000 });
+        await win.waitForTimeout(400);
         await open();
     };
     const body = async () => (await panel.locator('body').innerText()).replace(/\s+/g, ' ');
