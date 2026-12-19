@@ -55,6 +55,8 @@ The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug 
 
 **Ctrl+F5** and Start Without Debugging run the app without the debugger and open its page in your default browser, as for other web projects.
 
+**Stop** ends the app, as in Visual Studio. On Linux and macOS, a standalone .NET 11 app's development server (the Gateway) outlives the debugging that Microsoft's C# extension stops; the extension stops it then, so the next F5 gets the port.
+
 **With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs: with the default, the app did not start. With `false` it uses the app's debugging proxy (`/_framework/debug/ws-proxy`), and breakpoints hit.
 
 The .NET 11 templates no longer add that proxy: a standalone app is served by `Microsoft.AspNetCore.Components.Gateway` instead of `Microsoft.AspNetCore.Components.WebAssembly.DevServer`, and a Blazor Web App's server no longer calls `app.UseWebAssemblyDebugging()` (obsolete in .NET 11; Microsoft's C# extension debugs the browser's code through its own debugger instead). With the Open VSX C# extension and such an app, F5 starts the app without debugging its WebAssembly code (a Blazor Web App's server still in the debugger) and a message says so. Apps that still reference the DevServer package or call `UseWebAssemblyDebugging` keep debugging in the browser. With Microsoft's C# extension, both kinds of app are debugged.
