@@ -6,7 +6,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part } from './lib.mjs';
 import { waitForCSharp } from './lib-refactor.mjs';
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
@@ -122,15 +122,17 @@ export async function errorListLive(csharp) {
  * written as `{ "base": "$msCompile" }`, which the task API does not report by name: it counts by its command). Each time: CS0168 is fixed
  * live in the open Order.cs, saved and closed (it leaves the Error List), then written back into the closed file on disk (no build: it
  * stays away); the task's build brings the closed file's changed result back. CS8602 (PriceCalculator.cs, never opened) stays.
+ * Both tasks pass ForceNoAlign, as the tasks.json the C# extension generates does: without it MSBuild wraps its lines at the console
+ * width on Windows and `$msCompile` reads `\Order.cs(15,13): warning ...` with no folder (Miscellaneous Files, cannot be opened).
  */
 export async function errorListLiveTasks(csharp) {
     const ws = prepareWorkspace({});
     const tasksJson = join(ws.folder, '.vscode/tasks.json');
     const tasks = JSON.parse(readFileSync(tasksJson, 'utf8'));
     tasks.tasks.push(
-        { label: 'my build', type: 'shell', command: 'echo ran > my-build-ran.txt; dotnet build Contoso.slnx /property:GenerateFullPaths=true /consoleloggerparameters:NoSummary',
+        { label: 'my build', type: 'shell', command: 'echo ran > my-build-ran.txt; dotnet build Contoso.slnx /property:GenerateFullPaths=true "/consoleloggerparameters:NoSummary;ForceNoAlign"',
             group: { kind: 'build', isDefault: true }, problemMatcher: '$msCompile' },
-        { label: 'my msbuild', type: 'process', command: 'dotnet', args: ['msbuild', 'Contoso.slnx', '/property:GenerateFullPaths=true', '/consoleloggerparameters:NoSummary'],
+        { label: 'my msbuild', type: 'process', command: 'dotnet', args: ['msbuild', 'Contoso.slnx', '/property:GenerateFullPaths=true', '/consoleloggerparameters:NoSummary;ForceNoAlign'],
             problemMatcher: { base: '$msCompile' } },
     );
     writeFileSync(tasksJson, JSON.stringify(tasks, null, 4));
@@ -176,36 +178,51 @@ export async function errorListLiveTasks(csharp) {
             for (let i = 0; i < seconds * 2 && JSON.stringify(await codes()) !== JSON.stringify(expected); i++) await win.waitForTimeout(500);
             return codes();
         };
+        // The error back in the closed file, on disk (no build yet: it stays away); also after a failed step, so the next task starts from it
+        const writeBack = async () => {
+            await runCommand(win, 'View: Close All Editors');
+            await win.waitForTimeout(3000);
+            writeFileSync(order, original);
+            await win.waitForTimeout(6000);
+        };
         let listed = await waitFor(['CS0168', 'CS8602'], 90);
         check('after "my build": CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
 
         for (const [name, start] of [['the task "my msbuild" (dotnet msbuild, no group, { "base": "$msCompile" })', runTask], ['Ctrl+Shift+B ("my build")', ctrlShiftB]]) {
-            // Fixed live in the open file, saved and closed: CS0168 leaves without a build. The task's terminal took the panel: the
-            // Error List shown again first
-            await runCommand(win, 'Show Error List');
-            await win.waitForTimeout(1000);
-            await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
-            await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 });
-            await win.waitForTimeout(3000);
-            await win.keyboard.press('Control+g');
-            await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-            await win.keyboard.type('15');
-            await win.keyboard.press('Enter');
-            await win.waitForTimeout(500);
-            await win.keyboard.press('Control+Shift+k');
-            await win.keyboard.press('Control+s');
-            listed = await waitFor(['CS8602']);
-            check(`before ${name}: fixed in the open file, CS0168 leaves`, JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
-            await runCommand(win, 'View: Close All Editors');
-            await win.waitForTimeout(3000);
-            // The error back in the closed file, on disk: no build yet, it stays away
-            writeFileSync(order, original);
-            await win.waitForTimeout(6000);
-            listed = await codes();
-            check(`before ${name}: written back into the closed file, CS0168 does not show without a build`, JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
-            check(`${name} builds`, await build(start));
-            listed = await waitFor(['CS0168', 'CS8602'], 90);
-            check(`${name} counts as a build: the closed file's changed result (CS0168) shows`, JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+            // A step that throws (a locator's timeout) is a FAIL with a screenshot (pw-fail-<name>.png), and the next task still runs
+            await part(name, async () => {
+                // Fixed live in the open file, saved and closed: CS0168 leaves without a build. The task's terminal took the panel: the
+                // Error List shown again first
+                await runCommand(win, 'Show Error List');
+                await win.waitForTimeout(1000);
+                const row = el.locator('tbody tr.row', { hasText: 'CS0168' });
+                // The build's entry knows its file: in its project (not Miscellaneous Files, which a path cut at the console width gives)
+                const project = await row.locator('td:nth-child(4)').innerText().catch(() => '');
+                check(`before ${name}: the build's CS0168 is in Shop.Core`, project.trim() === 'Shop.Core', project);
+                await row.dblclick();
+                const opened = await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 }).then(() => true, () => false);
+                check(`before ${name}: double-clicking CS0168 opens Order.cs`, opened, JSON.stringify(await win.locator('.tab').allInnerTexts()));
+                if (!opened) {
+                    await writeBack();
+                    return;
+                }
+                await win.waitForTimeout(3000);
+                await win.keyboard.press('Control+g');
+                await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                await win.keyboard.type('15');
+                await win.keyboard.press('Enter');
+                await win.waitForTimeout(500);
+                await win.keyboard.press('Control+Shift+k');
+                await win.keyboard.press('Control+s');
+                listed = await waitFor(['CS8602']);
+                check(`before ${name}: fixed in the open file, CS0168 leaves`, JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
+                await writeBack();
+                listed = await codes();
+                check(`before ${name}: written back into the closed file, CS0168 does not show without a build`, JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
+                check(`${name} builds`, await build(start));
+                listed = await waitFor(['CS0168', 'CS8602'], 90);
+                check(`${name} counts as a build: the closed file's changed result (CS0168) shows`, JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+            });
         }
     } finally { await app.close(); }
 }
