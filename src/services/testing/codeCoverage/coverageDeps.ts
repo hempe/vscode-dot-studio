@@ -4,6 +4,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { spawn } from 'child_process';
 import { privateTempDir } from '../../../core/privateTemp';
+import { killProcessTree } from '../../../core/processTree';
 import { t } from '../../../core/i18n';
 import { SolutionService } from '../../solution/solutionService';
 import { PackageBrowseService } from '../../nuget/packageBrowseService';
@@ -89,7 +90,14 @@ export const defaultCoverageDeps: CoverageDeps = {
         return privateTempDir('coverage', randomUUID());
     },
     dotnetTest: (args, cwd, output, signal) => new Promise(resolve => {
-        const child = spawn('dotnet', args, { cwd, signal, env: { ...process.env, VSTEST_TELEMETRY_OPTEDIN: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1' } });
+        // Its own process group (outside Windows): Cancel ends dotnet test with the build and test hosts it started (#43)
+        const child = spawn('dotnet', args, { cwd, env: { ...process.env, VSTEST_TELEMETRY_OPTEDIN: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1' }, detached: process.platform !== 'win32', windowsHide: true });
+        const cancel = () => { if (child.pid !== undefined) { killProcessTree(child.pid); } };
+        if (signal?.aborted) {
+            cancel();
+        } else {
+            signal?.addEventListener('abort', cancel, { once: true });
+        }
         child.stdout.on('data', chunk => output(String(chunk)));
         child.stderr.on('data', chunk => output(String(chunk)));
         child.on('error', error => {
@@ -98,7 +106,10 @@ export const defaultCoverageDeps: CoverageDeps = {
             }
             resolve(null);
         });
-        child.on('close', code => resolve(code));
+        child.on('close', code => {
+            signal?.removeEventListener('abort', cancel);
+            resolve(signal?.aborted ? null : code);
+        });
     }),
     findReports,
     readFile: file => {

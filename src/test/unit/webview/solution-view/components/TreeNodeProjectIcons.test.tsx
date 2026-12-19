@@ -38,10 +38,10 @@ describe('project icons', () => {
         expect(icon(project('Shop.Core.csproj'))?.className).toContain('codicon-file-code');
     });
 
-    test('the colour says the language: C# green, Visual Basic purple, F# blue', () => {
-        expect(icon(project('App.csproj'))?.style.color).toBe('rgb(59, 167, 69)');
-        expect(icon(project('App.vbproj'))?.style.color).toBe('rgb(104, 33, 122)');
-        expect(icon(project('App.fsproj', { isTestProject: true }))?.style.color).toBe('rgb(55, 139, 186)');
+    test('the colour says the language: C# green, Visual Basic purple, F# blue (theme-aware variables, iconColors.ts)', () => {
+        expect(icon(project('App.csproj'))?.style.color).toBe('var(--shinobi-icon-csharp)');
+        expect(icon(project('App.vbproj'))?.style.color).toBe('var(--shinobi-icon-vb)');
+        expect(icon(project('App.fsproj', { isTestProject: true }))?.style.color).toBe('var(--shinobi-icon-fsharp)');
     });
 
     test('a file icon theme with a project icon still wins', () => {
@@ -57,7 +57,7 @@ describe('MSBuild projects that are not .NET projects', () => {
     test('a JavaScript project (.esproj) shows braces in JavaScript yellow', () => {
         const shown = icon(project('web.client.esproj', { projectKind: 'javascript' }));
         expect(shown?.className).toContain('codicon-json');
-        expect(shown?.style.color).toBe('rgb(241, 224, 90)');
+        expect(shown?.style.color).toBe('var(--shinobi-icon-javascript)');
     });
 
     test('a SQL database project (.sqlproj) shows a database', () => {

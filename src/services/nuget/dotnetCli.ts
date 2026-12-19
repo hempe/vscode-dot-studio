@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import { t } from '../../core/i18n';
 
 const execFileAsync = promisify(execFile);
 
@@ -20,5 +21,5 @@ export function cliFailureReason(error: unknown): string {
     const errors = `${stderr}\n${stdout}`.split(/\r?\n/)
         .map(line => /^\s*(?:error|fail)\b\s*:?\s*(.+)$/i.exec(line)?.[1]?.replace(/\s+-\s*$/, '').trim())
         .filter((line): line is string => !!line);
-    return errors.length > 0 ? [...new Set(errors)].join(' ') : (message.split(/\r?\n/)[0] || 'Unknown error');
+    return errors.length > 0 ? [...new Set(errors)].join(' ') : (message.split(/\r?\n/)[0] || t('Unknown error'));
 }

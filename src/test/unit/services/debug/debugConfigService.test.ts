@@ -110,6 +110,83 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].console).toBe(expected);
     });
 
+    describe("a user's own properties of Startup and StartupPreBuild survive a rewrite", () => {
+        const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0];
+        const startupTask = () => parseJsonc(fs.readFileSync(tasksJsonPath, 'utf8')).value.tasks[0];
+        const addToStartup = (extra: string) => fs.writeFileSync(launchJsonPath,
+            fs.readFileSync(launchJsonPath, 'utf8').replace('"name": "Startup",', `"name": "Startup",\n            ${extra}`));
+
+        beforeEach(async () => {
+            fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup></Project>');
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net10.0');
+            addToStartup('// step into framework code\n            "justMyCode": false,\n            "env": { "MY_VAR": "1" },\n            "requireExactSource": false,');
+        });
+
+        it('Set as Startup Project on another project', async () => {
+            const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
+            fs.mkdirSync(path.dirname(other));
+            fs.writeFileSync(other, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>');
+
+            await DebugConfigService.updateStartupConfiguration(other, undefined, true);
+
+            const config = startup();
+            expect(config.program).toBe('${workspaceFolder}/Other/bin/Debug/net10.0/Other.dll');
+            expect(config.cwd).toBe('${workspaceFolder}/Other');
+            expect(config).toEqual(expect.objectContaining({ justMyCode: false, env: { MY_VAR: '1' }, requireExactSource: false }));
+            expect(fs.readFileSync(launchJsonPath, 'utf8')).toContain('// step into framework code');
+        });
+
+        it('switching the framework', async () => {
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            expect(startup().program).toBe('${workspaceFolder}/App/bin/Debug/net8.0/App.dll');
+            expect(startup().justMyCode).toBe(false);
+        });
+
+        it('changing shinobi.debug.console', async () => {
+            env.console = 'externalTerminal';
+            await DebugConfigService.refreshStartupConfiguration();
+
+            expect(startup().console).toBe('externalTerminal');
+            expect(startup().justMyCode).toBe(false);
+        });
+
+        it('a launch profile chosen later removes the args the extension wrote, choosing none puts them back', async () => {
+            expect(startup().args).toEqual([]);
+            fs.mkdirSync(path.join(env.workspacePath, 'App', 'Properties'));
+            fs.writeFileSync(path.join(env.workspacePath, 'App', 'Properties', 'launchSettings.json'), JSON.stringify({ profiles: { App: { commandName: 'Project' } } }));
+
+            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+            expect(startup().launchSettingsProfile).toBe('App');
+            expect(startup()).not.toHaveProperty('args');
+            expect(startup().justMyCode).toBe(false);
+
+            fs.rmSync(path.join(env.workspacePath, 'App', 'Properties'), { recursive: true });
+            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+            expect(startup()).not.toHaveProperty('launchSettingsProfile');
+            expect(startup().args).toEqual([]);
+            expect(startup().env).toEqual({ MY_VAR: '1' });
+        });
+
+        it("a property the extension writes is set back to the extension's value", async () => {
+            const text = fs.readFileSync(launchJsonPath, 'utf8');
+            fs.writeFileSync(launchJsonPath, text.replace('"stopAtEntry": false', '"stopAtEntry": true'));
+
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            expect(startup().stopAtEntry).toBe(false);
+        });
+
+        it("the StartupPreBuild task keeps a user's own properties", async () => {
+            fs.writeFileSync(tasksJsonPath, fs.readFileSync(tasksJsonPath, 'utf8').replace('"label": "StartupPreBuild",', '"label": "StartupPreBuild",\n            "dependsOn": "npm: build",'));
+
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            expect(startupTask().args).toContain('net8.0');
+            expect(startupTask().dependsOn).toBe('npm: build');
+        });
+    });
+
     it('writes in the order asked for when the earlier one is slower (review A5-7)', async () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
@@ -252,6 +329,54 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(fs.statSync(launchJsonPath).mtimeMs).not.toBe(before);
         expect(fs.statSync(launchJsonPath).mtimeMs).toBe(0);
+    });
+
+    describe("the startup project's target frameworks change (GitHub issue #57)", () => {
+        const writeFrameworks = (frameworks: string) => fs.writeFileSync(projectPath,
+            `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><${frameworks.includes(';') ? 'TargetFrameworks' : 'TargetFramework'}>${frameworks}</${frameworks.includes(';') ? 'TargetFrameworks' : 'TargetFramework'}></PropertyGroup></Project>`);
+        const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0];
+
+        it('F5 moves to the newest framework when no framework was chosen (a single net48 project made net48;net10.0)', async () => {
+            writeFrameworks('net48');
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            expect(DebugConfigService.getActiveFramework()).toBe('net48');
+
+            writeFrameworks('net48;net10.0');
+            await DebugConfigService.startupFrameworksChanged(projectPath, undefined);
+
+            expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+            expect(startup().type).toBe('coreclr');
+            expect(startup().program).toBe('${workspaceFolder}/App/bin/Debug/net10.0/App.dll');
+        });
+
+        it('keeps the framework chosen with Select Framework when the project still targets it', async () => {
+            writeFrameworks('net10.0;net8.0');
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            writeFrameworks('net10.0;net8.0;net9.0');
+            await DebugConfigService.startupFrameworksChanged(projectPath, 'net8.0');
+
+            expect(DebugConfigService.getActiveFramework()).toBe('net8.0');
+        });
+
+        it('a chosen framework the project no longer targets gives way to the newest', async () => {
+            writeFrameworks('net10.0;net8.0');
+            await DebugConfigService.updateStartupConfiguration(projectPath, 'net8.0');
+
+            writeFrameworks('net10.0;net9.0');
+            await DebugConfigService.startupFrameworksChanged(projectPath, 'net8.0');
+
+            expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        });
+
+        it('another project than the startup project changes nothing', async () => {
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            const before = fs.readFileSync(tasksJsonPath, 'utf8');
+
+            await DebugConfigService.startupFrameworksChanged(path.join(env.workspacePath, 'Other', 'Other.csproj'), undefined);
+
+            expect(fs.readFileSync(tasksJsonPath, 'utf8')).toBe(before);
+        });
     });
 
     describe('launch profiles', () => {

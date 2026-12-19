@@ -7,6 +7,7 @@
 // Every builder starts from a full snapshot of all profiles rather than a partial patch, because the
 // writer round-trips: profiles nobody touched still have to appear in the edit to survive unchanged.
 
+import { t } from '../../../core/i18n';
 import { LaunchProfile, ParsedLaunchSettings } from '../../../parsers/launchSettingsRead';
 import { EditableProfileFields, LaunchSettingsEdit, toEditable } from '../../../parsers/launchSettingsEdit';
 
@@ -79,7 +80,7 @@ export function buildFieldChange(
     const profiles: Record<string, EditableProfileFields> = {};
     const renames: Record<string, string> = {};
     if (renameTo && nameExists(settings, renameTo, targetName)) {
-        throw new Error(`A launch profile named "${renameTo}" already exists`);
+        throw new Error(t('A launch profile named "{0}" already exists', renameTo));
     }
 
     for (const profile of settings.profiles) {

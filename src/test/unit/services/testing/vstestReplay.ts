@@ -7,10 +7,12 @@ import { encode, VsTestReader } from '../../../../services/testing/vstestClient'
 export const recording = (name: string): any[] => fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/vstest', `${name}.jsonl`), 'utf8')
     .split('\n').filter(Boolean).map(line => JSON.parse(line));
 
-/** A fake vstest.console: connects to the port and answers our requests from a recorded session */
-export function replay(name: string, sent: any[] = []) {
-    const messages = recording(name);
-    const discovery = messages.filter(m => m.MessageType.startsWith('TestDiscovery.'));
+/** A fake vstest.console: connects to the port and answers our requests from a recorded session (`rewrite` changes its messages) */
+export function replay(name: string, sent: any[] = [], rewrite: (message: any) => any = message => message) {
+    const messages = recording(name).map(rewrite);
+    // The discovery's messages, with vstest.console's log messages among them (up to its end)
+    const discoveryEnd = messages.findIndex(m => m.MessageType === 'TestDiscovery.Completed');
+    const discovery = discoveryEnd < 0 ? [] : messages.slice(0, discoveryEnd + 1).filter(m => m.MessageType.startsWith('TestDiscovery.') || m.MessageType === 'TestSession.Message');
     const execution = messages.filter(m => m.MessageType.startsWith('TestExecution.') && m.MessageType !== 'TestExecution.AttachDebugger');
     return async (port: number) => {
         const socket = net.connect(port, '127.0.0.1');

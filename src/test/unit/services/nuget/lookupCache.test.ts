@@ -1,0 +1,50 @@
+import { LookupCache } from '../../../../services/nuget/lookupCache';
+
+describe('LookupCache (the package details behind the outdated underline, hover and version completion)', () => {
+    let now = 0;
+    const clock = () => now;
+    beforeEach(() => { now = 1000; });
+
+    it('keeps a found package for the long time', async () => {
+        const lookup = jest.fn(async () => ({ id: 'Serilog' }));
+        const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
+        await cache.get('serilog');
+        now += 599_000;
+        await cache.get('serilog');
+        expect(lookup).toHaveBeenCalledTimes(1);
+        now += 2_000;
+        await cache.get('serilog');
+        expect(lookup).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks again soon after a failed (null) lookup, so one failure does not turn the features off for the long time (#37)', async () => {
+        let answer: { id: string } | null = null;
+        const lookup = jest.fn(async () => answer);
+        const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
+        expect(await cache.get('serilog')).toBeNull();
+        now += 10_000;
+        expect(await cache.get('serilog')).toBeNull();
+        expect(lookup).toHaveBeenCalledTimes(1);
+        answer = { id: 'Serilog' };
+        now += 21_000;
+        expect(await cache.get('serilog')).toEqual({ id: 'Serilog' });
+        expect(lookup).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a thrown lookup as a failed one', async () => {
+        const lookup = jest.fn(async (): Promise<{ id: string } | null> => { throw new Error('offline'); });
+        const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
+        expect(await cache.get('serilog')).toBeNull();
+        now += 31_000;
+        await cache.get('serilog');
+        expect(lookup).toHaveBeenCalledTimes(2);
+    });
+
+    it('shares one lookup between callers while it runs', async () => {
+        const lookup = jest.fn(async () => ({ id: 'Serilog' }));
+        const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
+        await Promise.all([cache.get('Serilog'), cache.get('serilog')]);
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(lookup).toHaveBeenCalledWith('Serilog');
+    });
+});

@@ -12,6 +12,8 @@ Setting it writes two entries, keeping your other configurations and comments:
 - a `Startup` configuration in `.vscode/launch.json` (the program, its working folder, the launch profile, the browser), and
 - a `StartupPreBuild` task in `.vscode/tasks.json` that builds the project before each start.
 
+The extension writes both again when the startup project, its launch profile or framework, the active configuration or a setting they use changes. It rewrites only the properties it writes itself (in `Startup`: `name`, `type`, `request`, `program`, `args`, `launchSettingsProfile`, `cwd`, `console`, `stopAtEntry`, `preLaunchTask`, `serverReadyAction`, and `env` for the `mono` debugger; in `StartupPreBuild`: `label`, `command`, `type`, `args`, `options`, `presentation`, `problemMatcher`), and removes one of them the new entry doesn't need (`args` once a launch profile is chosen). Properties you add yourself, such as `"justMyCode": false`, `symbolOptions`, `requireExactSource`, `env`, `logging`, `sourceFileMap` or a task's `dependsOn`, stay, comments included, as Visual Studio keeps its debugging options (since version 1.4.0; earlier versions wrote the whole entry again and dropped them). A change to one of the extension's own properties is undone by the next rewrite. The `Startup` configuration is removed while a [startup profile](#startup-profiles-several-startup-projects) is active and written anew when you go back to a single startup project, so what you added to it is gone then.
+
 Commit them to give the team a default startup project, or add them to `.gitignore` to keep the choice personal (Visual Studio keeps it in `.vs/`, per user).
 
 ## Launch profiles
@@ -50,7 +52,7 @@ Profiles use Visual Studio's own file (Visual Studio 2022 17.11 and later): `<So
 
 ### Configure Startup Projects
 
-Right-click the solution > **Configure Startup Projects...** (also in the toolbar's ⚙ menu and the command palette) opens the tab, like Visual Studio's Solution Properties > Configure Startup Projects:
+Right-click the solution > **Configure Startup Projects...** (also in the command palette) opens the tab, like Visual Studio's Solution Properties > Configure Startup Projects:
 
 - **Single startup project** and a dropdown of the projects that can be started: the same as **Set as Startup Project**, applied when you pick one. Choosing the radio goes back to the single startup project.
 - **Multiple startup projects** shows the profiles of the solution above a table with every project of the solution (default action None):
@@ -63,7 +65,7 @@ Right-click the solution > **Configure Startup Projects...** (also in the toolba
 
 Keys of a profile that this extension does not know stay as they are when you apply.
 
-**Select Startup Profile...** in the toolbar's ⚙ menu (shown once a `.slnLaunch` file exists) or the command palette chooses what F5 starts: `Single: <project>` (the startup project) or a profile; profiles of the `.user` file are marked "user file". The active profile's name shows next to the view title instead of the framework (`Debug · Feature Profile`). **Set as Startup Project** on a project goes back to a single startup project. The choice is kept per workspace.
+**Select Startup Profile...** in the Solution Explorer toolbar's Debug dropdown and framework dropdown, the status bar's startup picker (there once a `.slnLaunch` file exists) or the command palette chooses what F5 starts: `Single: <project>` (the startup project) or a profile; profiles of the `.user` file are marked "user file". The active profile's name shows next to the view title instead of the framework (`Debug · Feature Profile`). **Set as Startup Project** on a project goes back to a single startup project. The choice is kept per workspace.
 
 | | |
 |---|---|
@@ -95,7 +97,7 @@ How it works: the profile is written to `.vscode/launch.json` as one configurati
 
 ## Debug / Release
 
-The ⚙ button in the Solution Explorer's toolbar switches the solution configuration for builds, F5 and tests, with the configurations the solution file defines. The active configuration (and framework, or the [startup profile](#startup-profiles-several-startup-projects)) shows next to the view title and is kept per workspace.
+The Debug dropdown (Solution Configuration) in the Solution Explorer's toolbar switches the solution configuration for builds, F5 and tests, with the configurations the solution file defines. The active configuration (and framework, or the [startup profile](#startup-profiles-several-startup-projects)) shows next to the view title and is kept per workspace.
 
 Solutions with several platforms (Any CPU, x64) add **Select Solution Platform...** to that menu, and the view title shows both (`Debug | x64`). Which configuration and platform each project builds in, and whether it builds, is set in the [Configuration Manager](configuration-manager.md); F5 and the build before it use the project's mapped values.
 
@@ -107,7 +109,7 @@ The program path comes from MSBuild, so `OutputPath`, `AssemblyName` and the art
 
 **Start without debugging with the Open VSX C# extension** (`muhammad-sammy.csharp`, VSCodium, Cursor, Windsurf): its debugger, netcoredbg, ignores "without debugging" and would attach anyway. So Ctrl+F5, Start Without Debugging and the projects of a startup profile set to Start without debugging are started by the extension itself: the program runs without a debugger, with its launch profile's arguments, environment and URLs, its output goes to the Debug Console (the browser still opens when the app reports its URL), and Stop (Shift+F5, or stopping the startup profile) ends it. Console input does not reach such a program; for an app that reads from the keyboard use F5. With Microsoft's C# extension, its debugger runs without debugging itself.
 
-SDK-style projects that target .NET Framework (`net48`, `net472`, ...) run and debug with Mono: install Mono (the `mono` command must work) and Microsoft's [Mono Debug](https://marketplace.visualstudio.com/items?itemName=ms-vscode.mono-debug) extension (`ms-vscode.mono-debug`). The `Startup` configuration then has the type `mono` and points at the `.exe`; the launch profile's `commandLineArgs` and `environmentVariables` go into its `args` and `env` (Mono Debug does not read `launchSettings.json`, and has no `applicationUrl` or browser launch). Ctrl+F5, Start New Instance and Start Without Debugging tell what is missing before they start; with plain F5, VS Code reports the missing debug type. In a multi-targeted project (`net48;net10.0`) F5 picks the newest framework, Select Framework switches to `net48`.
+SDK-style projects that target .NET Framework (`net48`, `net472`, ...) run and debug with Mono: install Mono (the `mono` command must work) and Microsoft's Mono Debug extension (`ms-vscode.mono-debug`). Microsoft archived Mono Debug and unpublished it from the VS Code Marketplace in November 2026; [Open VSX](https://open-vsx.org/extension/ms-vscode/mono-debug) still has its last version, 0.16.3, built from Microsoft's repository. When you press **Install ms-vscode.mono-debug** in the notification and installing by ID fails (Microsoft's VS Code; VSCodium installs it from Open VSX directly), the extension downloads that 0.16.3 `.vsix` from Open VSX, checks its SHA-256 against the one it knows, and installs it (since version 1.4.0); the start then goes on. Without a network connection, download the `.vsix` from the Open VSX page yourself and install it with **Extensions: Install from VSIX...**. The `Startup` configuration then has the type `mono` and points at the `.exe`; the launch profile's `commandLineArgs` and `environmentVariables` go into its `args` and `env` (Mono Debug does not read `launchSettings.json`, and has no `applicationUrl` or browser launch). Ctrl+F5, Start New Instance and Start Without Debugging tell what is missing before they start; with plain F5, VS Code reports the missing debug type. In a multi-targeted project (`net48;net10.0`) F5 picks the newest framework, Select Framework switches to `net48`; when the startup project's `TargetFrameworks` is edited, F5 follows without a reload (the framework chosen with Select Framework if the project still targets it, else the newest).
 
 It is meant for console, worker and desktop-style programs. ASP.NET on .NET Framework (IIS Express) and old-style project files are not supported; on Windows, use Visual Studio for .NET Framework. Test projects of .NET Framework do run in the Test Explorer, see [Tests](tests.md).
 
@@ -156,10 +158,11 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 
 ![Start with dotnet watch (Hot Reload)](images/hot-reload.gif)
 
-- **Save a file and the running app changes.** C# code and Razor pages and views: `dotnet watch` applies the change to the running process (the terminal says "Hot reload succeeded"); state in memory stays. Reload the page to see a server-side change.
+- **Save a file and the running app changes.** C# code and Razor pages and views: `dotnet watch` applies the change to the running process (the terminal says "Hot reload succeeded", or with SDK 10.0.4xx "C# and Razor changes applied"); state in memory stays. Reload the page to see a server-side change.
 - **Changes it cannot apply restart the app** ("rude edits", e.g. a new field in a struct, a changed method signature in some cases): the terminal says "Restart is needed to apply the changes", the app stops and starts again with a new process.
 - **Start it again** for the same project to restart it: the old terminal is closed first.
 - **Stop it by closing the terminal** (the trash icon of the terminal, or Ctrl+C in it). That stops `dotnet watch` and the app.
+- **In a configuration other than Debug** the command line also has `-property:EnableHotReloadInRuntimeConfigDevFile=true` ([#72](https://github.com/hempe/vscode-dot-studio/issues/72)). Without it `dotnet watch` of SDK 11.0.101 ends at once with "An unexpected error occurred: System.Collections.Generic.KeyNotFoundException: The given key '1021' was not present in the dictionary" (a bug in `dotnet watch`, [dotnet/sdk#57358](https://github.com/dotnet/sdk/issues/57358)), and VS Code closes the terminal with only "terminated with exit code: 1". The property is what Debug builds get by default; it leaves `<App>.runtimeconfig.dev.json` in `bin/<Configuration>`, which the next normal build removes and `dotnet publish` never takes. SDK 10 does not know it. Pinning an SDK 10 with a `global.json` avoids the bug as well.
 - **No debugger.** Breakpoints do not hit in an app started this way.
 - .NET Framework projects (`net48`, also with Mono) are not supported by `dotnet watch`: a message says so; use Start Without Debugging.
 - The HTTPS development certificate is checked as with the other ways of starting (see below).

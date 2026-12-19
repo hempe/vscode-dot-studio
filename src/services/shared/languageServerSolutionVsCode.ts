@@ -10,8 +10,54 @@ import { openInLanguageServer } from '../refactoring/csharpServer';
 import * as path from 'path';
 import { t } from '../../core/i18n';
 import { logger } from '../../core/logger';
+import { LanguageServerProjects, projectsOfSolutionFile } from './languageServerProjects';
 
 const log = logger('LanguageServerSolution');
+
+let serverProjects: LanguageServerProjects | undefined;
+
+/**
+ * Call at activation, before anything writes `dotnet.defaultSolution`: what the C# extension's server opens at its start (the setting,
+ * else the workspace's only solution; with several and no setting it asks, then nothing is known of it)
+ */
+export function rememberLanguageServerStart(): void {
+    const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+    const configured = folders.map(folder => ({ folder, value: readDefaultSolution(folder) })).find(entry => !!entry.value);
+    serverProjects = new LanguageServerProjects(async () => {
+        if (configured) {
+            return configured.value === 'disable' ? [] : projectsOfSolutionFile(path.resolve(configured.folder, configured.value));
+        }
+        const solutions = (await Promise.all(folders.map(folder => SolutionDiscovery.findSolutionFiles(folder, 6)))).flat();
+        return solutions.length === 1 ? projectsOfSolutionFile(solutions[0]) : undefined;
+    });
+}
+
+const loadedInServer = (): LanguageServerProjects => serverProjects ??= new LanguageServerProjects(async () => undefined);
+
+/**
+ * Has the running server open `target` (`projects` are what it loads). Roslyn's solution/open only adds projects (#64): when the server
+ * keeps some that `target` leaves out, Reload Window is offered once, for this switch.
+ */
+async function openInRunningServer(target: string, projects: readonly string[]): Promise<void> {
+    const kept = await loadedInServer().open(projects);
+    if (!await openInLanguageServer(target)) {
+        await vscode.commands.executeCommand('dotnet.restartServer');
+    }
+    if (kept.length > 0) {
+        log.info(`The C# language server keeps ${kept.length} project(s) that ${path.basename(target)} leaves out until the window reloads`);
+        void offerReloadWindow();
+    }
+}
+
+async function offerReloadWindow(): Promise<void> {
+    const reload = t('Reload Window');
+    const answer = await vscode.window.showInformationMessage(
+        t('The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.'),
+        reload);
+    if (answer === reload) {
+        await vscode.commands.executeCommand('workbench.action.reloadWindow');
+    }
+}
 
 /**
  * `dotnet.defaultSolution` as the C# extension reads it: a window setting (it cannot be written per folder), relative to the folder in
@@ -33,7 +79,7 @@ export async function writeDefaultSolution(folder: string, relative: string | un
 }
 
 /** After the Solution Explorer switched to another solution: offer to load it in the C# language server too */
-export async function offerLanguageServerSolution(solutionPath: string): Promise<void> {
+export async function offerLanguageServerSolution(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
     try {
         const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
         const extension = Object.values(CSHARP_EXTENSIONS).map(id => vscode.extensions.getExtension(id)).find(found => !!found);
@@ -51,9 +97,12 @@ export async function offerLanguageServerSolution(solutionPath: string): Promise
                 return answer === load;
             },
             write: (folder, value) => writeDefaultSolution(folder, value),
-            restart: async () => {
+            // The setting is what the server opens at its next start; a restart alone reopens the solution it had (#47)
+            open: async solution => {
                 if (extension?.isActive) {
-                    await vscode.commands.executeCommand('dotnet.restartServer');
+                    await openInRunningServer(solution, projectPaths);
+                } else {
+                    loadedInServer().startsWith(projectPaths);
                 }
             },
         });
@@ -81,10 +130,11 @@ export async function applyUnloadedToLanguageServer(solutionPath: string, projec
             return; // a temporary solution: the setting cannot name it
         }
         const unloaded = UnloadedProjects.list(solutionPath);
+        const loaded = projectPaths.filter(project => !UnloadedProjects.isUnloaded(solutionPath, project));
         let filterChanged = false;
         if (unloaded.length > 0) {
             const filter = languageServerFilterPath(folder, solutionPath);
-            const content = solutionFilterContent(solutionPath, projectPaths.filter(project => !UnloadedProjects.isUnloaded(solutionPath, project)));
+            const content = solutionFilterContent(solutionPath, loaded);
             const before = await fs.promises.readFile(filter, 'utf8').catch(() => '');
             if (before !== content) {
                 await fs.promises.mkdir(path.dirname(filter), { recursive: true });
@@ -103,10 +153,13 @@ export async function applyUnloadedToLanguageServer(solutionPath: string, projec
             await writeDefaultSolution(folder, decision.value);
         }
         // The server opens the filter (or the solution again) now; the setting is what it opens when VS Code starts the next time
-        if ((decision !== 'keep' || filterChanged) && extension.isActive) {
+        if (decision !== 'keep' || filterChanged) {
             const target = unloaded.length > 0 ? languageServerFilterPath(folder, solutionPath) : solutionPath;
-            if (!await openInLanguageServer(target)) {
-                await vscode.commands.executeCommand('dotnet.restartServer');
+            if (extension.isActive) {
+                await openInRunningServer(target, loaded);
+            } else {
+                // not started yet: it opens what the setting names now
+                loadedInServer().startsWith(loaded);
             }
         }
     } catch (error) {

@@ -1,4 +1,5 @@
-import { collectTransitivePackages, dependencyPaths, packageDependencies, parsePackageGraph, parsePackageGraphs, targetNameOfAlias, transitiveReferrers } from '../../../../services/nuget/packageGraph';
+import { chosenFrameworkReferences, collectTransitivePackages, dependencyPaths, packageDependencies, parsePackageGraph, parsePackageGraphs, targetNameOfAlias, transitiveReferrers } from '../../../../services/nuget/packageGraph';
+import { foldTransitiveIntoInstalled } from '../../../../services/nuget/transitiveFold';
 
 const assets = (targets: Record<string, Record<string, unknown>>, direct: Record<string, string[]>) => JSON.stringify({
     targets,
@@ -112,9 +113,15 @@ describe('packageGraph', () => {
             const ef = transitive.find(pkg => pkg.id === 'Microsoft.EntityFrameworkCore')!;
             expect(ef.projects).toEqual([web, api]);
             expect(ef.transitiveReferencedBy).toEqual(['Microsoft.EntityFrameworkCore.Sqlite (Web)', 'Microsoft.EntityFrameworkCore.Relational (Api)']);
-            // Api references these itself: they are top-level packages there, not transitive ones
-            expect(transitive.map(pkg => pkg.id)).not.toContain('Microsoft.EntityFrameworkCore.Relational');
-            expect(transitive.map(pkg => pkg.id)).not.toContain('SQLitePCLRaw.core');
+            // Api references these itself in the version Web gets: top-level packages, with no project of their own here; only what Web
+            // gets is kept, for the project list (the manager folds them into the top-level ones, foldTransitiveIntoInstalled)
+            for (const id of ['Microsoft.EntityFrameworkCore.Relational', 'SQLitePCLRaw.core']) {
+                const entry = transitive.find(pkg => pkg.id === id)!;
+                expect(entry.projects).toEqual([]);
+                expect(entry.versionsInUse).toEqual([]);
+                expect(entry.transitiveReferencedBy).toEqual([]);
+                expect(Object.keys(entry.projectVersions)).toEqual([web.path]);
+            }
         });
 
         it('names every version restore resolved, not only the highest (an older one may be the vulnerable one)', () => {
@@ -135,6 +142,20 @@ describe('packageGraph', () => {
             expect(ef.currentVersion).toBe('10.0.13');
             expect([...ef.versionsInUse].sort()).toEqual(['10.0.13', '9.0.1']);
             expect(older).toBeDefined();
+        });
+
+        it('the current version is the highest one of those in use, not a version some project references itself', () => {
+            const direct = parsePackageGraph(assets({ 'net10.0': { 'Newtonsoft.Json/13.0.3': { type: 'package' } } }, { 'net10.0': ['Newtonsoft.Json'] }))!;
+            const through = (version: string) => parsePackageGraph(assets({ 'net10.0': {
+                [`Some.Lib/${version}`]: { type: 'package', dependencies: { 'Newtonsoft.Json': version } },
+                [`Newtonsoft.Json/${version}`]: { type: 'package' },
+            } }, { 'net10.0': ['Some.Lib'] }))!;
+            const cli = { name: 'Cli', path: '/repo/Cli/Cli.csproj' };
+            // Api references 13.0.3, Web gets 13.0.3 through Some.Lib (top-level, not in use here), Cli gets 12.0.1
+            const transitive = collectTransitivePackages([{ project: api, graph: direct }, { project: web, graph: through('13.0.3') }, { project: cli, graph: through('12.0.1') }]);
+            const json = transitive.find(pkg => pkg.id === 'Newtonsoft.Json')!;
+            expect(json.versionsInUse).toEqual(['12.0.1']);
+            expect(json.currentVersion).toBe('12.0.1');
         });
 
         describe('as Acme.Core has them: several frameworks and project references', () => {
@@ -197,11 +218,33 @@ describe('packageGraph', () => {
                 const transitive = collectTransitivePackages([{ project: a, graph: direct }, { project: b, graph: sameVersion }, { project: c, graph: older }]);
                 const pkcs = transitive.find(pkg => pkg.id === 'System.Security.Cryptography.Pkcs')!;
 
-                // B gets the very version A references: nothing to add. C gets 9.0.11, which no list showed before.
+                // B gets the very version A references: no version in use of its own. C gets 9.0.11, which no list showed before.
                 expect(pkcs.versionsInUse).toEqual(['9.0.11']);
                 expect(pkcs.projects).toEqual([c]);
-                expect(pkcs.projectVersions).toEqual({ '/c.csproj': ['9.0.11'] });
                 expect(pkcs.transitiveReferencedBy).toEqual(['Microsoft.Data.SqlClient (C)']);
+                // But the project list says what each project gets, B too (#38: it said "Not installed")
+                expect(pkcs.projectVersions).toEqual({ '/b.csproj': ['10.0.14'], '/c.csproj': ['9.0.11'] });
+            });
+
+            it('keeps what a project gets through others when another project references the package in that very version (#38)', () => {
+                const direct = parsePackageGraph(assets({ 'net10.0': {
+                    'System.Security.Cryptography.Pkcs/9.0.11': { type: 'package' },
+                } }, { 'net10.0': ['System.Security.Cryptography.Pkcs'] }))!;
+                const through = parsePackageGraph(assets({ 'net10.0': {
+                    'Acme.Security/1.0.0': { type: 'package', dependencies: { 'System.Security.Cryptography.Pkcs': '9.0.11' } },
+                    'System.Security.Cryptography.Pkcs/9.0.11': { type: 'package' },
+                } }, { 'net10.0': ['Acme.Security'] }))!;
+                const a = { name: 'A', path: '/a.csproj' };
+                const b = { name: 'B', path: '/b.csproj' };
+
+                const pkcs = collectTransitivePackages([{ project: a, graph: direct }, { project: b, graph: through }])
+                    .find(pkg => pkg.id === 'System.Security.Cryptography.Pkcs');
+                expect(pkcs?.projectVersions).toEqual({ '/b.csproj': ['9.0.11'] });
+                // The solution's manager: one top-level entry that knows what B gets, nothing under Transitive packages
+                const top: { id: string; currentVersion: string; versionsInUse: string[]; projectVersions?: Record<string, string[]> } = { id: 'System.Security.Cryptography.Pkcs', currentVersion: '9.0.11', versionsInUse: ['9.0.11'] };
+                const folded = foldTransitiveIntoInstalled([top], [pkcs!]);
+                expect(folded.transitive).toEqual([]);
+                expect(folded.installed[0].projectVersions).toEqual({ '/b.csproj': ['9.0.11'] });
             });
 
             it('names a referrer once, however many frameworks bring it in', () => {
@@ -264,4 +307,29 @@ describe('dependencyPaths (how a project gets a package)', () => {
         expect(dependencyPaths(graph, 'Target').map(path => path.hops)).toEqual([['A 1.0.0', 'B 1.0.0', 'Target 1.0.0']]);
     });
 });
+});
+
+describe('the shared frameworks of the chosen framework (#53)', () => {
+    // A net10.0;net471 library as restore writes it: only net10.0 has frameworkReferences
+    const json = JSON.stringify({
+        targets: { 'net10.0': {}, '.NETFramework,Version=v4.7.1': { 'Microsoft.NETFramework.ReferenceAssemblies/1.0.3': { type: 'package' } } },
+        project: { frameworks: {
+            'net10.0': { targetAlias: 'net10.0', frameworkReferences: { 'Microsoft.NETCore.App': { privateAssets: 'all' }, 'Microsoft.AspNetCore.App': { privateAssets: 'none' } } },
+            'net471': { targetAlias: 'net471', dependencies: { 'Microsoft.NETFramework.ReferenceAssemblies': { target: 'Package' } } },
+        } },
+    });
+
+    it('lists the frameworkReferences of each framework, none for .NET Framework', () => {
+        expect(parsePackageGraph(json, 'net10.0')?.frameworkReferences).toEqual(['Microsoft.AspNetCore.App', 'Microsoft.NETCore.App']);
+        expect(parsePackageGraph(json, 'net471')?.frameworkReferences).toEqual([]);
+    });
+
+    it('chosenFrameworkReferences: only for the framework picked, when restore has it', () => {
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net471'), 'net471')).toEqual([]);
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net10.0'), 'net10.0')).toEqual(['Microsoft.AspNetCore.App', 'Microsoft.NETCore.App']);
+        // not restored for it (or no pick): MSBuild's evaluation stays
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net8.0'), 'net8.0')).toBeUndefined();
+        expect(chosenFrameworkReferences(undefined, 'net471')).toBeUndefined();
+        expect(chosenFrameworkReferences(parsePackageGraph(json, 'net10.0'), undefined)).toBeUndefined();
+    });
 });

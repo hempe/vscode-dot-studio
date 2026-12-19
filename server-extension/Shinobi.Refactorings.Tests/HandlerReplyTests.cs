@@ -43,6 +43,23 @@ public class HandlerReplyTests
     }
 
     [Fact]
+    public async Task An_InvalidOperationException_of_dotnet_itself_is_an_error_not_a_refusal()
+    {
+        // Single() on an empty list: a bug, which the user must not read as the refactoring's reason (#37)
+        var reply = await DocumentHandler<TypeAt, string?>.ReplyAsync(() => Task.FromResult<string?>(Array.Empty<string>().Single()));
+        Assert.Null(reply.Refusal);
+        Assert.StartsWith("InvalidOperationException: ", reply.Error);
+    }
+
+    [Fact]
+    public async Task A_RefactoringRefusedException_is_a_refusal()
+    {
+        var reply = await DocumentHandler<TypeAt, string?>.ReplyAsync(() => throw new RefactoringRefusedException("Nothing changed."));
+        Assert.Null(reply.Error);
+        Assert.Equal("Nothing changed.", reply.Refusal);
+    }
+
+    [Fact]
     public async Task A_cancellation_stays_one()
     {
         await Assert.ThrowsAsync<OperationCanceledException>(() => DocumentHandler<TypeAt, string?>.ReplyAsync(() => throw new OperationCanceledException()));

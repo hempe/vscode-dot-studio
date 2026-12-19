@@ -18,6 +18,7 @@ import { BackendCmd } from '../../types/commands/backend';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
 import * as fs from 'fs';
+import { t } from '../../core/i18n';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { filterHash, isSolutionFilter } from '../../services/solution/solutionFilter';
 import { pathKey } from '../../services/project/items/projectItems';
@@ -29,6 +30,8 @@ import { IconThemeService } from '../../services/shared/iconThemeService';
 import { BuildConfiguration, solutionConfigurations, solutionPlatforms } from '../../services/build/buildConfiguration';
 import { StartupChoice } from '../../services/debug/startupProfiles/startupChoice';
 import { refreshStartup } from '../../services/debug/startupProfiles/startProfile';
+import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { FrameworkChoice } from '../../services/project/frameworkChoice';
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
 import { solutionClipboard } from '../../services/solution/actions/fileActions';
@@ -63,6 +66,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
     private _solutionChangeListener?: vscode.Disposable;
     private _solutionParseListener?: vscode.Disposable;
+    private _solutionFrameworksListener?: vscode.Disposable;
     private _solutionCloseListener?: vscode.Disposable;
     /** The solution `_solutionChangeListener` listens to; another one is loaded e.g. after renaming the solution */
     private _listenedSolution?: Solution;
@@ -123,7 +127,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 sendToUi(this.webview, {
                     type: 'error',
                     payload: {
-                        message: 'Failed to load solution data'
+                        message: error instanceof Error && error.message ? error.message : t('Unknown error')
                     }
                 });
 
@@ -366,6 +370,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
             case 'getSolutionData':
                 log.debug('Handling getSolutionData request');
+                // The page asks when it (re)loads (shown again, or reloaded for a new icon theme's folder): it starts without the icon theme (#55)
+                this._iconThemeSent = false;
                 await this._sendCachedData();
                 break;
 
@@ -523,6 +529,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (this._listenedSolution !== solution) {
             this._solutionChangeListener?.dispose();
             this._solutionParseListener?.dispose();
+            this._solutionFrameworksListener?.dispose();
             this._solutionCloseListener?.dispose();
             this._listenedSolution = solution;
             // Bring the startup configuration in line with the active configuration and the MSBuild
@@ -533,6 +540,10 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             // A project the startup profile names was added or removed: its launches follow (refreshes run one after another;
             // a refresh does not touch the solution file, so this does not loop)
             this._solutionParseListener = solution.onDidParse(() => void refreshStartup());
+            // TargetFrameworks of the startup project edited: F5 follows without a reload (GitHub issue #57)
+            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (DebugConfigService.hasStartupProfileConfiguration()
+                ? refreshStartup()
+                : DebugConfigService.startupFrameworksChanged(projectPath, FrameworkChoice.get(solution.solutionPath))));
             this._solutionChangeListener = solution.onDidChange(() => {
                 log.debug('Solution changed (including launch.json), updating tree...');
                 this._updateViewDebouncer.trigger();
@@ -804,6 +815,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         }
         this._solutionParseListener?.dispose();
         this._solutionParseListener = undefined;
+        this._solutionFrameworksListener?.dispose();
+        this._solutionFrameworksListener = undefined;
         this._solutionCloseListener?.dispose();
         this._solutionCloseListener = undefined;
         if (this._activeEditorListener) {

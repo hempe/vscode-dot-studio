@@ -28,6 +28,9 @@ import { SolutionFileEditor } from '../parsers/solutionFileEditor';
 import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
 import * as crypto from 'crypto';
 
+/** A reload that read the solution file empty or half written (#32) reads it again after this long when no further event comes */
+export const INCOMPLETE_RETRY_MS = 500;
+
 export interface SolutionFileTreeNode {
     name: string;
     type: 'solutionFolder' | 'file';
@@ -55,6 +58,9 @@ export class Solution {
     private _solutionFile?: SolutionFile;
     private _solutionText = '';
     private _configurationModel?: ConfigurationModel;
+    /** `configurationKey()` the projects' items were last shown for: an edit of ours (Configuration Manager) parses the file before
+     * the watcher's reload, so the reload compares with this, not with the model it finds */
+    private _shownConfigurationKey?: string;
     private _projects: Map<string, Project> = new Map();
     private _fileTree: Record<string, SolutionFileTreeNode> = {}; // Solution files tree structure
     private _isInitialized = false;
@@ -76,6 +82,10 @@ export class Solution {
      */
     public readonly onDidParse = this._parseEmitter.event;
 
+    private _projectFrameworksEmitter = new vscode.EventEmitter<string>();
+    /** Fires with a project's path when its target frameworks changed (its file edited) */
+    public readonly onDidChangeProjectFrameworks = this._projectFrameworksEmitter.event;
+
     /** Settles when the solution is loaded; rejects with the reason if it could not be loaded */
     public readonly ready: Promise<void>;
 
@@ -96,6 +106,9 @@ export class Solution {
     public readonly onDidClose = this._closeEmitter.event;
     /** Runs while the solution file was deleted, until it comes back or the solution closes */
     private _goneTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The retry of a reload that read the solution file empty or half written (#32); `_incompleteRetry`: the next reload is it */
+    private _incompleteTimer: ReturnType<typeof setTimeout> | undefined;
+    private _incompleteRetry = false;
     private _reloading: Promise<void> | undefined;
     private _reloadAgain = false;
     private _disposed = false;
@@ -171,6 +184,7 @@ export class Solution {
         this._fileWatcher?.dispose();
         this.setupFileWatcher();
         await this.parseSolutionFile();
+        this._shownConfigurationKey = this.configurationKey();
         await this.initializeProjects();
         this._retargetEmitter.fire();
         this._changeEmitter.fire();
@@ -212,6 +226,7 @@ export class Solution {
 
             // Parse the solution file initially
             await this.parseSolutionFile();
+            this._shownConfigurationKey = this.configurationKey();
 
             // Initialize projects
             await this.initializeProjects();
@@ -303,6 +318,11 @@ export class Solution {
         }
     }
 
+    /** The configurations, platforms and project mappings, to tell whether a reload changed them */
+    private configurationKey(): string {
+        return JSON.stringify(this.configurationModel);
+    }
+
     /** Shows each project's items in the active configuration (cached ones at once) */
     private showConfiguration(): void {
         for (const project of this._projects.values()) {
@@ -345,15 +365,51 @@ export class Solution {
 
     private async reloadOnce(): Promise<void> {
         log.debug('Solution file changed, reparsing...');
+        // The retry's timer or another event: this reload reads the file now
+        const lastTry = this._incompleteRetry;
+        this._incompleteRetry = false;
+        this.cancelIncompleteTimer();
 
         try {
-            await this.parseSolutionFile();
+            let read: { text: string; file: SolutionFile };
+            try {
+                read = await this.readSolutionFile();
+            } catch (error) {
+                if (!lastTry && !this._disposed && fs.existsSync(this._solutionPath)) {
+                    // Half written (.slnx XML that ends early): the end of the write reloads it, else the retry
+                    log.debug('Solution file could not be parsed, waiting for the rest of it:', error);
+                    this.retryIncomplete();
+                    return;
+                }
+                throw error;
+            }
             if (this._disposed) {
                 return;
             }
+            const incomplete = this.incompleteReason(read.text, read.file);
+            if (incomplete) {
+                if (!lastTry) {
+                    // Empty or half written while it is replaced (git checkout, a safe write): taking it would remove every
+                    // project and save an empty list of unloaded projects (and an open filter's session)
+                    log.debug(`Solution file looks incomplete (${incomplete}), waiting for the rest of it`);
+                    this.retryIncomplete();
+                    return;
+                }
+                if (incomplete === 'no header') {
+                    // Parser messages are English too
+                    throw new Error('missing the "Microsoft Visual Studio Solution File" header');
+                }
+                // Still no project a moment later: every project was removed
+            }
+            this.applySolutionFile(read.text, read.file);
             await this.initializeProjects(true);
-            // Configuration Manager may have mapped the active configuration to another project configuration
-            this.showConfiguration();
+            // Configuration Manager may have mapped the active configuration to another project configuration; any other edit
+            // (Add Solution Folder, a project added) leaves the projects' items as they are, so their open folders are not read again
+            const configuration = this.configurationKey();
+            if (configuration !== this._shownConfigurationKey) {
+                this._shownConfigurationKey = configuration;
+                this.showConfiguration();
+            }
 
             // Notify UI that solution has changed
             this._changeEmitter.fire();
@@ -367,6 +423,40 @@ export class Solution {
             log.error('Error handling solution file change:', error);
             const reason = error instanceof Error ? error.message : String(error);
             vscode.window.showWarningMessage(t('Could not reload {0}: {1}', path.basename(this._solutionPath), reason));
+        }
+    }
+
+    /**
+     * Why a solution file read on a reload looks empty or half written (#32), else undefined: a .sln without its header (a .slnx
+     * without its root does not parse), or no project at all while the solution has some (taken on the retry: every project removed)
+     */
+    private incompleteReason(text: string, file: SolutionFile): 'no header' | 'no projects' | undefined {
+        if (!this.isSlnx && !text.includes('Microsoft Visual Studio Solution File')) {
+            return 'no header';
+        }
+        if (this._projects.size > 0 && !file.projects.some(project => SolutionFileParser.isProject(project))) {
+            return 'no projects';
+        }
+        return undefined;
+    }
+
+    /** Reads the solution file once more after `INCOMPLETE_RETRY_MS` unless another event reloads it first */
+    private retryIncomplete(): void {
+        this.cancelIncompleteTimer();
+        this._incompleteTimer = setTimeout(() => {
+            this._incompleteTimer = undefined;
+            if (this._disposed) {
+                return;
+            }
+            this._incompleteRetry = true;
+            void this.reload();
+        }, INCOMPLETE_RETRY_MS);
+    }
+
+    private cancelIncompleteTimer(): void {
+        if (this._incompleteTimer) {
+            clearTimeout(this._incompleteTimer);
+            this._incompleteTimer = undefined;
         }
     }
 
@@ -404,20 +494,29 @@ export class Solution {
 
     private async parseSolutionFile(): Promise<void> {
         try {
-            const solutionContent = await this._handler.read();
-            this._solutionFile = await this._handler.parse(solutionContent);
-            this._solutionText = solutionContent;
-            this._configurationModel = undefined;
-
-            // Build file tree for solution folders and solution items
-            this.buildSolutionFileTree();
-
-            log.debug(`Parsed solution with ${this._solutionFile.projects.length} projects`);
-            this._parseEmitter.fire();
+            const { text, file } = await this.readSolutionFile();
+            this.applySolutionFile(text, file);
         } catch (error) {
             log.error('Error parsing solution file:', error);
             throw error;
         }
+    }
+
+    private async readSolutionFile(): Promise<{ text: string; file: SolutionFile }> {
+        const text = await this._handler.read();
+        return { text, file: await this._handler.parse(text) };
+    }
+
+    private applySolutionFile(solutionContent: string, solutionFile: SolutionFile): void {
+        this._solutionFile = solutionFile;
+        this._solutionText = solutionContent;
+        this._configurationModel = undefined;
+
+        // Build file tree for solution folders and solution items
+        this.buildSolutionFileTree();
+
+        log.debug(`Parsed solution with ${solutionFile.projects.length} projects`);
+        this._parseEmitter.fire();
     }
 
     private buildSolutionFileTree(): void {
@@ -485,6 +584,7 @@ export class Solution {
                         log.debug(`Project ${project.name} changed, forwarding to solution`);
                         this._changeEmitter.fire(); // Forward to solution listeners
                     });
+                    project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath));
 
                     this._projects.set(absolutePath, project);
 
@@ -897,6 +997,7 @@ export class Solution {
         this._disposed = true;
         log.debug(`Disposing solution: ${path.basename(this._solutionPath)}`);
         this.cancelGoneTimer();
+        this.cancelIncompleteTimer();
 
         // Dispose debounce manager
         this._launchJsonDebouncer.dispose();
@@ -910,6 +1011,7 @@ export class Solution {
         // Dispose event emitter
         this._changeEmitter.dispose();
         this._parseEmitter.dispose();
+        this._projectFrameworksEmitter.dispose();
         this._retargetEmitter.dispose();
         this._closeEmitter.dispose();
 

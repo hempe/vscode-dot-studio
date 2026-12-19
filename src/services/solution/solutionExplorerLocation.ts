@@ -44,6 +44,38 @@ export function solutionExplorerLocationPlan(location: string | undefined, viewI
         : { commands: sidebar };
 }
 
+/** The setting's value as the plan reads it: an unknown or missing value is the default, sidebar */
+const normalized = (location: string | undefined): string =>
+    location === 'manual' || (location !== undefined && containers.has(location)) ? location : 'sidebar';
+
+/**
+ * The location to apply when the extension starts, undefined for none. Where the view sits is workbench state that VS Code keeps, so a
+ * location applied once stays; and every command of a plan opens the view's container with the focus, also when the view is already
+ * there: run at every start, it closed a Quick Open (Ctrl+P) opened meanwhile and took the focus (#67). So only a location that differs
+ * from the one applied last (`lastApplied`, kept per profile; undefined when never applied) is applied; a change of the setting applies
+ * it at once anyway.
+ */
+export function locationToApplyAtStartup(location: string | undefined, lastApplied: string | undefined): string | undefined {
+    const wanted = normalized(location);
+    return wanted === 'manual' || (lastApplied !== undefined && normalized(lastApplied) === wanted) ? undefined : wanted;
+}
+
+/**
+ * What to run when the extension starts: the plan of a location to apply, else the view shown without taking the focus (`<view>.focus`
+ * with preserveFocus opens it as VS Code's own command does, the focus stays). Run at every start, the plan had also brought the Solution
+ * Explorer to the front, and only that showed it in a folder opened for the first time, where VS Code shows its Explorer: the solution
+ * was then not looked for at all (no pick of several solutions, no "Could not load"). manual: nothing.
+ */
+export function solutionExplorerStartupPlan(location: string | undefined, lastApplied: string | undefined, viewId: string): LocationPlan {
+    if (normalized(location) === 'manual') {
+        return { commands: [] };
+    }
+    const apply = locationToApplyAtStartup(location, lastApplied);
+    return apply !== undefined
+        ? solutionExplorerLocationPlan(apply, viewId)
+        : { commands: [{ command: `${viewId}.focus`, args: [{ preserveFocus: true }] }] };
+}
+
 type Execute = (command: string, ...args: unknown[]) => PromiseLike<unknown>;
 
 async function run(commands: LocationCommand[], execute: Execute): Promise<void> {
@@ -58,7 +90,11 @@ async function run(commands: LocationCommand[], execute: Execute): Promise<void>
 
 /** Runs the plan of the location; rejects when the fallback fails too (a host without these commands) */
 export async function applySolutionExplorerLocation(location: string | undefined, viewId: string, execute: Execute): Promise<void> {
-    const plan = solutionExplorerLocationPlan(location, viewId);
+    await runSolutionExplorerPlan(solutionExplorerLocationPlan(location, viewId), execute);
+}
+
+/** Runs a plan; its fallback when one of its commands fails; rejects when the fallback fails too */
+export async function runSolutionExplorerPlan(plan: LocationPlan, execute: Execute): Promise<void> {
     try {
         await run(plan.commands, execute);
     } catch (error) {

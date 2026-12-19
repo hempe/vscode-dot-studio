@@ -100,14 +100,44 @@ function createDeps(projectPath: string | undefined): SyncDeps {
 /**
  * The namespace of one file changed to the one its folder asks for, through the server's "Change namespace to ..." action
  * (which also updates the files that use it, and saves them). False when the server offers no such action (no C# extension,
- * project not loaded yet, a file the refactoring does not handle).
+ * project not loaded yet, a file the refactoring does not handle). With `waitUntil` (a time, Date.now()) the server is asked
+ * again every `retryMs` while it offers no fix, until then.
  */
-export async function syncFileNamespace(file: string): Promise<boolean> {
+export async function syncFileNamespace(file: string, waitUntil = 0, retryMs = 1000): Promise<boolean> {
     if (!hasCSharpExtension()) {
         return false;
     }
-    const result = await syncNamespaces([file], createDeps(undefined));
-    return result.changed.includes(file);
+    const deps = createDeps(undefined);
+    // A file just moved is still at its old place for the server (it learns of the move from its file watcher a few
+    // seconds later, and until then has the file in Miscellaneous Files, where it offers no fix): asked again until it
+    // offers the fix or `waitUntil` has passed. Only when the namespace differs from the folder's: a match needs no fix.
+    // The wait shows as a notification the user can cancel (a file the server never offers the fix for waits it all).
+    const first = await syncNamespaces([file], deps);
+    if (first.changed.includes(file)) {
+        return true;
+    }
+    if (first.mismatches === 0 || Date.now() + retryMs > waitUntil) {
+        return false;
+    }
+    return vscode.window.withProgress({
+        location: vscode.ProgressLocation.Notification,
+        title: t('Waiting for the C# language server to load \'{0}\' at its new place...', path.basename(file)),
+        cancellable: true,
+    }, async (_progress, token) => {
+        for (; ;) {
+            await new Promise(resolve => setTimeout(resolve, retryMs));
+            if (token.isCancellationRequested) {
+                return false;
+            }
+            const result = await syncNamespaces([file], deps);
+            if (result.changed.includes(file)) {
+                return true;
+            }
+            if (result.mismatches === 0 || Date.now() + retryMs > waitUntil || token.isCancellationRequested) {
+                return false;
+            }
+        }
+    });
 }
 
 /**

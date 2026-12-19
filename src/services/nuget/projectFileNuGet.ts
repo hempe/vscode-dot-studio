@@ -7,6 +7,7 @@ import { Settings } from '../shared/settings';
 import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from './packageBrowseService';
+import { LookupCache } from './lookupCache';
 import { NuGetPackage } from './types';
 import {
     PackageEntry, Span, centralVersionOf, contextAt, findPackageEntries, hoverMarkdown, isPackageFile, latestStable, outdatedEntries,
@@ -22,6 +23,8 @@ export const PACKAGE_FILE_SELECTOR: vscode.DocumentSelector = [
 ];
 
 const DETAILS_MS = 10 * 60 * 1000;
+/** A failed lookup (a feed that did not answer) is asked again soon: it would turn the underline, hover and completion off */
+const FAILED_DETAILS_MS = 30 * 1000;
 const TYPING_MS = 250;
 const DECORATE_MS = 500;
 
@@ -60,7 +63,7 @@ export class ProjectFileNuGet implements vscode.CompletionItemProvider, vscode.H
         overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.warningForeground'),
         overviewRulerLane: vscode.OverviewRulerLane.Right,
     });
-    private readonly details = new Map<string, { at: number; result: Promise<NuGetPackage | null> }>();
+    private readonly details = new LookupCache<NuGetPackage>(id => PackageBrowseService.getPackageDetails(id), { foundMs: DETAILS_MS, failedMs: FAILED_DETAILS_MS });
     private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
     private readonly subscriptions: vscode.Disposable[] = [];
 
@@ -95,14 +98,7 @@ export class ProjectFileNuGet implements vscode.CompletionItemProvider, vscode.H
 
     /** The package's details from the configured sources (cached a while: hover, underline and completion ask often) */
     private packageDetails(id: string): Promise<NuGetPackage | null> {
-        const key = id.toLowerCase();
-        const cached = this.details.get(key);
-        if (cached && Date.now() - cached.at < DETAILS_MS) {
-            return cached.result;
-        }
-        const result = PackageBrowseService.getPackageDetails(id).catch(() => null);
-        this.details.set(key, { at: Date.now(), result });
-        return result;
+        return this.details.get(id);
     }
 
     // ---- The underline of outdated versions
@@ -155,7 +151,8 @@ export class ProjectFileNuGet implements vscode.CompletionItemProvider, vscode.H
             if (token.isCancellationRequested) {
                 return undefined;
             }
-            const found = await PackageBrowseService.searchPackages({ query: context.typed.trim(), take: 20 });
+            // A feed that cannot be reached: no completions (the search fails, #61)
+            const found = await PackageBrowseService.searchPackages({ query: context.typed.trim(), take: 20 }).catch(() => []);
             const items = found.map((pkg, index) => {
                 const item = new vscode.CompletionItem({ label: pkg.id, description: pkg.currentVersion }, vscode.CompletionItemKind.Module);
                 item.range = range;

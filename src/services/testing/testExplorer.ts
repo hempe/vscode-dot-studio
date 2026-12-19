@@ -4,7 +4,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { privateTempDir } from '../../core/privateTemp';
 import { createHash } from 'crypto';
-import { spawn, execFile } from 'child_process';
+import { spawn } from 'child_process';
+import { execFileInTree } from '../../core/processTree';
 import { logger } from '../../core/logger';
 import { sln } from '../../core/utils';
 import { RequestQueue } from '../../core/requestQueue';
@@ -17,7 +18,7 @@ import { connectTestApp, TestApp, TestNode, TestSession } from './testingPlatfor
 import { buildTestTree, outcomeOf, TreeEntry } from './testTree';
 import { evaluateTestProject, isTestProjectCandidate, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
 import { connectVsTest, VsTestCase, vstestCaseNode, vstestResultNode, VsTestSession } from './vstestClient';
-import { clrDebuggerMissing, MONO_DEBUG_UNSUPPORTED, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
+import { clrDebuggerMissing, monoDebugUnsupported, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
@@ -130,7 +131,7 @@ async function startInDebugger(project: TestProject, args: string[], environment
     });
     listener.dispose();
     if (!started) {
-        throw new Error('The debugger could not be started (is a C# extension installed?).');
+        throw new Error(t('The debugger could not be started (is a C# extension installed?).'));
     }
     return { kill: () => { void vscode.debug.stopDebugging(session); }, output: () => '' };
 }
@@ -161,11 +162,19 @@ async function attachToTestHost(project: TestProject, processId: number): Promis
     });
 }
 
-/** The build before a test run: the project, for one framework of a multi-targeted one, with the build options */
+/**
+ * The build before a test run: the project, for one framework of a multi-targeted one, with the build options. Without MSBuild's
+ * node reuse whatever `shinobi.build.reuseNodes` says: a worker process an earlier build left running is neither below this build
+ * (taskkill /T) nor in its process group, so the tool of an `Exec` task that ran in it outlived Cancel (#43); the build's own nodes
+ * are its children and end with it
+ */
 export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[], verbosity: TestVerbosity = 'minimal'): string[] {
     return ['build', projectPath, '--configuration', configuration, ...(targetFramework ? ['--framework', targetFramework] : []),
-        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity), ...buildOptions];
+        '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity),
+        ...buildOptions.filter(option => option !== NO_NODE_REUSE), NO_NODE_REUSE];
 }
+
+const NO_NODE_REUSE = '-nodeReuse:false';
 
 const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     saveAll: async () => { await vscode.workspace.saveAll(false); },
@@ -175,9 +184,10 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     evaluate: evaluateTestProject,
     platform: () => process.platform,
     build: (projectPath, configuration, output, targetFramework, signal) => new Promise(resolve => {
-        execFile('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
-            // maxBuffer: thousands of warnings are more than the 1 MiB default, which would kill the build and report it as failed
-            { cwd: path.dirname(projectPath), timeout: 600000, maxBuffer: 256 * 1024 * 1024, signal }, (error, stdout, stderr) => {
+        // Cancel ends the build with the tools it started (#43); the output is not capped (thousands of warnings are more than
+        // execFile's default 1 MiB, which killed the build and reported it as failed)
+        execFileInTree('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
+            { cwd: path.dirname(projectPath), timeout: 600000 }, signal, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);
                 resolve(!error);
             });
@@ -301,7 +311,8 @@ export class TestExplorer implements vscode.Disposable {
     private readonly states = new Map<string, ProjectState>();
     private readonly nodes = new Map<vscode.TestItem, TestNode>();
     /** VSTest's own test cases by uid: running selected tests passes them back */
-    private readonly vstestCases = new Map<string, VsTestCase>();
+    /** VSTest's test cases by project item (a framework of a multi-targeted project) and id: the frameworks' cases can share an id (xUnit v2) */
+    private readonly vstestCases = new Map<string, Map<string, VsTestCase>>();
     private readonly disposables: vscode.Disposable[] = [];
     private refreshing: Promise<void> | undefined;
     private readonly coverage: CoverageSink | undefined;
@@ -474,6 +485,7 @@ export class TestExplorer implements vscode.Disposable {
         }
         this.controller.items.delete(key);
         this.states.delete(key);
+        this.vstestCases.delete(key);
     }
 
     /**
@@ -504,18 +516,23 @@ export class TestExplorer implements vscode.Disposable {
             } else {
                 const session = await connectVsTest(port => this.deps.startVsTest(state.project, port));
                 try {
+                    const cases = new Map<string, VsTestCase>();
                     for (const testCase of await session.discover([state.project.targetPath], this.vstestSettings(state.project))) {
-                        this.vstestCases.set(testCase.Id, testCase);
+                        cases.set(testCase.Id, testCase);
                         discovered.push(vstestCaseNode(testCase));
                     }
+                    this.vstestCases.set(state.item.id, cases);
                 } finally {
                     await session.close();
                 }
             }
         } catch (error) {
             log.error(`Discovering the tests of ${state.project.projectPath} failed:`, error);
-            state.item.error = `Discovering tests failed: ${error instanceof Error ? error.message : error}`;
-            state.item.description = ''; // not undefined: VS Code keeps the old description when it is set to undefined
+            const message = error instanceof Error ? error.message : String(error);
+            state.item.error = t('Discovering tests failed: {0}', message);
+            // Its first line on the row as well: VS Code shows the error of an item already in the tree, without children, only once
+            // the tree is drawn again (a run, Clear All Results), and until then the row said nothing
+            state.item.description = t('Discovering tests failed: {0}', message.split(/\r?\n/).find(line => line.trim() !== '')?.trim() ?? '');
             return false;
         }
         state.item.error = undefined;
@@ -565,14 +582,10 @@ export class TestExplorer implements vscode.Disposable {
         }));
     }
 
-    /** Drops the nodes (and the VSTest cases) of the items below `item` from the maps */
+    /** Drops the nodes of the items below `item` from the map */
     private forgetChildren(item: vscode.TestItem): void {
         item.children.forEach(child => {
             this.forgetChildren(child);
-            const node = this.nodes.get(child);
-            if (node) {
-                this.vstestCases.delete(node.uid);
-            }
             this.nodes.delete(child);
         });
     }
@@ -754,8 +767,16 @@ export class TestExplorer implements vscode.Disposable {
         if (collector === 'none' && !coverage.answers.has(project.projectPath)) {
             await this.offerCodeCoverage([projectRun.state], coverage);
             if (coverage.answers.get(project.projectPath) === 'added') {
-                // Added after this run's build: built again with it
-                await this.deps.build(project.projectPath, BuildConfiguration.active, text => run.appendOutput(terminal(text)), project.targetFramework, signal);
+                // Added after this run's build: built again with it; a failed build is reported as run() does (not run on the old build)
+                let output = '';
+                const built = await this.deps.build(project.projectPath, BuildConfiguration.active, text => { output += text; run.appendOutput(terminal(text)); }, project.targetFramework, signal);
+                if (token.isCancellationRequested) {
+                    return;
+                }
+                if (!built) {
+                    (projectRun.items ?? this.leaves(projectRun.state.item, [])).forEach(item => { run.errored(item, new vscode.TestMessage(buildFailure(output))); status?.result(item.id); });
+                    return;
+                }
                 collector = this.collectorOf(project, coverage);
             }
         }
@@ -924,7 +945,7 @@ export class TestExplorer implements vscode.Disposable {
         // The tests' names: VSTest's test cases, or the type and method of a Microsoft.Testing.Platform app's tests (xUnit v3 run by dotnet test)
         const tests = (items ?? this.leaves(state.item, [])).map(item => {
             const node = this.nodes.get(item)!;
-            return { node, name: this.vstestCases.get(node.uid)?.FullyQualifiedName ?? fullyQualifiedName(node) };
+            return { node, name: this.vstestCases.get(state.item.id)?.get(node.uid)?.FullyQualifiedName ?? fullyQualifiedName(node) };
         });
         const trxFileName = 'results.trx';
         const args = vstestCoverageArgs({
@@ -1039,7 +1060,7 @@ export class TestExplorer implements vscode.Disposable {
         try {
             // VSTest takes either whole assemblies or test cases: once a project runs only some tests, all go as test cases
             const testCases = projects.some(({ items }) => items)
-                ? projects.flatMap(({ state, items }) => (items ?? this.leaves(state.item, [])).flatMap(item => this.vstestCases.get(this.nodes.get(item)!.uid) ?? []))
+                ? projects.flatMap(({ state, items }) => (items ?? this.leaves(state.item, [])).flatMap(item => this.vstestCases.get(state.item.id)?.get(this.nodes.get(item)!.uid) ?? []))
                 : undefined;
             const runSettings = this.vstestSettings(first, text => run.appendOutput(terminal(text)));
             await session.run(
@@ -1062,7 +1083,7 @@ export class TestExplorer implements vscode.Disposable {
     private debugRefusal(project: TestProject): string | undefined {
         const type = testDebugType(project, this.deps.platform());
         if (!type) {
-            return MONO_DEBUG_UNSUPPORTED;
+            return monoDebugUnsupported();
         }
         return type === 'clr' && this.deps.clrDebugger && !this.deps.clrDebugger() ? clrDebuggerMissing() : undefined;
     }

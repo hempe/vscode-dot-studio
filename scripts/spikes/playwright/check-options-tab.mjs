@@ -83,9 +83,61 @@ try {
         check('the toolbar follows the workspace value', await until(async () => await toolbarPressed() === 'true'), await toolbarPressed());
     });
 
+    await part('a dropdown: File nesting', async () => {
+        await options.getByRole('radio', { name: 'User' }).check();
+        await options.getByRole('treeitem', { name: 'Projects and Solutions' }).getByRole('treeitem', { name: 'General' }).click();
+        const dropdown = options.getByRole('button', { name: 'File nesting', exact: true });
+        check('File nesting is a dropdown showing its default (default)', (await dropdown.innerText()).trim() === 'default', await dropdown.innerText());
+        await dropdown.click();
+        const list = options.getByRole('listbox', { name: 'File nesting' });
+        const choices = (await list.getByRole('option').allInnerTexts()).map(text => text.trim());
+        check('its list has the setting\'s values', JSON.stringify(choices) === '["off","default","web"]', JSON.stringify(choices));
+        await list.getByRole('option', { name: 'web', exact: true }).click();
+        check('picking web writes it to the user settings.json', await until(() => readJson(userSettingsPath)['shinobi.solutionExplorer.fileNesting'] === 'web'),
+            JSON.stringify(readJson(userSettingsPath)));
+        check('the list closes and the dropdown shows web', await list.count() === 0 && (await dropdown.innerText()).trim() === 'web', await dropdown.innerText());
+        check('the origin is User', await until(async () => (await options.getByTestId('origin-shinobi.solutionExplorer.fileNesting').innerText()) === 'User'));
+        // The keyboard: Up on the closed dropdown picks the value before
+        await dropdown.focus();
+        await win.keyboard.press('ArrowUp');
+        check('Up on the dropdown picks default, which removes the entry', await until(() => !('shinobi.solutionExplorer.fileNesting' in readJson(userSettingsPath))),
+            JSON.stringify(readJson(userSettingsPath)));
+    });
+
+    await part('a number box: Maximum number of parallel project builds', async () => {
+        const COUNT = 'shinobi.build.maxCpuCount';
+        await options.getByRole('treeitem', { name: 'Projects and Solutions' }).getByRole('treeitem', { name: 'Build and Run' }).click();
+        const box = options.getByLabel('Maximum number of parallel project builds', { exact: true });
+        check('the number box is empty (not set)', await box.getAttribute('type') === 'number' && await box.inputValue() === '', `${await box.getAttribute('type')} ${await box.inputValue()}`);
+        await box.click();
+        await win.keyboard.type('4');
+        await win.keyboard.press('Enter');
+        check('4 and Enter writes 4 to the user settings.json', await until(() => readJson(userSettingsPath)[COUNT] === 4), JSON.stringify(readJson(userSettingsPath)));
+        // Values the setting does not take (below its minimum 1, not a whole number, text that is no number: the box lets 1-1 through, not letters) are refused: settings.json keeps 4
+        for (const typed of ['0', '-2', '2.5', '1-1']) {
+            // fill() sets a number; text that is no number only the keyboard can type (fill refuses it), into the emptied box
+            if (typed === '1-1') {
+                await box.fill('');
+                await box.click();
+                await win.keyboard.type(typed);
+            } else await box.fill(typed);
+            const typedIn = await box.evaluate(e => e.validity.badInput ? 'bad input' : e.value);
+            check(`the box holds ${typed} before Enter`, typedIn === (typed === '1-1' ? 'bad input' : typed), typedIn);
+            await win.keyboard.press('Enter');
+            await win.waitForTimeout(1500);
+            check(`typing ${typed} is refused: settings.json keeps 4`, readJson(userSettingsPath)[COUNT] === 4, JSON.stringify(readJson(userSettingsPath)[COUNT]));
+            check(`and the box shows 4 again, not ${typed}`, await until(async () => await box.inputValue() === '4', 3), await box.inputValue());
+        }
+        // Emptied: the setting has no value
+        await box.fill('');
+        await box.press('Enter');
+        check('emptied and Enter removes the entry', await until(() => !(COUNT in readJson(userSettingsPath))), JSON.stringify(readJson(userSettingsPath)));
+    });
+
     await part('opens from the toolbar\'s More menu', async () => {
-        // Closing the tab first: the menu then has to open a new one
-        await win.keyboard.press('Control+w');
+        // Closing the tab first: the menu then has to open a new one. With its close button: Ctrl+W pressed with the focus in the tab's
+        // webview (the number box of the part before) hung Playwright once (keyboard.press never returned)
+        await win.locator('.tab.active .tab-actions .action-label').first().click();
         await win.waitForTimeout(800);
         await explorer.getByRole('button', { name: 'More', exact: true }).click();
         await explorer.getByRole('menuitem', { name: 'Options...' }).click();

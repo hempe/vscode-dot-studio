@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { ProjectFileEditor as Xml } from '../../parsers/projectFileEditor';
-import { setProperty } from '../../parsers/projectPropertyWriter';
+import { CsprojWriteOutcome, isRefusal, setProperty } from '../../parsers/projectPropertyWriter';
 import { VersionUtils } from '../shared/versionUtils';
 import { t } from '../../core/i18n';
 import { startTagEnd } from './projectFilePackages';
@@ -176,6 +176,16 @@ function optOutReason(references: readonly Reference[]): string | undefined {
     return undefined;
 }
 
+/** Why ManagePackageVersionsCentrally false could not be written to a project, for the refusal */
+function optOutRefusalReason(outcome: CsprojWriteOutcome): string {
+    switch (outcome) {
+        case 'refusedConditioned': return t('it has a ManagePackageVersionsCentrally under a condition');
+        case 'refusedMultiLine': return t('its ManagePackageVersionsCentrally spans several lines');
+        case 'refusedMalformed': return t('the project file is not valid XML');
+        default: return t('the project file cannot be edited');
+    }
+}
+
 /** Looks at the files: refusals, the projects that keep their versions, the packages whose versions differ */
 export function analyzeConversion(input: ConversionInput): ConversionAnalysis {
     const base = { solutionDir: input.solutionDir, conflicts: [], scanned: [] };
@@ -208,6 +218,16 @@ export function analyzeConversion(input: ConversionInput): ConversionAnalysis {
         const optedOut = scanned.find(entry => entry.optOut && (build.file.reaches ?? []).some(reached => key(reached) === key(entry.file.path)));
         if (optedOut) {
             return { ...base, refusal: t('{0} has to keep its own versions ({1}), but gets package references from {2}, which would lose their versions.', fileName(optedOut.file.path), optedOut.optOut!, fileName(build.file.path)) };
+        }
+    }
+
+    // A project that keeps its versions gets ManagePackageVersionsCentrally false; when that cannot be written, the new
+    // Directory.Packages.props would switch CPM on for it and its restore would fail (NU1008)
+    for (const entry of scanned.filter(candidate => candidate.optOut)) {
+        const outcome = setProperty(entry.file.content, 'ManagePackageVersionsCentrally', 'false').outcome;
+        if (isRefusal(outcome)) {
+            return { ...base, refusal: t('{0} has to keep its own versions ({1}), but ManagePackageVersionsCentrally false cannot be written to it: {2}. Set it in the project file yourself, then convert again.',
+                fileName(entry.file.path), entry.optOut!, optOutRefusalReason(outcome)) };
         }
     }
 
@@ -344,6 +364,10 @@ export function planConversion(analysis: ConversionAnalysis, strategy: VersionSt
         let content = entry.file.content;
         if (entry.optOut) {
             const written = setProperty(content, 'ManagePackageVersionsCentrally', 'false');
+            if (isRefusal(written.outcome)) {
+                // analyzeConversion refuses these; converting anyway would switch CPM on for the project
+                throw new Error(`${entry.file.path}: ManagePackageVersionsCentrally false cannot be written (${written.outcome})`);
+            }
             content = written.text;
         } else {
             const fileActions = actions.get(entry);

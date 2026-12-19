@@ -4,6 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 
 const ui = {
+    /** A C# extension installed (its language server then gets the moved files) */
+    csharp: false,
     answers: [] as (string | undefined)[],
     questions: [] as string[],
     errors: [] as string[],
@@ -48,6 +50,7 @@ jest.mock('vscode', () => {
             showErrorMessage: async (message: string) => { ui.errors.push(message); },
         },
         commands: { executeCommand: async () => undefined },
+        extensions: { getExtension: (id: string) => (ui.csharp && id === 'muhammad-sammy.csharp' ? {} : undefined) },
     };
 }, { virtual: true });
 
@@ -55,6 +58,7 @@ import { namespaceChangesAfterMove, updateNamespacesAfterMove } from '../../../.
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { SolutionActionService } from '../../../../services/solution/solutionActionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
+import { NamespaceService } from '../../../../services/code/namespaceService';
 
 describe('namespaces after a move', () => {
     let dir: string;
@@ -79,6 +83,7 @@ describe('namespaces after a move', () => {
         ui.questions = [];
         ui.errors = [];
         ui.notices = [];
+        ui.csharp = false;
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-ns-')));
         project = path.join(dir, 'App');
         write('App.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
@@ -126,6 +131,23 @@ describe('namespaces after a move', () => {
         expect(ui.notices.filter(notice => notice.includes('were not updated'))).toEqual([expect.stringContaining('2 file(s)')]);
     });
 
+    test('the language server gets one deadline for the whole move to learn of the moved files (#42)', async () => {
+        const folder = movedFolder();
+        ui.answers = ['Update All'];
+        const update = jest.spyOn(NamespaceService, 'updateNamespaceViaRename');
+        const before = Date.now();
+        try {
+            await updateNamespacesAfterMove([folder], 'Moved');
+            const deadlines = update.mock.calls.map(call => call[3]);
+            expect(deadlines).toHaveLength(2);
+            expect(new Set(deadlines).size).toBe(1);
+            expect(deadlines[0]).toBeGreaterThanOrEqual(before + 10000);
+            expect(deadlines[0]).toBeLessThanOrEqual(Date.now() + 60000);
+        } finally {
+            update.mockRestore();
+        }
+    });
+
     test('Review Each asks per file; Skip changes nothing', async () => {
         const folder = movedFolder();
         ui.answers = ['Review Each', 'Update', 'Skip All Remaining'];
@@ -139,6 +161,54 @@ describe('namespaces after a move', () => {
         await updateNamespacesAfterMove([folder], 'Moved');
         expect(ui.questions).toHaveLength(1);
         expect(read('New/Old/A.cs') + read('New/Old/B.cs')).toBe(before);
+    });
+
+    describe('the language server sees a moved folder (#42)', () => {
+        // The server reloads a project for an added source file, but a moved folder gives it one event for the folder, which it
+        // ignores: until the project reloads it has the files in Miscellaneous Files and offers no "Change namespace" fix
+        const projectFile = () => path.join(project, 'App.csproj');
+        const age = () => {
+            const old = new Date(Date.now() - 3600_000);
+            fs.utimesSync(projectFile(), old, old);
+            return fs.statSync(projectFile()).mtimeMs;
+        };
+
+        test('Update All on a moved folder touches its project file (time only) so the server reloads it', async () => {
+            ui.csharp = true;
+            const folder = movedFolder();
+            const before = age();
+            ui.answers = ['Update All'];
+
+            await updateNamespacesAfterMove([folder], 'Moved');
+
+            expect(fs.statSync(projectFile()).mtimeMs).toBeGreaterThan(before);
+            expect(fs.readFileSync(projectFile(), 'utf8')).toBe('<Project Sdk="Microsoft.NET.Sdk" />');
+        });
+
+        test('a renamed folder with one file: the same', async () => {
+            ui.csharp = true;
+            write('Renamed/A.cs', 'namespace App.Old;\n\npublic class A { }\n');
+            const before = age();
+            ui.answers = ['Update Namespace'];
+
+            await updateNamespacesAfterMove([path.join(project, 'Renamed')], 'Folder renamed');
+
+            expect(fs.statSync(projectFile()).mtimeMs).toBeGreaterThan(before);
+        });
+
+        test('not for a moved file (the server sees it), nor on Skip, nor without a C# extension', async () => {
+            ui.csharp = true;
+            const before = age();
+            ui.answers = ['Update Namespace'];
+            await updateNamespacesAfterMove([write('Models/A.cs', 'namespace App;\n\npublic class A { }\n')], 'Moved');
+            ui.answers = ['Skip'];
+            await updateNamespacesAfterMove([movedFolder()], 'Moved');
+            ui.csharp = false;
+            ui.answers = ['Update All'];
+            await updateNamespacesAfterMove([path.join(project, 'New', 'Old')], 'Moved');
+
+            expect(fs.statSync(projectFile()).mtimeMs).toBe(before);
+        });
     });
 
     test('a single file gets the single-file question', async () => {

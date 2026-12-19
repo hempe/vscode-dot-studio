@@ -169,7 +169,7 @@ export class NamespaceService {
     /**
      * Finds the project that contains the given file
      */
-    private static async findProjectForFile(filePath: string): Promise<{ path: string; name: string } | null> {
+    static async findProjectForFile(filePath: string): Promise<{ path: string; name: string } | null> {
         const solution = SolutionService.getActiveSolution();
         if (!solution) return null;
 
@@ -231,12 +231,13 @@ export class NamespaceService {
 
     /**
      * Updates the namespace of a file (and the files that use it) through the language server; falls back to
-     * a text replacement of the declaration only, which `takeDeclarationOnly` reports
+     * a text replacement of the declaration only, which `takeDeclarationOnly` reports. `waitUntil` (a time, Date.now()):
+     * until then the server is asked again while it offers no fix (a file just moved is not at its new place for it yet)
      */
-    static async updateNamespaceViaRename(filePath: string, oldNamespace: string, newNamespace: string): Promise<boolean> {
+    static async updateNamespaceViaRename(filePath: string, oldNamespace: string, newNamespace: string, waitUntil = 0): Promise<boolean> {
         try {
-            // First try OmniSharp rename provider
-            const omnisharpSuccess = await this._tryOmnisharpRename(filePath, oldNamespace, newNamespace);
+            // First the language server's Change namespace action
+            const omnisharpSuccess = await this._tryOmnisharpRename(filePath, oldNamespace, newNamespace, waitUntil);
             if (omnisharpSuccess) {
                 return true;
             }
@@ -260,11 +261,11 @@ export class NamespaceService {
      * edits the declaration and the files that use the type, and saves them. (The rename provider does not rename to a dotted
      * name, and renaming a namespace would rename it in every file that declares it.)
      */
-    private static async _tryOmnisharpRename(filePath: string, oldNamespace: string, newNamespace: string): Promise<boolean> {
+    private static async _tryOmnisharpRename(filePath: string, oldNamespace: string, newNamespace: string, waitUntil: number): Promise<boolean> {
         try {
             log.debug(`Changing the namespace of ${filePath} through the language server: ${oldNamespace} -> ${newNamespace}`);
             const { syncFileNamespace } = await import('./namespaceSync/runSyncNamespaces');
-            return await syncFileNamespace(filePath);
+            return await syncFileNamespace(filePath, waitUntil);
         } catch (error) {
             log.warn(`Changing the namespace through the language server failed for ${filePath}:`, error);
             return false;

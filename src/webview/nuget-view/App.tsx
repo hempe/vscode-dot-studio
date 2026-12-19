@@ -54,6 +54,11 @@ export const App: React.FC = () => {
     // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
     const [includePrerelease, setIncludePrerelease] = useState(() => document.getElementById('root')?.dataset.includePrerelease === 'true');
     const [activeTab, setActiveTab] = useState('installed');
+    // The message handler is set up once: it reads the shown tab from here
+    const activeTabRef = useRef(activeTab);
+    useEffect(() => {
+        activeTabRef.current = activeTab;
+    }, [activeTab]);
     // Vulnerabilities and deprecations of the installed versions: read apart from the lists, since asking the feeds takes a while
     const [advisories, setAdvisories] = useState<PackageAdvisories>({});
     // The Sources tab (setting shinobi.nuget.packageSources)
@@ -211,8 +216,9 @@ export const App: React.FC = () => {
                                 availablePackages: safeData.installedPackages?.map(p => ({ id: p.id, version: p.version }))
                             });
                         }
-                    } else if (safeData.installedPackages && safeData.installedPackages.length > 0) {
-                        // Auto-select first installed package when data loads initially
+                    } else if (activeTabRef.current === 'installed' && safeData.installedPackages && safeData.installedPackages.length > 0) {
+                        // Auto-select the first installed package when the data loads with Installed shown (not on another tab: Updates
+                        // showed the details of an installed package without an update beside its list)
                         log.debug('NuGet React: Auto-selecting package:', safeData.installedPackages[0]);
                         setSelectedPackage(safeData.installedPackages[0]);
                     }

@@ -214,7 +214,7 @@ public class ChangeSignatureTests
         Assert.Contains("Pad(s, 4, 3)", text);
         var document = h.Document("Ext.cs");
         var source = (await document.GetTextAsync()).ToString();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ChangeSignatureEngine.RunAsync(document,
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => ChangeSignatureEngine.RunAsync(document,
             new ChangeSignatureRequest(Harness.At(source, "string Pad(", "Pad"), [Keep(1, "left", "int"), Keep(0, "s", "string"), Keep(2, "right", "int")]), default));
     }
 
@@ -278,7 +278,7 @@ public class ChangeSignatureTests
         var document = h.Document("Calc.cs");
         var source = (await document.GetTextAsync()).ToString();
         var at = Harness.At(source, "int Add(", "Add");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ChangeSignatureEngine.RunAsync(document,
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => ChangeSignatureEngine.RunAsync(document,
             new ChangeSignatureRequest(at, [Keep(0, "a", "int"), Keep(1, "b", "int"), Add("c", "int", null, null)]), default));
         // b becomes a string: the call passes 2
         var result = await ChangeSignatureEngine.RunAsync(document, new ChangeSignatureRequest(at, [Keep(0, "a", "int"), Keep(1, "b", "int", newType: "string")]), default);

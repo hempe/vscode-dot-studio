@@ -52,9 +52,10 @@ export function removeLinkedItem(content: string, projectDir: string, filePath: 
 
 /** The confirmation of Delete on a linked file: the real file goes, for every project that links it */
 export function linkedDeleteDetail(filePath: string, projectNames: readonly string[]): string {
-    return `This is a linked file: Delete deletes the real file, outside the project:\n${filePath}\n\n`
-        + `It is moved to the trash, and ${projectNames.join(', ')} then ${projectNames.length > 1 ? 'list' : 'lists'} a missing file. `
-        + 'Remove Link takes it out of the project and leaves the file.';
+    return t(projectNames.length > 1
+        ? 'This is a linked file: Delete deletes the real file, outside the project:\n{0}\n\nIt is moved to the trash, and {1} then list a missing file. Remove Link takes it out of the project and leaves the file.'
+        : 'This is a linked file: Delete deletes the real file, outside the project:\n{0}\n\nIt is moved to the trash, and {1} then lists a missing file. Remove Link takes it out of the project and leaves the file.',
+    filePath, projectNames.join(', '));
 }
 
 /** The confirmation of Delete on several nodes, some of them linked files */

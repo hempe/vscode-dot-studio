@@ -11,6 +11,8 @@ export interface PackageGraph {
     readonly packages: Map<string, { readonly id: string; readonly version: string; readonly dependencies: string[] }>;
     /** The projects this one references, with the ids they depend on: packages only they bring in are transitive here too */
     readonly projectReferences?: { readonly id: string; readonly dependencies: string[] }[];
+    /** The shared frameworks of this framework (`Microsoft.NETCore.App`...; none for .NET Framework), sorted */
+    readonly frameworkReferences?: string[];
 }
 
 export interface ResolvedPackage {
@@ -86,7 +88,18 @@ export function parsePackageGraph(assetsJson: string, framework?: string): Packa
         direct: Object.keys(assets.project?.frameworks?.[alias]?.dependencies ?? {}),
         packages,
         projectReferences,
+        frameworkReferences: Object.keys(assets.project?.frameworks?.[alias]?.frameworkReferences ?? {}).sort((a, b) => a.localeCompare(b)),
     };
+}
+
+/**
+ * The shared frameworks under Dependencies > Frameworks for the framework the tree shows (`activeFrameworkOf`: Select Framework's
+ * pick, else the startup's, else the first, as for Packages and Analyzers), from the last restore: the evaluation of a
+ * multi-targeted project gives its first framework's (#53). Undefined for a single framework or when restore does not have that
+ * framework (then the evaluation's stay); empty when restore recorded none (.NET Framework, .NET Standard).
+ */
+export function chosenFrameworkReferences(graph: PackageGraph | undefined, framework: string | undefined): string[] | undefined {
+    return framework && graph?.framework === framework ? graph.frameworkReferences : undefined;
 }
 
 /** The graphs of all the frameworks a project targets (a package may exist for one of them only) */
@@ -289,7 +302,8 @@ export interface TransitivePackage<P> {
     readonly versionsInUse: string[];
     /** Projects that get the package through others */
     readonly projects: P[];
-    /** The version(s) each of those projects gets (by project path; more than one when its frameworks differ) */
+    /** The version(s) each project gets through others (by project path; more than one when its frameworks differ), also a project
+     *  that gets the version another project references (then the entry may have no `projects`: the manager folds it into the top-level one) */
     readonly projectVersions: Record<string, string[]>;
     /** The top-level packages that bring it in; with the project's name when there are several projects */
     readonly transitiveReferencedBy: string[];
@@ -316,19 +330,23 @@ export function collectTransitivePackages<P>(projects: readonly { project: P & {
     for (const { project, graph } of projects) {
         for (const [key, referrers] of transitiveReferrers(graph)) {
             const resolved = graph.packages.get(key)!;
-            if (directVersions.get(key)?.has(resolved.version)) {
-                continue;
-            }
             const entry = byId.get(key) ?? { id: resolved.id, currentVersion: resolved.version, versionsInUse: [], projects: [], projectVersions: {}, transitiveReferencedBy: [] };
+            // What the project gets, also in the very version another project references (#38: its row in the project list said
+            // "Not installed"); the manager folds this into that top-level package
             const projectVersions = entry.projectVersions[project.path] ??= [];
             if (!projectVersions.includes(resolved.version)) {
                 projectVersions.push(resolved.version);
             }
+            byId.set(key, entry);
+            if (directVersions.get(key)?.has(resolved.version)) {
+                continue;
+            }
+            // The highest of the versions in use: the entry was made with the first version seen, maybe one a project references itself
+            if (entry.versionsInUse.length === 0 || VersionUtils.compare(resolved.version, entry.currentVersion) < 0) {
+                entry.currentVersion = resolved.version;
+            }
             if (!entry.versionsInUse.includes(resolved.version)) {
                 entry.versionsInUse.push(resolved.version);
-            }
-            if (VersionUtils.compare(resolved.version, entry.currentVersion) < 0) {
-                entry.currentVersion = resolved.version;
             }
             // One entry per project and framework: a project and a referrer count once
             if (!entry.projects.includes(project)) {

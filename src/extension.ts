@@ -22,9 +22,9 @@ import { SlnxMigration } from './services/solution/slnxMigration';
 import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
-import { applyFrameworkContext } from './services/code/projectContext';
+import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { SolutionDiscovery } from './services/solution/solutionDiscovery';
-import { applySolutionExplorerLocation as moveSolutionExplorer } from './services/solution/solutionExplorerLocation';
+import { runSolutionExplorerPlan, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
@@ -64,7 +64,7 @@ import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { attachToProcess } from './services/debug/attach/attachToProcess';
 import { startWithHotReload } from './services/debug/hotReload/startWithHotReload';
-import { initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
+import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
@@ -84,7 +84,7 @@ import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { ProjectFileNuGet } from './services/nuget/projectFileNuGet';
 import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
-import { applyUnloadedToLanguageServer, offerLanguageServerSolution } from './services/shared/languageServerSolutionVsCode';
+import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
 
 const logger = loggerFn('Extensions');
@@ -112,6 +112,8 @@ export function activate(context: vscode.ExtensionContext) {
         warn: message => logChannel.warn(message),
         error: message => logChannel.error(message),
     });
+    // What the C# language server opens at its start, read before anything of ours writes dotnet.defaultSolution (#64)
+    rememberLanguageServerStart();
     context.subscriptions.push(
         logChannel,
         { dispose: () => setLogSink(undefined) },
@@ -281,15 +283,25 @@ export function activate(context: vscode.ExtensionContext) {
     // Where a view container sits is workbench state, not something the manifest sets: a container can be left in the
     // panel (moved there once), which hides it away from the left and right sidebars. "sidebar" also resets it to its
     // default place, the activity bar, i.e. the left sidebar. The commands: services/solution/solutionExplorerLocation.ts
-    const applySolutionExplorerLocation = () => {
-        const location = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
-        void moveSolutionExplorer(location, SolutionWebviewProvider.viewType, (command, ...args) => vscode.commands.executeCommand(command, ...args))
+    // At startup the location only when the setting differs from the one applied last in this profile: its commands take the focus
+    // even when the view is already in place, and closed a Quick Open opened meanwhile (#67). Otherwise the view is shown without the
+    // focus, as the plan run at every start used to show it (a folder opened for the first time shows VS Code's Explorer)
+    const appliedLocationKey = 'shinobi.solutionExplorer.appliedLocation';
+    const execute = (command: string, ...args: unknown[]) => vscode.commands.executeCommand(command, ...args);
+    const applySolutionExplorerLocation = (startup: boolean) => {
+        const setting = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
+        const plan = startup
+            ? solutionExplorerStartupPlan(setting, context.globalState.get<string>(appliedLocationKey), SolutionWebviewProvider.viewType)
+            : solutionExplorerLocationPlan(setting, SolutionWebviewProvider.viewType);
+        // manual is remembered too: a value chosen after it moves the view again, wherever it was dragged
+        void context.globalState.update(appliedLocationKey, setting);
+        void runSolutionExplorerPlan(plan, execute)
             .catch(() => { /* host without these commands: the view stays where it is */ });
     };
-    applySolutionExplorerLocation();
+    applySolutionExplorerLocation(true);
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('shinobi.solutionExplorer.location')) {
-            applySolutionExplorerLocation();
+            applySolutionExplorerLocation(false);
         }
     }));
 
@@ -306,8 +318,7 @@ export function activate(context: vscode.ExtensionContext) {
         if (!solution) {
             return Promise.resolve();
         }
-        const projects = [...solution.projects.values()].map(project => ({ name: project.name, projectPath: project.projectPath, frameworks: project.frameworks }));
-        return applyFrameworkContext(documents, solution.getActiveFramework() ?? undefined, projects, (command, ...args) => vscode.commands.executeCommand(command, ...args));
+        return applyPickedFramework(documents, solution, solutionPath => FrameworkChoice.get(solutionPath), (command, ...args) => vscode.commands.executeCommand(command, ...args));
     };
 
     // Register commands
@@ -320,7 +331,11 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)
-        FrameworkChoice.onDidChange(() => void applyChosenFramework(vscode.workspace.textDocuments)),
+        FrameworkChoice.onDidChange(() => {
+            void applyChosenFramework(vscode.workspace.textDocuments);
+            // Open Dependencies rows (Packages, Analyzers, Frameworks) show the picked framework's; they kept the old one until closed (#53)
+            solutionWebviewProvider.refresh();
+        }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
             if (editor) {
                 void applyChosenFramework([editor.document]);
@@ -420,6 +435,8 @@ export function activate(context: vscode.ExtensionContext) {
         // Visual Studio's View > Solution Explorer (Ctrl+Alt+L) and View > Error List
         // Start without debugging where the debugger would attach anyway (netcoredbg of the Open VSX C# extension)
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
+        // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
+        vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(
             `${SolutionWebviewProvider.viewType}.focus`)),
@@ -614,7 +631,7 @@ export function deactivate() {
  */
 function offerLanguageServer(opened: Solution | null): void {
     if (opened && UnloadedProjects.list(opened.solutionPath).length === 0) {
-        void offerLanguageServerSolution(opened.solutionPath);
+        void offerLanguageServerSolution(opened.solutionPath, [...opened.projects.keys()]);
     }
 }
 

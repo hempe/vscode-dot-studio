@@ -54,3 +54,45 @@ describe('summarizeErrorList', () => {
             .toEqual({ errors: 1, warnings: 0, infos: 2 });
     });
 });
+
+describe('buildErrorRows on Windows (path.win32, process.platform win32)', () => {
+    type Modules = {
+        errorList: typeof import('../../../../services/diagnostics/errorList');
+        rollup: typeof import('../../../../services/diagnostics/diagnosticsRollup');
+    };
+    /** errorList.ts and diagnosticsRollup.ts loaded with Windows' path module, as the extension runs there */
+    const onWindows = <T>(fn: (modules: Modules) => T): T => {
+        const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            let result: T | undefined;
+            jest.isolateModules(() => {
+                jest.doMock('path', () => jest.requireActual<typeof import('path')>('path').win32);
+                result = fn({
+                    errorList: jest.requireActual('../../../../services/diagnostics/errorList'),
+                    rollup: jest.requireActual('../../../../services/diagnostics/diagnosticsRollup'),
+                });
+            });
+            return result as T;
+        } finally {
+            Object.defineProperty(process, 'platform', platform);
+            jest.dontMock('path');
+        }
+    };
+    const project = { name: 'Shop.Core', path: 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\Shop.Core\\Shop.Core.csproj' };
+    const rowsFor = (fsPath: string) => onWindows(({ errorList, rollup }) => errorList.buildErrorRows(
+        new Map([[rollup.normalizePath(fsPath), { uri: { fsPath } as FileDiagnostics['uri'], diagnostics: [diag('warning', 14, 12, 'CS0168')] }]]), [project]));
+
+    test.each([
+        ['the drive letter in lower case, as VS Code writes fsPath', 'c:\\Users\\runneradmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\Shop.Core\\Orders\\Order.cs'],
+        ['other casing of the folders', 'C:\\USERS\\RunnerAdmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\shop.core\\Orders\\Order.cs'],
+        ['forward slashes', 'C:/Users/runneradmin/AppData/Local/Temp/ws/Contoso/src/Shop.Core/Orders/Order.cs'],
+    ])('a build message in the project is listed under it whatever the spelling of its path: %s', (_, fsPath) => {
+        const [row] = rowsFor(fsPath);
+        expect([row.project, row.file.toLowerCase()]).toEqual(['Shop.Core', 'orders\\order.cs']);
+    });
+
+    test('a path cut by a line break (only its end arrives) is Miscellaneous Files, as the Windows check showed', () => {
+        expect(rowsFor('\\Order.cs')[0].project).toBe(MISCELLANEOUS_FILES);
+    });
+});

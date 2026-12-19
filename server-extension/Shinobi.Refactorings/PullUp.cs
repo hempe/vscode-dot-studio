@@ -92,22 +92,22 @@ public static class PullUpEngine
     {
         var analysis = await AnalyzeAsync(document, request.Position, ct).ConfigureAwait(false);
         if (analysis is null) { return null; }
-        if (analysis.Refusal is not null) { throw new InvalidOperationException(analysis.Refusal); }
+        if (analysis.Refusal is not null) { throw new RefactoringRefusedException(analysis.Refusal); }
         var context = analysis.Context;
         var target = analysis.Targets.FirstOrDefault(t => IdOf(t.Type) == request.TargetId);
-        if (target.Type is null) { throw new InvalidOperationException("The target is no longer a base type of this class; try again."); }
+        if (target.Type is null) { throw new RefactoringRefusedException("The target is no longer a base type of this class; try again."); }
 
         var byId = context.Members.ToDictionary(m => m.Id, m => m.Syntax);
         var chosen = new HashSet<string>(request.MemberIds);
         if (chosen.Count == 0) { return null; }
         if (chosen.Any(id => !byId.ContainsKey(id)) || request.AbstractIds.Any(id => !chosen.Contains(id)))
         {
-            throw new InvalidOperationException("The file changed since the members were listed; try again.");
+            throw new RefactoringRefusedException("The file changed since the members were listed; try again.");
         }
         var ordered = context.Members.Where(m => chosen.Contains(m.Id)).ToList();
 
         var targetDocument = TargetDocument(document, target.Type, out var targetDeclaration);
-        if (targetDocument is null || targetDeclaration is null) { throw new InvalidOperationException($"{target.Type.Name} is not declared in source of this solution."); }
+        if (targetDocument is null || targetDeclaration is null) { throw new RefactoringRefusedException($"{target.Type.Name} is not declared in source of this solution."); }
         var targetText = await targetDocument.GetTextAsync(ct).ConfigureAwait(false);
         var targetRoot = (CompilationUnitSyntax)(await targetDocument.GetSyntaxRootAsync(ct).ConfigureAwait(false))!;
         var eol = targetText.ToString().Contains("\r\n") ? "\r\n" : "\n";
@@ -121,12 +121,12 @@ public static class PullUpEngine
         IEnumerable<SyntaxNode> usedNodes;
         if (target.Kind == "interface")
         {
-            if (request.AbstractIds.Count > 0) { throw new InvalidOperationException("An interface member is abstract already."); }
+            if (request.AbstractIds.Count > 0) { throw new RefactoringRefusedException("An interface member is abstract already."); }
             var signatures = new List<string>();
             foreach (var (syntax, _) in ordered)
             {
-                var signature = InterfaceSignature(context, syntax) ?? throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' cannot go into an interface (it must be public, not static, a method, property or event).");
-                if (AlreadyThere(context, target.Type, target.Kind, syntax) is { } reason) { throw new InvalidOperationException(reason + "."); }
+                var signature = InterfaceSignature(context, syntax) ?? throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' cannot go into an interface (it must be public, not static, a method, property or event).");
+                if (AlreadyThere(context, target.Type, target.Kind, syntax) is { } reason) { throw new RefactoringRefusedException(reason + "."); }
                 signatures.Add(signature);
             }
             lines = signatures.ToArray();
@@ -137,23 +137,23 @@ public static class PullUpEngine
             var abstractIds = new HashSet<string>(request.AbstractIds);
             foreach (var id in abstractIds)
             {
-                if (ExtractSuperclassEngine.AbstractDeclaration(byId[id]) is null) { throw new InvalidOperationException($"'{PartialSupport.HeaderOf(byId[id])}' cannot be made abstract."); }
+                if (ExtractSuperclassEngine.AbstractDeclaration(byId[id]) is null) { throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(byId[id])}' cannot be made abstract."); }
             }
             var moved = ordered.Where(m => !abstractIds.Contains(m.Id)).Select(m => m.Syntax).ToList();
             var declared = ordered.Where(m => abstractIds.Contains(m.Id)).Select(m => m.Syntax).ToList();
             foreach (var (syntax, _) in ordered)
             {
-                if (AlreadyThere(context, target.Type, target.Kind, syntax) is { } reason) { throw new InvalidOperationException(reason + "."); }
+                if (AlreadyThere(context, target.Type, target.Kind, syntax) is { } reason) { throw new RefactoringRefusedException(reason + "."); }
             }
             // a moved member can only use members that go up with it
             foreach (var (syntax, _) in ordered.Where(m => !abstractIds.Contains(m.Id)))
             {
                 var (deps, blocked) = ExtractSuperclassEngine.DependenciesOf(context, syntax);
-                if (blocked is not null) { throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
+                if (blocked is not null) { throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' cannot move: {blocked}."); }
                 var missing = deps.Where(d => !chosen.Contains(d)).Select(d => PartialSupport.HeaderOf(byId[d])).ToList();
                 if (missing.Count > 0)
                 {
-                    throw new InvalidOperationException($"'{PartialSupport.HeaderOf(syntax)}' uses {string.Join(", ", missing.Select(m => $"'{m}'"))}, which stays in {context.Symbol.Name} and cannot be reached from {target.Type.Name}; pull it up as well.");
+                    throw new RefactoringRefusedException($"'{PartialSupport.HeaderOf(syntax)}' uses {string.Join(", ", missing.Select(m => $"'{m}'"))}, which stays in {context.Symbol.Name} and cannot be reached from {target.Type.Name}; pull it up as well.");
                 }
             }
 

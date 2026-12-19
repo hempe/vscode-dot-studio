@@ -31,7 +31,7 @@ On Linux and macOS they run under [Mono](https://www.mono-project.com/) (the `mo
 - In the **editor gutter**: the ▷ on a test's line runs that test and shows its result; the one on the class declaration's line runs the whole class and shows its overall state. A class whose declaration can't be found in its tests' file has no gutter icon (run it from the Testing view). VS Code's **Test: Run Test at Cursor** (Ctrl+; C) and **Debug Test at Cursor** (Ctrl+; Ctrl+C) work too.
 - In the **Solution Explorer**: right-click the solution, a test project, or a folder or file in it > **Run Tests** / **Debug Tests**. The Testing view opens with the results.
 
-Each run saves your open edits and builds the project first, as in Visual Studio. Results show the failure message, the stack trace and, where the framework reports them, expected and actual values; the message links to the failing line.
+Each run saves your open edits and builds the project first, as in Visual Studio. A project that does not build marks its tests errored with the build's first error lines (`Foo.cs(3,31): error CS1026: ) expected`). **Cancel** (the Testing view's stop button) ends the build with everything it started (tools of `Exec` tasks, MSBuild's worker processes), as Ctrl+C in a terminal does (that build keeps no MSBuild worker processes for the next one, whatever `shinobi.build.reuseNodes` says: a tool that ran in a worker process of an earlier build would outlive Cancel); the tests the run had not reached show as skipped. Results show the failure message, the stack trace and, where the framework reports them, expected and actual values; the message links to the failing line.
 
 ### Time left
 
@@ -77,7 +77,7 @@ The collector is the one the test project already references; nothing is added w
 
 After every build started by this extension (Ctrl+Shift+B, the context menu, F5) and when the solution loads, for projects that were built. The refresh button builds first.
 
-A test project that was never built shows *not built yet: Run or refresh builds it* next to its name. **Run All Tests** (or Run/Debug on the project) builds such projects, discovers their tests and then runs them, so the first run on a freshly cloned solution reports its results and fills the tree. If a result arrives for a test the tree doesn't have, the project is discovered again; results that still have no test are listed in the Test Results output instead of being dropped.
+A test project that was never built shows *not built yet: Run or refresh builds it* next to its name. **Run All Tests** (or Run/Debug on the project) builds such projects, discovers their tests and then runs them, so the first run on a freshly cloned solution reports its results and fills the tree. If a result arrives for a test the tree doesn't have, the project is discovered again; results that still have no test are listed in the Test Results output instead of being dropped. A project whose discovery fails (a target framework whose .NET runtime is not installed, .NET Framework tests outside Windows without Mono) says why next to its name, *Discovering tests failed: ...* with the first line of the reason, and in full on the row below it.
 
 ## Output verbosity
 

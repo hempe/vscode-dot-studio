@@ -23,7 +23,7 @@ A new setting of the extension shows in the tab without further work: the page c
 
 | Setting | Default | |
 |---|---|---|
-| `shinobi.solutionExplorer.location` | `sidebar` | The Solution Explorer in its own container in the primary side bar (`sidebar`), in the secondary side bar (`secondary-sidebar`), in VS Code's Explorer as a section under the files (`explorer`), or `manual`: it is not moved on activation, it stays where you drag it |
+| `shinobi.solutionExplorer.location` | `sidebar` | The Solution Explorer in its own container in the primary side bar (`sidebar`), in the secondary side bar (`secondary-sidebar`), in VS Code's Explorer as a section under the files (`explorer`), or `manual`: the extension never moves it, it stays where you drag it. The others move it when the value changes, not at every start |
 | `shinobi.solutionExplorer.fileNesting` | `default` | Visual Studio's File Nesting: `off` (every file in its folder), `default` (code-behind, designer files, `appsettings.*.json`, resources, parts of a partial class: `Order.Lines.cs` under `Order.cs`) or `web` (also `site.ts` > `site.js` > `site.min.js`, `.map` files, `.scss` > `.css`) |
 | `shinobi.solutionExplorer.trackActiveItem` | `false` | Select the active editor's file in the tree whenever you switch files, like Visual Studio's "Track Active Item in Solution Explorer". It doesn't move the keyboard focus. Without it, use Sync with Active Document (Ctrl+[, S) |
 | `shinobi.solutionExplorer.previewSelectedItems` | `true` | Show the file the Solution Explorer's focus is on (a click, the arrow keys) in the preview tab while the focus stays in the tree, like Visual Studio's "Preview Selected Items"; the toolbar button turns it on and off |
@@ -57,7 +57,7 @@ A new setting of the extension shows in the tab without further work: the page c
 |---|---|---|
 | `shinobi.build.emitGeneratedFiles` | `true` | Builds started by this extension write what source generators produce, so Dependencies > Analyzers can show it. Off: builds write nothing extra, and generators show no files |
 | `shinobi.build.maxCpuCount` | (empty: MSBuild's default, one per core) | How many projects build at the same time (`-maxCpuCount`), like Visual Studio's "Maximum number of parallel project builds"; for every build the extension starts (Build, Rebuild, Clean, Pack, Publish, before F5 and before tests) |
-| `shinobi.build.reuseNodes` | `true` | Keep MSBuild's worker processes for the next build (`-nodeReuse`), as Visual Studio does; off: they end with each build. The MSBuild queries the extension runs by itself (what a project contains, its analyzers, test projects) never keep them |
+| `shinobi.build.reuseNodes` | `true` | Keep MSBuild's worker processes for the next build (`-nodeReuse`), as Visual Studio does; off: they end with each build. The MSBuild queries the extension runs by itself (what a project contains, its analyzers, test projects) never keep them, nor does the build before a test run (so **Cancel** in the Testing view reaches every process of the build) |
 
 ### Code Cleanup
 

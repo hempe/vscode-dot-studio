@@ -244,7 +244,7 @@ public class PullUpTests
             }
             """;
         var h = new Harness(("A.cs", source));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Pull(h, "A.cs", "class Dog", "Dog", "Animal", ["public void Speak"]));
+        var error = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Pull(h, "A.cs", "class Dog", "Dog", "Animal", ["public void Speak"]));
         Assert.Contains("already has", error.Message);
     }
 
@@ -283,7 +283,7 @@ public class PullUpTests
         Assert.False(target.Refused.ContainsKey(id("public int Age")));
         Assert.Equal(2, target.Refused.Count);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public int Age", "public string Name"]));
+        var error = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public int Age", "public string Name"]));
         Assert.Equal("IPet already has a member 'Name'.", error.Message);
         var result = await Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public void Fetch()", "public int Age"]);
         Assert.NotNull(result);
@@ -337,7 +337,7 @@ public class PullUpTests
         var (_, id, target) = await InfoFor(h, "IPet");
         Assert.Equal("IPet already has 'string Name { get; }' through INamed", target.Refused[id("public string Name")]);
         Assert.Single(target.Refused);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public string Name"]));
+        var error = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Pull(h, "A.cs", "class Dog", "Dog", "IPet", ["public string Name"]));
         Assert.Contains("already has", error.Message);
     }
 
@@ -368,7 +368,7 @@ public class PullUpTests
     public async Task Refuses_a_member_that_uses_one_that_stays()
     {
         var h = new Harness(("A.cs", SameFile));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Pull(h, "A.cs", "class Dog", "Dog", "Animal", ["public void Bark"]));
+        var error = await Assert.ThrowsAsync<RefactoringRefusedException>(() => Pull(h, "A.cs", "class Dog", "Dog", "Animal", ["public void Bark"]));
         Assert.Contains("_barks", error.Message);
         var (info, _) = await Info(h, "A.cs", "class Dog", "Dog");
         Assert.Single(info.Members.Single(m => m.Signature.Contains("public void Bark")).Deps);

@@ -174,6 +174,7 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
         getProject: (_path: string) => undefined,
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
         onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
+        onDidChangeProjectFrameworks: (listener: Listener) => mockOn(`projectFrameworks:${solutionPath}`)(listener),
         onDidClose: (listener: Listener) => mockOn(`solutionClose:${solutionPath}`)(listener),
     };
 }
@@ -298,7 +299,7 @@ describe('loading the tree', () => {
         const { view } = create();
         await rebuild();
         expect(view.posted.filter(message => message.type !== 'toolbarState'))
-            .toEqual([{ type: 'error', payload: { message: 'Failed to load solution data' } }, { type: 'hideLoading' }]);
+            .toEqual([{ type: 'error', payload: { message: 'broken' } }, { type: 'hideLoading' }]);
     });
 
     it('listens to a solution once, refreshing the startup launches and tests, and rebuilds when it changes', async () => {
@@ -332,7 +333,21 @@ describe('loading the tree', () => {
         await view.send({ type: 'getSolutionData' });
         expect(view.ofType('solutionData')).toHaveLength(1);
         expect(mockBuildTree).toHaveBeenCalledTimes(1);
-        expect(view.ofType('iconTheme')).toHaveLength(0);
+    });
+
+    it('a page that loads again (it asks for the tree) gets the icon theme again: it starts without one (#55)', async () => {
+        const { view } = await loaded();
+        await view.send({ type: 'getSolutionData' });
+        expect(view.ofType('iconTheme')).toEqual([{ type: 'iconTheme', payload: { theme: { name: 'seti' } } }]);
+    });
+
+    it('a new icon theme from another extension (its folder reloads the page) reaches the reloaded page (#55)', async () => {
+        const { view } = await loaded();
+        iconTheme.themeRoot = { toString: () => 'other-theme-root' };
+        fire('iconTheme');
+        // The page reloads for the new resource folder and asks for the tree again: the theme is sent once more
+        await view.send({ type: 'getSolutionData' });
+        expect(view.ofType('iconTheme')).toHaveLength(2);
     });
 
     it('sends new markers when the diagnostics change, and the icon theme when it changes', async () => {

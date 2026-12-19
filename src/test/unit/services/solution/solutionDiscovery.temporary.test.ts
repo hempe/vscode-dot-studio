@@ -84,4 +84,59 @@ describe('SolutionDiscovery.discover', () => {
         expect(await SolutionDiscovery.discover([root])).toBeNull();
         expect(ui.offered).toBe(1);
     });
+
+    // #52: the discovery waited for the answer, and the tree's updates (a solution created or opened meanwhile) waited behind it
+    it('does not wait for the answer to the offer, and offers once while it is open', async () => {
+        touch('readme.txt');
+        const vscode = jest.requireMock('vscode');
+        let answer: (choice: string | undefined) => void = () => undefined;
+        const shown = jest.spyOn(vscode.window, 'showInformationMessage').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+        try {
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            expect(shown).toHaveBeenCalledTimes(1);
+            answer(undefined);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            expect(shown).toHaveBeenCalledTimes(2);
+        } finally {
+            answer(undefined);
+            shown.mockRestore();
+        }
+    });
+
+    it('a folder without projects does not wait for the offer to be answered (#58)', async () => {
+        touch('package.json');
+        // A notification nobody has answered yet: its promise stays pending until the end of the test
+        let answer: (value: null) => void = () => undefined;
+        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockReturnValue(new Promise<null>(resolve => { answer = resolve; }));
+        try {
+            const result = await Promise.race([SolutionDiscovery.discover([root]), new Promise(resolve => setTimeout(() => resolve('still waiting'), 200))]);
+            expect(result).toBeNull();
+            expect(offer).toHaveBeenCalledTimes(1);
+        } finally {
+            answer(null);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            offer.mockRestore();
+        }
+    });
+
+    it('a command started from the offer that fails is logged, not an unhandled rejection, and the next discovery offers again', async () => {
+        touch('package.json');
+        const unhandled: unknown[] = [];
+        const listener = (reason: unknown) => unhandled.push(reason);
+        process.on('unhandledRejection', listener);
+        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockRejectedValueOnce(new Error('command failed'));
+        try {
+            expect(await SolutionDiscovery.discover([root])).toBeNull();
+            await new Promise(resolve => setTimeout(resolve, 10));
+            expect(unhandled).toEqual([]);
+            offer.mockResolvedValueOnce(null);
+            await SolutionDiscovery.discover([root]);
+            expect(offer).toHaveBeenCalledTimes(2);
+        } finally {
+            process.off('unhandledRejection', listener);
+            offer.mockRestore();
+        }
+    });
 });

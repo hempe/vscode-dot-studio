@@ -14,10 +14,15 @@ export interface JsoncParseResult {
     errorOffsets: number[];
 }
 
+/** The text without a leading byte order mark, which `JSON.parse` and jsonc-parser refuse (Visual Studio, Notepad and PowerShell 5 write one) */
+export function stripBom(text: string): string {
+    return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+}
+
 export function parseJsonc(text: string): JsoncParseResult {
     const parseErrors: ParseError[] = [];
     // Visual Studio writes launchSettings.json (and others) with a byte order mark, which the parser takes for an invalid symbol
-    const value = parse(text.replace(/^\uFEFF/, ''), parseErrors, { allowTrailingComma: true, disallowComments: false });
+    const value = parse(stripBom(text), parseErrors, { allowTrailingComma: true, disallowComments: false });
     const errors = parseErrors.map(e => `${printParseErrorCode(e.error)} at offset ${e.offset}`);
     return { value, errors, errorOffsets: parseErrors.map(e => e.offset) };
 }
@@ -32,17 +37,28 @@ export function detectFormatting(text: string): FormattingOptions {
     return { insertSpaces: true, tabSize: indent?.length ?? 4, eol };
 }
 
+/** The properties of a generated entry the extension writes; a function gets the entry being replaced */
+export type OwnedKeys = readonly string[] | ((existing: Record<string, unknown>) => readonly string[]);
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /**
  * Replaces the first item of the top-level array `arrayKey` that matches `isMatch` with `item`,
  * or inserts `item` at the start or end of the array if none matches.
  * Returns the text unchanged if the matching item already equals `item`.
+ *
+ * With `ownedKeys` (an entry the extension generates, like the "Startup" configuration), only the properties the
+ * extension owns are rewritten: the owned keys and every key of `item`. An owned key `item` lacks is removed; any
+ * other property of the existing entry (a user's own `justMyCode`, `symbolOptions`, ...) is kept with its comments.
  */
 export function upsertArrayItem(
     text: string,
     arrayKey: string,
     isMatch: (item: any) => boolean,
     item: unknown,
-    position: 'first' | 'last'
+    position: 'first' | 'last',
+    ownedKeys?: OwnedKeys
 ): string {
     const { value } = parseJsonc(text);
     const array: unknown[] | undefined = Array.isArray(value?.[arrayKey]) ? value[arrayKey] : undefined;
@@ -54,14 +70,40 @@ export function upsertArrayItem(
 
     const index = array.findIndex(isMatch);
     if (index >= 0) {
-        if (isDeepStrictEqual(array[index], item)) {
+        const existing = array[index];
+        if (isDeepStrictEqual(existing, item)) {
             return text;
+        }
+        if (ownedKeys && isPlainObject(existing) && isPlainObject(item)) {
+            return updateOwnedKeys(text, [arrayKey, index], existing, item,
+                typeof ownedKeys === 'function' ? ownedKeys(existing) : ownedKeys);
         }
         return applyEdits(text, modify(text, [arrayKey, index], item, { formattingOptions }));
     }
 
     const insertAt = position === 'first' ? 0 : array.length;
     return applyEdits(text, modify(text, [arrayKey, insertAt], item, { formattingOptions, isArrayInsertion: true }));
+}
+
+/** Writes the owned keys of the object at `path` one by one (each replaced as a whole), leaving its other keys alone */
+function updateOwnedKeys(
+    text: string,
+    path: (string | number)[],
+    existing: Record<string, unknown>,
+    item: Record<string, unknown>,
+    ownedKeys: readonly string[]
+): string {
+    const formattingOptions = detectFormatting(text);
+    const keys = [...new Set([...Object.keys(item), ...ownedKeys])];
+    let result = text;
+    for (const key of keys) {
+        const value = item[key];
+        if (value === undefined ? !(key in existing) : isDeepStrictEqual(existing[key], value)) {
+            continue;
+        }
+        result = applyEdits(result, modify(result, [...path, key], value, { formattingOptions }));
+    }
+    return result;
 }
 
 /** Removes every item of the top-level array `arrayKey` that matches `isMatch`; the text is unchanged when none does */

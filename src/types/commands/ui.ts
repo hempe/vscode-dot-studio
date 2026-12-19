@@ -160,6 +160,14 @@ export declare type RemoveTemporaryNodesCmd = {
     }
 }
 
+/** Takes one name row of New File / New Folder out of the tree (its name was refused, nothing was created) */
+export declare type RemoveTemporaryNodeCmd = {
+    readonly type: 'removeTemporaryNode',
+    readonly payload: {
+        readonly nodeId: NodeIdString,
+    }
+}
+
 export declare type StartRenameCmd = {
     readonly type: 'startRename',
     readonly payload: {
@@ -226,6 +234,7 @@ export declare type UICmd =
     SolutionDataCmd |
     AddTemporaryNodeCmd |
     RemoveTemporaryNodesCmd |
+    RemoveTemporaryNodeCmd |
     StartRenameCmd |
     SelectNodeCmd |
     DiagnosticsCmd |

@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, findFrame, modal, renameRow, part, settle, check } from './lib.mjs';
 
 const ws = prepareWorkspace({});
-const slnx = () => readFileSync(join(ws.folder, 'Contoso.slnx'), 'utf8');
+// On Windows a file dotnet is still writing cannot be opened (EBUSY/EPERM, run 50481418173): read as not written yet, the until() loops retry
+const read = file => { try { return readFileSync(file, 'utf8'); } catch (error) { if (['EBUSY', 'EPERM', 'ENOENT'].includes(error.code)) return ''; throw error; } };
+const slnx = () => read(join(ws.folder, 'Contoso.slnx'));
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
@@ -28,11 +30,11 @@ try {
     await part('add new item', async () => {
         const pages = join(ws.folder, 'src/Shop.Web/Pages');
         await addItem('Pages', 'Class', 'Thing');
-        check('Add New Item > Class writes Pages/Thing.cs with the folder\'s namespace', await until(() => existsSync(join(pages, 'Thing.cs')) && /namespace Shop\.Web\.Pages/.test(readFileSync(join(pages, 'Thing.cs'), 'utf8'))), existsSync(join(pages, 'Thing.cs')) ? readFileSync(join(pages, 'Thing.cs'), 'utf8') : 'no file');
+        check('Add New Item > Class writes Pages/Thing.cs with the folder\'s namespace', await until(() => existsSync(join(pages, 'Thing.cs')) && /namespace Shop\.Web\.Pages/.test(read(join(pages, 'Thing.cs')))), existsSync(join(pages, 'Thing.cs')) ? read(join(pages, 'Thing.cs')) : 'no file');
         check('and the tree shows it', await until(async () => !!await rowInfo(tree, 'Thing.cs')));
         await addItem('Pages', 'API Controller', 'OrdersController', async wiz => { await wiz.locator('#option-actions').check(); });
         const controller = join(pages, 'OrdersController.cs');
-        check('API Controller with read/write actions writes the actions (Get, Post, Put, Delete)', await until(() => existsSync(controller) && /\[HttpPost\]/.test(readFileSync(controller, 'utf8')) && /\[HttpPut/.test(readFileSync(controller, 'utf8')) && /\[HttpDelete/.test(readFileSync(controller, 'utf8'))), existsSync(controller) ? readFileSync(controller, 'utf8').slice(0, 300) : 'no file');
+        check('API Controller with read/write actions writes the actions (Get, Post, Put, Delete)', await until(() => existsSync(controller) && /\[HttpPost\]/.test(read(controller)) && /\[HttpPut/.test(read(controller)) && /\[HttpDelete/.test(read(controller))), existsSync(controller) ? read(controller).slice(0, 300) : 'no file');
         await addItem('Pages', 'Web Config');
         check('a config file (Web Config) is written into the folder', await until(() => existsSync(join(pages, 'web.config'))), JSON.stringify(readdirSync(pages)));
     });
@@ -60,7 +62,7 @@ try {
         const location = await addProject('Contoso', 'Class Library', 'Lib2', 'net8.0');
         const project = join(ws.folder, location, 'Lib2.csproj');
         check('Add New Project on the solution creates the project where the location says (relative to the solution, next to the other projects)', await until(() => existsSync(project), 120), `${location} ${existsSync(project)}`);
-        check('with the chosen framework (net8.0)', existsSync(project) && /<TargetFramework>net8\.0<\/TargetFramework>/.test(readFileSync(project, 'utf8')));
+        check('with the chosen framework (net8.0)', await until(() => /<TargetFramework>net8\.0<\/TargetFramework>/.test(read(project))), read(project).slice(0, 300));
         check('and adds it to the solution, outside the solution folders', await until(() => /Lib2\.csproj/.test(slnx()) && !/<Folder[^>]*>[^]*?Lib2\.csproj[^]*?<\/Folder>/.test(slnx()), 30), slnx());
         await settle(win, tree);
         const toolLocation = await addProject('src', 'Console App', 'Tool2');

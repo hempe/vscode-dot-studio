@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { logger } from '../../../core/logger';
-import { parseJsonc, removeArrayItems, upsertArrayItem } from '../../../core/jsonc';
+import { OwnedKeys, parseJsonc, removeArrayItems, upsertArrayItem } from '../../../core/jsonc';
 import { platformProperty } from '../../build/configurationManager/configurationManager';
 import { EMIT_GENERATED_FILES } from '../../diagnostics/analyzers';
 import { BUILD_ENV } from '../../build/buildEnvironment';
@@ -12,6 +12,36 @@ import { solutionWorkspaceFolder } from '../../solution/workspaceFolders';
 import { t } from '../../../core/i18n';
 
 const log = logger('launchFiles');
+
+/*
+ * The properties of the entries the extension generates in launch.json and tasks.json. A rewrite (Set as Startup
+ * Project, a framework or launch profile choice, a setting) replaces these as a whole and removes the ones the new
+ * entry does not have; every other property is the user's (justMyCode, symbolOptions, requireExactSource, logging,
+ * sourceFileMap, dependsOn, ...) and is kept as it is, comments included, as Visual Studio keeps its debugging options.
+ */
+
+/** The "Startup" configuration (and a startup profile's project configurations, see PROFILE_CONFIGURATION_KEYS) */
+const STARTUP_CONFIGURATION_KEYS = [
+    'name', 'type', 'request', 'program', 'args', 'launchSettingsProfile', 'cwd', 'console', 'stopAtEntry', 'preLaunchTask', 'serverReadyAction',
+];
+
+/**
+ * The owned keys of a generated launch configuration of `type`, replacing `existing`. `env` is the launch profile's
+ * environment only for the mono debugger (coreclr reads it from launchSettings.json), so it is the user's otherwise.
+ */
+export function launchConfigurationKeys(type: unknown, profileEntry = false): (existing: Record<string, unknown>) => readonly string[] {
+    return existing => [
+        ...STARTUP_CONFIGURATION_KEYS,
+        ...(type === 'mono' || existing.type === 'mono' ? ['env'] : []),
+        ...(profileEntry ? ['noDebug', 'presentation'] : []),
+    ];
+}
+
+/** The "Startup" compound of a startup profile */
+export const STARTUP_COMPOUND_KEYS = ['name', 'configurations', 'preLaunchTask', 'stopAll', 'presentation'];
+
+/** The "StartupPreBuild" task */
+const STARTUP_TASK_KEYS = ['label', 'command', 'type', 'args', 'options', 'presentation', 'problemMatcher'];
 
 /** Whether launch.json exists and cannot be parsed (VS Code reads it tolerantly, we do not edit it then) */
 export function launchJsonHasSyntaxErrors(launchJsonPath: string): boolean {
@@ -94,7 +124,8 @@ export async function updateTasksJson(tasksJsonPath: string, projectPath: string
             'tasks',
             (task: any) => task?.label === 'StartupPreBuild',
             prebuildTask,
-            'last'
+            'last',
+            STARTUP_TASK_KEYS
         );
     } catch (error) {
         log.error('Error updating tasks.json:', error);
@@ -104,6 +135,7 @@ export async function updateTasksJson(tasksJsonPath: string, projectPath: string
 /**
  * Writes `item` into the array `arrayKey` of a launch.json/tasks.json-style file, replacing the entry
  * matched by `isMatch`. Comments and all other content are kept; a file with syntax errors is left alone.
+ * With `ownedKeys` only those properties of the entry are rewritten, the user's own ones stay (see upsertArrayItem).
  */
 export function upsertJsoncArrayItem(
     filePath: string,
@@ -111,7 +143,8 @@ export function upsertJsoncArrayItem(
     arrayKey: string,
     isMatch: (item: any) => boolean,
     item: unknown,
-    position: 'first' | 'last'
+    position: 'first' | 'last',
+    ownedKeys?: OwnedKeys
 ): void {
     const fileName = path.basename(filePath);
 
@@ -129,7 +162,7 @@ export function upsertJsoncArrayItem(
         return;
     }
 
-    const updated = upsertArrayItem(text, arrayKey, isMatch, item, position);
+    const updated = upsertArrayItem(text, arrayKey, isMatch, item, position, ownedKeys);
     if (updated === text) {
         log.info(`${fileName} already up to date`);
         return;

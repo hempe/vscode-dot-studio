@@ -8,6 +8,7 @@ import { activeProjectBuild } from './activeBuild';
 import { platformProperty } from './configurationManager/configurationManager';
 import { t } from '../../core/i18n';
 import { BACKGROUND_MSBUILD_ARGS } from './buildOptions';
+import { upperCaseDrive } from '../../core/windowsPath';
 
 const execFileAsync = promisify(execFile);
 const log = logger('Pack');
@@ -86,6 +87,6 @@ export async function reportPacked(projectPath: string): Promise<void> {
     if (choice === reveal) {
         await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(main));
     } else if (choice === copy) {
-        await vscode.env.clipboard.writeText(main);
+        await vscode.env.clipboard.writeText(upperCaseDrive(main));
     }
 }

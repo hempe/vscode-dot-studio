@@ -54,11 +54,22 @@ function leaves(nodes: readonly PageNode[]): PageNode[] {
 
 const displayed = (value: unknown) => value === null || value === undefined ? '' : String(value);
 
-/** A number or text box: written on Enter or when it loses the focus, if it changed */
+/** Whether a number fits the setting's schema (whole number, minimum, maximum), as VS Code's settings editor checks it */
+const fitsNumber = (setting: OptionSetting, number: number) => Number.isFinite(number)
+    && (!setting.integer || Number.isInteger(number))
+    && (setting.minimum === undefined || number >= setting.minimum)
+    && (setting.maximum === undefined || number <= setting.maximum);
+
+/** A number or text box: written on Enter or when it loses the focus, if it changed; a number the setting does not take is refused */
 const TextField: React.FC<{ setting: OptionSetting; value: unknown; disabled: boolean; onCommit(value: unknown): void }> = ({ setting, value, disabled, onCommit }) => {
     const [draft, setDraft] = useState(displayed(value));
     useEffect(() => setDraft(displayed(value)), [value]);
-    const commit = () => {
+    const commit = (input: HTMLInputElement) => {
+        // Text that is not a number: the box reports '' as for an empty box, but nothing was emptied (#54)
+        if (setting.control === 'number' && input.validity?.badInput) {
+            setDraft(displayed(value));
+            return;
+        }
         if (draft === displayed(value)) {
             return;
         }
@@ -71,19 +82,20 @@ const TextField: React.FC<{ setting: OptionSetting; value: unknown; disabled: bo
             return;
         }
         const number = Number(draft);
-        if (Number.isFinite(number)) {
+        if (fitsNumber(setting, number)) {
             onCommit(number);
         } else {
+            // Refused: the box shows the setting's value again, not one that was not written (#54)
             setDraft(displayed(value));
         }
     };
     return (
         <input id={`setting-${setting.key}`} type={setting.control === 'number' ? 'number' : 'text'} value={draft} disabled={disabled}
             min={setting.minimum} max={setting.maximum} step={setting.integer ? 1 : undefined} placeholder={setting.nullable ? t('(not set)') : undefined}
-            onChange={event => setDraft(event.target.value)} onBlur={commit}
+            onChange={event => setDraft(event.target.value)} onBlur={event => commit(event.currentTarget)}
             onKeyDown={event => {
                 if (event.key === 'Enter') {
-                    commit();
+                    commit(event.currentTarget);
                 } else if (event.key === 'Escape') {
                     setDraft(displayed(value));
                 }

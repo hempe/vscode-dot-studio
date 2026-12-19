@@ -1,4 +1,5 @@
 import { execFile } from 'child_process';
+import { t } from '../../core/i18n';
 
 /** One run of dotnet: the exit code and what it printed */
 export type DotnetRunner = (args: string[], cwd: string) => Promise<{ code: number; output: string }>;
@@ -20,6 +21,6 @@ export async function dotnetSlnAdd(solutionPath: string, projects: readonly stri
         result = await run(args, cwd);
     }
     if (result.code !== 0) {
-        throw new Error(`dotnet sln add failed: ${result.output.trim().split(/\r?\n/).slice(0, 4).join(' ')}`);
+        throw new Error(t('dotnet sln add failed: {0}', result.output.trim().split(/\r?\n/).slice(0, 4).join(' ')));
     }
 }

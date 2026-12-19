@@ -1,3 +1,4 @@
+import { t } from '../../../core/i18n';
 import { StartupProfile, StartupProject } from './slnLaunch';
 import type { ProfileSource } from './startupChoice';
 import { StartupProfileEntry, StartupProjectsRequest } from '../../../types/startupProjects';
@@ -32,7 +33,9 @@ function readable(files: ProfileFiles, source: ProfileSource): readonly StartupP
     const file = files[source];
     if (file.error) {
         // Nothing is written: a hand-edited file that cannot be parsed is never overwritten
-        throw new Error(`The ${source === 'shared' ? 'shared (.slnLaunch)' : 'user (.slnLaunch.user)'} profile file cannot be read, nothing was changed: ${file.error}`);
+        throw new Error(t(source === 'shared'
+            ? 'The shared (.slnLaunch) profile file cannot be read, nothing was changed: {0}'
+            : 'The user (.slnLaunch.user) profile file cannot be read, nothing was changed: {0}', file.error));
     }
     return file.profiles;
 }
@@ -68,14 +71,14 @@ export function planRequest(files: ProfileFiles, request: Extract<StartupProject
         const source = sourceOf(request.shared);
         const profiles = readable(files, source);
         if (!profiles.some(profile => profile.name === request.name)) {
-            throw new Error(`There is no profile named "${request.name}" any more.`);
+            throw new Error(t('There is no profile named "{0}" any more.', request.name));
         }
         return { writes: [{ source, profiles: profiles.filter(profile => profile.name !== request.name) }] };
     }
 
     const name = request.profile.name.trim();
     if (!name) {
-        throw new Error('Give the profile a name.');
+        throw new Error(t('Give the profile a name.'));
     }
     const target = sourceOf(request.profile.shared);
     const targetProfiles = readable(files, target);
@@ -86,7 +89,7 @@ export function planRequest(files: ProfileFiles, request: Extract<StartupProject
     for (const source of ['shared', 'user'] as const) {
         const clash = files[source].profiles.find(profile => sameName(profile.name, name) && profile !== original);
         if (clash) {
-            throw new Error(`There is already a profile named "${clash.name}"${source === 'user' ? ' (user file)' : ''}.`);
+            throw new Error(t(source === 'user' ? 'There is already a profile named "{0}" (user file).' : 'There is already a profile named "{0}".', clash.name));
         }
     }
 

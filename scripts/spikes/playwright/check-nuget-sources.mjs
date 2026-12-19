@@ -2,9 +2,11 @@
 // (`dotnet nuget list source` agrees, Browse's dropdown follows), Add writes the user's config or the solution's nuget.config, a duplicate name and a bad address show the
 // problem, Remove asks first and edits the file that defined it; with the setting off there is no tab. The Package source dropdown of Browse searches one feed; on Updates it
 // filters the list to one feed's packages; Refresh shows a package published meanwhile. The private feed is a folder with packed .nupkg files; HOME is a throwaway one.
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+// Remove on a source of the solution's nuget.config edits that file only; a source of the machine-wide config (NUGET_COMMON_APPLICATION_DATA points
+// NuGet at a folder of the check instead of /etc/opt) is listed with its file, Remove edits it, and a read-only one is refused with the reason (#41).
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, openNuGetManager, isolateHome, userNuGetConfig, sh, startFeed, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, openNuGetManager, isolateHome, userNuGetConfig, sh, startFeed, check, modal } from './lib.mjs';
 
 const ws = prepareWorkspace({ 'shinobi.nuget.packageSources': true });
 const home = isolateHome(ws);
@@ -25,6 +27,24 @@ const server = await startFeed(feed);
 const mirror = await startFeed(feed); // the same packages on a second feed (#11): a package on two sources shows under each
 // The private feed over HTTP, declared before the manager opens (restore needs allowInsecureConnections for http)
 writeFileSync(solutionConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Priv" value="${server.url}" allowInsecureConnections="true" />\n    <add key="Mirror" value="${mirror.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
+// The machine-wide config: NuGet reads <NUGET_COMMON_APPLICATION_DATA or /etc/opt>/NuGet/Config/*.config, on Windows %ProgramFiles(x86)%\\NuGet\\Config
+// (no variable there: the check writes into it on CI only, where the runner is an administrator, and removes its file afterwards)
+const machineWide = process.platform !== 'win32' ? join(ws.work, 'machine-wide') : process.env.CI ? process.env['ProgramFiles(x86)'] : undefined;
+const machineDir = machineWide && join(machineWide, 'NuGet', 'Config');
+const machineConfig = machineDir && join(machineDir, 'ShinobiCheck.config');
+const machineSource = join(ws.work, 'mwsrc');
+mkdirSync(machineSource, { recursive: true });
+if (machineConfig) {
+    mkdirSync(machineDir, { recursive: true });
+    writeFileSync(machineConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Machine" value="${machineSource}" />\n  </packageSources>\n</configuration>\n`);
+    if (process.platform !== 'win32') process.env.NUGET_COMMON_APPLICATION_DATA = machineWide;
+}
+// A machine-wide file that cannot be written (Linux, not root: a read-only file, as /etc/opt is root's)
+const lockedConfig = machineDir && process.platform !== 'win32' && process.getuid?.() !== 0 ? join(machineDir, 'Locked.config') : undefined;
+if (lockedConfig) {
+    writeFileSync(lockedConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Locked" value="${machineSource}" />\n  </packageSources>\n</configuration>\n`);
+    chmodSync(lockedConfig, 0o444);
+}
 await sh(ws, 'dotnet nuget list source'); // creates the user's config in the throwaway HOME
 check('the user config exists', existsSync(userConfig));
 const sources = () => sh(ws, 'dotnet nuget list source');
@@ -83,7 +103,7 @@ try {
     await tab('Browse').click();
     await win.waitForTimeout(1500);
     // A machine with Visual Studio (the Windows runners) adds its offline packages through a machine-wide NuGet.Config
-    const ours = async () => (await options('Package source')).filter(name => !/^Microsoft Visual Studio Offline Packages$/.test(name)).sort();
+    const ours = async () => (await options('Package source')).filter(name => !/^(Microsoft Visual Studio Offline Packages|Machine|Locked)$/.test(name)).sort();
     check('Browse lists All and the enabled sources', JSON.stringify(await ours()) === JSON.stringify(['All', 'Feed', 'Mirror', 'Priv', 'nuget.org'].sort()), JSON.stringify(await options('Package source')));
     await manager.getByPlaceholder('Search for packages...').fill('PrivLib');
     await manager.getByLabel('Package source', { exact: true }).click();
@@ -141,9 +161,55 @@ try {
     await pack('3.0.0');
     await manager.locator('span[title="Refresh"] button').click();
     check('after Refresh the new version shows', await wait(async () => /3\.0\.0/.test(await body()), 40), (await body()).slice(0, 400));
-} finally { await app.close(); server.close(); mirror.close(); }
+
+    // Remove on a source of the solution's nuget.config: asks, then only its line leaves that file
+    await tab('Sources').click();
+    const named = name => manager.locator('tr').filter({ has: manager.getByText(name, { exact: true }) });
+    await named('Feed').waitFor({ timeout: 15000 });
+    const solutionBefore = readFileSync(solutionConfig, 'utf8');
+    const userBefore = readFileSync(userConfig, 'utf8');
+    await named('Feed').getByRole('button', { name: 'Remove' }).click();
+    const asked = await modal(win);
+    check('Remove on the solution\'s source asks first', !!asked && /Feed/.test(asked.text) && /Feed/.test(readFileSync(solutionConfig, 'utf8')), asked?.text);
+    await asked?.press('Remove');
+    check('and then the solution\'s nuget.config loses Feed', await wait(() => !/key="Feed"/.test(readFileSync(solutionConfig, 'utf8')), 15), readFileSync(solutionConfig, 'utf8'));
+    const lineOf = (text, key) => text.split(/\r?\n/).find(l => l.includes(`key="${key}"`))?.trim();
+    const after = readFileSync(solutionConfig, 'utf8');
+    check('Priv and Mirror stay as they were in it', lineOf(after, 'Priv') === lineOf(solutionBefore, 'Priv') && lineOf(after, 'Mirror') === lineOf(solutionBefore, 'Mirror'), after);
+    check('the user\'s NuGet.Config is not touched', readFileSync(userConfig, 'utf8') === userBefore, readFileSync(userConfig, 'utf8'));
+    check('the row is gone', await wait(async () => await named('Feed').count() === 0, 15), (await body()).slice(0, 600));
+
+    // A source of the machine-wide config (#41): listed with its file; Remove edits that file, or says why it cannot
+    if (machineConfig) {
+        check('the machine-wide source is listed', await wait(async () => await named('Machine').count() > 0, 15), (await body()).slice(0, 600));
+        const machineRow = await named('Machine').innerText().catch(() => '');
+        check('and its row names the machine-wide file', /Config[\\/]ShinobiCheck\.config/.test(machineRow), machineRow);
+        await named('Machine').getByRole('button', { name: 'Remove' }).click();
+        const askedMachine = await modal(win);
+        check('Remove on it asks first', !!askedMachine && /Machine/.test(askedMachine.text), askedMachine?.text);
+        await askedMachine?.press('Remove');
+        check('and then removes it from that file', await wait(() => !/key="Machine"/.test(readFileSync(machineConfig, 'utf8')), 15), readFileSync(machineConfig, 'utf8'));
+        check('its row is gone, no error', await wait(async () => await named('Machine').count() === 0, 15) && await manager.getByRole('alert').count() === 0, (await body()).slice(0, 600));
+        check('the solution\'s and the user\'s files are not touched by it', readFileSync(solutionConfig, 'utf8') === after && readFileSync(userConfig, 'utf8') === userBefore, `${readFileSync(solutionConfig, 'utf8')}\n${readFileSync(userConfig, 'utf8')}`);
+        if (lockedConfig) {
+            const locked = readFileSync(lockedConfig, 'utf8');
+            check('a source of a read-only machine-wide file is listed with it', /Config[\\/]Locked\.config/.test(await named('Locked').innerText().catch(() => '')), (await body()).slice(0, 600));
+            await named('Locked').getByRole('button', { name: 'Remove' }).click();
+            await (await modal(win))?.press('Remove');
+            check('Remove says that it needs administrator rights', await wait(async () => /Locked[\s\S]*Locked\.config[\s\S]*administrator/.test(await manager.getByRole('alert').innerText().catch(() => '')), 15), (await body()).slice(0, 600));
+            check('the read-only file is unchanged and the source still listed', readFileSync(lockedConfig, 'utf8') === locked && await named('Locked').count() > 0);
+            chmodSync(lockedConfig, 0o644);
+        }
+    } else {
+        console.log('NOTE  the machine-wide part runs on Linux, and on Windows in CI only (it writes into Program Files)');
+    }
+} finally {
+    await app.close(); server.close(); mirror.close();
+    if (machineConfig && process.platform === 'win32') rmSync(machineConfig, { force: true });
+}
 
 // With the setting off there is no Sources tab
+delete process.env.NUGET_COMMON_APPLICATION_DATA;
 const off = prepareWorkspace({});
 isolateHome(off);
 const second = await launch(off);

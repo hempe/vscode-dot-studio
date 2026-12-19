@@ -86,11 +86,17 @@ for (const format of ['sln', 'slnx']) {
             await part(`${format}: solution file locked by another program`, async () => {
                 await clearToasts(win);
                 const before = snapshot();
-                // PowerShell opens the file without sharing (FileShare.None) and keeps it for 20 s: reading and writing it fail meanwhile
-                const script = `$f = [IO.File]::Open('${solution.replace(/'/g, "''")}', 'Open', 'ReadWrite', 'None'); Write-Output locked; Start-Sleep -Seconds 20; $f.Close()`;
+                // PowerShell opens the file without sharing (FileShare.None) and keeps it until it is killed below: reading and writing it fail
+                // meanwhile. A failed open stops the script (no "locked"). The first PowerShell of a fresh runner can take longer than 15 s to
+                // start (run 50408482202: no "locked" within 15 s for the .sln, 0.4 s for the .slnx after it), so the wait is long, and the
+                // rename is only tried once the lock is held: otherwise it would rename the free file and the parts below would test nothing
+                const script = `$ErrorActionPreference = 'Stop'; $f = [IO.File]::Open('${solution.replace(/'/g, "''")}', 'Open', 'ReadWrite', 'None'); Write-Output locked; Start-Sleep -Seconds 300; $f.Close()`;
                 const holder = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
-                const locked = await new Promise(resolve => { holder.stdout.on('data', d => { if (/locked/.test(String(d))) resolve(true); }); holder.on('exit', () => resolve(false)); setTimeout(() => resolve(false), 15000); });
-                check(`${format}: the solution file is locked`, locked);
+                let holderErrors = '';
+                holder.stderr.on('data', d => { holderErrors += String(d); });
+                const locked = await new Promise(resolve => { holder.stdout.on('data', d => { if (/locked/.test(String(d))) resolve(true); }); holder.on('exit', () => resolve(false)); setTimeout(() => resolve(false), 90000); });
+                check(`${format}: the solution file is locked`, locked, holderErrors.trim().slice(0, 400));
+                if (!locked) { holder.kill(); return; }
                 try {
                     await renameRow(win, tree, 'Shop.Worker', 'Shop.Service');
                     check(`${format}: locked: an error says the rename failed`, !!await waitForToast(win, /Error renaming/, 15));

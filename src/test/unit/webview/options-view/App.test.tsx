@@ -104,6 +104,32 @@ describe('Options App', () => {
         expect(last(sent)).toEqual({ type: 'set', key: 'shinobi.build.maxCpuCount', value: null, scope: 'user' });
     });
 
+    it('text that is not a number is refused, not taken as empty: the setting stays and the box shows its value (#54)', () => {
+        const sent = setup();
+        send({ type: 'state', state: state(SETTINGS.map(setting => setting.key.endsWith('maxCpuCount') ? { ...setting, inspect: { defaultValue: null, globalValue: 4 } } : setting)) });
+        fireEvent.click(screen.getByRole('treeitem', { name: 'Build and Run' }));
+        const input = screen.getByLabelText('Maximum number of parallel project builds') as HTMLInputElement;
+        const before = sent.length;
+        // A number box with text that is no number reports the value '' and validity.badInput
+        Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
+        fireEvent.change(input, { target: { value: '' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(sent.length).toBe(before);
+        expect(input.value).toBe('4');
+    });
+
+    it.each(['0', '-2', '2.5'])('a number the setting does not take (%s: minimum 1, whole numbers) is refused and the box shows the value again (#54)', typed => {
+        const sent = setup();
+        send({ type: 'state', state: state(SETTINGS.map(setting => setting.key.endsWith('maxCpuCount') ? { ...setting, inspect: { defaultValue: null, globalValue: 4 } } : setting)) });
+        fireEvent.click(screen.getByRole('treeitem', { name: 'Build and Run' }));
+        const input = screen.getByLabelText('Maximum number of parallel project builds') as HTMLInputElement;
+        const before = sent.length;
+        fireEvent.change(input, { target: { value: typed } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(sent.length).toBe(before);
+        expect(input.value).toBe('4');
+    });
+
     it('arrays are edited in settings.json; a user-only setting cannot be set for the workspace', () => {
         const sent = setup();
         fireEvent.click(screen.getByRole('treeitem', { name: 'Refactorings' }));

@@ -101,7 +101,7 @@ public class ConvertTypeTests
         Assert.Equal(["public virtual string Describe()"], info.Bodies);
         Assert.True(info.CanUseDefaultMembers);
         Assert.Null(info.Refusal);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ConvertTypeEngine.RunAsync(h.Document("A.cs"), new ConvertTypeRequest(Harness.At(WithBody, "abstract class Shape", "Shape"), false), default));
+        await Assert.ThrowsAsync<RefactoringRefusedException>(() => ConvertTypeEngine.RunAsync(h.Document("A.cs"), new ConvertTypeRequest(Harness.At(WithBody, "abstract class Shape", "Shape"), false), default));
 
         var (_, _, text, errors) = await Convert(WithBody, "abstract class Shape", "Shape", defaults: true);
         Assert.Empty(errors);

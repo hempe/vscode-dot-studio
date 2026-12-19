@@ -49,7 +49,7 @@ export class ProjectFileEditor {
         const unit = this.indentUnit(content);
         const projectEnd = content.lastIndexOf('</Project>');
         if (projectEnd < 0) {
-            throw new Error('Invalid project file: missing </Project>');
+            throw new Error(t('Invalid project file: missing </Project>'));
         }
         const lineStart = content.lastIndexOf('\n', projectEnd - 1) + 1;
         const group = [`${unit}<ItemGroup>`, ...items(unit + unit), `${unit}</ItemGroup>`].join(nl) + nl;
@@ -338,7 +338,7 @@ export class ProjectFileEditor {
         }
         const projectEnd = content.lastIndexOf('</Project>');
         if (projectEnd < 0) {
-            throw new Error('Invalid project file: missing </Project>');
+            throw new Error(t('Invalid project file: missing </Project>'));
         }
         const lineStart = content.lastIndexOf('\n', projectEnd - 1) + 1;
         const group = [`${unit}<PropertyGroup>`, `${unit}${unit}${element}`, `${unit}</PropertyGroup>`].join(nl) + nl;

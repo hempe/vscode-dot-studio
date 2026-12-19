@@ -32,6 +32,8 @@ import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
 import { globLiteral } from '../services/shared/globLiteral';
 import { referencedProjectPaths } from '../services/solution/projectDependencies';
+import { activeFrameworkOf } from '../services/project/projectFramework';
+import { chosenFrameworkReferences, readPackageGraph } from '../services/nuget/packageGraph';
 
 export interface ProjectFileNode {
     name: string;
@@ -107,6 +109,10 @@ export class Project {
     private _reevaluatedFor = new Set<string>(); // Unlisted entries (path and change time) that already asked for an evaluation
 
     public readonly onDidChange = this._changeEmitter.event;
+
+    private _frameworksEmitter = new vscode.EventEmitter<void>();
+    /** Fires when the project file was read again and lists other target frameworks (`TargetFramework(s)` edited) */
+    public readonly onDidChangeFrameworks = this._frameworksEmitter.event;
 
     /**
      * @param _isUnloaded whether the user unloaded the project: then MSBuild does not evaluate it
@@ -296,7 +302,12 @@ export class Project {
         if (filePath === this._projectPath) {
             this.projectFileDeleted();
         } else {
-            // Other file deleted - update file tree
+            // A file of the item list: a wildcard's leaves the project, an item of its own stays as missing; only MSBuild tells
+            // which (until it has, the tree shows it as missing), once per burst of deletions (#45)
+            const items = ProjectItemsService.instance.get(this._projectPath);
+            if (items?.isIncluded(filePath) || items?.hasIncludedUnder(filePath)) {
+                this.scheduleReevaluation();
+            }
             await this.handleFileSystemChange(filePath, 'deleted');
         }
     }
@@ -390,7 +401,11 @@ export class Project {
             const projectXml = await fs.promises.readFile(this._projectPath, 'utf8');
             // From the project file itself, so editing TargetFrameworks shows up without reloading the solution
             const declared = await parseTargetFrameworks(projectXml).catch(() => []);
+            const before = this._frameworks.join(';');
             this._frameworks = declared.length > 0 ? declared : this._solutionProject.targetFrameworks || [];
+            if (this._isInitialized && before !== this._frameworks.join(';')) {
+                this._frameworksEmitter.fire();
+            }
             this._isExecutable = isExecutableProject(projectXml);
             const withProps = projectTextWithBuildProps(this._projectPath);
             this._isTestProject = isTestProjectCandidate(withProps);
@@ -762,6 +777,12 @@ export class Project {
 
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
     private frameworkNames(): string[] {
+        // A multi-targeted project: the framework the Packages node shows too (picked, startup's or first), as restore recorded it
+        const framework = activeFrameworkOf(this._projectPath);
+        const chosen = framework ? chosenFrameworkReferences(readPackageGraph(this._projectPath, framework), framework) : undefined;
+        if (chosen) {
+            return chosen;
+        }
         const evaluated = ProjectItemsService.instance.get(this._projectPath)?.frameworks;
         const names = evaluated?.length ? evaluated.map(framework => framework.name) : this.dependencies.filter(dep => dep.type === 'FrameworkReference').map(dep => dep.name);
         return [...new Set(names)].sort((a, b) => a.localeCompare(b));
@@ -1108,6 +1129,7 @@ export class Project {
 
         // Dispose event emitter
         this._changeEmitter.dispose();
+        this._frameworksEmitter.dispose();
 
         // Dispose all folder watchers first
         this._disposeAllFolderWatchers();
