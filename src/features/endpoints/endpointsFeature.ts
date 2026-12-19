@@ -148,7 +148,8 @@ export function activateEndpoints(context: vscode.ExtensionContext, changed: vsc
         const definedByEnvironment = allVariableNames(loadEnvironments(folder)).has(hostVariable);
         const text = addRequest(existing, requestText(node, hostVariable), hostVariable, hostAddressOf(launchSettings), definedByEnvironment);
         // An open, edited .http file gets the request through the editor (its unsaved changes stay); otherwise the file is written
-        const open = vscode.workspace.textDocuments.find(document => document.uri.fsPath === file);
+        const samePath = (a: string, b: string) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+        const open = vscode.workspace.textDocuments.find(document => document.uri.scheme === 'file' && samePath(document.uri.fsPath, file));
         if (open?.isDirty) {
             const edit = new vscode.WorkspaceEdit();
             const request = requestText(node, hostVariable);
