@@ -217,6 +217,15 @@ describe('test packages a project references that its restore does not have yet'
         expect(testPackagesNotRestored(project('Newtonsoft.Json'), assets())).toBe(false);
     });
 
+    it('leaves out conditional references, which a restore leaves out when the condition is false (a library is no test project forever)', () => {
+        const conditional = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="xunit" Version="2.9.3" Condition="\'$(Configuration)\' == \'Test\'" /></ItemGroup></Project>';
+        expect(testPackagesNotRestored(conditional, assets())).toBe(false);
+        const conditionalGroup = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup Condition="\'$(IsTestProject)\' == \'true\'"><PackageReference Include="xunit" Version="2.9.3" /></ItemGroup><ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup></Project>';
+        expect(testPackagesNotRestored(conditionalGroup, assets('Newtonsoft.Json'))).toBe(false);
+        // An unconditional one next to them still counts
+        expect(testPackagesNotRestored(conditional.replace('</ItemGroup>', '<PackageReference Include="MSTest" Version="4.0.1" /></ItemGroup>'), assets())).toBe(true);
+    });
+
     it('takes an unreadable assets file as no answer', () => {
         expect(testPackagesNotRestored(project('MSTest'), 'not json')).toBe(false);
     });

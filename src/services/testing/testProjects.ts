@@ -12,6 +12,23 @@ function packageReferences(projectXml: string): string[] {
     return [...projectXml.matchAll(/<PackageReference\b[^>]*\bInclude\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map(match => (match[1] ?? match[2]).toLowerCase());
 }
 
+/**
+ * The package ids a project text references without a condition, lower case: references in a conditional ItemGroup, a
+ * `<Choose>` or with their own Condition may be left out of every restore, so their absence says nothing
+ */
+function unconditionalPackageReferences(projectXml: string): string[] {
+    const unconditional = projectXml
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<Choose\b[\s\S]*?<\/Choose>/gi, '')
+        .replace(/<ItemGroup\b[^>]*\bCondition\s*=[^>]*>[\s\S]*?<\/ItemGroup>/gi, '');
+    return [...unconditional.matchAll(/<PackageReference\b[^>]*>/gi)]
+        .filter(([element]) => !/\bCondition\s*=/i.test(element))
+        .flatMap(([element]) => {
+            const match = /\bInclude\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(element);
+            return match ? [(match[1] ?? match[2]).toLowerCase()] : [];
+        });
+}
+
 /** Projects that look like test projects; MSBuild then tells whether they run on Microsoft.Testing.Platform */
 export function isTestProjectCandidate(projectXml: string): boolean {
     const references = packageReferences(projectXml);
@@ -44,7 +61,7 @@ export function projectTextWithBuildProps(projectPath: string, readFile: (file: 
 /**
  * Whether the project file references a test package that its last restore (`project.assets.json`) does not have: a package added
  * from outside (an edit, a branch switch) that no restore has seen. MSBuild then says it is no test project, since the package's props
- * that make it one are not imported yet. False when the assets file can't be read.
+ * that make it one are not imported yet. False when the assets file can't be read. Conditional references don't count (see unconditionalPackageReferences).
  */
 export function testPackagesNotRestored(projectXml: string, assetsJson: string): boolean {
     let restored: Set<string>;
@@ -55,7 +72,7 @@ export function testPackagesNotRestored(projectXml: string, assetsJson: string):
         return false;
     }
     const tests = new Set(TEST_PACKAGES.map(id => id.toLowerCase()));
-    return packageReferences(projectXml).some(id => tests.has(id) && !restored.has(id));
+    return unconditionalPackageReferences(projectXml).some(id => tests.has(id) && !restored.has(id));
 }
 
 const msbuildQueue = new RequestQueue(4);
