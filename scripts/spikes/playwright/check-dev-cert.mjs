@@ -184,8 +184,17 @@ await withVsCode(a, {}, async ({ win, until, toolbar, status, press, stop, stopS
         }
         // The start does not wait for the answer: the debug session comes while the notification is still there
         const started = await until(async () => await toolbar().isVisible().catch(() => false), 180);
-        check('the debug session starts while the notification is unanswered', started && await toast.isVisible().catch(() => false), `session ${started}`);
-        await toast.locator('.monaco-button', { hasText: 'Not Now' }).click();
+        // VS Code hides a warning toast after a while (a slow debug start on Windows outlasted it, run 50488448594): then the unanswered
+        // notification is in the notification center, and it is answered there
+        let unanswered = toast;
+        if (!await toast.isVisible().catch(() => false)) {
+            await runCommand(win(), 'Notifications: Show Notifications');
+            unanswered = win().locator('.notifications-center .notification-list-item', { hasText: CERT_TOAST }).first();
+            if (await unanswered.isVisible().catch(() => false)) await unanswered.click();
+        }
+        check('the debug session starts while the notification is unanswered', started && await unanswered.isVisible().catch(() => false), `session ${started}, toast ${unanswered === toast}`);
+        await unanswered.locator('.monaco-button', { hasText: 'Not Now' }).click();
+        if (unanswered !== toast) await runCommand(win(), 'Notifications: Hide Notifications');
         await stopStarted();
     });
 
