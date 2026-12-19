@@ -13,8 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     repo, tempRoot, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
-    closeHint, mouseOffTree, part, check, screenshotFailure,
-} from './lib.mjs';
+    closeHint, mouseOffTree, part, check, screenshotFailure } from './lib.mjs';
 
 const json = file => JSON.parse(readFileSync(join(repo, file), 'utf8'));
 const nlsEn = json('package.nls.json');
@@ -145,7 +144,7 @@ try {
         const start = wanted.replace(/[`*]/g, '').slice(0, 12);
         check(`the Settings editor describes previewSelectedItems in Chinese ("${start}...")`, await until(async () => (await text(description)).includes(start)), await text(description));
         await win.keyboard.press('Escape'); await win.keyboard.press('Escape');
-        if (await win.locator('.settings-editor').first().isVisible().catch(() => false)) await win.keyboard.press('Control+w');
+        if (await win.locator('.settings-editor').first().isVisible().catch(() => false)) await closeActiveEditor(win);
     });
 
     await part('webview: tree toolbar', async () => {

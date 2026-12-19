@@ -4,7 +4,7 @@
 // folder (`code App.slnx`) activates it through the file's language and the window reopens on the file's folder.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot } from './lib.mjs';
+import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor } from './lib.mjs';
 
 const until = async (fn, seconds) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -21,7 +21,7 @@ async function isActivated(win) {
     await list.waitFor({ timeout: 15000 });
     await win.waitForTimeout(1000);
     const active = await list.locator('.monaco-list-row[aria-label="dotnet-studio"]').count() > 0;
-    await win.keyboard.press('Control+w');
+    await closeActiveEditor(win);
     return active;
 }
 

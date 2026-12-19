@@ -16,7 +16,7 @@ import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor } from './lib.mjs';
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -179,7 +179,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         let text = '';
         for (let i = 0; i < 60 && !/Microsoft\.Extensions\.Hosting/.test(text); i++) { await win.waitForTimeout(1000); text = await manager.locator('body').innerText(); }
         check('its Installed tab lists the solution\'s packages', /Microsoft\.Extensions\.Hosting/.test(text) && /NUnit/.test(text), text.slice(0, 600));
-        await win.keyboard.press('Control+w');
+        await closeActiveEditor(win);
     });
 
     await step(win, 'Error List live', async () => {

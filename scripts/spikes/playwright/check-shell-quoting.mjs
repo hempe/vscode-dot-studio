@@ -11,8 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { join } from 'node:path';
 import {
     launch, openSolutionExplorer, expandPath, contextMenu, contextMenuOn, modal, findFrame, answerFileDialog, waitForToast,
-    clearToasts, terminalText, isolateHome, sh, startFeed, settle, part, tempRoot, check,
-} from './lib.mjs';
+    clearToasts, terminalText, isolateHome, sh, startFeed, settle, part, tempRoot, check, closeActiveEditor } from './lib.mjs';
 import { openTab, selectPackage, button, search, text, rowIndex } from './cpm-lib.mjs';
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
@@ -122,7 +121,7 @@ try {
         check('Publish ends with "Published."', await until(async () => /Published\. Open folder/.test(await body()), 240), (await body()).slice(0, 400));
         const out = join(folder, 'App', dir.replace(/\\/g, '/'));
         check('the published App.dll is there', existsSync(join(out, 'App.dll')), `${out}: ${existsSync(out) ? readdirSync(out).join(', ') : 'missing'}`);
-        await win.keyboard.press('Control+w');
+        await closeActiveEditor(win);
         await win.waitForTimeout(800);
     });
 

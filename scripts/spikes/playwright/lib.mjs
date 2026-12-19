@@ -550,6 +550,16 @@ export async function menuLabels(win, frame, name, submenu) {
     return labels;
 }
 
+/** Closes the active editor with its tab's close button. Not Ctrl+W: pressed while the focus is in a webview (a form, the NuGet manager),
+ *  the webview went away between key down and key up and Playwright's keyboard.press never returned (CI run 50547029995, 2026-12-19) */
+export async function closeActiveEditor(win) {
+    const tab = win.locator('.editor-group-container.active .tabs-container .tab.active').first();
+    if (!await tab.count()) return;
+    await tab.hover();
+    await tab.locator('.tab-actions .action-label').first().click();
+    await win.waitForTimeout(300);
+}
+
 /** Runs a command from the palette by its title (typed, then the first match) */
 export async function runCommand(win, title) {
     await win.keyboard.press('Control+Shift+p');

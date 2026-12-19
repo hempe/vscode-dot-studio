@@ -16,8 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, pickQuick, quickItems,
-    modal, part, check,
-} from './lib.mjs';
+    modal, part, check, closeActiveEditor } from './lib.mjs';
 
 const slnx = readFileSync(join(import.meta.dirname, '../../screenshots/sample/Contoso.slnx'), 'utf8')
     .replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', '<Project Path="src/Multi/Multi.csproj" />\n    <Project Path="src/Pinned/Pinned.csproj" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />');
@@ -222,7 +221,7 @@ try {
         check('the profile typed shows in the Debug page at once (unsaved)', await until(async () => (await options()).includes('Typed'), 10), JSON.stringify(await options()));
         // Closed without saving: the editor's text is the file's again
         await tab.click();
-        await win.keyboard.press('Control+w');
+        await closeActiveEditor(win);
         const save = await modal(win, 5);
         await save?.press("Don't Save");
         check('closing it without saving takes the profile out of the page again (http and https stay)', await until(async () => { const o = await options(); return !o.includes('Typed') && o.includes('http') && o.includes('https'); }, 10), JSON.stringify(await options()));
