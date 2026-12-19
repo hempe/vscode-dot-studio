@@ -18,7 +18,6 @@ import { ProjectChild } from '../types';
 import { dependencyCategories, dependencyNodes, ProjectDependency } from './dependencyNodes';
 export { dependencyLabel } from './dependencyNodes';
 export type { ProjectDependency } from './dependencyNodes';
-import { workspaceFolderOf } from '../services/solution/workspaceFolders';
 import { ProjectItemsService } from '../services/project/items/projectItemsService';
 import { layoutFolder, ItemState, BUILD_OUTPUT_FOLDERS } from '../services/project/items/folderLayout';
 import { ShowAllFiles } from '../services/solution/showAllFiles';
@@ -243,7 +242,7 @@ export class Project {
         const fileName = path.basename(filePath);
 
         // Skip excluded files (build artifacts, temp files, etc.)
-        if (isExcluded(filePath, workspaceFolderOf(filePath)?.uri.fsPath)) {
+        if (isExcluded(filePath, path.dirname(this._projectPath))) {
             return;
         }
 
@@ -270,7 +269,7 @@ export class Project {
         const fileName = path.basename(filePath);
 
         // Skip excluded files (build artifacts, temp files, etc.)
-        if (isExcluded(filePath, workspaceFolderOf(filePath)?.uri.fsPath)) {
+        if (isExcluded(filePath, path.dirname(this._projectPath))) {
             return;
         }
 
@@ -293,7 +292,7 @@ export class Project {
         const filePath = uri.fsPath;
 
         // Skip excluded files (build artifacts, temp files, etc.)
-        if (isExcluded(filePath, workspaceFolderOf(filePath)?.uri.fsPath)) {
+        if (isExcluded(filePath, path.dirname(this._projectPath))) {
             return;
         }
 
