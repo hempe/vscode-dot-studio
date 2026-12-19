@@ -558,6 +558,33 @@ describe('TestExplorer', () => {
             expect(item.disposed).toBe(true);
         });
 
+        it('runs a test of the framework asked for when the frameworks\' test cases have the same id (xUnit v2 leaves the folder out of it)', async () => {
+            // The 1.4 gate (check-multi-target-tests.mjs): Debug Test on Adds (net8.0) started the net9.0 test host, whose test case,
+            // discovered last, had replaced net8.0's under their common id
+            const targetPath = (framework: string) => `/repo/tests/Shop.Core.NUnitTests/bin/Debug/${framework}/Shop.Core.NUnitTests.dll`;
+            const ofFramework = (framework: string) => (message: any) => message.MessageType.startsWith('TestDiscovery.')
+                ? JSON.parse(JSON.stringify(message).replace(/"Source":"[^"]*"/g, `"Source":"${targetPath(framework)}"`))
+                : message;
+            const tests = vstestExplorer('NUnitTests-discover', {
+                projects: () => [nunit],
+                frameworks: async () => ['net8.0', 'net10.0'],
+                evaluate: async (p: string, _c: string, framework: string) => ({ projectPath: p, targetPath: targetPath(framework), testingPlatform: false, vstestConsolePath: '/sdk/vstest.console.dll', targetFramework: framework }),
+                startVsTest: async (project: any, port: number) => replayVsTest('NUnitTests-discover', [], ofFramework(project.targetFramework))(port),
+            });
+            await tests.refresh(false);
+            const sent: any[] = [];
+            (tests as any).deps.startVsTest = async (_project: any, port: number) => replayVsTest('NUnitTests-run', sent)(port);
+            let net8: any;
+            mock.controller.items.forEach((item: any) => { if (item.label.endsWith('(net8.0)')) net8 = item; });
+            const orderTests = net8.children.get('namespace:Shop.Core.NUnitTests.Orders').children.get('class:Shop.Core.NUnitTests.Orders.OrderTests');
+            const [run] = mock.controller.profiles;
+
+            await run.handler({ include: [orderTests.children.get('6c9c8c82-38ae-7f87-8c24-0a264044ae98')], exclude: [] }, token);
+
+            const request = sent.find(m => m.MessageType === 'TestExecution.RunAllWithDefaultHost');
+            expect(request.Payload.TestCases.map((test: any) => test.Source)).toEqual([targetPath('net8.0')]);
+        });
+
         it('runs the selected tests only, passing VSTest their test cases', async () => {
             const tests = vstestExplorer('NUnitTests-discover');
             await tests.refresh(false);

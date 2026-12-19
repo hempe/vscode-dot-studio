@@ -311,7 +311,8 @@ export class TestExplorer implements vscode.Disposable {
     private readonly states = new Map<string, ProjectState>();
     private readonly nodes = new Map<vscode.TestItem, TestNode>();
     /** VSTest's own test cases by uid: running selected tests passes them back */
-    private readonly vstestCases = new Map<string, VsTestCase>();
+    /** VSTest's test cases by project item (a framework of a multi-targeted project) and id: the frameworks' cases can share an id (xUnit v2) */
+    private readonly vstestCases = new Map<string, Map<string, VsTestCase>>();
     private readonly disposables: vscode.Disposable[] = [];
     private refreshing: Promise<void> | undefined;
     private readonly coverage: CoverageSink | undefined;
@@ -484,6 +485,7 @@ export class TestExplorer implements vscode.Disposable {
         }
         this.controller.items.delete(key);
         this.states.delete(key);
+        this.vstestCases.delete(key);
     }
 
     /**
@@ -514,10 +516,12 @@ export class TestExplorer implements vscode.Disposable {
             } else {
                 const session = await connectVsTest(port => this.deps.startVsTest(state.project, port));
                 try {
+                    const cases = new Map<string, VsTestCase>();
                     for (const testCase of await session.discover([state.project.targetPath], this.vstestSettings(state.project))) {
-                        this.vstestCases.set(testCase.Id, testCase);
+                        cases.set(testCase.Id, testCase);
                         discovered.push(vstestCaseNode(testCase));
                     }
+                    this.vstestCases.set(state.item.id, cases);
                 } finally {
                     await session.close();
                 }
@@ -578,14 +582,10 @@ export class TestExplorer implements vscode.Disposable {
         }));
     }
 
-    /** Drops the nodes (and the VSTest cases) of the items below `item` from the maps */
+    /** Drops the nodes of the items below `item` from the map */
     private forgetChildren(item: vscode.TestItem): void {
         item.children.forEach(child => {
             this.forgetChildren(child);
-            const node = this.nodes.get(child);
-            if (node) {
-                this.vstestCases.delete(node.uid);
-            }
             this.nodes.delete(child);
         });
     }
@@ -945,7 +945,7 @@ export class TestExplorer implements vscode.Disposable {
         // The tests' names: VSTest's test cases, or the type and method of a Microsoft.Testing.Platform app's tests (xUnit v3 run by dotnet test)
         const tests = (items ?? this.leaves(state.item, [])).map(item => {
             const node = this.nodes.get(item)!;
-            return { node, name: this.vstestCases.get(node.uid)?.FullyQualifiedName ?? fullyQualifiedName(node) };
+            return { node, name: this.vstestCases.get(state.item.id)?.get(node.uid)?.FullyQualifiedName ?? fullyQualifiedName(node) };
         });
         const trxFileName = 'results.trx';
         const args = vstestCoverageArgs({
@@ -1060,7 +1060,7 @@ export class TestExplorer implements vscode.Disposable {
         try {
             // VSTest takes either whole assemblies or test cases: once a project runs only some tests, all go as test cases
             const testCases = projects.some(({ items }) => items)
-                ? projects.flatMap(({ state, items }) => (items ?? this.leaves(state.item, [])).flatMap(item => this.vstestCases.get(this.nodes.get(item)!.uid) ?? []))
+                ? projects.flatMap(({ state, items }) => (items ?? this.leaves(state.item, [])).flatMap(item => this.vstestCases.get(state.item.id)?.get(this.nodes.get(item)!.uid) ?? []))
                 : undefined;
             const runSettings = this.vstestSettings(first, text => run.appendOutput(terminal(text)));
             await session.run(
