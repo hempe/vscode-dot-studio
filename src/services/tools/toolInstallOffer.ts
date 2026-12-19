@@ -33,7 +33,20 @@ export interface ToolRequest {
     readonly output?: () => OutputLike;
 }
 
-async function showFailure(message: string, out: OutputLike): Promise<void> {
+/** `dotnet tool restore` in `cwd` with a progress notification; a failure is reported with a button to the output */
+export async function restoreWithProgress(cwd: string, out: OutputLike = toolsOutput()): Promise<boolean> {
+    const restored = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: t('Restoring .NET tools...') },
+        () => restoreTools(cwd));
+    out.appendLine(restored.output);
+    if (restored.code !== 0) {
+        void showFailure(t('Restoring the .NET tools failed.'), out);
+        return false;
+    }
+    return true;
+}
+
+export async function showFailure(message: string, out: OutputLike = toolsOutput()): Promise<void> {
     const showOutput = t('Show Output');
     if (await vscode.window.showErrorMessage(message, showOutput) === showOutput) {
         out.show();
@@ -48,15 +61,7 @@ export async function ensureTool(request: ToolRequest): Promise<ToolScope | unde
         return found.scope;
     }
     if (found) {
-        const restored = await vscode.window.withProgress(
-            { location: vscode.ProgressLocation.Notification, title: t('Restoring .NET tools...') },
-            () => restoreTools(request.cwd));
-        out.appendLine(restored.output);
-        if (restored.code !== 0) {
-            void showFailure(t('Restoring the .NET tools failed.'), out);
-            return undefined;
-        }
-        return found.scope;
+        return await restoreWithProgress(request.cwd, out) ? found.scope : undefined;
     }
 
     const local = t('Install for this Repository');

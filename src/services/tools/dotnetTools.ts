@@ -4,6 +4,10 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { parseJsonc } from '../../core/jsonc';
 import { VersionUtils } from '../shared/versionUtils';
+import type { ToolScope } from '../../types/dotnetTools';
+
+export { toolCommandLine } from './toolCommandLine';
+export type { ToolScope };
 
 /**
  * .NET tools (NuGet packages of type DotnetTool): the repository's, declared in its tool manifest (`.config/dotnet-tools.json`,
@@ -12,8 +16,6 @@ import { VersionUtils } from '../shared/versionUtils';
  * go through these functions; the questions to the user are in `toolInstallOffer.ts`.
  */
 
-/** `local`: in the repository's tool manifest; `global`: installed for the user (`dotnet tool install -g`) */
-export type ToolScope = 'local' | 'global';
 
 export interface InstalledTool {
     readonly id: string;
@@ -153,14 +155,6 @@ export function isToolRestored(id: string, version: string, check: RestoreCheck 
 /** The command names of a tool package, from the `DotnetToolSettings.xml` in it */
 export function parseToolSettingsCommands(xml: string): string[] {
     return [...xml.matchAll(/<Command\b[^>]*\bName\s*=\s*(["'])(.*?)\1/g)].map(match => match[2]);
-}
-
-/** How a command is typed: a local tool's with `dotnet` before it; a `dotnet-x` command as `dotnet x` */
-export function toolCommandLine(scope: ToolScope, command: string): string {
-    if (/^dotnet-/i.test(command)) {
-        return `dotnet ${command.slice('dotnet-'.length)}`;
-    }
-    return scope === 'local' ? `dotnet ${command}` : command;
 }
 
 export async function listGlobalTools(cwd: string, run: ToolRunner = runDotnet): Promise<InstalledTool[]> {

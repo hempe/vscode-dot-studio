@@ -594,6 +594,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.dotnetTools.open",
+        "title": "%command.shinobi.dotnetTools.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.dotnetTools.restore",
+        "title": "%command.shinobi.dotnetTools.restore.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.options.open",
         "title": "%command.shinobi.options.open.title%",
         "category": ".NET"
@@ -828,6 +838,11 @@
       {
         "command": "shinobi.solutionExplorer.manageNuGetPackagesForSolution",
         "title": "%command.shinobi.solutionExplorer.manageNuGetPackagesForSolution.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.manageDotnetTools",
+        "title": "%command.shinobi.solutionExplorer.manageDotnetTools.title%",
         "category": ".NET"
       },
       {
@@ -1127,9 +1142,14 @@
           "group": "02_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
+          "command": "shinobi.solutionExplorer.manageDotnetTools",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
           "group": "02_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "group": "02_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.build",
@@ -2124,6 +2144,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.manageNuGetPackagesForSolution",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.manageDotnetTools",
           "when": "false"
         },
         {

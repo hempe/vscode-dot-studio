@@ -67,6 +67,11 @@ export declare type ManageNuGetPackagesForSolutionActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ManageDotnetToolsActionCmd = {
+    readonly action: 'manageDotnetTools';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type ConvertToCentralPackageManagementActionCmd = {
     readonly action: 'convertToCentralPackageManagement';
     readonly nodeId: NodeIdString;
@@ -425,6 +430,7 @@ export type ProjectActionCmd =
     | AddNewProjectActionCmd
     | ManageNuGetPackagesActionCmd
     | ManageNuGetPackagesForSolutionActionCmd
+    | ManageDotnetToolsActionCmd
     | ConvertToCentralPackageManagementActionCmd
     | AddProjectReferenceActionCmd
     | AddAssemblyReferenceActionCmd
