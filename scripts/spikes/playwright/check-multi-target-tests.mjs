@@ -9,7 +9,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part } from './lib.mjs';
-import { testingView, hasResult, brief } from './lib-testing.mjs';
+import { testingView, hasResult, brief, attachDiagnostics } from './lib-testing.mjs';
 
 const windows = process.platform === 'win32';
 const runtimes = execFileSync('dotnet', ['--list-runtimes'], { encoding: 'utf8' });
@@ -135,6 +135,9 @@ try {
         check('the breakpoint is set', await t.waitFor(async () => await glyphs() > 0, 5));
         const debugConsole = () => win.locator('.repl').first().innerText().catch(() => '');
         await t.rowAction(await t.rowOf(key('net8.0', 'Adds')), 'Debug Test');
+        // While the test host waits for the debugger: its process, temp folder and runtime, for the log (CI: the attach timed out)
+        await win.waitForTimeout(8000);
+        if (process.platform === 'linux') console.log(`      while attaching: ${attachDiagnostics()}`);
         // The Debug Console in the failure: why the debugger did not attach (CI once: "Failed to attach to process: Unknown Error: 0x80131c08")
         const stopped = await t.waitFor(async () => await continueButton.isVisible().catch(() => false) && await pausedLine() > 0, 240);
         const at = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);

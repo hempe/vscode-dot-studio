@@ -1,6 +1,8 @@
 // Helpers for the checks of the Testing view (VS Code's own view: plain DOM in the window, not a webview). Rows are read with their
 // place in the tree (the names of their parents), so tests of the same name in several projects (FailsOnPurpose, SumsTheLines) are told
 // apart: a key is `Project > Namespace > Class > Test`, as the view nests them.
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import { runCommand } from './lib.mjs';
 
 export const STATES = /testing-(passed|failed|errored|error|queued|running|skipped|unset)-icon/;
@@ -197,3 +199,26 @@ export const hasResult = entry => ['passed', 'failed', 'errored', 'error', 'skip
 
 /** `entries` in a short form for a failure's detail */
 export const brief = entries => JSON.stringify(entries.map(e => `${e.key} [${e.state}]`));
+
+/**
+ * Linux: what decides whether the C# debugger (vsdbg) can attach to a test host, for the log of a Debug Test that did not stop. vsdbg
+ * attaches through the .NET runtime's debugger pipes (clr-debug-pipe-<pid>-*) in the temp folder of the test host, so a test host
+ * with another temp folder, the diagnostics switched off (DOTNET_EnableDiagnostics) or another runtime install times out
+ * ("Failed to attach to process: Unknown Error: 0x80131c08"); ptrace_scope is listed as well
+ */
+export function attachDiagnostics() {
+    if (process.platform !== 'linux') return '';
+    const read = file => { try { return readFileSync(file, 'utf8'); } catch (error) { return `(${error.code})`; } };
+    const environ = pid => read(`/proc/${pid}/environ`).split('\0').filter(v => /^(TMPDIR|TMP|TEMP|DOTNET_|COMPlus_|CORECLR_|VSTEST_)/.test(v));
+    const exe = pid => { try { return readlinkSync(`/proc/${pid}/exe`); } catch (error) { return `(${error.code})`; } };
+    const processes = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' }).split('\n').map(l => l.trim())
+        .filter(l => /testhost|vsdbg|vstest\.console/i.test(l));
+    const lines = [`ptrace_scope ${read('/proc/sys/kernel/yama/ptrace_scope').trim()}`, `TMPDIR of the check: ${process.env.TMPDIR ?? '(unset)'}`];
+    for (const line of processes) {
+        const pid = line.split(/\s+/)[0];
+        lines.push(`${line.slice(0, 220)}\n        exe ${exe(pid)}; env ${JSON.stringify(environ(pid))}`);
+    }
+    const pipes = dir => { try { return readdirSync(dir).filter(n => /^clr-debug-pipe|^dotnet-diagnostic/.test(n)); } catch { return []; } };
+    lines.push(`/tmp: ${JSON.stringify(pipes('/tmp'))}`);
+    return lines.join('\n      ');
+}

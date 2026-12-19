@@ -12,7 +12,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand } from './lib.mjs';
-import { testingView, hasResult, brief } from './lib-testing.mjs';
+import { testingView, hasResult, brief, attachDiagnostics } from './lib-testing.mjs';
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'RunSettings');
@@ -176,6 +176,9 @@ try {
         if (await glyphs() === 0) await win.keyboard.press('F9');
         check(`${label}: the breakpoint is set`, await t.waitFor(async () => await glyphs() > 0, 5));
         await t.rowAction(await t.rowOf(key), 'Debug Test');
+        // While the test host waits for the debugger: its process, temp folder and runtime, for the log (CI: the attach timed out)
+        await win.waitForTimeout(8000);
+        if (process.platform === 'linux') console.log(`      while attaching: ${attachDiagnostics()}`);
         const stopped = await t.waitFor(async () => await continueButton.isVisible().catch(() => false) && await pausedLine() > 0, 240);
         const at = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
         check(`${label}: the debugger stops at the breakpoint (line ${line})`, stopped && at === line, `stopped ${stopped}, line ${at}`);
