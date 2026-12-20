@@ -72,7 +72,7 @@ It uses the manifest's `dotnet-ef` (restored first when needed). Undo: delete `s
 
 [Scaffolding](../../../docs/scaffolding.md)
 
-1. Right-click **Pages** in Shop.Web > **Add > Add Folder...** `Customers`; right-click `Customers` > **Add New Scaffolded Item...**.
+1. Right-click **Pages** in Shop.Web > **Add > New Folder** `Customers`; right-click `Customers` > **Add > New Scaffolded Item...**.
 2. **Razor Pages using Entity Framework (CRUD)** > **Add**: Model class `Customer` (Shop.Web.Models), DbContext `ShopDbContext` (provider SQLite, fixed because the project uses it), layout page on > **Add**.
 3. It first lists the packages it adds (`Microsoft.VisualStudio.Web.CodeGeneration.Design`, `Microsoft.EntityFrameworkCore.Tools`, in the project's EF version) > **Add Packages**. Asks to install `dotnet-aspnet-codegenerator` when it is missing (repository or global).
 4. `Create`, `Delete`, `Details`, `Edit`, `Index` with their PageModels appear in `Pages/Customers/`, `Index.cshtml` opens. Update Database (see above), F5, open `/Customers`.
@@ -87,12 +87,12 @@ Look for: the same dialog fields and names as Visual Studio (`CustomersControlle
 
 Needs the Aspire templates (offered when missing: `dotnet new install Aspire.ProjectTemplates`) and, for Aspire 17, the Aspire CLI.
 
-1. Right-click **Shop.Api** > **Add .NET Aspire Orchestrator Support...** > confirm. Look for:
+1. Right-click **Shop.Api** > **Add > .NET Aspire Orchestrator Support...** > confirm. Look for:
    - `Contoso.ServiceDefaults` and `Contoso.AppHost` next to `Contoso.slnx`, both in the solution;
    - `AppHost.cs` registers it: `builder.AddDotnetProject("shop-api", "../src/Shop.Api/Shop.Api.csproj");` (Aspire 17) or a project reference and `builder.AddProject<Projects.Shop_Api>("shop-api");` (Aspire 8 to 13);
    - Shop.Api references ServiceDefaults; its `Program.cs` has `builder.AddServiceDefaults();` after `CreateBuilder` and `app.MapDefaultEndpoints();` before `app.Run();`;
    - the AppHost is the startup project (status bar), with the Aspire hints (CLI, Aspire extension).
-2. Right-click **Shop.Web** > **Add .NET Aspire Orchestrator Support...**: no second AppHost, no new ServiceDefaults. `AppHost.cs` gets a second line (`"shop-web"`), Shop.Web gets the reference and the two lines; the startup project stays the AppHost.
+2. Right-click **Shop.Web** > **Add > .NET Aspire Orchestrator Support...**: no second AppHost, no new ServiceDefaults. `AppHost.cs` gets a second line (`"shop-web"`), Shop.Web gets the reference and the two lines; the startup project stays the AppHost.
 3. F5: the dashboard opens logged in and lists `shop-api` and `shop-web` (and their logs, traces).
 4. Shop.Web's Products page still reads `http://localhost:5280/` from `ShopApi:BaseAddress`. To have it find Shop.Api by name through Aspire, wire it by hand, as Microsoft's "add Aspire to an existing app" walkthrough does after enlisting both projects (Visual Studio's menu entry adds no references between services either, as far as we know: to check in Visual Studio, and a gap on our list if it does):
 
@@ -204,6 +204,6 @@ Without the `global.json` (in this folder): it runs, a saved edit in `Pages/Inde
 - **Tests** ([docs](../../../docs/tests.md)): three frameworks, `FailsOnPurpose`, Debug Test, code coverage, run settings.
 - **NuGet** ([docs](../../../docs/nuget.md)): Manage NuGet Packages on a project or the solution; Convert to Central Package Management (undo with git).
 - **Project Properties** ([docs](../../../docs/project-properties.md)), **Configuration Manager** ([docs](../../../docs/configuration-manager.md)), **Publish** to a folder ([docs](../../../docs/publish.md)).
-- **Templates** ([docs](../../../docs/templates.md)): Add > New Project..., Add > New Item....
+- **Templates** ([docs](../../../docs/templates.md)): Add > New Project... (solution, solution folder), Add > New Item... (project, folder; Ctrl+Shift+A).
 - **Sync Namespaces** ([docs](../../../docs/sync-namespaces.md)): `Shop.Core/Pricing/Discounts/*.cs` say `namespace Shop.Core.Pricing`; Sync Namespaces on that folder proposes `Shop.Core.Pricing.Discounts`.
 - **Code Cleanup** ([docs](../../../docs/code-cleanup.md)) and the **enhanced refactorings** ([docs](../../../docs/enhanced-refactorings.md)): for example Extract Interface on `ProductCatalog`.
