@@ -85,25 +85,25 @@ export const menuCommands = {
     loadDirectDependencies: { title: 'Load Direct Dependencies', description: 'Reloads the unloaded projects the project references.' },
     loadEntireDependencyTree: { title: 'Load Entire Dependency Tree', description: 'Reloads every unloaded project the project needs, also through other projects.' },
     editProjectFile: { title: 'Edit Project File', description: 'Opens the project file (`.csproj`) in the editor, like double-clicking the project.' },
-    addNewProject: { title: 'Add New Project...', description: 'Opens the Add New Project wizard; the new project goes into the solution or into this solution folder.' },
-    addExistingProject: { title: 'Add Existing Project...', description: 'Adds a project file from disk to the solution or to this solution folder.' },
-    addSolutionFolder: { title: 'Add Solution Folder', description: 'Adds a solution folder (a virtual folder in the solution file, not on disk).' },
+    addNewProject: { title: 'New Project...', description: 'Opens the Add New Project wizard; the new project goes into the solution or into this solution folder.' },
+    addExistingProject: { title: 'Existing Project...', description: 'Adds a project file from disk to the solution or to this solution folder.' },
+    addSolutionFolder: { title: 'New Solution Folder', description: 'Adds a solution folder (a virtual folder in the solution file, not on disk).' },
     saveSolutionAs: { title: 'Save Solution As...', description: 'Saves a temporary solution (a folder or project opened without a solution) as a `.slnx` or `.sln` file where you choose; the solution then opens from there. Only on a solution that is not saved yet; the first change of the solution asks the same.' },
     showUnloadedProjects: { title: 'Show Unloaded Projects', description: 'Shows the unloaded projects of the solution, greyed out (hidden by default while a solution filter is open).' },
     hideUnloadedProjects: { title: 'Hide Unloaded Projects', description: 'Hides the unloaded projects, as Visual Studio does when it opens a solution filter.' },
     saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
-    addSolutionItem: { title: 'Add Solution Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add Existing Item on the solution.', key: 'shift+alt+a' },
-    addFile: { title: 'Add File...', description: 'Creates an empty file; type its name in the tree.' },
-    addNewItem: { title: 'Add New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
-    addExistingItem: { title: 'Add Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
-    addExistingItemAsLink: { title: 'Add Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
+    addSolutionItem: { title: 'Existing Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add > Existing Item... on the solution.', key: 'shift+alt+a' },
+    addFile: { title: 'New File', description: 'Creates an empty file; type its name in the tree.' },
+    addNewItem: { title: 'New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
+    addExistingItem: { title: 'Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
+    addExistingItemAsLink: { title: 'Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
     addNewItemAbove: { title: 'New Item...', description: 'F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one).' },
     addExistingItemAbove: { title: 'Existing Item...', description: 'F# projects: copies files from anywhere into the folder of the file and puts them right above it in the compile order.' },
     addNewItemBelow: { title: 'New Item...', description: 'F# projects: like Add Above > New Item..., the new file goes right below the clicked one.' },
     addExistingItemBelow: { title: 'Existing Item...', description: 'F# projects: like Add Above > Existing Item..., the files go right below the clicked one.' },
     moveUp: { title: 'Move Up', description: "F# projects: moves the file one place up in the compile order (the order of the `<Compile Include>` items in the `.fsproj`, which F# compiles in). Within its folder, as in Visual Studio; a folder moves with all its files. Not on the first file of a folder.", key: 'alt+up' },
     moveDown: { title: 'Move Down', description: 'F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder.', key: 'alt+down' },
-    addFolder: { title: 'Add Folder...', description: 'Creates a folder; type its name in the tree.' },
+    addFolder: { title: 'New Folder', description: 'Creates a folder; type its name in the tree.' },
     addProjectReference: { title: 'Add Project Reference...', description: 'Adds a reference to another project of the solution.' },
     addAssemblyReference: { title: 'Add Assembly Reference...', description: 'Adds a reference to a `.dll` file (with its hint path).' },
     manageNuGetPackages: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for the project.' },
@@ -116,9 +116,9 @@ export const menuCommands = {
     setStartupProject: { title: 'Set as Startup Project', description: 'Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`.' },
     chooseLaunchProfile: { title: 'Set Launch Profile...', description: 'Picks another launch profile (`Properties/launchSettings.json`) of the startup project.' },
     openLaunchSettings: { title: 'Open Launch Settings', description: "Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none." },
-    addAspireOrchestratorSupport: { title: 'Add .NET Aspire Orchestrator Support...', description: "Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project." },
+    addAspireOrchestratorSupport: { title: '.NET Aspire Orchestrator Support...', description: "Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project." },
     addServiceReference: { title: 'Add Service Reference...', description: 'Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds.' },
-    addScaffoldedItem: { title: 'Add New Scaffolded Item...', description: "Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs." },
+    addScaffoldedItem: { title: 'New Scaffolded Item...', description: "Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs." },
     updateServiceReference: { title: 'Update Service Reference', description: "Regenerates the service reference from its WSDL, for the project's current target framework." },
     removeServiceReference: { title: 'Remove Service Reference', description: 'Removes the service reference: deletes its folder after asking; the WCF packages stay.' },
     updateGrpcReference: { title: 'Update gRPC Reference', description: 'Downloads the `.proto` file again from the URL it was added from (`SourceUrl`) and replaces the local file only when it changed.' },
@@ -168,20 +168,59 @@ export const menuCommands = {
 
 export type MenuCommandAction = keyof typeof menuCommands;
 
-/** Submenus of the context menus, e.g. Visual Studio's "Debug >" on projects */
+/**
+ * An entry of a submenu: a command, or a command shown only while all `flags` of the row's `data-vscode-context` hold, or under
+ * another `title` (then it is an alias command `<submenu>.<action>`, for a command whose own title is used at the top level of other menus)
+ */
+export type SubmenuItem = MenuCommandAction | { readonly action: MenuCommandAction; readonly flags?: readonly string[]; readonly title?: string };
+
+/** The Add submenu's Service Reference...: the command keeps "Add Service Reference..." on Dependencies and Connected Services */
+const serviceReferenceInAddMenu = { action: 'addServiceReference', title: 'Service Reference...' } as const;
+const scaffoldedItemInWebProjects = { action: 'addScaffoldedItem', flags: [IN_WEB_PROJECT] } as const;
+
+/** Submenus of the context menus, e.g. Visual Studio's "Debug >" on projects; groups are rendered with separators between them */
 export const submenus = {
-    debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", items: ['startNewInstance', 'startWithoutDebugging', 'startWithHotReload'] },
-    entityFramework: { label: 'Entity Framework', description: 'Migrations and the compiled model of projects that reference Entity Framework Core, with the `dotnet ef` tool.', items: ['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration', 'optimizeDbContext'] },
-    addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", items: ['addNewItemAbove', 'addExistingItemAbove'] },
-    addBelow: { label: 'Add Below', description: "F# projects: Visual Studio's Add Below, new or existing files right below the clicked file in the compile order.", items: ['addNewItemBelow', 'addExistingItemBelow'] },
-} as const satisfies Record<string, { readonly label: string; readonly description: string; readonly items: readonly MenuCommandAction[] }>;
+    // Visual Studio's Add submenu: one per node type, as their entries differ
+    addToSolution: { label: 'Add', description: "Visual Studio's Add submenu of the solution and solution folders.", groups: [['addNewProject', 'addExistingProject'], ['addNewItem', 'addSolutionItem'], ['addSolutionFolder']] },
+    addToProject: {
+        label: 'Add', description: "Visual Studio's Add submenu of projects.", groups: [
+            ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile'],
+            [serviceReferenceInAddMenu],
+            [{ action: 'addAspireOrchestratorSupport', flags: [ASPIRE_ORCHESTRATION_CANDIDATE] }],
+        ],
+    },
+    addToMsbuildProject: { label: 'Add', description: 'The Add submenu of MSBuild projects that are not .NET projects: files and folders.', groups: [['addExistingItem', 'addFolder', 'addFile']] },
+    addToFolder: { label: 'Add', description: "Visual Studio's Add submenu of folders.", groups: [['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile']] },
+    debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", groups: [['startNewInstance', 'startWithoutDebugging', 'startWithHotReload']] },
+    entityFramework: { label: 'Entity Framework', description: 'Migrations and the compiled model of projects that reference Entity Framework Core, with the `dotnet ef` tool.', groups: [['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration', 'optimizeDbContext']] },
+    addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", groups: [['addNewItemAbove', 'addExistingItemAbove']] },
+    addBelow: { label: 'Add Below', description: "F# projects: Visual Studio's Add Below, new or existing files right below the clicked file in the compile order.", groups: [['addNewItemBelow', 'addExistingItemBelow']] },
+} as const satisfies Record<string, { readonly label: string; readonly description: string; readonly groups: readonly (readonly SubmenuItem[])[] }>;
 
 export type SubmenuId = keyof typeof submenus;
+
+type SubmenuEntry = { action: MenuCommandAction; group: number; command: string; title: string; flags: readonly string[] };
+
+/** The entries of a submenu in order, with their group (0-based), the command they run (without the prefix) and their title */
+export function submenuEntries(id: SubmenuId): SubmenuEntry[] {
+    return (submenus[id].groups as readonly (readonly SubmenuItem[])[]).flatMap((group, groupIndex) => group.map((item): SubmenuEntry => {
+        const { action, flags = [], title } = typeof item === 'string' ? { action: item } : item;
+        return { action, group: groupIndex, command: title ? `${id}.${action}` : action, title: title ?? menuCommands[action].title, flags };
+    }));
+}
+
+/** Alias commands of submenu entries shown under another title than their command's (`<submenu>.<action>`), with the action they run */
+export function submenuAliasCommands(): SubmenuEntry[] {
+    return (Object.keys(submenus) as SubmenuId[]).flatMap(id => submenuEntries(id).filter(entry => entry.command !== entry.action));
+}
 
 /** Groups of actions and submenus, rendered with separators between them */
 export type Menu = readonly (readonly (MenuCommandAction | SubmenuId)[])[];
 
 const isSubmenu = (item: MenuCommandAction | SubmenuId): item is SubmenuId => item in submenus;
+
+/** The actions of a menu, the entries of its submenus included */
+const menuActions = (menu: Menu): MenuCommandAction[] => menu.flat().flatMap(item => isSubmenu(item) ? submenuEntries(item).map(entry => entry.action) : [item]);
 
 /**
  * Menu per node type. A `<nodeType>.<contextValue>` key adds items for nodes of that type whose
@@ -189,7 +228,7 @@ const isSubmenu = (item: MenuCommandAction | SubmenuId): item is SubmenuId => it
  */
 export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<Record<`${NodeType}.${string}`, Menu>>> = {
     solution: [
-        ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addNewItem', 'addSolutionItem'],
+        ['addToSolution'],
         ['manageNuGetPackagesForSolution', 'manageDotnetTools', 'convertToCentralPackageManagement'],
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
         [], // showUnloadedProjects or hideUnloadedProjects, saveAsSolutionFilter around unloaded projects and solution filters
@@ -205,13 +244,13 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     // Solution folders are virtual (only in the solution file), so nothing on disk to reveal
     solutionFolder: [
-        ['addNewProject', 'addExistingProject', 'addSolutionFolder', 'addNewItem', 'addSolutionItem'],
+        ['addToSolution'],
         ['cut', 'paste'],
         ['removeSolutionFolder', 'rename'],
     ],
     project: [
         ['editProjectFile', 'unloadProject'],
-        ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder', 'addServiceReference'],
+        ['addToProject'],
         ['cut', 'paste'],
         [], // setStartupProject or chooseLaunchProfile, openLaunchSettings and the Debug submenu, see below
         ['manageNuGetPackages', 'manageUserSecrets'],
@@ -252,7 +291,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     // An MSBuild project that is not a .NET project (.sqlproj, .esproj, .shproj, .dcproj...): its files and Build, nothing per type
     [`project.${MSBUILD_PROJECT}`]: [
         ['editProjectFile', 'unloadProject'],
-        ['addExistingItem', 'addFile', 'addFolder'],
+        ['addToMsbuildProject'],
         ['cut', 'paste'],
         ['rename', 'removeProject', 'deleteProject'],
         ['build', 'rebuild', 'clean'],
@@ -293,7 +332,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['copyFullPath'],
     ],
     folder: [
-        ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder'],
+        ['addToFolder'],
         [], // moveUp, moveDown in F# projects
         ['copy', 'cut', 'paste'],
         [], // excludeFromProject or includeInProject (SDK-style projects)
@@ -405,18 +444,6 @@ export const flagMenus: readonly FlagMenu[] = [
         menus: { project: [['loadDirectDependencies', 'loadEntireDependencyTree']] },
     },
     {
-        flags: [ASPIRE_ORCHESTRATION_CANDIDATE],
-        name: 'On web and worker projects that are not an Aspire AppHost or ServiceDefaults',
-        menus: { project: [[], ['addAspireOrchestratorSupport']] },
-        // after Add New Scaffolded Item... (web projects), as in Visual Studio's Add submenu
-        after: { project: 1 },
-    },
-    {
-        flags: [IN_WEB_PROJECT],
-        name: 'In web projects (the web SDK): the project and its folders',
-        menus: { project: [[], ['addScaffoldedItem']], folder: [['addScaffoldedItem']] },
-    },
-    {
         flags: [IN_COMPILE_ORDER],
         name: 'On compiled files of F# projects (the order of the project file is the compile order)',
         menus: { file: [[], ['addAbove', 'addBelow']] },
@@ -492,7 +519,7 @@ const keyName = (key: string) => key.split('+').map(part =>
 /** docs/context-menus.md: every Solution Explorer context menu, written by `npm run generate:menus` */
 export function buildMenuReference(): string {
     const rows = (menu: Menu): [string, MenuCommand][] => menu.flat().flatMap((item): [string, MenuCommand][] => isSubmenu(item)
-        ? submenus[item].items.map((action): [string, MenuCommand] => [`${submenus[item].label} > ${menuCommands[action].title}`, menuCommands[action]])
+        ? submenuEntries(item).map((entry): [string, MenuCommand] => [`${submenus[item].label} > ${entry.title}`, menuCommands[entry.action]])
         : [[menuCommands[item].title, menuCommands[item]]]);
     const table = (menu: Menu) => [
         '| Command | Key | What it does |',
@@ -562,7 +589,22 @@ function mergeSubmenuEntries(entries: WebviewContextEntry[]): WebviewContextEntr
             merged.push(first);
         }
     }
-    return merged;
+    // A submenu on several node types (the solution's Add submenu, also on solution folders): one entry, its conditions joined with ||
+    const byId = new Map<string, WebviewContextEntry>();
+    return merged.filter(entry => {
+        const first = entry.submenu ? byId.get(entry.submenu) : undefined;
+        if (!entry.submenu || !first) {
+            if (entry.submenu) {
+                byId.set(entry.submenu, entry);
+            }
+            return true;
+        }
+        if (first.group !== entry.group) {
+            throw new Error(`The submenu ${entry.submenu} needs the same place (${first.group}) in every menu it is in, not ${entry.group}`);
+        }
+        first.when = `${first.when} || ${entry.when}`;
+        return false;
+    });
 }
 
 /**
@@ -570,13 +612,13 @@ function mergeSubmenuEntries(entries: WebviewContextEntry[]): WebviewContextEntr
  * Ctrl+Shift+A (Add New Item) on such a project must be turned away where they arrive.
  */
 export function msbuildProjectOffers(action: string): boolean {
-    return (contextMenus[`project.${MSBUILD_PROJECT}`] ?? []).some(group => (group as readonly string[]).includes(action));
+    return (menuActions(contextMenus[`project.${MSBUILD_PROJECT}`] ?? []) as string[]).includes(action);
 }
 
 /** The node types whose menus (including the conditional ones) offer the command */
 export function nodeTypesWithAction(action: MenuCommandAction): NodeType[] {
     return [...new Set(menuEntries()
-        .filter(({ menu }) => menu.some(group => group.includes(action)))
+        .filter(({ menu }) => menuActions(menu).includes(action))
         .map(({ nodeType }) => nodeType))];
 }
 
@@ -617,9 +659,9 @@ export function buildMenuContributions() {
     const nodeTypesWith = nodeTypesWithAction;
     const submenuId = (id: SubmenuId) => COMMAND_PREFIX + id;
 
-    const commands = actions.map(action => ({
-        command: COMMAND_PREFIX + action,
-        title: `%${commandTitleNlsKey(action)}%`,
+    const commands = [...actions, ...submenuAliasCommands().map(alias => alias.command)].map(command => ({
+        command: COMMAND_PREFIX + command,
+        title: `%${commandTitleNlsKey(command)}%`,
         category: '.NET',
     }));
 
@@ -643,10 +685,14 @@ export function buildMenuContributions() {
     const generatedSubmenus = submenuIds.map(id => ({ id: submenuId(id), label: `%${submenuLabelNlsKey(id)}%` }));
     const submenuItems = Object.fromEntries(submenuIds.map(id => [
         submenuId(id),
-        submenus[id].items.map((action, index) => ({ command: COMMAND_PREFIX + action, group: `01_group@${index + 1}` })),
+        submenuEntries(id).map((entry, index): { command: string; when?: string; group: string } => ({
+            command: COMMAND_PREFIX + entry.command,
+            ...(entry.flags.length > 0 ? { when: entry.flags.join(' && ') } : {}),
+            group: `${String(entry.group + 1).padStart(2, '0')}_group@${index + 1}`,
+        })),
     ]));
 
-    const commandPalette = actions.map(action => ({ command: COMMAND_PREFIX + action, when: 'false' }));
+    const commandPalette = commands.map(({ command }) => ({ command, when: 'false' }));
 
     const keybindings = actions.flatMap(action => {
         const { key, mac } = menuCommands[action] as MenuCommand;
@@ -672,6 +718,9 @@ export function buildMenuNls(): Record<string, string> {
     }
     for (const id of Object.keys(submenus) as SubmenuId[]) {
         entries[submenuLabelNlsKey(id)] = submenus[id].label;
+    }
+    for (const alias of submenuAliasCommands()) {
+        entries[commandTitleNlsKey(alias.command)] = alias.title;
     }
     return entries;
 }

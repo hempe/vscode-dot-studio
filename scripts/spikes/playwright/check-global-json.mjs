@@ -68,13 +68,13 @@ await wizard(free, 'free', async ({ wiz }) => {
     check('without global.json the framework option lists net10.0', list.some(t => t.startsWith('net10.0')), JSON.stringify(list));
 });
 
-// Add New Item: a folder's context menu > Add New Item... lists the item templates of the SDK that global.json selects
+// Add New Item: a folder's context menu > Add > New Item... lists the item templates of the SDK that global.json selects
 async function itemWizard(ws, body) {
     const { app, win } = await launch(ws);
     try {
         const tree = await openSolutionExplorer(win);
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
-        await contextMenu(win, tree, 'Pricing', ['Add New Item...']);
+        await contextMenu(win, tree, 'Pricing', ['Add', 'New Item...']);
         const wiz = await findFrame(win, /Add New Item to/, 60);
         if (!wiz) { check('Add New Item opens', false); return; }
         await wiz.locator('[role=listbox] [role=option]').first().waitFor({ timeout: 60000 });

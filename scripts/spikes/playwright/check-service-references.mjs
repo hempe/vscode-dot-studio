@@ -61,7 +61,7 @@ try {
     await settle(win, tree);
 
     await part('add with install', async () => {
-        await contextMenu(win, tree, 'SoapClient', ['Add Service Reference...']);
+        await contextMenu(win, tree, 'SoapClient', ['Add', 'Service Reference...']);
         await pickQuick(win, /^WCF Web Service/);
         await pickQuick(win, /Browse for WSDL File/);
         await answerFileDialog(win, join(wsdlDir, 'CardOperations.wsdl'));
@@ -105,7 +105,7 @@ try {
 
     await part('WSDL with .xsd imports', async () => {
         const xsdRef = 'SoapClient/Connected Services/CardsXsd';
-        await contextMenu(win, tree, 'SoapClient', ['Add Service Reference...']);
+        await contextMenu(win, tree, 'SoapClient', ['Add', 'Service Reference...']);
         await pickQuick(win, /^WCF Web Service/);
         await pickQuick(win, /Browse for WSDL File/);
         await answerFileDialog(win, join(xsdDir, 'CardOperationsXsd.wsdl'));

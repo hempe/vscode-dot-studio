@@ -138,6 +138,16 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         'update.showReleaseNotes': false,
         ...userSettings,
     }, null, 2));
+    // A link the check clicks (a docs link in a webview: Electron's openExternal runs xdg-open) must not open the browser of the
+    // desktop session the check was started from (2026-12-20: docs/resx-editor.md opened on the user's screen). A stand-in xdg-open
+    // writes the URL to <work>/opened-urls.log instead.
+    const noBrowser = join(work, 'no-browser');
+    if (process.platform === 'linux') {
+        mkdirSync(noBrowser, { recursive: true });
+        for (const name of ['xdg-open', 'gio', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
+            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${join(work, 'opened-urls.log')}'\n`, { mode: 0o755 });
+        }
+    }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     const code = process.env.CODE_EXECUTABLE;
     const app = await electron.launch({
@@ -151,7 +161,11 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             // workspaceTrust: VS Code asks whether to trust the folder (Restricted Mode); folder null: an empty window (or only what args open)
             ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
-        env: { ...process.env, WAYLAND_DISPLAY: '', ...env },
+        env: {
+            ...process.env, WAYLAND_DISPLAY: '',
+            ...(process.platform === 'linux' ? { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') } : {}),
+            ...env,
+        },
         timeout: 60000,
     });
     const win = await app.firstWindow();
@@ -553,6 +567,15 @@ export async function menuLabels(win, frame, name, submenu) {
 /** Closes the active editor with its tab's close button. Not Ctrl+W: pressed while the focus is in a webview (a form, the NuGet manager),
  *  the webview went away between key down and key up and Playwright's keyboard.press never returned (CI run 50547029995, 2026-12-19) */
 export async function closeActiveEditor(win) {
+    // Microsoft's VS Code 1.151 opens some editors (Running Extensions) as a modal overlay without a tab in the editor area: its own
+    // close button is the last action of its header (CI run 50665457006, check-activation)
+    const modal = win.locator('.modal-editor-part').first();
+    if (await modal.isVisible().catch(() => false)) {
+        await modal.locator('.modal-editor-header .action-label.codicon-close, .modal-editor-header .codicon-close').last().click();
+        await modal.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        await win.waitForTimeout(300);
+        return;
+    }
     const tab = win.locator('.editor-group-container.active .tabs-container .tab.active').first();
     if (!await tab.count()) return;
     await tab.hover();

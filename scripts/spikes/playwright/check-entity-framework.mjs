@@ -63,7 +63,7 @@ try {
         const loop = (async () => { try { while (on) { await read(); await win.waitForTimeout(300); } } catch { /* window closed */ } })();
         return async () => { on = false; await loop; await read(); return [...seen].join('').replace(/\s+/g, ''); };
     };
-    /** `dotnet` (a path before it, .exe on Windows) in the whitespace-free text of recordTerminal */
+    /** `dotnet` (a path before it, .exe on Windows) in the whitespace-free text of recordTerminal; match with the `i` flag: Windows shows `dotnet.EXE` */
     const DOTNET_NO_SPACE = String.raw`dotnet(?:\.exe)?`;
     const taskEnded = async () => /Terminal will be reused|press any key to close/i.test(await terminalText(win));
     const ef = path => ['Entity Framework', ...path];
@@ -254,7 +254,7 @@ try {
         const text = await terminal();
         const all = await recorded();
         check('the terminal ran dotnet ef migrations list with the project and the context',
-            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationslist--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`).test(all), all.slice(-800));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationslist--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(all), all.slice(-800));
         check('and lists the migrations, (Pending) after those the database does not have',
             listed && new RegExp(`${migrationId('Initial')}(?! \\(Pending)`).test(text) && new RegExp(`${migrationId('AddPrice')} \\(Pending\\)`).test(text), text.slice(-800));
     });
@@ -307,7 +307,7 @@ try {
         await until(taskEnded, 60);
         const text = await recorded();
         check('the terminal ran dotnet ef migrations bundle with the output, --force, the project and the context',
-            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationsbundle--output\S*?efbundle(\.exe)?--force--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`).test(text), text.slice(0, 1500));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationsbundle--output\S*?efbundle(\.exe)?--force--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
         const db = join(ws.folder, 'bundle.db');
         const run = await sh(ws, `"${bundle}" --connection "Data Source=${db}" 2>&1`);
         check('the bundle applies the three migrations to a new database', /Applying migration .*_AddStock/.test(run) && /Done/.test(run) && existsSync(db), run.slice(-800));
@@ -322,7 +322,7 @@ try {
         await until(taskEnded, 60);
         const text = await recorded();
         check('the terminal ran dotnet ef dbcontext optimize with the project and the context',
-            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`).test(text), text.slice(0, 1500));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
     });
 
     await part('unloaded project', async () => {

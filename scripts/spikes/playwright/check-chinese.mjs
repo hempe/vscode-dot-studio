@@ -212,7 +212,7 @@ try {
 
     await part('webview: Add New Item wizard', async () => {
         await expandPath(win, tree, ['Shop.Web']);
-        await contextMenu(win, tree, 'Pages', [nls('command.shinobi.solutionExplorer.addNewItem.title')]);
+        await contextMenu(win, tree, 'Pages', [nls('submenu.shinobi.solutionExplorer.addToFolder.label'), nls('command.shinobi.solutionExplorer.addNewItem.title')]);
         const wizard = await findFrame(win, new RegExp(zh('Add New Item to {0}', 'XX').split('XX')[0]), 60);
         check(`the wizard's title is "${zh('Add New Item to {0}', '...')}"`, !!wizard, 'no frame with the Chinese title');
         if (wizard) {
@@ -243,7 +243,7 @@ try {
     });
 
     await part('extension host: input box and error message', async () => {
-        await contextMenu(win, tree, 'Contoso', [nls('command.shinobi.solutionExplorer.addSolutionFolder.title')]);
+        await contextMenu(win, tree, 'Contoso', [nls('submenu.shinobi.solutionExplorer.addToSolution.label'), nls('command.shinobi.solutionExplorer.addSolutionFolder.title')]);
         const widget = await quickInput(win, 10);
         const prompt = widget ? await text(widget) : '';
         const placeholder = widget ? await widget.locator('.quick-input-box input').getAttribute('placeholder') : '';

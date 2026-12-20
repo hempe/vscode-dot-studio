@@ -70,7 +70,7 @@ Secrets: a value `{ "provider": "AspnetUserSecrets", "secretName": "config:ApiKe
 
 ## Endpoints Explorer
 
-**Endpoints Explorer** is a view below the Solution Explorer (collapsed at first; it shows in workspaces with .NET projects); it goes wherever `shinobi.solutionExplorer.location` puts the Solution Explorer (left side bar, secondary side bar or VS Code's Explorer). It lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
+**Endpoints Explorer** is a view below the Solution Explorer (collapsed at first; it shows in workspaces with .NET projects); it goes wherever `shinobi.solutionExplorer.location` puts the Solution Explorer (left side bar, secondary side bar or VS Code's Explorer). To open it from anywhere (Visual Studio: View > Other Windows > Endpoints Explorer), run **Endpoints Explorer: Focus on Endpoints Explorer View** from the Command Palette (Ctrl+Shift+P, type `endpoints`), or **View: Open View...** > Endpoints Explorer. It lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
 
 Right-click an endpoint > **Generate Request** (or the **+** on its row) writes a request for it into `<project>.http` in the project's folder, as Visual Studio does: the file is created when it doesn't exist, starting with `@<project>_HostAddress = ` and the first URL of the project's first launch profile (`Properties/launchSettings.json`; `http://localhost:5000` without one), unless an environment defines that variable. The request:
 
