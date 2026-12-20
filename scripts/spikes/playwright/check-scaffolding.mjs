@@ -40,7 +40,7 @@ try {
 
     /** Opens the wizard on a row, picks the scaffolder and returns the frame on its page */
     const openScaffolder = async (row, scaffolder) => {
-        await contextMenu(win, tree, row, ['Add New Scaffolded Item...']);
+        await contextMenu(win, tree, row, ['Add', 'New Scaffolded Item...']);
         const wiz = await findFrame(win, /Add New Scaffolded Item/, 60);
         await wiz.getByRole('option', { name: scaffolder, exact: true }).click();
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();
@@ -53,13 +53,13 @@ try {
     };
 
     await part('menus', async () => {
-        const webMenu = await menuLabels(win, tree, 'Shop.Web');
-        check('Shop.Web has Add New Scaffolded Item...', webMenu.includes('Add New Scaffolded Item...'), JSON.stringify(webMenu));
-        const folderMenu = await menuLabels(win, tree, 'Controllers');
-        check('its folder Controllers too', folderMenu.includes('Add New Scaffolded Item...'), JSON.stringify(folderMenu));
+        const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Add');
+        check('Shop.Web has Add > New Scaffolded Item...', webMenu.includes('New Scaffolded Item...'), JSON.stringify(webMenu));
+        const folderMenu = await menuLabels(win, tree, 'Controllers', 'Add');
+        check('its folder Controllers too', folderMenu.includes('New Scaffolded Item...'), JSON.stringify(folderMenu));
         for (const project of ['Shop.Data', 'Shop.Plain']) {
-            const menu = await menuLabels(win, tree, project);
-            check(`${project} (not a web project) does not`, menu.length > 0 && !menu.includes('Add New Scaffolded Item...'), JSON.stringify(menu));
+            const menu = await menuLabels(win, tree, project, 'Add');
+            check(`${project} (not a web project) does not`, menu.length > 0 && !menu.includes('New Scaffolded Item...'), JSON.stringify(menu));
         }
     });
 

@@ -7,11 +7,11 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Add New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
-| Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
-| Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
-| Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
+| Add > New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
+| Add > Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > Existing Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add > Existing Item... on the solution. |
+| Add > New Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for all projects of the solution, with Consolidate. |
 | Manage .NET Tools... |  | Opens the .NET Tools tab: Browse (NuGet packages of type DotnetTool, with their README and commands), Installed (the repository's tools from its tool manifest `dotnet-tools.json`, and your global ones) and Updates; installs for the repository (the manifest, created when there is none) or globally, and restores the manifest's tools. |
 | Convert to Central Package Management... |  | Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already. |
@@ -66,11 +66,11 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Add New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
-| Add Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
-| Add Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
-| Add Solution Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add Existing Item on the solution. |
+| Add > New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
+| Add > Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > Existing Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add > Existing Item... on the solution. |
+| Add > New Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
 | Remove | Delete (macOS: Cmd+Backspace) | Removes the solution folder from the solution, with the projects and folders in it; files on disk stay. |
@@ -92,12 +92,14 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
-| Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
-| Add Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
-| Add File... |  | Creates an empty file; type its name in the tree. |
-| Add Folder... |  | Creates a folder; type its name in the tree. |
-| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
+| Add > Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
+| Add > New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
+| Add > New Folder |  | Creates a folder; type its name in the tree. |
+| Add > New File |  | Creates an empty file; type its name in the tree. |
+| Add > Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. |
+| Add > .NET Aspire Orchestrator Support... |  | Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for the project. |
@@ -169,9 +171,9 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
-| Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
-| Add File... |  | Creates an empty file; type its name in the tree. |
-| Add Folder... |  | Creates a folder; type its name in the tree. |
+| Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
+| Add > New Folder |  | Creates a folder; type its name in the tree. |
+| Add > New File |  | Creates an empty file; type its name in the tree. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
 | Rename | F2 | Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent. |
@@ -218,27 +220,16 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Load Direct Dependencies |  | Reloads the unloaded projects the project references. |
 | Load Entire Dependency Tree |  | Reloads every unloaded project the project needs, also through other projects. |
 
-**On web and worker projects that are not an Aspire AppHost or ServiceDefaults**
-
-| Command | Key | What it does |
-|---|---|---|
-| Add .NET Aspire Orchestrator Support... |  | Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project. |
-
-**In web projects (the web SDK): the project and its folders**
-
-| Command | Key | What it does |
-|---|---|---|
-| Add New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
-
 ## Folder
 
 | Command | Key | What it does |
 |---|---|---|
-| Add New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
-| Add Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
-| Add Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
-| Add File... |  | Creates an empty file; type its name in the tree. |
-| Add Folder... |  | Creates a folder; type its name in the tree. |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
+| Add > Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
+| Add > New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
+| Add > New Folder |  | Creates a folder; type its name in the tree. |
+| Add > New File |  | Creates an empty file; type its name in the tree. |
 | Copy | Ctrl+C (macOS: Cmd+C) | Copies the file or folder; Paste puts a copy into another folder. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
@@ -281,12 +272,6 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
-
-**In web projects (the web SDK): the project and its folders**
-
-| Command | Key | What it does |
-|---|---|---|
-| Add New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
 
 **On files and folders of F# projects that can move up in the compile order (not the first of their folder)**
 

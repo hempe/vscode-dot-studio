@@ -165,7 +165,7 @@ try {
         const shared = join(ws.folder, 'shared', 'Version.cs');
         mkdirSync(join(ws.folder, 'shared'), { recursive: true });
         writeFileSync(shared, 'namespace Shop;\npublic static class Version { public const string Value = "1.0"; }\n');
-        await contextMenu(win, tree, 'Shop.Core', ['Add Existing Item As Link...']);
+        await contextMenu(win, tree, 'Shop.Core', ['Add', 'Existing Item As Link...']);
         await answerFileDialog(win, shared);
         const csproj = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
         let xml = '';

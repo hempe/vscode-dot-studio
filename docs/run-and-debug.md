@@ -239,7 +239,7 @@ C# Dev Kit is not needed for any of it. Installing or removing the Aspire extens
 
 ### Add .NET Aspire Orchestrator Support
 
-Visual Studio's **Add > .NET Aspire Orchestrator Support...**: right-click a web project (`Microsoft.NET.Sdk.Web`) or a worker (`Microsoft.NET.Sdk.Worker`) > **Add .NET Aspire Orchestrator Support...**. It is not on the AppHost, on ServiceDefaults (`IsAspireSharedProject`), on libraries or on test projects.
+Visual Studio's **Add > .NET Aspire Orchestrator Support...**: right-click a web project (`Microsoft.NET.Sdk.Web`) or a worker (`Microsoft.NET.Sdk.Worker`) > **Add** > **.NET Aspire Orchestrator Support...**. It is not on the AppHost, on ServiceDefaults (`IsAspireSharedProject`), on libraries or on test projects.
 
 The first time, when the solution has no AppHost or no ServiceDefaults, it asks once and then:
 
