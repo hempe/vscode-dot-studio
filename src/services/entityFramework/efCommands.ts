@@ -8,7 +8,7 @@ import { SolutionService } from '../solution/solutionService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import {
-    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, efArgs, efBundleArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
+    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, efArgs, efBundleArgs, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
     parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from './efArgs';
 import { t } from '../../core/i18n';
@@ -20,6 +20,8 @@ export interface EfDeps {
     ensureTool(cwd: string): Promise<boolean>;
     isExecutable(project: string): boolean;
     solutionStartup(): string | null;
+    /** The `--framework` for the project and its startup project (undefined: the tools' default), see `efFramework` */
+    framework(project: string, startupProject: string | undefined): string | undefined;
     /** The output of `dotnet ef dbcontext list` (it builds the project) */
     listContexts(args: string[], cwd: string): Promise<string>;
     askName(validate: (value: string) => string | undefined): Promise<string | undefined>;
@@ -53,7 +55,7 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         deps.warn(t("Entity Framework runs the startup project's configuration (connection string, services): {0} cannot start. Set the project that starts your application as startup project first.", name));
         return;
     }
-    const base = { project, startupProject: startup.startupProject };
+    const base = { project, startupProject: startup.startupProject, framework: deps.framework(project, startup.startupProject) };
 
     // The name first: asking which DbContext builds the project, which takes a moment
     let migrationName: string | undefined;
@@ -64,7 +66,7 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         }
     }
 
-    const contexts = parseDbContexts(await deps.listContexts(['ef', 'dbcontext', 'list', '--project', project, ...(startup.startupProject ? ['--startup-project', startup.startupProject] : [])], cwd).catch(() => ''));
+    const contexts = parseDbContexts(await deps.listContexts(efDbContextListArgs(base), cwd).catch(() => ''));
     let context: string | undefined;
     if (contexts.length > 1) {
         context = await deps.pick(contexts, t('Which DbContext of {0}?', name));
@@ -224,6 +226,11 @@ const vscodeDeps: EfDeps = {
         }),
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     solutionStartup: () => DebugConfigService.getStartupProject(),
+    framework: (project, startupProject) => {
+        const solution = SolutionService.getActiveSolution();
+        const frameworks = (file: string) => solution?.getProject(file)?.frameworks ?? [];
+        return efFramework(frameworks(project), startupProject ? frameworks(startupProject) : undefined, solution?.getActiveFramework());
+    },
     listContexts: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Looking for DbContexts...') },
         () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
     askName: validate => Promise.resolve(vscode.window.showInputBox({ prompt: t('Name of the migration'), placeHolder: t('AddCustomerTable'), validateInput: validate })),

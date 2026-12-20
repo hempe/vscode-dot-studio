@@ -18,6 +18,7 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     ensureTool: async () => true,
     isExecutable: project => project.endsWith('Web.csproj'),
     solutionStartup: () => '/w/Web/Web.csproj',
+    framework: () => undefined,
     listContexts: async () => 'Build succeeded.\nShop.ShopContext\n',
     askName: async () => 'AddOrders',
     pick: async items => items[1],
@@ -90,6 +91,19 @@ describe('runEfAction', () => {
     it('stops when no name is entered', async () => {
         await runEfAction('addMigration', '/w/Web/Web.csproj', deps({ askName: async () => undefined }));
         expect(calls).toEqual([]);
+    });
+
+    it('passes the framework of a multi-targeted project to dbcontext list and the command (EF Core 10 needs --framework)', async () => {
+        const asked: string[] = [];
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({
+            framework: (project, startupProject) => { asked.push(`${project} ${startupProject}`); return 'net10.0'; },
+            listContexts: async args => { calls.push(`contexts ${args.join(' ')}`); return 'Shop.ShopContext\n'; },
+        }));
+        expect(asked).toEqual(['/w/Data/Data.csproj /w/Web/Web.csproj']);
+        expect(calls).toEqual([
+            'contexts ef dbcontext list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0',
+            'run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0',
+        ]);
     });
 });
 

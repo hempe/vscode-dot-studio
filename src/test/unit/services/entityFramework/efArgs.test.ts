@@ -1,5 +1,5 @@
 import {
-    bundleFileName, currentRuntime, efArgs, efBundleArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+    bundleFileName, currentRuntime, efArgs, efBundleArgs, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from '../../../../services/entityFramework/efArgs';
 
 describe('Entity Framework tool arguments', () => {
@@ -133,5 +133,28 @@ describe('Entity Framework: list, bundle, optimize', () => {
         expect(currentRuntime('linux', 'arm64')).toBe('linux-arm64');
         expect(currentRuntime('darwin', 'arm64')).toBe('osx-arm64');
         expect(currentRuntime('linux', 'ia32')).toBe('linux-x86');
+    });
+    it('passes --framework (EF Core 10 refuses a multi-targeted project without it) to every command', () => {
+        const multi = { ...target, framework: 'net10.0' };
+        const framework = ['--framework', 'net10.0'];
+        expect(efArgs('addMigration', multi, 'AddOrders').slice(-2)).toEqual(framework);
+        expect(efArgs('updateDatabase', multi).slice(-2)).toEqual(framework);
+        expect(efMigrationsListArgs(multi, { connect: true, build: true }).slice(-2)).toEqual(framework);
+        expect(efScriptArgs(multi, '0', 'AddRating', false, '/tmp/s.sql').slice(-2)).toEqual(framework);
+        expect(efBundleArgs(multi, { output: '/w/efbundle' }).slice(-2)).toEqual(framework);
+        expect(efDbContextListArgs(multi)).toEqual(['ef', 'dbcontext', 'list', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj', '--framework', 'net10.0']);
+        expect(efDbContextListArgs({ project: '/w/Web/Web.csproj' })).toEqual(['ef', 'dbcontext', 'list', '--project', '/w/Web/Web.csproj']);
+        expect(efArgs('updateDatabase', { project: '/w/Web/Web.csproj' })).not.toContain('--framework');
+    });
+
+    it('picks the framework only for multi-targeted projects: the active one when the startup project targets it, else its first', () => {
+        expect(efFramework(['net10.0'], undefined, null)).toBeUndefined();
+        expect(efFramework(['net10.0'], ['net10.0'], 'net10.0')).toBeUndefined();
+        expect(efFramework(['net9.0', 'net10.0'], undefined, 'net10.0')).toBe('net10.0');
+        expect(efFramework(['net9.0', 'net10.0'], undefined, null)).toBe('net9.0');
+        expect(efFramework(['net9.0', 'net10.0'], undefined, 'net8.0')).toBe('net9.0');
+        // The startup project's framework counts: EF builds and runs it
+        expect(efFramework(['netstandard2.1'], ['net8.0', 'net10.0'], 'net10.0')).toBe('net10.0');
+        expect(efFramework(['net9.0', 'net10.0'], ['net10.0'], 'net9.0')).toBe('net10.0');
     });
 });
