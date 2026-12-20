@@ -49,6 +49,12 @@ describe('PackageOperationsService', () => {
             fail('boom');
             expect(await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).toMatchObject({ success: false, message: 'Error uninstalling Serilog: boom' });
         });
+
+        it('reports the reason from the CLI\'s output, not only "Command failed" (the log "Check logs for details" points to)', async () => {
+            fail('Command failed: dotnet remove /w/App.csproj package Serilog', { stdout: 'error: The project file could not be loaded. The process cannot access the file because it is being used by another process.', stderr: '' });
+            expect((await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).message)
+                .toBe('Error uninstalling Serilog: The project file could not be loaded. The process cannot access the file because it is being used by another process.');
+        });
     });
 
     describe('restorePackages', () => {

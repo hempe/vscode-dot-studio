@@ -60,7 +60,7 @@ try {
     await part('(5) New Project wizard: one dotnet new', async () => {
         if (!linux) { console.log('SKIP  one dotnet new: the dotnet script on PATH works on Linux only'); return; }
         const wizard = async name => {
-            await contextMenu(win, tree, 'Contoso', ['Add New Project...']);
+            await contextMenu(win, tree, 'Contoso', ['Add', 'New Project...']);
             const wiz = await findFrame(win, /Add New Project/, 60);
             await win.waitForTimeout(1000);
             await wiz.getByPlaceholder('Search templates').fill('Class Library');
