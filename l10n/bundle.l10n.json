@@ -1587,7 +1587,6 @@
   "No tools in the tool manifest": "No tools in the tool manifest",
   "Global tools (for me only)": "Global tools (for me only)",
   "No global tools": "No global tools",
-<<<<<<< HEAD
   "\"{0}\" is not a full type name, such as System.InvalidOperationException.": "\"{0}\" is not a full type name, such as System.InvalidOperationException.",
   "(added)": "(added)",
   "Break When Thrown": "Break When Thrown",
@@ -1612,10 +1611,8 @@
   "The debugger breaks when {0} is thrown.": "The debugger breaks when {0} is thrown.",
   "The debugger is not stopped on an exception.": "The debugger is not stopped on an exception.",
   "The debugger no longer breaks on {0}.": "The debugger no longer breaks on {0}.",
-  "Until the first debug session, the filters are shown as the debugger sets them by default.": "Until the first debug session, the filters are shown as the debugger sets them by default."
-=======
+  "Until the first debug session, the filters are shown as the debugger sets them by default.": "Until the first debug session, the filters are shown as the debugger sets them by default.",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.",
   "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "The Aspire CLI is installed as a global .NET tool; {0} builds with it now."
->>>>>>> origin/1.5
 }
