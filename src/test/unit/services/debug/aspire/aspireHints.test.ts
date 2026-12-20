@@ -12,12 +12,22 @@ const env = {
     commands: [] as unknown[][],
     clipboard: '',
     opened: [] as string[],
+    toolRequests: [] as unknown[],
+    installScope: undefined as 'global' | undefined,
+    prepended: [] as Array<[string, string]>,
 };
 
 const answer = (kind: 'warning' | 'info') => async (text: string, ...buttons: string[]) => {
     env.messages.push({ kind, text, buttons });
     return env.answers.shift();
 };
+
+jest.mock('../../../../../services/tools/toolInstallOffer', () => ({
+    ensureTool: async (request: unknown) => {
+        env.toolRequests.push(request);
+        return env.installScope;
+    },
+}));
 
 jest.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => env.extensions.includes(id) ? { id } : undefined },
@@ -48,21 +58,30 @@ describe('aspireHints', () => {
         appHost = path.join(dir, 'Shop.AppHost', 'Shop.AppHost.csproj');
         fs.mkdirSync(path.dirname(appHost));
         fs.writeFileSync(appHost, '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" /></ItemGroup></Project>');
-        Object.assign(env, { extensions: [], dismissed: false, updates: [], messages: [], answers: [], commands: [], clipboard: '', opened: [] });
+        Object.assign(env, { extensions: [], dismissed: false, updates: [], messages: [], answers: [], commands: [], clipboard: '', opened: [], toolRequests: [], installScope: undefined, prepended: [] });
+        process.env.DOTNET_CLI_HOME = path.join(dir, 'cli-home');
         // No Aspire CLI on PATH
         process.env.PATH = path.join(dir, 'bin');
         delete process.env.AspireCliPath;
         delete process.env.AspireCliBundlePath;
         mod = load();
-        mod.initAspireHints({
-            globalState: {
-                get: () => env.dismissed,
-                update: async (key: string, value: unknown) => { env.updates.push([key, value]); },
-            },
-        } as any);
+        mod.initAspireHints(context());
     });
+    const context = () => ({
+        globalState: {
+            get: () => env.dismissed,
+            update: async (key: string, value: unknown) => { env.updates.push([key, value]); },
+        },
+        environmentVariableCollection: { prepend: (name: string, value: string) => { env.prepended.push([name, value]); } },
+    } as any);
+    const toolsDir = () => path.join(dir, 'cli-home', '.dotnet', 'tools');
+    const installGlobalCli = () => {
+        fs.mkdirSync(toolsDir(), { recursive: true });
+        fs.writeFileSync(path.join(toolsDir(), process.platform === 'win32' ? 'aspire.exe' : 'aspire'), '');
+    };
     afterEach(() => {
         process.env.PATH = savedPath;
+        delete process.env.DOTNET_CLI_HOME;
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -74,33 +93,52 @@ describe('aspireHints', () => {
     });
 
     describe('the missing Aspire CLI', () => {
-        it('names the AppHost, the install command and get.aspire.dev; Copy puts the command on the clipboard', async () => {
-            env.answers = [mod.copyCommandLabel()];
+        it('offers to install the Aspire CLI as a global .NET tool, in the AppHost\'s Aspire version', async () => {
             mod.showAppHostHints(appHost);
             await flush();
 
-            const [message] = env.messages;
-            expect(message.kind).toBe('warning');
-            expect(message.text).toContain('Shop.AppHost');
-            expect(message.text).toContain(mod.aspireInstallCommand(process.platform));
-            expect(message.buttons).toHaveLength(2);
-            expect(env.clipboard).toBe(mod.aspireInstallCommand(process.platform));
+            expect(env.toolRequests).toEqual([{
+                packageId: 'Aspire.Cli',
+                cwd: path.dirname(appHost),
+                scopes: ['global'],
+                version: '17.0.2',
+                question: "Shop.AppHost is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version 17.0.2)? Microsoft's install script is on get.aspire.dev.",
+            }]);
+            // No copy-a-command notification any more
+            expect(env.messages).toEqual([]);
+            expect(env.clipboard).toBe('');
         });
 
-        it('the other button opens get.aspire.dev', async () => {
-            env.answers = [undefined];
+        it('without an exact AppHost version: the newest CLI', async () => {
+            fs.writeFileSync(appHost, '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="[17.0.0, )" /></ItemGroup></Project>');
             mod.showAppHostHints(appHost);
             await flush();
-            env.answers = [env.messages[0].buttons[1]];
+            expect(env.toolRequests).toEqual([expect.objectContaining({
+                version: undefined,
+                question: "Shop.AppHost is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.",
+            })]);
+        });
+
+        it('after the install the tools folder goes onto PATH (this window and its terminals and tasks), and it says so', async () => {
+            env.installScope = 'global';
+            installGlobalCli();
+            mod.showAppHostHints(appHost);
+            await flush();
+
+            expect(process.env.PATH?.split(path.delimiter)[0]).toBe(toolsDir());
+            expect(env.prepended).toEqual([['PATH', `${toolsDir()}${path.delimiter}`]]);
+            expect(env.messages).toEqual([{ kind: 'info', text: 'The Aspire CLI is installed as a global .NET tool; Shop.AppHost builds with it now.', buttons: [] }]);
+        });
+
+        it('a global Aspire CLI whose folder is not on PATH (VS Code started before the install) counts, and its folder goes onto PATH at start', async () => {
+            installGlobalCli();
+            mod = load();
+            mod.initAspireHints(context());
+            expect(env.prepended).toEqual([['PATH', `${toolsDir()}${path.delimiter}`]]);
+            mod.showAppHostHints(appHost);
             mod.showMissingCliAfterFailedBuild(appHost);
             await flush();
-            expect(env.opened).toEqual(['https://get.aspire.dev']);
-        });
-
-        it('the install command is the official one of aspire.dev for the system', () => {
-            expect(mod.aspireInstallCommand('linux')).toBe('curl -sSL https://aspire.dev/install.sh | bash');
-            expect(mod.aspireInstallCommand('darwin')).toBe('curl -sSL https://aspire.dev/install.sh | bash');
-            expect(mod.aspireInstallCommand('win32')).toBe('irm https://aspire.dev/install.ps1 | iex');
+            expect(env.toolRequests).toEqual([]);
         });
 
         it('once per window session for Set as Startup Project, and once more after a failed build of the startup project', async () => {
@@ -109,7 +147,7 @@ describe('aspireHints', () => {
             mod.showMissingCliAfterFailedBuild(appHost);
             mod.showMissingCliAfterFailedBuild(appHost);
             await flush();
-            expect(env.messages.filter(m => m.kind === 'warning')).toHaveLength(2);
+            expect(env.toolRequests).toHaveLength(2);
         });
 
         it('nothing when aspire is on PATH, or for an AppHost that builds without it (Aspire 9 or 13), or for another project', async () => {
@@ -125,6 +163,7 @@ describe('aspireHints', () => {
             mod.showMissingCliAfterFailedBuild(path.join(dir, 'Web', 'Web.csproj'));
             await flush();
             expect(env.messages).toEqual([]);
+            expect(env.toolRequests).toEqual([]);
         });
     });
 
@@ -156,14 +195,14 @@ describe('aspireHints', () => {
 
             env.answers = [env.messages[0].buttons[env.messages[0].buttons.length - 1]];
             mod = load();
-            mod.initAspireHints({ globalState: { get: () => env.dismissed, update: async (key: string, value: unknown) => { env.updates.push([key, value]); } } } as any);
+            mod.initAspireHints(context());
             mod.showAppHostHints(appHost);
             await flush();
             expect(env.updates).toEqual([['shinobi.aspire.extensionHintDismissed', true]]);
 
             env.dismissed = true;
             mod = load();
-            mod.initAspireHints({ globalState: { get: () => env.dismissed, update: async () => undefined } } as any);
+            mod.initAspireHints({ ...context(), globalState: { get: () => env.dismissed, update: async () => undefined } });
             mod.showAppHostHints(appHost);
             await flush();
             expect(env.messages).toHaveLength(2);
@@ -174,7 +213,7 @@ describe('aspireHints', () => {
             mod.showAppHostHints(appHost);
             env.extensions = ['ms-dotnettools.csharp', 'microsoft-aspire.aspire-vscode'];
             mod = load();
-            mod.initAspireHints({ globalState: { get: () => false, update: async () => undefined } } as any);
+            mod.initAspireHints({ ...context(), globalState: { get: () => false, update: async () => undefined } });
             mod.showAppHostHints(appHost);
             await flush();
             expect(env.messages).toEqual([]);

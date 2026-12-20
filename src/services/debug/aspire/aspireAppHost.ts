@@ -117,9 +117,7 @@ export function findAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform,
     }
     // Windows spells it Path; the environment of a Node process on Windows is case-insensitive, a plain object is not
     const pathVariable = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1] ?? '';
-    const names = platform === 'win32'
-        ? ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)].map(extension => `aspire${extension.toLowerCase()}`)
-        : ['aspire'];
+    const names = platform === 'win32' ? windowsCommandNames(env) : ['aspire'];
     for (const dir of pathVariable.split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
         for (const name of names) {
             const file = path.join(dir, name);
@@ -129,6 +127,50 @@ export function findAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform,
         }
     }
     return undefined;
+}
+
+/** Where `dotnet tool install -g` puts tools: `.dotnet/tools` below DOTNET_CLI_HOME, else below the home folder */
+export function globalToolsDir(env: NodeJS.ProcessEnv, home: string): string {
+    return path.join(env.DOTNET_CLI_HOME || home, '.dotnet', 'tools');
+}
+
+/** The Aspire CLI installed as a global .NET tool (`dotnet tool install -g Aspire.Cli`), whether or not its folder is on PATH */
+export function globalAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string, exists: (file: string) => boolean = fs.existsSync): string | undefined {
+    // Windows: the shim may be aspire.cmd rather than aspire.exe (Aspire.Cli 17.0.2 on a GitHub runner, CI run 50670671674)
+    const names = platform === 'win32' ? windowsCommandNames(env) : ['aspire'];
+    return names.map(name => path.join(globalToolsDir(env, home), name)).find(file => exists(file));
+}
+
+/** `aspire` with the extensions Windows runs a command with (PATHEXT, else its default), as the shell finds it on PATH */
+function windowsCommandNames(env: NodeJS.ProcessEnv): string[] {
+    return ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)].map(extension => `aspire${extension.toLowerCase()}`);
+}
+
+/** PATH with `dir` first; undefined when it is on PATH already (Windows: in any case) */
+export function pathWith(pathValue: string, dir: string, platform: NodeJS.Platform): string | undefined {
+    const separator = platform === 'win32' ? ';' : ':';
+    const same = (a: string) => platform === 'win32' ? a.replace(/[\\/]+$/, '').toLowerCase() === dir.replace(/[\\/]+$/, '').toLowerCase() : a.replace(/\/+$/, '') === dir.replace(/\/+$/, '');
+    const entries = pathValue.split(separator).filter(Boolean);
+    return entries.some(same) ? undefined : [dir, ...entries].join(separator);
+}
+
+/**
+ * The exact version of the AppHost's `Aspire.Hosting.AppHost` package (from the project file, else Directory.Packages.props): the Aspire
+ * CLI of the same version is the one its build pairs with. Undefined for a range, a property or no package.
+ */
+export function aspireAppHostVersion(projectPath: string): string | undefined {
+    let xml: string;
+    try {
+        xml = withoutComments(fs.readFileSync(projectPath, 'utf8'));
+    } catch {
+        return undefined;
+    }
+    const element = xml.match(APPHOST_PACKAGE)?.[0];
+    if (!element) {
+        return undefined;
+    }
+    const version = /\bVersion\s*=\s*["']([^"']+)["']/i.exec(element)?.[1] ?? centralAppHostVersion(path.dirname(projectPath));
+    return version && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version.trim()) ? version.trim() : undefined;
 }
 
 /** Which C# and Aspire extensions are installed */
