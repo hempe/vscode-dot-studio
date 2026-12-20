@@ -1,23 +1,24 @@
 // Add .NET Aspire Orchestrator Support... (1.5 item 2; docs/run-and-debug.md#add-net-aspire-orchestrator-support) on a copy of
 // src/__fixtures__/aspire-orchestrator: Shop.Web (dotnet new web), Shop.Worker (dotnet new worker), Shop.Core (a library), net10.0.
 // Self-contained: its own HOME and DOTNET_CLI_HOME (the Aspire templates are installed there by the check's own Install click, not in the
-// machine's template cache); the Aspire CLI, which an Aspire 17 AppHost needs to build (ASPIRE009), is a dotnet tool in the work folder,
-// on PATH only for the check's own `dotnet build` (VS Code runs without it, so Set as Startup Project's missing-CLI hint shows).
+// machine's template cache); the Aspire CLI, which an Aspire 17 AppHost needs to build (ASPIRE009), is not on PATH: the check installs it
+// through the extension's offer (a global .NET tool, so into DOTNET_CLI_HOME/.dotnet/tools of the work folder, whose folder is not on PATH).
 // - the entry is on Shop.Web and Shop.Worker, not on Shop.Core
 // - Shop.Web is the startup project with its `http` profile first
 // - on Shop.Web: the templates are missing, Install runs `dotnet new install Aspire.ProjectTemplates`; the question names the two projects;
 //   Shop.AppHost and Shop.ServiceDefaults appear in the tree and the solution; AppHost.cs registers shop-web by path; Shop.Web references
 //   ServiceDefaults and its Program.cs has AddServiceDefaults() and MapDefaultEndpoints(); the startup project is "Shop.AppHost: https"
-//   (not the http profile Shop.Web had); the missing Aspire CLI is named
+//   (not the http profile Shop.Web had); the missing Aspire CLI is offered as a global .NET tool (Install Globally only, the AppHost's
+//   version 17.0.2); after the install it is in DOTNET_CLI_HOME/.dotnet/tools and Build on Shop.AppHost (a task) finds it: no ASPIRE009
 // - on Shop.Worker: no question, no new project; registered after shop-web, AddServiceDefaults() only; the startup project stays
 // - not on Shop.AppHost or Shop.ServiceDefaults
-// - `dotnet build Shop.slnx` (with the Aspire CLI) passes
+// - `dotnet build Shop.slnx` (with that Aspire CLI on PATH) passes
 // Needs the .NET 10 SDK and nuget.org (templates, the CLI tool, the packages of the new projects). Linux and Windows.
 import { existsSync, readFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickInput, rowByName, modal, waitForToast,
-    clearToasts, isolateHome, sh, settle, part, check,
+    clearToasts, isolateHome, sh, settle, part, check, terminalText,
 } from './lib.mjs';
 
 const ENTRY = 'Add .NET Aspire Orchestrator Support...';
@@ -28,9 +29,9 @@ process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
 process.env.DOTNET_NOLOGO = '1';
 // An `aspire` of the machine on PATH would hide the missing-CLI hint
 process.env.PATH = process.env.PATH.split(delimiter).filter(dir => !['aspire', 'aspire.exe'].some(exe => existsSync(join(dir, exe)))).join(delimiter);
-const cliDir = join(ws.work, 'aspire-cli');
-const cli = await sh(ws, `dotnet tool install Aspire.Cli --version 17.0.2 --tool-path "${cliDir}" 2>&1`);
-check('the Aspire CLI installs into the work folder', /successfully installed/.test(cli), cli.slice(-600));
+// Where `dotnet tool install -g` puts it with this DOTNET_CLI_HOME
+const cliDir = join(home, '.dotnet', 'tools');
+const cliFile = join(cliDir, process.platform === 'win32' ? 'aspire.exe' : 'aspire');
 
 const read = file => existsSync(join(ws.folder, file)) ? readFileSync(join(ws.folder, file), 'utf8') : '';
 
@@ -82,7 +83,13 @@ try {
         check('Shop.Web/Program.cs calls AddServiceDefaults() after CreateBuilder and MapDefaultEndpoints() before Run',
             /CreateBuilder\(args\);\s+builder\.AddServiceDefaults\(\);[\s\S]*app\.MapDefaultEndpoints\(\);\s+app\.Run\(\);/.test(program), program);
         check('the startup project is "Shop.AppHost: https" (the AppHost\'s first profile, not Shop.Web\'s http)', await until(async () => await startup() === 'Shop.AppHost: https', 30), await startup());
-        check('the missing Aspire CLI is named', !!await waitForToast(win, /builds only with the Aspire CLI/, 20), await toastText());
+        const offer = await modal(win, 30);
+        check('the missing Aspire CLI is offered as a global .NET tool in the AppHost\'s version, Install Globally only',
+            !!offer && offer.text.includes('dotnet tool install -g Aspire.Cli --version 17.0.2') && offer.text.includes('get.aspire.dev')
+            && offer.buttons.includes('Install Globally') && !offer.buttons.includes('Install for this Repository'), JSON.stringify(offer && { text: offer.text, buttons: offer.buttons }));
+        await offer?.press('Install Globally');
+        check('it says the Aspire CLI is installed', !!await waitForToast(win, /The Aspire CLI is installed as a global \.NET tool; Shop\.AppHost builds with it now/, 300), await toastText());
+        check('the Aspire CLI is in DOTNET_CLI_HOME/.dotnet/tools', existsSync(cliFile));
         await clearToasts(win);
     });
 
@@ -98,6 +105,14 @@ try {
         check('Shop.Worker/Program.cs calls AddServiceDefaults() and no MapDefaultEndpoints()', /builder\.AddServiceDefaults\(\);/.test(program) && !/MapDefaultEndpoints/.test(program), program);
         check('the startup project stays "Shop.AppHost: https"', await startup() === 'Shop.AppHost: https', await startup());
         await clearToasts(win);
+    });
+
+    await part('Build of the AppHost finds the new Aspire CLI', async () => {
+        // The task's terminal gets the tools folder through the extension's environment variable collection: VS Code's PATH lacks it
+        await contextMenu(win, tree, 'Shop.AppHost', ['Build']);
+        const ended = await until(async () => /Build succeeded|ASPIRE009|error|Terminal will be reused|press any key/i.test(await terminalText(win)), 300);
+        const text = (await terminalText(win)).replace(/\s+/g, ' ');
+        check('Build on Shop.AppHost passes (no ASPIRE009)', ended && /Build succeeded|0 Error\(s\)/.test(text) && !/ASPIRE009/.test(text), text.slice(-1500));
     });
 
     await part('not on the AppHost or ServiceDefaults', async () => {

@@ -101,4 +101,25 @@ describe('ensureTool', () => {
         expect(own.appendLine).toHaveBeenCalledWith('installed');
         expect(mockOutput.appendLine).not.toHaveBeenCalled();
     });
+
+    it('scopes: only the allowed ones are offered, and a tool found in another scope does not count (the Aspire CLI must be on PATH)', async () => {
+        (findTool as jest.Mock).mockResolvedValue({ id: 'aspire.cli', scope: 'local', restored: true });
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
+        expect(await ensureTool({ packageId: 'Aspire.Cli', cwd: '/repo', question: QUESTION, scopes: ['global'] })).toBe('global');
+        expect(mockWindow.showWarningMessage).toHaveBeenCalledWith(QUESTION, { modal: true }, 'Install Globally');
+        expect(installTool).toHaveBeenCalledWith('Aspire.Cli', 'global', { cwd: '/repo', manifestDir: '/repo' });
+    });
+
+    it('a found tool of an allowed scope is used', async () => {
+        (findTool as jest.Mock).mockResolvedValue({ id: 'aspire.cli', scope: 'global', restored: true });
+        expect(await ensureTool({ packageId: 'Aspire.Cli', cwd: '/repo', question: QUESTION, scopes: ['global'] })).toBe('global');
+        expect(mockWindow.showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it('installs the version asked for', async () => {
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
+        await ensureTool({ packageId: 'Aspire.Cli', cwd: '/repo', question: QUESTION, scopes: ['global'], version: '17.0.2' });
+        expect(installTool).toHaveBeenCalledWith('Aspire.Cli', 'global', { cwd: '/repo', manifestDir: '/repo', version: '17.0.2' });
+    });
 });
