@@ -35,6 +35,18 @@ export class NuGetWebview {
     <link href="${codiconsCss}" rel="stylesheet">
     <style>
         ${allScrollbarsCss()}
+        /* The theme's text, background and font for every text of the page (the NuGet manager and .NET Tools): a text without a
+           colour of its own must not fall back to the browser's black, whatever VS Code's default webview styles set */
+        body {
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+            font-family: var(--vscode-font-family);
+            font-size: var(--vscode-font-size);
+        }
+        button, input, select, textarea {
+            color: inherit;
+            font-family: inherit;
+        }
         @keyframes loading-progress {
             0% {
                 transform: translateX(-100%);

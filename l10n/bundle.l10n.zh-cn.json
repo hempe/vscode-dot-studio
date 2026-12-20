@@ -1433,10 +1433,8 @@
   "Installed globally: {0}": "已全局安装：{0}",
   "Install for": "安装范围",
   "Install for:": "安装范围：",
-  "No .NET tools are installed": "未安装任何 .NET 工具",
   "No .NET tools found": "未找到 .NET 工具",
   "Not known (the package could not be read).": "未知 (无法读取包)。",
-  "No tool manifest yet: installing a tool for the repository creates one in {0}.": "尚无工具清单：为仓库安装工具时会在 {0} 中创建一个。",
   "(not restored on this machine)": "(未在此计算机上还原)",
   "Not restored on this machine: {0}": "未在此计算机上还原：{0}",
   "Reading the commands from the package...": "正在从包中读取命令...",
@@ -1586,5 +1584,10 @@
   "The reference from {0} to {1} could not be added: {2}": "无法添加从 {0} 到 {1} 的引用：{2}",
   "The ServiceDefaults project for {0}": "{0} 的 ServiceDefaults 项目",
   "Show REST Client": "显示 REST Client",
-  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "还安装了 REST Client 扩展：两者都会发送 .http 文件中的请求，因此每个请求上方有两个链接。此扩展的客户端读取 Visual Studio 的 .http 格式；可以为此工作区关闭 REST Client（在其页面上选择“禁用(工作区)”）。"
+  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "还安装了 REST Client 扩展：两者都会发送 .http 文件中的请求，因此每个请求上方有两个链接。此扩展的客户端读取 Visual Studio 的 .http 格式；可以为此工作区关闭 REST Client（在其页面上选择“禁用(工作区)”）。",
+  "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.": "此仓库还没有 .NET 工具 (没有工具清单)。为仓库安装工具时会在 {0} 中创建清单。",
+  "Repository tools (tool manifest)": "仓库工具 (工具清单)",
+  "No tools in the tool manifest": "工具清单中没有工具",
+  "Global tools (for me only)": "全局工具 (仅限我)",
+  "No global tools": "没有全局工具"
 }
