@@ -1094,36 +1094,15 @@ fi
 
 if wants gif-entity-framework; then
     scene_start gif-entity-framework
-    # Shop.Web gets a DbContext with two migrations (SQLite) and dotnet-ef in a tool manifest, in the work copy only:
-    # Shop.Web is put back, the manifest deleted and the packages restored afterwards. Needs nuget.org
+    # Shop.Web gets a second migration (AddOrders) next to the sample's InitialCreate, in the work copy only:
+    # Shop.Web is put back and the packages restored afterwards. Needs nuget.org
     cp -r "$SOLUTION/src/Shop.Web" "$WORK/Shop.Web.orig"
     web="$SOLUTION/src/Shop.Web"
-    (cd "$SOLUTION" && dotnet new tool-manifest >/dev/null && dotnet tool install dotnet-ef --version 10.0.13 >/dev/null)
-    sed -i 's|<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />|&\n    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" PrivateAssets="all" />|' "$web/Shop.Web.csproj"
-    mkdir -p "$web/Data"
-    cat > "$web/Data/ShopDbContext.cs" <<'CS'
-using Microsoft.EntityFrameworkCore;
-
-namespace Shop.Web.Data;
-
-public class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbContext(options)
-{
-    public DbSet<Customer> Customers => Set<Customer>();
-}
-
-public class Customer
-{
-    public int Id { get; set; }
-    public required string Name { get; set; }
-}
-CS
-    sed -i '1i using Microsoft.EntityFrameworkCore;\nusing Shop.Web.Data;\n' "$web/Program.cs"
-    sed -i 's|^builder.Services.AddRazorPages();|&\nbuilder.Services.AddDbContext<ShopDbContext>(options => options.UseSqlite("Data Source=shop.db"));|' "$web/Program.cs"
-    (cd "$web" && dotnet restore -v q >/dev/null && dotnet ef migrations add InitialCreate >/dev/null)
-    # The second migration adds a table
+    # The sample has ShopDbContext (Customers), the InitialCreate migration and dotnet-ef in its tool manifest
+    (cd "$SOLUTION" && dotnet tool restore >/dev/null)
     sed -i 's|^    public DbSet<Customer> Customers => Set<Customer>();|&\n    public DbSet<OrderRecord> Orders => Set<OrderRecord>();|' "$web/Data/ShopDbContext.cs"
     printf '\npublic class OrderRecord\n{\n    public int Id { get; set; }\n    public int CustomerId { get; set; }\n    public decimal Total { get; set; }\n}\n' >> "$web/Data/ShopDbContext.cs"
-    (cd "$web" && dotnet ef migrations add AddOrders >/dev/null)
+    (cd "$web" && dotnet restore -v q >/dev/null && dotnet ef migrations add AddOrders >/dev/null)
     sleep 5
     reset
     command "Notifications: Clear All Notifications" 1
@@ -1165,7 +1144,7 @@ CS
     command "View: Close All Editors" 1
     command "Terminal: Kill All Terminals" 2
     command "Notifications: Clear All Notifications" 1
-    rm -rf "$web" "$SOLUTION/dotnet-tools.json"
+    rm -rf "$web"
     cp -r "$WORK/Shop.Web.orig" "$web"
     (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
     sleep 5
