@@ -73,20 +73,34 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 - [ ] Manual checks only a person can do (in manual-testing.md: Visual Studio opening our container profiles, the Aspire install command on Windows, Blazor in Edge/Chrome on Windows, …)
 - [ ] Screenshots and GIFs, last: the `.resx` editor, the container publish form, Blazor WebAssembly debugging, Aspire (dashboard, F5 through the Aspire extension), variable values in the editor, the missing-runtime message (exists: tests-missing-runtime.png), the `.editorconfig` hint — new `capture.sh` scenes, then a full capture run (ideally after capture.sh runs scenes in parallel) Places named by the docs pass (2026-12-19): resx-editor.md top (the table with culture columns and a missing translation); publish.md "Container registry" (the form, pushed/failed status); run-and-debug.md "Blazor WebAssembly" (a breakpoint in Counter.razor) and "Variable values in the editor"; code-analysis.md "From Ctrl+." (the .editorconfig hint); tests.md "When a test project changes" (a framework item "not built yet").
 
-## 1.7: our own C# layer (exploration first, decided 2026-12-19)
+## 1.7: the next Visual Studio parity step (decided 2026-12-20)
 
-What the C# extensions cost us (see "Our own C# language server and debugger" under On request) is explored before anything is planned; three probes run in parallel, each with a written report on its own branch:
+1.5 brought most of Visual Studio's day-to-day tools; 1.7 closes the gaps a Visual Studio user still notices. Work starts after 1.5.0 has shipped.
 
-- [ ] **Our own Roslyn language server** (probe `probe/own-roslyn-ls`): run `Microsoft.CodeAnalysis.LanguageServer` ourselves, without a C# extension; what works, what the C# extension adds on top that we would rebuild (Razor, project system, context picker), measured against it
-- [ ] **Our own debugger** (probe `probe/own-debugger`): netcoredbg or clrdbg behind our own debug type for F5, Ctrl+F5, Attach and Debug Test; per capability against vsdbg and the Open VSX extension's netcoredbg
-- [ ] **DotRush revisited** (probe `probe/dotrush-2`): what changed since the probe of 2026-12-16 (Razor, our refactorings in its server), support it as a third choice or not
-- [ ] Decision from the three reports (the user): what 1.7 builds, if anything
+Goal:
+
+1. [ ] **Properties per file** (M): Visual Studio's Properties window (F4) for a file in the Solution Explorer: Build Action, Copy to Output Directory, Custom Tool and the other item metadata Visual Studio shows, written into the project file like Visual Studio does (an `Update` item for globbed files, the item's own metadata otherwise); today only Edit Project File or Exclude / Include From Project
+2. [ ] **Exception Settings window** (M, probe 2026-12-17 `docs/superpowers/plans/2026-12-17-exception-settings-probe.md` on branch `probe/exception-settings`): Visual Studio's list of exception types to break on (thrown / user-unhandled), plus Break when this type is thrown / Don't break on this type from an exception stop; today the Breakpoints section's filters with a condition
+3. [ ] **Configure Service Reference** (S-M): change a WCF reference's address and options (namespace, collection types, reuse types) like Visual Studio's dialog, instead of editing `ConnectedService.json`
+
+Stretch goal:
+
+4. [ ] **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
+
+Stretch-stretch goal:
+
+5. [ ] **Packages per target framework** (L, hard and error prone, see "Per-framework packages" under On request): evaluate every framework of a multi-targeted project and show each framework's packages in the tree, the NuGet manager and the update confirmation; edits respect the conditions
+
+Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last).
 
 ## 1.9 (later)
 
+- [ ] **Our own C# layer** (L+L; the three probes of 2026-12-19 on branches `probe/own-roslyn-ls`, `probe/own-debugger`, `probe/dotrush-2`, reports in their `docs/superpowers/plans/2026-12-19-*.md`): our own Roslyn language server and debugger (clrdbg first, netcoredbg as fallback) as an opt-in next to the C# extensions; Razor's HTML side; what it removes (the menu entries we can't hide, the second test runner, the unreadable project context, the `codeActions.exclude` workaround). Not Visual Studio parity by itself, but the way to it for:
+- [ ] **Edit and Continue / Hot Reload while debugging** (XL): no C# extension's debugger can; our own debugger could, through a Hot Reload request over DAP (netcoredbg applies deltas only over MI today; see "Upstream fixes we can contribute")
+- [ ] **DotRush** as a third choice: stays On request (Razor, its own Test Explorer, .NET 11 generators block it; the refactorings run in its server since the 2026-12-19 probe)
 - Wait for an issue: Go to Base for members, Value Tracking (through our server extension), live source-generator output, test-data inlay hints. Skip: postfix templates, smart completion, `.DotSettings`, JetBrains annotations, ReSharper Build
 
-Not planned for a version: Docker support / F5 inside a container (On request below: the team runs integration tests with Podman through Testcontainers, transparently); DotRush (#27, own branch, parked under On request).
+Not planned for a version: Ctrl+F5 with Hot Reload as a setting (Start with dotnet watch (Hot Reload) already does it; On request).
 
 ## Upstream fixes we can contribute
 
