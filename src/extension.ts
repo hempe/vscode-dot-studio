@@ -39,6 +39,7 @@ import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
+import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { EditorConfigHint } from './services/code/editorConfigHint';
 import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
 import { isAspireAppHostFile } from './services/debug/aspire/aspireAppHost';
@@ -115,6 +116,8 @@ export function activate(context: vscode.ExtensionContext) {
     void checkCSharpExtension(context);
     initDevCertCheck(context);
     registerInlineValues(context);
+    // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
+    ExceptionBreakpoints.register(context);
     // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)
     registerHttpClient(context);
     registerEndpointsExplorer(context);
@@ -465,6 +468,9 @@ export function activate(context: vscode.ExtensionContext) {
             solutionWebviewProvider.refresh();
         }),
         vscode.commands.registerCommand('shinobi.debug.attachToProcess', async () => (await features.attach()).attachToProcess()),
+        vscode.commands.registerCommand('shinobi.debug.exceptionSettings', async () => (await features.exceptionSettings()).ExceptionSettingsPanel.show()),
+        vscode.commands.registerCommand('shinobi.debug.breakWhenThrown', async () => (await features.exceptionSettings()).breakWhenThrown()),
+        vscode.commands.registerCommand('shinobi.debug.dontBreakOnType', async () => (await features.exceptionSettings()).dontBreakOnType()),
         vscode.commands.registerCommand('shinobi.debug.startWithHotReload', async () => (await features.hotReload()).startWithHotReload()),
         vscode.commands.registerCommand('shinobi.debug.trustDevCertificate', () => trustDevCertificate()),
         vscode.commands.registerCommand('shinobi.solution.selectStartupProfile', () => selectStartupProfile()),

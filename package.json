@@ -602,6 +602,21 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.debug.exceptionSettings",
+        "title": "%command.shinobi.debug.exceptionSettings.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.breakWhenThrown",
+        "title": "%command.shinobi.debug.breakWhenThrown.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.dontBreakOnType",
+        "title": "%command.shinobi.debug.dontBreakOnType.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.configurationManager.open",
         "title": "%command.shinobi.configurationManager.open.title%",
         "category": ".NET"
@@ -1950,6 +1965,14 @@
       ],
       "commandPalette": [
         {
+          "command": "shinobi.debug.breakWhenThrown",
+          "when": "shinobi.debug.stoppedOnException && !shinobi.debug.stoppedExceptionBreaksWhenThrown"
+        },
+        {
+          "command": "shinobi.debug.dontBreakOnType",
+          "when": "shinobi.debug.stoppedOnException && shinobi.debug.stoppedExceptionMode != unhandled"
+        },
+        {
           "command": "shinobi.refactor.extractInterface",
           "when": "false"
         },
@@ -2390,6 +2413,23 @@
           "when": "false"
         }
       ],
+      "debug/callstack/context": [
+        {
+          "command": "shinobi.debug.breakWhenThrown",
+          "when": "shinobi.debug.stoppedOnException && !shinobi.debug.stoppedExceptionBreaksWhenThrown",
+          "group": "z_shinobi_exceptions@1"
+        },
+        {
+          "command": "shinobi.debug.dontBreakOnType",
+          "when": "shinobi.debug.stoppedOnException && shinobi.debug.stoppedExceptionMode != unhandled",
+          "group": "z_shinobi_exceptions@2"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings",
+          "when": "debugType == coreclr",
+          "group": "z_shinobi_exceptions@3"
+        }
+      ],
       "view/title": [
         {
           "command": "shinobi.endpoints.refresh",
@@ -2578,6 +2618,11 @@
       ]
     },
     "keybindings": [
+      {
+        "command": "shinobi.debug.exceptionSettings",
+        "key": "ctrl+alt+e",
+        "when": "shinobi.workspaceHasDotnetFiles"
+      },
       {
         "command": "shinobi.renameSymbol",
         "key": "f2",

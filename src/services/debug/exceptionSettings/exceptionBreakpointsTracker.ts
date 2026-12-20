@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { logger } from '../../../core/logger';
 import {
-    DEFAULT_FILTER_IDS, ExceptionBreakpointsArgs, FilterIds, editorFiltersOf, exceptionTypeOf, filterIdsOf, isDefault, mergeRequest,
+    DEFAULT_FILTER_IDS, ExceptionBreakpointsArgs, FilterIds, breaksOn, editorFiltersOf, exceptionTypeOf, filterIdsOf, isDefault, mergeRequest,
 } from './exceptionFilters';
 import { ExceptionDebugger, ExceptionSettingsStore } from './exceptionSettingsStore';
 
@@ -12,6 +12,10 @@ const DEBUG_TYPES = ['coreclr'];
 
 /** Context key: the full type name of the exception the debugger stopped on (empty when not stopped on one) */
 export const STOPPED_EXCEPTION_CONTEXT = 'shinobi.debug.stoppedOnException';
+/** Context key: why the debugger stopped on it (DAP's breakMode: `always`, `userUnhandled`, `unhandled`) */
+export const STOPPED_EXCEPTION_MODE_CONTEXT = 'shinobi.debug.stoppedExceptionMode';
+/** Context key: true when the settings already break when the stopped exception's type is thrown */
+export const STOPPED_EXCEPTION_BREAKS_CONTEXT = 'shinobi.debug.stoppedExceptionBreaksWhenThrown';
 
 /** The exception a session stopped on, for Break When Thrown / Don't Break on This Type */
 export interface StoppedException {
@@ -52,7 +56,10 @@ export class ExceptionBreakpoints {
         const factory: vscode.DebugAdapterTrackerFactory = { createDebugAdapterTracker: session => this.trackerFor(session) };
         context.subscriptions.push(
             ...DEBUG_TYPES.map(type => vscode.debug.registerDebugAdapterTrackerFactory(type, factory)),
-            ExceptionSettingsStore.onDidChange(() => void this.applyToRunningSessions()),
+            ExceptionSettingsStore.onDidChange(() => {
+                void this.applyToRunningSessions();
+                this.updateContext();
+            }),
             vscode.debug.onDidTerminateDebugSession(session => {
                 this.sessions.delete(session.id);
                 if (this.stoppedOn?.session.id === session.id) {
@@ -160,7 +167,16 @@ export class ExceptionBreakpoints {
             return;
         }
         this.stoppedOn = stopped;
-        void vscode.commands.executeCommand('setContext', STOPPED_EXCEPTION_CONTEXT, stopped?.type ?? '');
+        this.updateContext();
         this.stopChanged.fire(stopped);
+    }
+
+    /** The context keys of Break When Thrown / Don't Break on This Type */
+    private static updateContext(): void {
+        const stopped = this.stoppedOn;
+        const breaks = !!stopped && breaksOn(ExceptionSettingsStore.settings, ExceptionSettingsStore.seen.filters, 'thrown', stopped.type);
+        void vscode.commands.executeCommand('setContext', STOPPED_EXCEPTION_CONTEXT, stopped?.type ?? '');
+        void vscode.commands.executeCommand('setContext', STOPPED_EXCEPTION_MODE_CONTEXT, stopped?.breakMode ?? '');
+        void vscode.commands.executeCommand('setContext', STOPPED_EXCEPTION_BREAKS_CONTEXT, breaks);
     }
 }

@@ -51,6 +51,11 @@ export class ExceptionSettingsStore {
         };
     }
 
+    /** True once a debug session has shown the Breakpoints section's filters (before, `seen` is the debugger's defaults) */
+    static get hasSeen(): boolean {
+        return this.state?.get<SeenFilters>(EDITOR_KEY) !== undefined;
+    }
+
     static async setSeen(seen: SeenFilters): Promise<void> {
         if (JSON.stringify(seen) === JSON.stringify(this.state?.get(EDITOR_KEY))) {
             return;

@@ -117,6 +117,15 @@ export const serviceReferences = () => import(/* webpackChunkName: "service-refe
 export const grpcReferences = () => import(/* webpackChunkName: "service-references" */ '../services/grpc/grpcReferenceService');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');
+/** Exception Settings: the window, and Break When Thrown / Don't Break on This Type from an exception stop */
+export const exceptionSettings = lazy(async () => {
+    const { ExceptionSettingsPanel } = await import(/* webpackChunkName: "exception-settings" */ '../webview/providers/ExceptionSettingsPanel');
+    const commands = await import(/* webpackChunkName: "exception-settings" */ '../services/debug/exceptionSettings/exceptionSettingsCommands');
+    if (context) {
+        ExceptionSettingsPanel.extensionUri ??= context.extensionUri;
+    }
+    return { ExceptionSettingsPanel, ...commands };
+});
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */
