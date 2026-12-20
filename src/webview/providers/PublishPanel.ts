@@ -205,7 +205,7 @@ export class PublishPanel {
                         void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', folder));
                     }
                 }
-                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(configuration ? { configuration } : {}) }));
+                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;
                 if (succeeded) {
                     await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });

@@ -272,7 +272,7 @@ describe('Publish tab', () => {
             mockRunTask.mockResolvedValue(0);
             await open();
             await panel().receive({ type: 'publish', profile: 'localhost_5000' });
-            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'localhost_5000', configuration: 'Debug' }]);
+            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'localhost_5000', container: true, configuration: 'Debug' }]);
             expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'localhost_5000', succeeded: true });
         });
 

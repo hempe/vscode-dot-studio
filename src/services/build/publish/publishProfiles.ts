@@ -321,7 +321,7 @@ export function containerImageName(settings: ContainerSettings, defaultRepositor
 /** The .tar.gz file the SDK writes for ContainerArchiveOutputPath: the path itself, or `<repository>.tar.gz` in that folder */
 export function containerArchiveFile(projectPath: string, archiveOutputPath: string, repository: string): string {
     const target = publishDirOf(projectPath, archiveOutputPath);
-    return /\.tar\.gz$/i.test(archiveOutputPath.trim()) ? target : path.join(target, `${repository.split('/').pop()}.tar.gz`);
+    return /\.tar\.gz$/i.test(archiveOutputPath.trim()) ? target : path.join(target, ...`${repository}.tar.gz`.split('/'));
 }
 
 const sdksOf = (projectXml: string) => projectSdks(withoutComments(projectXml));

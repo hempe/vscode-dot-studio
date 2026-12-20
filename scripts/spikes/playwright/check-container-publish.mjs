@@ -185,9 +185,10 @@ try {
         const file = join(cliDir, 'Properties/PublishProfiles/ContainerProfile.pubxml');
         check('the profile has the image name, the tag and the base image', await until(() => /<ContainerRepository>team\/shop-cli<\/ContainerRepository>/.test(xml(file))
             && /<PublishImageTag>v1<\/PublishImageTag>/.test(xml(file)) && /<ContainerBaseImage>mcr\.microsoft\.com\/dotnet\/aspnet:10\.0<\/ContainerBaseImage>/.test(xml(file))), xml(file));
-        const shown = await summary();
-        check('the summary: image team/shop-cli:v1, the base image, the file shop-cli.tar.gz', shown['Image'] === 'team/shop-cli:v1' && shown['Base image'] === 'mcr.microsoft.com/dotnet/aspnet:10.0'
-            && (shown['Image file'] ?? '').endsWith('shop-cli.tar.gz'), JSON.stringify(shown));
+        const summaryOk = shown => shown['Image'] === 'team/shop-cli:v1' && shown['Base image'] === 'mcr.microsoft.com/dotnet/aspnet:10.0'
+            && /bin[\\/]container[\\/]team[\\/]shop-cli\.tar\.gz$/.test(shown['Image file'] ?? '');
+        check('the summary: image team/shop-cli:v1, the base image, the file bin/container/team/shop-cli.tar.gz (where the SDK writes it)',
+            await until(async () => summaryOk(await summary())), JSON.stringify(await summary()));
 
         const before = readFileSync(cliFile, 'utf8');
         const publish = panel.getByRole('button', { name: 'Publish', exact: true });
@@ -214,11 +215,12 @@ try {
         ask = await modal(win, 20);
         await ask?.press('Add and Publish');
         check('Add and Publish writes EnableSdkContainerSupport into the project file', await until(() => /<EnableSdkContainerSupport>true<\/EnableSdkContainerSupport>/.test(readFileSync(cliFile, 'utf8'))), readFileSync(cliFile, 'utf8'));
-        check('and publishes: "Saved ... shop-cli.tar.gz"', await until(async () => /Saved .*shop-cli\.tar\.gz\./.test(await body()) || /Publish failed/.test(await body()), 480)
+        check('and publishes: "Saved ... team/shop-cli.tar.gz"', await until(async () => /Saved .*team[\\/]shop-cli\.tar\.gz\./.test(await body()) || /Publish failed/.test(await body()), 480)
             && /Saved/.test(await body()), (await body()).slice(0, 500));
-        const archive = join(cliDir, 'bin/container/shop-cli.tar.gz');
+        // The SDK puts an image name with a path into subfolders; a console app needs the PublishContainer target (it ignores WebPublishMethod)
+        const archive = join(cliDir, 'bin/container/team/shop-cli.tar.gz');
         const names = existsSync(archive) ? tarNames(archive) : [];
-        check('bin/container/shop-cli.tar.gz is an image archive', names.includes('manifest.json'), JSON.stringify(names.slice(0, 12)));
+        check('bin/container/team/shop-cli.tar.gz is an image archive', names.includes('manifest.json'), JSON.stringify(names.slice(0, 12)));
         const tarText = existsSync(archive) ? (() => { let data = readFileSync(archive); if (data[0] === 0x1f && data[1] === 0x8b) data = gunzipSync(data); return data.toString('latin1'); })() : '';
         check('tagged team/shop-cli:v1', tarText.includes('team/shop-cli:v1'), '');
         check('on the base image asked for (aspnet: its ASPNET_VERSION in the image config)', /ASPNET_VERSION=/.test(tarText), '');
@@ -226,7 +228,7 @@ try {
         await panel.getByText('Open folder', { exact: true }).click();
         const opened = () => existsSync(join(ws.work, 'opened-urls.log')) ? readFileSync(join(ws.work, 'opened-urls.log'), 'utf8') : '';
         if (process.platform === 'linux') {
-            check('Open folder opens bin/container', await until(() => /Shop\.Cli\/bin\/container/.test(opened()), 10), opened());
+            check('Open folder opens bin/container/team', await until(() => /Shop\.Cli\/bin\/container\/team/.test(opened()), 10), opened());
         }
     });
 

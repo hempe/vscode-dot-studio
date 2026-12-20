@@ -86,21 +86,7 @@ try {
         check('no name is asked', !quick, quick ? await quick.innerText() : '');
     });
 
-    await part('menus', async () => {
-        const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
-        check('Shop.Web has the Entity Framework submenu with its eight items',
-            ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
-                .every(l => webMenu.includes(l)), JSON.stringify(webMenu));
-        const plain = await menuLabels(win, tree, 'Shop.Plain');
-        check('Shop.Plain (no Entity Framework package) has no such submenu', plain.length > 0 && !plain.includes('Entity Framework'), JSON.stringify(plain));
-        const data = await menuLabels(win, tree, 'Shop.Data');
-        check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
-    });
-
     await part('install for this repository, then the command goes on; the name is checked', async () => {
-        // The menus of the part before close first: a right-click while one is closing opened none
-        await win.keyboard.press('Escape');
-        await win.waitForTimeout(1500);
         await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
         const question = await modal(win, 60);
         check('the question to install dotnet-ef again', !!question && /need the dotnet-ef tool/.test(question.text), question?.text ?? await toastText());
@@ -121,6 +107,18 @@ try {
         check('Escape: no migration', migrations().length === 0, JSON.stringify(migrations()));
         await clearToasts(win);
     });
+
+    await part('menus', async () => {
+        const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
+        check('Shop.Web has the Entity Framework submenu with its eight items',
+            ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
+                .every(l => webMenu.includes(l)), JSON.stringify(webMenu));
+        const plain = await menuLabels(win, tree, 'Shop.Plain');
+        check('Shop.Plain (no Entity Framework package) has no such submenu', plain.length > 0 && !plain.includes('Entity Framework'), JSON.stringify(plain));
+        const data = await menuLabels(win, tree, 'Shop.Data');
+        check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
+    });
+    await win.waitForTimeout(1500);
 
     await part('library without a startup project', async () => {
         await contextMenu(win, tree, 'Shop.Data', ef(['Add Migration...']));
