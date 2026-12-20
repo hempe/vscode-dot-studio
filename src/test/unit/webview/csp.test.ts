@@ -43,6 +43,22 @@ describe('layout of the Solution Explorer shell', () => {
     });
 });
 
+describe('colours of the NuGet manager and .NET Tools shell', () => {
+    it.each(['packages', 'tools'])('the %s page takes text, background and font from the theme, not the browser defaults', view => {
+        jest.isolateModules(() => {
+            jest.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
+            const { NuGetWebview } = require('../../../webview/providers/views/NuGetWebview');
+            const html = NuGetWebview.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }, false, view) as string;
+            const body = /\bbody\s*\{([^}]*)\}/.exec(html)?.[1] ?? '';
+            expect(body).toMatch(/(^|[;\s])color:\s*var\(--vscode-foreground\)/);
+            expect(body).toMatch(/background-color:\s*var\(--vscode-editor-background\)/);
+            expect(body).toMatch(/font-family:\s*var\(--vscode-font-family\)/);
+            // vscrui's tabs and the plain buttons and inputs take the page's colour
+            expect(html).toMatch(/button,\s*input,\s*select,\s*textarea\s*\{[^}]*color:\s*inherit/);
+        });
+    });
+});
+
 describe('hover of the Solution Explorer toolbar', () => {
     it('has hover rules for its buttons in the shell and for the menu items in the menu component', () => {
         jest.isolateModules(() => {

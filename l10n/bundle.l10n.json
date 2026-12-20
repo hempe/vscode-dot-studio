@@ -1433,10 +1433,8 @@
   "Installed globally: {0}": "Installed globally: {0}",
   "Install for": "Install for",
   "Install for:": "Install for:",
-  "No .NET tools are installed": "No .NET tools are installed",
   "No .NET tools found": "No .NET tools found",
   "Not known (the package could not be read).": "Not known (the package could not be read).",
-  "No tool manifest yet: installing a tool for the repository creates one in {0}.": "No tool manifest yet: installing a tool for the repository creates one in {0}.",
   "(not restored on this machine)": "(not restored on this machine)",
   "Not restored on this machine: {0}": "Not restored on this machine: {0}",
   "Reading the commands from the package...": "Reading the commands from the package...",
@@ -1586,5 +1584,10 @@
   "The reference from {0} to {1} could not be added: {2}": "The reference from {0} to {1} could not be added: {2}",
   "The ServiceDefaults project for {0}": "The ServiceDefaults project for {0}",
   "Show REST Client": "Show REST Client",
-  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page)."
+  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).",
+  "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.": "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.",
+  "Repository tools (tool manifest)": "Repository tools (tool manifest)",
+  "No tools in the tool manifest": "No tools in the tool manifest",
+  "Global tools (for me only)": "Global tools (for me only)",
+  "No global tools": "No global tools"
 }

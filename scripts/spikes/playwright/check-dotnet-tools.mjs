@@ -80,11 +80,62 @@ try {
         if (!manager) return;
         // VS Code writes the drive letter in lower case (Uri.fsPath: c:\...), node in upper case
         const shown = (await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().innerText().catch(() => '')).trim();
+        const body = await manager.locator('body').innerText();
+        check('Installed has the section of the repository\'s tools and the one of the global tools', /Repository tools \(tool manifest\) \(1\)/.test(body) && /Global tools \(for me only\) \(0\)/.test(body), body.slice(0, 600));
         check('it names the manifest of the repository', samePath(shown, manifestPath), `${shown} vs ${manifestPath}`);
         const row = manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first();
         check('Installed lists demo-tool as the repository\'s (restored now)', await until(async () => /Repository \(tool manifest\)(?!, not restored)/.test(await row.innerText().catch(() => '')), 60), await row.innerText().catch(() => ''));
         await row.click();
         check('its details show the command as it is typed', await until(async () => await manager.getByText('dotnet demo-tool', { exact: true }).count() > 0, 20));
+    });
+
+    await part('readable in every theme', async () => {
+        if (!manager) return;
+        const settingsPath = join(ws.work, 'profile/User/settings.json');
+        // Every text of the tab: its colour against the first background behind it (the page's when none is set), WCAG contrast
+        const texts = () => manager.evaluate(() => {
+            const rgb = text => (/rgba?\(([^)]+)\)/.exec(text)?.[1] ?? '0,0,0,0').split(',').map(Number);
+            const background = element => {
+                for (let e = element; e; e = e.parentElement) {
+                    const c = rgb(getComputedStyle(e).backgroundColor);
+                    if ((c[3] ?? 1) > 0.5) return c;
+                }
+                return rgb(getComputedStyle(document.documentElement).backgroundColor);
+            };
+            const luminance = c => 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+            function f(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }
+            const ratio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+            const named = [
+                ...[...document.querySelectorAll('[role="tab"]')].map(e => ['tab', e]),
+                ...[...document.querySelectorAll('label')].map(e => ['label', e]),
+                ...[...document.querySelectorAll('[role="option"] span, [role="option"] div')].filter(e => e.childElementCount === 0).map(e => ['row', e]),
+                ...[...document.querySelectorAll('div')].filter(e => /^(Repository tools \(tool manifest\)|Global tools \(for me only\)|Browse|Updates) \(\d+\)/.test(e.textContent ?? '') && e.childElementCount === 0).map(e => ['list title', e]),
+            ];
+            // and every other element with text of its own (the details: the tool's name, Installed for..., Commands, the description)
+            const own = [...document.querySelectorAll('body *')].filter(e => !named.some(([, n]) => n === e)
+                && [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())).map(e => ['text', e]);
+            return [...named, ...own].filter(([, e]) => (e.textContent ?? '').trim() && e.getBoundingClientRect().width > 0)
+                .map(([kind, e]) => ({ kind, text: e.textContent.trim().slice(0, 40), color: getComputedStyle(e).color, contrast: Number(ratio(rgb(getComputedStyle(e).color), background(e)).toFixed(2)) }));
+        });
+        for (const [theme, kind] of [['Default Dark Modern', /\bvs-dark\b/], ['Default Light Modern', /(^|\s)vs(\s|$)/], ['Default High Contrast', /\bhc-black\b/]]) {
+            writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(readFileSync(settingsPath, 'utf8')), 'workbench.colorTheme': theme }, null, 2));
+            const workbench = win.locator('.monaco-workbench');
+            for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class') ?? ''); i++) await win.waitForTimeout(250);
+            await win.waitForTimeout(1500);
+            const seen = [];
+            for (const tab of ['Installed', 'Browse']) {
+                await manager.getByRole('tab', { name: tab, exact: true }).click();
+                await win.waitForTimeout(1000);
+                // the details of a tool too
+                await manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first().click().catch(() => {});
+                await win.waitForTimeout(1000);
+                seen.push(...await texts());
+            }
+            const faint = seen.filter(t => t.contrast < 3);
+            check(`${theme}: the tab labels, "Package source:" and the list title are there`, ['tab', 'label', 'list title'].every(k => seen.some(t => t.kind === k)) && seen.some(t => /Package source/.test(t.text)), JSON.stringify(seen.slice(0, 8)));
+            check(`${theme}: every text of the tab has a contrast of at least 3:1 (${seen.length} texts)`, seen.length > 5 && faint.length === 0, JSON.stringify(faint.slice(0, 6)));
+        }
+        await manager.getByRole('tab', { name: 'Installed', exact: true }).click();
     });
 
     await part('updates', async () => {
