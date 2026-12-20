@@ -1586,5 +1586,11 @@
   "The reference from {0} to {1} could not be added: {2}": "无法添加从 {0} 到 {1} 的引用：{2}",
   "The ServiceDefaults project for {0}": "{0} 的 ServiceDefaults 项目",
   "Show REST Client": "显示 REST Client",
-  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "还安装了 REST Client 扩展：两者都会发送 .http 文件中的请求，因此每个请求上方有两个链接。此扩展的客户端读取 Visual Studio 的 .http 格式；可以为此工作区关闭 REST Client（在其页面上选择“禁用(工作区)”）。"
+  "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "还安装了 REST Client 扩展：两者都会发送 .http 文件中的请求，因此每个请求上方有两个链接。此扩展的客户端读取 Visual Studio 的 .http 格式；可以为此工作区关闭 REST Client（在其页面上选择“禁用(工作区)”）。",
+  "Search scaffolders": "搜索基架",
+  "No scaffolders match.": "没有匹配的基架。",
+  "Identity's pages are Razor Pages, and {0} does not register Razor Pages: add builder.Services.AddRazorPages() and app.MapRazorPages() to Program.cs, or the pages cannot be reached.": "标识的页面是 Razor 页面，而 {0} 未注册 Razor 页面：请在 Program.cs 中添加 builder.Services.AddRazorPages() 和 app.MapRazorPages()，否则无法访问这些页面。",
+  "Filter files": "筛选文件",
+  "Files to override": "要替代的文件",
+  "No files match.": "没有匹配的文件。"
 }

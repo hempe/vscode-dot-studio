@@ -151,7 +151,7 @@ export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string
         retainContextWhenHidden: true,
         localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
     });
-    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'scaffold-wizard');
+    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'scaffold-wizard', true);
     const post = (message: ScaffoldWizardMessage) => panel.webview.postMessage(message);
     let running = false;
     panel.webview.onDidReceiveMessage(async (message: ScaffoldWizardRequest) => {
