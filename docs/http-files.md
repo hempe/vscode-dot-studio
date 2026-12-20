@@ -72,7 +72,7 @@ Secrets: a value `{ "provider": "AspnetUserSecrets", "secretName": "config:ApiKe
 
 **Endpoints Explorer** is a view below the Solution Explorer (collapsed at first; it shows in workspaces with .NET projects); it goes wherever `shinobi.solutionExplorer.location` puts the Solution Explorer (left side bar, secondary side bar or VS Code's Explorer). To open it from anywhere (Visual Studio: View > Other Windows > Endpoints Explorer), run **Endpoints Explorer: Focus on Endpoints Explorer View** from the Command Palette (Ctrl+Shift+P, type `endpoints`), or **View: Open View...** > Endpoints Explorer. It lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
 
-Right-click an endpoint > **Generate Request** (or the **+** on its row) writes a request for it into `<project>.http` in the project's folder, as Visual Studio does: the file is created when it doesn't exist, starting with `@<project>_HostAddress = ` and the first URL of the project's first launch profile (`Properties/launchSettings.json`; `http://localhost:5000` without one), unless an environment defines that variable. The request:
+Right-click an endpoint > **Generate Request** (or the **+** on its row) writes a request for it into `<project>.http` in the project's folder, as Visual Studio does: the file is created when it doesn't exist, starting with `@<project>_HostAddress = ` (named as the web templates name it: `@My.Api_HostAddress` for `My.Api`, other characters than letters, digits and dots become `_`) and the first URL of the project's first launch profile (`Properties/launchSettings.json`; `http://localhost:5000` without one), unless an environment defines that variable. The request:
 
 ```http
 @id=0
@@ -82,7 +82,7 @@ Accept: application/json
 ###
 ```
 
-Route parameters become variables above it (`0` for a number constraint like `{id:int}`, `string` otherwise); a POST, PUT or PATCH gets `Content-Type: application/json` and a JSON body to fill in. The file opens with the cursor on the new request. Start the project (F5 or Ctrl+F5) and click **Send request**.
+Route parameters become variables above it (`0` for a number constraint like `{id:int}`, `string` otherwise); a POST, PUT or PATCH gets `Content-Type: application/json` and a JSON body to fill in. A `<project>.http` that is open gets the request in the editor (unsaved changes stay; a file without them is saved). The file opens with the cursor on the new request. Start the project (F5 or Ctrl+F5) and click **Send request**.
 
 How endpoints are found: the project's C# files are read (without bin and obj), not compiled, so the list is there at once and without the C# language server. Found are minimal APIs (`app.MapGet("/x", …)`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch`, with the prefixes of `MapGroup` in a variable or a chain in the same file) and controllers (`[Route]` on the class with `[controller]` and `[action]`, `[HttpGet("…")]` and the other verbs, `[AcceptVerbs]`, `~/` routes). Not found: routes built from constants or string concatenation, groups handed to another method, conventional routes (`MapControllerRoute`), endpoints of class libraries; Visual Studio finds some of these by running the app. The list follows changes of `.cs` and project files; the refresh button in the view's title reads them again.
 
