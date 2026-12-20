@@ -58,7 +58,16 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
     // The name first: asking which DbContext builds the project, which takes a moment
     let migrationName: string | undefined;
     if (action === 'addMigration') {
-        migrationName = await deps.askName(migrationNameProblem);
+        migrationName = await deps.askName(value => {
+            switch (migrationNameProblem(value)) {
+                case 'empty':
+                    return t('Enter a name');
+                case 'notClassName':
+                    return t('Use letters, digits and underscores, not starting with a digit (the name becomes a class name)');
+                default:
+                    return undefined;
+            }
+        });
         if (!migrationName) {
             return;
         }

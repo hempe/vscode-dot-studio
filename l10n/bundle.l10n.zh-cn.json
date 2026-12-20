@@ -1589,5 +1589,6 @@
   "Repository tools (tool manifest)": "仓库工具 (工具清单)",
   "No tools in the tool manifest": "工具清单中没有工具",
   "Global tools (for me only)": "全局工具 (仅限我)",
-  "No global tools": "没有全局工具"
+  "No global tools": "没有全局工具",
+  "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)": "请使用字母、数字和下划线，且不能以数字开头（该名称会成为类名）"
 }
