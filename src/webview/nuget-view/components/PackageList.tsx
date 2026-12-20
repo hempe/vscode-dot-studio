@@ -187,6 +187,7 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             <span style={{
                                                 fontWeight: 500,
                                                 fontSize: '13px',
+                                                overflowWrap: 'anywhere',
                                                 color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-foreground)'
                                             }}>
                                                 {pkg.id}

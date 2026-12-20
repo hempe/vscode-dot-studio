@@ -92,6 +92,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                         </div>
                         <div style={{
                             flex: 1,
+                            minWidth: 0,
+                            overflowWrap: 'anywhere',
                             padding: '8px 12px',
                             color: 'var(--vscode-foreground)'
                         }}>
@@ -118,6 +120,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                         </div>
                         <div style={{
                             flex: 1,
+                            minWidth: 0,
+                            overflowWrap: 'anywhere',
                             padding: '8px 12px',
                             color: 'var(--vscode-foreground)'
                         }}>
@@ -145,6 +149,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                             </div>
                             <div style={{
                                 flex: 1,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere',
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>
@@ -173,6 +179,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                             </div>
                             <div style={{
                                 flex: 1,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere',
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>
@@ -201,6 +209,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                             </div>
                             <div style={{
                                 flex: 1,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere',
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>
@@ -229,6 +239,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                             </div>
                             <div style={{
                                 flex: 1,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere',
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>
@@ -266,6 +278,8 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                             </div>
                             <div style={{
                                 flex: 1,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere',
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>

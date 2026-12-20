@@ -76,3 +76,12 @@ describe('PackageList: the advisory badges', () => {
         expect(screen.getByText('vulnerable: high').style.color).toBe('var(--vscode-editor-background)');
     });
 });
+
+describe('PackageList: long package ids', () => {
+    it('wraps the id (microsoft.artifacts.credentialprovider.nuget.tool ran into the version column)', () => {
+        const pkg = { id: 'microsoft.artifacts.credentialprovider.nuget.tool', currentVersion: '2.0.0', projects: [] } as any;
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()} />);
+
+        expect(screen.getByText(pkg.id).style.overflowWrap).toBe('anywhere');
+    });
+});

@@ -65,7 +65,8 @@ export class TemplateWizardWebview {
         .note { opacity: 0.8; line-height: 1.4; }
         .names { list-style: none; margin: 0 0 12px; padding: 0; }
         .names li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-        .names .name, .names input { flex: 0 1 240px; min-width: 120px; }
+        /* text boxes only: a checkbox of a list (Identity's files) was 240px wide, its box far from its name */
+        .names .name, .names input[type=text] { flex: 0 1 240px; min-width: 120px; }
         .add-row { align-items: center; }
         .add-row input { flex: 0 1 240px; }
         table.grid { border-collapse: collapse; width: 100%; margin: 8px 0; }

@@ -217,7 +217,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
         await closeEditors(win);
 
         await auditView('contoso', ws, win, 'Add New Project', async () => {
-            await contextMenu(win, tree, 'Contoso', ['Add New Project...']);
+            await contextMenu(win, tree, 'Contoso', ['Add', 'New Project...']);
             const f = remember(await newFrame(win, /Add New Project/, known, 60));
             await f.locator('[role=option]').first().waitFor({ timeout: 60000 }).catch(() => {});
             return f;
@@ -227,7 +227,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
         await closeEditors(win);
 
         await auditView('contoso', ws, win, 'Add New Item', async () => {
-            await contextMenu(win, tree, 'Shop.Web', ['Add New Item...']);
+            await contextMenu(win, tree, 'Shop.Web', ['Add', 'New Item...']);
             const f = remember(await newFrame(win, /Add New Item to/, known, 60));
             await f.locator('[role=option]').first().waitFor({ timeout: 60000 }).catch(() => {});
             return f;
@@ -238,7 +238,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
 
         // The scaffolders: the list, then each one's page (Back returns to the list)
         await auditView('contoso', ws, win, 'Add New Scaffolded Item', async () => {
-            await contextMenu(win, tree, 'Shop.Web', ['Add New Scaffolded Item...']);
+            await contextMenu(win, tree, 'Shop.Web', ['Add', 'New Scaffolded Item...']);
             const f = remember(await newFrame(win, /Add New Scaffolded Item/, known, 60));
             await f.locator('[role=option]').first().waitFor({ timeout: 30000 });
             return f;

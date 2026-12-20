@@ -152,6 +152,7 @@ export function auditPage({ base, scope }) {
         const own = label && (label.contains(box) || label === box.nextElementSibling);
         const t = own ? textBox(label) : undefined;
         if (t) {
+            if (t.left - r.right > 16) add('checkbox far from its label', box, `${Math.round(t.left - r.right)}px between the box and its text`);
             if (r.right > t.left + 1) add('checkbox right of its label', box, `box ${Math.round(r.left)}-${Math.round(r.right)}px, label text from ${Math.round(t.left)}px`);
             const middle = (r.top + r.bottom) / 2;
             if (middle < t.top - 2 || middle > t.bottom + 2) add('checkbox beside its label', box, `box middle at ${Math.round(middle)}px, label text ${Math.round(t.top)}-${Math.round(t.bottom)}px`);
@@ -266,7 +267,7 @@ export function auditPage({ base, scope }) {
 export function outliers(layouts, keys) {
     const result = [];
     for (const key of keys) {
-        const values = Object.entries(layouts).map(([view, layout]) => [view, JSON.stringify(typeof key === 'function' ? key(layout) : layout[key])]).filter(([, v]) => v !== undefined && v !== '"n/a"');
+        const values = Object.entries(layouts).map(([view, layout]) => [view, JSON.stringify(typeof key === 'function' ? key(layout) : layout[key])]).filter(([, v]) => v !== undefined && !['"n/a"', '[]', '"none"'].includes(v));
         const counts = new Map();
         for (const [, v] of values) counts.set(v, (counts.get(v) ?? 0) + 1);
         const [majority, count] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [];
