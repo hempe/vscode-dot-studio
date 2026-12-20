@@ -5,7 +5,7 @@ using Shop.Core.Pricing;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<ProductCatalog>();
-builder.Services.AddSingleton(new PriceCalculator([new BulkDiscount()]));
+builder.Services.AddSingleton<IDiscount, BulkDiscount>();
 
 var app = builder.Build();
 
@@ -23,9 +23,7 @@ products.MapPost("/", (ProductDto dto, ProductCatalog catalog) =>
     return Results.Created($"/api/products/{product.Name}", product.ToDto());
 });
 
-app.MapGet("/api/prices/{name}", (string name, int quantity, ProductCatalog catalog, PriceCalculator calculator) =>
-    catalog.Find(name) is { } product
-        ? Results.Ok(new { product.Name, quantity, total = calculator.Total(product.Price, quantity) })
-        : Results.NotFound());
+app.MapGet("/api/prices/{name}", (string name, int quantity, ProductCatalog catalog, IDiscount discount) =>
+    catalog.Find(name) is { } product ? Results.Ok(Quote.For(product, quantity, discount)) : Results.NotFound());
 
 app.Run();
