@@ -53,6 +53,11 @@ export class NuGetWebview {
         body .vscrui-panels {
             color: var(--vscode-foreground, var(--vscode-editor-foreground));
         }
+        /* vscrui's Icon takes the icon colour (--vscode-icon-foreground) even inside a button: grey on the blue primary button
+           (Search). An icon in a button has the button's text colour, as VS Code's buttons do */
+        body .vscrui-button .vscrui-icon {
+            color: inherit;
+        }
         @keyframes loading-progress {
             0% {
                 transform: translateX(-100%);

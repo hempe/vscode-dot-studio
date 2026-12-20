@@ -41,3 +41,38 @@ describe('PackageList: the Installed tab\'s "Transitive packages" section', () =
         expect(select).toHaveBeenCalledWith(transitive[0], 3);
     });
 });
+
+describe('PackageList: the selected row', () => {
+    const packages = [
+        { id: 'Serilog', currentVersion: '4.0.0', authors: ['Serilog Contributors'], description: 'Simple .NET logging', projects: [] },
+        { id: 'Newtonsoft.Json', currentVersion: '13.0.3', authors: ['James Newton-King'], description: 'Json.NET', projects: [] },
+    ] as any[];
+
+    it('draws all its text in the selection\'s text colour (the description colour on the selection was below 4.5:1 in Dark Modern)', () => {
+        render(<PackageList {...props} getNote={undefined} packages={packages} selectedIndex={0} onPackageSelect={jest.fn()} />);
+        const [selected, other] = screen.getAllByRole('option');
+
+        expect(selected.style.color).toBe('var(--vscode-list-activeSelectionForeground)');
+        for (const text of ['Serilog', 'by Serilog Contributors', 'Simple .NET logging', 'v4.0.0']) {
+            const element = screen.getByText(text);
+            expect(selected.contains(element)).toBe(true);
+            expect(element.style.color).toBe('inherit');
+        }
+        expect(other.style.color).toBe('');
+        expect(screen.getByText('by James Newton-King').style.color).toBe('var(--vscode-descriptionForeground)');
+        expect(screen.getByText('Newtonsoft.Json').style.color).toBe('var(--vscode-foreground)');
+    });
+});
+
+describe('PackageList: the advisory badges', () => {
+    it('writes "deprecated" in black on the warning colour (the editor background, white in Light Modern, was 3.1:1 on its yellow)', () => {
+        const pkg = { id: 'Old.Package', currentVersion: '1.0.0', projects: [] } as any;
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()}
+            getAdvisory={() => ({ deprecation: { reasons: ['Legacy'] }, vulnerabilities: [{ severity: 'High', url: '' }] }) as any} />);
+
+        const deprecated = screen.getByText('deprecated');
+        expect(deprecated.style.background).toBe('var(--vscode-editorWarning-foreground)');
+        expect(deprecated.style.color).toBe('rgb(0, 0, 0)');
+        expect(screen.getByText('vulnerable: high').style.color).toBe('var(--vscode-editor-background)');
+    });
+});

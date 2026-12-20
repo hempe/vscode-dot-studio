@@ -67,6 +67,9 @@ export function auditPage({ base, scope }) {
     const editorFont = norm(rootStyle.getPropertyValue('--vscode-editor-font-family'));
     const snippet = el => (ownText(el) || el.value || el.getAttribute('aria-label') || el.className || '').toString().slice(0, 40);
 
+    const semanticIcons = ['--vscode-problemsErrorIcon-foreground', '--vscode-problemsWarningIcon-foreground', '--vscode-problemsInfoIcon-foreground',
+        '--vscode-editorError-foreground', '--vscode-editorWarning-foreground', '--vscode-editorInfo-foreground']
+        .map(name => rootStyle.getPropertyValue(name).trim()).filter(Boolean).map(rgba);
     const violations = [];
     let audited = 0;
     const add = (kind, el, detail) => violations.push({ kind, path: path(el), text: snippet(el), detail });
@@ -88,7 +91,10 @@ export function auditPage({ base, scope }) {
         const ratio = contrast(seen, bg);
         const size = parseFloat(style.fontSize);
         const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-        const needed = icon ? 3 : large ? 3 : 4.5;
+        // an icon in the theme's own colour for errors, warnings and infos (VS Code's Problems view has them so) needs only to keep the
+        // contrast the theme gives it on the view's background: a background of ours must not make it worse
+        const themeIcon = icon && semanticIcons.some(c => c[3] > 0 && [0, 1, 2].every(i => Math.abs(c[i] - fg[i]) < 2));
+        const needed = themeIcon ? Math.min(3, contrast(fg.slice(0, 3), baseColor.slice(0, 3)) - 0.05) : icon ? 3 : large ? 3 : 4.5;
         const info = `${ratio.toFixed(2)}:1 (needs ${needed}) text ${hex(seen)} on ${hex(bg)}${opacity < 1 ? `, opacity ${opacity.toFixed(2)}` : ''}`;
         if (ratio < 1.1) add('invisible', el, info);
         else if (ratio < needed) add(icon ? 'icon contrast' : 'contrast', el, info);
@@ -103,6 +109,10 @@ export function auditPage({ base, scope }) {
     const overflowing = [];
     for (const el of all) {
         const style = getComputedStyle(el);
+        // a text area that hides its lines (no scroll bar) shows only part of its text
+        if (el.tagName === 'TEXTAREA' && /hidden|clip/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 2) {
+            add('clipped', el, `text ${el.scrollHeight}px tall in a text box of ${el.clientHeight}px without a scroll bar`);
+        }
         if (style.display === 'inline' || ['INPUT', 'TEXTAREA', 'SELECT', 'svg', 'IMG'].includes(el.tagName)) continue;
         const scrolls = /auto|scroll/;
         if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && !scrolls.test(style.overflowX) && style.textOverflow !== 'ellipsis') {
@@ -116,7 +126,12 @@ export function auditPage({ base, scope }) {
             add('list spills', el, `content ${el.scrollHeight}px tall runs out of its ${el.clientHeight}px box (overflow visible)`);
         }
     }
-    for (const { el, detail } of overflowing) if (!overflowing.some(o => o.el !== el && el.contains(o.el))) add('overflow', el, detail);
+    for (const { el, detail } of overflowing) {
+        if (overflowing.some(o => o.el !== el && el.contains(o.el))) continue;
+        // which content: the box's text and where it is (a box of plain divs has no other name)
+        const r = el.getBoundingClientRect();
+        add('overflow', el, `${detail}, at ${Math.round(r.left)},${Math.round(r.top)}: "${el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)}"`);
+    }
 
     // Checkboxes: left of their label's text, one column per list
     const textBox = node => {
@@ -133,7 +148,9 @@ export function auditPage({ base, scope }) {
     for (const box of boxes) {
         const label = box.closest('label') ?? (box.id ? document.querySelector(`label[for="${CSS.escape(box.id)}"]`) : null) ?? box.nextElementSibling;
         const r = box.getBoundingClientRect();
-        const t = label ? textBox(label) : undefined;
+        // a label in a column of its own (a form row: label left, control right) is not the box's text
+        const own = label && (label.contains(box) || label === box.nextElementSibling);
+        const t = own ? textBox(label) : undefined;
         if (t) {
             if (r.right > t.left + 1) add('checkbox right of its label', box, `box ${Math.round(r.left)}-${Math.round(r.right)}px, label text from ${Math.round(t.left)}px`);
             const middle = (r.top + r.bottom) / 2;
@@ -147,12 +164,18 @@ export function auditPage({ base, scope }) {
         for (let e = row; e && e !== list; e = e.parentElement) if (e.tagName === 'LI') depth++;
         const key = list;
         if (!columns.has(key)) columns.set(key, []);
-        columns.get(key).push({ box, left: r.left, depth, style: getComputedStyle(row).paddingLeft });
+        columns.get(key).push({ box, left: r.left, top: r.top, depth, style: getComputedStyle(row).paddingLeft });
     }
+    // a near miss is the mistake (a box a few pixels off its neighbours); boxes side by side in a row (a radio group) or in columns of a
+    // grid are meant
+    const nearMiss = values => { const v = [...new Set(values)].sort((a, b) => a - b); return v.some((x, i) => i > 0 && x - v[i - 1] > 2 && x - v[i - 1] < 24); };
     for (const [, members] of columns) {
         if (members.length < 2) continue;
-        const lefts = members.map(m => Math.round(m.left));
-        if (Math.max(...lefts) - Math.min(...lefts) > 2) add('checkboxes not in one column', members[0].box, `lefts ${JSON.stringify([...new Set(lefts)])}`);
+        for (const depth of new Set(members.map(m => m.depth))) {
+            const same = members.filter(m => m.depth === depth);
+            const lefts = same.map(m => Math.round(m.left));
+            if (nearMiss(lefts)) add('checkboxes not in one column', same[0].box, `lefts ${JSON.stringify([...new Set(lefts)])}`);
+        }
     }
 
     // Form labels: left-aligned, one column per form
@@ -168,18 +191,25 @@ export function auditPage({ base, scope }) {
     for (const [, members] of labelColumns) {
         if (members.length < 2) continue;
         const lefts = members.map(m => m.left);
-        if (Math.max(...lefts) - Math.min(...lefts) > 2) add('labels not in one column', members[0].label, `lefts ${JSON.stringify([...new Set(lefts)])}`);
+        if (nearMiss(lefts)) add('labels not in one column', members[0].label, `lefts ${JSON.stringify([...new Set(lefts)])}`);
     }
 
     // Layout primitives for the consistency part
     const px = v => Math.round(parseFloat(v) || 0);
     const var_ = name => rgba(rootStyle.getPropertyValue(name).trim() || 'transparent');
-    const sameColor = (a, b) => a && b && a[3] > 0 && [0, 1, 2].every(i => Math.abs(a[i] - b[i]) < 2);
     const h1 = all.find(el => el.tagName === 'H1');
     const h1Style = h1 && getComputedStyle(h1);
-    const buttons = all.filter(el => el.matches('button, [role=button], input[type=button], input[type=submit]') && !el.matches('[role=tab], [role=option], [role=treeitem], [role=menuitem]') && (ownText(el) || el.textContent.trim()).length > 1 && !isIcon(el));
+    const sameColor = (a, b) => a && b && a[3] > 0 && [0, 1, 2].every(i => Math.abs(a[i] - b[i]) < 2);
     const primaryBg = var_('--vscode-button-background');
     const secondaryBg = var_('--vscode-button-secondaryBackground');
+    // push buttons (a dialog's or a form's): not tabs, list or tree rows, menu items, links, drop-down triggers or toolbar toggles
+    const pushButton = el => {
+        if (el.matches('[role=tab], [role=option], [role=treeitem], [role=menuitem], [aria-haspopup], [aria-pressed], .link, a') || el.closest('[role=tablist], [role=tree], [role=listbox], thead')) return false;
+        if (!(ownText(el) || el.textContent.trim()) || isIcon(el)) return false;
+        const bg = rgba(getComputedStyle(el).backgroundColor);
+        return el.matches('.action, .vscrui-button, [class*=button]') || sameColor(bg, primaryBg) || sameColor(bg, secondaryBg);
+    };
+    const buttons = all.filter(el => el.matches('button, [role=button], input[type=button], input[type=submit]') && pushButton(el));
     const buttonInfo = buttons.map(b => {
         const s = getComputedStyle(b);
         const r = b.getBoundingClientRect();
