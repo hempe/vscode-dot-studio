@@ -74,6 +74,30 @@ describe('scaffolders', () => {
         });
     });
 
+    describe('the namespace of the target folder (RootNamespace + folders), as Visual Studio writes it', () => {
+        const project = '/w/Api/Api.csproj';
+        const ns = 'Api.Controllers';
+        const nsArgs = (request: ScaffoldRequest) => {
+            const args = codegeneratorArgs(request, project, 'Controllers', ns);
+            const at = args.indexOf('-namespace');
+            return at < 0 ? undefined : args[at + 1];
+        };
+        it.each([
+            ['mvcControllerEmpty'], ['mvcControllerActions'], ['apiControllerEmpty'], ['apiControllerActions'], ['razorPageEmpty'],
+        ] as const)('%s passes -namespace (the generator writes MyApp.Namespace without it)', id => {
+            expect(nsArgs({ scaffolder: id, name: id === 'razorPageEmpty' ? 'About' : 'ValuesController' })).toBe(ns);
+        });
+        it.each([['mvcControllerEf'], ['apiControllerEf'], ['razorPagesEf']] as const)('%s passes -namespace', id => {
+            expect(nsArgs(ef({ scaffolder: id }))).toBe(ns);
+        });
+        it('Identity has no namespace option: its pages go to Areas/Identity with their own', () => {
+            expect(nsArgs({ scaffolder: 'identity', dbContext: 'X', provider: 'sqlite', identityFiles: [] })).toBeUndefined();
+        });
+        it('no namespace known: no option', () => {
+            expect(codegeneratorArgs({ scaffolder: 'apiControllerEmpty', name: 'ValuesController' }, project, '')).not.toContain('-namespace');
+        });
+    });
+
     describe('requiredPackages', () => {
         it('the code generation package always; EF Tools and the provider for EF scaffolders; Identity its two packages', () => {
             expect(requiredPackages(scaffolder('mvcControllerEmpty'), 'sqlserver')).toEqual(['Microsoft.VisualStudio.Web.CodeGeneration.Design']);

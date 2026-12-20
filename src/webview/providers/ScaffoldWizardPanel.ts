@@ -6,7 +6,8 @@ import { t } from '../../core/i18n';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { CODEGENERATOR_TOOL, IDENTITY_FILES, SCAFFOLDERS, providerOf } from '../../services/scaffolding/scaffolders';
-import { newDbContextName, scanProjectTypes } from '../../services/scaffolding/projectTypes';
+import { folderNamespace, newDbContextName, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
+import { NamespaceService } from '../../services/code/namespaceService';
 import { ScaffoldDeps, relativeFolder, runScaffold } from '../../services/scaffolding/scaffoldService';
 import { ensureTool } from '../../services/tools/toolInstallOffer';
 import { runProcess } from '../../services/tools/dotnetTools';
@@ -37,6 +38,14 @@ async function packagesOf(projectPath: string): Promise<{ id: string; version: s
         return [];
     }
 }
+
+const readText = (file: string) => {
+    try {
+        return fs.readFileSync(file, 'utf8');
+    } catch {
+        return '';
+    }
+};
 
 /** The projects a project references, directly or through others */
 function referencedProjects(projectPath: string): string[] {
@@ -71,6 +80,9 @@ export const scaffoldDeps: ScaffoldDeps = {
     }),
     ask: async (message, detail, button) => await vscode.window.showWarningMessage(message, { modal: true, detail }, button) === button,
     progress: (title, task) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, task)),
+    // As Add New Item: MSBuild's RootNamespace and the folders; without the solution's project, the project file's
+    namespaceOf: async (projectPath, folder) => await NamespaceService.calculateExpectedNamespace(path.join(folder, 'File.cs'), projectPath).catch(() => null)
+        ?? folderNamespace(projectPath, readText(projectPath), folder),
     projectPackages: packagesOf,
     referencedProjectPackages: async projectPath => (await Promise.all(referencedProjects(projectPath).map(packagesOf))).flat(),
     framework: async projectPath => (await DebugConfigService.extractTargetFrameworks(projectPath))[0],
@@ -126,6 +138,7 @@ async function wizardInit(projectPath: string, folder: string): Promise<Scaffold
         newDbContextName: newDbContextName(projectPath, content),
         provider: providerOf(packages.map(p => p.id)) ?? 'sqlserver',
         identityFiles: IDENTITY_FILES,
+        usesRazorPages: usesRazorPages(path.dirname(projectPath)),
     };
 }
 

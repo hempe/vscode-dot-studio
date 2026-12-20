@@ -11,6 +11,8 @@ import {
 export interface ScaffoldDeps {
     /** The generator is there (restored from the tool manifest, or installed after asking): the shared .NET tools offer */
     ensureTool(projectDir: string): Promise<boolean>;
+    /** The namespace of a folder of the project (RootNamespace + folders), as Add New Item names it */
+    namespaceOf(projectPath: string, folder: string): Promise<string | undefined>;
     /** A modal question with a detail; true when `button` was pressed */
     ask(message: string, detail: string, button: string): Promise<boolean>;
     progress<T>(title: string, task: () => Promise<T>): Promise<T>;
@@ -100,7 +102,7 @@ export async function runScaffold(projectPath: string, folder: string, request: 
         }
     }
 
-    const args = codegeneratorArgs(request, projectPath, outDir);
+    const args = codegeneratorArgs(request, projectPath, outDir, await deps.namespaceOf(projectPath, folder));
     deps.log(`dotnet ${args.join(' ')}`);
     const result = await deps.progress(t('Scaffolding {0}...', t(info.name)), () => deps.dotnet(args, projectDir));
     deps.log(result.output);

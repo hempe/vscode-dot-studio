@@ -46,11 +46,12 @@ const isController = (id: ScaffolderId) => /Controller/.test(id);
 
 /**
  * The arguments of `dotnet aspnet-codegenerator` for a request; `outDir` is the clicked folder relative to the project, with `/`
- * ('' for the project itself)
+ * ('' for the project itself); `namespace` the folder's (RootNamespace + folders, as Add New Item and Visual Studio name it): without
+ * `-namespace` the generator writes its template's `MyApp.Namespace` into controllers and pages
  */
-export function codegeneratorArgs(request: ScaffoldRequest, projectPath: string, outDir: string): string[] {
+export function codegeneratorArgs(request: ScaffoldRequest, projectPath: string, outDir: string, namespace?: string): string[] {
     const id = request.scaffolder;
-    const out = outDir ? ['-outDir', outDir] : [];
+    const out = [...(outDir ? ['-outDir', outDir] : []), ...(namespace ? ['-namespace', namespace] : [])];
     const ef = () => ['-m', request.model ?? '', '-dc', request.dbContext ?? '', '-dbProvider', request.provider ?? 'sqlserver'];
     const views = () => [
         ...(request.referenceScripts ? ['-scripts'] : []),
