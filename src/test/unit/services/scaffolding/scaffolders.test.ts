@@ -79,16 +79,20 @@ describe('scaffolders', () => {
         const ns = 'Api.Controllers';
         const nsArgs = (request: ScaffoldRequest) => {
             const args = codegeneratorArgs(request, project, 'Controllers', ns);
-            const at = args.indexOf('-namespace');
+            // razorpage refuses `-namespace` ("Sequence contains more than one matching element", 10.0): its long name
+            const at = args.indexOf(/^razorPage/.test(request.scaffolder) ? '--namespaceName' : '-namespace');
             return at < 0 ? undefined : args[at + 1];
         };
         it.each([
             ['mvcControllerEmpty'], ['mvcControllerActions'], ['apiControllerEmpty'], ['apiControllerActions'], ['razorPageEmpty'],
-        ] as const)('%s passes -namespace (the generator writes MyApp.Namespace without it)', id => {
+        ] as const)('%s passes the namespace (the generator writes MyApp.Namespace without it)', id => {
             expect(nsArgs({ scaffolder: id, name: id === 'razorPageEmpty' ? 'About' : 'ValuesController' })).toBe(ns);
         });
-        it.each([['mvcControllerEf'], ['apiControllerEf'], ['razorPagesEf']] as const)('%s passes -namespace', id => {
+        it.each([['mvcControllerEf'], ['apiControllerEf'], ['razorPagesEf']] as const)('%s passes the namespace', id => {
             expect(nsArgs(ef({ scaffolder: id }))).toBe(ns);
+        });
+        it('razorpage gets --namespaceName, never -namespace', () => {
+            expect(codegeneratorArgs({ scaffolder: 'razorPageEmpty', name: 'About' }, project, 'Pages', 'Api.Pages')).not.toContain('-namespace');
         });
         it('Identity has no namespace option: its pages go to Areas/Identity with their own', () => {
             expect(nsArgs({ scaffolder: 'identity', dbContext: 'X', provider: 'sqlite', identityFiles: [] })).toBeUndefined();

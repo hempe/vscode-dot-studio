@@ -51,7 +51,9 @@ const isController = (id: ScaffolderId) => /Controller/.test(id);
  */
 export function codegeneratorArgs(request: ScaffoldRequest, projectPath: string, outDir: string, namespace?: string): string[] {
     const id = request.scaffolder;
-    const out = [...(outDir ? ['-outDir', outDir] : []), ...(namespace ? ['-namespace', namespace] : [])];
+    // razorpage's `-namespace` fails with "Sequence contains more than one matching element" (10.0): its long name works
+    const namespaceOption = id.startsWith('razorPage') ? '--namespaceName' : '-namespace';
+    const out = [...(outDir ? ['-outDir', outDir] : []), ...(namespace ? [namespaceOption, namespace] : [])];
     const ef = () => ['-m', request.model ?? '', '-dc', request.dbContext ?? '', '-dbProvider', request.provider ?? 'sqlserver'];
     const views = () => [
         ...(request.referenceScripts ? ['-scripts'] : []),
