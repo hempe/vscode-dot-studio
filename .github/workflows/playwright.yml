@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       checks: ${{ steps.list.outputs.checks }}
+      timeouts: ${{ steps.list.outputs.timeouts }}
       linux: ${{ steps.list.outputs.linux }}
       windows: ${{ steps.list.outputs.windows }}
     steps:
@@ -34,6 +35,9 @@ jobs:
         run: |
           if [ -z "$CHECKS" ]; then CHECKS=$(cd scripts/spikes/playwright && ls check-*.mjs); fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
+          # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 8 minutes for the setup
+          # (up to 5 min on Windows) and the screenshots; a hang in the setup then also ends early
+          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b scripts/spikes/playwright/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 8)}) | from_entries')" >> "$GITHUB_OUTPUT"
           if [ "$OS" != windows-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
           if [ "$OS" != ubuntu-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
 
@@ -46,6 +50,7 @@ jobs:
     with:
       os: ubuntu-latest
       checks: ${{ needs.list.outputs.checks }}
+      timeouts: ${{ needs.list.outputs.timeouts }}
 
   windows:
     needs: list
@@ -54,3 +59,4 @@ jobs:
     with:
       os: windows-latest
       checks: ${{ needs.list.outputs.checks }}
+      timeouts: ${{ needs.list.outputs.timeouts }}

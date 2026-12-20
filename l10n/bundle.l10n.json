@@ -1358,9 +1358,6 @@
   "Configure severity in Ctrl+. works again after the C# language server restarts.": "Configure severity in Ctrl+. works again after the C# language server restarts.",
   "No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit.": "No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit.",
   "{0} has no debugging proxy for its WebAssembly code (the .NET 11 Blazor templates no longer add one), which the Open VSX C# extension's debugger needs. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit. Microsoft's C# extension (ms-dotnettools.csharp) debugs it without the proxy.": "{0} has no debugging proxy for its WebAssembly code (the .NET 11 Blazor templates no longer add one), which the Open VSX C# extension's debugger needs. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit. Microsoft's C# extension (ms-dotnettools.csharp) debugs it without the proxy.",
-  "Copy Install Command": "Copy Install Command",
-  "Open get.aspire.dev": "Open get.aspire.dev",
-  "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not on PATH. Install it with {1} and restart the editor.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not on PATH. Install it with {1} and restart the editor.",
   "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.": "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.",
   "The name is empty.": "The name is empty.",
   "\"{0}\" is not a valid name.": "\"{0}\" is not a valid name.",
@@ -1595,5 +1592,8 @@
   "Repository tools (tool manifest)": "Repository tools (tool manifest)",
   "No tools in the tool manifest": "No tools in the tool manifest",
   "Global tools (for me only)": "Global tools (for me only)",
-  "No global tools": "No global tools"
+  "No global tools": "No global tools",
+  "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.",
+  "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.",
+  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "The Aspire CLI is installed as a global .NET tool; {0} builds with it now."
 }

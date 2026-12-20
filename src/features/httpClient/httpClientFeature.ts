@@ -6,7 +6,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { t } from '../../core/i18n';
 import { logger as loggerFn } from '../../core/logger';
-import { parseHttpFile, requestAt } from './httpFile';
+import { HTTP_LANGUAGE, isRequestDocument, parseHttpFile, requestAt, RESPONSE_SCHEME } from './httpFile';
 import { dynamicVariable } from './dynamicVariables';
 import { allVariableNames, environmentNames, environmentValues, findProjectFolder, flattenSecrets, loadEnvironments, parseDotenv, SecretReference, userSecretsFile } from './environments';
 import { EnvValue, StoredExchange, unknownVariables } from './resolve';
@@ -16,8 +16,6 @@ import { showRestClientHint } from './restClientHint';
 
 const logger = loggerFn('HttpClient');
 
-export const HTTP_LANGUAGE = 'http';
-export const RESPONSE_SCHEME = 'shinobi-http-response';
 const ENVIRONMENT_KEY = 'shinobi.http.environment';
 /** An environment chosen as none (an unset key means: the first of the file) */
 const NO_ENVIRONMENT = '';
@@ -52,7 +50,7 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
 
     const updateStatus = () => {
         const editor = vscode.window.activeTextEditor;
-        if (editor?.document.languageId !== HTTP_LANGUAGE || editor.document.uri.scheme === RESPONSE_SCHEME) {
+        if (!editor || !isRequestDocument(editor.document.languageId, editor.document.uri.scheme)) {
             environmentStatus.hide();
             return;
         }
@@ -63,7 +61,7 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
     };
 
     const updateDiagnostics = (document: vscode.TextDocument) => {
-        if (document.languageId !== HTTP_LANGUAGE || document.uri.scheme === RESPONSE_SCHEME) {
+        if (!isRequestDocument(document.languageId, document.uri.scheme)) {
             return;
         }
         const known = allVariableNames(document.uri.scheme === 'file' ? loadEnvironments(folderOf(document.uri)) : undefined);
@@ -114,7 +112,7 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         const editor = vscode.window.activeTextEditor;
         const document = uri
             ? await vscode.workspace.openTextDocument(uri)
-            : editor?.document.languageId === HTTP_LANGUAGE ? editor.document : undefined;
+            : editor && isRequestDocument(editor.document.languageId, editor.document.uri.scheme) ? editor.document : undefined;
         if (!document) {
             void vscode.window.showInformationMessage(t('Open a .http file to send a request'));
             return;

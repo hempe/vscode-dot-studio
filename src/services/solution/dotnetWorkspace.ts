@@ -1,10 +1,9 @@
-import * as fs from 'fs';
 import { SolutionDiscovery } from './solutionDiscovery';
-
-const PROJECT_FILE = /\.(cs|vb|fs)proj$/i;
+import { findProjectFiles } from './tempSolution';
 
 /**
- * Whether one of the folders holds a .NET solution (in it or a few folders down) or a project file directly in it. Decides
+ * Whether one of the folders holds a .NET solution or a project file, in it or a few folders down (the projects of the temporary
+ * solution: a folder whose projects are all in subfolders opens as one, #84). Decides
  * the context key that turns on the Solution Explorer, the Error List and the F5 / Ctrl+F5 bindings: in a Node or Python
  * folder these must stay VS Code's own, even when a command of this extension (Create New Project...) activated it.
  */
@@ -13,12 +12,8 @@ export async function workspaceHasDotnetFiles(folders: readonly string[]): Promi
         if ((await SolutionDiscovery.findSolutionFiles(folder)).length > 0) {
             return true;
         }
-        try {
-            if ((await fs.promises.readdir(folder)).some(name => PROJECT_FILE.test(name))) {
-                return true;
-            }
-        } catch {
-            // unreadable folder
+        if ((await findProjectFiles(folder)).length > 0) {
+            return true;
         }
     }
     return false;

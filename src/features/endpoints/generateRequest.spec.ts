@@ -1,9 +1,11 @@
 import { addRequest, hostAddressOf, hostVariableName, requestText } from './generateRequest';
 
 describe('generateRequest (Endpoints Explorer > Generate Request)', () => {
-    it('the host variable is named after the project', () => {
+    it('the host variable is named after the project as the web templates name it (dots kept, other characters _)', () => {
         expect(hostVariableName('TodoApi')).toBe('TodoApi_HostAddress');
-        expect(hostVariableName('Contoso.Web-Api')).toBe('Contoso_Web_Api_HostAddress');
+        // dotnet new webapi -n My.Api writes @My.Api_HostAddress into My.Api.http; -n "my-api 2" writes @my_api_2_HostAddress
+        expect(hostVariableName('My.Api')).toBe('My.Api_HostAddress');
+        expect(hostVariableName('my-api 2')).toBe('my_api_2_HostAddress');
     });
 
     it('a GET: the route after the host variable, Accept: application/json, ###', () => {

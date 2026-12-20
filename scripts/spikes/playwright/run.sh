@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs spike.mjs in its own Xvfb display (never on the desktop); :93 is free of capture.sh's :97
+# Runs spike.mjs (or the check given) in its own Xvfb display (never on the desktop); :93 is free of capture.sh's :97
 set -euo pipefail
 cd "$(dirname "$0")"
 D="${PW_DISPLAY:-93}"
@@ -11,4 +11,5 @@ XVFB=$!
 trap 'kill $XVFB 2>/dev/null || true; wait $XVFB 2>/dev/null || true' EXIT
 for _ in $(seq 50); do [ -S "/tmp/.X11-unix/X$D" ] && break; sleep 0.2; done
 unset WAYLAND_DISPLAY
-DISPLAY=":$D" node "${1:-spike.mjs}"
+# run-check.mjs: the check within its time budget (budgets.json)
+DISPLAY=":$D" node run-check.mjs "${1:-spike.mjs}"
