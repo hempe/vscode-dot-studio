@@ -50,6 +50,7 @@ jest.mock('../../../../webview/providers/ConfigurationManagerPanel', () => ({ Co
 jest.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupProjectsPanel: { show: mockRecord('StartupProjectsPanel.show') } }));
 jest.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecord('PublishPanel.show') } }));
 jest.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecord('ProjectPropertiesPanel.show') } }));
+jest.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecord('FilePropertiesPanel.show') } }));
 jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecord('openNewProjectWizard') }));
 jest.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
 jest.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
@@ -86,6 +87,8 @@ jest.mock('../../../../services/solution/actions/fileActions', () => ({
     handleRemoveLink: mockRecord('handleRemoveLink'),
     handleRemoveMissingItem: mockRecord('handleRemoveMissingItem'),
     handleRevealInExplorer: mockRecord('handleRevealInExplorer'),
+    // The projects that link a file from outside their folder
+    projectsLinking: (p: string) => p === '/repo/Shared/Link.cs' ? [{ projectPath: '/repo/Lib/Lib.csproj' }, { projectPath: '/repo/App/App.csproj' }] : [],
     createFile: mockRecord('createFile'),
     createFolder: mockRecord('createFolder'),
 }));
@@ -435,4 +438,27 @@ it('New File, New Folder and the multi-select actions are the ones of the action
     await SolutionActionService.createFile('/repo/App/A.cs');
     await SolutionActionService.createFolder('/repo/App/B');
     expect(mockCalls).toEqual([['createFile', '/repo/App/A.cs'], ['createFolder', '/repo/App/B']]);
+});
+
+describe('file Properties: the project the file is shown in', () => {
+    it('the project of the node (a file several projects show, a linked file)', async () => {
+        await run('fileProperties', { type: 'file', path: '/repo/Shared/Link.cs', project: '/repo/App/App.csproj' });
+        expect(mockCalls).toEqual([['FilePropertiesPanel.show', '/repo/Shared/Link.cs', '/repo/App/App.csproj']]);
+    });
+
+    it('without one on the node, the project whose folder holds the file', async () => {
+        await run('fileProperties', fileNode);
+        expect(mockCalls).toEqual([['FilePropertiesPanel.show', '/repo/App/Program.cs', project]]);
+    });
+
+    it('a linked file outside every project folder: the (first) project that links it', async () => {
+        await run('fileProperties', { type: 'file', path: '/repo/Shared/Link.cs' });
+        expect(mockCalls).toEqual([['FilePropertiesPanel.show', '/repo/Shared/Link.cs', '/repo/Lib/Lib.csproj']]);
+    });
+
+    it('a file in no project: a message, no tab', async () => {
+        await run('fileProperties', { type: 'file', path: '/repo/README.md' });
+        expect(mockCalls).toEqual([]);
+        expect(mockUi.infos).toEqual(['README.md is not in a project of the solution.']);
+    });
 });
