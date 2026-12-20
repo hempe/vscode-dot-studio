@@ -168,7 +168,7 @@ const library = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <Ta
 
         /** Add File... / Add Folder... on a row, the name typed into the new row's input */
         const addNew = async (rowName, kind, name) => {
-            await contextMenu(win, tree, rowName, [kind === 'file' ? 'Add File...' : 'Add Folder...']);
+            await contextMenu(win, tree, rowName, ['Add', kind === 'file' ? 'New File' : 'New Folder']);
             const input = tree.locator('input.rename-input').first();
             await input.waitFor({ timeout: 8000 });
             await input.fill(name);

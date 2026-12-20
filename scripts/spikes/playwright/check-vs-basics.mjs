@@ -149,13 +149,13 @@ try {
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Catalog']);
         await settle(win, tree, 1000);
         const target = join(ws.folder, 'src/Shop.Core/Catalog/Extra.cs');
-        await contextMenu(win, tree, 'Catalog', ['Add Existing Item...']);
+        await contextMenu(win, tree, 'Catalog', ['Add', 'Existing Item...']);
         await answerFileDialog(win, join(extra, 'first/Extra.cs'));
         check('Add Existing Item copies the file into the folder', await until(() => existsSync(target), 15));
         check('with its text', existsSync(target) && /first/.test(readFileSync(target, 'utf8')));
         check('and the row shows under Catalog', await until(async () => (await visible()).includes('Extra.cs'), 15), JSON.stringify(await visible()));
 
-        await contextMenu(win, tree, 'Catalog', ['Add Existing Item...']);
+        await contextMenu(win, tree, 'Catalog', ['Add', 'Existing Item...']);
         await answerFileDialog(win, join(extra, 'second/Extra.cs'));
         let question = await modal(win);
         check('the same name again asks to replace it', /A file with the name 'Extra\.cs' already exists\. Do you want to replace it\?/.test(question?.text ?? ''), question?.text);
@@ -163,7 +163,7 @@ try {
         await win.waitForTimeout(800);
         check('Cancel leaves the file as it was', /first/.test(readFileSync(target, 'utf8')));
 
-        await contextMenu(win, tree, 'Catalog', ['Add Existing Item...']);
+        await contextMenu(win, tree, 'Catalog', ['Add', 'Existing Item...']);
         await answerFileDialog(win, join(extra, 'second/Extra.cs'));
         question = await modal(win);
         await question?.press('Replace');

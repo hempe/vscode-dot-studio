@@ -1433,10 +1433,8 @@
   "Installed globally: {0}": "已全局安装：{0}",
   "Install for": "安装范围",
   "Install for:": "安装范围：",
-  "No .NET tools are installed": "未安装任何 .NET 工具",
   "No .NET tools found": "未找到 .NET 工具",
   "Not known (the package could not be read).": "未知 (无法读取包)。",
-  "No tool manifest yet: installing a tool for the repository creates one in {0}.": "尚无工具清单：为仓库安装工具时会在 {0} 中创建一个。",
   "(not restored on this machine)": "(未在此计算机上还原)",
   "Not restored on this machine: {0}": "未在此计算机上还原：{0}",
   "Reading the commands from the package...": "正在从包中读取命令...",
@@ -1592,5 +1590,10 @@
   "Identity's pages are Razor Pages, and {0} does not register Razor Pages: add builder.Services.AddRazorPages() and app.MapRazorPages() to Program.cs, or the pages cannot be reached.": "标识的页面是 Razor 页面，而 {0} 未注册 Razor 页面：请在 Program.cs 中添加 builder.Services.AddRazorPages() 和 app.MapRazorPages()，否则无法访问这些页面。",
   "Filter files": "筛选文件",
   "Files to override": "要替代的文件",
-  "No files match.": "没有匹配的文件。"
+  "No files match.": "没有匹配的文件。",
+  "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.": "此仓库还没有 .NET 工具 (没有工具清单)。为仓库安装工具时会在 {0} 中创建清单。",
+  "Repository tools (tool manifest)": "仓库工具 (工具清单)",
+  "No tools in the tool manifest": "工具清单中没有工具",
+  "Global tools (for me only)": "全局工具 (仅限我)",
+  "No global tools": "没有全局工具"
 }

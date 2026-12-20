@@ -34,7 +34,7 @@ try {
     check('the default build task builds the temporary solution', existsSync(dll));
     check('and writes no solution file into the folder', solutionFiles().length === 0, JSON.stringify(solutionFiles()));
 
-    await contextMenu(win, tree, 'Contoso (not saved)', ['Add Solution Folder']);
+    await contextMenu(win, tree, 'Contoso (not saved)', ['Add', 'New Solution Folder']);
     await answerInput(win, 'Libs');
     const ask = await modal(win);
     check('Add Solution Folder asks to save the solution first', !!ask && /not saved yet/.test(ask.text), ask?.text);
@@ -43,7 +43,7 @@ try {
     check('Cancel writes no solution file', solutionFiles().length === 0, JSON.stringify(solutionFiles()));
     check('and the solution stays "(not saved)"', (await rows()).includes('Contoso (not saved)'));
 
-    await contextMenu(win, tree, 'Contoso (not saved)', ['Add Solution Folder']);
+    await contextMenu(win, tree, 'Contoso (not saved)', ['Add', 'New Solution Folder']);
     await answerInput(win, 'Libs');
     await (await modal(win))?.press('Save...');
     await answerFileDialog(win, join(ws.folder, 'Contoso.slnx'));

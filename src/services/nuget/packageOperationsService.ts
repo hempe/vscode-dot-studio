@@ -54,8 +54,9 @@ export class PackageOperationsService {
             log.info(`Successfully uninstalled ${packageId} from ${path.basename(projectPath)}`);
             return { success: true, message: `Successfully uninstalled ${packageId}`, packageId, projectPath };
         } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            log.error(`Error uninstalling package ${packageId}:`, error);
+            // The CLI's error lines (on stdout): the error's stack alone has only "Command failed: dotnet remove ..."
+            const errorMessage = cliFailureReason(error);
+            log.error(`Error uninstalling package ${packageId} from ${path.basename(projectPath)}: ${errorMessage}`, error);
             return { success: false, message: `Error uninstalling ${packageId}: ${errorMessage}`, packageId, projectPath };
         }
     }
