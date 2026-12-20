@@ -9,7 +9,7 @@ export const RESPONSE_SCHEME = 'shinobi-http-response';
 /** Whether a document holds requests to send: a .http or .rest file, not the response tab */
 export const isRequestDocument = (languageId: string, scheme: string) => languageId === HTTP_LANGUAGE && scheme !== RESPONSE_SCHEME;
 
-export const HTTP_METHODS =['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT'] as const;
+export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT'] as const;
 
 export interface HttpHeader {
     name: string;

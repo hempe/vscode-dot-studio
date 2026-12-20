@@ -472,7 +472,7 @@ try {
 
     await part('Generate Request: a new TodoApi.http, then into it open, then open and edited', async () => {
         await generate('/todos/ POST');
-        check('TodoApi.http is created', await until(() => existsSync(join(ws.folder, 'TodoApi/TodoApi.http'))));
+        check('TodoApi.http is created', await until(() => fileText('TodoApi/TodoApi.http').includes('###')));
         let text = fileText('TodoApi/TodoApi.http');
         check('it starts with the host variable from launchSettings.json', text.startsWith(`@TodoApi_HostAddress = http://localhost:${appPort}\n`), text);
         check('and has the request with a JSON body', text.includes('POST {{TodoApi_HostAddress}}/todos/\nContent-Type: application/json\nAccept: application/json\n\n{\n  //Todo\n}\n\n###'), text);
@@ -507,7 +507,8 @@ try {
         check('a guid parameter is a string; PATCH has a JSON body', text.includes('@id=string\nPATCH') && text.includes('Content-Type: application/json\nAccept: application/json\n\n{\n  //Todo\n}'), text);
         await row('/hooks POST').hover();
         await row('/hooks POST').locator('.action-label.codicon-add').click();
-        check('the + of the row creates Hooks.http', await until(() => existsSync(join(ws.folder, 'Hooks/Hooks.http'))));
+        // wait for the content, not the file: it exists (empty) a moment before its text is written
+        check('the + of the row creates Hooks.http', await until(() => fileText('Hooks/Hooks.http').includes('/hooks')));
         const hooks = fileText('Hooks/Hooks.http');
         check('without a host line: an environment defines Hooks_HostAddress', hooks.startsWith('POST {{Hooks_HostAddress}}/hooks\n'), hooks);
     });
