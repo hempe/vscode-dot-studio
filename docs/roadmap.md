@@ -103,6 +103,10 @@ Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surfa
 
 Not planned for a version: Ctrl+F5 with Hot Reload as a setting (Start with dotnet watch (Hot Reload) already does it; On request).
 
+## 2.0: the public release (decided 2026-12-20)
+
+- [ ] **More languages** (M per language once the pipeline exists): today English and Simplified Chinese (`zh-cn`). For 2.0: German (`de`), Spanish (`es`) and Portuguese (`pt-br`, the code VS Code's language pack uses). Each needs `package.nls.<lang>.json`, `l10n/bundle.l10n.<lang>.json`, the i18n coverage test extended to every language, the Chinese-UI Playwright check generalised to any language pack, and a native-speaker review of the terms against Visual Studio's own translation of that language (menus and dialogs should read like VS in that language). Not planned for 2.0: French and the other languages VS Code has packs for; On request
+
 ## Upstream fixes we can contribute
 
 - [ ] **vscrui's tab panels colour all their text with the badge foreground** (found 2026-12-20, [#82](https://github.com/hempe/vscode-dot-studio/issues/82)): themes with dark badge text make the whole tab area black on dark; we override it in our webview shell — an upstream fix would use `--vscode-foreground` for the panel and keep the badge colour for the count badge only
