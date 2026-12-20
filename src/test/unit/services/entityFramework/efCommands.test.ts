@@ -38,8 +38,8 @@ beforeEach(() => { calls.length = 0; });
 
 describe('runEfAction', () => {
     it('runs nothing when dotnet-ef is missing and was not installed', async () => {
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ ensureTool: async cwd => { calls.push(`ensure in ${cwd}`); return false; } }));
-        expect(calls).toEqual(['ensure in /w/Data']);
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ ensureTool: async (cwd, project) => { calls.push(`ensure in ${cwd} for ${project}`); return false; } }));
+        expect(calls).toEqual(['ensure in /w/Data for /w/Data/Data.csproj']);
     });
 
     it('goes on once dotnet-ef is there (found, restored or just installed)', async () => {

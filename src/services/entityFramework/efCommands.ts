@@ -12,12 +12,20 @@ import {
     parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from './efArgs';
 import { t } from '../../core/i18n';
-import { ensureTool } from '../tools/toolInstallOffer';
+import { ensureTool, showFailure, toolsOutput } from '../tools/toolInstallOffer';
+import { findTool, updateTool } from '../tools/dotnetTools';
+import { ProjectItemsService } from '../project/items/projectItemsService';
+import { PackageBrowseService } from '../nuget/packageBrowseService';
+import { featureContext } from '../../features/loaders';
+import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
 
 /** What the Entity Framework commands need from VS Code and the tool; replaced in tests */
 export interface EfDeps {
-    /** Whether `dotnet ef` runs in `cwd`: found, restored from the tool manifest, or installed after asking */
-    ensureTool(cwd: string): Promise<boolean>;
+    /**
+     * Whether `dotnet ef` runs in `cwd`: found, restored from the tool manifest, or installed after asking (the newest of the
+     * project's EF Core major, see `efToolVersion.ts`)
+     */
+    ensureTool(cwd: string, project: string): Promise<boolean>;
     isExecutable(project: string): boolean;
     solutionStartup(): string | null;
     /** The `--framework` for the project and its startup project (undefined: the tools' default), see `efFramework` */
@@ -46,7 +54,7 @@ export interface EfPickItem { readonly label: string; readonly description?: str
 export async function runEfAction(action: EfAction, project: string, deps: EfDeps = vscodeDeps): Promise<void> {
     const cwd = path.dirname(project);
     const name = path.basename(project, path.extname(project));
-    if (!await deps.ensureTool(cwd)) {
+    if (!await deps.ensureTool(cwd, project)) {
         return;
     }
 
@@ -216,14 +224,50 @@ export async function readGeneratedScript(file: string, generate: () => Promise<
 
 let efOutput: vscode.OutputChannel | undefined;
 
+const EF_TOOL = 'dotnet-ef';
+const NOTED_KEY = 'shinobi.entityFramework.toolVersionNoted';
+
+const efToolDeps: EfToolDeps = {
+    efCoreVersion: async project => {
+        const evaluated = await ProjectItemsService.instance.evaluatePackages(project);
+        return evaluated ? efCoreVersion(evaluated.references) : undefined;
+    },
+    installed: async cwd => {
+        const found = await findTool(EF_TOOL, cwd);
+        return found && { version: found.version, scope: found.scope };
+    },
+    // `dotnet ef` runs (a global tool, a restored local one, or one on the PATH)
+    runs: cwd => execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false),
+    versions: async () => {
+        const details = await PackageBrowseService.getPackageDetails(EF_TOOL);
+        return details ? [...(details.versions ?? []), details.currentVersion].filter(Boolean) : [];
+    },
+    // The same install as for every tool: restored when the manifest lists it, else for the repository or globally after asking
+    install: async (cwd, question, version) => !!await ensureTool({ packageId: EF_TOOL, cwd, question, ...(version && { version }) }),
+    noted: key => (featureContext()?.workspaceState.get<string[]>(NOTED_KEY) ?? []).includes(key),
+    markNoted: key => {
+        const state = featureContext()?.workspaceState;
+        void state?.update(NOTED_KEY, [...(state.get<string[]>(NOTED_KEY) ?? []), key]);
+    },
+    askUpdate: async (message, button) => {
+        const notNow: vscode.MessageItem = { title: t('Not Now'), isCloseAffordance: true };
+        return (await vscode.window.showWarningMessage(message, { modal: true }, { title: button }, notNow))?.title === button;
+    },
+    update: async (cwd, scope, from, version) => {
+        const out = toolsOutput();
+        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Updating {0}...', EF_TOOL) },
+            () => updateTool(EF_TOOL, scope, { cwd, from, version }));
+        out.appendLine(result.output);
+        if (result.code !== 0) {
+            void showFailure(t('Updating {0} failed.', EF_TOOL), out);
+            return false;
+        }
+        return true;
+    },
+};
+
 const vscodeDeps: EfDeps = {
-    // `dotnet ef` runs (a global tool, a restored local one, or one on the PATH); else the same install as for every tool
-    ensureTool: async cwd => await execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false)
-        || !!await ensureTool({
-            packageId: 'dotnet-ef',
-            cwd,
-            question: t("Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version."),
-        }),
+    ensureTool: (cwd, project) => ensureEfTool(cwd, project, efToolDeps),
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     solutionStartup: () => DebugConfigService.getStartupProject(),
     framework: (project, startupProject) => {
