@@ -106,7 +106,42 @@ Not planned for a version: Ctrl+F5 with Hot Reload as a setting (Start with dotn
 
 ## 2.0: the public release (decided 2026-12-20)
 
+2.0 is the version we tell people about: it comes after 1.9, is a stable (even) release, and is the one the outreach points to. Nothing new for its own sake: what's in 2.0 is what someone trying it for the first time, on their own, notices. Done when every item below is ticked; the release gets the same steps as 1.5 and 1.7 before it.
+
+**Works everywhere it says it does**
+
+- [ ] **The full Playwright run green on Linux and Windows**, three runs in a row without a flaky failure (today a few checks fail now and then: debug-console on Linux, run-settings on Windows); every check within its time budget
+- [ ] **macOS**: unit CI runs there already; the Playwright checks on a macOS runner at least once before the release (keys are Cmd there: the checks' key presses and our key bindings' `mac` variants), the fixes it finds, and the README saying what's tested on which system
+- [ ] **Big solutions**: a generated solution with 500 projects and 20,000 files opens, expands, searches and builds without the tree or the NuGet manager getting slow; measured before and after (the tree's rendering is On request today); limits written in the docs
+- [ ] **Both C# extensions and the editors we name** (VS Code, VSCodium, Cursor, Windsurf): a check run in each, or the README says which ones are tested
+
+**First run, on its own**
+
+- [ ] **Someone new gets to F5 without the docs**: install the extension, open a folder with a solution and press F5. Each missing piece says what's missing and offers the fix: no .NET SDK (and which version the `global.json` asks for), no C# extension or a turned-off one, an untrusted dev certificate, a solution that doesn't restore (feed credentials). A check per case, on a clean profile and a machine without .NET
+- [ ] **Open a folder without a solution**: the Solution Explorer offers to create one or open the project files it finds (today: what does it say?)
+- [ ] **A short walkthrough** (VS Code's Getting Started walkthrough contribution): Solution Explorer, F5, NuGet, Test Explorer, the Visual Studio keys, in every language we ship
+
+**Docs and website**
+
+- [ ] **Every feature on a docs page with a current image**, the screenshots retaken last; the README stays the store page
+- [ ] **"Coming from Visual Studio"**: one page mapping what Visual Studio users reach for to where it is here (menus, keys, windows), and what's different or missing (from `docs/visual-studio-comparison.md`)
+- [ ] **The website** (`site/`) brought up to date with 2.0: the feature list, the numbers (tests, checks), the languages
+- [ ] **Privacy and licences**: a page saying what the extension sends where (nothing of its own; NuGet feeds, nuget.org's API, the .NET tools it runs) and the third-party licences of what we ship
+
+**More languages**
+
 - [ ] **More languages** (M per language once the pipeline exists): today English and Simplified Chinese (`zh-cn`). For 2.0: German (`de`), Spanish (`es`) and Portuguese (`pt-br`, the code VS Code's language pack uses). Each needs `package.nls.<lang>.json`, `l10n/bundle.l10n.<lang>.json`, the i18n coverage test extended to every language, the Chinese-UI Playwright check generalised to any language pack, and a native-speaker review of the terms against Visual Studio's own translation of that language (menus and dialogs should read like VS in that language). Not planned for 2.0: French and the other languages VS Code has packs for; On request
+
+**Feedback and support**
+
+- [ ] **Issue templates** for a feature request (with "what does Visual Studio do") next to the bug template, and GitHub Discussions (already on) linked from the README for questions
+- [ ] **Bug reports with what's needed**: a command that collects the versions (VS Code, the extension, the C# extension, the .NET SDKs) and the log into a new issue's text, so a report doesn't need three rounds of questions
+- [ ] **The On request issues** (#88 to #99 and newer) triaged by their votes before 2.0: the most asked-for go into 2.0 or the version after
+
+**Release**
+
+- [ ] **The Marketplace upload automated** like Open VSX's (today by hand): needs a Marketplace token as a GitHub secret, your decision
+- [ ] **Outreach** with 2.0 (see the reach plan: sharing, not selling; plain and checkable): the drafts need your OK
 
 ## Upstream fixes we can contribute
 
