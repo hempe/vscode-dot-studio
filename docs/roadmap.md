@@ -75,6 +75,28 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 - [ ] Manual checks only a person can do (in manual-testing.md: Visual Studio opening our container profiles, the Aspire install command on Windows, Blazor in Edge/Chrome on Windows, …)
 - [ ] Screenshots and GIFs, last: the `.resx` editor, the container publish form, Blazor WebAssembly debugging, Aspire (dashboard, F5 through the Aspire extension), variable values in the editor, the missing-runtime message (exists: tests-missing-runtime.png), the `.editorconfig` hint — new `capture.sh` scenes, then a full capture run (ideally after capture.sh runs scenes in parallel) Places named by the docs pass (2026-12-19): resx-editor.md top (the table with culture columns and a missing translation); publish.md "Container registry" (the form, pushed/failed status); run-and-debug.md "Blazor WebAssembly" (a breakpoint in Counter.razor) and "Variable values in the editor"; code-analysis.md "From Ctrl+." (the .editorconfig hint); tests.md "When a test project changes" (a framework item "not built yet").
 
+## 1.6 (stable: 1.5's fixes and tests, planned 2026-12-20)
+
+Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes up in it, and the tests that make the next fix cheaper. The `1.6` branch is made from the `v1.5.0` tag when the first fix for a released bug comes; until 1.5.0 is out, fixes go into 1.5. Released one or two days after 1.5.0 at the earliest, once its reports are in.
+
+**Fixes**
+
+- [ ] **Every bug reported on 1.5.0** (GitHub issues labelled bug, "affects 1.5.0"): fixed test first, a check where the bug was in the UI, its CHANGELOG line with the issue link
+- [ ] **What the 1.5 round left open**: findings of the audits and the code review that were not fixed before 1.5.0, and the open bugs it didn't reach (#68 VSTest Debug Test on Ubuntu, #70 Windows build tasks' cut paths, #86, #87 and newer)
+- [ ] **What you find in the Contoso tour** (scripts/screenshots/sample/TOUR.md) that wasn't fixed before 1.5.0
+
+**Tests (the larger part, as in 1.4)**
+
+- [ ] **No flaky check**: the full Playwright run green three times in a row on Linux and Windows (debug-console on Linux and run-settings on Windows failed now and then in 1.5); a check that fails now and then gets its cause found, not a retry
+- [ ] **Full-surface audits for every area not audited in 1.5**: Solution Explorer, NuGet manager, refactorings, project Properties, Publish, Configuration Manager, Error List, Test Explorer, templates: every menu entry, button, option, message and error path driven through the UI and its result asserted (the 1.5 audit rules)
+- [ ] **docs/manual-testing.md down to what really needs a person** (another account, real hardware, Visual Studio on Windows): every entry a check can do becomes one
+- [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
+- [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
+
+**Release**
+
+- [ ] The same steps as every release: CHANGELOG, docs, screenshots last, the PR into master, the GitHub release (stable), Open VSX, the Marketplace
+
 ## 1.7: the next Visual Studio parity step (decided 2026-12-20)
 
 1.5 brought most of Visual Studio's day-to-day tools; 1.7 closes the gaps a Visual Studio user still notices. Work starts after 1.5.0 has shipped.
