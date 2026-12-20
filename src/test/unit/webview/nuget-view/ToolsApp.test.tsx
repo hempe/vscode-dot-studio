@@ -46,10 +46,24 @@ describe('Manage .NET Tools', () => {
         expect(mockSent).toContainEqual({ type: 'restore' });
     });
 
-    it('says where a new manifest goes when there is none', () => {
+    it('Installed has a section for the repository\'s tools and one for the global ones, as the NuGet manager has Top-level and Transitive', () => {
+        render(<ToolsApp />);
+        post({ type: 'state', state: state() });
+        expect(screen.getByText('Repository tools (tool manifest) (1)')).toBeInTheDocument();
+        expect(screen.getByText('Global tools (for me only) (1)')).toBeInTheDocument();
+        // the keyboard walks both sections: down from the repository's tool reaches the global one
+        const row = screen.getByText('dotnet-ef');
+        fireEvent.click(row);
+        fireEvent.keyDown(row.closest('[tabindex]')!, { key: 'ArrowDown' });
+        expect(screen.getByRole('heading', { name: 'csharpier' })).toBeInTheDocument();
+    });
+
+    it('without a manifest: the repository has no tools yet (and where a manifest would go), the global ones are listed apart', () => {
         render(<ToolsApp />);
         post({ type: 'state', state: state({ manifests: [], installed: [csharpierGlobal] }) });
-        expect(screen.getByText(/No tool manifest yet/)).toBeInTheDocument();
+        expect(screen.getByText('This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in /repo.')).toBeInTheDocument();
+        expect(screen.getByText('Repository tools (tool manifest) (0)')).toBeInTheDocument();
+        expect(screen.getByText('Global tools (for me only) (1)')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Restore Tools' })).toBeNull();
     });
 
