@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug); next: 6 (solution file handlers); not reached: 7, 8
+Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug), 6 (solution file formats); next: 7 (React webviews); not reached: 8
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -196,3 +196,20 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **why it matters:** the class is the third file of the 131-file cycle radius; the re-exports make the radius larger than the code that needs it.
 - **fix:** callers import `launch/targetFramework` and `launch/launchFiles` directly (3 statics); then split the class into `startupConfiguration.ts` (read/write Startup + serialization) and `launchConfiguration.ts` (finding 22).
 - **size:** S (re-exports) / M (split)
+
+## 6. Solution file formats (`src/handlers`, `src/parsers/solution*`, `src/core/solutionFolderEditor.ts`)
+
+### 24. The handler abstraction stops at read/parse; every edit branches on `isSlnx`
+- **area:** solution file formats
+- **file:line:** `src/handlers/ISolutionFileHandler.ts` (only `filePath`, `fileType`, `read`, `write`, `parse`); branches: `src/core/Solution.ts:434,728,753,828,880` (7 `isSlnx` uses), `src/core/solutionFolderEditor.ts:72,190,255,312,...` (8), plus `type: 'sln' | 'slnx'` parameters in `services/build/configurationManager/configurationManager.ts:7-14` and `parsers/projectRename.ts` (`renameProjectInSln` / `renameProjectInSlnx`, chosen at `Solution.ts:880-882`)
+- **what:** the two editors are not at the same level. `SolutionXFileEditor` (`parsers/solutionXFileEditor.ts:31-198`) is semantic: `addFolder`, `removeFolder`, `renameFolder`, `addFile`, `removeFile`, `moveProject`, `moveFolder`, `moveFile`, `addProject`. `SolutionFileEditor` (`parsers/solutionFileEditor.ts:15-331`) is line primitives (`addNestedProjectEntry`, `removeProjectByGuid`, `removeProjectConfigurationLines`, ...), and the .sln semantics are composed in `core/solutionFolderEditor.ts` (512 lines), e.g. remove folder at `:190-228` is 1 slnx call vs. 6 sln primitives.
+- **why it matters:** every new solution edit (e.g. 1.5's items/folders work) is written twice in two layers and two folders, and the `.sln` half needs the solution host (`SolutionEditHost`, `solutionFolderEditor.ts:26`) to test; the `.slnx` half is a pure string function.
+- **fix:** an `ISolutionEditor` with the nine semantic operations (+ `renameProject`, `readConfigurationModel`/`render`), implemented by `SolutionXFileEditor` as is and by a new `SlnEditor` that holds what `solutionFolderEditor.ts` composes today; `createSolutionFileHandler` returns `{ handler, editor }`. The 15 branches become one call each. Do one operation per PR with its existing tests as the net.
+- **size:** M–L
+
+### 25. Extension checks are case-sensitive in the handler factory
+- **area:** solution file formats (Windows bug risk)
+- **file:line:** `src/handlers/createSolutionFileHandler.ts:13-19` (`endsWith('.sln')` / `endsWith('.slnx')`, else throws), `src/core/utils.ts:1-6` (`sln()`), `src/handlers/SolutionXFileHandler.ts:21`; contrast `services/shared/csharpExtensionCheck.ts:171` (`toLowerCase().endsWith('.slnx')`) and `slnxMigration.ts:52` (`/\.sln$/i`)
+- **what:** `App.SLN` (common in old VS-made repos on Windows, where the file system is case-insensitive) is not a solution for `sln()` and makes `createSolutionFileHandler` throw; other places accept it. Four checks, three behaviours.
+- **fix:** one `solutionFileType(path): '.sln' | '.slnx' | undefined` (case-insensitive) used by the factory, `utils.sln` and the handler; test with upper-case names. Unverified on Windows.
+- **size:** S
