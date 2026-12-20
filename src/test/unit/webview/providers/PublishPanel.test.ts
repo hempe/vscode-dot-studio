@@ -297,6 +297,22 @@ describe('Publish tab', () => {
             expect(mockWindow.showInformationMessage).toHaveBeenCalledTimes(2);
         });
 
+        it('a console project whose file cannot be written: says to add EnableSdkContainerSupport by hand, publishes nothing', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
+            writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
+            mockWindow.showInformationMessage.mockResolvedValueOnce('Add and Publish');
+            await open();
+            const write = jest.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+            try {
+                await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
+            } finally {
+                write.mockRestore();
+            }
+            expect(mockWindow.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^Could not add EnableSdkContainerSupport to App\.csproj; add it to the project file by hand\./));
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted.map(m => m.type)).not.toContain('error');
+        });
+
         it('a console project with EnableSdkContainerSupport in a Directory.Build.props is not asked', async () => {
             fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
             fs.writeFileSync(path.join(root, 'Directory.Build.props'), '<Project><PropertyGroup><EnableSdkContainerSupport>true</EnableSdkContainerSupport></PropertyGroup></Project>');
