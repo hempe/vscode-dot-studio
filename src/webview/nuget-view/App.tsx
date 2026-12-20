@@ -20,7 +20,7 @@ import { VersionUtils } from '../../services/shared/versionUtils';
 import { NuGetViewData, UICmd } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
-import { withSourceVersions } from './sourceVersions';
+import { withLateSources, withSourceVersions } from './sourceVersions';
 import { baseVersion } from '../../services/nuget/versionRange';
 import { offeredVersions, packageRowContext, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
 
@@ -266,6 +266,19 @@ export const App: React.FC = () => {
                 case 'packageAdvisories':
                     setAdvisories(message.payload.advisories);
                     break;
+                case 'packageSourceVersions': {
+                    // A feed that answered after the lists were read: its versions for the Package source dropdown
+                    const late = message.payload.packages;
+                    setData(prev => ({
+                        ...prev,
+                        installedPackages: withLateSources(prev.installedPackages, late),
+                        transitivePackages: withLateSources(prev.transitivePackages, late),
+                        updatesAvailable: withLateSources(prev.updatesAvailable, late),
+                        consolidatePackages: prev.consolidatePackages && withLateSources(prev.consolidatePackages, late),
+                    }));
+                    setSelectedPackage(prev => prev ? withLateSources([prev], late)[0] : prev);
+                    break;
+                }
                 case 'packageIcon':
                     if (message.payload.packageId && message.payload.version) {
                         const iconKey = `${message.payload.packageId}@${message.payload.version}`;

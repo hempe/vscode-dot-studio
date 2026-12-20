@@ -215,15 +215,9 @@ try {
         await win.waitForTimeout(300);
         return list.map(v => v.replace(/\s.*$/, ''));
     };
-    // A feed that answers after the half second the details wait for is counted the next time the list is read (docs/nuget.md):
-    // on a loaded machine Mirror can be late, so Refresh reads the lists again before the second try
-    const offers = async expected => {
-        if (await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(expected), 10)) return true;
-        await manager.locator('span[title="Refresh"] button').first().click();
-        await win.waitForTimeout(3000);
-        await privRow().click();
-        return wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(expected), 20);
-    };
+    // A feed that answers after the half second the details wait for joins the open manager when it answers (found in the audit:
+    // Mirror, answering after Priv, was never counted until a Refresh, which could lose the race again): no Refresh here
+    const offers = expected => wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(expected), 20);
     await chooseSource('Mirror');
     check('Installed > Mirror: the details offer Mirror\'s versions, 2.0.0 and 1.0.0', await offers(['2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
     await chooseSource('Priv');
