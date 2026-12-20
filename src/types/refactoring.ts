@@ -251,4 +251,7 @@ export type RefactorRequest =
     | { type: 'cancel' };
 
 /** Extension → webview */
-export type RefactorMessage = { type: 'form'; title: string; form: RefactorForm; palette?: SyntaxPalette };
+export type RefactorMessage =
+    | { type: 'form'; title: string; form: RefactorForm; palette?: SyntaxPalette }
+    // the colour theme changed while the form is open: the code's colours of the new theme
+    | { type: 'palette'; palette?: SyntaxPalette };

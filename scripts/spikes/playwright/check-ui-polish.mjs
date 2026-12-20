@@ -19,7 +19,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, runCommand, installExtension, linkCSharp,
-    check, part, screenshotFailure, startServer, tempRoot, settle,
+    check, part, screenshotFailure, startServer, tempRoot, settle, quickInput, pickQuick,
 } from './lib.mjs';
 import { auditPage, outliers } from './lib-ui-polish.mjs';
 
@@ -277,20 +277,25 @@ if (wanted(process.env.SESSIONS, 'endpoints')) {
     const { app, win } = await launch(ws, { userSettings });
     try {
         await auditView('endpoints', ws, win, 'Endpoints Explorer', async () => {
-            await runCommand(win, 'Endpoints Explorer: Focus on Endpoints Explorer View');
-            const view = win.locator('.pane:has(.pane-header[aria-label*="Endpoints Explorer"]) .monaco-list-row').first();
-            await view.waitFor({ timeout: 60000 });
+            // as check-http-client.mjs opens it: the pane under the Solution Explorer, which is collapsed to give it room
+            const header = win.locator('.pane-header', { hasText: 'Endpoints Explorer' }).first();
+            await header.waitFor({ timeout: 30000 });
+            if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
+            const solutionHeader = win.locator('.pane-header', { hasText: /^\s*Solution Explorer/i }).first();
+            if (await solutionHeader.getAttribute('aria-expanded') === 'true') await solutionHeader.click();
+            await win.locator('.pane', { has: header }).locator('.monaco-list-row', { hasText: 'GET' }).first().waitFor({ timeout: 60000 });
             return { main: '.part.sidebar' };
-        });
+        }, { base: '--vscode-sideBar-background' });
         await auditView('endpoints', ws, win, '.http response', async () => {
+            await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
             await win.keyboard.press('Control+p');
+            if (!await quickInput(win)) throw new Error('Quick Open did not open');
             await win.keyboard.type('requests.http');
-            await win.waitForTimeout(800);
-            await win.keyboard.press('Enter');
-            const lens = win.locator('.codelens-decoration a', { hasText: 'Send request' }).first();
+            await pickQuick(win, /^requests\.http\b/);
+            const lens = win.locator('.editor-group-container.active .codelens-decoration a', { hasText: 'Send request' }).first();
             await lens.waitFor({ timeout: 30000 });
             await lens.click();
-            await win.locator('.tab', { hasText: 'Response' }).first().waitFor({ timeout: 30000 });
+            await win.locator('.tab', { hasText: 'Response requests.http' }).first().waitFor({ timeout: 30000 });
             await win.waitForTimeout(1500);
             return { main: '.part.editor' };
         });

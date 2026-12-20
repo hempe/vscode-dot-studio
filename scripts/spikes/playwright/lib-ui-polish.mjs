@@ -60,7 +60,8 @@ export function auditPage({ base, scope }) {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0;
     };
-    const disabled = el => !!el.closest(':disabled, [aria-disabled=true], [disabled]');
+    // a disabled control and the text of its label (WCAG exempts inactive controls)
+    const disabled = el => !!el.closest(':disabled, [aria-disabled=true], [disabled]') || !!el.closest('label')?.querySelector('input:disabled, select:disabled');
     const isIcon = el => el.classList.contains('codicon') || /codicon/i.test(getComputedStyle(el).fontFamily) || el.classList.contains('theme-glyph');
     const norm = family => family.replace(/["']/g, '').split(',').map(f => f.trim().toLowerCase()).filter(Boolean).join(',');
     const uiFont = norm(rootStyle.getPropertyValue('--vscode-font-family'));
