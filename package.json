@@ -1162,9 +1162,30 @@
         "command": "shinobi.solutionExplorer.fileProperties",
         "title": "%command.shinobi.solutionExplorer.fileProperties.title%",
         "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
+        "title": "%command.shinobi.solutionExplorer.addToProject.addServiceReference.title%",
+        "category": ".NET"
       }
     ],
     "submenus": [
+      {
+        "id": "shinobi.solutionExplorer.addToSolution",
+        "label": "%submenu.shinobi.solutionExplorer.addToSolution.label%"
+      },
+      {
+        "id": "shinobi.solutionExplorer.addToProject",
+        "label": "%submenu.shinobi.solutionExplorer.addToProject.label%"
+      },
+      {
+        "id": "shinobi.solutionExplorer.addToMsbuildProject",
+        "label": "%submenu.shinobi.solutionExplorer.addToMsbuildProject.label%"
+      },
+      {
+        "id": "shinobi.solutionExplorer.addToFolder",
+        "label": "%submenu.shinobi.solutionExplorer.addToFolder.label%"
+      },
       {
         "id": "shinobi.solutionExplorer.debug",
         "label": "%submenu.shinobi.solutionExplorer.debug.label%"
@@ -1185,29 +1206,9 @@
     "menus": {
       "webview/context": [
         {
-          "command": "shinobi.solutionExplorer.addNewProject",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "submenu": "shinobi.solutionExplorer.addToSolution",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' || webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
           "group": "01_group@1"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addExistingProject",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
-          "group": "01_group@2"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addSolutionFolder",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
-          "group": "01_group@3"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addNewItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
-          "group": "01_group@4"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addSolutionItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
-          "group": "01_group@5"
         },
         {
           "command": "shinobi.solutionExplorer.manageNuGetPackagesForSolution",
@@ -1300,31 +1301,6 @@
           "group": "09_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.addNewProject",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
-          "group": "01_group@1"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addExistingProject",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
-          "group": "01_group@2"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addSolutionFolder",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
-          "group": "01_group@3"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addNewItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
-          "group": "01_group@4"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addSolutionItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
-          "group": "01_group@5"
-        },
-        {
           "command": "shinobi.solutionExplorer.cut",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
           "group": "02_group@1"
@@ -1355,34 +1331,9 @@
           "group": "01_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.addNewItem",
+          "submenu": "shinobi.solutionExplorer.addToProject",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
           "group": "02_group@1"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addExistingItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@2"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addExistingItemAsLink",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@3"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addFile",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@4"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addFolder",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@5"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addServiceReference",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@6"
         },
         {
           "command": "shinobi.solutionExplorer.cut",
@@ -1550,19 +1501,9 @@
           "group": "01_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.addExistingItem",
+          "submenu": "shinobi.solutionExplorer.addToMsbuildProject",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'msbuild'",
           "group": "02_group@1"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addFile",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'msbuild'",
-          "group": "02_group@2"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addFolder",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'msbuild'",
-          "group": "02_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.cut",
@@ -1700,29 +1641,9 @@
           "group": "02_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.addNewItem",
+          "submenu": "shinobi.solutionExplorer.addToFolder",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder'",
           "group": "01_group@1"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addExistingItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder'",
-          "group": "01_group@2"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addExistingItemAsLink",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder'",
-          "group": "01_group@3"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addFile",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder'",
-          "group": "01_group@4"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addFolder",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder'",
-          "group": "01_group@5"
         },
         {
           "command": "shinobi.solutionExplorer.copy",
@@ -1988,21 +1909,6 @@
           "command": "shinobi.solutionExplorer.loadEntireDependencyTree",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && hasUnloadedDependencies && contextValue != 'unloaded' && contextValue != 'unavailable'",
           "group": "01_group@4"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addAspireOrchestratorSupport",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && canAddAspireOrchestration && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@8"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addScaffoldedItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && inWebProject && contextValue != 'unloaded' && contextValue != 'unavailable'",
-          "group": "02_group@7"
-        },
-        {
-          "command": "shinobi.solutionExplorer.addScaffoldedItem",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && inWebProject",
-          "group": "01_group@6"
         },
         {
           "submenu": "shinobi.solutionExplorer.addAbove",
@@ -2492,6 +2398,10 @@
         {
           "command": "shinobi.solutionExplorer.fileProperties",
           "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -2511,6 +2421,105 @@
           "command": "shinobi.endpoints.generateRequest",
           "when": "view == shinobi.endpointsExplorer && viewItem == shinobi.endpoint",
           "group": "navigation"
+        }
+      ],
+      "shinobi.solutionExplorer.addToSolution": [
+        {
+          "command": "shinobi.solutionExplorer.addNewProject",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addExistingProject",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addNewItem",
+          "group": "02_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addSolutionItem",
+          "group": "02_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addSolutionFolder",
+          "group": "03_group@5"
+        }
+      ],
+      "shinobi.solutionExplorer.addToProject": [
+        {
+          "command": "shinobi.solutionExplorer.addNewItem",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addExistingItem",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addExistingItemAsLink",
+          "group": "01_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addScaffoldedItem",
+          "when": "inWebProject",
+          "group": "01_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addFolder",
+          "group": "01_group@5"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addFile",
+          "group": "01_group@6"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
+          "group": "02_group@7"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addAspireOrchestratorSupport",
+          "when": "canAddAspireOrchestration",
+          "group": "03_group@8"
+        }
+      ],
+      "shinobi.solutionExplorer.addToMsbuildProject": [
+        {
+          "command": "shinobi.solutionExplorer.addExistingItem",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addFolder",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addFile",
+          "group": "01_group@3"
+        }
+      ],
+      "shinobi.solutionExplorer.addToFolder": [
+        {
+          "command": "shinobi.solutionExplorer.addNewItem",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addExistingItem",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addExistingItemAsLink",
+          "group": "01_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addScaffoldedItem",
+          "when": "inWebProject",
+          "group": "01_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addFolder",
+          "group": "01_group@5"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addFile",
+          "group": "01_group@6"
         }
       ],
       "shinobi.solutionExplorer.debug": [
