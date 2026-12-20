@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages); next: 4 (nuget); not reached: 5, 6, 7, 8
+Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget); next: 5 (debug); not reached: 6, 7, 8
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -142,3 +142,31 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **what:** the subscriptions go into a fresh array nobody disposes. They end with the webview today; the Solution view is resolved twice (sidebar and secondary sidebar, CLAUDE.md) and re-resolved after a move, and `:170-172` already had to fix the same leak for the active-editor listener.
 - **fix:** collect them in a per-resolve `DisposableStore` disposed in `webviewView.onDidDispose`.
 - **size:** S
+
+## 4. NuGet services (`src/services/nuget`, 45 files, 7238 lines)
+
+### 18. Package details are cached by id only, whatever sources were asked
+- **area:** nuget / caching (likely bug)
+- **file:line:** `src/services/nuget/nugetV3Service.ts:182-201` (`cacheKey = \`${packageId}\``, 10 min); caller `packageBrowseService.ts:105-117` (`getPackageDetails(packageId, source?)` passes `[source]` or all configured sources)
+- **what:** a lookup with one source (`PackageBrowseService.getPackageDetails(id, source)`, tested at `packageBrowseService.test.ts:223`, `packageBrowseMapping.test.ts:83`) and a lookup with all sources share one entry: whichever ran first answers the other for 10 minutes. Same for two solutions with different `nuget.config` in one session (the source list differs, the key does not). Also case-sensitive (`Serilog` vs `serilog` are two entries), while NuGet ids are not.
+- **why it matters:** wrong `sourceNames`/`sourceVersions` in the feed filter of Updates/Consolidate (#11 territory) after switching solution or source; not reproducible in a fresh session, so it looks flaky.
+- **fix:** key = `packageId.toLowerCase() + '|' + sources.map(s => s.url).join(',')`; test: two calls with different source lists both hit the network.
+- **size:** S
+
+### 19. Six cache implementations with their own TTLs and invalidation
+- **area:** nuget / caching
+- **file:line:** `nugetV3Service.ts:35` (`requestCache`, generation counter `:38`), `:41` (`PersistentCache`, disk), `:175` (`packageCache`, 10 min), `:359` (`serviceIndexCache: Promise<any>`, 10 min, keyed by URL without the token, so a tokenless in-flight request is shared with a token one); `lookupCache.ts:6` (`LookupCache`, found/failed TTLs, used by `projectFileNuGet.ts:66`); `packageGraph.ts:256,277` (module-level, by mtime, unbounded); `packageBrowseService.ts:153` (`sourcesCache`)
+- **what:** `clearCaches()` (`nugetV3Service.ts:86-93`) clears four of them; `LookupCache` instances, `sourcesCache` and the graph caches are not reached by Refresh (`NuGetCustomEditorProvider.ts:157`) or by a source change (`sourceManagement.ts:91,106,128`). So after "Refresh" the project-file hover/underline (`projectFileNuGet`) can still show the old answer until its own TTL.
+- **why it matters:** each cache is a separate stale-data bug class; tests for any of them must reset static state of `NuGetV3Service` (all fields are `static`).
+- **fix:** let `LookupCache` (already generic, with found/failed TTLs) be the one in-memory cache; give it a shared `generation` from a small `nugetCaches.ts` (`invalidateAll()`, `onDidInvalidate`) that Refresh and source edits call; `PackageBrowseService.sourcesCache` and `LookupCache` subscribe. Type `serviceIndexCache` (`ServiceIndex` interface) and key it with the token.
+- **size:** M
+
+### 20. Failures collapse into `null`
+- **area:** nuget / error handling
+- **file:line:** `nugetV3Service.ts:203-217` (every source failed → `return null`), `:277` (`getDetailsFromSource` → `null`), `packageBrowseService.ts:105-125`
+- **what:** "not on any feed", "feed unreachable" and "401" all reach the UI as `null`; the reason only goes to the log (`unreachable.shouldWarn`, #12). The webview cannot tell the user the feed is down vs. the package does not exist.
+- **why it matters:** the Azure DevOps feed (target use case) fails with an expired token as "no versions"; `setFeedSources`/expired-token messaging (`extension.ts:192`) is a side channel for the same fact.
+- **fix:** return `{ package: NuGetPackage | null; failures: { source: string; reason: string }[] }` from `NuGetV3Service.getPackageDetails` internally; keep the public `PackageBrowseService.getPackageDetails` signature and add a variant for the NuGet editor.
+- **size:** M
+
+(Checked and fine: the NuGet editor's refreshes are coalesced per webview, one running and one queued, `NuGetCustomEditorProvider.ts:249-279`; the request cache ignores answers from before a clear via `cacheGeneration`, `nugetV3Service.ts:44-56`.)
