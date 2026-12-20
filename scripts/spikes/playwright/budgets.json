@@ -102,7 +102,7 @@
   "check-review-fixes-tree.mjs": 11,
   "check-review-fixes-webviews.mjs": 5,
   "check-run-settings.mjs": 14,
-  "check-scaffolding.mjs": 5,
+  "check-scaffolding.mjs": 10,
   "check-service-references.mjs": 4,
   "check-shell-quoting.mjs": 5,
   "check-show-all-files.mjs": 3,
