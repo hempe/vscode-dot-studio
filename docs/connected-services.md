@@ -22,7 +22,7 @@ Right-click the reference's folder (in Connected Services):
 Right-click the reference's folder > **Configure Service Reference...**. The tab shows the reference's settings as `ConnectedService.json` keeps them (or `dotnet-svcutil.params.json` for a reference made with the `dotnet-svcutil` command):
 
 - **Service Endpoint**
-  - **Address**: a URL of the service or its WSDL, or a WSDL file (**Browse...**). A file elsewhere is copied into the reference's folder, with the schemas it imports, as for Add; a file already in the folder is kept by its name.
+  - **Address**: a URL of the service or its WSDL, or a WSDL file (**Browse...**). A file elsewhere is copied into the reference's folder, with the schemas it imports, as for Add; a file already in the folder is kept by its name. The previous WSDL file stays in the folder; delete it by hand if no longer needed.
   - **Namespace** of the generated code (`namespaceMappings` `*, <namespace>`; mappings for single target namespaces stay).
 - **Data Type Options**
   - **Always generate message contracts** (`messageContract`).
