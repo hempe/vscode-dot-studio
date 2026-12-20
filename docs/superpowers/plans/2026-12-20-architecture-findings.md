@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model), 2 (extension.ts + loaders); next: 3 (webview providers + messages); not reached: 4, 5, 6, 7, 8
+Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages); next: 4 (nuget); not reached: 5, 6, 7, 8
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -100,4 +100,45 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **file:line:** `src/extension.ts:629-635`, `:656-658`, `:675-677` (12 `onDidX(...)` whose return values are dropped)
 - **what:** the listeners only die because the watchers are pushed into `context.subscriptions` at `:680-683`. Harmless today; a watcher that is ever re-created (as `Solution.retarget` does, finding 4) would leak its listeners.
 - **fix:** pass `context.subscriptions` as the third argument (as `Solution.ts:252-254` does), or comes free with finding 10.
+- **size:** S
+
+## 3. Webview providers and message contracts
+
+### 13. One `BackendCmd` union for two webviews; neither switch is exhaustive
+- **area:** message contracts
+- **file:line:** `src/types/commands/backend.ts:8-172` (24 commands: 15 NuGet, 9 Solution Explorer); `src/webview/providers/SolutionWebviewProvider.ts:346-491` (8 cases, `default: log.debug('Unknown message command')`); `src/webview/providers/NuGetCustomEditorProvider.ts:138-228` (16 cases, `default: log.warn`)
+- **what:** both providers take `message: BackendCmd`, so the type system allows the Solution Explorer to send `installPackage` and the NuGet editor to send `moveNodes`; each `default` swallows the other half. No `never` check exists in any provider (`grep ': never\|assertNever' src/webview/providers` = 0), so a new command added to the union and forgotten in the provider compiles and is logged at debug level only.
+- **why it matters:** CLAUDE.md's rule "add the type and handle it on both sides" is not checked by anything; a forgotten handler is a silent no-op that only Playwright can find. Changing a NuGet command recompiles/re-tests the Solution Explorer's contract.
+- **fix:** split into `SolutionBackendCmd` and `NuGetBackendCmd` (`BackendCmd` = their union for back-compat), type each provider's handler with its own, and end each switch with `default: assertNever(message)`. Same for `UICmd` (`ui.ts`).
+- **size:** S
+
+### 14. The messaging helper and a model type live in a webview folder and are imported by the extension host
+- **area:** message contracts / bundle boundary
+- **file:line:** `src/webview/nuget-view/shared.ts:1-5,71-73` (`sendToUi(webview: vscode.Webview, cmd)`, `sendToBackend`, `LocalNuGetPackage`); imported by host code `SolutionWebviewProvider.ts:16`, `NuGetCustomEditorProvider.ts:12`, `providers/solution/newItemHandlers.ts:9`, `providers/nuget/nugetMessageHandlers.ts:7`, and `services/nuget/nugetManagerService.ts:18` (a service importing a webview file); and by the *Solution Explorer* webview `solution-view/hooks/useVsCodeApi.ts:4`, `solution-view/components/SolutionTree.tsx:11`. Four test files mock it by path.
+- **what:** one file is both sides of the boundary (it `import type * as vscode` and imports `services/nuget/types`); the Solution Explorer webview depends on the NuGet webview's folder.
+- **why it matters:** a NuGet webview change is in scope for Solution Explorer tests and for host tests; the "webview must not reach vscode/Node" rule is held only by `import type`.
+- **fix:** move `sendToUi` to `src/webview/providers/post.ts` (host), `sendToBackend` to `src/webview/shared/backend.ts` (browser), `LocalNuGetPackage` to `services/nuget/types.ts`; leave re-exports in `shared.ts` for one release.
+- **size:** S
+
+### 15. Two contract styles, no validation of incoming messages
+- **area:** message contracts
+- **file:line:** Solution/NuGet use `src/types/commands/{backend,ui}.ts`; the 12 other webviews use one file each (`src/types/{configurationManager,errorList,options,templateWizard,projectProperties,refactoring,scaffolding,startupProjects,dotnetTools,publish,resx}.ts`); every listener casts the raw message (`(request: XRequest) =>` at `ConfigurationManagerPanel.ts:57`, `DotnetToolsPanel.ts:66`, `StartupProjectsPanel.ts:56`, `PublishPanel.ts:65`, `ProjectPropertiesPanel.ts:138`, `OptionsPanel.ts:99`, `ErrorListViewProvider.ts:38`, `TemplateWizardPanel.ts:38`, `ResxEditorProvider.ts:55`, `RefactoringPanel.ts:40`, `ScaffoldWizardPanel.ts:144`).
+- **what:** the per-feature style (`types/<feature>.ts` with `Request`/`Message`) is the better one (it is what plan step 4 asks for); the two oldest webviews do not follow it. Nothing checks at runtime that `type` is known.
+- **why it matters:** plan step 4 (contract tests per webview) needs one shape to write one test helper.
+- **fix:** move Solution/NuGet to `types/solutionExplorer.ts` and `types/nuget.ts` in the same `Request`/`Message` form (follows from 13); a shared `contractTest(requests, handler)` jest helper that sends every `type` of the union and fails on the `default` branch.
+- **size:** M
+
+### 16. Nine panels copy the same singleton/lifecycle code
+- **area:** providers / duplication
+- **file:line:** `ConfigurationManagerPanel.ts:24-90`, `DotnetToolsPanel.ts:33-80`, `StartupProjectsPanel.ts:24-72`, `OptionsPanel.ts:52-115`, `ProjectPropertiesPanel.ts:47-160`, `PublishPanel.ts:33-66` (per-key map), `RefactoringPanel.ts:11`, `TemplateWizardPanel.ts:21`, `ScaffoldWizardPanel.ts:142`
+- **what:** each has `static extensionUri` (set by loaders, finding 11), `static current`, `show()` with `reveal` or create, `createWebviewPanel(..., { enableScripts, retainContextWhenHidden, localResourceRoots: [out/webview] })`, `onDidReceiveMessage(... handle().catch(post error))`, `onDidDispose(current = undefined; subscriptions.forEach(dispose))`, and (Configuration Manager, Startup Projects) the same "follow the active solution, debounce its `onDidChange`" block (`ConfigurationManagerPanel.ts:68-90`). Error handling differs: `ProjectPropertiesPanel.ts:138` uses `void this.handle(request)` (catch inside), the others `.catch` at the listener. All nine share one HTML shell named `TemplateWizardWebview` (`views/`).
+- **why it matters:** a lifecycle fix (e.g. a leaked subscription) has to be made nine times; the shell's name hides that it is shared.
+- **fix:** `abstract class SingletonPanel<Req, Msg>` (or a `createPanel({ viewType, title, entry, handle })` function) owning creation, reveal, `post`, error reply and dispose; `followActiveSolution(onChange)` helper; rename `TemplateWizardWebview` to `PanelWebview`. Migrate one panel per PR.
+- **size:** M
+
+### 17. Listener disposables thrown into `[]`
+- **area:** providers / leaks
+- **file:line:** `src/webview/providers/SolutionWebviewProvider.ts:158-162` (`onDidReceiveMessage(..., undefined, [])`), `:164` (`onDidChangeVisibility` return dropped); `NuGetCustomEditorProvider.ts:118-131` (same `[]`)
+- **what:** the subscriptions go into a fresh array nobody disposes. They end with the webview today; the Solution view is resolved twice (sidebar and secondary sidebar, CLAUDE.md) and re-resolved after a move, and `:170-172` already had to fix the same leak for the active-editor listener.
+- **fix:** collect them in a per-resolve `DisposableStore` disposed in `webviewView.onDidDispose`.
 - **size:** S
