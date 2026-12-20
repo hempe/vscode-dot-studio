@@ -11,12 +11,12 @@ Visual Studio has no window for .NET tools (you use `dotnet tool` in a terminal)
 
 ## The tab
 
-Above the tabs: the tool manifest the solution uses (click it to open the file), or, when there is none yet, the folder where installing a tool for the repository creates one (the workspace folder of the solution). When the manifest lists tools that are not restored on this machine, they are named there with a **Restore Tools** button.
+Above the tabs: the tool manifest the solution uses (click it to open the file), or, when there is none, that the repository has no .NET tools yet and the folder where installing a tool for the repository creates the manifest (the workspace folder of the solution). When the manifest lists tools that are not restored on this machine, they are named there with a **Restore Tools** button.
 
 | Tab | What it shows |
 |---|---|
 | **Browse** | NuGet packages of type DotnetTool only, from **All** sources or the one picked in **Package source** (your `NuGet.Config`, private feeds with their credentials, as in the NuGet manager). It opens with the most downloaded tools; type a name and press Enter to search. A tool you have shows "Installed: repository 8.0.0, global 9.0.1" |
-| **Installed** | The repository's tools (from the manifest: marked **Repository (tool manifest)**, and **not restored** when this machine does not have them yet) and your global ones (**Global (for me only)**), with the installed version. A tool can be in both |
+| **Installed** | Two sections, as the NuGet manager has Top-level and Transitive packages: **Repository tools (tool manifest)**, from the manifest (marked **not restored** when this machine does not have them yet), and **Global tools (for me only)**, with the installed version. A tool can be in both. Without a manifest the first section is empty and your global tools still show below it |
 | **Updates** | The installed tools with a newer version (stable ones, or prereleases too with **Include prerelease**), each scope on its own |
 
 **Filter** (Installed, Updates) narrows the list by id, description or author; **Refresh** reads the feeds and the lists again.

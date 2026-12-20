@@ -21,7 +21,8 @@ import {
     clearToasts, isolateHome, sh, settle, part, check, terminalText,
 } from './lib.mjs';
 
-const ENTRY = 'Add .NET Aspire Orchestrator Support...';
+// In the project's Add submenu, as in Visual Studio
+const ENTRY = '.NET Aspire Orchestrator Support...';
 const ws = prepareFixture('aspire-orchestrator');
 const home = isolateHome(ws);
 process.env.DOTNET_CLI_HOME = home;
@@ -46,9 +47,9 @@ try {
     await settle(win, tree);
 
     await part('menus', async () => {
-        check('Shop.Web has the entry', (await menuLabels(win, tree, 'Shop.Web')).includes(ENTRY));
-        check('Shop.Worker has the entry', (await menuLabels(win, tree, 'Shop.Worker')).includes(ENTRY));
-        const core = await menuLabels(win, tree, 'Shop.Core');
+        check('Shop.Web has the entry', (await menuLabels(win, tree, 'Shop.Web', 'Add')).includes(ENTRY));
+        check('Shop.Worker has the entry', (await menuLabels(win, tree, 'Shop.Worker', 'Add')).includes(ENTRY));
+        const core = await menuLabels(win, tree, 'Shop.Core', 'Add');
         check('Shop.Core (a library) has not', core.length > 0 && !core.includes(ENTRY), JSON.stringify(core));
     });
 
@@ -59,7 +60,7 @@ try {
     });
 
     await part('the first project: templates, AppHost, ServiceDefaults', async () => {
-        await contextMenu(win, tree, 'Shop.Web', [ENTRY]);
+        await contextMenu(win, tree, 'Shop.Web', ['Add', ENTRY]);
         const install = await modal(win, 60);
         check('the missing templates are offered for install', install?.text.includes('dotnet new install Aspire.ProjectTemplates') && install.buttons.includes('Install'), install?.text);
         await install?.press('Install');
@@ -95,7 +96,7 @@ try {
 
     await part('a second project is only registered', async () => {
         const projectsBefore = read('Shop.slnx').match(/<Project /g)?.length;
-        await contextMenu(win, tree, 'Shop.Worker', [ENTRY]);
+        await contextMenu(win, tree, 'Shop.Worker', ['Add', ENTRY]);
         const done = await waitForToast(win, /Shop\.Worker is registered in Shop\.AppHost and uses Shop\.ServiceDefaults/, 120);
         check('it says Shop.Worker is registered, without a question', !!done && !await win.locator('.monaco-dialog-box').isVisible().catch(() => false), await toastText());
         check('no new project', read('Shop.slnx').match(/<Project /g)?.length === projectsBefore, read('Shop.slnx'));
@@ -116,9 +117,9 @@ try {
     });
 
     await part('not on the AppHost or ServiceDefaults', async () => {
-        const appHost = await menuLabels(win, tree, 'Shop.AppHost');
+        const appHost = await menuLabels(win, tree, 'Shop.AppHost', 'Add');
         check('Shop.AppHost has no entry', appHost.length > 0 && !appHost.includes(ENTRY), JSON.stringify(appHost));
-        const defaults = await menuLabels(win, tree, 'Shop.ServiceDefaults');
+        const defaults = await menuLabels(win, tree, 'Shop.ServiceDefaults', 'Add');
         check('Shop.ServiceDefaults has no entry', defaults.length > 0 && !defaults.includes(ENTRY), JSON.stringify(defaults));
     });
 

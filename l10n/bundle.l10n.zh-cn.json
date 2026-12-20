@@ -1430,10 +1430,8 @@
   "Installed globally: {0}": "已全局安装：{0}",
   "Install for": "安装范围",
   "Install for:": "安装范围：",
-  "No .NET tools are installed": "未安装任何 .NET 工具",
   "No .NET tools found": "未找到 .NET 工具",
   "Not known (the package could not be read).": "未知 (无法读取包)。",
-  "No tool manifest yet: installing a tool for the repository creates one in {0}.": "尚无工具清单：为仓库安装工具时会在 {0} 中创建一个。",
   "(not restored on this machine)": "(未在此计算机上还原)",
   "Not restored on this machine: {0}": "未在此计算机上还原：{0}",
   "Reading the commands from the package...": "正在从包中读取命令...",
@@ -1586,5 +1584,10 @@
   "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "还安装了 REST Client 扩展：两者都会发送 .http 文件中的请求，因此每个请求上方有两个链接。此扩展的客户端读取 Visual Studio 的 .http 格式；可以为此工作区关闭 REST Client（在其页面上选择“禁用(工作区)”）。",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.": "{0} 是 Aspire AppHost，只能使用 Aspire CLI 生成，但尚未安装该 CLI。要将其安装为全局 .NET 工具（dotnet tool install -g Aspire.Cli --version {1}）吗？Microsoft 的安装脚本见 get.aspire.dev。",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} 是 Aspire AppHost，只能使用 Aspire CLI 生成，但尚未安装该 CLI。要将其安装为全局 .NET 工具（dotnet tool install -g Aspire.Cli）吗？Microsoft 的安装脚本见 get.aspire.dev。",
-  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。"
+  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。",
+  "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.": "此仓库还没有 .NET 工具 (没有工具清单)。为仓库安装工具时会在 {0} 中创建清单。",
+  "Repository tools (tool manifest)": "仓库工具 (工具清单)",
+  "No tools in the tool manifest": "工具清单中没有工具",
+  "Global tools (for me only)": "全局工具 (仅限我)",
+  "No global tools": "没有全局工具"
 }
