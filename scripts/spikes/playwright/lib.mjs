@@ -573,6 +573,8 @@ export async function closeActiveEditor(win) {
 export async function runCommand(win, title) {
     await win.keyboard.press('Control+Shift+p');
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
+    await win.mouse.move(1, 1);
     await win.keyboard.type(title);
     await win.waitForTimeout(900);
     // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
