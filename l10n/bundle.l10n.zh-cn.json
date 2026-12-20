@@ -1,6 +1,7 @@
 {
   "Error starting debug: {0}": "启动调试时出错：{0}",
   "Select target framework": "选择目标框架",
+  "No project in this solution specifies a target framework.": "此解决方案中没有任何项目指定目标框架。",
   "Solution configuration": "解决方案配置",
   "Solution platform": "解决方案平台",
   "Open Solution": "打开解决方案",

@@ -103,6 +103,8 @@ Solutions with several platforms (Any CPU, x64) add **Select Solution Platform..
 
 **Select Framework** in the toolbar lists every target framework any project of the solution has (not only the startup project's) and picks one for the solution: F5 uses it when the startup project targets it (otherwise the startup project keeps its own); the Dependencies tree shows it for the projects that target it; and the C# language context of those projects' files follows, so `#if` regions, diagnostics and IntelliSense of a `net472;net10.0` library go by the framework you picked (it needs the C# extension's *Select project context*, which is switched for you: open files at once, other files as you open them). **Auto** leaves everything to the defaults. A project that does not target the chosen framework is not changed.
 
+If no solution is open, **Select Framework** asks you to open one. If none of its projects specifies a target framework, the command explains why there are no choices.
+
 The program path comes from MSBuild, so `OutputPath`, `AssemblyName` and the artifacts layout work.
 
 ## .NET Framework projects on Linux and macOS

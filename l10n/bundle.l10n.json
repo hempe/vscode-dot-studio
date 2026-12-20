@@ -1,6 +1,7 @@
 {
   "Error starting debug: {0}": "Error starting debug: {0}",
   "Select target framework": "Select target framework",
+  "No project in this solution specifies a target framework.": "No project in this solution specifies a target framework.",
   "Solution configuration": "Solution configuration",
   "Solution platform": "Solution platform",
   "Open Solution": "Open Solution",
