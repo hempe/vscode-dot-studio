@@ -113,6 +113,13 @@ describe('the Aspire CLI as a global .NET tool', () => {
         expect(globalAspireCli({}, 'linux', '/home/me', () => false)).toBeUndefined();
     });
 
+    it('on Windows also the aspire.cmd shim dotnet tool install -g writes for Aspire.Cli (CI run 50670671674: .dotnet\\tools held only aspire.cmd)', () => {
+        const tools = path.join('C:\\Users\\me', '.dotnet', 'tools');
+        expect(globalAspireCli({}, 'win32', 'C:\\Users\\me', file => file === path.join(tools, 'aspire.cmd'))).toBe(path.join(tools, 'aspire.cmd'));
+        expect(globalAspireCli({ PATHEXT: '.COM;.EXE;.BAT;.CMD' }, 'win32', 'C:\\Users\\me', file => file === path.join(tools, 'aspire.cmd'))).toBe(path.join(tools, 'aspire.cmd'));
+        expect(globalAspireCli({}, 'linux', '/home/me', file => file === path.join('/home/me', '.dotnet', 'tools', 'aspire.cmd'))).toBeUndefined();
+    });
+
     it('pathWith puts a folder first on PATH unless it is there (any case on Windows)', () => {
         expect(pathWith('/a:/b', '/t', 'linux')).toBe('/t:/a:/b');
         expect(pathWith('/a:/t', '/t', 'linux')).toBeUndefined();

@@ -32,7 +32,8 @@ process.env.DOTNET_NOLOGO = '1';
 process.env.PATH = process.env.PATH.split(delimiter).filter(dir => !['aspire', 'aspire.exe'].some(exe => existsSync(join(dir, exe)))).join(delimiter);
 // Where `dotnet tool install -g` puts it with this DOTNET_CLI_HOME
 const cliDir = join(home, '.dotnet', 'tools');
-const cliFile = join(cliDir, process.platform === 'win32' ? 'aspire.exe' : 'aspire');
+// Windows: the shim of Aspire.Cli 17.0.2 is aspire.cmd (CI run 50670671674), not aspire.exe
+const cliFiles = process.platform === 'win32' ? ['aspire.exe', 'aspire.cmd'].map(name => join(cliDir, name)) : [join(cliDir, 'aspire')];
 
 /** The extension's log of this run (all its files, in the profile's logs folder) */
 const extensionLog = () => {
@@ -103,9 +104,11 @@ try {
         for (const dir of [cliDir, join(userInfo().homedir, '.dotnet', 'tools')]) {
             console.log(`      ${dir}: ${existsSync(dir) ? JSON.stringify(readdirSync(dir)) : 'missing'}`);
         }
-        console.log(`      the extension: ${extensionLog().split(/\r?\n/).filter(line => /Aspire CLI|put on PATH/.test(line)).join(' | ') || '(nothing logged)'}`);
+        const logged = extensionLog().split(/\r?\n/).filter(line => /Aspire CLI|put on PATH/.test(line)).join(' | ');
+        console.log(`      the extension: ${logged || '(nothing logged)'}`);
+        check('the extension put that folder on PATH (for its terminals and tasks)', logged.toLowerCase().includes(`${cliDir} put on path`.toLowerCase()), logged);
         check('dotnet tool list -g lists aspire.cli 17.0.2', /aspire\.cli\s+17\.0\.2\s+aspire/i.test(listed), listed);
-        check('the Aspire CLI is in DOTNET_CLI_HOME/.dotnet/tools', existsSync(cliFile));
+        check('the Aspire CLI is in DOTNET_CLI_HOME/.dotnet/tools', cliFiles.some(file => existsSync(file)));
         await clearToasts(win);
     });
 

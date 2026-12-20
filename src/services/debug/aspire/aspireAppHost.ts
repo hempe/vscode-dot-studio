@@ -117,9 +117,7 @@ export function findAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform,
     }
     // Windows spells it Path; the environment of a Node process on Windows is case-insensitive, a plain object is not
     const pathVariable = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1] ?? '';
-    const names = platform === 'win32'
-        ? ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)].map(extension => `aspire${extension.toLowerCase()}`)
-        : ['aspire'];
+    const names = platform === 'win32' ? windowsCommandNames(env) : ['aspire'];
     for (const dir of pathVariable.split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
         for (const name of names) {
             const file = path.join(dir, name);
@@ -138,8 +136,14 @@ export function globalToolsDir(env: NodeJS.ProcessEnv, home: string): string {
 
 /** The Aspire CLI installed as a global .NET tool (`dotnet tool install -g Aspire.Cli`), whether or not its folder is on PATH */
 export function globalAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string, exists: (file: string) => boolean = fs.existsSync): string | undefined {
-    const file = path.join(globalToolsDir(env, home), platform === 'win32' ? 'aspire.exe' : 'aspire');
-    return exists(file) ? file : undefined;
+    // Windows: the shim may be aspire.cmd rather than aspire.exe (Aspire.Cli 17.0.2 on a GitHub runner, CI run 50670671674)
+    const names = platform === 'win32' ? windowsCommandNames(env) : ['aspire'];
+    return names.map(name => path.join(globalToolsDir(env, home), name)).find(file => exists(file));
+}
+
+/** `aspire` with the extensions Windows runs a command with (PATHEXT, else its default), as the shell finds it on PATH */
+function windowsCommandNames(env: NodeJS.ProcessEnv): string[] {
+    return ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)].map(extension => `aspire${extension.toLowerCase()}`);
 }
 
 /** PATH with `dir` first; undefined when it is on PATH already (Windows: in any case) */
