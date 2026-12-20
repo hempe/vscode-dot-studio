@@ -42,7 +42,7 @@ A tool counts as restored when the CLI's tool cache knows that version (`~/.dotn
 
 ## Features that need a tool
 
-[Entity Framework](entity-framework.md) (`dotnet-ef`) and [WCF service references](connected-services.md) (`dotnet-svcutil`) get their tool the same way: a tool that is there is used; one the manifest lists but this machine has not restored is restored; else you are asked to install it **for this repository** (into the manifest, so the team gets the same version) or **globally**, and the command goes on.
+[Entity Framework](entity-framework.md) (`dotnet-ef`) and [WCF service references](connected-services.md) (`dotnet-svcutil`) get their tool the same way: a tool that is there is used; one the manifest lists but this machine has not restored is restored; else you are asked to install it **for this repository** (into the manifest, so the team gets the same version) or **globally**, and the command goes on. The [Aspire CLI](run-and-debug.md#net-aspire) (`Aspire.Cli`) is offered globally only: an AppHost's build looks for `aspire` on PATH, where a tool of the manifest is not.
 
 ## What it needs
 
