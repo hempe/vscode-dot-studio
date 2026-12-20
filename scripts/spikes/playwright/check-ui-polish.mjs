@@ -101,7 +101,7 @@ async function auditView(session, ws, win, view, target, { pages = [['main', asy
                 await enter(t);
                 await win.waitForTimeout(400);
                 const frame = t.main ? win : t;
-                const { violations, layout, buttons, audited, themeId } = await frame.evaluate(auditPage, { base, scope: t.main });
+                const { violations, layout, buttons, audited, themeId } = await frame.evaluate(auditPage, { base, scope: t.main, contrastOnly: !!t.main });
                 console.log(`      ${view} / ${page} / ${theme.id}: ${audited} texts and icons (page theme: ${themeId})`);
                 const key = page === 'main' ? view : `${view} / ${page}`;
                 const shot = join(results, theme.id, `${key.replace(/[^\w]+/g, '-')}.png`);
@@ -283,8 +283,11 @@ if (wanted(process.env.SESSIONS, 'endpoints')) {
             if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
             const solutionHeader = win.locator('.pane-header', { hasText: /^\s*Solution Explorer/i }).first();
             if (await solutionHeader.getAttribute('aria-expanded') === 'true') await solutionHeader.click();
-            await win.locator('.pane', { has: header }).locator('.monaco-list-row', { hasText: 'GET' }).first().waitFor({ timeout: 60000 });
-            return { main: '.part.sidebar' };
+            const pane = win.locator('.pane', { has: header });
+            await pane.locator('.monaco-list-row', { hasText: 'GET' }).first().waitFor({ timeout: 60000 });
+            // ours in VS Code's tree: the rows' texts and icons
+            await pane.evaluate(element => element.setAttribute('data-ui-polish', 'endpoints'));
+            return { main: '[data-ui-polish=endpoints] .monaco-list-rows' };
         }, { base: '--vscode-sideBar-background' });
         await auditView('endpoints', ws, win, '.http response', async () => {
             await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
@@ -297,7 +300,8 @@ if (wanted(process.env.SESSIONS, 'endpoints')) {
             await lens.click();
             await win.locator('.tab', { hasText: 'Response requests.http' }).first().waitFor({ timeout: 30000 });
             await win.waitForTimeout(1500);
-            return { main: '.part.editor' };
+            // ours in VS Code's editors: the colours of the .http file and of the response (their grammars)
+            return { main: '.part.editor .monaco-editor .view-lines' };
         });
     } catch (error) {
         await screenshotFailure(win);

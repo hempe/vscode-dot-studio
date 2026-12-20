@@ -7,9 +7,12 @@
  * Runs in the page. `base` is the CSS variable of what VS Code draws behind the webview (--vscode-editor-background for an editor tab,
  * --vscode-sideBar-background for the side bar, --vscode-panel-background for the panel). Returns { violations, layout }.
  */
-export function auditPage({ base, scope }) {
-    const scopeRoot = (scope && document.querySelector(scope)) || document.body;
-    const rootStyle = getComputedStyle(document.documentElement);
+export function auditPage({ base, scope, contrastOnly }) {
+    // scope: the parts that are ours in VS Code's own window (every match); contrastOnly: only the colours there (the layout and the font
+    // are VS Code's)
+    const scopeRoots = scope ? [...document.querySelectorAll(scope)] : [document.body];
+    // VS Code's window has its theme variables on the workbench, a webview on its root
+    const rootStyle = getComputedStyle(document.querySelector('.monaco-workbench') ?? document.documentElement);
     const probe = document.createElement('span');
     document.body.appendChild(probe);
     const cache = new Map();
@@ -74,7 +77,7 @@ export function auditPage({ base, scope }) {
     const violations = [];
     let audited = 0;
     const add = (kind, el, detail) => violations.push({ kind, path: path(el), text: snippet(el), detail });
-    const all = [...scopeRoot.querySelectorAll('*')].filter(el => el !== probe && !['SCRIPT', 'STYLE', 'TEMPLATE', 'OPTION', 'BR'].includes(el.tagName) && visible(el));
+    const all = scopeRoots.flatMap(root => [...root.querySelectorAll('*')]).filter(el => el !== probe && !['SCRIPT', 'STYLE', 'TEMPLATE', 'OPTION', 'BR'].includes(el.tagName) && visible(el));
 
     // Contrast, invisible text, fonts
     for (const el of all) {
@@ -99,13 +102,14 @@ export function auditPage({ base, scope }) {
         const info = `${ratio.toFixed(2)}:1 (needs ${needed}) text ${hex(seen)} on ${hex(bg)}${opacity < 1 ? `, opacity ${opacity.toFixed(2)}` : ''}`;
         if (ratio < 1.1) add('invisible', el, info);
         else if (ratio < needed) add(icon ? 'icon contrast' : 'contrast', el, info);
-        if (!icon && text) {
+        if (!icon && text && !contrastOnly) {
             const family = norm(style.fontFamily);
             const code = !!el.closest('code, pre, kbd, samp, .monaco-editor, [class*=code], [class*=mono]');
             if (family !== uiFont && !(code && family === editorFont)) add('font', el, `${style.fontFamily} (VS Code's: ${rootStyle.getPropertyValue('--vscode-font-family').trim()})`);
         }
     }
 
+    if (!contrastOnly) {
     // Horizontal overflow (the deepest boxes only) and clipped content
     const overflowing = [];
     for (const el of all) {
@@ -194,6 +198,8 @@ export function auditPage({ base, scope }) {
         if (members.length < 2) continue;
         const lefts = members.map(m => m.left);
         if (nearMiss(lefts)) add('labels not in one column', members[0].label, `lefts ${JSON.stringify([...new Set(lefts)])}`);
+    }
+
     }
 
     // Layout primitives for the consistency part
