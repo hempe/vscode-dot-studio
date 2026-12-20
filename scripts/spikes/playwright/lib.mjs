@@ -553,6 +553,15 @@ export async function menuLabels(win, frame, name, submenu) {
 /** Closes the active editor with its tab's close button. Not Ctrl+W: pressed while the focus is in a webview (a form, the NuGet manager),
  *  the webview went away between key down and key up and Playwright's keyboard.press never returned (CI run 50547029995, 2026-12-19) */
 export async function closeActiveEditor(win) {
+    // Microsoft's VS Code 1.151 opens some editors (Running Extensions) as a modal overlay without a tab in the editor area: its own
+    // close button is the last action of its header (CI run 50665457006, check-activation)
+    const modal = win.locator('.modal-editor-part').first();
+    if (await modal.isVisible().catch(() => false)) {
+        await modal.locator('.modal-editor-header .action-label.codicon-close, .modal-editor-header .codicon-close').last().click();
+        await modal.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        await win.waitForTimeout(300);
+        return;
+    }
     const tab = win.locator('.editor-group-container.active .tabs-container .tab.active').first();
     if (!await tab.count()) return;
     await tab.hover();
