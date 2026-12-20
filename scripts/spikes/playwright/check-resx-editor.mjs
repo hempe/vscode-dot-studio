@@ -254,8 +254,9 @@ try {
             JSON.stringify(await editor.locator('tbody tr').evaluateAll(rows => rows.map(row => row.getAttribute('data-testid')))));
         await save();
         const files = ['Strings.resx', 'Strings.de.resx', 'Strings.fr.resx'];
-        check('after Undo and Save: Greeting in all three files, no Salute', files.every(f => read(f).includes('name="Greeting"') && !read(f).includes('Salute')),
-            files.map(f => `${f}: ${read(f).includes('Salute') ? 'Salute' : 'no Salute'}`).join(', '));
+        // the culture files are saved after the opened one (with it, as one save): wait for them
+        check('after Undo and Save: Greeting in all three files, no Salute', await until(() => files.every(f => read(f).includes('name="Greeting"') && !read(f).includes('Salute'))),
+            files.map(f => `${f}: ${[...read(f).matchAll(/<data name="([^"]+)"/g)].map(m => m[1]).join(' ')}`).join(', '));
         check('nothing dirty', await until(async () => await dirty() === 0));
     });
 
@@ -318,7 +319,7 @@ try {
         await answerInput(win, 'it');
         check('Strings.it.resx is created', await until(() => existsSync(file('Strings.it.resx'))));
         const it = existsSync(file('Strings.it.resx')) ? read('Strings.it.resx') : '';
-        check('with the header of Strings.resx and no entries', it.includes('<resheader name="resmimetype">') && it.includes('<xsd:schema') && !it.includes('<data '), it);
+        check('with the header of Strings.resx and no entries', it.includes('<resheader name="resmimetype">') && it.includes('<xsd:schema') && !it.replace(/<!--[\s\S]*?-->/g, '').includes('<data '), it);
         check('the column it shows', await until(async () => (await headersOf(editor)).includes('it')), JSON.stringify(await headersOf(editor)));
         check('every string is missing in it', ((await editor.getByTestId('value-Greeting-it').getAttribute('class').catch(() => '')) ?? '').includes('rx-missing'));
         const cell = editor.getByTestId('value-Greeting-it');
@@ -352,7 +353,8 @@ try {
     });
 
     await part('a read-only file', async () => {
-        // A culture file without write permission (Linux/macOS; on Windows the read-only attribute)
+        // A culture file without write permission (Linux/macOS; on Windows the read-only attribute). The edit goes into the open
+        // document; saving it is VS Code's: its message offers Overwrite, Save As... and Revert, as Visual Studio asks too.
         chmodSync(file('Strings.fr.resx'), 0o444);
         const before = read('Strings.fr.resx');
         const cell = editor.getByTestId('value-Greeting-fr');
@@ -360,20 +362,23 @@ try {
         await cell.press('Enter');
         await win.waitForTimeout(1000);
         await runCommand(win, 'File: Save');
-        await win.waitForTimeout(3000);
-        const said = `${(await editor.locator('[role=alert]').allInnerTexts().catch(() => [])).join(' | ')} | ${JSON.stringify(await win.locator('.notification-toast').allInnerTexts())}`;
-        console.log(`note: read-only file: ${said}`);
+        const toast = win.locator('.notification-toast').filter({ hasText: "Failed to save 'Strings.fr.resx'" });
+        check('VS Code says Strings.fr.resx is read-only', await until(async () => await toast.count() > 0, 15), JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
         check('the file on disk is unchanged', read('Strings.fr.resx') === before, read('Strings.fr.resx'));
-        check('the editor says the change could not be made', said.includes('The change could not be made: the file is read-only or was changed meanwhile.'), said);
-        check('the cell shows the file\'s value again (none)', await until(async () => await cell.inputValue() === ''), await cell.inputValue());
+        check('the editor still says Strings.fr.resx is unsaved', await until(async () => (await editor.locator('.rx-unsaved').innerText().catch(() => '')).includes('Strings.fr.resx')), await editor.locator('.rx-unsaved').innerText().catch(() => 'no unsaved note'));
+        if (await toast.count()) await toast.getByRole('button', { name: 'Revert' }).click();
+        check('Revert: the cell shows the file\'s value again (none)', await until(async () => await cell.inputValue() === ''), await cell.inputValue());
+        check('Revert: no toast left', await until(async () => await toast.count() === 0));
         chmodSync(file('Strings.fr.resx'), 0o644);
     });
 
     await part('the link of the Designer.cs note', async () => {
         await editor.getByRole('link', { name: 'How to let dotnet build generate it' }).click();
-        const ask = await modal(win, 10);
-        check('it asks to open the editor\'s documentation page', !!ask && ask.text.includes('docs/resx-editor.md'), ask?.text ?? JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
-        if (ask) await ask.press('Cancel');
+        // VS Code asks first for a domain it doesn't trust yet; the URL then goes to the stand-in browser of lib.mjs (opened-urls.log)
+        const opened = () => existsSync(join(ws.work, 'opened-urls.log')) ? readFileSync(join(ws.work, 'opened-urls.log'), 'utf8') : '';
+        const ask = await modal(win, 3);
+        if (ask) await ask.press('Open');
+        check('the docs page of the editor opens in the browser', await until(() => opened().includes('docs/resx-editor.md')), `${ask?.text ?? 'no question'} | opened: ${opened()}`);
     });
 
     await part('Open XML', async () => {
