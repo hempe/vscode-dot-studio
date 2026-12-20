@@ -24,7 +24,7 @@ import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt, answerFileDialog,
-    modal, waitForToast, clearToasts, terminalText, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
+    modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 
 const ws = prepareFixture('entity-framework');
@@ -109,6 +109,9 @@ try {
     });
 
     await part('menus', async () => {
+        // The focus back in the tree first: right after the input box was closed with Escape, a right-click opened no menu (twice)
+        await rowByName(tree, 'Shop.Web').click();
+        await win.waitForTimeout(800);
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
         check('Shop.Web has the Entity Framework submenu with its eight items',
             ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
