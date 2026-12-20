@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, isolateHome, sh, startFeed, launch, openSolutionExplorer, contextMenu, menuLabels, findFrame, waitForToast, clearToasts,
-    runCommand, settle, part, check, samePath,
+    runCommand, settle, part, check, samePath, installExtension,
 } from './lib.mjs';
 
 const ws = prepareWorkspace();
@@ -45,6 +45,7 @@ writeFileSync(manifestPath, JSON.stringify({ version: 1, isRoot: true, tools: { 
 const manifestVersion = () => { try { return JSON.parse(readFileSync(manifestPath, 'utf8')).tools['demo-tool']?.version; } catch { return undefined; } };
 const globalTool = () => existsSync(join(home, '.dotnet', 'tools', process.platform === 'win32' ? 'demo-tool.exe' : 'demo-tool'));
 
+if (process.env.TOOLS_THEME_VSIX) await installExtension(ws, process.env.TOOLS_THEME_VSIX);
 const { app, win } = await launch(ws);
 try {
     const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
@@ -117,8 +118,15 @@ try {
             return [...named, ...own].filter(([, e]) => (e.textContent ?? '').trim() && e.getBoundingClientRect().width > 0)
                 .map(([kind, e]) => ({ kind, text: e.textContent.trim().slice(0, 40), color: getComputedStyle(e).color, contrast: Number(ratio(rgb(getComputedStyle(e).color), background(e)).toFixed(2)) }));
         });
-        for (const [theme, kind] of [['Default Dark Modern', /\bvs-dark\b/], ['Default Light Modern', /(^|\s)vs(\s|$)/], ['Default High Contrast', /\bhc-black\b/]]) {
-            writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(readFileSync(settingsPath, 'utf8')), 'workbench.colorTheme': theme }, null, 2));
+        // TOOLS_THEME_VSIX + TOOLS_THEME: a theme of your own too (installed into the check's extensions folder before the start), e.g. a
+        // third-party dark theme a user saw black text with: TOOLS_THEME='Fili.VSCode2026 Dark' TOOLS_THEME_VSIX=<the .vsix from Open VSX>
+        const themes = [['Default Dark Modern', /\bvs-dark\b/], ['Default Light Modern', /(^|\s)vs(\s|$)/], ['Default High Contrast', /\bhc-black\b/],
+            // a dark theme with a black badge text, as Fili.VSCode2026 Dark has: vscrui's Panels coloured all text with it
+            ['Default Dark Modern', /\bvs-dark\b/, { 'badge.foreground': '#000000' }],
+            ...(process.env.TOOLS_THEME ? [[process.env.TOOLS_THEME, /\bvs(-dark)?\b|\bhc-/]] : [])];
+        for (const [name, kind, colors] of themes) {
+            const theme = colors ? `${name} with a black badge text` : name;
+            writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(readFileSync(settingsPath, 'utf8')), 'workbench.colorTheme': name, 'workbench.colorCustomizations': colors ?? {} }, null, 2));
             const workbench = win.locator('.monaco-workbench');
             for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class') ?? ''); i++) await win.waitForTimeout(250);
             await win.waitForTimeout(1500);
