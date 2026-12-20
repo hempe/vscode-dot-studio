@@ -4,12 +4,15 @@
 // A Dockerfile profile (Visual Studio's Docker build) is refused with its own text. Push to a local registry: only where docker or podman can run
 // a Linux container (registry:2 on a free port, removed at the end); skipped with a note otherwise (Windows runners, machines without either), or
 // with CONTAINER_PUSH=0.
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// A console app (Shop.Cli, added to the sample): the field checks (registry, image name, tag), a custom image name, tag and base image in the
+// profile and the image, the EnableSdkContainerSupport question (Cancel, a read-only project file, Add and Publish), Open folder; a push to a
+// port where nothing listens fails with the docker login hint. With docker or podman also: Copy image name, Load into the local Docker.
+import { chmodSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check, sh, modal, waitForToast, clearToasts } from './lib.mjs';
 
 /** The names in a tar archive (gzipped or not: the SDK names it .tar.gz but writes a plain tar), read without any tool */
 function tarNames(file) {
@@ -45,9 +48,26 @@ const freePort = () => new Promise(resolve => { const server = createServer().li
 const tool = containerTool();
 const port = tool ? await freePort() : 0;
 const registryName = `shinobi-pw-registry-${process.pid}`;
+// The image Load puts into the local Docker or Podman, removed at the end
+const localImage = `shinobi-pw-local-${process.pid}`;
+let imageLoaded = false;
 // The registry speaks plain HTTP: the SDK accepts that on localhost without DOTNET_CONTAINER_INSECURE_REGISTRIES (checked with SDK 10.0.114)
 
-const ws = prepareWorkspace({});
+// A console app (Microsoft.NET.Sdk, no EnableSdkContainerSupport) next to the sample's projects
+const cliProject = `<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>
+`;
+const ws = prepareWorkspace({}, { 'src/Shop.Cli/Shop.Cli.csproj': cliProject, 'src/Shop.Cli/Program.cs': 'System.Console.WriteLine("Shop.Cli");\n' });
+const added = await sh(ws, 'dotnet sln Contoso.slnx add src/Shop.Cli/Shop.Cli.csproj 2>&1');
+check('(Shop.Cli is added to the solution)', /added|Added/.test(added), added);
+const cliDir = join(ws.folder, 'src/Shop.Cli');
+const cliFile = join(cliDir, 'Shop.Cli.csproj');
 const projectDir = join(ws.folder, 'src/Shop.Web');
 const profiles = join(projectDir, 'Properties/PublishProfiles');
 const { app, win } = await launch(ws);
@@ -138,6 +158,94 @@ try {
         check('Publish is off', await panel.getByRole('button', { name: 'Publish', exact: true }).isDisabled());
     });
 
+    await part('a console app: the fields, EnableSdkContainerSupport, image name and base image', async () => {
+        await contextMenu(win, tree, 'Shop.Cli', ['Publish...']);
+        panel = await findFrame(win, /Publish Shop\.Cli/, 40);
+        check('Publish... opens the tab of Shop.Cli', !!panel);
+        await pick(panel.locator('#new-target'), 'Container registry');
+        check('the image name shows the default, shop-cli', await panel.locator('#container-repository').getAttribute('placeholder') === 'shop-cli');
+        const finish = panel.getByRole('button', { name: 'Finish' });
+        const problems = async () => (await panel.locator('.problem').allInnerTexts()).join(' | ');
+        await panel.locator('#container-registry').fill('https://registry.example.com/team');
+        check('a registry with https:// and a path is refused', await until(async () => /Enter the host of the registry/.test(await problems())) && await finish.isDisabled(), await problems());
+        await panel.locator('#container-registry').fill('');
+        await panel.locator('#container-repository').fill('Team/Shop Cli');
+        check('an image name with capitals and a space is refused', await until(async () => /Lowercase letters, digits/.test(await problems())) && await finish.isDisabled(), await problems());
+        await panel.locator('#container-repository').fill('team/shop-cli');
+        await panel.locator('#container-tag').fill('');
+        check('an empty tag is refused', await until(async () => /Enter a tag/.test(await problems())) && await finish.isDisabled(), await problems());
+        await panel.locator('#container-tag').fill('-v1');
+        check('a tag starting with - is refused', await until(async () => /A tag has letters, digits/.test(await problems())) && await finish.isDisabled(), await problems());
+        await panel.locator('#container-tag').fill('v1');
+        await panel.locator('#container-base-image').fill('mcr.microsoft.com/dotnet/aspnet:10.0');
+        await panel.locator('#container-archive').check();
+        await pick(panel.locator('#container-runtime'), 'linux-x64');
+        check('with valid values: no problem left, Finish on', await until(async () => !(await problems()) && await finish.isEnabled()), await problems());
+        await finish.click();
+        const file = join(cliDir, 'Properties/PublishProfiles/ContainerProfile.pubxml');
+        check('the profile has the image name, the tag and the base image', await until(() => /<ContainerRepository>team\/shop-cli<\/ContainerRepository>/.test(xml(file))
+            && /<PublishImageTag>v1<\/PublishImageTag>/.test(xml(file)) && /<ContainerBaseImage>mcr\.microsoft\.com\/dotnet\/aspnet:10\.0<\/ContainerBaseImage>/.test(xml(file))), xml(file));
+        const shown = await summary();
+        check('the summary: image team/shop-cli:v1, the base image, the file shop-cli.tar.gz', shown['Image'] === 'team/shop-cli:v1' && shown['Base image'] === 'mcr.microsoft.com/dotnet/aspnet:10.0'
+            && (shown['Image file'] ?? '').endsWith('shop-cli.tar.gz'), JSON.stringify(shown));
+
+        const before = readFileSync(cliFile, 'utf8');
+        const publish = panel.getByRole('button', { name: 'Publish', exact: true });
+        // Cancel: nothing changes, nothing runs
+        await publish.click();
+        let ask = await modal(win, 20);
+        check('Publish asks to add EnableSdkContainerSupport (Shop.Cli is not a web project)', !!ask && /Shop\.Cli is not a web project/.test(ask.text) && ask.buttons.includes('Add and Publish'), ask?.text);
+        await ask?.press('Cancel');
+        await win.waitForTimeout(1500);
+        check('Cancel: the project file is unchanged and nothing publishes', readFileSync(cliFile, 'utf8') === before && !/Publishing\.\.\./.test(await body()), (await body()).slice(0, 300));
+        // A read-only project file (Linux/macOS file permissions)
+        if (process.platform !== 'win32') {
+            chmodSync(cliFile, 0o444);
+            await publish.click();
+            ask = await modal(win, 20);
+            await ask?.press('Add and Publish');
+            check('a read-only project file: "Could not add EnableSdkContainerSupport to Shop.Cli.csproj"', !!await waitForToast(win, /Could not add EnableSdkContainerSupport to Shop\.Cli\.csproj/, 15),
+                JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
+            check('and nothing publishes', readFileSync(cliFile, 'utf8') === before && !/Publishing\.\.\./.test(await body()), (await body()).slice(0, 300));
+            chmodSync(cliFile, 0o644);
+            await clearToasts(win);
+        }
+        await publish.click();
+        ask = await modal(win, 20);
+        await ask?.press('Add and Publish');
+        check('Add and Publish writes EnableSdkContainerSupport into the project file', await until(() => /<EnableSdkContainerSupport>true<\/EnableSdkContainerSupport>/.test(readFileSync(cliFile, 'utf8'))), readFileSync(cliFile, 'utf8'));
+        check('and publishes: "Saved ... shop-cli.tar.gz"', await until(async () => /Saved .*shop-cli\.tar\.gz\./.test(await body()) || /Publish failed/.test(await body()), 480)
+            && /Saved/.test(await body()), (await body()).slice(0, 500));
+        const archive = join(cliDir, 'bin/container/shop-cli.tar.gz');
+        const names = existsSync(archive) ? tarNames(archive) : [];
+        check('bin/container/shop-cli.tar.gz is an image archive', names.includes('manifest.json'), JSON.stringify(names.slice(0, 12)));
+        const tarText = existsSync(archive) ? (() => { let data = readFileSync(archive); if (data[0] === 0x1f && data[1] === 0x8b) data = gunzipSync(data); return data.toString('latin1'); })() : '';
+        check('tagged team/shop-cli:v1', tarText.includes('team/shop-cli:v1'), '');
+        check('on the base image asked for (aspnet: its ASPNET_VERSION in the image config)', /ASPNET_VERSION=/.test(tarText), '');
+
+        await panel.getByText('Open folder', { exact: true }).click();
+        const opened = () => existsSync(join(ws.work, 'opened-urls.log')) ? readFileSync(join(ws.work, 'opened-urls.log'), 'utf8') : '';
+        if (process.platform === 'linux') {
+            check('Open folder opens bin/container', await until(() => /Shop\.Cli\/bin\/container/.test(opened()), 10), opened());
+        }
+    });
+
+    await part('a push the registry refuses: the tab names docker login', async () => {
+        // Nothing listens on this port: the push fails after the image is built
+        const closed = await freePort();
+        await panel.getByRole('button', { name: 'Show all settings' }).click();
+        await win.waitForTimeout(600);
+        await panel.locator('#container-archive').uncheck();
+        await panel.locator('#container-registry').fill(`localhost:${closed}`);
+        await panel.getByRole('button', { name: 'Save' }).click();
+        const file = join(cliDir, 'Properties/PublishProfiles/ContainerProfile.pubxml');
+        check('Save writes the registry and drops the file', await until(() => xml(file).includes(`<RegistryUrl>localhost:${closed}</RegistryUrl>`) && !/ContainerArchiveOutputPath/.test(xml(file))), xml(file));
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check(`Publish failed, and the tab says: docker login localhost:${closed} or podman login`, await until(async () => /Publish failed|Pushed /.test(await body()), 480)
+            && (await body()).includes(`docker login localhost:${closed} or podman login localhost:${closed}`), (await body()).slice(0, 600));
+        await panel.getByText('Copy image name').count().then(n => check('no Copy image name after a failure', n === 0));
+    });
+
     await part('push to a local registry', async () => {
         if (!tool) {
             console.log('note: skipped, no docker or podman that runs Linux containers here (or CONTAINER_PUSH=0)');
@@ -159,9 +267,36 @@ try {
             && (await body()).includes(`Pushed localhost:${port}/shop-web:latest.`), (await body()).slice(0, 500));
         const tags = await fetch(`http://127.0.0.1:${port}/v2/shop-web/tags/list`).then(r => r.json()).catch(e => ({ error: String(e) }));
         check('the registry lists shop-web:latest', tags.tags?.includes('latest'), JSON.stringify(tags));
+        await panel.getByText('Copy image name', { exact: true }).click();
+        const copied = await until(async () => await app.evaluate(({ clipboard }) => clipboard.readText()) === `localhost:${port}/shop-web:latest`, 5);
+        check(`Copy image name puts localhost:${port}/shop-web:latest on the clipboard`, copied, await app.evaluate(({ clipboard }) => clipboard.readText()));
+    });
+
+    await part('load into the local Docker or Podman (no registry)', async () => {
+        if (!tool) {
+            console.log('note: skipped, no docker or podman that runs Linux containers here (or CONTAINER_PUSH=0)');
+            return;
+        }
+        await reopen();
+        const newProfile = panel.getByRole('button', { name: 'New profile' });
+        if (await newProfile.count()) await newProfile.click();
+        await pick(panel.locator('#new-target'), 'Container registry');
+        await panel.locator('#container-repository').fill(localImage);
+        await panel.getByRole('button', { name: 'Finish' }).click();
+        check('the summary says Local Docker or Podman', await until(async () => (await summary())['Target'] === 'Local Docker or Podman'), JSON.stringify(await summary()));
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check(`Publish ends with "Loaded ${localImage}:latest into the local Docker or Podman."`, await until(async () => /Loaded |Publish failed/.test(await body()), 480)
+            && (await body()).includes(`Loaded ${localImage}:latest into the local Docker or Podman.`), (await body()).slice(0, 500));
+        imageLoaded = true;
+        let inspected = '';
+        try { inspected = execFileSync(tool, ['image', 'inspect', `${localImage}:latest`, '--format', '{{.Id}}'], { encoding: 'utf8', timeout: 30000 }).trim(); } catch (e) { inspected = String(e); }
+        check(`${tool} has the image ${localImage}:latest`, /^sha256:/.test(inspected), inspected);
     });
 } finally {
     await app.close();
+    if (imageLoaded) {
+        try { execFileSync(tool, ['rmi', '-f', `${localImage}:latest`], { stdio: 'ignore', timeout: 60000 }); } catch (e) { console.log(`note: could not remove ${localImage}: ${e}`); }
+    }
     if (registryStarted) {
         try { execFileSync(tool, ['rm', '-f', registryName], { stdio: 'ignore', timeout: 60000 }); } catch (e) { console.log(`note: could not remove ${registryName}: ${e}`); }
     }

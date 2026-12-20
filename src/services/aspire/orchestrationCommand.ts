@@ -249,8 +249,7 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
     const registration = registerInAppHost(readText(entryFile), { name: nameOf(projectPath), relativePath }, style);
     let registered = false;
     if ('text' in registration) {
-        fs.writeFileSync(entryFile, registration.text);
-        registered = true;
+        registered = writeOrNameLines(entryFile, readText(entryFile), registration.text, byHand);
     } else if ('line' in registration) {
         byHand.push({ file: entryFile, lines: [registration.line] });
     }
@@ -265,7 +264,7 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
     const program = readText(programFile);
     const calls = addServiceDefaultsCalls(program, kind);
     if (program && calls.text !== program) {
-        fs.writeFileSync(programFile, calls.text);
+        writeOrNameLines(programFile, program, calls.text, byHand);
     }
     if (calls.missing.length > 0) {
         byHand.push({ file: programFile, lines: calls.missing });
@@ -275,12 +274,29 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
         void vscode.window.showErrorMessage(problem);
     }
     if (byHand.length > 0) {
-        const where = byHand.map(entry => `${path.basename(entry.file)}: ${entry.lines.join(' ')}`).join('; ');
+        // The lines end with ; themselves
+        const where = byHand.map(entry => `${path.basename(entry.file)}: ${entry.lines.join(' ')}`).join(' ');
         log.info(`Left to add by hand: ${where}`);
         void vscode.window.showWarningMessage(t('{0} is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: {1}', nameOf(projectPath), where));
     } else if (problems.length === 0) {
         void vscode.window.showInformationMessage(registered
             ? t('{0} is registered in {1} and uses {2}.', nameOf(projectPath), nameOf(appHost), nameOf(serviceDefaults))
             : t('{0} was registered in {1} already; it uses {2}.', nameOf(projectPath), nameOf(appHost), nameOf(serviceDefaults)));
+    }
+}
+
+/**
+ * Writes the changed text; a file that can't be written (read-only: a lock, file permissions) gets its new lines named to add by
+ * hand instead of a raw error. True when written
+ */
+function writeOrNameLines(file: string, before: string, after: string, byHand: { file: string; lines: string[] }[]): boolean {
+    try {
+        fs.writeFileSync(file, after);
+        return true;
+    } catch (error) {
+        log.warn(`Could not write ${file}:`, error);
+        const old = new Set(before.split(/\r?\n/).map(line => line.trim()));
+        byHand.push({ file, lines: after.split(/\r?\n/).map(line => line.trim()).filter(line => line && !old.has(line)) });
+        return false;
     }
 }
