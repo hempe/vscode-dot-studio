@@ -220,5 +220,6 @@
   "command.shinobi.http.sendRequest.title": "发送请求",
   "command.shinobi.http.selectEnvironment.title": "选择环境",
   "command.shinobi.endpoints.generateRequest.title": "生成请求",
-  "command.shinobi.endpoints.refresh.title": "刷新"
+  "command.shinobi.endpoints.refresh.title": "刷新",
+  "command.shinobi.solutionExplorer.fileProperties.title": "属性"
 }

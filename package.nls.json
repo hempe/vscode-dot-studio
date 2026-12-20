@@ -220,5 +220,6 @@
   "command.shinobi.endpoints.generateRequest.title": "Generate Request",
   "command.shinobi.endpoints.refresh.title": "Refresh",
   "command.shinobi.solutionExplorer.addScaffoldedItem.title": "Add New Scaffolded Item...",
-  "command.shinobi.solutionExplorer.addAspireOrchestratorSupport.title": "Add .NET Aspire Orchestrator Support..."
+  "command.shinobi.solutionExplorer.addAspireOrchestratorSupport.title": "Add .NET Aspire Orchestrator Support...",
+  "command.shinobi.solutionExplorer.fileProperties.title": "Properties"
 }

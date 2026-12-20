@@ -59,6 +59,7 @@ module.exports = [
             'options-view': './src/webview/options-view/index.tsx',
             'startup-view': './src/webview/startup-view/index.tsx',
             'properties-view': './src/webview/properties-view/index.tsx',
+            'file-properties-view': './src/webview/file-properties-view/index.tsx',
             'refactor-view': './src/webview/refactor-view/index.tsx',
             'error-list': './src/webview/error-list/index.tsx',
             'resx-view': './src/webview/resx-view/index.tsx',

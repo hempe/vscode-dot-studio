@@ -1157,6 +1157,11 @@
         "command": "shinobi.solutionExplorer.properties",
         "title": "%command.shinobi.solutionExplorer.properties.title%",
         "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.fileProperties",
+        "title": "%command.shinobi.solutionExplorer.fileProperties.title%",
+        "category": ".NET"
       }
     ],
     "submenus": [
@@ -1813,6 +1818,11 @@
           "command": "shinobi.solutionExplorer.revealInExplorer",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
           "group": "08_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.fileProperties",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
+          "group": "09_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.manageNuGetPackages",
@@ -2478,6 +2488,10 @@
         {
           "command": "shinobi.solutionExplorer.properties",
           "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.fileProperties",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -2675,6 +2689,11 @@
         "command": "shinobi.solutionExplorer.properties",
         "key": "alt+enter",
         "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project)$/"
+      },
+      {
+        "command": "shinobi.solutionExplorer.fileProperties",
+        "key": "f4",
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(file)$/"
       }
     ],
     "viewsWelcome": [
