@@ -45,6 +45,8 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
     const [selected, setSelected] = useState<string[]>([]);
     const [anchor, setAnchor] = useState<string>();
     const [adding, setAdding] = useState<string>();
+    /** A row to scroll to once it is shown (the stopped type, an added type once the host's list has it) */
+    const [reveal, setReveal] = useState<string>();
     const rows = useRef(new Map<string, HTMLTableRowElement>());
 
     useEffect(() => {
@@ -73,7 +75,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
             setAnchor(stoppedOn);
             setExpanded(true);
             setSearch('');
-            requestAnimationFrame(() => rows.current.get(stoppedOn)?.scrollIntoView({ block: 'center' }));
+            setReveal(stoppedOn);
         }
     }, [stoppedOn]);
 
@@ -90,6 +92,15 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
         return state.catalog.filter(name => (!text || name.toLowerCase().includes(text))
             && (!onlyChecked || breaksOn(state.settings, state.editor, 'thrown', name)));
     }, [state, search, onlyChecked]);
+
+    // After the render that shows the row
+    useEffect(() => {
+        const element = reveal ? rows.current.get(reveal) : undefined;
+        if (element) {
+            element.scrollIntoView({ block: 'center' });
+            setReveal(undefined);
+        }
+    }, [reveal, visible, expanded]);
 
     if (!state) {
         return <h1>{t('Exception Settings')}</h1>;
@@ -150,7 +161,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
             setSearch('');
             setSelected([addName]);
             setAnchor(addName);
-            requestAnimationFrame(() => rows.current.get(addName)?.scrollIntoView({ block: 'center' }));
+            setReveal(addName);
         }
     };
 
