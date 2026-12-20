@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check, sh, modal, waitForToast, clearToasts } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check, sh, modal, waitForToast, clearToasts, terminalText } from './lib.mjs';
 
 /** The names in a tar archive (gzipped or not: the SDK names it .tar.gz but writes a plain tar), read without any tool */
 function tarNames(file) {
@@ -242,9 +242,12 @@ try {
         await panel.getByRole('button', { name: 'Save' }).click();
         const file = join(cliDir, 'Properties/PublishProfiles/ContainerProfile.pubxml');
         check('Save writes the registry and drops the file', await until(() => xml(file).includes(`<RegistryUrl>localhost:${closed}</RegistryUrl>`) && !/ContainerArchiveOutputPath/.test(xml(file))), xml(file));
+        // The tab shows the saved settings before Publish (clicked while it re-rendered, the result of the run before showed)
+        check('the summary shows the registry', await until(async () => (await summary())['Registry'] === `localhost:${closed}`), JSON.stringify(await summary()));
+        await win.waitForTimeout(1000);
         await panel.getByRole('button', { name: 'Publish', exact: true }).click();
         check(`Publish failed, and the tab says: docker login localhost:${closed} or podman login`, await until(async () => /Publish failed|Pushed /.test(await body()), 480)
-            && (await body()).includes(`docker login localhost:${closed} or podman login localhost:${closed}`), (await body()).slice(0, 600));
+            && (await body()).includes(`docker login localhost:${closed} or podman login localhost:${closed}`), `${(await body()).slice(0, 600)} | terminal: ${(await terminalText(win)).slice(-1500)}`);
         await panel.getByText('Copy image name').count().then(n => check('no Copy image name after a failure', n === 0));
     });
 
