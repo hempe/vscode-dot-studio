@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, findAspireCli, isAspireAppHost, needsAspireCli, suggestsAspireExtension } from './aspireAppHost';
+import { appHostLauncher, aspireAppHostVersion, aspireLaunchConfiguration, dashboardBrowserAction, findAspireCli, globalAspireCli, globalToolsDir, isAspireAppHost, needsAspireCli, pathWith, suggestsAspireExtension } from './aspireAppHost';
 
 // Aspire 17's AppHost (`dotnet new aspire-starter`, 17.0.2): a plain SDK project with the AppHost package
 const APPHOST_17 = `<Project Sdk="Microsoft.NET.Sdk">
@@ -97,6 +97,57 @@ describe('findAspireCli', () => {
     it('AspireCliPath or AspireCliBundlePath in the environment count as found (MSBuild reads them)', () => {
         expect(findAspireCli({ PATH: '', AspireCliPath: '/x/aspire' }, 'linux', () => false)).toBe('/x/aspire');
         expect(findAspireCli({ PATH: '', AspireCliBundlePath: '/x/bundle' }, 'linux', () => false)).toBe('/x/bundle');
+    });
+});
+
+describe('the Aspire CLI as a global .NET tool', () => {
+    it('global tools live in .dotnet/tools of DOTNET_CLI_HOME, else of the home folder', () => {
+        expect(globalToolsDir({ DOTNET_CLI_HOME: '/cli' }, '/home/me')).toBe(path.join('/cli', '.dotnet', 'tools'));
+        expect(globalToolsDir({}, '/home/me')).toBe(path.join('/home/me', '.dotnet', 'tools'));
+    });
+
+    it('finds aspire (aspire.exe on Windows) there', () => {
+        const tools = path.join('/home/me', '.dotnet', 'tools');
+        expect(globalAspireCli({}, 'linux', '/home/me', file => file === path.join(tools, 'aspire'))).toBe(path.join(tools, 'aspire'));
+        expect(globalAspireCli({}, 'win32', '/home/me', file => file === path.join(tools, 'aspire.exe'))).toBe(path.join(tools, 'aspire.exe'));
+        expect(globalAspireCli({}, 'linux', '/home/me', () => false)).toBeUndefined();
+    });
+
+    it('pathWith puts a folder first on PATH unless it is there (any case on Windows)', () => {
+        expect(pathWith('/a:/b', '/t', 'linux')).toBe('/t:/a:/b');
+        expect(pathWith('/a:/t', '/t', 'linux')).toBeUndefined();
+        expect(pathWith('C:\\a;C:\\Users\\me\\.dotnet\\tools', 'c:\\users\\me\\.dotnet\\tools', 'win32')).toBeUndefined();
+        expect(pathWith('', '/t', 'linux')).toBe('/t');
+    });
+});
+
+describe('aspireAppHostVersion', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apphost-version-')); });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const write = (xml: string, props?: string) => {
+        const file = path.join(dir, 'App.AppHost', 'App.AppHost.csproj');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, xml);
+        if (props) {
+            fs.writeFileSync(path.join(dir, 'Directory.Packages.props'), props);
+        }
+        return file;
+    };
+
+    it("the AppHost package's exact version (the CLI version paired with it)", () => {
+        expect(aspireAppHostVersion(write('<Project><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" /></ItemGroup></Project>'))).toBe('17.0.2');
+    });
+
+    it('from Directory.Packages.props with Central Package Management', () => {
+        expect(aspireAppHostVersion(write('<Project><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" /></ItemGroup></Project>',
+            '<Project><ItemGroup><PackageVersion Include="Aspire.Hosting.AppHost" Version="17.1.0-preview.1" /></ItemGroup></Project>'))).toBe('17.1.0-preview.1');
+    });
+
+    it('none for a range, a property or no package', () => {
+        expect(aspireAppHostVersion(write('<Project><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="[17.0.0, )" /></ItemGroup></Project>'))).toBeUndefined();
+        expect(aspireAppHostVersion(write('<Project><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" /></ItemGroup></Project>'))).toBeUndefined();
+        expect(aspireAppHostVersion(write('<Project Sdk="Microsoft.NET.Sdk.Web"></Project>'))).toBeUndefined();
     });
 });
 

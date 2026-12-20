@@ -131,6 +131,44 @@ export function findAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform,
     return undefined;
 }
 
+/** Where `dotnet tool install -g` puts tools: `.dotnet/tools` below DOTNET_CLI_HOME, else below the home folder */
+export function globalToolsDir(env: NodeJS.ProcessEnv, home: string): string {
+    return path.join(env.DOTNET_CLI_HOME || home, '.dotnet', 'tools');
+}
+
+/** The Aspire CLI installed as a global .NET tool (`dotnet tool install -g Aspire.Cli`), whether or not its folder is on PATH */
+export function globalAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string, exists: (file: string) => boolean = fs.existsSync): string | undefined {
+    const file = path.join(globalToolsDir(env, home), platform === 'win32' ? 'aspire.exe' : 'aspire');
+    return exists(file) ? file : undefined;
+}
+
+/** PATH with `dir` first; undefined when it is on PATH already (Windows: in any case) */
+export function pathWith(pathValue: string, dir: string, platform: NodeJS.Platform): string | undefined {
+    const separator = platform === 'win32' ? ';' : ':';
+    const same = (a: string) => platform === 'win32' ? a.replace(/[\\/]+$/, '').toLowerCase() === dir.replace(/[\\/]+$/, '').toLowerCase() : a.replace(/\/+$/, '') === dir.replace(/\/+$/, '');
+    const entries = pathValue.split(separator).filter(Boolean);
+    return entries.some(same) ? undefined : [dir, ...entries].join(separator);
+}
+
+/**
+ * The exact version of the AppHost's `Aspire.Hosting.AppHost` package (from the project file, else Directory.Packages.props): the Aspire
+ * CLI of the same version is the one its build pairs with. Undefined for a range, a property or no package.
+ */
+export function aspireAppHostVersion(projectPath: string): string | undefined {
+    let xml: string;
+    try {
+        xml = withoutComments(fs.readFileSync(projectPath, 'utf8'));
+    } catch {
+        return undefined;
+    }
+    const element = xml.match(APPHOST_PACKAGE)?.[0];
+    if (!element) {
+        return undefined;
+    }
+    const version = /\bVersion\s*=\s*["']([^"']+)["']/i.exec(element)?.[1] ?? centralAppHostVersion(path.dirname(projectPath));
+    return version && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version.trim()) ? version.trim() : undefined;
+}
+
 /** Which C# and Aspire extensions are installed */
 export interface InstalledExtensions {
     /** `ms-dotnettools.csharp`: the Aspire extension debugs .NET only with it (it checks this ID) */

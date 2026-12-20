@@ -31,6 +31,13 @@ export interface ToolRequest {
     readonly question: string;
     /** Where the CLI output goes; the .NET Tools output by default */
     readonly output?: () => OutputLike;
+    /**
+     * Where the tool may be installed; both by default. A tool that must be on PATH (the Aspire CLI, which an AppHost's build looks
+     * for as `aspire`) is global only: a tool found in another scope then does not count.
+     */
+    readonly scopes?: readonly ToolScope[];
+    /** The version to install (else the newest stable one) */
+    readonly version?: string;
 }
 
 /** `dotnet tool restore` in `cwd` with a progress notification; a failure is reported with a button to the output */
@@ -56,7 +63,9 @@ export async function showFailure(message: string, out: OutputLike = toolsOutput
 /** Where the tool is (local: through the repository's manifest; global), or undefined when it is not there and was not installed */
 export async function ensureTool(request: ToolRequest): Promise<ToolScope | undefined> {
     const out = (request.output ?? toolsOutput)();
-    const found = await findTool(request.packageId, request.cwd);
+    const scopes = request.scopes ?? ['local', 'global'];
+    const any = await findTool(request.packageId, request.cwd);
+    const found = any && scopes.includes(any.scope) ? any : undefined;
     if (found?.restored) {
         return found.scope;
     }
@@ -66,7 +75,8 @@ export async function ensureTool(request: ToolRequest): Promise<ToolScope | unde
 
     const local = t('Install for this Repository');
     const global = t('Install Globally');
-    const choice = await vscode.window.showWarningMessage(request.question, { modal: true }, local, global);
+    const choice = await vscode.window.showWarningMessage(request.question, { modal: true },
+        ...(scopes.includes('local') ? [local] : []), ...(scopes.includes('global') ? [global] : []));
     if (choice !== local && choice !== global) {
         return undefined;
     }
@@ -74,7 +84,7 @@ export async function ensureTool(request: ToolRequest): Promise<ToolScope | unde
     const manifestDir = workspaceFolderOf(request.cwd)?.uri.fsPath ?? request.cwd;
     const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: t('Installing {0}...', request.packageId) },
-        () => installTool(request.packageId, scope, { cwd: request.cwd, manifestDir }));
+        () => installTool(request.packageId, scope, { cwd: request.cwd, manifestDir, ...(request.version && { version: request.version }) }));
     out.appendLine(result.output);
     if (result.code !== 0) {
         void showFailure(t('Installing {0} failed.', request.packageId), out);
