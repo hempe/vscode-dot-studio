@@ -13,6 +13,7 @@ import {
     launch, openSolutionExplorer, expandPath, contextMenu, contextMenuOn, modal, findFrame, answerFileDialog, waitForToast,
     clearToasts, terminalText, isolateHome, sh, startFeed, settle, part, tempRoot, check, closeActiveEditor } from './lib.mjs';
 import { openTab, selectPackage, button, search, text, rowIndex } from './cpm-lib.mjs';
+import { logText } from './lib-refactor.mjs';
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'R&D', "John's Projects");
@@ -173,7 +174,12 @@ try {
         const ask = await modal(win, 3);
         if (ask) await ask.press('Uninstall').catch(() => ask.press('Remove'));
         const removed = await waitForToast(win, /Successfully uninstalled Quoting\.Pkg|Failed to uninstall/, 120);
-        check('Uninstall: "Successfully uninstalled"', !!removed && /Successfully uninstalled/.test(await removed.innerText()), JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
+        const uninstalled = !!removed && /Successfully uninstalled/.test(await removed.innerText());
+        // "Check logs for details": the extension's log says why (dotnet remove package's output)
+        if (!uninstalled) await win.waitForTimeout(1500);
+        const log = uninstalled ? [] : logText(ws, 'Shinobi .NET Studio').split('\n');
+        const why = log.slice(Math.max(0, log.findLastIndex(line => /Uninstalling package/.test(line)))).slice(0, 80).join('\n');
+        check('Uninstall: "Successfully uninstalled"', uninstalled, `${JSON.stringify(await win.locator('.notification-toast').allInnerTexts())}\n${why}`);
         check('the PackageReference is gone', !/Quoting\.Pkg/.test(readFileSync(join(folder, 'App/App.csproj'), 'utf8')));
         check('the manager shows no error', !/Search failed|error/i.test((await text(manager)).replace(/error-pages/g, '')), (await text(manager)).slice(0, 400));
     });
