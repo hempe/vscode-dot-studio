@@ -132,6 +132,10 @@ export class ExceptionBreakpoints {
             args = mergeRequest(entry.vscodeArgs, entry.ids, settings);
         }
         const text = JSON.stringify(args);
+        if (fromWindow && text === entry.sent) {
+            // Nothing new for this session (the store also changes when VS Code's request shows new filters: ours is on its way)
+            return;
+        }
         entry.sent = text;
         try {
             const response = await entry.session.customRequest('setExceptionBreakpoints', args) as { breakpoints?: Array<{ verified?: boolean; message?: string }> } | undefined;
