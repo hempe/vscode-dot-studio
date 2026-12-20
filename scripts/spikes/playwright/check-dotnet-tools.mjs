@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, isolateHome, sh, startFeed, launch, openSolutionExplorer, contextMenu, menuLabels, findFrame, waitForToast, clearToasts,
-    runCommand, settle, part, check,
+    runCommand, settle, part, check, samePath,
 } from './lib.mjs';
 
 const ws = prepareWorkspace();
@@ -78,7 +78,9 @@ try {
         manager = await findFrame(win, /Tool manifest:[\s\S]*Browse\s+Installed\s+Updates/);
         check('the .NET Tools tab opens with the manifest named', !!manager);
         if (!manager) return;
-        check('it names the manifest of the repository', (await manager.locator('body').innerText()).includes(manifestPath));
+        // VS Code writes the drive letter in lower case (Uri.fsPath: c:\...), node in upper case
+        const shown = (await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().innerText().catch(() => '')).trim();
+        check('it names the manifest of the repository', samePath(shown, manifestPath), `${shown} vs ${manifestPath}`);
         const row = manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first();
         check('Installed lists demo-tool as the repository\'s (restored now)', await until(async () => /Repository \(tool manifest\)(?!, not restored)/.test(await row.innerText().catch(() => '')), 60), await row.innerText().catch(() => ''));
         await row.click();
