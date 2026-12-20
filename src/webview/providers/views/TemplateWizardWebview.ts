@@ -49,8 +49,9 @@ export class TemplateWizardWebview {
         details { margin: 12px 0; }
         summary { cursor: pointer; }
         .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
-        /* 26px high like VS Code's buttons and the NuGet manager's (vscrui) */
-        button.action { padding: 4px 14px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; font: inherit; line-height: 16px; cursor: pointer;
+        /* 26px high like VS Code's buttons and the NuGet manager's (vscrui), whatever the font's line height (Segoe UI made 27) and the row
+           (a flex row stretched one to its text box's height) */
+        button.action { box-sizing: border-box; height: 26px; align-self: center; padding: 4px 14px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; font: inherit; line-height: 16px; cursor: pointer;
             background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
         button.action.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
         button.action:disabled { opacity: 0.5; cursor: default; }

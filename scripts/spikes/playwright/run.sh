@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 D="${PW_DISPLAY:-93}"
 # a server of an earlier run that is still shutting down holds the display: wait for it
 for _ in $(seq 50); do [ -e "/tmp/.X$D-lock" ] || break; sleep 0.2; done
-Xvfb ":$D" -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
+# PW_SCREEN: the screen size (CI's runners have 1024x768, Windows 1024x720: PW_SCREEN=1024x720 for a narrow window)
+Xvfb ":$D" -screen 0 "${PW_SCREEN:-1600x1000}x24" -nolisten tcp >/dev/null 2>&1 &
 XVFB=$!
 # wait for the server to be gone, or the next run finds its lock file and no display
 trap 'kill $XVFB 2>/dev/null || true; wait $XVFB 2>/dev/null || true' EXIT

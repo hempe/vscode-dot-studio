@@ -59,6 +59,7 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                     </div>
                     <div style={{
                         lineHeight: '1.5',
+                        overflowWrap: 'anywhere',
                         color: 'var(--vscode-foreground)'
                     }}>
                         {selectedPackage.description}

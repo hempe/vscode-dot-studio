@@ -55,6 +55,12 @@ export class NuGetWebview {
         }
         /* vscrui's Icon takes the icon colour (--vscode-icon-foreground) even inside a button: grey on the blue primary button
            (Search). An icon in a button has the button's text colour, as VS Code's buttons do */
+        /* one height for every button (25 or 26 px with Windows' font, a row could stretch one), as VS Code's buttons have */
+        body .vscrui-button {
+            box-sizing: border-box;
+            height: 26px;
+            align-self: center;
+        }
         body .vscrui-button .vscrui-icon {
             color: inherit;
         }
