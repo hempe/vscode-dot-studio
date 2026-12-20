@@ -93,6 +93,15 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
 - [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
 
+**The architecture review's quick wins** (report: `docs/superpowers/plans/2026-12-20-architecture-review.md` on branch `docs/architecture-review`; a day or less each; the larger steps stay in 1.9)
+
+- [ ] **CI that means something**: of 381 runs since 2026-11-20, 66 failed, almost all on three unstable tests (`findAspireCli` mixing the host's path delimiter with a simulated Linux on Windows, the `centralPackageFiles` EBUSY test, the macOS machine-wide NuGet config tests); fixed so a red run is a real failure
+- [ ] **Tests that need dotnet are named so**, so a fast run (`npm run test:fast`) can leave them out
+- [ ] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it), `merge=union` for `CHANGELOG.md`
+- [ ] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test
+- [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
+- [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
+
 **Release**
 
 - [ ] The same steps as every release: CHANGELOG, docs, screenshots last, the PR into master, the GitHub release (stable), Open VSX, the Marketplace
