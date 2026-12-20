@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug), 6 (solution file formats); next: 7 (React webviews); not reached: 8
+Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug), 6 (solution file formats), 7 (React webviews); next: 8 (Playwright lib.mjs); not reached: none yet
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -212,4 +212,29 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **file:line:** `src/handlers/createSolutionFileHandler.ts:13-19` (`endsWith('.sln')` / `endsWith('.slnx')`, else throws), `src/core/utils.ts:1-6` (`sln()`), `src/handlers/SolutionXFileHandler.ts:21`; contrast `services/shared/csharpExtensionCheck.ts:171` (`toLowerCase().endsWith('.slnx')`) and `slnxMigration.ts:52` (`/\.sln$/i`)
 - **what:** `App.SLN` (common in old VS-made repos on Windows, where the file system is case-insensitive) is not a solution for `sln()` and makes `createSolutionFileHandler` throw; other places accept it. Four checks, three behaviours.
 - **fix:** one `solutionFileType(path): '.sln' | '.slnx' | undefined` (case-insensitive) used by the factory, `utils.sln` and the handler; test with upper-case names. Unverified on Windows.
+- **size:** S
+
+## 7. React webviews (`src/webview/*-view`, 13 apps)
+
+### 26. Fifteen hand-written message listeners, two per app in the two big ones
+- **area:** webviews / messaging
+- **file:line:** `window.addEventListener('message', ...)` in `configuration-view/App.tsx:31`, `error-list/App.tsx:118`, `nuget-view/App.tsx:357`, `nuget-view/components/ProjectList.tsx:47`, `nuget-view/ToolsApp.tsx:82`, `options-view/App.tsx:211`, `properties-view/App.tsx:122`, `publish-view/App.tsx:330`, `refactor-view/App.tsx:36`, `resx-view/App.tsx:192`, `scaffold-wizard/App.tsx:75`, `solution-view/components/SolutionTree.tsx:106`, `solution-view/hooks/useVsCodeApi.ts:267`, `startup-view/App.tsx:83`, `template-wizard/App.tsx:153`
+- **what:** each reads `event.data` untyped and switches on `type`; the Solution Explorer has two listeners for the same stream (`useVsCodeApi.ts` with a `default: log.debug('Unknown message command')` at `:262`, and `SolutionTree.tsx` for `selectNode` etc.), the NuGet view too (`App.tsx` and `ProjectList.tsx`). Startup (`mount.tsx` exists and is used by 12 entries, so the shell is already shared; the messaging is not).
+- **why it matters:** the webview half of finding 13: a message the host adds is handled by whichever listener remembers it; there is no single place a contract test could drive.
+- **fix:** `shared/useHostMessages<M extends { type: string }>(handlers: { [K in M['type']]?: (m: Extract<M, { type: K }>) => void })`, typed with the feature's `Message` union; migrate the two-listener apps first.
+- **size:** S (hook) + S per app
+
+### 27. `nuget-view/App.tsx`: 1420 lines, 31 `useState`, the reducer is spread over setters
+- **area:** webviews / state
+- **file:line:** `src/webview/nuget-view/App.tsx` (31 `useState`, 17 message cases ending at `:357`, paired flags such as `setConsolidateLoading(false); setConsolidateLoaded(true)` at `:350-352`, inline `<style>` at `:1380-1390`); `solution-view` 23 `useState`, `refactor-view` 30; `useReducer` is used nowhere (0 in all apps)
+- **what:** each incoming message updates several independent `useState`s; the combinations (loading/loaded/error per tab) are implicit. Testing a message's effect needs a full render (`NuGetApp.test.tsx` mocks `nuget-view/shared` to do it).
+- **why it matters:** the NuGet view is the most bug-reported webview (#11, #40 in the plan's list); state bugs there are found by Playwright, not jest.
+- **fix:** a pure `nugetReducer(state, message)` (start with the 17 host messages; local UI state can stay `useState`), unit-tested without React; `App.tsx` dispatches. Split the file by tab (Browse/Installed/Updates/Consolidate) after that.
+- **size:** M
+
+### 28. Tabs styled three times, one CSS block copied
+- **area:** webviews / shared components
+- **file:line:** `nuget-view/App.tsx:1382-1386` and `nuget-view/ToolsApp.tsx:347` (same `.nuget-panels [role="tab"]` rules), `properties-view/App.tsx:217` (`pp-tabs`), `scaffold-wizard/App.tsx:108` (own `tablist`); `shared/` has `Select`, `MenuButton`, `Codicon`, `LoadingBar` but no `Tabs`
+- **what:** three tab implementations with their own keyboard handling and styles; a VS-parity fix (focus, arrow keys) has to be done three times.
+- **fix:** `shared/Tabs.tsx` (role/aria + arrow keys) and move the NuGet CSS into it; adopt in ToolsApp first (it already copies App's).
 - **size:** S
