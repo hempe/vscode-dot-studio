@@ -1202,7 +1202,7 @@
       "webview/context": [
         {
           "submenu": "shinobi.solutionExplorer.addToSolution",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' || webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
           "group": "01_group@1"
         },
         {
@@ -1294,11 +1294,6 @@
           "command": "shinobi.solutionExplorer.saveSolutionAs",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution' && contextValue == 'unsaved'",
           "group": "09_group@1"
-        },
-        {
-          "submenu": "shinobi.solutionExplorer.addToSolution",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'",
-          "group": "01_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.cut",

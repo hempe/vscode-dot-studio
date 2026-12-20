@@ -222,6 +222,18 @@ describe('contextMenus', () => {
             expect(submenuOf('folder')).toEqual([['addToFolder', '01_group@1']]);
         });
 
+        it('is contributed once for the solution and solution folders: VS Code drops a submenu contributed twice to the same menu', () => {
+            const entries = buildMenuContributions().webviewContext.filter(entry => entry.submenu === 'shinobi.solutionExplorer.addToSolution');
+            expect(entries).toHaveLength(1);
+            expect(entries[0].when).toBe("webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'"
+                + " || webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'");
+        });
+
+        it('no submenu is contributed twice to the webview context menu', () => {
+            const submenuIds = buildMenuContributions().webviewContext.flatMap(entry => entry.submenu ? [entry.submenu] : []);
+            expect(submenuIds).toEqual([...new Set(submenuIds)]);
+        });
+
         it('is labelled Add, in English and Chinese', () => {
             const nls = require('../../../../package.nls.json');
             const zh = require('../../../../package.nls.zh-cn.json');

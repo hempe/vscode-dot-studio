@@ -589,7 +589,22 @@ function mergeSubmenuEntries(entries: WebviewContextEntry[]): WebviewContextEntr
             merged.push(first);
         }
     }
-    return merged;
+    // A submenu on several node types (the solution's Add submenu, also on solution folders): one entry, its conditions joined with ||
+    const byId = new Map<string, WebviewContextEntry>();
+    return merged.filter(entry => {
+        const first = entry.submenu ? byId.get(entry.submenu) : undefined;
+        if (!entry.submenu || !first) {
+            if (entry.submenu) {
+                byId.set(entry.submenu, entry);
+            }
+            return true;
+        }
+        if (first.group !== entry.group) {
+            throw new Error(`The submenu ${entry.submenu} needs the same place (${first.group}) in every menu it is in, not ${entry.group}`);
+        }
+        first.when = `${first.when} || ${entry.when}`;
+        return false;
+    });
 }
 
 /**
