@@ -30,6 +30,8 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Odd minor versions bring features and go out as pre-releases; even ones are bug fixes only and go out as stable (decided 2026-12-17). Each feature passes the ship gate (its Playwright check on Linux and Windows, docs and image, zh-cn) before the next starts; what is not through the gate does not ship. 1.5 and 1.7 became one release, 1.5 (decided 2026-12-18); 1.6 is bug fixes, like 1.4.
 
+Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release, the last with features) → 2.0 (stable, the public release). Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
+
 ## 1.5 (quick wins first, decided 2026-12-17; 1.7 folded in on 2026-12-18)
 
 Work on 1.5 starts after 1.4.0 has shipped; until then only small things go on the `1.5` branch (decided 2026-12-18).
