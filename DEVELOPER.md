@@ -96,7 +96,7 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 ## Checks in the real VS Code
 
-`scripts/spikes/playwright` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Its [README](scripts/spikes/playwright/README.md) lists what each check covers.
+`scripts/spikes/playwright` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Each check has a time budget (`budgets.json`, about twice its slowest passing run): a check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit; `PW_BUDGET=<minutes>` overrides it for one run. Its [README](scripts/spikes/playwright/README.md) lists what each check covers.
 
 ## CI
 

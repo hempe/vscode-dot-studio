@@ -48,6 +48,21 @@ setInterval(async () => {
     process.exit(1);
 }, 10000).unref();
 
+// run-check.mjs: the check's time budget (budgets.json) is used up. Say the part and the Playwright calls still waiting, take a
+// screenshot and exit; run-check.mjs then kills VS Code and what else the check started
+if (process.send) {
+    process.on('message', async message => {
+        if (message?.type !== 'budget') return;
+        process.send({ type: 'budget-taken' });
+        const calls = [...pendingCalls.values()].map(call => `${call.name} (${call.at}, ${Math.round((Date.now() - call.since) / 1000)} s)`);
+        console.log(`FAIL  time budget of ${message.minutes} min used up${currentPart ? ` in the part "${currentPart}"` : ''}; ${calls.length ? `waiting on ${calls.join(', ')}` : 'no Playwright call running'}`);
+        const shot = join(shotsDir, `pw-budget-${(process.argv[1] ?? 'check').replace(/^.*[\\/]/, '').replace(/[^\w]+/g, '-')}.png`);
+        await Promise.race([lastWindow?.screenshot({ path: shot, timeout: 15000 }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 20000))]).catch(() => {});
+        process.exit(1);
+    });
+    process.channel?.unref(); // the channel must not keep a finished check running
+}
+
 /** Copy of the sample (Contoso) in /tmp with the given workspace settings and extra files (path below the folder -> text). */
 export function prepareWorkspace(settings = {}, files = {}) {
     const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
