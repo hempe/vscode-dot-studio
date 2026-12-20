@@ -247,9 +247,10 @@ export interface ItemTypeChange {
 }
 
 /**
- * Visual Studio's Build Action change. The file's own `Include` and `Update` items of the old type go (their metadata
- * moves to the new item); a file the old type has from a glob gets a `Remove` of it. In the new type a `Remove` of the
- * file is taken out (the glob brings the file back, an `Update` carries the metadata), else the file gets an `Include`.
+ * Visual Studio's Build Action change. The file's own `Include` becomes an item of the new type where it is, its
+ * `Update` items of the old type go (their metadata moves to the new item); a file the old type has from a glob gets a
+ * `Remove` of it. In the new type a `Remove` of the file is taken out (the glob brings the file back, an `Update`
+ * carries the metadata), else the file gets an `Include`.
  */
 export function changeItemType(content: string, projectDir: string, file: string, change: ItemTypeChange): string {
     const { from, to } = change;
@@ -268,27 +269,40 @@ export function changeItemType(content: string, projectDir: string, file: string
         }
     }
     const hadInclude = own.some(element => element.attribute === 'Include');
-    let result = content;
-    for (const element of [...own].reverse()) {
-        result = Xml.deleteElement(result, element.start, element.end);
-    }
-    const removesOfTarget = itemsAfter(result, projectDir, file, to, ['Remove']);
-    for (const element of [...removesOfTarget].reverse()) {
-        result = Xml.deleteElement(result, element.start, element.end);
-    }
+    const removesOfTarget = itemsAfter(content, projectDir, file, to, ['Remove']);
+    const inTarget = removesOfTarget.length > 0 || change.alreadyInTarget === true;
+    // The file's own Include becomes the new item where it is (Visual Studio renames the element)
+    const inPlace = hadInclude && !inTarget ? own.filter(element => element.attribute === 'Include').pop() : undefined;
     const value = Xml.escape(itemValue(projectDir, file));
     const entries = [...metadata.values()];
     const attributes = entries.filter(entry => entry.kind === 'attribute').map(entry => ` ${entry.name}="${Xml.escape(entry.value)}"`).join('');
     const children = entries.filter(entry => entry.kind === 'child');
-    const unit = Xml.indentUnit(result);
-    const item = (indent: string, attribute: 'Include' | 'Update') => children.length === 0
-        ? [`${indent}<${to} ${attribute}="${value}"${attributes} />`]
+    const unit = Xml.indentUnit(content);
+    const item = (indent: string, attribute: 'Include' | 'Update', written = `"${value}"`) => children.length === 0
+        ? [`${indent}<${to} ${attribute}=${written}${attributes} />`]
         : [
-            `${indent}<${to} ${attribute}="${value}"${attributes}>`,
+            `${indent}<${to} ${attribute}=${written}${attributes}>`,
             ...children.map(entry => `${indent}${unit}<${entry.name}>${Xml.escape(entry.value)}</${entry.name}>`),
             `${indent}</${to}>`,
         ];
-    const inTarget = removesOfTarget.length > 0 || change.alreadyInTarget === true;
+    let result = content;
+    for (const element of [...own].reverse()) {
+        if (element === inPlace) {
+            // The path as the user wrote it
+            const written = /\bInclude\s*=\s*("[^"]*"|'[^']*')/.exec(content.slice(element.start, element.openEnd))![1];
+            const indent = Xml.lineIndent(content, element.start);
+            const text = item(indent, 'Include', written).join(newlineOf(content)).slice(indent.length);
+            result = result.slice(0, element.start) + text + result.slice(element.end);
+        } else {
+            result = Xml.deleteElement(result, element.start, element.end);
+        }
+    }
+    if (inPlace) {
+        return result;
+    }
+    for (const element of [...itemsAfter(result, projectDir, file, to, ['Remove'])].reverse()) {
+        result = Xml.deleteElement(result, element.start, element.end);
+    }
     const lines = (indent: string) => [
         ...(hadInclude ? [] : [`${indent}<${from} Remove="${value}" />`]),
         ...(inTarget ? (entries.length > 0 ? item(indent, 'Update') : []) : item(indent, 'Include')),
