@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { NodeType } from '../../types';
 import { NodeIdString } from '../../types/nodeId';
-import { COMMAND_PREFIX, MenuCommandAction, menuCommands } from '../../core/contextMenus';
+import { COMMAND_PREFIX, MenuCommandAction, menuCommands, submenuAliasCommands } from '../../core/contextMenus';
 import { SolutionWebviewProvider } from './SolutionWebviewProvider';
 
 /**
@@ -20,8 +20,13 @@ export interface NodeMenuContext {
  * and act on the focused tree node.
  */
 export function registerNativeContextMenuCommands(provider: SolutionWebviewProvider): vscode.Disposable[] {
-    return (Object.keys(menuCommands) as MenuCommandAction[]).map(action =>
-        vscode.commands.registerCommand(COMMAND_PREFIX + action, (ctx?: NodeMenuContext) => {
+    // Submenu entries shown under another title (the Add submenu's Service Reference...) are alias commands of their action
+    const commands: [string, MenuCommandAction][] = [
+        ...(Object.keys(menuCommands) as MenuCommandAction[]).map((action): [string, MenuCommandAction] => [action, action]),
+        ...submenuAliasCommands().map(({ command, action }): [string, MenuCommandAction] => [command, action]),
+    ];
+    return commands.map(([command, action]) =>
+        vscode.commands.registerCommand(COMMAND_PREFIX + command, (ctx?: NodeMenuContext) => {
             const nodeId = ctx?.nodeId ?? provider.focusedNodeId;
             if (!nodeId) {
                 return;

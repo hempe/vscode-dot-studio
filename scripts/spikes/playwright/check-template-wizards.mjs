@@ -16,7 +16,7 @@ try {
     await settle(win, tree);
 
     const addItem = async (folder, template, name, configure) => {
-        await contextMenu(win, tree, folder, ['Add New Item...']);
+        await contextMenu(win, tree, folder, ['Add', 'New Item...']);
         const wiz = await findFrame(win, /Add New Item to/, 60);
         await wiz.getByPlaceholder('Search templates').fill(template);
         await win.waitForTimeout(800);
@@ -40,7 +40,7 @@ try {
     });
 
     const addProject = async (node, template, name, framework) => {
-        await contextMenu(win, tree, node, ['Add New Project...']);
+        await contextMenu(win, tree, node, ['Add', 'New Project...']);
         const wiz = await findFrame(win, /Add New Project/, 60);
         await win.waitForTimeout(1000);
         await wiz.getByPlaceholder('Search templates').fill(template);
