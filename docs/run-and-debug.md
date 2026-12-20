@@ -214,14 +214,9 @@ An Aspire solution (for example `dotnet new aspire-starter`) shows like any othe
 
 **The dashboard opens logged in.** With a launch profile that has `launchBrowser` (the templates' `https` and `http` do), the browser opens the dashboard with its login token once the AppHost logs "Login to the dashboard at ...". The first "Now listening on" an AppHost logs is the dashboard's own address, whose page asks for the token. The URL is also in the Debug Console or the terminal.
 
-**The Aspire CLI.** An AppHost of Aspire 17 or later builds only with the Aspire CLI (`aspire`) on PATH: without it the build fails with error ASPIRE009. Set as Startup Project and a failed F5 build of such an AppHost say so, with the install command and a link to [get.aspire.dev](https://get.aspire.dev):
+**The Aspire CLI.** An AppHost of Aspire 17 or later builds only with the Aspire CLI (`aspire`) on PATH: without it the build fails with error ASPIRE009. The CLI is a .NET tool (package `Aspire.Cli`). When it is missing, Set as Startup Project, Add .NET Aspire Orchestrator Support... and a failed F5 build of such an AppHost ask to install it with **Install Globally**: `dotnet tool install -g Aspire.Cli --version <the AppHost's Aspire version>` (the newest one when the AppHost names no exact version), the same install as for the other tools the extension needs ([.NET tools](dotnet-tools.md)). Its folder (`~/.dotnet/tools`, `%USERPROFILE%\.dotnet\tools` on Windows) then goes onto PATH for this VS Code window, its terminals and its tasks, so the next build finds it without a restart; when VS Code was started before the folder was on PATH, the extension adds it at every start.
 
-| | |
-|---|---|
-| Linux, macOS | `curl -sSL https://aspire.dev/install.sh \| bash` |
-| Windows (PowerShell) | `irm https://aspire.dev/install.ps1 \| iex` |
-
-Restart VS Code afterwards: it reads PATH when it starts. AppHosts of Aspire 8, 9 and 13 build without the CLI. A project that sets `AspireCliPath` or `AspireCliBundlePath` is not checked.
+Only a global install works: the build looks for `aspire` on PATH, and a tool installed for the repository (`dotnet-tools.json`) is not on PATH (it runs as `dotnet aspire`), so the build still fails with ASPIRE009 (checked with Aspire 17.0.2). Microsoft's install scripts work as well, see [get.aspire.dev](https://get.aspire.dev). AppHosts of Aspire 8, 9 and 13 build without the CLI. A project that sets `AspireCliPath` or `AspireCliBundlePath` is not checked.
 
 **The `http` profile.** The templates' `http` profile does not start as it is: the AppHost refuses an `http://` `applicationUrl` unless the profile's `environmentVariables` have `"ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true"`. Visual Studio shows the same error. Use `https`, or add the variable.
 

@@ -8,8 +8,8 @@
 //   ms-aspire  Microsoft's VS Code (CODE_EXECUTABLE) with Microsoft's C# extension and Microsoft's Aspire extension (from EXT_DIR):
 //              "Startup" is the Aspire extension's `aspire` configuration; F5 stops in AppHost.cs and in ApiService (a service the AppHost
 //              starts), the dashboard opens with its token; Stop ends everything. Local only (CI does not install the Aspire extension)
-//   ms-nocli   Microsoft's VS Code with Microsoft's C# extension only and no Aspire CLI on PATH: Set as Startup Project warns that the
-//              AppHost needs the Aspire CLI (with the install command) and suggests the Aspire extension; F5's failed build warns again
+//   ms-nocli   Microsoft's VS Code with Microsoft's C# extension only and no Aspire CLI on PATH: Set as Startup Project offers the Aspire CLI
+//              as a global .NET tool (closed: nothing installed) and suggests the Aspire extension; F5's failed build offers it again
 // Windows: the browser checks are skipped (VS Code opens URLs through the Windows shell, which the check cannot watch; Linux has a fake
 // xdg-open that logs them); the rest runs. The development certificate is created, not trusted, in the isolated home; nothing here runs
 // `aspire run`, whose first run trusts it.
@@ -18,7 +18,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { execFileSync, execSync } from 'node:child_process';
 import { request } from 'node:https';
 import { delimiter, join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal } from './lib.mjs';
 
 const VARIANT = process.env.VARIANT ?? 'open-vsx';
 const EXT_DIR = process.env.EXT_DIR;
@@ -227,16 +227,17 @@ try {
 
     if (VARIANT === 'ms-nocli') {
         await part('hints without the Aspire CLI and the Aspire extension', async () => {
-            const cli = await waitForToast(win, /builds only with the Aspire CLI/, 20);
-            const text = cli ? (await cli.innerText()).replace(/\s+/g, ' ') : '';
-            console.log(`      ${text}`);
-            check('a warning says the AppHost needs the Aspire CLI, with the install command', !!cli && text.includes('curl -sSL https://aspire.dev/install.sh | bash') && /Copy Install Command/.test(text) && /get\.aspire\.dev/.test(text));
+            const offer = await modal(win, 20);
+            console.log(`      ${offer?.text}`);
+            check('the Aspire CLI is offered as a global .NET tool', !!offer && offer.text.includes('dotnet tool install -g Aspire.Cli --version 17.0.2') && offer.buttons.includes('Install Globally'), offer?.text);
+            await win.keyboard.press('Escape');
             const extension = await waitForToast(win, /Aspire extension to debug the services/, 20);
             check('the Aspire extension is suggested (Microsoft\'s C# extension, no Aspire extension)', !!extension, (await win.locator('.notification-toast').allInnerTexts()).join(' | '));
             await clearToasts(win);
             await runCommand(win, 'Debug: Start Debugging');
-            const again = await waitForToast(win, /builds only with the Aspire CLI/, 300);
-            check('F5: the build fails (ASPIRE009) and the warning comes again', !!again);
+            const again = await modal(win, 300);
+            check('F5: the build fails (ASPIRE009) and the offer comes again', !!again && again.text.includes('Aspire.Cli'), again?.text);
+            await win.keyboard.press('Escape');
             await stopAll();
         });
     } else {
