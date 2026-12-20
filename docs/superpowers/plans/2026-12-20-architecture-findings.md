@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model); next: 2 (extension.ts + loaders); not reached: 3, 4, 5, 6, 7, 8
+Status: done: 1 (core model), 2 (extension.ts + loaders); next: 3 (webview providers + messages); not reached: 4, 5, 6, 7, 8
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -60,3 +60,44 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **why it matters:** the switching/reopen state machine (`:190-410`) is the part with the most bugs (#32 file replaced on disk) and cannot be instantiated twice in a test; features read it as a global (finding 1, 3), which is what makes the cycle.
 - **fix:** make it a class instance created in `extension.ts` with a static `SolutionService.current` facade kept for existing callers; new code receives the instance.
 - **size:** M
+
+## 2. Activation (`src/extension.ts`, `src/features/loaders.ts`)
+
+### 8. Nine static singletons initialized by hand, order-dependent
+- **area:** activation / shared state
+- **file:line:** `src/extension.ts:168-185` (`BuildConfiguration`, `StartupChoice`, `SlnxMigration`, `LegacyConfigOffer`, `NuGetV3Offer`, `FrameworkChoice`, `SolutionDiscovery`, `UnloadedProjects`, `ShowAllFiles` `.initialize(context.workspaceState)`), plus `setExtensionStoragePath`, `initializeMonoVsTest`, `initializeTemplates`, `SolutionService.setTemporaryRoot`, `ProjectItemsService.instance.useBuild(activeProjectBuild)` (`:170`)
+- **what:** each is a static class holding a `Memento`; nothing enforces that `initialize` ran before first use, and `activate` calls `openFileWithoutFolder` (`:181`) between them, before `UnloadedProjects.initialize` (`:182`). `ProjectItemsService.useBuild(activeProjectBuild)` is the hidden wire that makes every project evaluation read the global solution (finding 1).
+- **why it matters:** order bugs only show in the real editor; every unit test of a consumer has to remember the right `initialize` calls (or mock the static); adding a feature means editing this block (one of the `extension.ts` merge conflicts).
+- **fix:** a `services/state.ts` that builds them from `context` in one function (`initState(context)`) and is the only caller; first step of the registry in plan step 7. No behaviour change.
+- **size:** S
+
+### 9. "Startup changed → refreshStartup + refresh tree" wired five times
+- **area:** activation
+- **file:line:** `src/extension.ts:463-466` (`BuildConfiguration.onDidChange`), `:471-474` (`StartupChoice.onDidChange`), `:612-620` (`UnloadedProjects.onDidChange`), `:645-655` (launchSettings watcher), `:124-129` and `:573-582` (`DebugConfigService.refreshStartupConfiguration` on extension / settings change)
+- **what:** six sources each call `refreshStartup()` or `DebugConfigService.refreshStartupConfiguration()` and then `solutionWebviewProvider.refresh()` and sometimes `startupStatusBar.refresh()` (only the launchSettings path refreshes the status bar, `:654`). Nothing debounces them: a configuration switch that also changes unloaded state rewrites launch.json twice.
+- **why it matters:** inconsistent (status bar not refreshed on `BuildConfiguration`/`StartupChoice` change, unless it listens itself) and untestable: the wiring is inside `activate()`; the startup state has no owner (finding 2).
+- **fix:** one `StartupState.invalidate(reason)` (debounced) that the six sources call, and that fires one `onDidChange` the tree and status bar subscribe to; lives with finding 2's owner.
+- **size:** M
+
+### 10. `activate()` is 600 lines of closures; nothing in it is testable
+- **area:** activation
+- **file:line:** `src/extension.ts:~100-690` (41 `registerCommand`, 26 `context.subscriptions.push`, 3 `SolutionService.onDidChangeActiveSolution` subscribers at `:213,246,255`, 4 global file watchers at `:625,626,643,661`)
+- **what:** handlers (`handleFileChange :135`, `handleLaunchSettingsChange :644`, `handleBuildPropsChange :662`, `reevaluateAllProjects :283`, the lazy `loadTestExplorer :199` and `nugetEditorProvider :293`) are closures over local variables (`testExplorer`, `solutionWebviewProvider`), so no test can call them; the only coverage is Playwright.
+- **why it matters:** `handleBuildPropsChange` decides between `reevaluateProjectsUsing` and `reevaluateAllProjects` (#59) and `OwnWrites` skipping: behaviour with real bugs, reachable only through a real file watcher.
+- **fix:** move each watcher block into `services/watchers/<name>.ts` exporting `register(context, deps)` with the handler as an exported function; `activate` calls them. Start with `buildPropsWatcher` and `launchSettingsWatcher` (both pure decisions + calls).
+- **size:** M (S per block)
+
+### 11. Feature context is passed by writing static fields with `??=`
+- **area:** loaders
+- **file:line:** `src/features/loaders.ts:34-115` (10 `X.extensionUri ??= context.extensionUri` / `.state ??= ...` / `.manifest ??=` / `.nls ??=`)
+- **what:** each lazy feature is a class with static `extensionUri`/`state` that the loader sets on first load; if `initFeatures` has not run (`context` undefined, `:14`) the fields stay unset and the panel fails later with an undefined URI, not at the load.
+- **why it matters:** tests of panels set statics by hand; a feature loaded before `initFeatures` (it is called at `extension.ts:189`, after `openFileWithoutFolder` and the temp-folder cleanup) silently lacks context.
+- **fix:** `lazy` takes `(ctx: ExtensionContext) => Promise<T>` and throws if `context` is missing; features take a `FeatureContext` argument (`create(ctx)`) instead of statics. Can be done feature by feature.
+- **size:** S per feature
+
+### 12. Watcher listeners not registered as disposables
+- **area:** activation / leaks
+- **file:line:** `src/extension.ts:629-635`, `:656-658`, `:675-677` (12 `onDidX(...)` whose return values are dropped)
+- **what:** the listeners only die because the watchers are pushed into `context.subscriptions` at `:680-683`. Harmless today; a watcher that is ever re-created (as `Solution.retarget` does, finding 4) would leak its listeners.
+- **fix:** pass `context.subscriptions` as the third argument (as `Solution.ts:252-254` does), or comes free with finding 10.
+- **size:** S
