@@ -103,7 +103,8 @@ export const ToolsApp: React.FC = () => {
     const lists: Record<Tab, ToolRow[]> = {
         browse: results,
         // The installed version on the right, not the newest
-        installed: installed.filter(row => matchesFilter(row, filter)).map(row => ({ ...row, versions: undefined })),
+        installed: [...installed.filter(row => row.scope === 'local'), ...installed.filter(row => row.scope !== 'local')]
+            .filter(row => matchesFilter(row, filter)).map(row => ({ ...row, versions: undefined })),
         updates: toolUpdates(installed, includePrerelease).filter(row => matchesFilter(row, filter)),
     };
     const list = lists[activeTab];
@@ -238,16 +239,12 @@ export const ToolsApp: React.FC = () => {
         </>
     );
 
-    const listView = (tab: Tab) => (
-        <TwoPanel
-            onKeyDown={onKeyDown}
-            selection={activeTab === tab ? details : null}
-            left={(
-                <PackageList
-                    packages={lists[tab]}
+    const toolList = (tab: Tab, packages: ToolRow[], title: string, emptyMessage: string, indexOffset = 0) => (
+        <PackageList
+                    packages={packages}
                     loading={tab === 'browse' ? searching : !state || (tab === 'updates' && !state.complete)}
                     includePrerelease={includePrerelease}
-                    emptyMessage={tab === 'browse' ? t('No .NET tools found') : tab === 'installed' ? t('No .NET tools are installed') : t('All .NET tools are up to date')}
+                    emptyMessage={emptyMessage}
                     loadingMessage={tab === 'browse' ? t('Searching for .NET tools...') : t('Reading the .NET tools...')}
                     searchTerm={searchTerm}
                     hasSearched={hasSearched && tab === 'browse'}
@@ -268,9 +265,29 @@ export const ToolsApp: React.FC = () => {
                     getKey={pkg => rowKey(pkg as ToolRow)}
                     showUpdateInfo={tab === 'updates'}
                     getVersionChangeText={pkg => `v${pkg.currentVersion} → v${newestVersion(pkg as ToolRow, includePrerelease) ?? pkg.currentVersion}`}
-                    title={tab === 'browse' ? t('Browse') : tab === 'installed' ? t('Installed') : t('Updates')}
-                />
-            )}
+                    title={title}
+                    indexOffset={indexOffset}
+        />
+    );
+
+    // Installed: the repository's tools and the global ones in two sections, as the NuGet manager has Top-level and Transitive packages
+    const installedSections = () => {
+        const repository = lists.installed.filter(row => row.scope === 'local');
+        const global = lists.installed.filter(row => row.scope !== 'local');
+        return (
+            <>
+                {toolList('installed', repository, t('Repository tools (tool manifest)'), t('No tools in the tool manifest'))}
+                {toolList('installed', global, t('Global tools (for me only)'), t('No global tools'), repository.length)}
+            </>
+        );
+    };
+
+    const listView = (tab: Tab) => (
+        <TwoPanel
+            onKeyDown={onKeyDown}
+            selection={activeTab === tab ? details : null}
+            left={tab === 'installed' ? installedSections()
+                : toolList(tab, lists[tab], tab === 'browse' ? t('Browse') : t('Updates'), tab === 'browse' ? t('No .NET tools found') : t('All .NET tools are up to date'))}
         >
             {detailsPanel}
         </TwoPanel>
@@ -321,7 +338,7 @@ export const ToolsApp: React.FC = () => {
     const manifest = state?.manifests[0];
 
     return (
-        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', color: 'var(--vscode-foreground, var(--vscode-editor-foreground))' }}>
             <style>{`
                 .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
                 .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
@@ -336,7 +353,7 @@ export const ToolsApp: React.FC = () => {
                     <span style={{ flex: 1 }}>
                         {manifest
                             ? <>{t('Tool manifest:')} <a href="#" onClick={event => { event.preventDefault(); sendToolsRequest({ type: 'openManifest', path: manifest }); }}>{manifest}</a></>
-                            : t('No tool manifest yet: installing a tool for the repository creates one in {0}.', state.repository)}
+                            : t('This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.', state.repository)}
                     </span>
                     {unrestored.length > 0 && (
                         <>
