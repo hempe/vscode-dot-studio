@@ -94,15 +94,38 @@ Stretch-stretch goal:
 
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last).
 
-## 1.9 (later)
+## 1.9: the last feature release before 2.0 (decided 2026-12-20)
 
-- [ ] **Architecture review first** (L; asked 2026-12-20): every small change now costs a lot of checking because a change in one place can break features far away. Before the C# layer: map which modules depend on which (extension host, webviews, Solution model, NuGet, the per-feature chunks), find the places where features are coupled through shared state or shared files, and set boundaries a change can't cross unnoticed (each feature behind its own interface, dependency rules enforced by a test like the webview-bundle test). Then check the test pyramid: which regressions only a slow Playwright check catches today and could be caught by a fast unit or contract test instead. Goal: a change in one feature needs that feature's tests, not the whole suite
+1.9 closes the Visual Studio gaps a web team still notices, on a cleaner base. Order: the architecture review first, then the goals, then the stretch goals; the C# layer after.
+
+First:
+
+- [ ] **Architecture review first** (L; asked 2026-12-20; starts early, as soon as 1.7's features are built, while 1.7 is in its test and release round): every small change now costs a lot of checking because a change in one place can break features far away. Before the C# layer: map which modules depend on which (extension host, webviews, Solution model, NuGet, the per-feature chunks), find the places where features are coupled through shared state or shared files, and set boundaries a change can't cross unnoticed (each feature behind its own interface, dependency rules enforced by a test like the webview-bundle test). Then check the test pyramid: which regressions only a slow Playwright check catches today and could be caught by a fast unit or contract test instead. Goal: a change in one feature needs that feature's tests, not the whole suite
+
+Goal:
+
+1. [ ] **Publish to Azure App Service** (M-L), plus IIS Web Deploy and FTP: Visual Studio's most used publish targets for web apps (today Folder and container registry); the publish profile (`.pubxml`) Visual Studio writes, sign-in through the Azure account VS Code already has (or `az`), the app picked from a list
+2. [ ] **Diagnostic Tools window** (L): what Visual Studio shows beside every F5 session: live CPU, memory, GC and exceptions of the running app (`dotnet-counters`), a memory snapshot (`dotnet-gcdump`) and a CPU trace (`dotnet-trace`) at a click, with a readable view of the result
+3. [ ] **OpenAPI client under Connected Services** (M): Visual Studio's Add > Service Reference > OpenAPI (from a URL or file), generated with NSwag or Kiota (Microsoft deprecated `dotnet openapi` in .NET 10), Update and Remove like the WCF references
+
+Stretch goal:
+
+4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks
+5. [ ] **Code Cleanup like Visual Studio** (S-M): cleanup profiles and sorting usings (today `dotnet format` with `.editorconfig`)
+6. [ ] **One build for all selected tests** (S-M) instead of one per test project
+7. [ ] **Local folders as NuGet sources browsed in the manager** (S)
+- Overflow from 1.7 if its stretch goals didn't fit: Docker launch profiles, Entity Framework like EF Core Power Tools, packages per target framework
+
+After that, on the cleaner base:
+
 - [ ] **Our own C# layer** (L+L; the three probes of 2026-12-19 on branches `probe/own-roslyn-ls`, `probe/own-debugger`, `probe/dotrush-2`, reports in their `docs/superpowers/plans/2026-12-19-*.md`): our own Roslyn language server and debugger (clrdbg first, netcoredbg as fallback) as an opt-in next to the C# extensions; Razor's HTML side; what it removes (the menu entries we can't hide, the second test runner, the unreadable project context, the `codeActions.exclude` workaround). Not Visual Studio parity by itself, but the way to it for:
 - [ ] **Edit and Continue / Hot Reload while debugging** (XL): no C# extension's debugger can; our own debugger could, through a Hot Reload request over DAP (netcoredbg applies deltas only over MI today; see "Upstream fixes we can contribute")
 - [ ] **DotRush** as a third choice: stays On request (Razor, its own Test Explorer, .NET 11 generators block it; the refactorings run in its server since the 2026-12-19 probe)
 - Wait for an issue: Go to Base for members, Value Tracking (through our server extension), live source-generator output, test-data inlay hints. Skip: postfix templates, smart completion, `.DotSettings`, JetBrains annotations, ReSharper Build
 
-Not planned for a version: Ctrl+F5 with Hot Reload as a setting (Start with dotnet watch (Hot Reload) already does it; On request).
+Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and its extensions): IntelliTrace, Live Unit Testing, Snapshot Debugger, the Task List, T4 templates, the Settings designer, `packages.config`.
+
+Not planned for a version: Ctrl+F5 with Hot Reload as a setting (On request, [#98](https://github.com/hempe/vscode-dot-studio/issues/98)).
 
 ## 2.0: the public release (decided 2026-12-20)
 
