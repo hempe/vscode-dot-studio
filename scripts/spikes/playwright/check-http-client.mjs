@@ -18,7 +18,9 @@
 //   and into an open edited one, the host variable from launchSettings.json / the existing file / an environment; route parameters as
 //   variables, a body for PATCH; the list follows a changed .cs file; the refresh button
 // - the generated requests sent to the running TodoApi (dotnet run): the routes and parameters are the app's
+// - the chosen environment is kept for the workspace: still there after Developer: Reload Window, and used
 // - a folder without a solution: the .http client and Endpoints Explorer (the workspace's web projects)
+// - a folder without .NET (no project, no solution): the .http file loads the client (lens, environment, sent); no Endpoints Explorer
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -539,6 +541,23 @@ try {
         check('GET /todos/{{id}} with @id=0: the app\'s 404 (the route matched, no todo 0)', await sendLine('GET {{TodoApi_HostAddress}}/todos/{{id}}', 'HTTP/1.1 404 Not Found'), await responseText());
         check('GET /api/WeatherForecast/{{city}}: the controller\'s answer', await sendLine('GET {{TodoApi_HostAddress}}/api/WeatherForecast/{{city}}', 'Sunny in string'), await responseText());
     });
+
+    await part('the chosen environment is kept for the workspace (Reload Window)', async () => {
+        await focusTab('requests.http');
+        await runCommand(win, 'HTTP: Select Environment');
+        await pickQuick(win, /^other\b/);
+        check('the status bar shows other', await until(async () => /\bother$/.test(await envStatusText())), await envStatusText());
+        await runCommand(win, 'Developer: Reload Window');
+        await win.waitForTimeout(3000);
+        // the helpers hold `win`: VS Code reloads the same page
+        check('Reload Window keeps the page', app.windows().includes(win), String(app.windows().length));
+        await win.waitForLoadState('domcontentloaded');
+        await win.locator('.part.editor').waitFor({ timeout: 60000 });
+        await openFile('other.rest');
+        check('after Reload Window the status bar still shows other', await until(async () => /\bother$/.test(await envStatusText()), 30), await envStatusText());
+        await activeLenses().first().click();
+        check('and a request is sent with other\'s values', await until(() => last('/rest-file')?.headers['x-env'] === 'other-tag'), JSON.stringify(last('/rest-file')?.headers));
+    });
 } catch (error) {
     await screenshotFailure(win);
     throw error;
@@ -584,6 +603,40 @@ await part('a folder without a solution: the .http client and Endpoints Explorer
         throw error;
     } finally {
         await second.app.close();
+    }
+});
+// ---- a folder without .NET ----
+await part('a folder without .NET: the .http client loads with the file, no Endpoints Explorer', async () => {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
+    const folder = join(work, 'NoDotnet');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'package.json'), '{ "name": "no-dotnet" }\n');
+    writeFileSync(join(folder, 'http-client.env.json'), JSON.stringify({ local: { Base: server.url } }));
+    writeFileSync(join(folder, 'notes.http'), 'GET {{Base}}/no-dotnet\n');
+    const third = await launch({ work, folder });
+    try {
+        const w = third.win;
+        await w.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+        await w.keyboard.press('Control+p');
+        await quickInput(w);
+        await w.keyboard.type('notes.http');
+        await pickQuick(w, /^notes\.http\b/);
+        const lens = w.locator('.editor-group-container.active .codelens-decoration a', { hasText: 'Send request' });
+        for (let i = 0; i < 40 && !await lens.count(); i++) await w.waitForTimeout(500);
+        check('without .NET: the .http file gets its lens', await lens.count() > 0);
+        const status = w.locator('.statusbar-item[id$="shinobi.http.environment"]');
+        check('and the environment of its http-client.env.json', /\blocal$/.test((await status.innerText().catch(() => '')).trim()), await status.innerText().catch(() => ''));
+        await lens.first().click();
+        let sent = false;
+        for (let i = 0; i < 40 && !(sent = !!last('/no-dotnet')); i++) await w.waitForTimeout(500);
+        check('without .NET: the request is sent with the environment\'s value', sent);
+        const headers = await w.locator('.pane-header').allInnerTexts();
+        check('without .NET: no Endpoints Explorer in the side bar', !headers.some(h => /Endpoints Explorer/i.test(h)), JSON.stringify(headers));
+    } catch (error) {
+        await screenshotFailure(third.win);
+        throw error;
+    } finally {
+        await third.app.close();
     }
 });
 for (const res of hanging) res.destroy();
