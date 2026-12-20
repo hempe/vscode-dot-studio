@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget); next: 5 (debug); not reached: 6, 7, 8
+Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug); next: 6 (solution file handlers); not reached: 7, 8
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -170,3 +170,29 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **size:** M
 
 (Checked and fine: the NuGet editor's refreshes are coalesced per webview, one running and one queued, `NuGetCustomEditorProvider.ts:249-279`; the request cache ignores answers from before a clear via `cacheGeneration`, `nugetV3Service.ts:44-56`.)
+
+## 5. Debug (`src/services/debug`)
+
+### 21. The startup project is re-derived from two JSON files on every read, synchronously
+- **area:** debug / startup state
+- **file:line:** `src/services/debug/debugConfigService.ts:52-60` (`getStartupProject`, `getActiveFramework`) → `:109-140` (`readStartupBuild`: `readStartupConfig(launch.json)`, `fs.existsSync` + `readFileSync` + `parseJsonc(tasks.json)`, finds the `StartupPreBuild` task's `args[1]`)
+- **what:** the source of truth for "which project is startup" is the second argument of a build task in `tasks.json`, gated by a configuration type in `launch.json`. Each of the 13 readers (finding 2) re-reads and parses both files; `solutionTreeService.ts:36` does it on every tree build, `getActiveFramework` does it a second time. A user who edits the `StartupPreBuild` args by hand changes the startup project.
+- **why it matters:** sync disk I/O on the extension host per tree render; the format is the contract between ~10 features and only `debugConfigService.test.ts` (one of the slow dotnet-spawning tests, 67 s per the review) covers it.
+- **fix:** with finding 2's `StartupState`: read once per launch.json/tasks.json change (the watcher exists in `Solution.ts:258-275`; add tasks.json) and serve the cached `{ projectPath, framework }`; `readStartupBuild` becomes a pure `parseStartupBuild(launchText, tasksText, workspacePath)` with a fast unit test.
+- **size:** S (parse split) + M (with finding 2)
+
+### 22. `launchConfiguration` mixes I/O and the per-kind decision
+- **area:** debug / launch config generation
+- **file:line:** `src/services/debug/debugConfigService.ts:338-425` (`launchConfiguration`): `determineTargetFramework` (`launch/targetFramework.ts:1`, `execFile` MSBuild), `activeProjectBuild` (global solution, `:354`), `isAspireAppHostFile` + `installedExtensions()` (`:358`), `isNetFramework` + `process.platform` (`:370`), `blazorKind` (reads project files, `:426`), `findChromiumBrowser`, `debuggerIsNetcoredbg`; then five return shapes (`:361`, `:397`, `:422`, ...)
+- **what:** the choice "Aspire launcher / .NET Framework on Windows (clr) / mono / Blazor with browser / Blazor without proxy / plain coreclr" is interleaved with the lookups, so testing one branch needs an MSBuild run or many mocks. Those are the dotnet-spawning tests the review lists (`startupProfileLaunch` 86 s, `debugConfigService` 67 s, `debugConfigService.startProject`, `debugConfigService.blazor`).
+- **why it matters:** the slowest part of the inner loop; every new launch kind (Aspire, hot reload, MAUI later) adds a branch here and pays the same test cost.
+- **fix:** gather a `LaunchInputs` record (`framework, configuration, platform, isAppHost, launcher, isNetFramework, platformOs, blazorKind, browser, netcoredbg`) in one async function, and make `launchConfigurationFor(inputs, projectPath, workspacePath, profile, ...)` pure; most of the tests move to the pure function (milliseconds), one MSBuild test keeps `determineTargetFramework` honest.
+- **size:** M
+
+### 23. `DebugConfigService` is a static facade re-exporting `launch/`
+- **area:** debug / structure
+- **file:line:** `src/services/debug/debugConfigService.ts:42-48` (`static readonly extractTargetFrameworks = ...`, `removeStartupProfileConfiguration`, `hasStartupProfileConfiguration`), 25 imports (`:1-25`), 10 `any` (e.g. `:126` `task: any`, `:569` `config: any`)
+- **what:** callers reach `launch/` helpers through the class, so importing one helper pulls Blazor, Aspire, monoDebug, devCert, browser lookup and build into the importer's graph. `launch.json` writes are serialized (`:149-162`, `serialized`), which is correct, but only writes from this class go through it: `startupProfiles/startProfile.ts` and `renameActions.ts:27-28` read in between without it.
+- **why it matters:** the class is the third file of the 131-file cycle radius; the re-exports make the radius larger than the code that needs it.
+- **fix:** callers import `launch/targetFramework` and `launch/launchFiles` directly (3 statics); then split the class into `startupConfiguration.ts` (read/write Startup + serialization) and `launchConfiguration.ts` (finding 22).
+- **size:** S (re-exports) / M (split)
