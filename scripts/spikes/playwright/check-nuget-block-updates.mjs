@@ -1,6 +1,6 @@
 // NuGet manager, Block Updates / Allow Updates (right-click a package in Installed or Updates), on a copy of src/__fixtures__/central-packages/cpm
 // whose packages come from a local feed (cpm-lib.mjs), in every place a version is written:
-// - the solution's manager > Installed > right-click Serilog (central 3.1.1, used by App and OptOut) > Block Updates: the question names App and
+// - the solution's manager > Installed > right-click Serilog (central 3.1.1, used by App and OptOut) > Block Updates: Cancel writes nothing; the question names App and
 //   OptOut; Directory.Packages.props gets Version="[3.1.1]"; the row gets a lock, the details say it is blocked, Updates no longer lists Serilog;
 //   the menu then offers Allow Updates only, which writes 3.1.1 back (Updates lists it again)
 // - a central version written as a property ($(SerilogVersion)): Block Updates writes the property's definition, [3.1.1], Allow Updates 3.1.1
@@ -61,6 +61,12 @@ try {
         const before = await rowMenu(serilog);
         check('a package row\'s menu offers Block Updates, not Allow Updates', before.includes('Block Updates') && !before.includes('Allow Updates'), JSON.stringify(before));
 
+        await contextMenuOn(win, serilog, ['Block Updates']);
+        const first = await modal(win, 30);
+        check('the question offers Cancel', !!first && first.buttons.includes('Cancel'), JSON.stringify(first?.buttons));
+        await first?.press('Cancel');
+        await win.waitForTimeout(1500);
+        check('Cancel writes nothing', props() === originalProps, props());
         await contextMenuOn(win, serilog, ['Block Updates']);
         const question = await modal(win, 30);
         check('the question names App and OptOut', !!question && /Block updates of Serilog for every project that uses it\?/.test(question.text) && /App, OptOut/.test(question.text), question?.text);
