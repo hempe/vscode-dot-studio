@@ -1,8 +1,8 @@
 // Add New Item on the solution and on a solution folder, as in Visual Studio (docs/solution-explorer.md, vscode-solution-explorer's #226):
-// - the solution's menu > Add New Item... > EditorConfig file: .editorconfig next to Contoso.slnx, under Solution Items in the tree and the .slnx, open in the editor
+// - the solution's menu > Add > New Item... > EditorConfig file: .editorconfig next to Contoso.slnx, under Solution Items in the tree and the .slnx, open in the editor
 // - Ctrl+Shift+A on the "tests" solution folder > JSON File "testsettings": testsettings.json next to the solution (not in tests/), under tests, open
 // - the same JSON file again: asks before replacing it; Cancel keeps the file and adds nothing
-// - Shift+Alt+A on the "tests" solution folder (Add Solution Item..., Visual Studio's Add Existing Item): the file dialog, an existing file lands under tests
+// - Shift+Alt+A on the "tests" solution folder (Add > Existing Item...): the file dialog, an existing file lands under tests
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rowInfo, contextMenu, findFrame, modal, editorTabs, answerFileDialog, part, settle, check } from './lib.mjs';
@@ -25,7 +25,7 @@ try {
     };
 
     await part('on the solution: EditorConfig file', async () => {
-        await contextMenu(win, tree, 'Contoso', ['Add New Item...']);
+        await contextMenu(win, tree, 'Contoso', ['Add', 'New Item...']);
         const wiz = await findFrame(win, /Add New Item to Contoso/, 60);
         const names = await wiz.locator('[role=listbox] [role=option]').allInnerTexts();
         check('the wizard offers the plain files and solution-level templates, no C# items',
@@ -59,7 +59,7 @@ try {
         const file = join(ws.folder, 'testsettings.json');
         writeFileSync(file, '{ "keep": true }\n');
         const before = slnx();
-        await contextMenu(win, tree, 'tests', ['Add New Item...']);
+        await contextMenu(win, tree, 'tests', ['Add', 'New Item...']);
         const wiz = await findFrame(win, /Add New Item to tests/, 60);
         await pick(wiz, 'JSON File', 'testsettings');
         const question = await modal(win, 10);
