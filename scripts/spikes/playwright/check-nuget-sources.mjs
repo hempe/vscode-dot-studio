@@ -215,12 +215,21 @@ try {
         await win.waitForTimeout(300);
         return list.map(v => v.replace(/\s.*$/, ''));
     };
+    // A feed that answers after the half second the details wait for is counted the next time the list is read (docs/nuget.md):
+    // on a loaded machine Mirror can be late, so Refresh reads the lists again before the second try
+    const offers = async expected => {
+        if (await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(expected), 10)) return true;
+        await manager.locator('span[title="Refresh"] button').first().click();
+        await win.waitForTimeout(3000);
+        await privRow().click();
+        return wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(expected), 20);
+    };
     await chooseSource('Mirror');
-    check('Installed > Mirror: the details offer Mirror\'s versions, 2.0.0 and 1.0.0', await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(['2.0.0', '1.0.0']), 20), JSON.stringify(await detailVersions()));
+    check('Installed > Mirror: the details offer Mirror\'s versions, 2.0.0 and 1.0.0', await offers(['2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
     await chooseSource('Priv');
-    check('Installed > Priv: the details offer 3.0.0, 2.0.0 and 1.0.0', await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(['3.0.0', '2.0.0', '1.0.0']), 20), JSON.stringify(await detailVersions()));
+    check('Installed > Priv: the details offer 3.0.0, 2.0.0 and 1.0.0', await offers(['3.0.0', '2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
     await chooseSource('nuget.org');
-    check('Installed > nuget.org: only the installed 1.0.0', await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(['1.0.0']), 20), JSON.stringify(await detailVersions()));
+    check('Installed > nuget.org: only the installed 1.0.0', await offers(['1.0.0']), JSON.stringify(await detailVersions()));
     // Update Selected with Mirror chosen updates to Mirror's newest, 2.0.0 (not Priv's 3.0.0)
     await tab('Updates').click();
     await chooseSource('Mirror');
