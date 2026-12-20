@@ -216,11 +216,11 @@ try {
         return list.map(v => v.replace(/\s.*$/, ''));
     };
     await chooseSource('Mirror');
-    check('Installed > Mirror: the details offer Mirror\'s versions, 2.0.0 and 1.0.0', JSON.stringify(await detailVersions()) === JSON.stringify(['2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
+    check('Installed > Mirror: the details offer Mirror\'s versions, 2.0.0 and 1.0.0', await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(['2.0.0', '1.0.0']), 20), JSON.stringify(await detailVersions()));
     await chooseSource('Priv');
-    check('Installed > Priv: the details offer 3.0.0, 2.0.0 and 1.0.0', JSON.stringify(await detailVersions()) === JSON.stringify(['3.0.0', '2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
+    check('Installed > Priv: the details offer 3.0.0, 2.0.0 and 1.0.0', await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(['3.0.0', '2.0.0', '1.0.0']), 20), JSON.stringify(await detailVersions()));
     await chooseSource('nuget.org');
-    check('Installed > nuget.org: only the installed 1.0.0', JSON.stringify(await detailVersions()) === JSON.stringify(['1.0.0']), JSON.stringify(await detailVersions()));
+    check('Installed > nuget.org: only the installed 1.0.0', await wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(['1.0.0']), 20), JSON.stringify(await detailVersions()));
     // Update Selected with Mirror chosen updates to Mirror's newest, 2.0.0 (not Priv's 3.0.0)
     await tab('Updates').click();
     await chooseSource('Mirror');
