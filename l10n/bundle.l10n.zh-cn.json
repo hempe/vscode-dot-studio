@@ -1615,5 +1615,6 @@
   "{0} is not part of the project: include it in the project to set its properties.": "{0} 不属于该项目：请将其包括在项目中以设置其属性。",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.": "{0} 是 Aspire AppHost，只能使用 Aspire CLI 生成，但尚未安装该 CLI。要将其安装为全局 .NET 工具（dotnet tool install -g Aspire.Cli --version {1}）吗？Microsoft 的安装脚本见 get.aspire.dev。",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} 是 Aspire AppHost，只能使用 Aspire CLI 生成，但尚未安装该 CLI。要将其安装为全局 .NET 工具（dotnet tool install -g Aspire.Cli）吗？Microsoft 的安装脚本见 get.aspire.dev。",
-  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。"
+  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。",
+  "{0} is included under a condition in the project file: change its Build Action there.": "{0} 在项目文件中按条件包含：请在那里更改其生成操作。"
 }

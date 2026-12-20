@@ -233,8 +233,15 @@ export class FilePropertiesService {
             if (type === from) {
                 return { ok: true };
             }
+            // An item under a Condition is left alone (a Remove after it would take it out in every configuration)
+            const text = await this.io.read(this.projectPath);
+            const conditioned = findFileItems(text, path.dirname(this.projectPath), this.file)
+                .find(element => element.itemType === from && element.attribute === 'Include' && element.conditioned);
+            if (conditioned) {
+                return { ...fail('{0} is included under a condition in the project file: change its Build Action there.', path.basename(this.file)), line: lineAt(text, conditioned.start) };
+            }
             const alreadyInTarget = this.evaluation?.types.has(type) ?? false;
-            return this.write(text => changeItemType(text, path.dirname(this.projectPath), this.file, { from, to: type, alreadyInTarget }));
+            return this.write(current => changeItemType(current, path.dirname(this.projectPath), this.file, { from, to: type, alreadyInTarget }));
         });
     }
 

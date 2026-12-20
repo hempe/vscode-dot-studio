@@ -41,6 +41,6 @@ As Visual Studio does in an SDK-style project:
   ```
 
 - A value set back to its default (Do not copy, an empty Custom Tool) is taken out of the project file, and an `Update` item left with nothing in it goes too. When the SDK itself sets another value (the Web SDK copies `appsettings.json`), the default is written explicitly instead, so that it wins.
-- Another **Build Action** moves the file: a globbed file gets a `Remove` of the old type and an `Include` of the new one (`<Compile Remove="Old.cs" />`, `<None Include="Old.cs" />`); its metadata moves along. Setting it back takes both out again. A file the project file lists by itself gets an item of the new type in place of its own.
+- Another **Build Action** moves the file: a globbed file gets a `Remove` of the old type and an `Include` of the new one (`<Compile Remove="Old.cs" />`, `<None Include="Old.cs" />`); its metadata moves along. Setting it back takes both out again. A file the project file lists by itself gets an item of the new type in place of its own (the same line, the path as written). A file included under a `Condition` keeps its Build Action: the tab says so and links to the line.
 
 When the project file is open in an editor, the change is made there (unsaved; Ctrl+Z undoes it, Ctrl+S saves it), otherwise on disk. Values under a `Condition`, items in a conditioned `ItemGroup`, and items that name the file through a wildcard or a property are not changed.
