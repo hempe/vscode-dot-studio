@@ -1,14 +1,23 @@
-// Manage .NET Tools (docs/dotnet-tools.md) on a copy of the sample, against a local feed (startFeed) with a tool packed by the check (demo-tool
-// 1.0.0 and 1.1.0, command `demo-tool`) and a throwaway HOME: nothing of the real NuGet.Config, package cache or global tools is read or written.
+// Manage .NET Tools (docs/dotnet-tools.md) on a copy of the sample, against a local feed (startFeed) that needs credentials (Basic, from
+// packageSourceCredentials in the repository's NuGet.Config, as a private feed) with tools packed by the check (demo-tool 1.0.0 and 1.1.0,
+// command `demo-tool`; demo-other 1.0.0) and a library (DemoLib), and a throwaway HOME: nothing of the real NuGet.Config, package cache or
+// global tools is read or written.
 // - the solution opens with a tool manifest that lists demo-tool 1.0.0, not restored: one message names it and offers Restore Tools, which restores it
 // - the solution's menu has Manage .NET Tools... next to Manage NuGet Packages...; the tab shows the manifest, Installed lists demo-tool as the
-//   repository's with its command `dotnet demo-tool`
+//   repository's with its command `dotnet demo-tool`; readable in the dark, light and high contrast themes
 // - Updates offers 1.0.0 -> 1.1.0; Update writes 1.1.0 into the manifest
-// - Browse lists the feed's tool; the commands of a version that is not installed are read from the package; Install for Global (for me only)
-//   installs it into the HOME's tools, Installed shows both rows; Uninstall of the global one removes it
-// - .NET: Restore Tools in the palette says the tools are restored
-// Needs the .NET 10 SDK (packs a net10.0 tool); no network.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// - Browse asks the feed for packageType=DotnetTool with the credentials and lists the tools only (not DemoLib); the commands of a version that
+//   is not installed are read from the package; Install for Global (for me only) installs it into the HOME's tools, Installed shows both rows;
+//   Uninstall of the global one removes it
+// - Filter on Installed by id and by description; the details show the package's description
+// - repository: an older version through the Version dropdown (downgrade) writes 1.0.0; Uninstall takes it out of the manifest
+// - without a manifest the header says so and names the folder; Install for the repository creates the manifest there with the version picked
+// - global: Install of 1.0.0, Updates lists only the global row (the repository's is current), Update goes to 1.1.0, a downgrade to 1.0.0,
+//   Uninstall
+// - a tool added to the manifest by hand (demo-other, not restored) shows in the header with a Restore Tools button, which restores it
+// - .NET: Manage .NET Tools... in the palette opens the tab; .NET: Restore Tools in the palette says the tools are restored
+// Needs the .NET 10 SDK (packs net10.0 tools); no network.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, isolateHome, sh, startFeed, launch, openSolutionExplorer, contextMenu, menuLabels, findFrame, waitForToast, clearToasts,
@@ -22,28 +31,45 @@ process.env.DOTNET_NOLOGO = '1';
 delete process.env.DOTNET_CLI_HOME;
 delete process.env.NUGET_PACKAGES;
 
-// The tool, packed in two versions into the feed's folder
+// The tools, packed into the feed's folder (demo-tool in two versions, demo-other), and a library that Browse must not list
 const feedDir = join(ws.work, 'feed');
-const toolSrc = join(ws.work, 'tool-src');
-mkdirSync(toolSrc, { recursive: true });
-writeFileSync(join(toolSrc, 'DemoTool.csproj'), `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PackAsTool>true</PackAsTool>
-  <ToolCommandName>demo-tool</ToolCommandName><PackageId>demo-tool</PackageId><Authors>Tool Author</Authors><Description>A demo tool of the local feed</Description></PropertyGroup>
-</Project>`);
-writeFileSync(join(toolSrc, 'Program.cs'), 'System.Console.WriteLine("demo-tool ran");\n');
-for (const version of ['1.0.0', '1.1.0']) {
-    const out = await sh({ folder: toolSrc }, `dotnet pack -c Release --disable-build-servers -nologo -v q -p:Version=${version} -o "${feedDir}" 2>&1`);
-    check(`demo-tool ${version} packs`, existsSync(join(feedDir, `demo-tool.${version}.nupkg`)), out.slice(-800));
+async function packProject(name, project, versions, code = `System.Console.WriteLine("${name} ran");\n`) {
+    const src = join(ws.work, `src-${name}`);
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, `${name}.csproj`), project);
+    writeFileSync(join(src, 'Program.cs'), code);
+    for (const version of versions) {
+        const out = await sh({ folder: src }, `dotnet pack -c Release --disable-build-servers -nologo -v q -p:Version=${version} -o "${feedDir}" 2>&1`);
+        check(`${name} ${version} packs`, existsSync(join(feedDir, `${name}.${version}.nupkg`)), out.slice(-800));
+    }
 }
-const feed = await startFeed(feedDir, { description: () => 'A demo tool of the local feed' });
+const toolProject = (id, description) => `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PackAsTool>true</PackAsTool>
+  <ToolCommandName>${id}</ToolCommandName><PackageId>${id}</PackageId><Authors>Tool Author</Authors><Description>${description}</Description></PropertyGroup>
+</Project>`;
+await packProject('demo-tool', toolProject('demo-tool', 'A demo tool of the local feed'), ['1.0.0', '1.1.0']);
+await packProject('demo-other', toolProject('demo-other', 'Another tool of the local feed'), ['1.0.0']);
+await packProject('DemoLib', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><PackageId>DemoLib</PackageId></PropertyGroup></Project>', ['1.0.0'], 'public class C {}\n');
+// A private feed: Basic credentials from the NuGet.Config's packageSourceCredentials, else 401
+const credentials = `Basic ${Buffer.from('me:tools-token').toString('base64')}`;
+const feed = await startFeed(feedDir, {
+    description: id => id === 'demo-tool' ? 'A demo tool of the local feed' : `${id} of the local feed`,
+    packageTypes: { 'demo-tool': 'DotnetTool', 'demo-other': 'DotnetTool' },
+    authorize: req => req.headers.authorization === credentials,
+});
 
 // The repository: only the local feed, and a manifest that lists demo-tool 1.0.0 (as after a clone: not restored)
-writeFileSync(join(ws.folder, 'NuGet.Config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
+writeFileSync(join(ws.folder, 'NuGet.Config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n  <packageSourceCredentials>\n    <local>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="tools-token" />\n    </local>\n  </packageSourceCredentials>\n</configuration>\n`);
 const manifestPath = join(ws.folder, '.config', 'dotnet-tools.json');
 mkdirSync(join(ws.folder, '.config'), { recursive: true });
 writeFileSync(manifestPath, JSON.stringify({ version: 1, isRoot: true, tools: { 'demo-tool': { version: '1.0.0', commands: ['demo-tool'], rollForward: false } } }, null, 2));
-const manifestVersion = () => { try { return JSON.parse(readFileSync(manifestPath, 'utf8')).tools['demo-tool']?.version; } catch { return undefined; } };
+// The manifest the repository has: .config/dotnet-tools.json, or dotnet-tools.json at the root (what `dotnet new tool-manifest` of the .NET 10 SDK writes)
+const manifestFiles = () => [manifestPath, join(ws.folder, 'dotnet-tools.json')].filter(file => existsSync(file));
+const manifestTools = () => { try { return JSON.parse(readFileSync(manifestFiles()[0], 'utf8')).tools ?? {}; } catch { return undefined; } };
+const manifestVersion = (id = 'demo-tool') => manifestTools()?.[id]?.version;
 const globalTool = () => existsSync(join(home, '.dotnet', 'tools', process.platform === 'win32' ? 'demo-tool.exe' : 'demo-tool'));
+/** The version of demo-tool in `dotnet tool list -g` (the HOME's), or undefined */
+const globalVersion = async () => /^demo-tool\s+(\S+)/m.exec(await sh(ws, 'dotnet tool list -g 2>&1'))?.[1];
 
 const { app, win } = await launch(ws);
 try {
@@ -168,6 +194,129 @@ try {
         await manager.getByRole('button', { name: 'Uninstall', exact: true }).click();
         check('Uninstall removes the global one', await until(async () => !globalTool(), 120));
         check('the repository\'s stays', manifestVersion() === '1.1.0', String(manifestVersion()));
+    });
+
+    const body = () => manager.locator('body').innerText();
+    const options = () => manager.locator('[role="option"]');
+    const tab = name => manager.getByRole('tab', { name, exact: true }).click();
+    /** Picks a version in the details' Version dropdown */
+    async function pickVersion(version) {
+        await manager.getByLabel('Version', { exact: true }).click();
+        await manager.locator(`li[role="option"][data-value="${version}"]`).first().click();
+        await win.waitForTimeout(300);
+    }
+    const button = name => manager.getByRole('button', { name, exact: true });
+
+    await part('private feed: Browse lists only tools', async () => {
+        if (!manager) return;
+        const asked = feed.requests.filter(r => /^\/search\?/.test(r.path) && /packageType=DotnetTool/i.test(r.path));
+        check('Browse asked the feed for packageType=DotnetTool', asked.length > 0, JSON.stringify(feed.requests.filter(r => /search/.test(r.path)).slice(0, 4)));
+        check('with the credentials of the NuGet.Config', asked.length > 0 && asked.every(r => r.authorization === credentials), JSON.stringify(asked.map(r => r.authorization)));
+        await tab('Browse');
+        await manager.getByPlaceholder('Search for .NET tools...').fill('demo');
+        await manager.getByPlaceholder('Search for .NET tools...').press('Enter');
+        check('a search lists the tools demo-tool and demo-other, not the library DemoLib', await until(async () => {
+            const all = (await options().allInnerTexts()).join('|');
+            return /demo-tool/.test(all) && /demo-other/.test(all) && !/DemoLib/.test(all);
+        }, 30), JSON.stringify(await options().allInnerTexts()));
+        await options().filter({ hasText: 'demo-tool' }).first().click();
+        check('the details show the package\'s description', await until(async () => /A demo tool of the local feed/.test(await body()), 20), (await body()).slice(0, 800));
+    });
+
+    await part('filter', async () => {
+        if (!manager) return;
+        await tab('Installed');
+        const filter = manager.getByPlaceholder('Filter .NET tools...');
+        await filter.fill('nothing-like-it');
+        check('a filter that matches nothing empties the repository\'s section', await until(async () => /No tools in the tool manifest/.test(await body()) && await options().count() === 0, 10), (await body()).slice(0, 600));
+        await filter.fill('local feed');
+        check('a filter matches the description too', await until(async () => await options().filter({ hasText: 'demo-tool' }).count() === 1, 10), (await body()).slice(0, 600));
+        await filter.fill('');
+    });
+
+    await part('repository: downgrade and uninstall', async () => {
+        if (!manager) return;
+        await tab('Installed');
+        await options().filter({ hasText: 'Repository (tool manifest)' }).first().click();
+        await pickVersion('1.0.0');
+        check('an older version makes the button Update', await button('Update').isEnabled().catch(() => false));
+        await button('Update').click();
+        check('the downgrade writes 1.0.0 into the manifest', await until(async () => manifestVersion() === '1.0.0', 120), String(manifestVersion()));
+        check('Installed shows 1.0.0', await until(async () => /1\.0\.0/.test(await options().filter({ hasText: 'Repository (tool manifest)' }).first().innerText().catch(() => '')), 30), (await body()).slice(0, 600));
+        await options().filter({ hasText: 'Repository (tool manifest)' }).first().click();
+        await button('Uninstall').click();
+        check('Uninstall takes it out of the manifest (the file stays)', await until(async () => manifestTools() !== undefined && !manifestVersion(), 120), JSON.stringify(manifestTools()));
+        check('the repository\'s section is empty', await until(async () => /Repository tools \(tool manifest\) \(0\)/.test(await body()), 30), (await body()).slice(0, 600));
+    });
+
+    await part('no manifest: the header, and Install creates it', async () => {
+        if (!manager) return;
+        for (const file of manifestFiles()) rmSync(file);
+        const header = /This repository has no \.NET tools yet \(no tool manifest\)\. Installing a tool for the repository creates the manifest in (.+)\./;
+        check('without a manifest the header says so', await until(async () => header.test(await body()), 30), (await body()).slice(0, 400));
+        const named = header.exec(await body())?.[1];
+        check('and names the repository\'s folder', samePath(named, ws.folder), `${named} vs ${ws.folder}`);
+        await tab('Browse');
+        await options().filter({ hasText: 'demo-tool' }).first().click();
+        await manager.getByLabel('Repository (tool manifest)').check();
+        await pickVersion('1.0.0');
+        await button('Install').click();
+        check('Install for the repository creates the manifest in that folder', await until(async () => manifestFiles().length === 1, 120), JSON.stringify(manifestFiles()));
+        check('with the version picked, 1.0.0', await until(async () => manifestVersion() === '1.0.0', 30), JSON.stringify(manifestTools()));
+        check('the header names the new manifest', await until(async () => samePath((await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().innerText().catch(() => '')).trim(), manifestFiles()[0]), 30), (await body()).slice(0, 400));
+        check('dotnet demo-tool runs from it', /demo-tool ran/.test(await sh(ws, 'dotnet demo-tool 2>&1')), await sh(ws, 'dotnet demo-tool 2>&1'));
+        await tab('Updates');
+        const row = options().filter({ hasText: 'demo-tool' }).first();
+        check('Updates offers the repository\'s 1.0.0 -> 1.1.0', await until(async () => /v1\.0\.0 → v1\.1\.0/.test(await row.innerText().catch(() => '')), 60), (await body()).slice(0, 600));
+        await row.click();
+        await button('Update').click();
+        check('Update writes 1.1.0', await until(async () => manifestVersion() === '1.1.0', 120), JSON.stringify(manifestTools()));
+    });
+
+    await part('global: install, update, downgrade, uninstall', async () => {
+        if (!manager) return;
+        await tab('Browse');
+        await options().filter({ hasText: 'demo-tool' }).first().click();
+        await manager.getByLabel('Global (for me only)').check();
+        await pickVersion('1.0.0');
+        await button('Install').click();
+        check('Install for Global with 1.0.0 picked installs 1.0.0', await until(async () => await globalVersion() === '1.0.0', 120), await sh(ws, 'dotnet tool list -g 2>&1'));
+        await tab('Updates');
+        const rows = async () => (await options().allInnerTexts()).filter(text => /demo-tool/.test(text));
+        check('Updates lists only the global one (the repository\'s is current)', await until(async () => { const r = await rows(); return r.length === 1 && /Global \(for me only\)/.test(r[0]) && /v1\.0\.0 → v1\.1\.0/.test(r[0]); }, 60), JSON.stringify(await rows()));
+        await options().filter({ hasText: 'Global (for me only)' }).first().click();
+        await button('Update').click();
+        check('Update of the global one goes to 1.1.0', await until(async () => await globalVersion() === '1.1.0', 120), await sh(ws, 'dotnet tool list -g 2>&1'));
+        check('the repository\'s stays 1.1.0', manifestVersion() === '1.1.0', JSON.stringify(manifestTools()));
+        await tab('Installed');
+        await options().filter({ hasText: 'Global (for me only)' }).first().click();
+        await pickVersion('1.0.0');
+        await button('Update').click();
+        check('a downgrade of the global one installs 1.0.0', await until(async () => await globalVersion() === '1.0.0', 120), await sh(ws, 'dotnet tool list -g 2>&1'));
+        await options().filter({ hasText: 'Global (for me only)' }).first().click();
+        await button('Uninstall').click();
+        check('Uninstall removes it', await until(async () => !globalTool(), 120));
+        check('the global section is empty', await until(async () => /Global tools \(for me only\) \(0\)/.test(await body()), 30), (await body()).slice(0, 600));
+    });
+
+    await part('a tool added to the manifest: the header\'s Restore Tools', async () => {
+        if (!manager) return;
+        const file = manifestFiles()[0];
+        const json = JSON.parse(readFileSync(file, 'utf8'));
+        json.tools['demo-other'] = { version: '1.0.0', commands: ['demo-other'], rollForward: false };
+        writeFileSync(file, JSON.stringify(json, null, 2));
+        check('the header names the tool that is not restored', await until(async () => /Not restored on this machine: demo-other/.test(await body()), 30), (await body()).slice(0, 400));
+        check('Installed marks it not restored', /Repository \(tool manifest\), not restored/.test(await options().filter({ hasText: 'demo-other' }).first().innerText().catch(() => '')));
+        await button('Restore Tools').click();
+        check('Restore Tools in the header restores it: dotnet demo-other runs', await until(async () => /demo-other ran/.test(await sh(ws, 'dotnet demo-other 2>&1')), 120), await sh(ws, 'dotnet demo-other 2>&1'));
+        check('and the header no longer names it', await until(async () => !/Not restored on this machine/.test(await body()), 30), (await body()).slice(0, 400));
+    });
+
+    await part('palette Manage .NET Tools...', async () => {
+        await runCommand(win, 'View: Close All Editors');
+        await win.waitForTimeout(800);
+        await runCommand(win, '.NET: Manage .NET Tools...');
+        check('.NET: Manage .NET Tools... in the palette opens the tab', !!await findFrame(win, /Tool manifest:[\s\S]*Browse\s+Installed\s+Updates/, 30));
     });
 
     await part('palette Restore Tools', async () => {
