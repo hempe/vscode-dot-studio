@@ -1,13 +1,13 @@
 @page
 @model ProductsModel
 @{
-    ViewData["Title"] = Labels.ProductsTitle;
+    ViewData["Title"] = Texts.Get("ProductsTitle");
 }
 <h1>@ViewData["Title"]</h1>
 
 @if (Model.Error is not null)
 {
-    <p>@Labels.ApiNotRunning</p>
+    <p>@Texts.Get("ApiNotRunning")</p>
     <p class="text-muted">@Model.Error</p>
 }
 else
@@ -15,8 +15,8 @@ else
     <table class="table">
         <thead>
             <tr>
-                <th>@Labels.Product</th>
-                <th>@Labels.Price</th>
+                <th>@Texts.Get("Product")</th>
+                <th>@Texts.Get("Price")</th>
                 <th></th>
             </tr>
         </thead>
@@ -26,7 +26,7 @@ else
                 <tr>
                     <td>@product.Name</td>
                     <td>@product.Price.ToString("0.00")</td>
-                    <td>@(product.InStock ? "" : Labels.SoldOut)</td>
+                    <td>@(product.InStock ? "" : Texts.Get("SoldOut"))</td>
                 </tr>
             }
         </tbody>
