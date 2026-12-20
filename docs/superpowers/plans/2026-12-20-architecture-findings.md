@@ -1,6 +1,6 @@
 # Architecture findings (2026-12-20)
 
-Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug), 6 (solution file formats), 7 (React webviews); next: 8 (Playwright lib.mjs); not reached: none yet
+Status: done: 1 (core model), 2 (extension.ts + loaders), 3 (providers + messages), 4 (nuget), 5 (debug), 6 (solution file formats), 7 (React webviews), 8 (Playwright lib.mjs); all areas reached (time-boxed; each area has more to find)
 
 Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-step plan). Read-only review at `571a7828`+ (branch `docs/architecture-review`). Each entry: area, file:line, what, why it matters, fix, size.
 
@@ -238,3 +238,21 @@ Builds on `2026-12-20-architecture-review.md` (map, coupling, test pyramid, 8-st
 - **what:** three tab implementations with their own keyboard handling and styles; a VS-parity fix (focus, arrow keys) has to be done three times.
 - **fix:** `shared/Tabs.tsx` (role/aria + arrow keys) and move the NuGet CSS into it; adopt in ToolsApp first (it already copies App's).
 - **size:** S
+
+## 8. Playwright helpers (`scripts/spikes/playwright/lib.mjs`, 923 lines, imported by 124 of 129 checks)
+
+### 29. Importing `lib.mjs` starts the watchdog; split by concern behind a re-exporting `lib.mjs`
+- **area:** Playwright
+- **file:line:** `scripts/spikes/playwright/lib.mjs:20-64` (module side effects at import: `electron._instrumentation.addListener`, a 10 s `setInterval`, a `process.on('message')` budget handler), then ~70 exports in these groups (line ranges): workspace/fixtures `:67-127, :425-449, :762-800, :835-850` (`prepareWorkspace`, `prepareFixture`, `isolateHome` used by 21 checks, `writeSln` 6, `toSln` 5, `linkCSharp`, `linkMonoDebug`); launch `:128-216` (`launch`, `installExtension` 4); tree `:217-380, :802-834` (`rows`, `expandPath` 71 checks, `rowInfo`, `settle`, `renameRow`, `contextMenuOn`); menus/quick input/dialogs `:536-735` (`contextMenu` 53, `runCommand` 44, `pickQuick`, `waitForToast` 37, `modal`, `terminalText`); i18n `:397-424` (`zh`, `chinese`, 2 checks each); feeds/servers `:481-535, :851-883` (`startFeed` 6, `startServer` 3, `runAndFetch` 2); drag `:884-923` (`dragRow` 2, `recordDragEvents` 3); reporting `:279-285, :736-761` (`check` 124, `part` 111, `screenshotFailure`).
+- **what:** one file for seven concerns, and its import has side effects, so a pure helper (`zh`, `samePath`, `DOTNET_IN_TERMINAL`) cannot be unit-tested or reused (e.g. by `run-check.mjs`) without the watchdog. Six side libraries already exist (`cpm-lib.mjs`, `lib-debug-console.mjs`, `lib-error-list-live.mjs`, `lib-nuget-advisories.mjs`, `lib-refactor.mjs`, `lib-testing.mjs`), so the split pattern is established, but at the feature level, not for the generic helpers.
+- **why it matters:** the Playwright README is the 4th most conflicted file (17 merges) and `lib.mjs` grows with every check; a helper change (e.g. `expandPath`) has an unbounded blast radius (71 checks) and no fast test.
+- **fix:** move into `pw/watchdog.mjs` (side effects, imported once by `launch`), `pw/workspace.mjs`, `pw/launch.mjs`, `pw/tree.mjs`, `pw/ui.mjs` (menus, quick input, toasts, dialogs), `pw/feeds.mjs`, `pw/drag.mjs`, `pw/report.mjs`, `pw/i18n.mjs`; `lib.mjs` becomes `export * from './pw/...'` so no check changes. Then a node test for the pure parts (`zh`, `samePath`, `callSite`, `DOTNET_IN_TERMINAL`). Feature helpers with ≤3 users (`dragRow`, `startServer`, `runAndFetch`, `chinese`) can move to the feature's `lib-*.mjs`.
+- **size:** S–M (mechanical; one commit, the re-export keeps it safe)
+
+## Top 5 (value for the "a change needs only its feature's tests" goal, per effort)
+
+1. **#1** cut `Solution → DebugConfigService` (S–M): one import removal breaks the 9-file core cycle.
+2. **#13** split `BackendCmd` per webview + `assertNever` (S): forgotten handlers become compile errors; prerequisite of contract tests (plan step 4).
+3. **#2/#21/#9** one `StartupState` owner (M): 13 readers in two APIs, sync re-parse of launch.json + tasks.json per read, six hand-wired refresh paths.
+4. **#22** pure `launchConfigurationFor(inputs)` (M): moves the slowest dotnet-spawning tests (86 s + 67 s) to millisecond unit tests.
+5. **#18** package-details cache keyed by id only (S): likely a real stale-data bug in the feed filter; quick to fix with a test.
