@@ -97,6 +97,16 @@ describe('Publish tab', () => {
             expect(last(sent)).toEqual({ type: 'copyImageName', profile: 'localhost_5000' });
         });
 
+        it('the result of a publish is for the settings it ran with: changed settings drop it', () => {
+            setup(withContainer({ container: { ...container, registry: '', archiveOutputPath: 'bin/container/' }, archiveFile: '/repo/Web/bin/container/shop-web.tar.gz', image: 'shop-web:latest' }));
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'published', profile: 'localhost_5000', succeeded: true } })); });
+            expect(screen.getByText(/Saved \/repo\/Web\/bin\/container\/shop-web\.tar\.gz/)).toBeTruthy();
+            // Saved with a registry instead of the file: the tab gets the new settings; nothing was pushed
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'init', payload: withContainer() } })); });
+            expect(screen.queryByText(/Pushed/)).toBeNull();
+            expect(screen.getByText('Ready to publish.')).toBeTruthy();
+        });
+
         it('a failed push says how to sign in (docker, podman, and az acr for Azure)', () => {
             setup(withContainer({ container: { ...container, registry: 'shopacr.azurecr.io' } }));
             act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'published', profile: 'localhost_5000', succeeded: false } })); });
