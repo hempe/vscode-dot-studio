@@ -137,6 +137,11 @@ export declare type UpdateServiceReferenceActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ConfigureServiceReferenceActionCmd = {
+    readonly action: 'configureServiceReference';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type RemoveServiceReferenceActionCmd = {
     readonly action: 'removeServiceReference';
     readonly nodeId: NodeIdString;
@@ -470,6 +475,7 @@ export type ProjectActionCmd =
     | AddScaffoldedItemActionCmd
     | AddNewItemActionCmd
     | UpdateServiceReferenceActionCmd
+    | ConfigureServiceReferenceActionCmd
     | RemoveServiceReferenceActionCmd
     | UpdateGrpcReferenceActionCmd
     | RemoveGrpcReferenceActionCmd

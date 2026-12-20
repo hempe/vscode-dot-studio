@@ -18,7 +18,7 @@ import { t } from '../../core/i18n';
 const log = logger('ServiceReferences');
 
 /** The project a node path belongs to: the project itself, its Connected Services folder or a reference folder */
-function projectFor(nodePath: string): string | undefined {
+export function projectFor(nodePath: string): string | undefined {
     const projects = [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])];
     if (projects.includes(nodePath)) {
         return nodePath;
@@ -41,15 +41,16 @@ export function ensureSvcutil(projectDir: string): Promise<SvcutilInstall | unde
     });
 }
 
-async function generate(projectPath: string, reference: ServiceReference, verb: 'Adding' | 'Updating'): Promise<void> {
+/** Generates the client (Add, Update and Configure); false when it failed or was not started, with the message shown */
+export async function generate(projectPath: string, reference: ServiceReference, verb: 'Adding' | 'Updating'): Promise<boolean> {
     const framework = await targetFramework(projectPath);
     if (!framework) {
         vscode.window.showErrorMessage(t('Could not determine the target framework of {0}.', path.basename(projectPath)));
-        return;
+        return false;
     }
     const install = await ensureSvcutil(path.dirname(projectPath));
     if (!install) {
-        return;
+        return false;
     }
     outputChannel().appendLine(`${verb} ${reference.name} for ${framework}...`);
     const result = await vscode.window.withProgress(
@@ -67,11 +68,12 @@ async function generate(projectPath: string, reference: ServiceReference, verb: 
         void showFailure(verb === 'Adding'
             ? t('Adding service reference {0} failed.', reference.name)
             : t('Updating service reference {0} failed.', reference.name));
-        return;
+        return false;
     }
     vscode.window.showInformationMessage(verb === 'Adding'
         ? t('Service reference {0} added.', reference.name)
         : t('Service reference {0} updated.', reference.name));
+    return true;
 }
 
 // Product names, shown as they are

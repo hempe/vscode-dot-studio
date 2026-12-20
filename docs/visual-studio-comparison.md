@@ -108,7 +108,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 |---|---|---|
 | Connected Services: WCF Web Service | Add, Update and Remove a service reference with `dotnet-svcutil`, files in `Connected Services/` | ✅ |
 | Connected Services: gRPC | `.proto` file or URL as a `<Protobuf>` item with the gRPC packages; Update and Remove | ✅ |
-| Configure Service Reference dialog | Update regenerates from the stored address; edit `ConnectedService.json` | ❌ |
+| Configure Service Reference dialog | Configure Service Reference... on the reference: address (URL or WSDL file), namespace, message contracts, collection and dictionary types, type reuse (all or selected referenced packages and projects), access level, synchronous operations; regenerates with `dotnet-svcutil` ([Connected Services](connected-services.md#wcf-configure)) | ✅ |
 | OpenAPI client | Microsoft deprecated `dotnet openapi` in .NET 10: use NSwag or Kiota | ❌ |
 | Entity Framework migrations (Package Manager Console) | Add Migration, Update Database, Remove Last Migration in the project's menu, over `dotnet ef` | ✅ |
 | Scaffolding ("New Scaffolded Item") | Add > New Scaffolded Item... on web projects and their folders: MVC and API controllers (empty, read/write, Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, with `dotnet aspnet-codegenerator`; not MVC View, Area, Razor Component, Minimal API, Entra ID ([Scaffolding](scaffolding.md)) | ✅ |
@@ -117,7 +117,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 ## Planned, and what changes it
 
 - **Planned:** per-framework packages for multi-targeted projects ([the roadmap](roadmap.md#per-framework-packages-hard-and-error-prone-so-last)), only if the team's real project files need it.
-- **To be built when someone opens an issue:** Solution Explorer search, the Configure Service Reference dialog, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
+- **To be built when someone opens an issue:** Solution Explorer search, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together

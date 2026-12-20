@@ -939,6 +939,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.configureServiceReference",
+        "title": "%command.shinobi.solutionExplorer.configureServiceReference.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.removeServiceReference",
         "title": "%command.shinobi.solutionExplorer.removeServiceReference.title%",
         "category": ".NET"
@@ -1576,9 +1581,14 @@
           "group": "01_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.removeServiceReference",
+          "command": "shinobi.solutionExplorer.configureServiceReference",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && contextValue == 'serviceReference'",
           "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeServiceReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && contextValue == 'serviceReference'",
+          "group": "01_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.addServiceReference",
@@ -2207,6 +2217,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.updateServiceReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.configureServiceReference",
           "when": "false"
         },
         {

@@ -14,7 +14,25 @@ The client is generated into `Connected Services/<Name>/` with Visual Studio's `
 
 Right-click the reference's folder (in Connected Services):
 - **Update Service Reference** generates the client again from its WSDL, for the project's current target framework. References Visual Studio made work too; options such as `messageContract` are kept in `ConnectedService.json`, where Visual Studio keeps them.
+- **Configure Service Reference...** opens Visual Studio's Configure WCF Web Service Reference dialog in an editor tab (see below).
 - **Remove Service Reference** deletes the reference's folder after asking; the WCF packages stay.
+
+## WCF: configure
+
+Right-click the reference's folder > **Configure Service Reference...**. The tab shows the reference's settings as `ConnectedService.json` keeps them (or `dotnet-svcutil.params.json` for a reference made with the `dotnet-svcutil` command):
+
+- **Service Endpoint**
+  - **Address**: a URL of the service or its WSDL, or a WSDL file (**Browse...**). A file elsewhere is copied into the reference's folder, with the schemas it imports, as for Add; a file already in the folder is kept by its name.
+  - **Namespace** of the generated code (`namespaceMappings` `*, <namespace>`; mappings for single target namespaces stay).
+- **Data Type Options**
+  - **Always generate message contracts** (`messageContract`).
+  - **Collection type** and **Dictionary collection type** (`collectionTypes`): `System.Array` and `Dictionary<TKey,TValue>` by default, or one of the types Visual Studio offers; a type the file names that is not in the list stays selectable.
+  - **Reuse types in referenced assemblies** (`typeReuseMode`): off (`None`), in **all** referenced assemblies (`All`; svcutil finds the project's references itself), or in the **specified** ones (`Specified`, the checked entries go into `references`). The list shows the project's packages (`Id, {Id, Version}`, the form svcutil writes) and project references (the project file's full path), and entries the file lists already; the WCF client packages are left out. Nothing checked reuses nothing.
+- **Client Options**
+  - **Access level for generated classes**: Public, or Internal (`internalTypeAccess`).
+  - **Generate Synchronous Operations** (`sync`): synchronous methods next to the task-based ones.
+
+**Finish** generates the client again with `dotnet-svcutil`, exactly as Update does (for the project's current target framework, the WCF packages added when missing), and only when that succeeds writes the new settings into the file; when it fails, the tab stays open, the files stay as they were and the output **Shinobi .NET Studio: Service References** shows why. Options the tab does not show (`serializerMode`, `wrapped`, `enableDataBinding`, `excludeTypes`, ...) are kept. Like Visual Studio, flags are written only when they are on, and the reference keeps its folder name.
 
 ## WCF: dotnet-svcutil
 
