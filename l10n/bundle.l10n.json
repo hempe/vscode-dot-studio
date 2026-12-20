@@ -1590,9 +1590,7 @@
   "\"{0}\" is not a full type name, such as System.InvalidOperationException.": "\"{0}\" is not a full type name, such as System.InvalidOperationException.",
   "(added)": "(added)",
   "Break When Thrown": "Break When Thrown",
-  "Break When User-Unhandled": "Break When User-Unhandled",
   "Changes apply to the next debug session and to the running ones. An unhandled exception always stops.": "Changes apply to the next debug session and to the running ones. An unhandled exception always stops.",
-  "Checked types stop the .NET debugger when they are thrown, or when your code does not handle them (User-Unhandled). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "Checked types stop the .NET debugger when they are thrown, or when your code does not handle them (User-Unhandled). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.",
   "Common Language Runtime Exceptions": "Common Language Runtime Exceptions",
   "Enter the full type name, such as System.InvalidOperationException.": "Enter the full type name, such as System.InvalidOperationException.",
   "Exception": "Exception",
@@ -1614,5 +1612,8 @@
   "Until the first debug session, the filters are shown as the debugger sets them by default.": "Until the first debug session, the filters are shown as the debugger sets them by default.",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.",
-  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "The Aspire CLI is installed as a global .NET tool; {0} builds with it now."
+  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.",
+  "Additional Actions": "Additional Actions",
+  "Continue when unhandled in user code": "Continue when unhandled in user code",
+  "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section."
 }

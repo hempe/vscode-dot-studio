@@ -40,6 +40,7 @@ import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
 import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
+import type { ExceptionRowContext } from './types/exceptionSettings';
 import { EditorConfigHint } from './services/code/editorConfigHint';
 import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
 import { isAspireAppHostFile } from './services/debug/aspire/aspireAppHost';
@@ -469,6 +470,11 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         vscode.commands.registerCommand('shinobi.debug.attachToProcess', async () => (await features.attach()).attachToProcess()),
         vscode.commands.registerCommand('shinobi.debug.exceptionSettings', async () => (await features.exceptionSettings()).ExceptionSettingsPanel.show()),
+        // The Exception Settings tab's context menu (the tab is open, so its code is loaded)
+        vscode.commands.registerCommand('shinobi.debug.exceptionSettings.continueWhenUnhandled', async (row?: Partial<ExceptionRowContext>) =>
+            (await features.exceptionSettings()).ExceptionSettingsPanel.continueWhenUnhandled(row)),
+        vscode.commands.registerCommand('shinobi.debug.exceptionSettings.delete', async (row?: Partial<ExceptionRowContext>) =>
+            (await features.exceptionSettings()).ExceptionSettingsPanel.deleteTypes(row)),
         vscode.commands.registerCommand('shinobi.debug.breakWhenThrown', async () => (await features.exceptionSettings()).breakWhenThrown()),
         vscode.commands.registerCommand('shinobi.debug.dontBreakOnType', async () => (await features.exceptionSettings()).dontBreakOnType()),
         vscode.commands.registerCommand('shinobi.debug.startWithHotReload', async () => (await features.hotReload()).startWithHotReload()),

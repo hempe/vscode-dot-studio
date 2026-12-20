@@ -27,4 +27,18 @@ export type ExceptionSettingsRequest =
     | { type: 'add'; name: string }
     | { type: 'remove'; names: string[] }
     | { type: 'restoreDefaults' }
-    | { type: 'openBreakpoints' };
+    | { type: 'openBreakpoints' }
+    /** The rows selected in the tab: a context menu command acts on them when it is opened on one of them */
+    | { type: 'select'; names: string[] };
+
+/** A row's `data-vscode-context`: what the tab's context menu (package.json, webview/context) sees */
+export interface ExceptionRowContext {
+    webviewSection: 'exceptionType' | 'exceptionCategory';
+    /** The type's full name (not on the Common Language Runtime Exceptions row) */
+    exceptionType?: string;
+    /** Continue When Unhandled in User Code is checked: the type (every type, on the category row) does not break when user-unhandled */
+    exceptionContinuesUnhandled: boolean;
+    /** A type the user added (Delete) */
+    exceptionAdded?: boolean;
+    preventDefaultContextMenuItems: true;
+}

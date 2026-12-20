@@ -607,6 +607,19 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+        "title": "%command.shinobi.debug.exceptionSettings.continueWhenUnhandled.title%",
+        "category": ".NET",
+        "toggled": {
+          "condition": "exceptionContinuesUnhandled"
+        }
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.delete",
+        "title": "%command.shinobi.debug.exceptionSettings.delete.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.debug.breakWhenThrown",
         "title": "%command.shinobi.debug.breakWhenThrown.title%",
         "category": ".NET"
@@ -1954,6 +1967,16 @@
           "command": "shinobi.nuget.allowUpdates",
           "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && nugetUpdatesBlocked",
           "group": "01_updates@2"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+          "when": "webviewId == 'shinobi.exceptionSettings' && webviewSection =~ /^exception(Type|Category)$/",
+          "group": "01_exception@1"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.delete",
+          "when": "webviewId == 'shinobi.exceptionSettings' && webviewSection == 'exceptionType' && exceptionAdded",
+          "group": "02_exception@1"
         }
       ],
       "explorer/context": [
@@ -2054,6 +2077,14 @@
         },
         {
           "command": "shinobi.nuget.allowUpdates",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.delete",
           "when": "false"
         },
         {

@@ -1590,9 +1590,7 @@
   "\"{0}\" is not a full type name, such as System.InvalidOperationException.": "“{0}”不是完整的类型名称，例如 System.InvalidOperationException。",
   "(added)": "(已添加)",
   "Break When Thrown": "引发时中断",
-  "Break When User-Unhandled": "用户未处理时中断",
   "Changes apply to the next debug session and to the running ones. An unhandled exception always stops.": "更改适用于下一个调试会话和正在运行的会话。未经处理的异常始终会中断。",
-  "Checked types stop the .NET debugger when they are thrown, or when your code does not handle them (User-Unhandled). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "选中的类型会在引发时，或在你的代码未处理它们时(用户未处理)，使 .NET 调试器中断。未更改的类型遵循“断点”部分中 All Exceptions 和 User-Unhandled Exceptions 筛选器的设置。",
   "Common Language Runtime Exceptions": "公共语言运行时异常",
   "Enter the full type name, such as System.InvalidOperationException.": "请输入完整的类型名称，例如 System.InvalidOperationException。",
   "Exception": "异常",
@@ -1614,5 +1612,8 @@
   "Until the first debug session, the filters are shown as the debugger sets them by default.": "在第一个调试会话之前，筛选器按调试器的默认设置显示。",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli --version {1})? Microsoft's install script is on get.aspire.dev.": "{0} 是 Aspire AppHost，只能使用 Aspire CLI 生成，但尚未安装该 CLI。要将其安装为全局 .NET 工具（dotnet tool install -g Aspire.Cli --version {1}）吗？Microsoft 的安装脚本见 get.aspire.dev。",
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} 是 Aspire AppHost，只能使用 Aspire CLI 生成，但尚未安装该 CLI。要将其安装为全局 .NET 工具（dotnet tool install -g Aspire.Cli）吗？Microsoft 的安装脚本见 get.aspire.dev。",
-  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。"
+  "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。",
+  "Additional Actions": "其他操作",
+  "Continue when unhandled in user code": "在用户代码中未处理时继续",
+  "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "选中的类型会在引发时使 .NET 调试器中断。当你的代码未处理异常时，调试器也会中断，除非该类型显示“在用户代码中未处理时继续”(右键单击类型可更改)。未更改的类型遵循“断点”部分中 All Exceptions 和 User-Unhandled Exceptions 筛选器的设置。"
 }

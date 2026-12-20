@@ -5,15 +5,16 @@ import { CLR_EXCEPTIONS } from '../../services/debug/exceptionSettings/exception
 import { DEFAULT_SETTINGS, ExceptionSettings, isValidTypeName, withAll, withChoice } from '../../services/debug/exceptionSettings/exceptionFilters';
 import { ExceptionBreakpoints } from '../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { ExceptionSettingsStore } from '../../services/debug/exceptionSettings/exceptionSettingsStore';
-import { ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
+import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 
 const log = logger('ExceptionSettingsPanel');
 
 /**
- * Visual Studio's Exception Settings window, in an editor tab: the Common Language Runtime exceptions with a Break When Thrown and
- * a User-Unhandled checkbox each, Add, Remove and Restore to Default. The choices are kept per workspace and applied by
- * ExceptionBreakpoints (exceptionBreakpointsTracker.ts) to the next and the running .NET debug sessions.
+ * Visual Studio's Exception Settings window, in an editor tab: the Common Language Runtime exceptions with a Break When Thrown
+ * checkbox each, Add, Remove and Restore to Default; as in Visual Studio, Continue When Unhandled in User Code is in a row's context
+ * menu and shown in the Additional Actions column. The choices are kept per workspace and applied by ExceptionBreakpoints
+ * (exceptionBreakpointsTracker.ts) to the next and the running .NET debug sessions.
  */
 export class ExceptionSettingsPanel {
     static extensionUri: vscode.Uri | undefined;
@@ -33,8 +34,40 @@ export class ExceptionSettingsPanel {
         this.current = new ExceptionSettingsPanel(this.extensionUri);
     }
 
+    /** Continue When Unhandled in User Code (a row's context menu): on the selected rows when opened on one of them */
+    static async continueWhenUnhandled(row: Partial<ExceptionRowContext> | undefined): Promise<void> {
+        if (!row?.webviewSection) {
+            return;
+        }
+        const settings = ExceptionSettingsStore.settings;
+        // The menu item is checked when the row continues: choosing it again breaks on it again
+        const breaks = !!row.exceptionContinuesUnhandled;
+        if (row.webviewSection === 'exceptionCategory') {
+            await ExceptionSettingsStore.update(withAll(settings, 'userUnhandled', breaks));
+            return;
+        }
+        const editor = ExceptionSettingsStore.seen.filters;
+        const names = this.namesFor(row);
+        await ExceptionSettingsStore.update(names.reduce((current, name) => withChoice(current, editor, 'userUnhandled', name, breaks), settings));
+    }
+
+    /** Delete (a row's context menu): the added types among the selected rows, or the row */
+    static async deleteTypes(row: Partial<ExceptionRowContext> | undefined): Promise<void> {
+        if (!row?.exceptionType) {
+            return;
+        }
+        await ExceptionSettingsStore.update(removeTypes(ExceptionSettingsStore.settings, this.namesFor(row)));
+    }
+
+    /** The row a context menu was opened on, or every selected row when it is one of them */
+    private static namesFor(row: Partial<ExceptionRowContext>): string[] {
+        const selection = this.current?.selection ?? [];
+        return row.exceptionType && selection.includes(row.exceptionType) ? selection : row.exceptionType ? [row.exceptionType] : [];
+    }
+
     private readonly panel: vscode.WebviewPanel;
     private readonly subscriptions: vscode.Disposable[] = [];
+    private selection: string[] = [];
 
     private constructor(extensionUri: vscode.Uri) {
         const title = t('Exception Settings');
@@ -106,12 +139,12 @@ export class ExceptionSettingsPanel {
                 next = withChoice(next, editor, 'thrown', name, true);
                 break;
             }
-            case 'remove': {
-                const overrides = { ...settings.overrides };
-                request.names.forEach(name => delete overrides[name]);
-                next = { ...settings, custom: settings.custom.filter(name => !request.names.includes(name)), overrides };
+            case 'remove':
+                next = removeTypes(settings, request.names);
                 break;
-            }
+            case 'select':
+                this.selection = request.names;
+                return;
             case 'restoreDefaults': {
                 const answer = await vscode.window.showWarningMessage(
                     t('Restore the exception settings to the default? Types you added are removed from the list.'),
@@ -131,4 +164,15 @@ export class ExceptionSettingsPanel {
             await this.postState();
         }
     }
+}
+
+/** The added types among `names` taken out of the list, with their choices (types of the catalog stay) */
+function removeTypes(settings: ExceptionSettings, names: readonly string[]): ExceptionSettings {
+    const removed = names.filter(name => settings.custom.includes(name));
+    if (!removed.length) {
+        return settings;
+    }
+    const overrides = { ...settings.overrides };
+    removed.forEach(name => delete overrides[name]);
+    return { ...settings, custom: settings.custom.filter(name => !removed.includes(name)), overrides };
 }

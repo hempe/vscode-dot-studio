@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
-import { ExceptionColumn, breaksOn, effectiveSet, isValidTypeName, rootState } from '../../services/debug/exceptionSettings/exceptionFilters';
+import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
+import { breaksOn, effectiveSet, isValidTypeName, rootState } from '../../services/debug/exceptionSettings/exceptionFilters';
 import { t } from '../shared/i18n';
 
 export interface ExceptionSettingsApi {
     postMessage(message: ExceptionSettingsRequest): void;
 }
-
-const COLUMNS: readonly ExceptionColumn[] = ['thrown', 'userUnhandled'];
 
 /** The table's own look, on top of the form styles of the tab's page */
 const STYLE = `
@@ -17,6 +15,7 @@ table.exceptions tr:focus { outline: 1px solid var(--vscode-list-focusOutline, v
 table.exceptions tr.stopped td:last-child { font-weight: 600; }
 table.exceptions td { padding: 2px 8px; }
 table.exceptions .meta { opacity: 0.7; font-size: 0.9em; }
+table.exceptions td.actions { opacity: 0.85; white-space: nowrap; }
 table.exceptions button.twisty { border: none; background: none; color: inherit; font: inherit; cursor: pointer; width: 16px; padding: 0; }
 .add-row .problem { color: var(--vscode-errorForeground); align-self: center; }
 `;
@@ -28,7 +27,15 @@ const TriState: React.FC<{ state: 'checked' | 'mixed' | 'unchecked'; label: stri
         onChange={() => onChange(state !== 'checked')} />
 );
 
-/** Visual Studio's Exception Settings window: the Common Language Runtime exceptions to break on when thrown or user-unhandled */
+/** A row's context for the tab's context menu (Continue When Unhandled in User Code, Delete) */
+const rowContext = (context: Omit<ExceptionRowContext, 'preventDefaultContextMenuItems'>) =>
+    JSON.stringify({ ...context, preventDefaultContextMenuItems: true } satisfies ExceptionRowContext);
+
+/**
+ * Visual Studio's Exception Settings window: the Common Language Runtime exceptions to break on when thrown. As in Visual Studio
+ * (2017 and later), whether a type breaks when user-unhandled is Continue When Unhandled in User Code in a row's context menu,
+ * shown in the Additional Actions column.
+ */
 export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
     const [state, setState] = useState<ExceptionSettingsState>();
     const [error, setError] = useState<string>();
@@ -70,13 +77,18 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
         }
     }, [stoppedOn]);
 
+    // The extension's context menu commands act on the selected rows
+    useEffect(() => {
+        api.postMessage({ type: 'select', names: selected });
+    }, [api, selected]);
+
     const visible = useMemo(() => {
         if (!state) {
             return [];
         }
         const text = search.trim().toLowerCase();
         return state.catalog.filter(name => (!text || name.toLowerCase().includes(text))
-            && (!onlyChecked || COLUMNS.some(column => breaksOn(state.settings, state.editor, column, name))));
+            && (!onlyChecked || breaksOn(state.settings, state.editor, 'thrown', name)));
     }, [state, search, onlyChecked]);
 
     if (!state) {
@@ -86,7 +98,8 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
     const { settings, editor } = state;
     const custom = new Set(settings.custom);
     const removable = selected.filter(name => custom.has(name));
-    const columnLabel = (column: ExceptionColumn) => column === 'thrown' ? t('Break When Thrown') : t('Break When User-Unhandled');
+    const continues = (name: string) => !breaksOn(settings, editor, 'userUnhandled', name);
+    const userUnhandledRoot = rootState(effectiveSet(settings, editor, 'userUnhandled'));
 
     const select = (name: string, event: React.MouseEvent | React.KeyboardEvent) => {
         if (event.shiftKey && anchor) {
@@ -105,10 +118,18 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
         setAnchor(name);
     };
 
-    const toggle = (name: string, column: ExceptionColumn, value: boolean) => {
+    const toggle = (name: string, value: boolean) => {
         // A checkbox of a selected row sets every selected row
         const names = selected.includes(name) ? selected : [name];
-        api.postMessage({ type: 'setChoice', column, names, value });
+        api.postMessage({ type: 'setChoice', column: 'thrown', names, value });
+    };
+
+    // As in Visual Studio, a right-click on a row that is not selected selects it (the menu acts on the selection)
+    const onContextMenu = (name: string) => {
+        if (!selected.includes(name)) {
+            setSelected([name]);
+            setAnchor(name);
+        }
     };
 
     const remove = () => {
@@ -144,7 +165,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
             }
         } else if (event.key === ' ') {
             event.preventDefault();
-            toggle(name, 'thrown', !breaksOn(settings, editor, 'thrown', name));
+            toggle(name, !breaksOn(settings, editor, 'thrown', name));
         } else if (event.key === 'Delete') {
             event.preventDefault();
             remove();
@@ -162,7 +183,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
             <style>{STYLE}</style>
             <h1>{t('Exception Settings')}</h1>
             <p className="note">
-                {t('Checked types stop the .NET debugger when they are thrown, or when your code does not handle them (User-Unhandled). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.')}
+                {t('Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.')}
                 {' '}{t('Changes apply to the next debug session and to the running ones. An unhandled exception always stops.')}
                 {' '}<a className="link" role="button" tabIndex={0} onClick={() => api.postMessage({ type: 'openBreakpoints' })}
                     onKeyDown={event => { if (event.key === 'Enter') { api.postMessage({ type: 'openBreakpoints' }); } }}>{t('Show the Breakpoints section')}</a>
@@ -200,39 +221,42 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
 
             <table className="grid exceptions" aria-label={t('Exception Settings')}>
                 <thead>
-                    <tr>{COLUMNS.map(column => <th key={column} style={{ width: 1, whiteSpace: 'nowrap' }}>{columnLabel(column)}</th>)}<th>{t('Exception')}</th></tr>
+                    <tr>
+                        <th style={{ width: 1, whiteSpace: 'nowrap' }}>{t('Break When Thrown')}</th>
+                        <th>{t('Exception')}</th>
+                        <th style={{ width: 1, whiteSpace: 'nowrap' }}>{t('Additional Actions')}</th>
+                    </tr>
                 </thead>
                 <tbody>
-                    <tr className="root">
-                        {COLUMNS.map(column => (
-                            <td key={column} style={{ textAlign: 'center' }}>
-                                <TriState state={rootState(effectiveSet(settings, editor, column))}
-                                    label={`${t('Common Language Runtime Exceptions')}: ${columnLabel(column)}`}
-                                    onChange={value => api.postMessage({ type: 'setAll', column, value })} />
-                            </td>
-                        ))}
+                    <tr className="root" data-vscode-context={rowContext({ webviewSection: 'exceptionCategory', exceptionContinuesUnhandled: userUnhandledRoot === 'unchecked' })}>
+                        <td style={{ textAlign: 'center' }}>
+                            <TriState state={rootState(effectiveSet(settings, editor, 'thrown'))}
+                                label={`${t('Common Language Runtime Exceptions')}: ${t('Break When Thrown')}`}
+                                onChange={value => api.postMessage({ type: 'setAll', column: 'thrown', value })} />
+                        </td>
                         <td>
                             <button className="twisty" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? '▾' : '▸'}</button>
                             {' '}<strong>{t('Common Language Runtime Exceptions')}</strong>
                         </td>
+                        <td className="actions">{userUnhandledRoot === 'unchecked' ? t('Continue when unhandled in user code') : ''}</td>
                     </tr>
                     {expanded && visible.map(name => {
                         const isSelected = selected.includes(name);
                         return (
                             <tr key={name} ref={element => { if (element) { rows.current.set(name, element); } else { rows.current.delete(name); } }}
                                 tabIndex={0} aria-selected={isSelected} className={`${isSelected ? 'selected' : ''}${name === state.stoppedOn ? ' stopped' : ''}`}
-                                onClick={event => select(name, event)} onKeyDown={event => onKeyDown(event, name)}>
-                                {COLUMNS.map(column => (
-                                    <td key={column} style={{ textAlign: 'center' }}>
-                                        <input type="checkbox" aria-label={`${name}: ${columnLabel(column)}`} checked={breaksOn(settings, editor, column, name)}
-                                            onClick={event => event.stopPropagation()}
-                                            onChange={event => toggle(name, column, event.target.checked)} />
-                                    </td>
-                                ))}
+                                data-vscode-context={rowContext({ webviewSection: 'exceptionType', exceptionType: name, exceptionContinuesUnhandled: continues(name), exceptionAdded: custom.has(name) })}
+                                onClick={event => select(name, event)} onKeyDown={event => onKeyDown(event, name)} onContextMenu={() => onContextMenu(name)}>
+                                <td style={{ textAlign: 'center' }}>
+                                    <input type="checkbox" aria-label={`${name}: ${t('Break When Thrown')}`} checked={breaksOn(settings, editor, 'thrown', name)}
+                                        onClick={event => event.stopPropagation()}
+                                        onChange={event => toggle(name, event.target.checked)} />
+                                </td>
                                 <td style={{ paddingLeft: 28 }}>
                                     {name}
                                     {custom.has(name) && <span className="meta">{' '}{t('(added)')}</span>}
                                 </td>
+                                <td className="actions">{continues(name) ? t('Continue when unhandled in user code') : ''}</td>
                             </tr>
                         );
                     })}
