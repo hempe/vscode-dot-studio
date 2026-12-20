@@ -49,7 +49,7 @@ No solution yet? Open a folder of projects, or double-click a `.csproj`, `.sln` 
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](docs/images/temporary-solution.png)
 
-Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A, also **on the solution and solution folders** for `.editorconfig`, `Directory.Build.props` and other solution items), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
+Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, the Add submenu with New Item... (Ctrl+Shift+A, also **on the solution and solution folders** for `.editorconfig`, `Directory.Build.props` and other solution items), Existing Item... (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
 
 The Solution Explorer has its own icon in the activity bar; the setting `shinobi.solutionExplorer.location` moves it to the side bar on the right, as in Visual Studio, or into VS Code's Explorer, under the files.
 
@@ -111,7 +111,7 @@ Add New Project and Add New Item wizards like Visual Studio's, with every `dotne
 
 Set as Startup Project with its launch profiles (the status bar shows it with its launch profile, like the start button of Visual Studio's toolbar; a click picks another), Open Launch Settings (creates `launchSettings.json` when there is none), F5, Ctrl+F5, Debug > Start New Instance, Debug/Release. The browser opens when the web app is ready.
 
-.NET Aspire: F5 on the AppHost opens the dashboard logged in; with Microsoft's Aspire extension next to Microsoft's C# extension, breakpoints hit in every service the AppHost starts. An AppHost that needs the Aspire CLI says so, with the install command. Right-click a web or worker project > Add .NET Aspire Orchestrator Support... creates the AppHost and ServiceDefaults and wires the project in, as in Visual Studio.
+.NET Aspire: F5 on the AppHost opens the dashboard logged in; with Microsoft's Aspire extension next to Microsoft's C# extension, breakpoints hit in every service the AppHost starts. An AppHost that needs the Aspire CLI says so, with the install command. Right-click a web or worker project > Add > .NET Aspire Orchestrator Support... creates the AppHost and ServiceDefaults and wires the project in, as in Visual Studio.
 
 Several startup projects work like Visual Studio's "Multiple startup projects": right-click the solution > Configure Startup Projects..., choose which projects start (with or without the debugger), their launch profile and order, and F5 starts them all. The profiles are stored in a `.slnLaunch` file next to the solution, the one Visual Studio reads, so a team shares them.
 

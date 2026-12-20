@@ -338,7 +338,7 @@ export const ToolsApp: React.FC = () => {
     const manifest = state?.manifests[0];
 
     return (
-        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', color: 'var(--vscode-foreground)' }}>
+        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', color: 'var(--vscode-foreground, var(--vscode-editor-foreground))' }}>
             <style>{`
                 .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
                 .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }

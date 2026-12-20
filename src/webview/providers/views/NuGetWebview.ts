@@ -38,7 +38,7 @@ export class NuGetWebview {
         /* The theme's text, background and font for every text of the page (the NuGet manager and .NET Tools): a text without a
            colour of its own must not fall back to the browser's black, whatever VS Code's default webview styles set */
         body {
-            color: var(--vscode-foreground);
+            color: var(--vscode-foreground, var(--vscode-editor-foreground));
             background-color: var(--vscode-editor-background);
             font-family: var(--vscode-font-family);
             font-size: var(--vscode-font-size);
@@ -46,6 +46,12 @@ export class NuGetWebview {
         button, input, select, textarea {
             color: inherit;
             font-family: inherit;
+        }
+        /* vscrui's Panels (the tabs and everything in them) sets color: var(--vscode-badge-foreground), the text colour of badges:
+           black in a dark theme with a light badge (Fili.VSCode2026 Dark), so every text of the manager without a colour of its own
+           was black on dark. The page's colour instead; "body" makes the rule win over the class styled-components adds later */
+        body .vscrui-panels {
+            color: var(--vscode-foreground, var(--vscode-editor-foreground));
         }
         @keyframes loading-progress {
             0% {

@@ -138,6 +138,16 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         'update.showReleaseNotes': false,
         ...userSettings,
     }, null, 2));
+    // A link the check clicks (a docs link in a webview: Electron's openExternal runs xdg-open) must not open the browser of the
+    // desktop session the check was started from (2026-12-20: docs/resx-editor.md opened on the user's screen). A stand-in xdg-open
+    // writes the URL to <work>/opened-urls.log instead.
+    const noBrowser = join(work, 'no-browser');
+    if (process.platform === 'linux') {
+        mkdirSync(noBrowser, { recursive: true });
+        for (const name of ['xdg-open', 'gio', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
+            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${join(work, 'opened-urls.log')}'\n`, { mode: 0o755 });
+        }
+    }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     const code = process.env.CODE_EXECUTABLE;
     const app = await electron.launch({
@@ -151,7 +161,11 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             // workspaceTrust: VS Code asks whether to trust the folder (Restricted Mode); folder null: an empty window (or only what args open)
             ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
-        env: { ...process.env, WAYLAND_DISPLAY: '', ...env },
+        env: {
+            ...process.env, WAYLAND_DISPLAY: '',
+            ...(process.platform === 'linux' ? { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') } : {}),
+            ...env,
+        },
         timeout: 60000,
     });
     const win = await app.firstWindow();
