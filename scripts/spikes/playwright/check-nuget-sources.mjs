@@ -87,8 +87,8 @@ try {
         await win.waitForTimeout(2500);
     };
     await add('Feed', localFeed, "The solution's nuget.config");
-    check('Add with the solution\'s nuget.config writes that file, next to Priv', /Feed/.test(readFileSync(solutionConfig, 'utf8')) && /Priv/.test(readFileSync(solutionConfig, 'utf8')), readFileSync(solutionConfig, 'utf8'));
-    check('and the row says where it is defined', /Feed[\s\S]*nuget\.config/.test(await body()), (await body()).slice(0, 500));
+    check('Add with the solution\'s nuget.config writes that file, next to Priv', await wait(async () => /Feed/.test(readFileSync(solutionConfig, 'utf8')) && /Priv/.test(readFileSync(solutionConfig, 'utf8')), 10), `${readFileSync(solutionConfig, 'utf8')}\n${(await body()).slice(-1500)}`);
+    check('and the row says where it is defined', await wait(async () => /Feed[\s\S]*nuget\.config/.test(await body()), 10), (await body()).slice(0, 500));
     await add('Mine', other, 'Your NuGet.Config');
     check('Add with the user config writes the user\'s file', /Mine/.test(readFileSync(userConfig, 'utf8')), readFileSync(userConfig, 'utf8'));
     await add('Mine', other, 'Your NuGet.Config');

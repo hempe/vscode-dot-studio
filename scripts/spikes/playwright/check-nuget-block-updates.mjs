@@ -12,7 +12,9 @@
 // - Update Selected in the solution's manager with Serilog blocked and Newtonsoft.Json written as [13.0.1,13.0.3): the details name the range and
 //   offer only 13.0.1 and 13.0.2; Serilog stays, Newtonsoft.Json goes to 13.0.2 (the newest inside the range, as Visual Studio offers; the list
 //   shows "v13.0.1 → v13.0.2"), Polly goes to 8.2.0 in App's Packages.Extra.props while the blocked Legacy keeps [8.0.0]; the solution builds
-import { openSolutionExplorer, openNuGetManager, contextMenuOn, settle, modal, part, check, clearToasts, sh } from './lib.mjs';
+// - Legacy made multi-target with Polly 8.0.0 for net8.0 and 8.1.0 for net10.0 (ItemGroups with a Condition, one Version as an element):
+//   Block Updates makes each exact, [8.0.0] and [8.1.0] (dotnet add package wrote [8.0.0] into both), Allow Updates writes both back
+import { openSolutionExplorer, openNuGetManager, contextMenuOn, settle, modal, part, check, clearToasts, sh, toasts } from './lib.mjs';
 import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, packageRow, selectPackage, button, text } from './cpm-lib.mjs';
 
 const cpm = await prepareCpm();
@@ -214,6 +216,42 @@ try {
         check('the blocked Legacy keeps Polly [8.0.0]', /Include="Polly" Version="\[8\.0\.0\]"/.test(cpm.read('Legacy/Legacy.csproj')), cpm.read('Legacy/Legacy.csproj'));
         const built = await builds();
         check('the solution builds afterwards', built.ok, built.out);
+        await clearToasts(win);
+        await closeEditors(win);
+    });
+    await part('a multi-target project with a version per framework: each reference keeps its own version', async () => {
+        // Polly 8.0.0 for net8.0, 8.1.0 for net10.0, each in an ItemGroup with a Condition (CPM off)
+        cpm.write('Legacy/Legacy.csproj', `<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageReference Include="Polly" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Polly" Version="8.1.0" />
+  </ItemGroup>
+
+</Project>
+`);
+        const legacy = () => cpm.read('Legacy/Legacy.csproj');
+        const manager = await openProjectManager(win, tree, 'Legacy');
+        await openTab(win, manager, 'Installed');
+        await packageRow(manager, 'Polly').waitFor({ timeout: 90000 });
+        await win.waitForTimeout(3000);
+        await contextMenuOn(win, packageRow(manager, 'Polly'), ['Block Updates']);
+        await answerIfAsked('Block Updates');
+        check('Block Updates: net8.0\'s reference [8.0.0] and net10.0\'s [8.1.0]', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="\[8\.0\.0\]"/.test(legacy()) && /'net10\.0'">\s*<PackageReference Include="Polly" Version="\[8\.1\.0\]"/.test(legacy()), 90), legacy());
+        check('no error message', !(await toasts(win)).some(text => /Could not change/.test(text)), JSON.stringify(await toasts(win)));
+        check('the row gets a lock', await until(win, async () => await packageRow(manager, 'Polly').locator('.codicon-lock').count() > 0, 120));
+        await contextMenuOn(win, packageRow(manager, 'Polly'), ['Allow Updates']);
+        await answerIfAsked('Allow Updates');
+        check('Allow Updates: 8.0.0 and 8.1.0 again', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="8\.0\.0"/.test(legacy()) && /'net10\.0'">\s*<PackageReference Include="Polly" Version="8\.1\.0"/.test(legacy()), 90), legacy());
+        cpm.write('Legacy/Legacy.csproj', originalLegacy);
         await clearToasts(win);
         await closeEditors(win);
     });

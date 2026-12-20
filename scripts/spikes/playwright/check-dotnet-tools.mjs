@@ -15,7 +15,11 @@
 // - global: Install of 1.0.0, Updates lists only the global row (the repository's is current), Update goes to 1.1.0, a downgrade to 1.0.0,
 //   Uninstall
 // - a tool added to the manifest by hand (demo-other, not restored) shows in the header with a Restore Tools button, which restores it
-// - .NET: Manage .NET Tools... in the palette opens the tab; .NET: Restore Tools in the palette says the tools are restored
+// - Include prerelease: Updates offers 1.1.0 -> 1.2.0-beta.1 only with it, the Version list has the prerelease only with it
+// - a failed install (the feed refuses the package's download): the error names the tool, Show Output opens the .NET Tools output with dotnet's
+//   message, nothing is installed; the manifest link in the header opens dotnet-tools.json; Browse's Package source lists the feed
+// - .NET: Manage .NET Tools... in the palette opens the tab; .NET: Restore Tools in the palette says the tools are restored, and without a
+//   manifest that there is none
 // Needs the .NET 10 SDK (packs net10.0 tools); no network.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,15 +51,18 @@ const toolProject = (id, description) => `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PackAsTool>true</PackAsTool>
   <ToolCommandName>${id}</ToolCommandName><PackageId>${id}</PackageId><Authors>Tool Author</Authors><Description>${description}</Description></PropertyGroup>
 </Project>`;
-await packProject('demo-tool', toolProject('demo-tool', 'A demo tool of the local feed'), ['1.0.0', '1.1.0']);
+// 1.2.0-beta.1: a prerelease, offered only with Include prerelease
+await packProject('demo-tool', toolProject('demo-tool', 'A demo tool of the local feed'), ['1.0.0', '1.1.0', '1.2.0-beta.1']);
 await packProject('demo-other', toolProject('demo-other', 'Another tool of the local feed'), ['1.0.0']);
 await packProject('DemoLib', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><PackageId>DemoLib</PackageId></PropertyGroup></Project>', ['1.0.0'], 'public class C {}\n');
 // A private feed: Basic credentials from the NuGet.Config's packageSourceCredentials, else 401
+let failingDownload;
 const credentials = `Basic ${Buffer.from('me:tools-token').toString('base64')}`;
 const feed = await startFeed(feedDir, {
     description: id => id === 'demo-tool' ? 'A demo tool of the local feed' : `${id} of the local feed`,
     packageTypes: { 'demo-tool': 'DotnetTool', 'demo-other': 'DotnetTool' },
-    authorize: req => req.headers.authorization === credentials,
+    // failingDownload: the id whose package downloads are refused (a failed install), the index still lists it
+    authorize: req => req.headers.authorization === credentials && !(failingDownload && new RegExp(`/flat/${failingDownload}/.+\\.nupkg$`, 'i').test(req.url)),
 });
 
 // The repository: only the local feed, and a manifest that lists demo-tool 1.0.0 (as after a clone: not restored)
@@ -307,6 +314,81 @@ try {
         check('the global section is empty', await until(async () => /Global tools \(for me only\) \(0\)/.test(await body()), 30), (await body()).slice(0, 600));
     });
 
+    /** The visible Include prerelease checkbox (each tab has its toolbar) */
+    const prerelease = () => manager.locator('label:visible').filter({ hasText: 'Include prerelease' }).first();
+    /** The versions of the details' Version dropdown */
+    async function versionList() {
+        await manager.getByLabel('Version', { exact: true }).click();
+        await win.waitForTimeout(300);
+        const values = await manager.locator('li[role="option"][data-value]').evaluateAll(items => items.map(item => item.getAttribute('data-value')));
+        await win.keyboard.press('Escape');
+        await win.waitForTimeout(300);
+        return values;
+    }
+
+    await part('include prerelease', async () => {
+        if (!manager) return;
+        await tab('Updates');
+        check('without Include prerelease the repository\'s 1.1.0 has no update', await until(async () => /All \.NET tools are up to date/.test(await body()), 30), (await body()).slice(0, 600));
+        await prerelease().click();
+        const row = options().filter({ hasText: 'demo-tool' }).first();
+        check('with it Updates offers 1.1.0 -> 1.2.0-beta.1', await until(async () => /v1\.1\.0 → v1\.2\.0-beta\.1/.test(await row.innerText().catch(() => '')), 30), (await body()).slice(0, 600));
+        await row.click();
+        const withPre = await versionList();
+        check('and the Version list has the prerelease', withPre.includes('1.2.0-beta.1') && withPre.includes('1.1.0'), JSON.stringify(withPre));
+        await prerelease().click();
+        check('turned off again, Updates is empty', await until(async () => /All \.NET tools are up to date/.test(await body()), 30), (await body()).slice(0, 600));
+        await tab('Installed');
+        await options().filter({ hasText: 'Repository (tool manifest)' }).first().click();
+        const without = await versionList();
+        check('without it the Version list has no prerelease', without.includes('1.1.0') && !without.some(v => /-/.test(v)), JSON.stringify(without));
+    });
+
+    await part('a failed install: the message and Show Output', async () => {
+        if (!manager) return;
+        await clearToasts(win);
+        await tab('Browse');
+        await manager.getByPlaceholder('Search for .NET tools...').fill('demo-other');
+        await manager.getByPlaceholder('Search for .NET tools...').press('Enter');
+        const row = options().filter({ hasText: 'demo-other' }).first();
+        check('Browse finds demo-other', await until(async () => await row.count() > 0, 30), (await body()).slice(0, 600));
+        await row.click();
+        await manager.getByLabel('Global (for me only)').check();
+        // The feed refuses the package's download (the index still lists it; a file taken away would leave dotnet's HTTP cache without the version)
+        failingDownload = 'demo-other';
+        try {
+            await button('Install').click();
+            const failed = await waitForToast(win, /Installing demo-other failed\./, 120);
+            check('the error says Installing demo-other failed.', !!failed, await toastText());
+            check('nothing is installed', !/demo-other/.test(await sh(ws, 'dotnet tool list -g 2>&1')));
+            await failed?.getByRole('button', { name: 'Show Output' }).click();
+            const output = async () => (await win.locator('.part.panel .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
+            check('Show Output opens the .NET Tools output with dotnet\'s message about demo-other', await until(async () => /demo-other/i.test(await output()), 20), (await output()).slice(-1200));
+            check('the output is the .NET Tools one', await until(async () => /\.NET Tools/.test(await win.locator('.part.panel').innerText().catch(() => '')), 10), (await win.locator('.part.panel').innerText().catch(() => '')).slice(0, 400));
+        } finally {
+            failingDownload = undefined;
+            await clearToasts(win);
+        }
+    });
+
+    await part('the header\'s manifest link and Browse\'s Package source', async () => {
+        if (!manager) return;
+        await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().click();
+        check('the manifest link opens dotnet-tools.json in an editor', await until(async () => await win.locator('.tabs-container .tab').filter({ hasText: 'dotnet-tools.json' }).count() > 0, 15),
+            JSON.stringify(await win.locator('.tabs-container .tab').allInnerTexts()));
+        await win.locator('.tabs-container .tab').filter({ hasText: '.NET Tools' }).first().click();
+        await win.waitForTimeout(500);
+        manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 15) ?? manager;
+        await tab('Browse');
+        await manager.getByPlaceholder('Search for .NET tools...').fill('');
+        await manager.getByLabel('Package source', { exact: true }).click();
+        const sources = (await manager.locator('li[role="option"]').allInnerTexts()).map(v => v.trim());
+        check('Browse\'s Package source lists All and the feed local', sources.includes('All') && sources.includes('local'), JSON.stringify(sources));
+        await manager.locator('li[role="option"]').filter({ hasText: /^local$/ }).first().click();
+        check('with local chosen the feed is asked and the tools listed', await until(async () => await options().filter({ hasText: 'demo-tool' }).count() > 0, 30), (await body()).slice(0, 600));
+        await tab('Installed');
+    });
+
     await part('a tool added to the manifest: the header\'s Restore Tools', async () => {
         if (!manager) return;
         const file = manifestFiles()[0];
@@ -331,6 +413,12 @@ try {
         await clearToasts(win);
         await runCommand(win, '.NET: Restore Tools');
         check('.NET: Restore Tools says the tools are restored', !!await waitForToast(win, /The \.NET tools are restored\./, 120), await toastText());
+    });
+    await part('palette Restore Tools without a manifest', async () => {
+        await clearToasts(win);
+        for (const file of manifestFiles()) rmSync(file);
+        await runCommand(win, '.NET: Restore Tools');
+        check('.NET: Restore Tools says there is no tool manifest', !!await waitForToast(win, /There is no tool manifest \(dotnet-tools\.json\) for this solution\./, 30), await toastText());
     });
 } finally {
     await app.close();
