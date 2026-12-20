@@ -37,7 +37,7 @@ for (const format of ['sln', 'slnx']) {
     const ws = prepareWorkspace({});
     if (format === 'sln') await toSln(ws);
     const solution = `Contoso.${format}`;
-    const total = 7;
+    const total = 9;
     const shopFilter = join(ws.folder, 'Shop.slnf');
     const filter = projects => JSON.stringify({ solution: { path: solution, projects } }, null, 2) + '\n';
     writeFileSync(shopFilter, filter(['src\\Shop.Web\\Shop.Web.csproj', 'src\\Shop.Core\\Shop.Core.csproj']));

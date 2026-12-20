@@ -56,8 +56,9 @@ const ws = prepareWorkspace({}, {});
 const web = join(ws.folder, 'src/Shop.Web');
 // The page shows a Razor string, a string set in C# and the app's process id
 const indexPage = join(web, 'Pages/Index.cshtml');
-writeFileSync(indexPage, readFileSync(indexPage, 'utf8').replace('<h1 class="display-4">Welcome</h1>',
-    '<h1 class="display-4">Welcome</h1>\n    <p id="razor">Razor one</p>\n    <p id="code">@Model.Message</p>\n    <p id="pid">@System.Environment.ProcessId</p>'));
+// (after the heading, whatever it says: the sample's comes from Labels.resx)
+writeFileSync(indexPage, readFileSync(indexPage, 'utf8').replace('</h1>',
+    '</h1>\n    <p id="razor">Razor one</p>\n    <p id="code">@Model.Message</p>\n    <p id="pid">@System.Environment.ProcessId</p>'));
 const indexModel = join(web, 'Pages/Index.cshtml.cs');
 writeFileSync(indexModel, `using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
