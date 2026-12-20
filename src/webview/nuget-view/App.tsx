@@ -20,7 +20,7 @@ import { VersionUtils } from '../../services/shared/versionUtils';
 import { NuGetViewData, UICmd } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
-import { withLateSources, withSourceVersions } from './sourceVersions';
+import { LateSources, withLateSources, withSourceVersions } from './sourceVersions';
 import { baseVersion } from '../../services/nuget/versionRange';
 import { offeredVersions, packageRowContext, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
 
@@ -79,6 +79,8 @@ export const App: React.FC = () => {
     const [consolidateLoaded, setConsolidateLoaded] = useState(false);
     const [selectedPackage, setSelectedPackage] = useState<LocalNuGetPackage | null>(null);
     const selectedPackageRef = useRef<LocalNuGetPackage | null>(null);
+    /** Feeds that answered after a list was read, by package id: also joined into the lists that come later (until Refresh) */
+    const lateSourcesRef = useRef(new Map<string, LateSources>());
     // The packages the running consolidation was asked for: its end unticks these, not one ticked since
     const consolidating = useRef<Set<string>>(new Set());
 
@@ -172,8 +174,16 @@ export const App: React.FC = () => {
                     // One request for a burst of data messages (an install sends several)
                     clearTimeout(advisoryTimer.current);
                     advisoryTimer.current = setTimeout(() => sendToBackend({ type: 'getPackageAdvisories' }), 800);
-                    // Backend now sends properly grouped data
-                    const safeData = message.payload;
+                    // Backend now sends properly grouped data; with the feeds that answered late (a list read before their answer came
+                    // would lose them: the answer can come before the list does)
+                    const late = [...lateSourcesRef.current.values()];
+                    const safeData = late.length === 0 ? message.payload : {
+                        ...message.payload,
+                        installedPackages: withLateSources(message.payload.installedPackages, late),
+                        transitivePackages: withLateSources(message.payload.transitivePackages, late),
+                        updatesAvailable: withLateSources(message.payload.updatesAvailable, late),
+                        consolidatePackages: message.payload.consolidatePackages && withLateSources(message.payload.consolidatePackages, late),
+                    };
 
                     log.debug('NuGet React: Processed installed packages:', safeData.installedPackages);
                     log.debug('NuGet React: Processed consolidate packages:', safeData.consolidatePackages);
@@ -269,6 +279,9 @@ export const App: React.FC = () => {
                 case 'packageSourceVersions': {
                     // A feed that answered after the lists were read: its versions for the Package source dropdown
                     const late = message.payload.packages;
+                    for (const entry of late) {
+                        lateSourcesRef.current.set(entry.id.toLowerCase(), entry);
+                    }
                     setData(prev => ({
                         ...prev,
                         installedPackages: withLateSources(prev.installedPackages, late),
@@ -789,6 +802,7 @@ export const App: React.FC = () => {
 
     // The refresh button: the feeds' caches are dropped and the lists are read again (Browse searches again too)
     const refresh = () => {
+        lateSourcesRef.current.clear();
         sendToBackend({ type: 'refreshNuGet', payload: { includePrerelease } });
         setErrorMessage(null);
         setConsolidateLoaded(false);

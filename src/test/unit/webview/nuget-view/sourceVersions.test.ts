@@ -12,6 +12,14 @@ describe('the versions of a feed that answered late', () => {
         expect(other).toEqual(pkg('Other'));
     });
 
+    test('only feeds the package has no versions of are added: a late answer kept from before a Refresh adds nothing old', () => {
+        const late = [{ id: 'PrivLib', sourceNames: ['Priv', 'Mirror'], sourceVersions: { Priv: ['2.0.0', '1.0.0'], Mirror: ['2.0.0', '1.0.0'] } }];
+        const [joined] = withLateSources([pkg('PrivLib')], late);
+        expect(joined.sourceVersions).toEqual({ Priv: ['3.0.0', '2.0.0', '1.0.0'], Mirror: ['2.0.0', '1.0.0'] });
+        const both = pkg('PrivLib', { sourceNames: ['Priv', 'Mirror'], sourceVersions: { Priv: ['3.0.0'], Mirror: ['3.0.0'] } });
+        expect(withLateSources([both], late)[0]).toBe(both);
+    });
+
     test('a list that is not there stays so; a package without per-feed versions keeps what it has', () => {
         expect(withLateSources(null, [])).toBeNull();
         const plain = { id: 'PrivLib', currentVersion: '1.0.0' } as any;

@@ -272,6 +272,15 @@ describe('NuGet manager: refresh and package source', () => {
             expect(shownVersion()).not.toContain('v2.0.0');
             post({ type: 'packageSourceVersions', payload: { packages: [{ id: 'serilog', sourceNames: ['nuget.org', 'birs'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'], birs: ['2.0.0', '1.0.0'] } }] } });
             expect(shownVersion()).toContain('v2.0.0');
+            // A list read before the late answer came, arriving after it, keeps the late feed
+            post({
+                type: 'nugetData',
+                payload: {
+                    installedPackages: [{ ...pkg('Serilog'), versions: ['3.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'] } }],
+                    projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                },
+            });
+            expect(shownVersion()).toContain('v2.0.0');
         });
 
         describe('Updates with a source chosen: the newest version of that feed, as Visual Studio', () => {
