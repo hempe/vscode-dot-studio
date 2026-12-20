@@ -271,11 +271,35 @@ On Windows and macOS `dotnet dev-certs https --trust` opens the system's own con
 
 ## While debugging
 
-Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section and in the extension's [Exception Settings](#exception-settings) window ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+
+### Exception Settings
+
+Visual Studio's Exception Settings window, in an editor tab: **Ctrl+Alt+E**, **.NET: Exception Settings** in the command palette, or right-click in the Call Stack section while debugging a .NET program.
+
+- **Common Language Runtime Exceptions**: the .NET exception types Visual Studio lists (and some of ASP.NET Core and Entity Framework), each with two checkboxes: **Break When Thrown** (the debugger stops where the exception is thrown, even if it is caught) and **Break When User-Unhandled** (it stops when your code lets the exception through to code that is not yours, for example a library that swallows it). The first row sets every type at once; it shows a dash when only some types are checked.
+- **Search** filters the list by name; **Show only checked** leaves the types that stop the debugger.
+- **Add** adds a type of your own (its full name, such as `MyApp.OrderNotFoundException`; nested types as `Outer+Inner`); as in Visual Studio it is checked for Break When Thrown. **Remove** (or Delete) removes the types you added. Clicking a checkbox of a selected row sets every selected row (Ctrl+click, Shift+click select several); Space toggles Break When Thrown of the focused row.
+- **Restore to Default** clears every choice and the types you added, after asking.
+
+The settings are kept per workspace and apply to the next debug session and to the ones running (no restart). An unhandled exception that ends the program always stops, whatever the window says.
+
+**How it fits with the Breakpoints section.** Types you have not changed in the window follow the Breakpoints section's **All Exceptions** and **User-Unhandled Exceptions** filters (and their conditions, see below): with Microsoft's C# extension User-Unhandled is ticked by default, so every type shows as checked in that column until you change it. A type you check or clear in the window wins over the filters. The window shows the filters as the last debug session got them; before the first session, as the debugger sets them by default. **Show the Breakpoints section** in the window opens it.
+
+The extension sends the debugger its exception settings right after VS Code's own (both debuggers take a list of types on the filters, the same as Edit Condition... below), so ticking a filter in the Breakpoints section does not undo the window: the window's choices are sent again after it. The Breakpoints section does not show the window's choices.
+
+**While stopped on an exception**, right-click in the Call Stack section (or the command palette):
+
+- **Break When This Exception Type Is Thrown**: checks the type's Break When Thrown, for example after it stopped as user-unhandled or unhandled. Offered when the type does not already break when thrown.
+- **Don't Break on This Exception Type**: clears the column it stopped for (Break When Thrown, or Break When User-Unhandled when it stopped as user-unhandled). Not offered for an unhandled exception.
+
+A type that is not in the list is added to it. When the window is open while the debugger is stopped on an exception, the type's row is selected.
+
+The debugger's limits are the ones below: with Microsoft's debugger an exception thrown inside a library or .NET itself stops only with `"justMyCode": false`, even when its type is checked; netcoredbg stops on those whatever `justMyCode` says. Both debuggers behave the same for the window otherwise: unlike the Breakpoints section's Edit Condition..., the window works with netcoredbg too.
 
 ### Break on specific exceptions
 
-Visual Studio's Exception Settings window has no copy in VS Code. Its main uses, stopping when one type of exception is thrown and ignoring one that is thrown all the time, are a condition on the **All Exceptions** filter in the Breakpoints section:
+Without the extension's window ([Exception Settings](#exception-settings)), VS Code's Breakpoints section covers the main uses of Visual Studio's Exception Settings window, stopping when one type of exception is thrown and ignoring one that is thrown all the time, with a condition on the **All Exceptions** filter:
 
 1. Open the Run and Debug view (Ctrl+Shift+D) and its **Breakpoints** section. The exception filters are the rows above your breakpoints, with a checkbox each.
 2. Right-click **All Exceptions** > **Edit Condition...**.

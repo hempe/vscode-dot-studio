@@ -80,7 +80,7 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 Goal:
 
 1. [ ] **Properties per file** (M): Visual Studio's Properties window (F4) for a file in the Solution Explorer: Build Action, Copy to Output Directory, Custom Tool and the other item metadata Visual Studio shows, written into the project file like Visual Studio does (an `Update` item for globbed files, the item's own metadata otherwise); today only Edit Project File or Exclude / Include From Project
-2. [ ] **Exception Settings window** (M, probe 2026-12-17 `docs/superpowers/plans/2026-12-17-exception-settings-probe.md` on branch `probe/exception-settings`): Visual Studio's list of exception types to break on (thrown / user-unhandled), plus Break when this type is thrown / Don't break on this type from an exception stop; today the Breakpoints section's filters with a condition
+2. [ ] **Exception Settings window** (built 2026-12-20 on `feature/1.7-exception-settings` without tests: unit tests and a Playwright check with both debuggers to come; [Exception Settings](run-and-debug.md#exception-settings)) (M, probe 2026-12-17 `docs/superpowers/plans/2026-12-17-exception-settings-probe.md` on branch `probe/exception-settings`): Visual Studio's list of exception types to break on (thrown / user-unhandled), plus Break when this type is thrown / Don't break on this type from an exception stop; today the Breakpoints section's filters with a condition
 3. [ ] **Configure Service Reference** (S-M): change a WCF reference's address and options (namespace, collection types, reuse types) like Visual Studio's dialog, instead of editing `ConnectedService.json`
 
 Stretch goal:
