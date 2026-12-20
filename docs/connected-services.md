@@ -4,7 +4,7 @@ WCF/SOAP service references, like Visual Studio's "Add Service Reference" (WCF W
 
 ## WCF: add
 
-Right-click a project or its **Connected Services** folder > **Add Service Reference...** > **WCF Web Service**:
+Right-click a project > **Add** > **Service Reference...** (or its **Connected Services** folder > **Add Service Reference...**) > **WCF Web Service**:
 1. The WSDL: a URL, or **Browse for WSDL File...**
 2. The reference's name (its folder) and the namespace of the generated client.
 
@@ -29,7 +29,7 @@ If `dotnet-svcutil` is missing, you are offered to install it **for the reposito
 
 ### Add
 
-Right-click a project or its **Connected Services** node > **Add Service Reference...** > **gRPC**:
+Right-click a project > **Add** > **Service Reference...** (or its **Connected Services** node > **Add Service Reference...**) > **gRPC**:
 1. The service description: **Browse for .proto File...**, or **Enter URL...** (the file is downloaded into the project's `Protos` folder; a file there with other content is replaced only after you confirm). The download can be cancelled from its notification and gives up after 30 seconds; an answer that is a web page (a sign-in page, say), empty or larger than 5 MB is refused and nothing changes, and so is a redirect from https to http. Credentials in the URL (`https://user:password@...` or a token in the query) are sent but not shown in messages or the output; the project file keeps the URL as you entered it, as `dotnet-grpc` does.
 2. What to generate: **Client**, **Server** or **Both**. Both comes first in web projects (`Microsoft.NET.Sdk.Web`), Client in the others, as with `dotnet-grpc`.
 

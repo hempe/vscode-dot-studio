@@ -44,7 +44,7 @@ async function withWindow(ws, fn) {
 
 // Adds a gRPC reference through the menu: the project, file or url, what to generate (undefined: the preselected first)
 async function addGrpc(win, tree, project, source, services) {
-    await contextMenu(win, tree, project, ['Add Service Reference...']);
+    await contextMenu(win, tree, project, ['Add', 'Service Reference...']);
     await pickQuick(win, /^gRPC/);
     if (source.file) {
         await pickQuick(win, /Browse for \.proto File/);
@@ -114,7 +114,7 @@ await part('add from a file', async () => {
     await withWindow(ws, async ({ win, tree, until, below }) => {
         await expandPath(win, tree, ['Grpc', 'Client']);
         await settle(win, tree);
-        await contextMenu(win, tree, 'Client', ['Add Service Reference...']);
+        await contextMenu(win, tree, 'Client', ['Add', 'Service Reference...']);
         const kinds = await quickItems(win);
         check('Add Service Reference... offers WCF Web Service and gRPC', kinds.some(k => /^WCF Web Service/.test(k)) && kinds.some(k => /^gRPC/.test(k)), JSON.stringify(kinds));
         await pickQuick(win, /^WCF Web Service/);
