@@ -98,6 +98,9 @@ try {
     });
 
     await part('install for this repository, then the command goes on; the name is checked', async () => {
+        // The menus of the part before close first: a right-click while one is closing opened none
+        await win.keyboard.press('Escape');
+        await win.waitForTimeout(1500);
         await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
         const question = await modal(win, 60);
         check('the question to install dotnet-ef again', !!question && /need the dotnet-ef tool/.test(question.text), question?.text ?? await toastText());
