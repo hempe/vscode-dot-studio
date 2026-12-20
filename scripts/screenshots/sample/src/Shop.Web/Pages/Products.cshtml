@@ -1,0 +1,34 @@
+@page
+@model ProductsModel
+@{
+    ViewData["Title"] = Labels.ProductsTitle;
+}
+<h1>@ViewData["Title"]</h1>
+
+@if (Model.Error is not null)
+{
+    <p>@Labels.ApiNotRunning</p>
+    <p class="text-muted">@Model.Error</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>@Labels.Product</th>
+                <th>@Labels.Price</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var product in Model.Products)
+            {
+                <tr>
+                    <td>@product.Name</td>
+                    <td>@product.Price.ToString("0.00")</td>
+                    <td>@(product.InStock ? "" : Labels.SoldOut)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
