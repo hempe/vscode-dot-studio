@@ -26,4 +26,12 @@ describe('launchConfigurationKeys', () => {
         const after = startupOf(upsertArrayItem(text, 'configurations', isStartup, coreclr, 'first', launchConfigurationKeys('coreclr')));
         expect(after).toEqual({ ...coreclr, env: { X: '1' } });
     });
+
+    it('checkForDevCert is ours: a switch to a project without a browser removes it', () => {
+        const web = { name: 'Startup', type: 'coreclr', request: 'launch', program: 'Web.dll', serverReadyAction: { action: 'openExternally' }, checkForDevCert: false, justMyCode: false };
+        const text = JSON.stringify({ version: '0.2.0', configurations: [web] }, undefined, 4);
+        const worker = { name: 'Startup', type: 'coreclr', request: 'launch', program: 'Worker.dll' };
+        const after = startupOf(upsertArrayItem(text, 'configurations', isStartup, worker, 'first', launchConfigurationKeys('coreclr')));
+        expect(after).toEqual({ ...worker, justMyCode: false });
+    });
 });
