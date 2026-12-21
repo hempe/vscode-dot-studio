@@ -6,7 +6,35 @@ import * as path from 'path';
 import * as zlib from 'zlib';
 import { execFileSync } from 'child_process';
 import { AddressInfo } from 'net';
-import { isLocalhost, sendRequest } from './send';
+import { isLocalhost, redirectRequest, sendRequest } from './send';
+
+describe('redirectRequest (as HttpClient follows a redirect)', () => {
+    const headers = [
+        { name: 'Authorization', value: 'Bearer secret' },
+        { name: 'Cookie', value: 'session=1' },
+        { name: 'Accept', value: 'application/json' },
+    ];
+    const names = (request: { headers: { name: string }[] } | undefined) => request?.headers.map(header => header.name);
+
+    it('keeps the headers on the same origin', () => {
+        expect(names(redirectRequest({ method: 'GET', url: 'https://api.local/a', headers }, 302, '/b'))).toEqual(['Authorization', 'Cookie', 'Accept']);
+    });
+
+    it('drops Authorization, Cookie and Host when the redirect leaves the origin', () => {
+        const next = redirectRequest({ method: 'GET', url: 'https://api.local/a', headers: [...headers, { name: 'Host', value: 'api.local' }] }, 302, 'https://other.example/b');
+        expect(next?.url).toBe('https://other.example/b');
+        expect(names(next)).toEqual(['Accept']);
+    });
+
+    it('does not follow from https to http (the token would go out in clear text)', () => {
+        expect(redirectRequest({ method: 'GET', url: 'https://api.local/a', headers }, 302, 'http://api.local/b')).toBeUndefined();
+    });
+
+    it('a 302 after a POST becomes a GET without the body and its content headers', () => {
+        const next = redirectRequest({ method: 'POST', url: 'http://api.local/a', headers: [{ name: 'Content-Type', value: 'text/plain' }], body: 'x' }, 302, '/b');
+        expect(next).toEqual({ method: 'GET', url: 'http://api.local/b', headers: [], body: undefined });
+    });
+});
 
 describe('sendRequest', () => {
     let server: http.Server;

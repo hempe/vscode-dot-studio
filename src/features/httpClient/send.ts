@@ -42,17 +42,43 @@ export async function sendRequest(request: OutgoingRequest, options: SendOptions
     for (let redirects = 0; ; redirects++) {
         const response = await once(current, options);
         const location = response.headers.find(header => header.name.toLowerCase() === 'location')?.value;
-        if (!location || ![301, 302, 303, 307, 308].includes(response.status) || redirects >= MAX_REDIRECTS) {
+        const next = location && redirects < MAX_REDIRECTS ? redirectRequest(current, response.status, location) : undefined;
+        if (!next) {
             return { ...response, elapsedMs: Date.now() - started };
         }
-        const toGet = response.status === 303 || ((response.status === 301 || response.status === 302) && current.method === 'POST');
-        current = {
-            method: toGet ? 'GET' : current.method,
-            url: new URL(location, current.url).toString(),
-            headers: toGet ? current.headers.filter(header => !/^content-(type|length)$/i.test(header.name)) : current.headers,
-            body: toGet ? undefined : current.body,
-        };
+        current = next;
     }
+}
+
+/**
+ * The request a redirect leads to, or undefined when it is not followed: not a redirect status, a Location that is no URL, or
+ * from https to http (HttpClient does not follow that either). Leaving the origin drops Authorization, Cookie and Host: a token
+ * is not handed to another server.
+ */
+export function redirectRequest(current: OutgoingRequest, status: number, location: string): OutgoingRequest | undefined {
+    if (![301, 302, 303, 307, 308].includes(status)) {
+        return undefined;
+    }
+    let from: URL;
+    let to: URL;
+    try {
+        from = new URL(current.url);
+        to = new URL(location, current.url);
+    } catch {
+        return undefined;
+    }
+    if (from.protocol === 'https:' && to.protocol === 'http:') {
+        return undefined;
+    }
+    const toGet = status === 303 || ((status === 301 || status === 302) && current.method === 'POST');
+    const sameOrigin = from.origin === to.origin;
+    return {
+        method: toGet ? 'GET' : current.method,
+        url: to.toString(),
+        headers: current.headers.filter(header => !(toGet && /^content-(type|length)$/i.test(header.name))
+            && !(!sameOrigin && /^(authorization|cookie|host)$/i.test(header.name))),
+        body: toGet ? undefined : current.body,
+    };
 }
 
 function once(request: OutgoingRequest, options: SendOptions): Promise<Omit<HttpResponse, 'elapsedMs'>> {

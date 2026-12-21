@@ -1,3 +1,4 @@
+const openDocuments: { uri: { fsPath: string }; isDirty: boolean }[] = [];
 const ui = {
     answers: [] as (string | undefined)[],
     infos: [] as string[],
@@ -17,6 +18,7 @@ jest.mock('vscode', () => ({
         showQuickPick: jest.fn(async (items: { label: string }[]) => { ui.picks.push(items.map(item => item.label).join(',')); return items[items.length - 1]; }),
         withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     },
+    workspace: { textDocuments: openDocuments },
     ProgressLocation: { Notification: 15 },
     env: { language: 'en' },
 }), { virtual: true });
@@ -113,7 +115,7 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
             appHostCreated: file => hints.push(file),
         };
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { openDocuments.length = 0; fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('the first project: asks once, creates the AppHost and ServiceDefaults, enlists the project, makes the AppHost the startup project', async () => {
         const web = webProject('Shop.Web');
@@ -234,6 +236,18 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
         expect(ui.warnings).toEqual(['Shop.Api is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: '
             + 'AppHost.cs: builder.AddDotnetProject("shop-api", "../Shop.Api/Shop.Api.csproj"); Program.cs: builder.AddServiceDefaults(); app.MapDefaultEndpoints();']);
         expect(ui.infos).toEqual([]);
+    });
+
+    it('a Program.cs open with unsaved changes is not written behind the editor: its lines are named to add by hand', async () => {
+        const web = webProject('Shop.Web');
+        openDocuments.push({ uri: { fsPath: path.join(dir, 'Shop.Web', 'Program.cs') }, isDirty: true });
+        ui.answers = ['Add'];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(read('Shop.Web/Program.cs')).toBe(webProgram);
+        expect(read('Shop.AppHost/AppHost.cs')).toContain('AddDotnetProject("shop-web"');
+        expect(ui.warnings).toEqual(['Shop.Web is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: Program.cs: builder.AddServiceDefaults(); app.MapDefaultEndpoints();']);
     });
 
     it('an AppHost of Aspire 8 to 13: a ProjectReference and AddProject<Projects.X>', async () => {
