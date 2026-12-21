@@ -136,6 +136,8 @@ try {
         const block = '    <EmbeddedResource Include="Resources\\logo.txt">\n      <CustomToolNamespace>Contoso.Resources</CustomToolNamespace>\n    </EmbeddedResource>\n';
         check('Enter writes it as a child of the file\'s own Include', await until(() => normalized(coreText()).includes(block)), coreText());
         check('no Update item for it', !/Update="Resources\\logo\.txt"/.test(coreText()), coreText());
+        // The tab shows the value it wrote before the next change (a change typed before that compares with the old value)
+        check('the field says Set here', await until(async () => /Set here/.test(await page.locator('.pp-field').filter({ has: input }).innerText()), 60));
         await evaluated(page);
         await input.click();
         await input.fill('');
