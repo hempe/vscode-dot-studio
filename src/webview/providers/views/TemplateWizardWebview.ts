@@ -5,9 +5,15 @@ import { webviewL10n, webviewLanguage } from '../../../core/i18n';
 
 export class TemplateWizardWebview {
 
-    /** The HTML of a form-like editor tab (the template wizards, the Publish tab), running the webview bundle `bundle` */
-    public static getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webview, title: string, bundle = 'template-wizard'): string {
+    /**
+     * The HTML of a form-like editor tab (the template wizards, the scaffolding wizard, the Publish tab), running the webview bundle
+     * `bundle`; `codicons`: the page shows VS Code's icons (the scaffolding wizard's list)
+     */
+    public static getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webview, title: string, bundle = 'template-wizard', codicons = false): string {
         const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'out', 'webview', bundle, 'bundle.js'));
+        const codiconsLink = codicons
+            ? `<link href="${webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'out', 'webview', 'codicons', 'codicon.css'))}" rel="stylesheet">`
+            : '';
         const nonce = getNonce();
 
         return `<!DOCTYPE html>
@@ -18,9 +24,12 @@ export class TemplateWizardWebview {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}'; font-src ${webview.cspSource}; form-action 'none'; base-uri 'none';">
     <title>${title.replace(/[<>&"]/g, '')}</title>
+    ${codiconsLink}
     <style>
         ${allScrollbarsCss()}
-        body { padding: 0 20px 20px; color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+        /* The theme's text, background and font for every text: one without a colour of its own must not fall back to the browser's black */
+        body { padding: 0 20px 20px; color: var(--vscode-foreground); background-color: var(--vscode-editor-background); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+        button, input, select, textarea { color: inherit; font-family: inherit; }
         #root { max-width: 1200px; }
         h1 { font-size: 1.4em; font-weight: 400; margin: 16px 0; }
         h2 { font-size: 1.1em; font-weight: 600; margin: 4px 0 8px; }
@@ -36,6 +45,18 @@ export class TemplateWizardWebview {
         .layout { display: flex; gap: 16px; min-height: 0; }
         .templates { flex: 1 1 60%; max-height: 55vh; overflow-y: auto; border: 1px solid var(--vscode-panel-border); }
         .details { flex: 1 1 40%; }
+        /* A short list (the scaffolders) keeps the height of a long one: the buttons stay where the other wizards have them */
+        .templates.fill { height: 55vh; max-height: none; }
+        .template-icon { margin-right: 8px; vertical-align: text-bottom; }
+        /* A list of checkboxes (Identity's files): one column, the box left of its label, in a box of its own that scrolls */
+        .checklist-filter { width: 100%; margin: 4px 0; }
+        .checklist { height: 32vh; overflow-y: auto; border: 1px solid var(--vscode-panel-border); padding: 2px 0; margin: 0 0 8px; list-style: none; }
+        .checklist li { margin: 0; }
+        .checklist label { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 2px 8px; text-align: left; cursor: pointer; }
+        .checklist label:hover { background: var(--vscode-list-hoverBackground); }
+        .checklist input[type=checkbox] { flex: none; margin: 0; }
+        .checklist.disabled { opacity: 0.6; }
+        .checklist .empty { padding: 4px 8px; }
         .group { padding: 6px 8px 2px; font-size: 0.85em; text-transform: uppercase; opacity: 0.7; }
         .template { display: block; width: 100%; text-align: left; padding: 6px 8px; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
         .template:hover { background: var(--vscode-list-hoverBackground); }

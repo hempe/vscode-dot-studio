@@ -12,6 +12,10 @@ on:
         description: 'The checks as a JSON array of file names'
         type: string
         required: true
+      timeouts:
+        description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 8)'
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -20,7 +24,9 @@ jobs:
   check:
     name: ${{ matrix.check }} (${{ inputs.os }})
     runs-on: ${{ inputs.os }}
-    timeout-minutes: 30
+    # run-check.mjs ends a check that is over its budget (with the last line it wrote and a screenshot); this limit is only the
+    # backstop for it and for a hang in the setup
+    timeout-minutes: ${{ fromJSON(inputs.timeouts)[matrix.check] }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,9 +95,9 @@ jobs:
         env:
           PW_SHOTS: ${{ github.workspace }}/pw-shots
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node "${{ matrix.check }}"; else node "${{ matrix.check }}"; fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node run-check.mjs "${{ matrix.check }}"; else node run-check.mjs "${{ matrix.check }}"; fi
 
-      # Also after a cancel (the job's time limit): the screenshots then show where the check stopped
+      # Also after a cancel (the job's time limit): the screenshots then show where the check stopped (over its budget: pw-budget-<check>.png)
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:

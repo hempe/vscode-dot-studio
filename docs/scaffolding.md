@@ -1,6 +1,6 @@
 # Scaffolding
 
-Visual Studio's **Add > New Scaffolded Item...**: right-click a web project (one with the web SDK, `Microsoft.NET.Sdk.Web`) or one of its folders > **Add** > **New Scaffolded Item...**. A tab opens with the scaffolders by category; pick one and **Add**, fill in its page and **Add** again. The files go into the folder you right-clicked (the project's folder when you clicked the project) and the main one opens (the controller, `Index.cshtml` of the pages, Identity's `ScaffoldingReadMe.txt`).
+Visual Studio's **Add > New Scaffolded Item...**: right-click a web project (one with the web SDK, `Microsoft.NET.Sdk.Web`) or one of its folders > **Add** > **New Scaffolded Item...**. A tab opens that looks like Add New Item: a search box and the category at the top, the scaffolders with an icon each, the description of the selected one; pick one and **Add** (or double-click it), fill in its page and **Add** again. The files go into the folder you right-clicked (the project's folder when you clicked the project) and the main one opens (the controller, `Index.cshtml` of the pages, Identity's `ScaffoldingReadMe.txt`).
 
 | Category | Scaffolder | What it asks | What it writes |
 |---|---|---|---|
@@ -14,6 +14,8 @@ Visual Studio's **Add > New Scaffolded Item...**: right-click a web project (one
 | Razor Pages | **Razor Pages using Entity Framework (CRUD)** | Model class, DbContext, database provider, script libraries, layout page | `Create`, `Delete`, `Details`, `Edit` and `Index` pages with their `PageModel`s |
 | Identity | **Identity** | Layout page, the files to override (or all), DbContext, database provider, user class | ASP.NET Core Identity's pages in `Areas/Identity/Pages/`, its DbContext, the registration in `Program.cs` |
 
+**Namespace:** controllers and the pages' `PageModel` classes get the namespace of the folder they go into, as Add New Item gives them: the project's `RootNamespace` (by default the project name) and the folders, `Api.Controllers` for `Api/Controllers`. Identity's pages keep their own (`<RootNamespace>.Areas.Identity.Pages.Account`). A file written with an earlier version may have `MyApp.Namespace` (the generator's placeholder): change it by hand, nothing rewrites it.
+
 **Names:** the controller name follows the model (`Product` gives `ProductsController`) until you change it, and must end with `Controller` as in Visual Studio. A file that exists already is not overwritten: the tab says so and stays open.
 
 **Model class and DbContext:** the lists hold the classes of the project and of the projects it references (directly or through others), read from their `.cs` files: classes and records that are not static, abstract or generic. A class is listed as DbContext when it derives from `DbContext`, `IdentityDbContext<...>` or another DbContext of these projects. Types that only come from packages are not listed.
@@ -21,6 +23,8 @@ Visual Studio's **Add > New Scaffolded Item...**: right-click a web project (one
 **A new DbContext:** pick **New DbContext...** (Identity starts with it: its DbContext must derive from `IdentityDbContext`) and keep or change the suggested name (`<RootNamespace>.Data.<Project>Context`, as Visual Studio suggests). The generator writes the class, registers it in `Program.cs` (`AddDbContext` with the provider) and adds a connection string to `appsettings.json`. Then add a migration and update the database (right-click > [Entity Framework](entity-framework.md)).
 
 **Database provider:** SQL Server, SQLite, PostgreSQL or Azure Cosmos DB. For an existing DbContext it is the one the project (or a project it references) uses and cannot be changed; for a new DbContext you choose (SQL Server is preselected when the project has no provider yet, as in Visual Studio).
+
+**Identity's page** is in the order of Visual Studio's Add Identity dialog: the layout page, **Override all files**, the list of every page Identity can override (in one list with a filter above it; greyed out while Override all files is ticked), the DbContext class (an existing one or **New DbContext...**, the default, because Identity needs an `IdentityDbContext`), the database provider, the user class and Overwrite existing files. Identity's pages are Razor Pages: in a project that registers no Razor Pages (a Web API with controllers only) the page says to add `builder.Services.AddRazorPages()` and `app.MapRazorPages()` to `Program.cs`. The generator does not add them (it writes the pages, `Pages/Shared/_Layout.cshtml`, the DbContext and `AddDefaultIdentity`, the same as Visual Studio), and without them the pages cannot be reached.
 
 **Layout page:** empty uses the layout of the `_ViewStart.cshtml`; a path such as `~/Views/Shared/_AdminLayout.cshtml` uses that one. Unticking **Use a layout page** writes complete HTML pages.
 

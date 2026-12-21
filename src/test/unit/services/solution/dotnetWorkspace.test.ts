@@ -29,6 +29,20 @@ describe('workspaceHasDotnetFiles', () => {
         expect(await workspaceHasDotnetFiles([dir])).toBe(true);
     });
 
+    it('is true with project files only in subfolders, as the temporary solution finds them (#84)', async () => {
+        fs.mkdirSync(path.join(dir, 'src', 'Api'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'src', 'Api', 'Api.csproj'), '<Project />');
+        expect(await workspaceHasDotnetFiles([dir])).toBe(true);
+    });
+
+    it('is false for a project file deeper than the temporary solution looks, or in build output', async () => {
+        fs.mkdirSync(path.join(dir, 'a', 'b', 'c', 'd'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'a', 'b', 'c', 'd', 'Deep.csproj'), '<Project />');
+        fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'node_modules', 'x', 'X.csproj'), '<Project />');
+        expect(await workspaceHasDotnetFiles([dir])).toBe(false);
+    });
+
     it('is true when one of several folders qualifies', async () => {
         const other = fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-ws2-'));
         try {

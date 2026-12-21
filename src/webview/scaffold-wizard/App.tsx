@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DbProvider, ScaffoldCategory, ScaffoldInit, ScaffoldRequest, ScaffolderInfo, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
+import React, { useEffect, useRef, useState } from 'react';
+import { DbProvider, ScaffoldCategory, ScaffoldInit, ScaffoldRequest, ScaffolderId, ScaffolderInfo, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
 import { NameProblem, PROVIDER_NAMES, defaultName, nameProblem } from '../../services/scaffolding/scaffolders';
 import { Select } from '../shared/Select';
+import { ButtonBar, WizardChooser, WizardRow } from '../shared/Wizard';
 import { t } from '../shared/i18n';
 
 export interface ScaffoldApi {
@@ -9,6 +10,19 @@ export interface ScaffoldApi {
 }
 
 const NEW_CONTEXT = '\u0000new';
+
+/** The codicon of each scaffolder: controllers, Entity Framework (data), pages, Identity */
+const ICONS: Readonly<Record<ScaffolderId, string>> = {
+    mvcControllerEmpty: 'symbol-class',
+    mvcControllerActions: 'symbol-method',
+    mvcControllerEf: 'database',
+    apiControllerEmpty: 'plug',
+    apiControllerActions: 'symbol-method',
+    apiControllerEf: 'database',
+    razorPageEmpty: 'file-code',
+    razorPagesEf: 'database',
+    identity: 'person',
+};
 
 const problemText = (problem: NameProblem) => problem === 'empty' ? t('Enter a name.')
     : problem === 'identifier' ? t('The name must be a valid C# identifier (letters, digits and _, not starting with a digit).')
@@ -27,9 +41,18 @@ const Check: React.FC<{ id: string; label: string; checked: boolean; disabled?: 
     </div>
 );
 
-/** Visual Studio's Add New Scaffolded Item: the scaffolders by category, then the dialog of the chosen one */
+const matches = (scaffolder: ScaffolderInfo, search: string, category: string) => {
+    if (category && scaffolder.category !== category) {
+        return false;
+    }
+    const term = search.trim().toLowerCase();
+    return !term || [t(scaffolder.name), t(scaffolder.description), scaffolder.name, scaffolder.category].some(text => text.toLowerCase().includes(term));
+};
+
+/** Visual Studio's Add New Scaffolded Item, in the look of Add New Item: the scaffolders, then the page of the chosen one */
 export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     const [init, setInit] = useState<ScaffoldInit>();
+    const [search, setSearch] = useState('');
     const [category, setCategory] = useState<ScaffoldCategory | ''>('');
     const [selected, setSelected] = useState<ScaffolderInfo>();
     const [page, setPage] = useState<'choose' | 'configure'>('choose');
@@ -45,6 +68,7 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     const [layout, setLayout] = useState('');
     const [overrideAll, setOverrideAll] = useState(false);
     const [files, setFiles] = useState<string[]>([]);
+    const [fileFilter, setFileFilter] = useState('');
     const [userClass, setUserClass] = useState('');
     const [overwrite, setOverwrite] = useState(false);
     const [error, setError] = useState<string>();
@@ -77,9 +101,6 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
         return () => window.removeEventListener('message', listener);
     }, [api]);
 
-    const categories = useMemo(() => [...new Set((init?.scaffolders ?? []).map(s => s.category))], [init]);
-    const visible = (init?.scaffolders ?? []).filter(s => !category || s.category === category);
-
     if (!init) {
         return <>{error ? <div className="error" role="alert">{error}</div> : <p>{t('Reading the project...')}</p>}</>;
     }
@@ -101,35 +122,36 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     };
 
     if (page === 'choose' || !selected) {
+        const categories = [...new Set(init.scaffolders.map(s => s.category))];
+        const visible = init.scaffolders.filter(s => matches(s, search, category));
         return (
             <>
                 <h1>{t('Add New Scaffolded Item')}</h1>
-                <div className="layout">
-                    <div role="tablist" aria-label={t('Categories')} aria-orientation="vertical" style={{ flex: '0 0 160px' }}>
-                        {(['', ...categories] as (ScaffoldCategory | '')[]).map(c => (
-                            <button key={c || 'all'} role="tab" className="template" aria-selected={category === c} onClick={() => setCategory(c)}>{c || t('All')}</button>
-                        ))}
-                    </div>
-                    <div className="templates" role="listbox" aria-label={t('Scaffolders')}>
-                        {visible.map(s => (
-                            <button key={s.id} role="option" className="template" aria-selected={s.id === selected?.id}
-                                onClick={() => setSelected(s)} onDoubleClick={() => configure(s)}>{t(s.name)}</button>
-                        ))}
-                    </div>
-                    <div className="details">
-                        {selected ? (
-                            <>
-                                <h2>{t(selected.name)}</h2>
-                                <div className="description">{t(selected.description)}</div>
-                            </>
-                        ) : <div className="description">{t('Select a scaffolder to see what it creates.')}</div>}
-                    </div>
-                </div>
+                <WizardChooser
+                    searchPlaceholder={t('Search scaffolders')}
+                    search={search}
+                    onSearch={setSearch}
+                    categories={[{ value: '', label: t('All categories') }, ...categories.map(c => ({ value: c, label: c }))]}
+                    category={category}
+                    onCategory={value => setCategory(value as ScaffoldCategory | '')}
+                    fill
+                    listLabel={t('Scaffolders')}
+                    list={visible.length === 0 ? <div className="empty">{t('No scaffolders match.')}</div> : visible.map(s => (
+                        <WizardRow key={s.id} icon={ICONS[s.id]} name={t(s.name)} selected={s.id === selected?.id}
+                            onSelect={() => setSelected(s)} onConfirm={() => configure(s)} />
+                    ))}
+                    details={selected ? (
+                        <>
+                            <h2>{t(selected.name)}</h2>
+                            <div className="description">{t(selected.description)}</div>
+                        </>
+                    ) : <div className="description">{t('Select a scaffolder to see what it creates.')}</div>}
+                />
                 {errorBox}
-                <div className="buttons">
+                <ButtonBar>
                     {cancel}
                     <button className="action primary" disabled={!selected} onClick={() => selected && configure(selected)}>{t('Add')}</button>
-                </div>
+                </ButtonBar>
             </>
         );
     }
@@ -173,7 +195,7 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
         </div>
     );
 
-    const contextField = selected.usesEntityFramework && (
+    const contextFields = selected.usesEntityFramework && (
         <>
             <div className="field">
                 <label htmlFor="context">{t('DbContext class')}</label>
@@ -196,70 +218,84 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
         </>
     );
 
-    const layoutField = (enabled: boolean) => (
+    const layoutField = (enabled: boolean, placeholder: string) => (
         <div className="field">
             <label htmlFor="layout">{t('Layout page')}</label>
-            <input id="layout" type="text" value={layout} disabled={!enabled} placeholder="~/Views/Shared/_Layout.cshtml" onChange={e => setLayout(e.target.value)} />
+            <input id="layout" type="text" value={layout} disabled={!enabled} placeholder={placeholder} onChange={e => setLayout(e.target.value)} />
             <div className="hint">{t('Leave empty if it is set in a Razor _viewstart file')}</div>
         </div>
     );
 
     const viewsEnabled = selected.viewOptions === 'pages' || generateViews;
+    const filter = fileFilter.trim().toLowerCase();
+    const shownFiles = init.identityFiles.filter(file => !filter || file.toLowerCase().includes(filter));
+
+    const identityFields = isIdentity && (
+        <>
+            {!init.usesRazorPages && (
+                <div className="note" role="note">
+                    {t("Identity's pages are Razor Pages, and {0} does not register Razor Pages: add builder.Services.AddRazorPages() and app.MapRazorPages() to Program.cs, or the pages cannot be reached.", init.projectName)}
+                </div>
+            )}
+            {layoutField(true, '')}
+            <Check id="override-all" label={t('Override all files')} checked={overrideAll} onChange={setOverrideAll} />
+            <div className="hint">{t('Choose files to override')}</div>
+            <input id="identity-filter" className="checklist-filter" type="text" aria-label={t('Filter files')} placeholder={t('Filter files')}
+                value={fileFilter} onChange={e => setFileFilter(e.target.value)} />
+            <ul className={overrideAll ? 'checklist disabled' : 'checklist'} aria-label={t('Files to override')}>
+                {shownFiles.length === 0 && <li className="empty">{t('No files match.')}</li>}
+                {shownFiles.map(file => (
+                    <li key={file}>
+                        <label>
+                            <input type="checkbox" checked={overrideAll || files.includes(file)} disabled={overrideAll}
+                                onChange={e => setFiles(list => e.target.checked ? [...list, file] : list.filter(f => f !== file))} />
+                            {file}
+                        </label>
+                    </li>
+                ))}
+            </ul>
+            {contextFields}
+            <div className="field">
+                <label htmlFor="user-class">{t('User class')}</label>
+                <input id="user-class" type="text" value={userClass} placeholder="IdentityUser" onChange={e => setUserClass(e.target.value)} />
+                <div className="hint">{t('Leave empty to use IdentityUser')}</div>
+            </div>
+            <Check id="overwrite" label={t('Overwrite existing files')} checked={overwrite} onChange={setOverwrite} />
+        </>
+    );
 
     return (
         <>
             <h1>{t('Add {0}', t(selected.name))}</h1>
-            {selected.usesEntityFramework && !isIdentity && (
-                <div className="field">
-                    <label htmlFor="model">{t('Model class')}</label>
-                    <Select id="model" value={model} onChange={value => { setModel(value); if (!nameEdited) { setName(defaultName(selected.id, value)); } }}
-                        options={init.models.map(m => ({ value: m.fullName, label: typeLabel(m.fullName, m.name) }))} />
-                    {init.models.length === 0 && <div className="problem">{t('The project has no classes to scaffold: add a model class first.')}</div>}
-                </div>
-            )}
-            {contextField}
-            {selected.viewOptions !== 'none' && (
+            {isIdentity ? identityFields : (
                 <>
-                    <h2>{t('Views')}</h2>
-                    {selected.viewOptions === 'controller' && <Check id="views" label={t('Generate views')} checked={generateViews} onChange={setGenerateViews} />}
-                    <Check id="scripts" label={t('Reference script libraries')} checked={referenceScripts} disabled={!viewsEnabled} onChange={setReferenceScripts} />
-                    <Check id="use-layout" label={t('Use a layout page')} checked={useLayout} disabled={!viewsEnabled} onChange={setUseLayout} />
-                    {layoutField(viewsEnabled && useLayout)}
-                </>
-            )}
-            {isIdentity && (
-                <>
-                    {layoutField(true)}
-                    <Check id="override-all" label={t('Override all files')} checked={overrideAll} onChange={setOverrideAll} />
-                    {!overrideAll && (
+                    {selected.usesEntityFramework && (
+                        <div className="field">
+                            <label htmlFor="model">{t('Model class')}</label>
+                            <Select id="model" value={model} onChange={value => { setModel(value); if (!nameEdited) { setName(defaultName(selected.id, value)); } }}
+                                options={init.models.map(m => ({ value: m.fullName, label: typeLabel(m.fullName, m.name) }))} />
+                            {init.models.length === 0 && <div className="problem">{t('The project has no classes to scaffold: add a model class first.')}</div>}
+                        </div>
+                    )}
+                    {contextFields}
+                    {selected.viewOptions !== 'none' && (
                         <>
-                            <div className="hint">{t('Choose files to override')}</div>
-                            <ul className="names" style={{ columns: 2, maxHeight: '30vh', overflowY: 'auto' }}>
-                                {init.identityFiles.map(file => (
-                                    <li key={file}>
-                                        <input id={`file-${file}`} type="checkbox" checked={files.includes(file)}
-                                            onChange={e => setFiles(list => e.target.checked ? [...list, file] : list.filter(f => f !== file))} />
-                                        <label htmlFor={`file-${file}`}>{file}</label>
-                                    </li>
-                                ))}
-                            </ul>
+                            <h2>{t('Views')}</h2>
+                            {selected.viewOptions === 'controller' && <Check id="views" label={t('Generate views')} checked={generateViews} onChange={setGenerateViews} />}
+                            <Check id="scripts" label={t('Reference script libraries')} checked={referenceScripts} disabled={!viewsEnabled} onChange={setReferenceScripts} />
+                            <Check id="use-layout" label={t('Use a layout page')} checked={useLayout} disabled={!viewsEnabled} onChange={setUseLayout} />
+                            {layoutField(viewsEnabled && useLayout, selected.viewOptions === 'pages' ? '~/Pages/Shared/_Layout.cshtml' : '~/Views/Shared/_Layout.cshtml')}
                         </>
                     )}
-                    <div className="field">
-                        <label htmlFor="user-class">{t('User class')}</label>
-                        <input id="user-class" type="text" value={userClass} placeholder="IdentityUser" onChange={e => setUserClass(e.target.value)} />
-                        <div className="hint">{t('Leave empty to use IdentityUser')}</div>
-                    </div>
-                    <Check id="overwrite" label={t('Overwrite existing files')} checked={overwrite} onChange={setOverwrite} />
+                    {nameField}
                 </>
             )}
-            {nameField}
             {errorBox}
-            <div className="buttons">
+            <ButtonBar>
                 <button className="action" disabled={busy} onClick={() => { setPage('choose'); setError(undefined); }}>{t('Back')}</button>
                 {cancel}
                 <button className="action primary" disabled={missing || busy} onClick={add}>{busy ? t('Adding...') : t('Add')}</button>
-            </div>
+            </ButtonBar>
         </>
     );
 };

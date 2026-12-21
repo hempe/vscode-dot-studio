@@ -2035,11 +2035,11 @@
         },
         {
           "command": "shinobi.http.sendRequest",
-          "when": "editorLangId == http"
+          "when": "editorLangId == http && resourceScheme != shinobi-http-response"
         },
         {
           "command": "shinobi.http.selectEnvironment",
-          "when": "editorLangId == http"
+          "when": "editorLangId == http && resourceScheme != shinobi-http-response"
         },
         {
           "command": "shinobi.endpoints.generateRequest",

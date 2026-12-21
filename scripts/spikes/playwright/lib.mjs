@@ -48,6 +48,21 @@ setInterval(async () => {
     process.exit(1);
 }, 10000).unref();
 
+// run-check.mjs: the check's time budget (budgets.json) is used up. Say the part and the Playwright calls still waiting, take a
+// screenshot and exit; run-check.mjs then kills VS Code and what else the check started
+if (process.send) {
+    process.on('message', async message => {
+        if (message?.type !== 'budget') return;
+        process.send({ type: 'budget-taken' });
+        const calls = [...pendingCalls.values()].map(call => `${call.name} (${call.at}, ${Math.round((Date.now() - call.since) / 1000)} s)`);
+        console.log(`FAIL  time budget of ${message.minutes} min used up${currentPart ? ` in the part "${currentPart}"` : ''}; ${calls.length ? `waiting on ${calls.join(', ')}` : 'no Playwright call running'}`);
+        const shot = join(shotsDir, `pw-budget-${(process.argv[1] ?? 'check').replace(/^.*[\\/]/, '').replace(/[^\w]+/g, '-')}.png`);
+        await Promise.race([lastWindow?.screenshot({ path: shot, timeout: 15000 }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 20000))]).catch(() => {});
+        process.exit(1);
+    });
+    process.channel?.unref(); // the channel must not keep a finished check running
+}
+
 /** Copy of the sample (Contoso) in /tmp with the given workspace settings and extra files (path below the folder -> text). */
 export function prepareWorkspace(settings = {}, files = {}) {
     const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
@@ -461,9 +476,10 @@ export async function openNuGetManager(win) {
  * A file's version may carry build metadata (`X.16.0.0+build.nupkg`, renamed after `dotnet pack`): the feed lists it with it and serves it without, as NuGet asks.
  * Options: `authorize(req)` false answers 401 (a feed that needs a token); `description(id)` the package's description; `nugetOrg: true` behaves as nuget.org does
  * for SemVer 2 versions (dotted prerelease labels, build metadata): search leaves them out without `semVerLevel=2.0.0`, the unversioned registration leaves them out,
- * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
+ * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. `packageTypes` (id -> type, e.g. `{ 'demo-tool': 'DotnetTool' }`; others are `Dependency`):
+ * a search with `packageType=` lists only the packages of that type, as nuget.org does. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
  */
-export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, nugetOrg = false } = {}) {
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, nugetOrg = false, packageTypes = {} } = {}) {
     const { createServer } = await import('node:http');
     const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
@@ -495,7 +511,10 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
         if (url.pathname === '/search') {
             const q = (url.searchParams.get('q') ?? '').toLowerCase();
             const all = !nugetOrg || url.searchParams.get('semVerLevel') === '2.0.0';
-            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length);
+            // `packageType=DotnetTool` as nuget.org: only the packages of that type (packageTypes: id -> type, else Dependency)
+            const type = url.searchParams.get('packageType')?.toLowerCase();
+            const typeOf = id => (Object.entries(packageTypes).find(([key]) => key.toLowerCase() === id.toLowerCase())?.[1] ?? 'Dependency').toLowerCase();
+            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length && (!type || typeOf(id) === type));
             return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
         }
         if ((m = /^\/(reg1?)\/([^/]+)\/index\.json$/.exec(url.pathname))) {
