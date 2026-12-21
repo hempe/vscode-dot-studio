@@ -79,6 +79,10 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 
 Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes up in it, and the tests that make the next fix cheaper. The `1.6` branch is made from the `v1.5.0` tag when the first fix for a released bug comes; until 1.5.0 is out, fixes go into 1.5. Released one or two days after 1.5.0 at the earliest, once its reports are in.
 
+**First, before any other 1.6 branch** (asked 2026-12-21; every open branch touches these files, so right after 1.5.0 is merged)
+
+- [ ] **No more `scripts/spikes/`**: the Playwright checks are no spike any more (129 checks, `lib.mjs`, budgets, the runner, CI) and move with `git mv` to `src/test/e2e/`, next to `src/test/unit/`; the finished Roslyn spike's `lsp.mjs` (an LSP client for probing the C# server) moves to `scripts/tools/lsp-probe.mjs`, its README's result is in `docs/history.md` already. Every reference follows: the Playwright workflows, `.gitignore`, `capture.sh`, CLAUDE.md, DEVELOPER.md, the docs pages, the website, the fixture READMEs, comments in `src/`. Spikes from now on live on `probe/...` branches only, their results in `docs/`
+
 **Fixes**
 
 - [ ] **Every bug reported on 1.5.0** (GitHub issues labelled bug, "affects 1.5.0"): fixed test first, a check where the bug was in the UI, its CHANGELOG line with the issue link
