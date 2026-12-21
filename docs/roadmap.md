@@ -122,6 +122,8 @@ Goal:
 
 3b. [ ] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
 
+3c. [ ] **The scaffolders Visual Studio has and we don't** (S-M; decided 2026-12-21): MVC View, Minimal API (endpoints, with and without Entity Framework) and Razor Component (Blazor) in Add > New Scaffolded Item..., with the folder and namespace of the clicked node like the others and each one run through the UI in check-scaffolding
+
 Stretch goal:
 
 4. [ ] **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
