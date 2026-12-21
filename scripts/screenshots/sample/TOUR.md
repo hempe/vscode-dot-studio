@@ -152,7 +152,7 @@ Undo: delete `Properties/PublishProfiles/` in Shop.Api.
 
 1. Right-click **Shop.Storefront** > **Set as Startup Project** (it can be one now; before 1.5 its SDK was treated as a library).
 2. Set a breakpoint in `AddApples` in `Pages/Cart.razor`.
-3. F5: the development server starts with the `http` profile, a Chromium-based browser opens at `http://localhost:5194`. Go to **Cart**, click **Add apples**: the breakpoint hits in VS Code, with the call stack and `items`, `total`.
+3. F5: the development server starts with the `http` profile, a Chromium-based browser opens at `http://localhost:5194`. Go to **Cart**, click **Add apples**: the breakpoint hits in VS Code, with the call stack; `items` and `total` are fields of the component: under `this` in Variables, or hover them.
 4. Stop: the app and the browser end. Ctrl+F5 runs it without the debugger in your default browser.
 
 With the Open VSX C# extension the workspace settings get `"csharp.wasm.debug.useVSDbg": false` (needed for its debugger). Without a Chromium-based browser: a message, and the app starts without the browser debugger.
