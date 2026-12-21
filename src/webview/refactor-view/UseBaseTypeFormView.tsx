@@ -33,14 +33,14 @@ export const UseBaseTypeFormView: React.FC<{
                         <label key={candidate.id} className={`target${candidate.id === targetId ? ' on' : ''}`} style={usable(candidate) ? undefined : { opacity: 0.6, cursor: 'default' }}>
                             <input type="radio" name="use-target" checked={candidate.id === targetId} disabled={!usable(candidate)} onChange={() => setTargetId(candidate.id)} />
                             <span>
-                                <div className="what">{candidate.name} <span style={{ opacity: 0.7, fontWeight: 400 }}>({candidate.kind}{candidate.where ? `, ${candidate.where}` : ''})</span></div>
+                                <div className="what">{candidate.name} <span style={{ color: 'var(--vscode-descriptionForeground)', fontWeight: 400 }}>({candidate.kind}{candidate.where ? `, ${candidate.where}` : ''})</span></div>
                                 <div className="where">{countText(candidate)}</div>
                             </span>
                         </label>
                     ))}
                 </div>
             </section>
-            <p style={{ opacity: 0.7 }}>
+            <p style={{ color: 'var(--vscode-descriptionForeground)' }}>
                 {t('Parameters, local variables and private fields of type {0} name the base type where everything done with them exists there.', form.typeName)}{' '}
                 {t('Values that are cast, tested with is, passed by ref, returned or passed on to something that needs {0} keep it.', form.typeName)}{' '}
                 {t('The result is compiled before it is applied; changes that would not compile are left out.')}

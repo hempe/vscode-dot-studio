@@ -36,6 +36,9 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     private readonly _packageVersions = new Map<string, number>();
     private _refreshTimer?: ReturnType<typeof setTimeout>;
     private readonly _evaluations: { dispose(): void };
+    private readonly _lateSources: () => void;
+    private readonly _latePackages = new Set<string>();
+    private _lateTimer?: ReturnType<typeof setTimeout>;
 
     /** @param _onFocus re-checks props files no watcher sees (outside the workspace) when an editor gets focus */
     constructor(
@@ -44,15 +47,52 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         private readonly _onFocus: () => Promise<void> = async () => { }
     ) {
         this._evaluations = ProjectItemsService.instance.onDidEvaluate(projectPath => this._packagesEvaluated(projectPath));
+        this._lateSources = NuGetV3Service.onLateSources(packageId => this._sourcesAnsweredLate(packageId));
         NuGetCustomEditorProvider.instance = this;
     }
 
     dispose(): void {
         this._evaluations.dispose();
+        this._lateSources();
+        if (this._lateTimer) {
+            clearTimeout(this._lateTimer);
+            this._lateTimer = undefined;
+        }
         if (this._refreshTimer) {
             clearTimeout(this._refreshTimer);
             this._refreshTimer = undefined;
         }
+    }
+
+    /**
+     * A feed that answered after the lists were read has the package too: the open editors get its versions (the Package source of
+     * Installed, Updates and Consolidate shows them) without reading the lists again; once per burst of late answers
+     */
+    private _sourcesAnsweredLate(packageId: string): void {
+        if (this._webviewPanels.size === 0) {
+            return;
+        }
+        this._latePackages.add(packageId);
+        if (this._lateTimer) {
+            return;
+        }
+        this._lateTimer = setTimeout(() => {
+            this._lateTimer = undefined;
+            const ids = [...this._latePackages];
+            this._latePackages.clear();
+            void (async () => {
+                // From the cache, which has the late feeds now, with Package Source Mapping applied as for the lists
+                const found = await Promise.all(ids.map(id => PackageBrowseService.getPackageDetails(id).catch(() => null)));
+                const packages = found.flatMap((details, i) => details?.sourceNames && details.sourceVersions
+                    ? [{ id: ids[i], sourceNames: details.sourceNames, sourceVersions: details.sourceVersions }] : []);
+                if (packages.length === 0) {
+                    return;
+                }
+                for (const { panel } of this._webviewPanels.values()) {
+                    sendToUi(panel.webview, { type: 'packageSourceVersions', payload: { packages } });
+                }
+            })();
+        }, 300);
     }
 
     /** New package versions of a project: the open editors show them (once per burst of evaluations) */

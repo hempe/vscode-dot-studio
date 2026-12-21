@@ -99,6 +99,8 @@ Browse, Installed (with transitive packages), Updates and Consolidate, per proje
 
 [NuGet](docs/nuget.md)
 
+**Manage .NET Tools...** on the solution: the same tabs for dotnet tools, the repository's (its tool manifest) and your global ones: install, update, uninstall, and restore a repository's tools when the solution opens. [.NET tools](docs/dotnet-tools.md)
+
 ### New projects and items
 
 Add New Project and Add New Item wizards like Visual Studio's, with every `dotnet new` template and its settings. In an empty folder, Create New Project starts a solution.

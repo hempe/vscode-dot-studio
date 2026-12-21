@@ -306,7 +306,17 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
             const message = event.data;
             switch (message.type) {
                 case 'init':
-                    setInit(message.payload);
+                    // A result is for the settings it ran with: a profile saved with other settings since drops it (a .tar.gz saved,
+                    // then a registry: the tab said Pushed)
+                    setInit(previous => {
+                        const settingsOf = (data: PublishInit | undefined, name: string) => {
+                            const found = data?.profiles.find(p => p.name === name);
+                            return found ? JSON.stringify([found.target, found.settings, found.container]) : undefined;
+                        };
+                        setStatus(current => Object.fromEntries(Object.entries(current)
+                            .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
+                        return message.payload;
+                    });
                     setSelected(current => message.payload.selected
                         ?? (message.payload.profiles.some(p => p.name === current) ? current : message.payload.profiles[0]?.name));
                     setMode('summary');

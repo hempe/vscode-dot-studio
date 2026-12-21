@@ -334,6 +334,9 @@ const resetRun = (ws, s) => {
             const framework = tree.getByRole('button', { name: 'Target Framework or Startup Profile' });
             check('the framework dropdown shows the profile', await s.waitFor(async () => (await framework.innerText({ timeout: 3000 }).catch(() => '')).includes(PROFILE), 10), await framework.innerText({ timeout: 3000 }).catch(() => ''));
             check('launch.json has the Startup compound with both projects', await s.waitFor(async () => /"compounds"[\s\S]*"Startup"/.test(s.launchJson()) && s.launchJson().includes(`${PROFILE}: Shop.Cli`), 20), s.launchJson());
+            // Shop.Web opens the browser (serverReadyAction): the C# extension's own modal certificate check is off in its entry
+            const webEntry = s.launchJson().match(new RegExp(`\\{[^{}]*"name": "${PROFILE}: Shop\\.Web"[\\s\\S]*?"presentation"`))?.[0] ?? '';
+            check(`"${PROFILE}: Shop.Web" has "serverReadyAction" and "checkForDevCert": false`, webEntry.includes('"serverReadyAction"') && webEntry.includes('"checkForDevCert": false'), webEntry);
             const dropdown = await s.runAndDebug();
             console.log(`      Run and Debug: ${JSON.stringify(dropdown)}`);
             check('the Run and Debug dropdown shows Startup', dropdown.selected === 'Startup', JSON.stringify(dropdown));

@@ -11,6 +11,7 @@
 //   (not the http profile Shop.Web had); the missing Aspire CLI is offered as a global .NET tool (Install Globally only, the AppHost's
 //   version 17.0.2); after the install it is in DOTNET_CLI_HOME/.dotnet/tools and Build on Shop.AppHost (a task) finds it: no ASPIRE009
 // - on Shop.Worker: no question, no new project; registered after shop-web, AddServiceDefaults() only; the startup project stays
+// - on Shop.Web again: "was registered ... already", nothing changes
 // - not on Shop.AppHost or Shop.ServiceDefaults
 // - `dotnet build Shop.slnx` (with that Aspire CLI on PATH) passes
 // Needs the .NET 10 SDK and nuget.org (templates, the CLI tool, the packages of the new projects). Linux and Windows.
@@ -56,8 +57,16 @@ try {
     await settle(win, tree);
 
     await part('menus', async () => {
-        check('Shop.Web has the entry', (await menuLabels(win, tree, 'Shop.Web', 'Add')).includes(ENTRY));
-        check('Shop.Worker has the entry', (await menuLabels(win, tree, 'Shop.Worker', 'Add')).includes(ENTRY));
+        // Each row's menu once its project is read (a slow runner: Windows CI run 50831064791 missed it on Shop.Worker); the labels in the message
+        const hasEntry = async name => {
+            let labels = [];
+            for (let i = 0; i < 3 && !(labels = await menuLabels(win, tree, name, 'Add')).includes(ENTRY); i++) await win.waitForTimeout(3000);
+            return labels;
+        };
+        const web = await hasEntry('Shop.Web');
+        check('Shop.Web has the entry', web.includes(ENTRY), JSON.stringify(web));
+        const worker = await hasEntry('Shop.Worker');
+        check('Shop.Worker has the entry', worker.includes(ENTRY), JSON.stringify(worker));
         const core = await menuLabels(win, tree, 'Shop.Core', 'Add');
         check('Shop.Core (a library) has not', core.length > 0 && !core.includes(ENTRY), JSON.stringify(core));
     });
@@ -124,6 +133,17 @@ try {
         const program = read('Shop.Worker/Program.cs');
         check('Shop.Worker/Program.cs calls AddServiceDefaults() and no MapDefaultEndpoints()', /builder\.AddServiceDefaults\(\);/.test(program) && !/MapDefaultEndpoints/.test(program), program);
         check('the startup project stays "Shop.AppHost: https"', await startup() === 'Shop.AppHost: https', await startup());
+        await clearToasts(win);
+    });
+
+    await part('again on a registered project: not added twice', async () => {
+        const appHostBefore = read('Shop.AppHost/AppHost.cs');
+        const projectBefore = read('Shop.Web/Shop.Web.csproj');
+        const programBefore = read('Shop.Web/Program.cs');
+        await contextMenu(win, tree, 'Shop.Web', ['Add', ENTRY]);
+        check('it says Shop.Web was registered already', !!await waitForToast(win, /Shop\.Web was registered in Shop\.AppHost already; it uses Shop\.ServiceDefaults/, 60), await toastText());
+        check('AppHost.cs, Shop.Web.csproj and Program.cs are unchanged', read('Shop.AppHost/AppHost.cs') === appHostBefore && read('Shop.Web/Shop.Web.csproj') === projectBefore
+            && read('Shop.Web/Program.cs') === programBefore, read('Shop.AppHost/AppHost.cs'));
         await clearToasts(win);
     });
 

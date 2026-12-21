@@ -8,18 +8,28 @@ import { SolutionService } from '../solution/solutionService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import {
-    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, efArgs, efBundleArgs, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
+    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, efArgs, efBundleArgs, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
     parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from './efArgs';
 import { t } from '../../core/i18n';
-import { ensureTool } from '../tools/toolInstallOffer';
+import { ensureTool, showFailure, toolsOutput } from '../tools/toolInstallOffer';
+import { findTool, updateTool } from '../tools/dotnetTools';
+import { ProjectItemsService } from '../project/items/projectItemsService';
+import { PackageBrowseService } from '../nuget/packageBrowseService';
+import { featureContext } from '../../features/loaders';
+import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
 
 /** What the Entity Framework commands need from VS Code and the tool; replaced in tests */
 export interface EfDeps {
-    /** Whether `dotnet ef` runs in `cwd`: found, restored from the tool manifest, or installed after asking */
-    ensureTool(cwd: string): Promise<boolean>;
+    /**
+     * Whether `dotnet ef` runs in `cwd`: found, restored from the tool manifest, or installed after asking (the newest of the
+     * project's EF Core major, see `efToolVersion.ts`)
+     */
+    ensureTool(cwd: string, project: string): Promise<boolean>;
     isExecutable(project: string): boolean;
     solutionStartup(): string | null;
+    /** The `--framework` for the project and its startup project (undefined: the tools' default), see `efFramework` */
+    framework(project: string, startupProject: string | undefined): string | undefined;
     /** The output of `dotnet ef dbcontext list` (it builds the project) */
     listContexts(args: string[], cwd: string): Promise<string>;
     askName(validate: (value: string) => string | undefined): Promise<string | undefined>;
@@ -44,7 +54,7 @@ export interface EfPickItem { readonly label: string; readonly description?: str
 export async function runEfAction(action: EfAction, project: string, deps: EfDeps = vscodeDeps): Promise<void> {
     const cwd = path.dirname(project);
     const name = path.basename(project, path.extname(project));
-    if (!await deps.ensureTool(cwd)) {
+    if (!await deps.ensureTool(cwd, project)) {
         return;
     }
 
@@ -53,18 +63,27 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         deps.warn(t("Entity Framework runs the startup project's configuration (connection string, services): {0} cannot start. Set the project that starts your application as startup project first.", name));
         return;
     }
-    const base = { project, startupProject: startup.startupProject };
+    const base = { project, startupProject: startup.startupProject, framework: deps.framework(project, startup.startupProject) };
 
     // The name first: asking which DbContext builds the project, which takes a moment
     let migrationName: string | undefined;
     if (action === 'addMigration') {
-        migrationName = await deps.askName(migrationNameProblem);
+        migrationName = await deps.askName(value => {
+            switch (migrationNameProblem(value)) {
+                case 'empty':
+                    return t('Enter a name');
+                case 'notClassName':
+                    return t('Use letters, digits and underscores, not starting with a digit (the name becomes a class name)');
+                default:
+                    return undefined;
+            }
+        });
         if (!migrationName) {
             return;
         }
     }
 
-    const contexts = parseDbContexts(await deps.listContexts(['ef', 'dbcontext', 'list', '--project', project, ...(startup.startupProject ? ['--startup-project', startup.startupProject] : [])], cwd).catch(() => ''));
+    const contexts = parseDbContexts(await deps.listContexts(efDbContextListArgs(base), cwd).catch(() => ''));
     let context: string | undefined;
     if (contexts.length > 1) {
         context = await deps.pick(contexts, t('Which DbContext of {0}?', name));
@@ -214,16 +233,57 @@ export async function readGeneratedScript(file: string, generate: () => Promise<
 
 let efOutput: vscode.OutputChannel | undefined;
 
+const EF_TOOL = 'dotnet-ef';
+const NOTED_KEY = 'shinobi.entityFramework.toolVersionNoted';
+
+const efToolDeps: EfToolDeps = {
+    efCoreVersion: async project => {
+        const evaluated = await ProjectItemsService.instance.evaluatePackages(project);
+        return evaluated ? efCoreVersion(evaluated.references) : undefined;
+    },
+    installed: async cwd => {
+        const found = await findTool(EF_TOOL, cwd);
+        return found && { version: found.version, scope: found.scope };
+    },
+    // `dotnet ef` runs (a global tool, a restored local one, or one on the PATH)
+    runs: cwd => execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false),
+    versions: async () => {
+        const details = await PackageBrowseService.getPackageDetails(EF_TOOL);
+        return details ? [...(details.versions ?? []), details.currentVersion].filter(Boolean) : [];
+    },
+    // The same install as for every tool: restored when the manifest lists it, else for the repository or globally after asking
+    install: async (cwd, question, version) => !!await ensureTool({ packageId: EF_TOOL, cwd, question, ...(version && { version }) }),
+    noted: key => (featureContext()?.workspaceState.get<string[]>(NOTED_KEY) ?? []).includes(key),
+    markNoted: key => {
+        const state = featureContext()?.workspaceState;
+        void state?.update(NOTED_KEY, [...(state.get<string[]>(NOTED_KEY) ?? []), key]);
+    },
+    askUpdate: async (message, button) => {
+        const notNow: vscode.MessageItem = { title: t('Not Now'), isCloseAffordance: true };
+        return (await vscode.window.showWarningMessage(message, { modal: true }, { title: button }, notNow))?.title === button;
+    },
+    update: async (cwd, scope, from, version) => {
+        const out = toolsOutput();
+        const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Updating {0}...', EF_TOOL) },
+            () => updateTool(EF_TOOL, scope, { cwd, from, version }));
+        out.appendLine(result.output);
+        if (result.code !== 0) {
+            void showFailure(t('Updating {0} failed.', EF_TOOL), out);
+            return false;
+        }
+        return true;
+    },
+};
+
 const vscodeDeps: EfDeps = {
-    // `dotnet ef` runs (a global tool, a restored local one, or one on the PATH); else the same install as for every tool
-    ensureTool: async cwd => await execDotnet(['ef', '--version'], { cwd, timeout: 30000 }).then(() => true, () => false)
-        || !!await ensureTool({
-            packageId: 'dotnet-ef',
-            cwd,
-            question: t("Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version."),
-        }),
+    ensureTool: (cwd, project) => ensureEfTool(cwd, project, efToolDeps),
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     solutionStartup: () => DebugConfigService.getStartupProject(),
+    framework: (project, startupProject) => {
+        const solution = SolutionService.getActiveSolution();
+        const frameworks = (file: string) => solution?.getProject(file)?.frameworks ?? [];
+        return efFramework(frameworks(project), startupProject ? frameworks(startupProject) : undefined, solution?.getActiveFramework());
+    },
     listContexts: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Looking for DbContexts...') },
         () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
     askName: validate => Promise.resolve(vscode.window.showInputBox({ prompt: t('Name of the migration'), placeHolder: t('AddCustomerTable'), validateInput: validate })),

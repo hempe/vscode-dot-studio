@@ -26,6 +26,8 @@ export const App: React.FC<{ api: RefactorApi }> = ({ api }) => {
             if (event.data?.type === 'form') {
                 setForm(event.data.form);
                 setPalette(event.data.palette);
+            } else if (event.data?.type === 'palette') {
+                setPalette(event.data.palette);
             }
         };
         const onKey = (event: KeyboardEvent) => {
