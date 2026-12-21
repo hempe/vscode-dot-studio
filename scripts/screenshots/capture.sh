@@ -561,15 +561,16 @@ if wants gif-hot-reload; then
     click 280 $(( $(shop_web_y) + 219 )); pause 1.5
     # (the mouse leaves the side bar's edge, which would stay highlighted)
     click 470 $(( $(shop_web_y) + 267 )); xdotool mousemove 1000 400; pause 14
-    # The edit in the editor, saved: the terminal reports the hot reload
-    click 900 300; key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
-    type_text " to Contoso"; key ctrl+s; pause 8
+    # The edit in the editor (a sentence before the </p> of line 9; the heading on line 8 comes from Labels.resx), saved: the
+    # terminal reports the hot reload
+    click 900 300; key ctrl+g; type_text "9"; key Return; key End; key Left Left Left Left
+    type_text " Fresh fruit every day."; key ctrl+s; pause 8
     record_stop hot-reload
     # Closing the terminal stops dotnet watch and the app
     command "Terminal: Kill the Active Terminal Instance" 5
     cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch|Shop[.]Web/bin" >/dev/null || break; sleep 1; done
-    if pgrep -af "[d]otnet-watch|Shop[.]Web/bin"; then echo "  dotnet watch is still running"; else echo "  dotnet watch stopped"; fi
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch[.]dll|$SOLUTION/src/Shop[.]Web/bin" >/dev/null || break; sleep 1; done
+    if pgrep -af "[d]otnet-watch[.]dll|$SOLUTION/src/Shop[.]Web/bin"; then echo "  dotnet watch is still running"; else echo "  dotnet watch stopped"; fi
     command "View: Close All Editors" 1
 fi
 
@@ -833,8 +834,9 @@ if wants gif-grpc; then
     record_start
     pause 0.5
     # Add > Service Reference...: the submenu's second group, after the six entries of the first (New Item... to New File)
-    click 165 "$y" 3; pause 1.5; click 280 $(( y + 77 )); pause 1.2; click 470 $(( y + 77 + 6 * 24 + 11 ))
-    pause 1.5
+    click 165 "$y" 3; pause 1.5; click 280 $(( y + 77 )); pause 1.2; click 520 $(( y + 77 + 6 * 24 + 11 ))
+    # (the mouse leaves the menu's place: at the side bar's edge it would keep the edge highlighted)
+    xdotool mousemove 1000 600; pause 1.5
     # The kind of service, the source, the URL, what to generate (Both comes first in a web project)
     type_text "gRPC"; pause 0.8; key Return; pause 1.5
     type_text "Enter URL"; pause 0.8; key Return; pause 1.5
@@ -860,7 +862,7 @@ if wants gif-grpc; then
     click 280 $(( y + 40 + 88 )); pause 0.3
     center_dialog; pause 2.5
     debug_shot grpc-dialog
-    click_dialog_button 2; pause 3
+    click_dialog_button 2; pause 6
     xdotool mousemove 1000 400; pause 1
     record_stop grpc
     command "Notifications: Clear All Notifications" 1
@@ -1742,7 +1744,7 @@ if wants scaffolding; then
     click 165 "$y" 3; pause 1.5
     click 280 $(( y + 77 )); pause 1.2
     debug_shot scaffolding-menu
-    click 470 $(( y + 77 + 3 * 24 ))
+    click 520 $(( y + 77 + 3 * 24 ))
     if wait_editor scaffolding; then
         pause 5
         close_panel
@@ -1751,10 +1753,11 @@ if wants scaffolding; then
         click 660 369; pause 1.5
         debug_shot scaffolding-tab
         double_click 660 369; pause 5
-        # Model class: Customer (the list starts with the first class in alphabetical order)
+        # Model class: Customer, the fourth in the list (BuildInfoGenerator, BulkDiscount, CatalogClient, Customer, ...:
+        # alphabetical, a class added to the sample before it moves it)
         click 1118 137; pause 1
         debug_shot scaffolding-list
-        key Down; key Return; pause 1.5
+        click 760 $(( 163 + 3 * 22 )); pause 1.5
         xdotool mousemove 1000 960; pause 1
         shot scaffolding
     fi
@@ -1773,7 +1776,7 @@ if wants publish-container; then
         # Target (the tab starts on Publish to a folder when the project has no profile): Container registry
         click 1118 137; pause 1
         debug_shot publish-container-list
-        key Down; key Return; pause 2
+        click 722 185; pause 2
         debug_shot publish-container-tab
         xdotool mousemove 1000 960; pause 1
         shot publish-container
@@ -1812,7 +1815,7 @@ if wants inline-values; then
     click 165 "$y" 3; pause 1.5
     click 280 $(( y + 219 )); pause 1.2
     debug_shot inline-values-menu
-    click 470 $(( y + 219 ))
+    click 520 $(( y + 219 ))
     for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:5280/api/products/ && break; sleep 1; done
     curl -s -o /dev/null --max-time 60 "http://localhost:5280/api/prices/Apples?quantity=12" &
     curl_pid=$!
