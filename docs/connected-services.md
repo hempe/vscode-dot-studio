@@ -13,8 +13,8 @@ The client is generated into `Connected Services/<Name>/` with Visual Studio's `
 ## WCF: update and remove
 
 Right-click the reference's folder (in Connected Services):
-- **Update Service Reference** generates the client again from its WSDL, for the project's current target framework. References Visual Studio made work too; options such as `messageContract` are kept in `ConnectedService.json`, where Visual Studio keeps them.
 - **Configure Service Reference...** opens Visual Studio's Configure WCF Web Service Reference dialog in an editor tab (see below).
+- **Update Service Reference** generates the client again from its WSDL, for the project's current target framework. References Visual Studio made work too; options such as `messageContract` are kept in `ConnectedService.json`, where Visual Studio keeps them, and so are the file's other entries (`GettingStartedDocument`), its byte order mark and its line ends.
 - **Remove Service Reference** deletes the reference's folder after asking; the WCF packages stay.
 
 ## WCF: configure
