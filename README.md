@@ -53,7 +53,7 @@ Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, the Ad
 
 The Solution Explorer has its own icon in the activity bar; the setting `shinobi.solutionExplorer.location` moves it to the side bar on the right, as in Visual Studio, or into VS Code's Explorer, under the files.
 
-![The context menu of a web project](docs/images/context-menu.png)
+![The context menu of a web project with its Add submenu open: New Item..., Existing Item..., Existing Item As Link..., New Scaffolded Item..., New Folder, New File, Service Reference... and .NET Aspire Orchestrator Support...](docs/images/context-menu.png)
 
 [Solution Explorer](docs/solution-explorer.md) · [Context menus](docs/context-menus.md) · [Keyboard shortcuts](docs/keyboard-shortcuts.md)
 
@@ -181,11 +181,15 @@ Projects that reference Entity Framework Core get an **Entity Framework** submen
 
 A `.resx` opens as a table, like Visual Studio's Resource Explorer: name, neutral value, a column per culture file (`Strings.de.resx`, `Strings.fr.resx`) and comment. Add, rename (in every culture file), remove and edit in place; missing translations are marked, with a filter for them. The XML keeps everything else as it was, and undo, save and Open XML work as in a text editor.
 
+![Labels.resx in the resource editor: Name, Neutral value, a "de German" column for Labels.de.resx and Comment; SoldOut has no German value and is marked "No value", the toolbar counts 6 resources and 1 with missing translations](docs/images/resx-editor.png)
+
 [Resource editor](docs/resx-editor.md)
 
 ### .http files and Endpoints Explorer
 
 Send the requests of a `.http` file with the **Send request** link above each one; the response (status, headers, body, time) opens beside the editor. The format is Visual Studio's: `@variables`, environments in `http-client.env.json` (chosen in the status bar) and `.user` files, named requests and their responses in later requests, `{{$guid}}`, `{{$datetime}}` and the other functions. **Endpoints Explorer** lists the minimal API and controller endpoints of your web projects; **Generate Request** writes one into the project's `.http` file. No other extension needed.
+
+![Shop.Api.http with a Send request link above each request; the response to GET /api/products/Apples (200 OK, headers, JSON body) in a tab beside it; Endpoints Explorer below the Solution Explorer lists Shop.Api's four endpoints](docs/images/http-files.png)
 
 [.http files and Endpoints Explorer](docs/http-files.md)
 

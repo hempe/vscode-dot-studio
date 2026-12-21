@@ -2,6 +2,8 @@
 
 A `.resx` file opens in a table, like Visual Studio's [Resource Explorer](https://learn.microsoft.com/visualstudio/ide/managing-application-resources-dotnet): one row per resource with its **Name**, the **Neutral value** (the `.resx` without a culture), a column per culture file next to it and the **Comment**. Double-click a `.resx` in the Solution Explorer (or VS Code's Explorer); a culture file such as `Strings.de.resx` opens the same table as `Strings.resx`.
 
+![Labels.resx in the resource editor: Name, Neutral value, a "de German" column for Labels.de.resx and Comment; SoldOut has no German value and is marked "No value", the toolbar counts 6 resources and 1 with missing translations](images/resx-editor.png)
+
 ## Culture files
 
 The culture files are the files of the same folder named `<name>.<culture>.resx`: `Strings.de.resx`, `Strings.de-CH.resx`, `Strings.zh-Hans.resx` next to `Strings.resx`. Each gets a column, headed with the culture and its language's name ("de", German). A name with a dot that is no culture .NET knows, such as `Errors.Validation.resx` or `Messages.Web.resx`, is a file of its own (as for MSBuild, which builds it into the main assembly, not a satellite assembly).

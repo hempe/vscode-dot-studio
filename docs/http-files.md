@@ -4,6 +4,8 @@ Visual Studio's `.http` file editor and its Endpoints Explorer: send the request
 
 The `.http` support works in any folder, also without a solution or a C# extension: it loads when the first `.http` or `.rest` file opens.
 
+![Shop.Api.http with a Send request link above each request; the response to GET /api/products/Apples (200 OK, headers, JSON body) in a tab beside it; Endpoints Explorer below the Solution Explorer lists Shop.Api's four endpoints](images/http-files.png)
+
 ## Sending a request
 
 Open a `.http` (or `.rest`) file. A **Send request** link shows above each request; click it, or run **HTTP: Send Request** from the Command Palette for the request at the cursor. The response opens in a read-only tab beside the editor (**Response &lt;file&gt;**, one per `.http` file, replaced by the next response):
