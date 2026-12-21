@@ -476,7 +476,8 @@ if wants gif-configuration-manager; then
     click 720 178; pause 1.5
     click 610 280; type_text "x64"; pause 1; click 999 280; pause 2
     debug_shot configuration-manager-table
-    click 1479 536; pause 2
+    # Shop.Worker's Build check box: the sixth project row (Shop.Api, Shop.Core, Shop.Generators, Shop.Storefront, Shop.Web, Shop.Worker)
+    click 1479 596; pause 2
     record_stop configuration-manager
     cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
     command "View: Close All Editors" 1
@@ -491,12 +492,14 @@ if wants gif-startup-projects; then
     # Opened before the recording starts: the tab takes a moment to load
     command "Configure Startup Projects..." 4
     record_start
-    # Multiple startup projects, then Start for Shop.Web and Shop.Worker, Apply (positions from the tab's layout)
+    # Multiple startup projects, then Start for Shop.Web and Shop.Worker (the fifth and sixth project rows, 34 px apart; Start
+    # is the second entry of the Action list, 44 px below it), Apply (positions from the tab's layout)
     click 502 195; pause 1.5
     debug_shot startup-projects-table
-    click 965 477; pause 1; click 900 521; pause 1
-    click 965 513; pause 1; click 900 561; pause 1
-    click 1547 676; pause 3
+    click 965 538; pause 1; click 900 582; pause 1
+    click 965 572; pause 1; click 900 616; pause 1
+    debug_shot startup-projects-set
+    click 1547 727; pause 3
     # What F5 starts now: the profile is in the picker
     command "Select Startup Profile..." 2
     pause 1; key Escape; pause 1
