@@ -15,7 +15,7 @@ table.exceptions tr:focus { outline: 1px solid var(--vscode-list-focusOutline, v
 table.exceptions tr.stopped td:last-child { font-weight: 600; }
 table.exceptions td { padding: 2px 8px; }
 table.exceptions .meta { color: var(--vscode-descriptionForeground); font-size: 0.9em; }
-table.exceptions td.actions { color: var(--vscode-descriptionForeground); white-space: nowrap; }
+table.exceptions td.actions { color: var(--vscode-descriptionForeground); }
 table.exceptions tr.selected .meta { color: inherit; }
 table.exceptions button.twisty { border: none; background: none; color: inherit; font: inherit; cursor: pointer; width: 16px; padding: 0; }
 /* like VS Code's input validation message: Light Modern's errorForeground on the page is below 4.5:1 */
@@ -23,6 +23,13 @@ table.exceptions button.twisty { border: none; background: none; color: inherit;
 /* the page's notes are dimmed with opacity, which takes the link in them below 4.5:1 in Light Modern */
 p.note { opacity: 1; color: var(--vscode-descriptionForeground); }
 `;
+
+/** A type name that may break after its dots, so a narrow tab does not scroll sideways (the text stays the same) */
+const TypeName: React.FC<{ name: string }> = ({ name }) => (
+    <>{name.split('.').map((part, index, parts) => (
+        <React.Fragment key={index}>{part}{index < parts.length - 1 && <>.<wbr /></>}</React.Fragment>
+    ))}</>
+);
 
 /** A checkbox that can show "some" (the root row when only some types break) */
 const TriState: React.FC<{ state: 'checked' | 'mixed' | 'unchecked'; label: string; onChange(value: boolean): void }> = ({ state, label, onChange }) => (
@@ -268,7 +275,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                                         onChange={event => toggle(name, event.target.checked)} />
                                 </td>
                                 <td style={{ paddingLeft: 28 }}>
-                                    {name}
+                                    <TypeName name={name} />
                                     {custom.has(name) && <span className="meta">{' '}{t('(added)')}</span>}
                                 </td>
                                 <td className="actions">{continues(name) ? t('Continue when unhandled in user code') : ''}</td>

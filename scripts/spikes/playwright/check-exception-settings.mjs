@@ -31,6 +31,8 @@ const IOE = 'System.InvalidOperationException';
 const ORDER = 'Demo.OrderException';
 const NSE = 'System.NotSupportedException';
 const TYPES = { 'IOE-MARK': IOE, 'ORDER-MARK': ORDER, 'NSE-MARK': NSE };
+/** Where a row is right-clicked: on the type name near the left; the row's middle can lie outside a narrow tab (CI's 1024x768 screen) */
+const ON_NAME = { x: 170, y: 8 };
 
 const PROGRAM = `using Lib;
 
@@ -205,7 +207,7 @@ async function runWith(kind) {
     /** The labels of a webview row's context menu, closed again */
     const menuOf = async row => {
         await row.scrollIntoViewIfNeeded();
-        await row.click({ button: 'right' });
+        await row.click({ button: 'right', position: ON_NAME });
         const menu = win.locator('.context-view .monaco-menu:visible').first();
         await menu.waitFor({ timeout: 8000 });
         const items = await menu.locator('.action-item').evaluateAll(items => items.map(item => ({
@@ -222,7 +224,7 @@ async function runWith(kind) {
     const setContinues = async (row, continues) => {
         if ((await rowContext(row)).exceptionContinuesUnhandled === continues) return;
         await row.scrollIntoViewIfNeeded();
-        await row.click({ button: 'right' });
+        await row.click({ button: 'right', position: ON_NAME });
         await pickMenu(win, ['Continue When Unhandled in User Code']);
         await waitFor(async () => (await rowContext(row)).exceptionContinuesUnhandled === continues, 5);
     };
@@ -423,7 +425,7 @@ async function runWith(kind) {
             await input.press('Enter');
             await waitFor(async () => await box('My.Other+Nested').count() > 0, 5);
             check(`${label}: a nested type is added, checked`, await box('My.Other+Nested').isChecked().catch(() => false));
-            await rowOf('My.Other+Nested').click({ button: 'right' });
+            await rowOf('My.Other+Nested').click({ button: 'right', position: ON_NAME });
             await pickMenu(win, ['Delete']);
             check(`${label}: Delete in the row's menu removes the added type`, await waitFor(async () => await box('My.Other+Nested').count() === 0, 5));
             const catalogMenu = await menuOf(rowOf(NSE));
@@ -470,7 +472,17 @@ async function chineseRun() {
     const { app, win } = await launch(ws, { csharp: 'open-vsx', args });
     try {
         await part('Chinese', async () => {
-            await openSolutionExplorer(win);
+            // Not lib's openSolutionExplorer: it looks for the activity bar item by its English label, which turns Chinese once the
+            // language pack is loaded (on Windows between its wait and the next look, run 50915907937). The Solution Explorer is open: its
+            // rows mean the extension is active, so Ctrl+Alt+E's when clause holds
+            let rows = false;
+            for (let i = 0; i < 120 && !rows; i++) {
+                for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
+                    if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) rows = true;
+                }
+                if (!rows) await win.waitForTimeout(500);
+            }
+            check('Chinese: the Solution Explorer shows its rows', rows);
             await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } }).catch(() => {});
             await win.keyboard.press('Control+Alt+e');
             const nls = JSON.parse(readFileSync(join(repo, 'package.nls.zh-cn.json'), 'utf8'));
@@ -482,7 +494,7 @@ async function chineseRun() {
             check('Chinese: the tab\'s title', (await editorTabs(win)).includes(zh('Exception Settings')), JSON.stringify(await editorTabs(win)));
             const body = await frame.locator('body').innerText();
             check('Chinese: the buttons', [zh('Restore to Default'), zh('Show only checked')].every(text => body.includes(text)), body.slice(0, 400));
-            await frame.locator('tr').filter({ hasText: IOE }).first().click({ button: 'right' });
+            await frame.locator('tr').filter({ hasText: IOE }).first().click({ button: 'right', position: ON_NAME });
             const menu = win.locator('.context-view .monaco-menu:visible').first();
             await menu.waitFor({ timeout: 8000 });
             const labels = (await menu.locator('.action-label').allTextContents()).map(text => text.trim()).filter(Boolean);

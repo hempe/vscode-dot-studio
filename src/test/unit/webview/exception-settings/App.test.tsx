@@ -65,6 +65,15 @@ describe('Exception Settings page: layout', () => {
         expect(screen.queryByText('Break When User-Unhandled')).toBeNull();
     });
 
+    it('fits a narrow tab: a type name may break after its dots, Continue when unhandled in user code may wrap (838 px in 668 on Windows, check-ui-polish)', () => {
+        setup(baseState({ settings: { overrides: { [IOE]: { userUnhandled: false } }, custom: [MINE] } }));
+        const name = row(IOE).querySelectorAll('td')[1];
+        expect(name.textContent).toBe(IOE);
+        expect(name.querySelectorAll('wbr')).toHaveLength(IOE.split('.').length - 1);
+        const style = document.querySelector('style')?.textContent ?? '';
+        expect(style).not.toMatch(/td\.actions \{[^}]*nowrap/);
+    });
+
     it('checks the types that break when thrown (the type\'s choice, else the Breakpoints section)', () => {
         setup(baseState({ settings: { overrides: { [IOE]: { thrown: true } }, custom: [MINE] }, editor: { thrown: { kind: 'only', types: [KNF] }, userUnhandled: ALL_TYPES } }));
         expect([IOE, KNF, ANE].map(name => thrownBox(name).checked)).toEqual([true, true, false]);
