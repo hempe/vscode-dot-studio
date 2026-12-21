@@ -14,8 +14,9 @@ table.exceptions tr.selected:focus td { background: var(--vscode-list-activeSele
 table.exceptions tr:focus { outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder)); outline-offset: -1px; }
 table.exceptions tr.stopped td:last-child { font-weight: 600; }
 table.exceptions td { padding: 2px 8px; }
-table.exceptions .meta { opacity: 0.7; font-size: 0.9em; }
-table.exceptions td.actions { opacity: 0.85; white-space: nowrap; }
+table.exceptions .meta { color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+table.exceptions td.actions { color: var(--vscode-descriptionForeground); white-space: nowrap; }
+table.exceptions tr.selected .meta { color: inherit; }
 table.exceptions button.twisty { border: none; background: none; color: inherit; font: inherit; cursor: pointer; width: 16px; padding: 0; }
 .add-row .problem { color: var(--vscode-errorForeground); align-self: center; }
 `;
