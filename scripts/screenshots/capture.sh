@@ -19,10 +19,10 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values}"
 GIF_FPS=8
 GIF_WIDTH=960
-DISPLAY_NUMBER=97
+DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
 WIDTH=1600
 HEIGHT=1000
 
@@ -99,9 +99,10 @@ wants() { [[ " $SCENES " == *" $1 "* ]]; }
 
 # Tree navigation with the Solution Explorer's own keys: the first click focuses the tree, typing jumps to a node
 # (type-to-find), Right expands it
-# The y of the first tree row: below the view title and the toolbar row of the Solution Explorer (109 since the toolbar lost its borders; a click
-# 26 px lower hit the second row, Solution Items, and expanded it in the shots)
-TREE_TOP=109
+# The y of the first tree row: below the view title, the Solution Explorer's own title row (since 1.5 the side bar also has
+# Endpoints Explorer, so each view gets one) and its toolbar row (109 before; a click 26 px lower hit the second row,
+# Solution Items, and expanded it in the shots)
+TREE_TOP=131
 tree_focus() { key ctrl+alt+l; pause 1; click 140 "$TREE_TOP"; }
 tree_open() { for name in "$@"; do type_text "$name"; pause 1.2; key Right; pause 1.5; done; }
 tree_select() { pause 1.2; type_text "$1"; pause 1.2; }
@@ -117,9 +118,11 @@ drag() {
     local i; for i in 1 2 3 4 5 6 7 8; do xdotool mousemove $(( $1 + ($3 - $1) * i / 8 )) $(( $2 + ($4 - $2) * i / 8 )); sleep 0.1; done
     sleep "${5:-1}"; xdotool mouseup 1; sleep 1
 }
-# Opens Shop.Web's context menu and clicks an entry by its offset below the click (from context-menu.png: the menu is taller
-# than the room below the row, so VS Code moves it up and its entries sit at fixed places; an entry added to the project
-# menu moves the ones above it. Manage NuGet Packages... 345, Publish... 594).
+# Opens Shop.Web's context menu and clicks an entry by its offset below the click (from context-menu.png; since 1.5's Add
+# submenu the menu fits below the row, so the offsets are from the row: an entry added to the project menu moves the ones
+# below it). Entries are 24 px apart, a separator adds 11: Edit Project File 18, Unload Project 42, Add 77, Cut 112,
+# Set Launch Profile... 171, Debug 219, Manage NuGet Packages... 254, Entity Framework 313, Publish... 503.
+# A submenu's first entry is level with its parent entry.
 # After Collapse All and opening the solution and src, rows are 20.6 px apart from TREE_TOP: the solution, Solution Items,
 # src, then src's projects in order.
 project_y() {
@@ -226,6 +229,8 @@ SOLUTION="$WORK/Contoso"
 (cd "$SOLUTION" && dotnet build Contoso.slnx -p:EmitCompilerGeneratedFiles=true -v q -nologo >/dev/null)
 # Recompile in VS Code, so the warnings come from its build (Error List, tree markers)
 touch "$SOLUTION/src/Shop.Core/Orders/Order.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
+# The sample's tool manifest (dotnet-ef): restored, so no scene shows the "Restore Tools" message of a fresh clone
+(cd "$SOLUTION" && dotnet tool restore >/dev/null)
 
 # VS Code runs without the session D-Bus and with its own password store: a file chooser or a keyring prompt would
 # otherwise come from the desktop's portal, on the user's real screen, not in Xvfb. The file dialogs are VS Code's own
@@ -337,9 +342,11 @@ if wants context-menu; then
     tree_focus
     tree_open Contoso src
     click 165 "$(shop_web_y)" 3
-    pause 2
+    pause 1.5
+    # The pointer on Add (77 px below the row, see shop_web_menu): Visual Studio's Add submenu opens beside the menu
+    xdotool mousemove 230 $(( $(shop_web_y) + 77 )); pause 2
     shot context-menu
-    key Escape
+    key Escape; key Escape
 fi
 
 if wants error-list; then
@@ -364,7 +371,7 @@ if wants nuget; then
     scene_start nuget
     reset
     # Manage NuGet Packages...
-    shop_web_menu 345
+    shop_web_menu 254
     if wait_editor nuget; then
         pause 15
         close_panel
@@ -391,7 +398,7 @@ if wants publish; then
     scene_start publish
     reset
     # Publish...
-    shop_web_menu 594
+    shop_web_menu 503
     if wait_editor publish; then
         pause 5
         close_panel
@@ -439,7 +446,7 @@ if wants gif-nuget; then
     scene_start gif-nuget
     reset
     record_start
-    shop_web_menu 345
+    shop_web_menu 254
     pause 10
     close_panel
     record_stop nuget
@@ -549,11 +556,11 @@ if wants gif-hot-reload; then
     tree_focus; tree_open Contoso src
     record_start
     pause 1
-    # Debug is 310 px below the project row (the menu is pushed up to fit the screen: the offsets are from context-menu.png); Start with dotnet watch (Hot Reload) is the third entry of its submenu
+    # Debug is 219 px below the project row (see shop_web_menu); Start with dotnet watch (Hot Reload) is the third entry of its submenu
     click 165 "$(shop_web_y)" 3; pause 1.5
-    click 280 $(( $(shop_web_y) + 310 )); pause 1.5
+    click 280 $(( $(shop_web_y) + 219 )); pause 1.5
     # (the mouse leaves the side bar's edge, which would stay highlighted)
-    click 470 $(( $(shop_web_y) + 358 )); xdotool mousemove 1000 400; pause 14
+    click 470 $(( $(shop_web_y) + 267 )); xdotool mousemove 1000 400; pause 14
     # The edit in the editor, saved: the terminal reports the hot reload
     click 900 300; key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
     type_text " to Contoso"; key ctrl+s; pause 8
@@ -594,8 +601,8 @@ CS
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Code Cleanup is 576 px below the project row (from the menu: one row above Sync Namespaces)
-    click 280 $(( $(project_y src Shop.Core) + 576 )); pause 12
+    # Code Cleanup is 456 px below the project row (from the menu of a class library: one row above Sync Namespaces)
+    click 280 $(( $(project_y src Shop.Core) + 456 )); pause 12
     record_stop code-cleanup
     rm -f "$SOLUTION/src/Shop.Core/Pricing/Rounding.cs"
     command "View: Close All Editors" 1
@@ -636,8 +643,8 @@ CS
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Sync Namespaces is 600 px below the project row, under Code Cleanup
-    click 280 $(( $(project_y src Shop.Core) + 600 )); pause 0.3
+    # Sync Namespaces is 480 px below the project row, under Code Cleanup
+    click 280 $(( $(project_y src Shop.Core) + 480 )); pause 0.3
     # The confirmation, drawn in the window: Sync, the second of two buttons (Cancel, Sync)
     center_dialog; pause 2.5
     debug_shot sync-namespaces-dialog
@@ -662,7 +669,7 @@ if wants gif-show-all-files; then
     record_start
     pause 2
     # The toolbar's Show All Files button (the fifth icon; the sixth, 386, is Preview Selected Items): Legacy, bin and obj appear greyed out
-    click 359 81; pause 2
+    click 359 103; pause 2
     # Legacy is the fourth row below the project (Dependencies, bin, Catalog, Legacy), Old.cs the fifth once it is open
     row_y=$(( $(project_y src Shop.Core) + 80 ))
     click 200 "$row_y"; key Right; pause 1.5
@@ -672,7 +679,7 @@ if wants gif-show-all-files; then
     click 200 "$row_y" 3; pause 1.5
     click 280 $(( row_y + 137 )); pause 3
     # Show All Files off again (bin and obj go, Old.cs is now one row higher), then Exclude From Project in the same slot
-    click 359 81; pause 2
+    click 359 103; pause 2
     row_y=$(( row_y - 20 ))
     click 200 "$row_y" 3; pause 1.5
     click 280 $(( row_y + 137 )); pause 3
@@ -700,20 +707,20 @@ if wants gif-drag-and-drop; then
     # MSBuild evaluated the project again)
     printf 'namespace Shop.Core;\n\npublic record Coupon(string Code, decimal Percent);\n' > "$SOLUTION/src/Shop.Core/Coupon.cs"
     sleep 5
-    # Rows now: 0 Contoso, 1 Solution Items, 2 src, 3 Shop.Core, 4 Dependencies, 5 Catalog, 6 Orders, 7 Pricing,
-    # 8 Coupon.cs, 9 Shop.Generators, 10 Shop.Web, 11 Shop.Worker, 12 tests, 13 tools
+    # Rows now: 0 Contoso, 1 Solution Items, 2 src, 3 Shop.Api, 4 Shop.Core, 5 Dependencies, 6 Catalog, 7 Orders, 8 Pricing,
+    # 9 Coupon.cs, 10 Shop.Generators, 11 Shop.Storefront, 12 Shop.Web, 13 Shop.Worker, 14 tests, 15 tools
     xdotool mousemove 1000 600; pause 2
     record_start
     pause 1
     # Coupon.cs onto Pricing (it opens while the pointer rests on it); the namespace question, drawn in the window:
     # Update Namespace, the third of three buttons (Skip, Cancel, Update Namespace), which opens the file
-    drag 70 "$(row_y 8)" 330 "$(row_y 7)" 1.5; pause 0.3
+    drag 70 "$(row_y 9)" 330 "$(row_y 8)" 1.5; pause 0.3
     center_dialog; pause 2.5
     debug_shot drag-and-drop-dialog
     click_dialog_button 3 3; pause 2.5
-    # Pricing is open now, Coupon.cs selected: 8 Discounts, 9 Coupon.cs, 10 PriceCalculator.cs, 11 Shop.Generators, ...,
-    # 15 tools. Shop.Generators onto the collapsed tools solution folder, which opens with it selected
-    drag 70 "$(row_y 11)" 330 "$(row_y 15)"; pause 3
+    # Pricing is open now, Coupon.cs selected: 9 Discounts, 10 Coupon.cs, 11 PriceCalculator.cs, 12 Shop.Generators, ...,
+    # 17 tools. Shop.Generators onto the collapsed tools solution folder, which opens with it selected
+    drag 70 "$(row_y 12)" 330 "$(row_y 17)"; pause 3
     xdotool mousemove 1000 400; pause 1
     record_stop drag-and-drop
     command "File: Save All" 1
@@ -825,8 +832,8 @@ if wants gif-grpc; then
     xdotool mousemove 1000 600; pause 2
     record_start
     pause 0.5
-    # Add Service Reference...: the last item of the second group
-    click 165 "$y" 3; pause 1.5; click 280 $(( y + 168 ))
+    # Add > Service Reference...: the submenu's second group, after the six entries of the first (New Item... to New File)
+    click 165 "$y" 3; pause 1.5; click 280 $(( y + 77 )); pause 1.2; click 470 $(( y + 77 + 6 * 24 + 11 ))
     pause 1.5
     # The kind of service, the source, the URL, what to generate (Both comes first in a web project)
     type_text "gRPC"; pause 0.8; key Return; pause 1.5
@@ -968,9 +975,11 @@ if wants add-new-item-solution; then
     scene_start add-new-item-solution
     reset
     tree_focus; tree_open Contoso
-    # The solution's menu: Add New Item... is the fourth entry; the template selected shows what it creates
+    # The solution's menu: Add (the first entry) > New Item... (the first of the submenu's second group); the template
+    # selected shows what it creates
     click 300 "$TREE_TOP" 3; pause 1.5
-    click 380 $(( TREE_TOP + 91 )); pause 6
+    click 380 $(( TREE_TOP + 19 )); pause 1.2
+    click 700 $(( TREE_TOP + 19 + 2 * 24 + 11 )); pause 6
     click 550 229; pause 1.5
     xdotool mousemove 1000 800; pause 0.5
     shot add-new-item-solution 1600x620+0+0
@@ -1068,9 +1077,9 @@ if wants gif-convert-cpm; then
     xdotool mousemove 1000 600; pause 2
     record_start
     pause 1
-    # Convert to Central Package Management... on the solution's menu (below Manage NuGet Packages...)
+    # Convert to Central Package Management... on the solution's menu (below Manage NuGet Packages... and Manage .NET Tools...)
     click 300 "$TREE_TOP" 3; pause 1.5
-    click 400 $(( TREE_TOP + 174 )); pause 0.5
+    click 400 $(( TREE_TOP + 102 )); pause 0.5
     # The question (Microsoft.NET.Test.Sdk in 17.14.0 and 17.14.1): Use the Highest Version is the default
     center_dialog; pause 4
     key Return; pause 0.5
@@ -1112,10 +1121,11 @@ if wants gif-entity-framework; then
     xdotool mousemove 1000 600; pause 2
     record_start
     pause 1
-    # Shop.Web's menu > Entity Framework (the menu is moved up to fit the screen: fixed positions) > Generate SQL Script...
+    # Shop.Web's menu > Entity Framework (313 px below the row, see shop_web_menu) > Generate SQL Script... (the fifth entry:
+    # Add Migration..., List Migrations, Update Database, Update Database to Migration..., Generate SQL Script...)
     click 165 "$y" 3; pause 1.5
-    click 260 616; pause 1.5
-    click 560 689; pause 2
+    click 260 $(( y + 313 )); pause 1.5
+    click 560 $(( y + 313 + 4 * 24 )); pause 2
     # dotnet ef lists the DbContexts and migrations (a few seconds, shown at the start only): left out of the GIF
     record_pause; sleep 7; record_start
     pause 1
@@ -1125,16 +1135,16 @@ if wants gif-entity-framework; then
     key Return; pause 3.5
     # Update Database to Migration...: the migrations with applied / not applied; InitialCreate runs in the terminal
     click 165 "$y" 3; pause 1.5
-    click 260 616; pause 1.5
-    click 560 665; pause 1
+    click 260 $(( y + 313 )); pause 1.5
+    click 560 $(( y + 313 + 3 * 24 )); pause 1
     record_pause; sleep 8; record_start
     pause 1.5
     key Down; pause 1; key Return; pause 6
     # Again (the menu left out): InitialCreate is applied now
     record_pause
     click 165 "$y" 3; pause 1.5
-    click 260 616; pause 1.5
-    click 560 665; sleep 9
+    click 260 $(( y + 313 )); pause 1.5
+    click 560 $(( y + 313 + 3 * 24 )); sleep 9
     record_start
     pause 3
     record_stop entity-framework
@@ -1663,6 +1673,158 @@ if wants gif-code-coverage; then
     command "View: Close All Editors" 1
     close_panel
     open_folder "$SOLUTION"
+fi
+
+if wants resx-editor; then
+    scene_start resx-editor
+    reset
+    # Shop.Web's Resources/Labels.resx next to Labels.de.resx: a column per culture, SoldOut has no German value (marked
+    # and counted)
+    tree_focus; tree_open Contoso src Shop.Web Resources
+    key ctrl+p; type_text "Labels.resx"; pause 1.5; key Return
+    if wait_editor resx-editor; then
+        pause 4
+        close_panel
+        xdotool mousemove 1000 960; pause 1
+        shot resx-editor
+    fi
+    command "View: Close All Editors" 1
+fi
+
+if wants http-files; then
+    scene_start http-files
+    reset
+    # Shop.Api runs without the debugger on its http profile's port, in its own process group (stop_app ends it)
+    setsid dotnet run --no-build --project "$SOLUTION/src/Shop.Api" --urls http://localhost:5280 >"$WORK/api.log" 2>&1 &
+    APP_PID=$!
+    for _ in $(seq 1 40); do curl -s -o /dev/null http://localhost:5280/api/products/ && break; sleep 1; done
+    key ctrl+p; type_text "Shop.Api.http"; pause 1.5; key Return; pause 4
+    # Endpoints Explorer opens below the Solution Explorer with Shop.Api's minimal API endpoints
+    command "Endpoints Explorer: Focus on Endpoints Explorer View" 3
+    close_panel
+    # Send request above the second request (GET {{Shop_Api_HostAddress}}/api/products/{{product}}, line 11): the
+    # response opens beside the editor
+    click 578 305; pause 5
+    xdotool mousemove 1000 990; pause 1
+    debug_shot http-files
+    shot http-files
+    stop_app
+    command "View: Close All Editors" 1
+    # Endpoints Explorer folded again (its title row), so the tree has its height in the next scenes
+    click 130 847; pause 1
+    debug_shot http-files-after
+fi
+
+if wants dotnet-tools; then
+    scene_start dotnet-tools
+    reset
+    # Installed, filtered to dotnet-ef (the sample's tool manifest has it; the filter also hides the global tools of the
+    # machine that takes the shot) and selected: the details show where it is installed and the command it provides
+    command ".NET: Manage .NET Tools..." 2
+    if wait_editor dotnet-tools; then
+        pause 6
+        close_panel
+        click 1000 153; type_text "dotnet-ef"; pause 2
+        click 700 270; pause 8
+        xdotool mousemove 1000 990; pause 1
+        shot dotnet-tools
+    fi
+    command "View: Close All Editors" 1
+fi
+
+if wants scaffolding; then
+    scene_start scaffolding
+    reset
+    tree_focus; tree_open Contoso src
+    y="$(shop_web_y)"
+    # Shop.Web > Add > New Scaffolded Item... (the submenu's fourth entry, after New Item..., Existing Item... and
+    # Existing Item As Link...)
+    click 165 "$y" 3; pause 1.5
+    click 280 $(( y + 77 )); pause 1.2
+    debug_shot scaffolding-menu
+    click 470 $(( y + 77 + 3 * 24 ))
+    if wait_editor scaffolding; then
+        pause 5
+        close_panel
+        # Razor Pages using Entity Framework (CRUD), the eighth scaffolder, opened: its page lists the sample's Customer and
+        # ShopDbContext
+        click 660 369; pause 1.5
+        debug_shot scaffolding-tab
+        double_click 660 369; pause 5
+        xdotool mousemove 1000 960; pause 1
+        shot scaffolding
+    fi
+    command "View: Close All Editors" 1
+fi
+
+if wants publish-container; then
+    scene_start publish-container
+    reset
+    # Publish..., New profile, Target: Container registry: the settings of Visual Studio's Docker Container Registry
+    # target with the .NET SDK build. Nothing is written (the tab is closed before Finish)
+    shop_web_menu 503
+    if wait_editor publish-container; then
+        pause 5
+        close_panel
+        # Target (the tab starts on Publish to a folder when the project has no profile): Container registry
+        click 1118 137; pause 1
+        type_text "Container"; key Return; pause 2
+        debug_shot publish-container-tab
+        xdotool mousemove 1000 960; pause 1
+        shot publish-container
+    fi
+    command "View: Close All Editors" 1
+fi
+
+if wants nuget-block-updates; then
+    scene_start nuget-block-updates
+    reset
+    # Shop.Web's manager on Installed, the context menu of a package: Block Updates
+    shop_web_menu 254
+    if wait_editor nuget-block-updates; then
+        pause 15
+        close_panel
+        # The first package (Microsoft.EntityFrameworkCore.Design, a newer version available): its menu
+        click 700 250; pause 2
+        click 700 250 3; pause 1.5
+        debug_shot nuget-block-updates-tab
+        shot nuget-block-updates
+    fi
+    key Escape
+    command "View: Close All Editors" 1
+fi
+
+if wants inline-values; then
+    scene_start inline-values
+    reset
+    # A breakpoint on the return of Quote.For (Shop.Api), Shop.Api started in the debugger (Debug > Start New Instance),
+    # then a price request: stopped there, the editor shows net, off and total at the ends of the lines
+    key ctrl+p; type_text "Quote.cs"; pause 1.5; key Return; pause 2
+    key ctrl+g; type_text "14"; key Return; pause 0.5
+    key F9; pause 1
+    tree_focus; tree_open Contoso src
+    y="$(project_y src Shop.Api)"
+    click 165 "$y" 3; pause 1.5
+    click 280 $(( y + 219 )); pause 1.2
+    debug_shot inline-values-menu
+    click 470 $(( y + 219 ))
+    for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:5280/api/products/ && break; sleep 1; done
+    curl -s -o /dev/null --max-time 60 "http://localhost:5280/api/prices/Apples?quantity=12" &
+    curl_pid=$!
+    pause 8
+    # The editor without the side bar and the panel, so the values at the ends of the lines fit
+    close_panel; key ctrl+b; pause 1
+    xdotool mousemove 1000 990; pause 1
+    debug_shot inline-values
+    shot inline-values 1600x430+0+35
+    key ctrl+b
+    key shift+F5; pause 3
+    kill "$curl_pid" 2>/dev/null || true
+    command "Debug: Remove All Breakpoints" 1
+    command "View: Close All Editors" 1
+    close_panel
+    # The side bar back on the Solution Explorer (the debugger showed Run and Debug)
+    key ctrl+alt+l; pause 1
 fi
 
 # --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
