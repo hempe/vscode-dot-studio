@@ -4,6 +4,7 @@
 Unreleased.
 ### Added
 - **The Error List in the status bar:** the Error List's errors and warnings next to Problems' counter, with the same icons (`⊗ 2 ⚠ 3`); a click opens the Error List, the tooltip says what is counted. It counts what the Error List lists, the last build's entries with the language server's live ones for open files, so it can differ from Problems' counter. Shown where the Error List is (a folder with .NET); `shinobi.errorList.statusBar` turns it off ([Error List](docs/error-list.md#in-the-status-bar)).
+- **More scaffolders in Add > New Scaffolded Item...:** Visual Studio's **Razor View - Empty** and **Razor View** (template Create, Delete, Details, Edit or List for a model class, an optional DbContext, partial view, script libraries and layout page) in projects with MVC; **API with read/write endpoints** with and without Entity Framework (a minimal API endpoints class mapped in `Program.cs`, Enable OpenAPI) in every web project; **Razor Component** and **Razor Components using Entity Framework (CRUD)** (template CRUD or one page, QuickGrid, the packages it needs) in Blazor projects. The files go into the clicked folder with its namespace like the other scaffolders; the Blazor generator, which always writes into `Components/Pages`, has its components moved there, and the `NotFound.razor` it overwrites is put back ([Scaffolding](docs/scaffolding.md)).
 
 ## 1.5.0
 Unreleased.

@@ -122,7 +122,7 @@ Goal:
 
 3b. [x] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
 
-3c. [ ] **The scaffolders Visual Studio has and we don't** (S-M; decided 2026-12-21): MVC View, Minimal API (endpoints, with and without Entity Framework) and Razor Component (Blazor) in Add > New Scaffolded Item..., with the folder and namespace of the clicked node like the others and each one run through the UI in check-scaffolding
+3c. [x] **The scaffolders Visual Studio has and we don't** (S-M; decided 2026-12-21): MVC View, Minimal API (endpoints, with and without Entity Framework) and Razor Component (Blazor) in Add > New Scaffolded Item..., with the folder and namespace of the clicked node like the others and each one run through the UI in check-scaffolding
 
 Stretch goal:
 

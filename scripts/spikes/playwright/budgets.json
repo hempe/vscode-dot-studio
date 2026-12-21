@@ -131,5 +131,6 @@
   "check-vs-basics.mjs": 5,
   "check-vscodium.mjs": 5,
   "check-watch-build-folder.mjs": 3,
-  "check-watchers-paths.mjs": 4
+  "check-watchers-paths.mjs": 4,
+  "check-scaffolding-more.mjs": 15
 }

@@ -111,7 +111,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Configure Service Reference dialog | Update regenerates from the stored address; edit `ConnectedService.json` | ❌ |
 | OpenAPI client | Microsoft deprecated `dotnet openapi` in .NET 10: use NSwag or Kiota | ❌ |
 | Entity Framework migrations (Package Manager Console) | Add Migration, Update Database, Remove Last Migration in the project's menu, over `dotnet ef` | ✅ |
-| Scaffolding ("New Scaffolded Item") | Add > New Scaffolded Item... on web projects and their folders: MVC and API controllers (empty, read/write, Entity Framework), Razor pages (empty, Entity Framework CRUD) and Identity, with `dotnet aspnet-codegenerator`; not MVC View, Area, Razor Component, Minimal API, Entra ID ([Scaffolding](scaffolding.md)) | ✅ |
+| Scaffolding ("New Scaffolded Item") | Add > New Scaffolded Item... on web projects and their folders: MVC and API controllers (empty, read/write, Entity Framework), Razor views (with MVC), minimal API endpoints (with and without Entity Framework), Razor pages (empty, Entity Framework CRUD), Razor components (empty, Entity Framework CRUD, with Blazor) and Identity, with `dotnet aspnet-codegenerator`; not MVC Area, Blazor Identity, Entra ID ([Scaffolding](scaffolding.md)) | ✅ |
 | SQL Server Object Explorer | Microsoft's SQL Server extension in VS Code | ➖ |
 
 ## Planned, and what changes it

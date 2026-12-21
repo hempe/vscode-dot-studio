@@ -25,6 +25,9 @@ function fakeDeps(overrides: Partial<ScaffoldDeps> = {}) {
         dotnet: async args => { events.push(`dotnet ${args.join(' ')}`); return { code: 0, output: 'Added Controller' }; },
         log: () => undefined,
         exists: file => file.endsWith('ProductsController.cs') && events.some(e => e.startsWith('dotnet')),
+        readText: () => undefined,
+        writeText: async () => undefined,
+        move: async () => undefined,
         open: async file => { events.push(`open ${file}`); },
         refresh: async () => { events.push('refresh'); },
         ...overrides,
@@ -108,6 +111,89 @@ describe('runScaffold', () => {
         expect(events.find(e => e.startsWith('packages'))).toBe('packages Microsoft.VisualStudio.Web.CodeGeneration.Design@10.0.3, Microsoft.EntityFrameworkCore.Tools@10.0.20, '
             + 'Microsoft.EntityFrameworkCore.Sqlite@10.0.20, Microsoft.AspNetCore.Identity.UI@10.0.20, Microsoft.AspNetCore.Identity.EntityFrameworkCore@10.0.20');
         expect(events.find(e => e.startsWith('dotnet'))).toBe(`dotnet aspnet-codegenerator -p ${project} identity -dc Shop.Web.Data.IdentityContext -dbProvider sqlite -fi Account.Login`);
+    });
+});
+
+describe('runScaffold: the 1.7 scaffolders', () => {
+    const blazorProject = path.join('/w', 'Shop.Blazor', 'Shop.Blazor.csproj');
+    const blazorDir = path.dirname(blazorProject);
+    const at = (...parts: string[]) => path.join(blazorDir, ...parts);
+    const crud: ScaffoldRequest = { scaffolder: 'razorComponentsEf', template: 'CRUD', model: 'Shop.Blazor.Models.Movie', dbContext: 'Shop.Blazor.Data.Ctx', provider: 'sqlite' };
+    const allPackages = async () => ['Microsoft.VisualStudio.Web.CodeGeneration.Design', 'Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.Sqlite',
+        'Microsoft.AspNetCore.Components.QuickGrid.EntityFrameworkAdapter', 'Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore'].map(id => ({ id, version: '10.0.1' }));
+
+    /** A file system: the generator writes the CRUD pages into Components/Pages/MoviePages and overwrites NotFound.razor */
+    function blazorFs(initial: Record<string, string>) {
+        const files = new Map(Object.entries(initial));
+        const extra: Partial<ScaffoldDeps> = {
+            exists: file => files.has(file),
+            readText: file => files.get(file),
+            writeText: async (file, text) => { files.set(file, text); },
+            move: async (from, to) => { const text = files.get(from)!; files.delete(from); files.set(to, text); },
+            dotnet: async args => {
+                if (args.includes('blazor')) {
+                    for (const page of ['Create', 'Delete', 'Details', 'Edit', 'Index']) {
+                        files.set(at('Components', 'Pages', 'MoviePages', `${page}.razor`), `@page "/movies/${page}"`);
+                    }
+                    files.set(at('Components', 'Pages', 'NotFound.razor'), 'generated');
+                }
+                return { code: 0, output: 'Added Blazor Page' };
+            },
+        };
+        return { files, extra };
+    }
+
+    it('Razor Components using EF: generated into Components/Pages, then moved into the clicked folder; the NotFound page the generator overwrites comes back', async () => {
+        const { files, extra } = blazorFs({ [at('Components', 'Pages', 'NotFound.razor')]: 'mine' });
+        const opened: string[] = [];
+        const { deps } = fakeDeps({ projectPackages: allPackages, ...extra, open: async file => { opened.push(file); } });
+        expect(await runScaffold(blazorProject, at('Components', 'Admin'), crud, deps)).toEqual({ kind: 'done' });
+        expect([...files.keys()].filter(f => f.endsWith('.razor')).sort()).toEqual([
+            ...['Create', 'Delete', 'Details', 'Edit', 'Index'].map(p => at('Components', 'Admin', 'MoviePages', `${p}.razor`)),
+            at('Components', 'Pages', 'NotFound.razor'),
+        ].sort());
+        expect(files.get(at('Components', 'Pages', 'NotFound.razor'))).toBe('mine');
+        expect(opened).toEqual([at('Components', 'Admin', 'MoviePages', 'Index.razor')]);
+    });
+
+    it('Razor Components using EF on Components/Pages: nothing to move; a NotFound page the generator adds stays', async () => {
+        const { files, extra } = blazorFs({});
+        const { deps } = fakeDeps({ projectPackages: allPackages, ...extra });
+        expect(await runScaffold(blazorProject, at('Components', 'Pages'), crud, deps)).toEqual({ kind: 'done' });
+        expect(files.has(at('Components', 'Pages', 'MoviePages', 'Index.razor'))).toBe(true);
+        expect(files.get(at('Components', 'Pages', 'NotFound.razor'))).toBe('generated');
+    });
+
+    it('Razor Components using EF: a page there already (in the folder or where the generator writes) is not overwritten', async () => {
+        const { extra } = blazorFs({ [at('Components', 'Pages', 'MoviePages', 'Edit.razor')]: 'mine' });
+        const { deps, events } = fakeDeps({ projectPackages: allPackages, ...extra });
+        expect(await runScaffold(blazorProject, at('Components', 'Admin'), crud, deps)).toEqual({ kind: 'error', message: 'Components/Pages/MoviePages/Edit.razor exists already.' });
+        expect(events.some(e => e.startsWith('dotnet'))).toBe(false);
+    });
+
+    it('Razor Component (empty): dotnet new razorcomponent, without the code generator or packages', async () => {
+        const ensured: string[] = [];
+        const { deps, events } = fakeDeps({ exists: () => false, ensureTool: async dir => { ensured.push(dir); return true; }, projectPackages: async () => [] });
+        expect(await runScaffold(blazorProject, at('Components', 'Shared'), { scaffolder: 'razorComponentEmpty', name: 'Banner' }, deps)).toEqual({ kind: 'done' });
+        expect(ensured).toEqual([]);
+        expect(events.filter(e => e.startsWith('ask') || e.startsWith('packages'))).toEqual([]);
+        expect(events.find(e => e.startsWith('dotnet'))).toBe('dotnet new razorcomponent -n Banner -o Components/Shared');
+    });
+
+    it('API with read/write endpoints: asks for the OpenAPI package with the code generation one', async () => {
+        const { deps, events } = fakeDeps({ projectPackages: async () => [], exists: () => false, versions: async () => ['10.0.3', '10.0.5'] });
+        await runScaffold(project, path.join('/w', 'Shop.Web', 'Endpoints'), { scaffolder: 'minimalApi', name: 'ProductEndpoints', model: 'Shop.Web.Product', openApi: true }, deps);
+        expect(events[0]).toBe('ask Scaffolding adds these packages to Shop.Web: | Microsoft.VisualStudio.Web.CodeGeneration.Design 10.0.5\nMicrosoft.AspNetCore.OpenApi 10.0.5 | Add Packages');
+        expect(events.find(e => e.startsWith('dotnet'))).toBe(`dotnet aspnet-codegenerator -p ${project} minimalapi -e ProductEndpoints -m Shop.Web.Product -outDir Endpoints -namespace Shop.Web -o`);
+    });
+
+    it('API with read/write endpoints and Razor View need a model; the view\'s DbContext is optional', async () => {
+        const { deps } = fakeDeps({ exists: () => false });
+        expect(await runScaffold(project, controllers, { scaffolder: 'minimalApi', name: 'ProductEndpoints', model: '' }, deps)).toEqual({ kind: 'error', message: 'Choose a model class.' });
+        expect(await runScaffold(project, controllers, { scaffolder: 'razorView', name: 'Index', template: 'List', model: '' }, deps)).toEqual({ kind: 'error', message: 'Choose a model class.' });
+        expect(await runScaffold(project, controllers, { scaffolder: 'razorView', name: 'Index', template: 'List', model: 'Shop.Web.Product' }, deps)).toEqual({ kind: 'done' });
+        expect(await runScaffold(project, controllers, { scaffolder: 'minimalApiEf', name: 'ProductEndpoints', model: 'Shop.Web.Product', dbContext: '' }, deps))
+            .toEqual({ kind: 'error', message: 'Choose a DbContext class or enter the name of a new one.' });
     });
 });
 

@@ -3,8 +3,8 @@ import { t } from '../../core/i18n';
 import { ScaffoldRequest } from '../../types/scaffolding';
 import { ProcessResult } from '../tools/dotnetTools';
 import {
-    NameProblem, PROVIDER_PACKAGES, codegeneratorArgs, generatedMainFile, nameProblem, packageVersion, requiredPackages,
-    scaffoldFailure, scaffolder,
+    BLAZOR_GENERATED_FOLDER, NameProblem, PROVIDER_PACKAGES, blazorPagesFolder, blazorTemplateFiles, codegeneratorArgs, generatedFiles, generatedMainFile,
+    nameProblem, packageVersion, requiredPackages, runsCodeGenerator, scaffoldFailure, scaffolder,
 } from './scaffolders';
 
 /** What scaffolding needs from VS Code, dotnet and NuGet; replaced in tests */
@@ -28,6 +28,11 @@ export interface ScaffoldDeps {
     dotnet(args: string[], cwd: string): Promise<ProcessResult>;
     log(text: string): void;
     exists(file: string): boolean;
+    /** A file's text, undefined when it cannot be read */
+    readText(file: string): string | undefined;
+    writeText(file: string, text: string): Promise<void>;
+    /** Moves a file, creating the target's folder */
+    move(from: string, to: string): Promise<void>;
     open(file: string): Promise<void>;
     refresh(projectPath: string): Promise<void>;
 }
@@ -39,6 +44,7 @@ export function nameProblemText(problem: NameProblem): string {
         case 'empty': return t('Enter a name.');
         case 'identifier': return t('The name must be a valid C# identifier (letters, digits and _, not starting with a digit).');
         case 'controllerSuffix': return t("A controller's name must end with 'Controller'.");
+        case 'componentCase': return t("A component's name must start with an uppercase letter.");
     }
 }
 
@@ -65,18 +71,25 @@ export async function runScaffold(projectPath: string, folder: string, request: 
         }
         request = { ...request, name: request.name!.trim() };
     }
-    if (info.usesEntityFramework && info.id !== 'identity' && !request.model?.trim()) {
+    if (((info.usesEntityFramework && info.id !== 'identity') || info.needsModel) && !request.model?.trim()) {
         return error(t('Choose a model class.'));
     }
     if (info.usesEntityFramework && !request.dbContext?.trim()) {
         return error(t('Choose a DbContext class or enter the name of a new one.'));
     }
     const mainFile = generatedMainFile(request, outDir);
-    if (info.id !== 'identity' && deps.exists(path.join(projectDir, mainFile))) {
-        return error(t('{0} exists already.', mainFile));
+    // The Razor components are written into Components/Pages/<Model>Pages first, then moved into the folder
+    const blazorFolder = `${BLAZOR_GENERATED_FOLDER}/${blazorPagesFolder(request.model)}`;
+    const blazorTarget = outDir ? `${outDir}/${blazorPagesFolder(request.model)}` : blazorPagesFolder(request.model);
+    const moveBlazor = info.id === 'razorComponentsEf' && blazorFolder !== blazorTarget;
+    const blazorFiles = info.id === 'razorComponentsEf' ? blazorTemplateFiles(request.template) : [];
+    const mustNotExist = [...generatedFiles(request, outDir), ...(moveBlazor ? blazorFiles.map(file => `${blazorFolder}/${file}`) : [])];
+    const existing = mustNotExist.find(file => deps.exists(path.join(projectDir, file)));
+    if (existing) {
+        return error(t('{0} exists already.', existing));
     }
 
-    if (!await deps.ensureTool(projectDir)) {
+    if (runsCodeGenerator(info.id) && !await deps.ensureTool(projectDir)) {
         return { kind: 'cancelled' };
     }
 
@@ -85,7 +98,7 @@ export async function runScaffold(projectPath: string, folder: string, request: 
     const fromReferences = await deps.referencedProjectPackages(projectPath);
     const has = (list: readonly { id: string }[], id: string) => list.some(p => p.id.toLowerCase() === id.toLowerCase());
     // The provider may come with a referenced project (the DbContext lives there); the other packages are needed in the project itself
-    const missing = requiredPackages(info, provider).filter(id => !has(own, id) && !(id === PROVIDER_PACKAGES[provider] && has(fromReferences, id)));
+    const missing = requiredPackages({ ...request, provider }).filter(id => !has(own, id) && !(id === PROVIDER_PACKAGES[provider] && has(fromReferences, id)));
     if (missing.length > 0) {
         const framework = await deps.framework(projectPath);
         const packages = await deps.progress(t('Looking up package versions...'), () => Promise.all(missing.map(async id =>
@@ -102,13 +115,27 @@ export async function runScaffold(projectPath: string, folder: string, request: 
         }
     }
 
-    const args = codegeneratorArgs(request, projectPath, outDir, await deps.namespaceOf(projectPath, folder));
+    const args = codegeneratorArgs(request, projectPath, outDir, runsCodeGenerator(info.id) ? await deps.namespaceOf(projectPath, folder) : undefined);
+    // The blazor generator (10.0) overwrites Components/Pages/NotFound.razor with its own: yours comes back afterwards
+    const notFound = path.join(projectDir, ...BLAZOR_GENERATED_FOLDER.split('/'), 'NotFound.razor');
+    const notFoundBefore = info.id === 'razorComponentsEf' && deps.exists(notFound) ? deps.readText(notFound) : undefined;
     deps.log(`dotnet ${args.join(' ')}`);
     const result = await deps.progress(t('Scaffolding {0}...', t(info.name)), () => deps.dotnet(args, projectDir));
     deps.log(result.output);
+    if (notFoundBefore !== undefined && deps.readText(notFound) !== notFoundBefore) {
+        await deps.writeText(notFound, notFoundBefore);
+    }
     const failure = scaffoldFailure(result.code, result.output);
     if (failure) {
         return error(t('Scaffolding failed: {0}', failure));
+    }
+    if (moveBlazor) {
+        for (const file of blazorFiles) {
+            const from = path.join(projectDir, ...blazorFolder.split('/'), file);
+            if (deps.exists(from)) {
+                await deps.move(from, path.join(projectDir, ...blazorTarget.split('/'), file));
+            }
+        }
     }
     await deps.refresh(projectPath);
     const opened = path.join(projectDir, mainFile);
