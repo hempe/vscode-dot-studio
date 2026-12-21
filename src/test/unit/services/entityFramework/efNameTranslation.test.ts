@@ -13,6 +13,7 @@ describe('Add Migration name refusal', () => {
             ensureTool: async () => true,
             isExecutable: () => true,
             solutionStartup: () => null,
+            framework: () => undefined,
             askName: async (check: (value: string) => string | undefined) => { validate = check; return undefined; },
         } as unknown as EfDeps;
         await runEfAction('addMigration', '/w/Web/Web.csproj', deps);
