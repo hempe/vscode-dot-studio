@@ -1,0 +1,21 @@
+﻿@page "/cart"
+
+<PageTitle>Cart</PageTitle>
+
+<h1>Cart</h1>
+
+<p role="status">@items item(s), @total.ToString("0.00") in total</p>
+
+@* Set a breakpoint in AddApples and press F5 on Shop.Storefront: it stops in the browser's WebAssembly code *@
+<button class="btn btn-primary" @onclick="AddApples">Add apples (1.50)</button>
+
+@code {
+    private int items;
+    private decimal total;
+
+    private void AddApples()
+    {
+        items++;
+        total += 1.50m;
+    }
+}

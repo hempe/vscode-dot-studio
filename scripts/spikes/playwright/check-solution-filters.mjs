@@ -1,5 +1,5 @@
 // Solution filters (.slnf) and Visual Studio's Unload/Reload in the real VS Code (docs/solution-explorer.md):
-// - opening Shop.slnf (Shop.Web, Shop.Core) from Open Solution...: only its projects show, the solution row has the funnel and "Shop (2 of 7 projects)"
+// - opening Shop.slnf (Shop.Web, Shop.Core) from Open Solution...: only its projects show, the solution row has the funnel and "Shop (2 of 9 projects)"
 // - Show / Hide Unloaded Projects on the solution
 // - Ctrl+click two unloaded projects, Reload Project: both load, the .slnf file is not touched (the session changes, not the file)
 // - Load Direct Dependencies on Shop.Web after Shop.Core was unloaded
@@ -25,7 +25,7 @@ const total = (readFileSync(join(ws.folder, 'Contoso.slnx'), 'utf8').match(/<Pro
 const shopFilter = join(ws.folder, 'Shop.slnf');
 writeFileSync(shopFilter, JSON.stringify({ solution: { path: 'Contoso.slnx', projects: ['src\\Shop.Web\\Shop.Web.csproj', 'src\\Shop.Core\\Shop.Core.csproj'] } }, null, 2) + '\n');
 const shopFilterText = readFileSync(shopFilter, 'utf8');
-const others = ['Shop.Generators', 'Shop.Worker', 'Shop.Core.NUnitTests', 'Shop.Core.Tests', 'Shop.Core.XUnit2Tests'];
+const others = ['Shop.Api', 'Shop.Generators', 'Shop.Storefront', 'Shop.Worker', 'Shop.Core.NUnitTests', 'Shop.Core.Tests', 'Shop.Core.XUnit2Tests'];
 
 let { app, win } = await launch(ws);
 try {
