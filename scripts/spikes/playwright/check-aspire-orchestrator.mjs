@@ -15,7 +15,8 @@
 // - not on Shop.AppHost or Shop.ServiceDefaults
 // - `dotnet build Shop.slnx` (with that Aspire CLI on PATH) passes
 // Needs the .NET 10 SDK and nuget.org (templates, the CLI tool, the packages of the new projects). Linux and Windows.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickInput, rowByName, modal, waitForToast,
@@ -33,8 +34,16 @@ process.env.DOTNET_NOLOGO = '1';
 process.env.PATH = process.env.PATH.split(delimiter).filter(dir => !['aspire', 'aspire.exe'].some(exe => existsSync(join(dir, exe)))).join(delimiter);
 // Where `dotnet tool install -g` puts it with this DOTNET_CLI_HOME
 const cliDir = join(home, '.dotnet', 'tools');
-const cliFile = join(cliDir, process.platform === 'win32' ? 'aspire.exe' : 'aspire');
+// Windows: the shim of Aspire.Cli 17.0.2 is aspire.cmd (CI run 50670671674), not aspire.exe
+const cliFiles = process.platform === 'win32' ? ['aspire.exe', 'aspire.cmd'].map(name => join(cliDir, name)) : [join(cliDir, 'aspire')];
 
+/** The extension's log of this run (all its files, in the profile's logs folder) */
+const extensionLog = () => {
+    const files = [];
+    const walk = dir => { for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) { const full = join(dir, entry.name); if (entry.isDirectory()) walk(full); else if (/shinobi/i.test(full) && entry.name.endsWith('.log')) files.push(full); } };
+    walk(join(ws.work, 'profile', 'logs'));
+    return files.map(file => readFileSync(file, 'utf8')).join('\n');
+};
 const read = file => existsSync(join(ws.folder, file)) ? readFileSync(join(ws.folder, file), 'utf8') : '';
 
 const { app, win } = await launch(ws);
@@ -91,7 +100,17 @@ try {
             && offer.buttons.includes('Install Globally') && !offer.buttons.includes('Install for this Repository'), JSON.stringify(offer && { text: offer.text, buttons: offer.buttons }));
         await offer?.press('Install Globally');
         check('it says the Aspire CLI is installed', !!await waitForToast(win, /The Aspire CLI is installed as a global \.NET tool; Shop\.AppHost builds with it now/, 300), await toastText());
-        check('the Aspire CLI is in DOTNET_CLI_HOME/.dotnet/tools', existsSync(cliFile));
+        // Where `dotnet tool install -g` put it, and what the extension saw (its log names the folder it put on PATH)
+        const listed = await sh(ws, 'dotnet tool list -g 2>&1');
+        console.log(`      dotnet tool list -g: ${listed.replace(/\s+/g, ' ').trim()}`);
+        for (const dir of [cliDir, join(userInfo().homedir, '.dotnet', 'tools')]) {
+            console.log(`      ${dir}: ${existsSync(dir) ? JSON.stringify(readdirSync(dir)) : 'missing'}`);
+        }
+        const logged = extensionLog().split(/\r?\n/).filter(line => /Aspire CLI|put on PATH/.test(line)).join(' | ');
+        console.log(`      the extension: ${logged || '(nothing logged)'}`);
+        check('the extension put that folder on PATH (for its terminals and tasks)', logged.toLowerCase().includes(`${cliDir} put on path`.toLowerCase()), logged);
+        check('dotnet tool list -g lists aspire.cli 17.0.2', /aspire\.cli\s+17\.0\.2\s+aspire/i.test(listed), listed);
+        check('the Aspire CLI is in DOTNET_CLI_HOME/.dotnet/tools', cliFiles.some(file => existsSync(file)));
         await clearToasts(win);
     });
 

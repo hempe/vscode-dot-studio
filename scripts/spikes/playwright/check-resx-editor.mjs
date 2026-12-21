@@ -261,6 +261,9 @@ try {
     });
 
     await part('a duplicate or empty name is refused', async () => {
+        // The saves of the part before settled (CI run 50684251520: this part's "unchanged" failed once on Linux)
+        await until(async () => await dirty() === 0);
+        await win.waitForTimeout(1000);
         const before = read('Strings.resx');
         const name = editor.getByTestId('name-Bye');
         await name.fill('greeting');
@@ -278,7 +281,9 @@ try {
         check('a refused add keeps the typed name and value', await editor.getByLabel('New name').inputValue() === 'bye' && await editor.getByLabel('New value').inputValue() === 'typed value');
         await editor.getByLabel('New name').fill('');
         await editor.getByLabel('New value').fill('');
-        check('the file is unchanged and not dirty', read('Strings.resx') === before && await dirty() === 0);
+        const unchanged = read('Strings.resx') === before;
+        check('the file is unchanged and not dirty', unchanged && await until(async () => await dirty() === 0, 5),
+            `${unchanged ? 'unchanged' : `changed: ${read('Strings.resx')}`}, dirty: ${await dirty()}, tabs: ${JSON.stringify(await editorTabs(win))}`);
     });
 
     await part('the filter', async () => {
@@ -373,6 +378,8 @@ try {
     });
 
     await part('the link of the Designer.cs note', async () => {
+        // The stand-in browser of lib.mjs is Linux-only: elsewhere the link would open a real browser
+        if (process.platform !== 'linux') { console.log('note: skipped, the stand-in browser is Linux-only'); return; }
         await editor.getByRole('link', { name: 'How to let dotnet build generate it' }).click();
         // VS Code asks first for a domain it doesn't trust yet; the URL then goes to the stand-in browser of lib.mjs (opened-urls.log)
         const opened = () => existsSync(join(ws.work, 'opened-urls.log')) ? readFileSync(join(ws.work, 'opened-urls.log'), 'utf8') : '';
