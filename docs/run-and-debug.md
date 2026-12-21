@@ -321,6 +321,8 @@ Checked on 2026-12-17 with VS Code 1.145.2 and `ms-dotnettools.csharp` 11.15.9, 
 
 While the debugger is stopped in C# code, the editor shows the values of the method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`, `name = "zebra"`), as Rider does, and updates them after each step. It works with both C# extensions, Microsoft's and the Open VSX one, without changing a setting:
 
+![Stopped on the return of Quote.For in Shop.Api: the values show at the ends of the lines, net = 18.00 and quantity = 12 on line 11, off = 1.800 on line 12, total = 16.200 on line 13](images/inline-values.png)
+
 ```csharp
 public static void Main(string[] args)        args = {string[0]}
 {

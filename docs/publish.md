@@ -36,6 +36,8 @@ Builds a container image of the project with the .NET SDK (no Dockerfile; Docker
 
 **New profile** > **Target** > **Container registry** asks for the settings below; **Finish** names the profile after the registry, as Visual Studio does (`localhost_5000.pubxml` for `localhost:5000`, `ContainerProfile.pubxml` without a registry). **Publish** runs `dotnet publish -p:PublishProfile=<Name>`, which builds the image with the SDK's `PublishContainer`. When it is done the tab says *Pushed `registry/image:tag`* with **Copy image name** (or *Loaded into the local Docker or Podman*, or *Saved* with **Open folder** for a file).
 
+![The Publish tab of Shop.Web with Target: Container registry: Registry (empty: the local Docker or Podman), Image name (shop-web by default), Tag latest, Base image (inferred from the project), Target runtime linux-x64, Configuration Release, and Save as a .tar.gz file instead](images/publish-container.png)
+
 | Setting | |
 |---|---|
 | Registry | The registry's host, `myregistry.azurecr.io`, `ghcr.io`, `localhost:5000`; no `https://`. Empty: the image goes to the local Docker or Podman |
