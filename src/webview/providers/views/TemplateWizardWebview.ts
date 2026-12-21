@@ -33,7 +33,7 @@ export class TemplateWizardWebview {
         #root { max-width: 1200px; }
         h1 { font-size: 1.4em; font-weight: 400; margin: 16px 0; }
         h2 { font-size: 1.1em; font-weight: 600; margin: 4px 0 8px; }
-        .toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
+        .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
         .toolbar input { flex: 1; }
         input[type=text], select {
             background: var(--vscode-input-background); color: var(--vscode-input-foreground);
@@ -70,7 +70,9 @@ export class TemplateWizardWebview {
         details { margin: 12px 0; }
         summary { cursor: pointer; }
         .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
-        button.action { padding: 5px 14px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; font: inherit; cursor: pointer;
+        /* 26px high like VS Code's buttons and the NuGet manager's (vscrui), whatever the font's line height (Segoe UI made 27) and the row
+           (a flex row stretched one to its text box's height) */
+        button.action { box-sizing: border-box; height: 26px; align-self: center; white-space: nowrap; flex: none; padding: 4px 14px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; font: inherit; line-height: 16px; cursor: pointer;
             background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
         button.action.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
         button.action:disabled { opacity: 0.5; cursor: default; }
@@ -85,7 +87,8 @@ export class TemplateWizardWebview {
         .note { opacity: 0.8; line-height: 1.4; }
         .names { list-style: none; margin: 0 0 12px; padding: 0; }
         .names li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-        .names .name, .names input { flex: 0 1 240px; min-width: 120px; }
+        /* text boxes only: a checkbox of a list (Identity's files) was 240px wide, its box far from its name */
+        .names .name, .names input[type=text] { flex: 0 1 240px; min-width: 120px; }
         .add-row { align-items: center; }
         .add-row input { flex: 0 1 240px; }
         table.grid { border-collapse: collapse; width: 100%; margin: 8px 0; }

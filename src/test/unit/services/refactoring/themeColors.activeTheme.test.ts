@@ -63,6 +63,13 @@ describe('colours of the active colour theme', () => {
         expect(activeSyntaxPalette()).toEqual({ keyword: '#0000ff', interface: '#00ffff', class: '#00ffff', method: '#ffff00' });
     });
 
+    it('finds a default theme by the name settings had before VS Code renamed it ("Default Light Modern" is now "Light Modern")', () => {
+        mockSettings.workbench = { colorTheme: 'Default Light Modern' };
+        installTheme([{ id: 'Light Modern', label: '%lightModernThemeLabel%', path: 'themes/light_modern.json' }]);
+        write('themes/light_modern.json', { tokenColors: [{ scope: 'entity.name.type', settings: { foreground: '#267f99' } }] });
+        expect(activeSyntaxPalette()).toEqual({ interface: '#267f99', class: '#267f99' });
+    });
+
     it('finds the theme by its label too', () => {
         mockSettings.workbench = { colorTheme: 'Pretty Label' };
         installTheme([{ label: 'Pretty Label', path: 'theme.json' }]);

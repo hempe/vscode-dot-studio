@@ -34,7 +34,7 @@ export const MoveTypeNamespaceFormView: React.FC<{
                 </datalist>
                 {!valid && <div className="error-text">{t('Not a valid namespace.')}</div>}
             </section>
-            <p style={{ opacity: 0.7 }}>
+            <p style={{ color: 'var(--vscode-descriptionForeground)' }}>
                 {t('Every place that uses the type gets the using it needs, and the type keeps the usings of what it used from its old namespace. The file stays where it is.')}{' '}
                 {t('The result is compiled before it is applied; if it would not compile nothing is changed and the errors are listed.')}
             </p>

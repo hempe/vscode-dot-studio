@@ -27,20 +27,23 @@ table.rx th { text-align: left; font-weight: 600; padding: 4px 6px; border-botto
 table.rx th .rx-culture { display: block; font-weight: normal; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
 table.rx td { padding: 1px 2px; border-bottom: 1px solid var(--vscode-widget-border, transparent); vertical-align: top; }
 table.rx col.rx-col-name { width: 18%; }
-table.rx col.rx-col-remove { width: 32px; }
+table.rx col.rx-col-remove { width: 64px; }
 table.rx tr:hover td { background: var(--vscode-list-hoverBackground); }
-.rx-cell { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; margin: 0; padding: 3px 4px;
+/* table.rx: wins over the page's input[type=text] (a name cell was a framed input box, the value cells were not) */
+table.rx .rx-cell { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; margin: 0; padding: 3px 4px;
     font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 2px; }
-.rx-cell:hover { border-color: var(--vscode-input-border, var(--vscode-panel-border)); }
-.rx-cell:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); }
-.rx-cell.rx-missing { background: var(--vscode-inputValidation-warningBackground, transparent); border-left: 2px solid var(--vscode-editorWarning-foreground, var(--vscode-inputValidation-warningBorder)); }
-.rx-cell.rx-missing::placeholder { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); font-style: italic; }
+/* a long text wraps and the cell grows with it (it was cut off after the first line) */
+table.rx textarea.rx-cell { field-sizing: content; }
+table.rx .rx-cell:hover { border-color: var(--vscode-input-border, var(--vscode-panel-border)); }
+table.rx .rx-cell:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); }
+table.rx .rx-cell.rx-missing { background: var(--vscode-inputValidation-warningBackground, transparent); border-left: 2px solid var(--vscode-editorWarning-foreground, var(--vscode-inputValidation-warningBorder)); }
+table.rx .rx-cell.rx-missing::placeholder { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); font-style: italic; }
 .rx-readonly { padding: 4px; color: var(--vscode-descriptionForeground); font-style: italic; overflow-wrap: anywhere; }
 .rx-name-only { padding: 4px; color: var(--vscode-descriptionForeground); }
-.rx-remove { background: none; border: none; color: inherit; cursor: pointer; padding: 4px; opacity: 0.6; }
-.rx-remove:hover, .rx-remove:focus-visible { opacity: 1; outline: 1px solid var(--vscode-focusBorder); }
+.rx-remove { background: none; border: none; color: var(--vscode-descriptionForeground); font: inherit; cursor: pointer; padding: 4px; }
+.rx-remove:hover, .rx-remove:focus-visible { color: var(--vscode-foreground); outline: 1px solid var(--vscode-focusBorder); }
 tfoot td { padding-top: 8px; border-bottom: none; }
-tfoot .rx-cell { border-color: var(--vscode-input-border, var(--vscode-panel-border)); background: var(--vscode-input-background); color: var(--vscode-input-foreground); }
+table.rx tfoot .rx-cell { border-color: var(--vscode-input-border, var(--vscode-panel-border)); background: var(--vscode-input-background); color: var(--vscode-input-foreground); }
 .rx-count { color: var(--vscode-descriptionForeground); }
 `;
 
