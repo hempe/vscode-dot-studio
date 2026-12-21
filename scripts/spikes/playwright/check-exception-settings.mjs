@@ -147,6 +147,13 @@ async function runWith(kind) {
         await win.waitForTimeout(1500);
         for (let i = 0; i < 3 && await paused(); i++) { await resume(); await win.waitForTimeout(700); }
     };
+    /** Changes made at a stop (as a user does): while every few hundred ms a stop comes, a stop takes the focus and closes a context
+     *  menu the check just opened; the stops of the settings before are continued afterwards (drain) */
+    const atStop = async change => {
+        await waitFor(paused, 10);
+        await change();
+        await drain();
+    };
     const start = async () => {
         // a session a failed part left running
         if (await toolbar().isVisible().catch(() => false)) await stopSession();
@@ -301,18 +308,20 @@ async function runWith(kind) {
             const all = await stops(6, 10);
             check(`${label}: every type breaking when user-unhandled (the category's menu): both swallowed exceptions stop, the caught one not`,
                 all.includes(ORDER) && all.includes(NSE) && !all.includes(IOE), JSON.stringify(all));
-            const menu = await menuOf(rowOf(ORDER));
-            const item = menu.find(entry => entry.label === 'Continue When Unhandled in User Code');
-            check(`${label}: a row's context menu has Continue When Unhandled in User Code, and Delete for an added type`, !!item && menu.some(entry => entry.label === 'Delete'), JSON.stringify(menu.map(entry => entry.label)));
-            await setContinues(rowOf(ORDER), true);
-            check(`${label}: the row shows Continue when unhandled in user code`, (await rowOf(ORDER).innerText()).includes('Continue when unhandled in user code'));
-            await drain();
+            await atStop(async () => {
+                const menu = await menuOf(rowOf(ORDER));
+                const item = menu.find(entry => entry.label === 'Continue When Unhandled in User Code');
+                check(`${label}: a row's context menu has Continue When Unhandled in User Code, and Delete for an added type`, !!item && menu.some(entry => entry.label === 'Delete'), JSON.stringify(menu.map(entry => entry.label)));
+                await setContinues(rowOf(ORDER), true);
+                check(`${label}: the row shows Continue when unhandled in user code`, (await rowOf(ORDER).innerText()).includes('Continue when unhandled in user code'));
+            });
             const notOrder = await stops(4, 10);
             check(`${label}: MEASURED a "!" condition on the user-unhandled filter: Continue on ${ORDER} leaves only ${NSE}`,
                 notOrder.length === 4 && notOrder.every(type => type === NSE), JSON.stringify(notOrder));
-            await setContinues(categoryRow(), true);
-            await setContinues(rowOf(ORDER), false);
-            await drain();
+            await atStop(async () => {
+                await setContinues(categoryRow(), true);
+                await setContinues(rowOf(ORDER), false);
+            });
             const onlyOrder = await stops(4, 10);
             check(`${label}: MEASURED a list condition on the user-unhandled filter: only ${ORDER} breaking when user-unhandled stops only on it`,
                 onlyOrder.length === 4 && onlyOrder.every(type => type === ORDER), JSON.stringify(onlyOrder));
