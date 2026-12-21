@@ -48,7 +48,7 @@ Look for: the same exact version is what Visual Studio reads as "no updates", so
 
 1. Right-click the solution > **Manage .NET Tools...** (next to Manage NuGet Packages...). Above the tabs: the manifest `.config/dotnet-tools.json` (click to open it).
 2. **Installed**: `dotnet-ef` 10.0.13, marked **Repository (tool manifest)** (and **not restored** on a machine that never restored it: then the solution opened with a message offering **Restore Tools**). Your global tools are listed too, marked **Global (for me only)**.
-3. Its details show the command `dotnet ef`. **Updates** offers a newer 10.0.x.
+3. Its details show the command `dotnet ef`. **Updates** offers the newest `dotnet-ef` (11.x at the time of writing, as Visual Studio's NuGet would); its **Version** list also has the newer 10.0.x, the one that matches the sample's EF Core 10 (Entity Framework notes the mismatch when the manifest has another major).
 4. **Browse**: search `csharpier`, **Install** for **Repository (tool manifest)**: it is added to `dotnet-tools.json`. **Uninstall** takes it out again.
 
 To see the after-a-clone message: `dotnet tool uninstall dotnet-ef` is not enough (the package stays cached); try it on a machine or user without `~/.nuget/packages/dotnet-ef/10.0.13`.
@@ -61,7 +61,7 @@ Right-click **Shop.Web** > **Entity Framework**:
 
 1. **List Migrations**: `InitialCreate`, marked **(Pending)** (no database yet).
 2. **Update Database** (asks first): creates `src/Shop.Web/shop.db`. List Migrations again: no longer pending.
-3. **Add Migration...** `AddCustomerPhone` after adding `public string? Phone { get; set; }` to `Models/Customer.cs`: a new file in `Migrations/`. **Update Database to Migration...** shows which are applied; pick `InitialCreate` to roll back (asks: data may be lost). **Remove Last Migration** removes it.
+3. **Add Migration...** `AddCustomerPhone` after adding `public string? Phone { get; set; }` to `Models/Customer.cs`: a new file in `Migrations/`. **Update Database to Migration...** shows which are applied: pick `AddCustomerPhone` (applied without a question), then in it again `InitialCreate` to roll back (asks: data may be lost). **Remove Last Migration** removes `AddCustomerPhone` (it is not applied any more).
 4. **Generate SQL Script...**: From **(initial)**, To the last one, not idempotent (SQLite can't): the script opens unsaved, like Visual Studio's `Script-Migration`.
 5. **Bundle Migrations...**: **This machine**, not self-contained: `efbundle` in this folder (ignored by git). `./efbundle --connection "Data Source=src/Shop.Web/shop.db"` applies the migrations.
 6. **Optimize DbContext**: `CompiledModels/` in Shop.Web. Delete the folder afterwards (the model changes with the next migration).
