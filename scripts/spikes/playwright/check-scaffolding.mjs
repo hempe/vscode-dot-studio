@@ -103,7 +103,7 @@ try {
             };
         });
         await contextMenu(win, tree, 'Controllers', ['Add', 'New Item...']);
-        const item = await findFrame(win, /Add New Item to Shop\.Web\/Controllers/, 60);
+        const item = await findFrame(win, /Add New Item to Shop\.Web[\\/]Controllers/, 60);
         await item.locator('[role=option]').first().waitFor({ timeout: 60000 });
         const itemLook = await measure(item);
         await item.getByRole('button', { name: 'Cancel', exact: true }).click();
