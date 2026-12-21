@@ -2,6 +2,8 @@
 
 Visual Studio's **Add > New Scaffolded Item...**: right-click a web project (one with the web SDK, `Microsoft.NET.Sdk.Web`) or one of its folders > **Add** > **New Scaffolded Item...**. A tab opens that looks like Add New Item: a search box and the category at the top, the scaffolders with an icon each, the description of the selected one; pick one and **Add** (or double-click it), fill in its page and **Add** again. The files go into the folder you right-clicked (the project's folder when you clicked the project) and the main one opens (the controller, `Index.cshtml` of the pages, Identity's `ScaffoldingReadMe.txt`).
 
+![Add New Scaffolded Item on Shop.Web, the page of Razor Pages using Entity Framework (CRUD): Model class Customer (Shop.Web.Models), DbContext class ShopDbContext (Shop.Web.Data), Database provider SQLite (the one the project uses), Reference script libraries and Use a layout page ticked](images/scaffolding.png)
+
 | Category | Scaffolder | What it asks | What it writes |
 |---|---|---|---|
 | MVC | **MVC Controller - Empty** | Controller name | A controller with an `Index` action |

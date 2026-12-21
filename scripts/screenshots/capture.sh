@@ -475,6 +475,7 @@ if wants gif-configuration-manager; then
     # Edit Platforms..., add x64 (the platform dropdown appears), then switch Build off for Shop.Worker
     click 720 178; pause 1.5
     click 610 280; type_text "x64"; pause 1; click 999 280; pause 2
+    debug_shot configuration-manager-table
     click 1479 536; pause 2
     record_stop configuration-manager
     cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
@@ -492,6 +493,7 @@ if wants gif-startup-projects; then
     record_start
     # Multiple startup projects, then Start for Shop.Web and Shop.Worker, Apply (positions from the tab's layout)
     click 502 195; pause 1.5
+    debug_shot startup-projects-table
     click 965 477; pause 1; click 900 521; pause 1
     click 965 513; pause 1; click 900 561; pause 1
     click 1547 676; pause 3
@@ -561,10 +563,10 @@ if wants gif-hot-reload; then
     click 280 $(( $(shop_web_y) + 219 )); pause 1.5
     # (the mouse leaves the side bar's edge, which would stay highlighted)
     click 470 $(( $(shop_web_y) + 267 )); xdotool mousemove 1000 400; pause 14
-    # The edit in the editor (a sentence before the </p> of line 9; the heading on line 8 comes from Labels.resx), saved: the
-    # terminal reports the hot reload
-    click 900 300; key ctrl+g; type_text "9"; key Return; key End; key Left Left Left Left
-    type_text " Fresh fruit every day."; key ctrl+s; pause 8
+    # The edit in the editor (a line of text after line 9, short enough to stay in view; the heading on line 8 comes from
+    # Labels.resx), saved: the terminal reports the hot reload. Escape closes the word suggestions
+    click 900 300; key ctrl+g; type_text "9"; key Return; key End; key Return
+    type_text "Fresh fruit every day."; key Escape; key ctrl+s; pause 8
     record_stop hot-reload
     # Closing the terminal stops dotnet watch and the app
     command "Terminal: Kill the Active Terminal Instance" 5
@@ -744,7 +746,10 @@ if wants gif-central-packages; then
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.11" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -1968,6 +1973,7 @@ if wants site-startup; then
     # Multiple startup projects, Start for Shop.Web and Shop.Worker; not applied (nothing written)
     command "Configure Startup Projects..." 4
     click 502 195; pause 1.5
+    debug_shot startup-projects-table
     click 965 477; pause 1; click 900 521; pause 1
     click 965 513; pause 1; click 900 561; pause 1
     xdotool mousemove 1000 900; pause 1
