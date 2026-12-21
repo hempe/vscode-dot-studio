@@ -402,10 +402,13 @@ await part('readme', async () => {
         await contextMenu(win, tree, 'Contoso', ['Build']);
         const privateRoot = join(tempRoot, `shinobi-dotnet-${userInfo().username}`);
         const slnfDir = join(privateRoot, 'slnf');
-        // this copy's filter (the folder keeps the filters of earlier runs with the same TMPDIR)
+        // this copy's filter (the folder keeps the filters of earlier runs with the same TMPDIR); Windows (CI run 50925600110): the path can
+        // have the drive letter in lower case (VS Code's fsPath) or forward slashes, and a filter can be read while it is still being written
+        const norm = path => String(path ?? '').replace(/\\/g, '/').replace(/^[a-z]:/i, drive => drive.toUpperCase());
+        const solutionOf = file => { try { return JSON.parse(readFileSync(file, 'utf8')).solution?.path; } catch { return undefined; } };
         const filter = () => existsSync(slnfDir) ? readdirSync(slnfDir).map(id => join(slnfDir, id, 'Contoso.slnf'))
-            .find(file => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).solution?.path?.startsWith(ws.folder)) : undefined;
-        check('the build got a solution filter in the private temp folder', await until(win, async () => !!filter(), 60), privateRoot);
+            .find(file => existsSync(file) && norm(solutionOf(file)).startsWith(norm(ws.folder))) : undefined;
+        check('the build got a solution filter in the private temp folder', await until(win, async () => !!filter(), 60), `${privateRoot}: ${existsSync(slnfDir) ? readdirSync(slnfDir).map(id => solutionOf(join(slnfDir, id, 'Contoso.slnf'))).join(', ') : 'no slnf folder'} (copy ${ws.folder})`);
         if (filter()) check('it leaves out Shop.Worker', !/Shop\.Worker/.test(readFileSync(filter(), 'utf8')) && /Shop\.Core/.test(readFileSync(filter(), 'utf8')), readFileSync(filter(), 'utf8'));
         if (process.platform !== 'win32') check('the private temp folder is mode 700', (statSync(privateRoot).mode & 0o777) === 0o700, (statSync(privateRoot).mode & 0o777).toString(8));
     } finally {
