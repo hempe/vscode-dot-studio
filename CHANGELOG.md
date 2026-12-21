@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+Unreleased.
+### Added
+- **The Error List in the status bar:** the Error List's errors and warnings next to Problems' counter, with the same icons (`⊗ 2 ⚠ 3`); a click opens the Error List, the tooltip says what is counted. It counts what the Error List lists, the last build's entries with the language server's live ones for open files, so it can differ from Problems' counter. Shown where the Error List is (a folder with .NET); `shinobi.errorList.statusBar` turns it off ([Error List](docs/error-list.md#in-the-status-bar)).
+
 ## 1.5.0
 Unreleased.
 ### Added

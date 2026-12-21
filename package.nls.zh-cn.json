@@ -93,6 +93,7 @@
   "config.shinobi.diagnostics.showErrors.description": "在错误列表中显示错误，并在解决方案资源管理器中标记它们（错误列表的“错误”开关）",
   "config.shinobi.diagnostics.showWarnings.description": "在错误列表中显示警告，并在解决方案资源管理器中标记它们（错误列表的“警告”开关）",
   "config.shinobi.diagnostics.showInfos.description": "在错误列表中显示信息和建议（编辑器中的 ··· 提示，Visual Studio 的“消息”），并在解决方案资源管理器中标记它们（错误列表的“消息”开关）",
+  "config.shinobi.errorList.statusBar.markdownDescription": "在状态栏中显示错误列表的错误和警告数（上次生成的结果，加上语言服务器对已打开文件的实时结果，因此可能与“问题”的计数不同）。单击可显示错误列表。",
   "config.shinobi.solutionExplorer.diagnostics.showInfos.description": "同时也在解决方案资源管理器中标记信息和建议（编辑器中的 ··· 提示，Visual Studio 的“消息”）；错误和警告始终会被标记",
   "configuration.2.title": "运行与调试",
   "config.shinobi.debug.console.markdownDescription": "由 F5、Ctrl+F5、启动新实例和启动配置文件启动的程序在何处读写控制台。下次启动时生效。",

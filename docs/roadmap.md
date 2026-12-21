@@ -120,7 +120,7 @@ Goal:
 2. [ ] **Exception Settings window** (M, probe 2026-12-17 `docs/superpowers/plans/2026-12-17-exception-settings-probe.md` on branch `probe/exception-settings`): Visual Studio's list of exception types to break on (thrown / user-unhandled), plus Break when this type is thrown / Don't break on this type from an exception stop; today the Breakpoints section's filters with a condition
 3. [ ] **Configure Service Reference** (S-M): change a WCF reference's address and options (namespace, collection types, reuse types) like Visual Studio's dialog, instead of editing `ConnectedService.json`
 
-3b. [ ] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
+3b. [x] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
 
 3c. [ ] **The scaffolders Visual Studio has and we don't** (S-M; decided 2026-12-21): MVC View, Minimal API (endpoints, with and without Entity Framework) and Razor Component (Blazor) in Add > New Scaffolded Item..., with the folder and namespace of the clicked node like the others and each one run through the UI in check-scaffolding
 

@@ -36,7 +36,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Visual Studio | Here | |
 |---|---|---|
 | Build, Rebuild, Clean, Ctrl+Shift+B | The same, from the tree, the toolbar and the keys; unloaded projects left out | ✅ |
-| Error List | A sortable, filterable table; the Solution Explorer marks files, folders and projects. Errors come from the last build; for open files the language server's live results replace the build's, as in Visual Studio's "Build + IntelliSense" | ≈ |
+| Error List | A sortable, filterable table; the Solution Explorer marks files, folders and projects. Errors come from the last build; for open files the language server's live results replace the build's, as in Visual Studio's "Build + IntelliSense"; its error and warning counts are in the status bar, a click opens it | ≈ |
 | F5 / Ctrl+F5, Start New Instance | The same, through VS Code's Run and Debug with a `Startup` configuration | ✅ |
 | Blazor WebAssembly: F5 debugs the app in the browser | The same for a standalone app and a Blazor Web App's server, in the first Chromium-based browser installed (Edge, Chrome, Chromium, Brave, Vivaldi, Opera); no browser dropdown. See [Blazor WebAssembly](run-and-debug.md#blazor-webassembly) | ≈ |
 | .NET Aspire: F5 on the AppHost, the dashboard, breakpoints in the services | F5 and Ctrl+F5 start the AppHost and open the dashboard logged in; breakpoints in the services need Microsoft's C# extension with Microsoft's Aspire extension, otherwise only the AppHost is debugged. See [.NET Aspire](run-and-debug.md#net-aspire) | ≈ |

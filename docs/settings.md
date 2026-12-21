@@ -43,6 +43,7 @@ A new setting of the extension shows in the tab without further work: the page c
 | `shinobi.diagnostics.showErrors` | `true` | Errors in the Error List and the Solution Explorer (the Error List's Errors toggle) |
 | `shinobi.diagnostics.showWarnings` | `true` | Warnings, likewise (Warnings toggle) |
 | `shinobi.diagnostics.showInfos` | `false` | Infos and suggestions, Visual Studio's "Messages" (Messages toggle); replaces `shinobi.solutionExplorer.diagnostics.showInfos` |
+| `shinobi.errorList.statusBar` | `true` | The Error List's error and warning counts in the status bar; a click shows the Error List |
 
 ### Run & Debug
 

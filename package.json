@@ -213,6 +213,11 @@
             "default": false,
             "description": "%config.shinobi.diagnostics.showInfos.description%"
           },
+          "shinobi.errorList.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.errorList.statusBar.markdownDescription%"
+          },
           "shinobi.solutionExplorer.diagnostics.showInfos": {
             "type": "boolean",
             "default": false,

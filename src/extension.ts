@@ -9,6 +9,7 @@ import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
 import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
+import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
@@ -159,6 +160,8 @@ export function activate(context: vscode.ExtensionContext) {
     const updateDotnetContext = async () => {
         const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
         await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
+        // The Error List's counts in the status bar: where the Error List view is (after the await: made by then, see below)
+        errorListStatusBar.setDotnetWorkspace(has);
         // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
         // (after the await above: activate() has made loadTestExplorer by then)
         if (has) {
@@ -230,6 +233,8 @@ export function activate(context: vscode.ExtensionContext) {
         errorList,
         vscode.window.registerWebviewViewProvider(ERROR_LIST_VIEW, errorList, { webviewOptions: { retainContextWhenHidden: true } })
     );
+    const errorListStatusBar = new ErrorListStatusBar(diagnosticsService);
+    context.subscriptions.push(errorListStatusBar);
 
     const iconThemeService = new IconThemeService();
     context.subscriptions.push(iconThemeService);
