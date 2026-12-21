@@ -156,12 +156,21 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
     // A link the check clicks (a docs link in a webview: Electron's openExternal runs xdg-open) must not open the browser of the
     // desktop session the check was started from (2026-12-20: docs/resx-editor.md opened on the user's screen). A stand-in xdg-open
     // writes the URL to <work>/opened-urls.log instead.
+    // A check with its own recording stand-in first in PATH (a folder under the temp root: check-dotnet-watch, check-startup-profiles)
+    // keeps it: put in front of it, this one took the URLs the check waits for.
+    const firstXdgOpen = (process.env.PATH ?? '').split(':').find(dir => dir && existsSync(join(dir, 'xdg-open')));
+    const ownStandIn = process.platform === 'linux' && !!firstXdgOpen && firstXdgOpen.startsWith(tempRoot);
     const noBrowser = join(work, 'no-browser');
-    if (process.platform === 'linux') {
+    if (process.platform === 'linux' && !ownStandIn) {
         mkdirSync(noBrowser, { recursive: true });
-        for (const name of ['xdg-open', 'gio', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
-            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${join(work, 'opened-urls.log')}'\n`, { mode: 0o755 });
+        const log = join(work, 'opened-urls.log');
+        for (const name of ['xdg-open', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
+            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${log}'\n`, { mode: 0o755 });
         }
+        // gio only for `gio open`: Electron's shell.trashItem runs `gio trash` (Delete in the tree), which must still reach the real gio
+        const realGio = (process.env.PATH ?? '').split(':').map(dir => join(dir || '.', 'gio')).find(file => existsSync(file));
+        writeFileSync(join(noBrowser, 'gio'), `#!/bin/sh\nif [ "$1" = open ]; then echo "$@" >> '${log}'; exit 0; fi\n`
+            + (realGio ? `exec '${realGio}' "$@"\n` : 'exit 1\n'), { mode: 0o755 });
     }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     const code = process.env.CODE_EXECUTABLE;
@@ -178,7 +187,7 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         ],
         env: {
             ...process.env, WAYLAND_DISPLAY: '',
-            ...(process.platform === 'linux' ? { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') } : {}),
+            ...(process.platform === 'linux' && !ownStandIn ? { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') } : {}),
             ...env,
         },
         timeout: 60000,
