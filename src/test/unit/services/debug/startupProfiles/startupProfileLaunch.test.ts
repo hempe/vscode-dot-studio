@@ -177,6 +177,18 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         expect(env.warnings).toEqual(['The startup profile "Both" names projects the solution does not have, they are skipped: Gone/Gone.csproj']);
     }, 60000);
 
+    it("a project that opens the browser gets checkForDevCert false, so the C# extension's blocking certificate dialog does not stop the profile", async () => {
+        apiPath = writeProject('Api', 'net10.0', {
+            https: { commandName: 'Project', launchBrowser: true, applicationUrl: 'https://localhost:7275' },
+        });
+        await activate();
+
+        const api = launchJson().configurations[0];
+        expect(api.serverReadyAction).toBeDefined();
+        expect(api.checkForDevCert).toBe(false);
+        expect(launchJson().configurations[1]).not.toHaveProperty('checkForDevCert');
+    }, 60000);
+
     it('adds the presentation fields to a launch.json written without them (0.1.1)', async () => {
         await activate();
         const strip = (item: any) => { const { presentation: _presentation, ...rest } = item; return rest; };

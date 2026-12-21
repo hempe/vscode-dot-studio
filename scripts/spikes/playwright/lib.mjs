@@ -5,7 +5,7 @@ import { exec, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const repo = resolve(import.meta.dirname, '../../..');
 
@@ -156,21 +156,17 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
     // A link the check clicks (a docs link in a webview: Electron's openExternal runs xdg-open) must not open the browser of the
     // desktop session the check was started from (2026-12-20: docs/resx-editor.md opened on the user's screen). A stand-in xdg-open
     // writes the URL to <work>/opened-urls.log instead.
-    // A check with its own recording stand-in first in PATH (a folder under the temp root: check-dotnet-watch, check-startup-profiles)
-    // keeps it: put in front of it, this one took the URLs the check waits for.
-    const firstXdgOpen = (process.env.PATH ?? '').split(':').find(dir => dir && existsSync(join(dir, 'xdg-open')));
-    const ownStandIn = process.platform === 'linux' && !!firstXdgOpen && firstXdgOpen.startsWith(tempRoot);
     const noBrowser = join(work, 'no-browser');
-    if (process.platform === 'linux' && !ownStandIn) {
+    if (process.platform === 'linux') {
         mkdirSync(noBrowser, { recursive: true });
         const log = join(work, 'opened-urls.log');
         for (const name of ['xdg-open', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
             writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${log}'\n`, { mode: 0o755 });
         }
-        // gio only for `gio open`: Electron's shell.trashItem runs `gio trash` (Delete in the tree), which must still reach the real gio
-        const realGio = (process.env.PATH ?? '').split(':').map(dir => join(dir || '.', 'gio')).find(file => existsSync(file));
-        writeFileSync(join(noBrowser, 'gio'), `#!/bin/sh\nif [ "$1" = open ]; then echo "$@" >> '${log}'; exit 0; fi\n`
-            + (realGio ? `exec '${realGio}' "$@"\n` : 'exit 1\n'), { mode: 0o755 });
+        // gio only for `gio open`: Electron deletes to the trash with `gio trash` (Delete in the Solution Explorer), which must reach
+        // the real gio (2026-12-21: a stand-in for all of gio made every Delete a no-op: fsharp-order, linked-files, vs-basics...)
+        writeFileSync(join(noBrowser, 'gio'), `#!/bin/sh\nif [ "$1" = open ]; then shift; echo "$@" >> '${log}'; exit 0; fi\n`
+            + `PATH='${(process.env.PATH ?? '').replace(/'/g, '')}' exec gio "$@"\n`, { mode: 0o755 });
     }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     const code = process.env.CODE_EXECUTABLE;
@@ -187,7 +183,16 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         ],
         env: {
             ...process.env, WAYLAND_DISPLAY: '',
-            ...(process.platform === 'linux' && !ownStandIn ? { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') } : {}),
+            // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
+            // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
+            // first took their URLs, "the browser gets ..." failed on Linux)
+            ...(process.platform === 'linux' ? (() => {
+                const first = (process.env.PATH ?? '').split(':')[0];
+                const own = process.env.BROWSER ? dirname(process.env.BROWSER) : first && existsSync(join(first, 'xdg-open')) ? first : undefined;
+                return own
+                    ? { PATH: `${own}:${noBrowser}:${process.env.PATH}` }
+                    : { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') };
+            })() : {}),
             ...env,
         },
         timeout: 60000,
@@ -580,11 +585,28 @@ async function pickMenuItems(win, path) {
 export async function menuLabels(win, frame, name, submenu) {
     await rowByName(frame, name).click({ button: 'right' });
     await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
-    if (submenu) {
-        await win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: submenu }) }).first().hover();
-        await win.waitForTimeout(600);
-    }
     const menus = win.locator('.context-view .monaco-menu:visible');
+    if (submenu) {
+        // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
+        // the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu before the submenu showed
+        const exact = new RegExp(`^${submenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+        const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).last();
+        // As pickMenu: a menu ignores what comes right after it opened (the mouse-up of the right-click); on Windows CI the menu of
+        // Shop.Worker opened over the mouse (shifted up into the 1024x720 window) and the hover at once opened no submenu
+        await win.waitForTimeout(600);
+        for (let i = 0; i < 3 && await menus.count() < 2; i++) {
+            if (i > 0) {
+                // A hover on the same spot moves nothing: off the item first, then back
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+            }
+            await item.hover();
+            if (i > 0) await win.keyboard.press('ArrowRight');
+            for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
+        }
+        await win.waitForTimeout(300);
+    }
     const labels = (await menus.last().locator('.action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
     await win.keyboard.press('Escape');
     if (submenu) await win.keyboard.press('Escape');
@@ -615,6 +637,8 @@ export async function closeActiveEditor(win) {
 export async function runCommand(win, title) {
     await win.keyboard.press('Control+Shift+p');
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
+    await win.mouse.move(1, 1);
     await win.keyboard.type(title);
     await win.waitForTimeout(900);
     // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
@@ -775,7 +799,7 @@ export async function part(name, fn) {
 export async function toSln(ws) {
     rmSync(join(ws.folder, 'Contoso.slnx'));
     writeSln(ws, 'Contoso.sln', {
-        src: ['src/Shop.Api/Shop.Api.csproj', 'src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Storefront/Shop.Storefront.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
+        src: ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
         tests: ['tests/Shop.Core.Tests/Shop.Core.Tests.csproj', 'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj', 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj'],
     });
 }

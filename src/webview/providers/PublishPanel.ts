@@ -128,12 +128,20 @@ export class PublishPanel {
         if (choice !== add) {
             return false;
         }
+        const refused = () => void vscode.window.showErrorMessage(t('Could not add EnableSdkContainerSupport to {0}; add it to the project file by hand.', path.basename(this.projectPath)));
         const result = setProjectProperty(xml, 'EnableSdkContainerSupport', 'true');
         if (isRefusal(result.outcome)) {
-            void vscode.window.showErrorMessage(t('Could not add EnableSdkContainerSupport to {0}; add it to the project file by hand.', path.basename(this.projectPath)));
+            refused();
             return false;
         }
-        await fs.promises.writeFile(this.projectPath, result.text, 'utf8');
+        try {
+            await fs.promises.writeFile(this.projectPath, result.text, 'utf8');
+        } catch (error) {
+            // A read-only project file (a lock, file permissions): the same message as for a layout it can't take
+            log.warn(`Could not write ${this.projectPath}:`, error);
+            refused();
+            return false;
+        }
         return true;
     }
 
@@ -197,7 +205,7 @@ export class PublishPanel {
                         void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', folder));
                     }
                 }
-                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(configuration ? { configuration } : {}) }));
+                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;
                 if (succeeded) {
                     await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });

@@ -102,3 +102,18 @@ describe('refactoring form: Extract Members to Partial', () => {
         expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled();
     });
 });
+
+describe('refactoring form: the colour theme changes while it is open', () => {
+    it('colours the code with the new theme\'s palette and keeps what was entered (dark colours stayed on white)', () => {
+        setup();
+        fireEvent.change(screen.getByLabelText('Interface name'), { target: { value: 'IBasket' } });
+        const dark = { keyword: '#569cd6', interface: '#4ec9b0', class: '#4ec9b0', method: '#dcdcaa', property: '#9cdcfe', parameter: '#9cdcfe' };
+        const light = { keyword: '#0000ff', interface: '#267f99', class: '#267f99', method: '#795e26', property: '#001080', parameter: '#001080' };
+        act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'palette', palette: dark } })); });
+        act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'palette', palette: light } })); });
+
+        const method = screen.getAllByText('Add').find(element => element.getAttribute('data-kind') === 'method')!;
+        expect(method.style.color).toBe('rgb(121, 94, 38)');
+        expect(screen.getByLabelText('Interface name')).toHaveValue('IBasket');
+    });
+});

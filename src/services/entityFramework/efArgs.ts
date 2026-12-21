@@ -150,13 +150,11 @@ export function scriptFileName(project: string, from: string, to: string): strin
 }
 
 /** Why a migration name cannot be used (it becomes a C# class name), or undefined */
-export function migrationNameProblem(name: string): string | undefined {
+export function migrationNameProblem(name: string): 'empty' | 'notClassName' | undefined {
     if (!name.trim()) {
-        return 'Enter a name';
+        return 'empty';
     }
-    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
-        ? undefined
-        : 'Use letters, digits and underscores, not starting with a digit (the name becomes a class name)';
+    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? undefined : 'notClassName';
 }
 
 /** The DbContext class names in the output of `dotnet ef dbcontext list` (build messages and the like are left out) */

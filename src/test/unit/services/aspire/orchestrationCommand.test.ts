@@ -211,6 +211,31 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
         expect(ui.warnings).toEqual(['Shop.Web is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: Program.cs: builder.AddServiceDefaults(); app.MapDefaultEndpoints();']);
     });
 
+    it('a read-only Program.cs and AppHost.cs (a lock, file permissions): what could not be written is named to add by hand, no raw error', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+        await addAspireOrchestratorSupport(web, deps);
+        const api = webProject('Shop.Api');
+        const appHostCs = path.join(dir, 'Shop.AppHost', 'AppHost.cs');
+        const before = read('Shop.AppHost/AppHost.cs');
+        fs.chmodSync(path.join(dir, 'Shop.Api', 'Program.cs'), 0o444);
+        fs.chmodSync(appHostCs, 0o444);
+        ui.infos = [];
+        ui.warnings = [];
+        try {
+            await expect(addAspireOrchestratorSupport(api, deps)).resolves.toBeUndefined();
+        } finally {
+            fs.chmodSync(path.join(dir, 'Shop.Api', 'Program.cs'), 0o644);
+            fs.chmodSync(appHostCs, 0o644);
+        }
+
+        expect(read('Shop.Api/Program.cs')).toBe(webProgram);
+        expect(read('Shop.AppHost/AppHost.cs')).toBe(before);
+        expect(ui.warnings).toEqual(['Shop.Api is in .NET Aspire orchestration, but some code could not be placed. Add it by hand: '
+            + 'AppHost.cs: builder.AddDotnetProject("shop-api", "../Shop.Api/Shop.Api.csproj"); Program.cs: builder.AddServiceDefaults(); app.MapDefaultEndpoints();']);
+        expect(ui.infos).toEqual([]);
+    });
+
     it('an AppHost of Aspire 8 to 13: a ProjectReference and AddProject<Projects.X>', async () => {
         const appHost = write('Shop.AppHost/Shop.AppHost.csproj', '<Project Sdk="Aspire.AppHost.Sdk/13.0.0">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
         write('Shop.AppHost/AppHost.cs', 'var builder = DistributedApplication.CreateBuilder(args);\n\nbuilder.Build().Run();\n');

@@ -272,7 +272,7 @@ describe('Publish tab', () => {
             mockRunTask.mockResolvedValue(0);
             await open();
             await panel().receive({ type: 'publish', profile: 'localhost_5000' });
-            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'localhost_5000', configuration: 'Debug' }]);
+            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'localhost_5000', container: true, configuration: 'Debug' }]);
             expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'localhost_5000', succeeded: true });
         });
 
@@ -295,6 +295,22 @@ describe('Publish tab', () => {
             // Asked once: the project has it now
             await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
             expect(mockWindow.showInformationMessage).toHaveBeenCalledTimes(2);
+        });
+
+        it('a console project whose file cannot be written: says to add EnableSdkContainerSupport by hand, publishes nothing', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
+            writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
+            mockWindow.showInformationMessage.mockResolvedValueOnce('Add and Publish');
+            await open();
+            const write = jest.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+            try {
+                await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
+            } finally {
+                write.mockRestore();
+            }
+            expect(mockWindow.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^Could not add EnableSdkContainerSupport to App\.csproj; add it to the project file by hand\./));
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted.map(m => m.type)).not.toContain('error');
         });
 
         it('a console project with EnableSdkContainerSupport in a Directory.Build.props is not asked', async () => {

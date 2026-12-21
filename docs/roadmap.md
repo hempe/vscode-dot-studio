@@ -79,6 +79,10 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 
 Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes up in it, and the tests that make the next fix cheaper. The `1.6` branch is made from the `v1.5.0` tag when the first fix for a released bug comes; until 1.5.0 is out, fixes go into 1.5. Released one or two days after 1.5.0 at the earliest, once its reports are in.
 
+**First, before any other 1.6 branch** (asked 2026-12-21; every open branch touches these files, so right after 1.5.0 is merged)
+
+- [ ] **No more `scripts/spikes/`**: the Playwright checks are no spike any more (129 checks, `lib.mjs`, budgets, the runner, CI) and move with `git mv` to `src/test/e2e/`, next to `src/test/unit/`; the finished Roslyn spike's `lsp.mjs` (an LSP client for probing the C# server) moves to `scripts/tools/lsp-probe.mjs`, its README's result is in `docs/history.md` already. Every reference follows: the Playwright workflows, `.gitignore`, `capture.sh`, CLAUDE.md, DEVELOPER.md, the docs pages, the website, the fixture READMEs, comments in `src/`. Spikes from now on live on `probe/...` branches only, their results in `docs/`
+
 **Fixes**
 
 - [ ] **Every bug reported on 1.5.0** (GitHub issues labelled bug, "affects 1.5.0"): fixed test first, a check where the bug was in the UI, its CHANGELOG line with the issue link
@@ -118,6 +122,8 @@ Goal:
 
 3b. [ ] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
 
+3c. [ ] **The scaffolders Visual Studio has and we don't** (S-M; decided 2026-12-21): MVC View, Minimal API (endpoints, with and without Entity Framework) and Razor Component (Blazor) in Add > New Scaffolded Item..., with the folder and namespace of the clicked node like the others and each one run through the UI in check-scaffolding
+
 Stretch goal:
 
 4. [ ] **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
@@ -152,6 +158,7 @@ A big testing pre-release, no new features: the architecture review's plan and a
 
 - [ ] Each step: unit and contract tests first for what it moves, then the move; `npm run affected` proves the narrower test selection works (a change in one feature selects that feature's tests)
 - [ ] The test pyramid after 1.9: what the review found only Playwright or users caught (about 28 of 38 bugs could have been unit or contract tests) has fast tests; Playwright keeps what needs the real editor, SDK or C# extension
+- [ ] **Chained Playwright checks, one run per system** (asked 2026-12-21): today each of the 129 checks starts from nothing (copy the sample, start VS Code, wait for the C# server, restore and build) in its own CI job, 258 jobs that take about an hour behind GitHub's ~20 parallel jobs, most of it setup. Instead one VS Code per system works through the steps like a working day (open the solution, build, packages, refactorings, debugging, publish...), each step building on the one before. Needed so it doesn't become a row of dominoes: a failed step is recorded, the workspace goes back to a known point (a git reset of the copy) and the chain goes on; steps that change the machine (trusting the dev certificate, Docker, tool installs, another C# extension) are placed on purpose or in a short chain of their own; a result per step in the summary; a single step can still run on its own (its prerequisites set up first) for work on one feature. Measured before and after: run time per system and runner minutes
 - [ ] Measured before and after: jest files a change in `Project.ts`/`Solution.ts` selects (131 of 438 today), CI time, the share of red CI runs that are real failures
 
 Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).

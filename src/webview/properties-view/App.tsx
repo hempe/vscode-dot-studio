@@ -36,7 +36,7 @@ const CSS = `
 .pp-label label { font-weight: 600; }
 .pp-tag { display: block; font-family: var(--vscode-editor-font-family); font-size: 0.85em; color: var(--vscode-descriptionForeground); margin-top: 2px; }
 .pp-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.pp-control input[type=text], .pp-control textarea { flex: 1 1 260px; max-width: 520px; }
+.pp-control input[type=text], .pp-control textarea { flex: 1 1 260px; min-width: 0; max-width: 520px; }
 .pp-control textarea { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; padding: 4px 6px; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size, inherit); resize: vertical; }
 .pp-control textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .pp-control input[readonly] { color: var(--vscode-disabledForeground); }
@@ -49,7 +49,7 @@ const CSS = `
 .pp-hint { color: var(--vscode-descriptionForeground); }
 .pp-note code, .pp-description code { font-family: var(--vscode-editor-font-family); }
 .pp-body .error { margin: 6px 0 0; }
-button.link { background: none; border: none; padding: 0; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }
+button.link { background: none; border: none; padding: 0; font: inherit; white-space: nowrap; color: var(--vscode-textLink-foreground); cursor: pointer; }
 button.link:hover { text-decoration: underline; color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground)); }
 button.link:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 .pp-profiles { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -62,6 +62,14 @@ button.link:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 .pp-name-edit input { width: 100%; }
 .pp-confirm { align-items: center; }
 .pp-profile .pp-field { grid-template-columns: 180px minmax(0, 1fr); }
+/* A narrow tab (a small screen, the editor split): the profile list above the profile, then each label above its control, as Visual
+   Studio's property pages do; the controls ran out of their column */
+@media (max-width: 900px) {
+    .pp-profiles { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    .pp-field, .pp-profile .pp-field { grid-template-columns: minmax(0, 1fr); }
+}
 `;
 
 const emptyStatus = (tag: string): PropertyStatus => ({ tag, origin: 'unknown', value: '', editable: false, canOverride: false });

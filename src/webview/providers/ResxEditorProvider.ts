@@ -171,10 +171,10 @@ class ResxEditorSession {
     private async saveEdited(): Promise<void> {
         for (const uri of [...this.edited]) {
             const document = vscode.workspace.textDocuments.find(open => open.uri.toString() === uri);
-            if (document?.isDirty) {
-                await document.save();
+            // A file whose save failed (read-only: VS Code says so and offers Overwrite) stays listed and is saved again next time
+            if (!document?.isDirty || await document.save()) {
+                this.edited.delete(uri);
             }
-            this.edited.delete(uri);
         }
         await this.postState();
     }
