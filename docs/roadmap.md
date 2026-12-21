@@ -30,7 +30,7 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Odd minor versions bring features and go out as pre-releases; even ones are bug fixes only and go out as stable (decided 2026-12-17). Each feature passes the ship gate (its Playwright check on Linux and Windows, docs and image, zh-cn) before the next starts; what is not through the gate does not ship. 1.5 and 1.7 became one release, 1.5 (decided 2026-12-18); 1.6 is bug fixes, like 1.4.
 
-Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release, the last with features) → 2.0 (stable, the public release). Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
+Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release: architecture and tests) → 1.10 (stable) → 2.0 (stable, the public release) → features again from 2.1. Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
 
 ## 1.5 (quick wins first, decided 2026-12-17; 1.7 folded in on 2026-12-18)
 
@@ -127,29 +127,49 @@ Stretch-stretch goal:
 
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last).
 
-## 1.9: the last feature release before 2.0 (decided 2026-12-20)
+## 1.9: architecture and tests (decided 2026-12-20)
 
-1.9 closes the Visual Studio gaps a web team still notices, on a cleaner base. Order: the architecture review first, then the goals, then the stretch goals; the C# layer after.
+A big testing pre-release, no new features: the architecture review's plan and all 29 findings of the deep review (`docs/superpowers/plans/2026-12-20-architecture-review.md` and `2026-12-20-architecture-findings.md` (branch `docs/architecture-review`)), so that a change in one feature needs that feature's tests, not the whole suite. It starts early, as soon as 1.7's features are built. Every step leaves the product working (no big bang) and is covered by tests before the next one; the full Playwright run on Linux and Windows stays green after each. 1.10 (stable) follows with its fixes, then 2.0.
 
-First:
+**The plan's steps** (the 1.6 quick wins come first: trustworthy CI, the dependency-rule test, `features.json` and `npm run affected`)
 
-- [ ] **Architecture review first** (L; asked 2026-12-20; starts early, as soon as 1.7's features are built, while 1.7 is in its test and release round): every small change now costs a lot of checking because a change in one place can break features far away. Before the C# layer: map which modules depend on which (extension host, webviews, Solution model, NuGet, the per-feature chunks), find the places where features are coupled through shared state or shared files, and set boundaries a change can't cross unnoticed (each feature behind its own interface, dependency rules enforced by a test like the webview-bundle test). Then check the test pyramid: which regressions only a slow Playwright check catches today and could be caught by a fast unit or contract test instead. Goal: a change in one feature needs that feature's tests, not the whole suite
+- [ ] **Break the core cycle** (#1, #3): `Solution` no longer imports `DebugConfigService`; `setStartupProject` moves into `services/debug`, `Solution` gets a startup reader; `Project` stops asking the global solution for its framework
+- [ ] **One owner of the startup project** (#2, #9, #21, #23): a `StartupState` read once and cached, changed in one place, one "startup changed" event instead of six hand-wired refreshes; no synchronous re-parse of `launch.json`/`tasks.json` per read
+- [ ] **Launch configuration as a pure function** (#22): `launchConfigurationFor(inputs)` decides Aspire / .NET Framework / Blazor / coreclr without I/O; the two slowest tests (86 s, 67 s) become unit tests
+- [ ] **One message contract per webview** (#13, #14, #15, #26): `BackendCmd` split per webview, exhaustive switches (`assertNever`), incoming messages validated, the shared messaging helper out of the webview folder, one listener hook in the React apps; contract tests at each seam
+- [ ] **A panel base** (#16, #17): the nine panels' singleton and lifecycle code in one place, disposables registered
+- [ ] **Activation that can be tested** (#8, #10, #11, #12): `activate()` split into registrations with explicit dependencies instead of nine static singletons set up in order and static fields written with `??=`; a contribution registry instead of editing `extension.ts` and `package.json` by hand; an activation test
+- [ ] **The solution model's lifetime** (#4, #5, #6, #7): watchers and project subscriptions disposed with what they belong to, project initialisation awaited instead of polled every 100 ms, `SolutionService`'s 11 static fields behind an instance
+- [ ] **Features own their tree nodes** (plan step 8): `Project.ts` stops importing Aspire, gRPC, NuGet, service references and testing; features contribute their nodes
+- [ ] **Solution file edits behind the handler** (#24): `.sln` and `.slnx` edits through `ISolutionFileHandler` instead of `isSlnx` branches in every edit
+- [ ] **NuGet caches** (#19, #20): one cache with one invalidation (Refresh and source edits clear all of it), failures as results with a reason instead of `null`
+- [ ] **The NuGet manager's state** (#27, #28): `nuget-view/App.tsx` (1,420 lines, 31 `useState`) on one reducer; the tabs styled once
+- [ ] **Playwright helpers split** (#29): `lib.mjs` (923 lines, used by 124 of 129 checks) split by concern behind a re-exporting `lib.mjs`; importing it no longer starts the watchdog
 
-Goal:
+**Tests**
+
+- [ ] Each step: unit and contract tests first for what it moves, then the move; `npm run affected` proves the narrower test selection works (a change in one feature selects that feature's tests)
+- [ ] The test pyramid after 1.9: what the review found only Playwright or users caught (about 28 of 38 bugs could have been unit or contract tests) has fast tests; Playwright keeps what needs the real editor, SDK or C# extension
+- [ ] Measured before and after: jest files a change in `Project.ts`/`Solution.ts` selects (131 of 438 today), CI time, the share of red CI runs that are real failures
+
+Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
+
+## After 2.0: features on the cleaner base
+
+The features planned for 1.9 until 2026-12-20, built after the public release (2.1 and later), faster on the new architecture:
 
 1. [ ] **Publish to Azure App Service** (M-L), plus IIS Web Deploy and FTP: Visual Studio's most used publish targets for web apps (today Folder and container registry); the publish profile (`.pubxml`) Visual Studio writes, sign-in through the Azure account VS Code already has (or `az`), the app picked from a list
 2. [ ] **Diagnostic Tools window** (L): what Visual Studio shows beside every F5 session: live CPU, memory, GC and exceptions of the running app (`dotnet-counters`), a memory snapshot (`dotnet-gcdump`) and a CPU trace (`dotnet-trace`) at a click, with a readable view of the result
 3. [ ] **OpenAPI client under Connected Services** (M): Visual Studio's Add > Service Reference > OpenAPI (from a URL or file), generated with NSwag or Kiota (Microsoft deprecated `dotnet openapi` in .NET 10), Update and Remove like the WCF references
 
-Stretch goal:
+Stretch:
 
 4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks
 5. [ ] **Code Cleanup like Visual Studio** (S-M): cleanup profiles and sorting usings (today `dotnet format` with `.editorconfig`)
 6. [ ] **One build for all selected tests** (S-M) instead of one per test project
 7. [ ] **Local folders as NuGet sources browsed in the manager** (S)
-- Overflow from 1.7 if its stretch goals didn't fit: Docker launch profiles, Entity Framework like EF Core Power Tools, packages per target framework
 
-After that, on the cleaner base:
+Later:
 
 - [ ] **Our own C# layer** (L+L; the three probes of 2026-12-19 on branches `probe/own-roslyn-ls`, `probe/own-debugger`, `probe/dotrush-2`, reports in their `docs/superpowers/plans/2026-12-19-*.md`): our own Roslyn language server and debugger (clrdbg first, netcoredbg as fallback) as an opt-in next to the C# extensions; Razor's HTML side; what it removes (the menu entries we can't hide, the second test runner, the unreadable project context, the `codeActions.exclude` workaround). Not Visual Studio parity by itself, but the way to it for:
 - [ ] **Edit and Continue / Hot Reload while debugging** (XL): no C# extension's debugger can; our own debugger could, through a Hot Reload request over DAP (netcoredbg applies deltas only over MI today; see "Upstream fixes we can contribute")
@@ -158,11 +178,9 @@ After that, on the cleaner base:
 
 Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and its extensions): IntelliTrace, Live Unit Testing, Snapshot Debugger, the Task List, T4 templates, the Settings designer, `packages.config`.
 
-Not planned for a version: Ctrl+F5 with Hot Reload as a setting (On request, [#98](https://github.com/hempe/vscode-dot-studio/issues/98)).
-
 ## 2.0: the public release (decided 2026-12-20)
 
-2.0 is the version we tell people about: it comes after 1.9, is a stable (even) release, and is the one the outreach points to. Nothing new for its own sake: what's in 2.0 is what someone trying it for the first time, on their own, notices. Done when every item below is ticked; the release gets the same steps as 1.5 and 1.7 before it.
+2.0 is the version we tell people about: it comes after 1.9 and 1.10, is a stable (even) release, and is the one the outreach points to. Nothing new for its own sake: what's in 2.0 is what someone trying it for the first time, on their own, notices. Done when every item below is ticked; the release gets the same steps as 1.5 and 1.7 before it.
 
 **Works everywhere it says it does**
 

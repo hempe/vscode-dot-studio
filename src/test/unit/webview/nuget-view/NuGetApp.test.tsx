@@ -258,6 +258,31 @@ describe('NuGet manager: refresh and package source', () => {
             expect(shownVersion('Acme.Core')).toContain('v5.0.0');
         });
 
+        it('a feed that answers after the list was read: its versions come with packageSourceVersions, no Refresh needed', () => {
+            render(<App />);
+            post({
+                type: 'nugetData',
+                payload: {
+                    installedPackages: [{ ...pkg('Serilog'), versions: ['3.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'] } }],
+                    projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                },
+            });
+            const shownVersion = () => screen.getAllByText('Serilog').map(element => element.closest('[role=option]')).find(Boolean)!.textContent;
+            choose('birs');
+            expect(shownVersion()).not.toContain('v2.0.0');
+            post({ type: 'packageSourceVersions', payload: { packages: [{ id: 'serilog', sourceNames: ['nuget.org', 'birs'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'], birs: ['2.0.0', '1.0.0'] } }] } });
+            expect(shownVersion()).toContain('v2.0.0');
+            // A list read before the late answer came, arriving after it, keeps the late feed
+            post({
+                type: 'nugetData',
+                payload: {
+                    installedPackages: [{ ...pkg('Serilog'), versions: ['3.0.0', '1.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['3.0.0', '1.0.0'] } }],
+                    projects: [project], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }],
+                },
+            });
+            expect(shownVersion()).toContain('v2.0.0');
+        });
+
         describe('Updates with a source chosen: the newest version of that feed, as Visual Studio', () => {
             const onTwo = (id: string, own: string[], other: string[]) => ({
                 ...update(id, 'nuget.org'), versions: own, sourceNames: ['nuget.org', 'birs'], sourceVersions: { 'nuget.org': own, birs: other },

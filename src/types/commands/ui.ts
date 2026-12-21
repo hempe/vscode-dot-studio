@@ -3,6 +3,7 @@ import { DiagnosticMarkers, NodeType, ProjectNode } from ".."
 import { ManagedSource, NuGetPackage, PackageAdvisories, ProjectInfo } from "../../services/nuget/types"
 import { SourceMapping } from "../../services/nuget/packageSourceMapping"
 import { LocalNuGetPackage } from "../../webview/nuget-view/shared"
+import type { LateSources } from "../../webview/nuget-view/sourceVersions"
 import { NodeIdString } from "../nodeId"
 import { IconThemePayload } from "../iconTheme"
 
@@ -46,6 +47,14 @@ export declare type PackageAdvisoriesCmd = {
     readonly type: 'packageAdvisories',
     readonly payload: {
         readonly advisories: PackageAdvisories
+    }
+}
+
+/** Feeds that answered after the lists were read have these packages too: their versions for the Package source dropdown */
+export declare type PackageSourceVersionsCmd = {
+    readonly type: 'packageSourceVersions',
+    readonly payload: {
+        readonly packages: readonly LateSources[]
     }
 }
 
@@ -242,4 +251,5 @@ export declare type UICmd =
     IconThemeCmd |
     ToolbarStateCmd |
     PackageAdvisoriesCmd |
+    PackageSourceVersionsCmd |
     PackageSourcesCmd;
