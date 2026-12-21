@@ -11,6 +11,8 @@ import {
 import { generate, projectFor } from '../../services/serviceReferences/serviceReferenceService';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 import { projectOutputDir } from '../../services/serviceReferences/projectOutput';
+import { serviceReferencesOutput } from '../../services/serviceReferences/output';
+import { runDotnet } from '../../services/tools/dotnetTools';
 import { ServiceReferenceConfigInit, ServiceReferenceConfigMessage, ServiceReferenceConfigRequest } from '../../types/serviceReferenceConfig';
 
 const log = logger('ServiceReferenceConfig');
@@ -48,6 +50,53 @@ function assemblyName(projectFile: string): string {
 function projectReferences(projectPath: string, projectXml: string): string[] {
     return [...projectXml.matchAll(/<ProjectReference\b[^>]*?\bInclude\s*=\s*"([^"]+)"/gi)]
         .map(match => path.resolve(path.dirname(projectPath), match[1].replace(/[\\/]/g, path.sep)));
+}
+
+/** What a build reads: code, project files and MSBuild imports (not what a build or Finish writes: bin, obj, Connected Services) */
+const SOURCE = /\.(cs|vb|fs|csproj|vbproj|fsproj|props|targets|resx)$/i;
+const NOT_SOURCES = new Set(['bin', 'obj', '.git', '.vs', 'node_modules', 'Connected Services']);
+
+function newestSource(dir: string): number {
+    let newest = 0;
+    let entries: fs.Dirent[];
+    try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+        return 0;
+    }
+    for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            if (!NOT_SOURCES.has(entry.name)) {
+                newest = Math.max(newest, newestSource(full));
+            }
+        } else if (SOURCE.test(entry.name)) {
+            try {
+                newest = Math.max(newest, fs.statSync(full).mtimeMs);
+            } catch {
+                // gone meanwhile
+            }
+        }
+    }
+    return newest;
+}
+
+/**
+ * Whether dotnet-svcutil would reuse types from an old build: in `outputDir` the assembly of the project or of a project it
+ * references is missing, or older than that project's sources (each against its own: with reference assemblies a referenced
+ * project's change copies its assembly but leaves the project's own as it was)
+ */
+export function buildOutputStale(projectPath: string, outputDir: string): boolean {
+    const projects = [projectPath, ...projectReferences(projectPath, readProject(projectPath))];
+    return projects.some(project => {
+        let built: number;
+        try {
+            built = fs.statSync(path.join(outputDir, `${assemblyName(project)}.dll`)).mtimeMs;
+        } catch {
+            return true;
+        }
+        return newestSource(path.dirname(project)) > built;
+    });
 }
 
 const sameIdentity = (a: string, b: string) => a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase();
@@ -120,6 +169,21 @@ export function configuredReference(reference: ServiceReference, settings: Servi
 
 const open = new Map<string, vscode.WebviewPanel>();
 
+/** Builds the project when its build output is missing or old (reuse reads it); false when the build failed. Shown in the output. */
+async function buildFirst(projectPath: string, outputDir: string): Promise<boolean> {
+    if (!buildOutputStale(projectPath, outputDir)) {
+        return true;
+    }
+    const name = path.basename(projectPath, path.extname(projectPath));
+    const out = serviceReferencesOutput();
+    out.appendLine(`Building ${name} first: dotnet-svcutil reuses types from its build output, which is missing or older than its sources...`);
+    const result = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: t('Building {0}...', name) },
+        () => runDotnet(['build', projectPath], path.dirname(projectPath)));
+    out.appendLine(result.output);
+    return result.code === 0;
+}
+
 /** Visual Studio's Configure Service Reference on a WCF reference in Connected Services: a form in an editor tab */
 export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: string): void {
     const existing = open.get(folder);
@@ -151,6 +215,8 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
     panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'service-reference-view');
     const post = (message: ServiceReferenceConfigMessage) => panel.webview.postMessage(message);
     let running = false;
+    let outputDir: string | undefined;
+    const projectName = path.basename(projectPath, path.extname(projectPath));
 
     panel.webview.onDidReceiveMessage(async (message: ServiceReferenceConfigRequest) => {
         switch (message.type) {
@@ -159,7 +225,7 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
                     // Read again: the file may have changed since the menu was opened (an Update, an edit by hand)
                     reference = readServiceReference(folder);
                     const stored = settingsFromOptions(reference.options);
-                    const outputDir = await projectOutputDir(projectPath);
+                    outputDir = await projectOutputDir(projectPath);
                     const reusable = await reusableReferences(projectPath, storedAsListed(projectPath, stored.references, [], outputDir), outputDir);
                     const init: ServiceReferenceConfigInit = {
                         name: reference.name,
@@ -196,7 +262,14 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
                 running = true;
                 await post({ type: 'busy', busy: true });
                 try {
-                    const generated = await generate(projectPath, configuredReference(reference, message.settings), 'Updating');
+                    const configured = configuredReference(reference, message.settings);
+                    if (configured.options.typeReuseMode !== 'None' && !await buildFirst(projectPath, outputDir ??= await projectOutputDir(projectPath))) {
+                        await post({ type: 'error', message: t('Building {0} failed; nothing was generated. The output "Shinobi .NET Studio: Service References" shows the errors.', projectName) });
+                        running = false;
+                        await post({ type: 'busy', busy: false });
+                        break;
+                    }
+                    const generated = await generate(projectPath, configured, 'Updating');
                     if (generated) {
                         panel.dispose();
                         return;

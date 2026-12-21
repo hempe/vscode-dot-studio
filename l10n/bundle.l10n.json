@@ -1671,5 +1671,7 @@
   "Client Options": "Client Options",
   "Access level for generated classes": "Access level for generated classes",
   "Generate Synchronous Operations": "Generate Synchronous Operations",
-  "Updating...": "Updating..."
+  "Updating...": "Updating...",
+  "Building {0}...": "Building {0}...",
+  "Building {0} failed; nothing was generated. The output \"Shinobi .NET Studio: Service References\" shows the errors.": "Building {0} failed; nothing was generated. The output \"Shinobi .NET Studio: Service References\" shows the errors."
 }

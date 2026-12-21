@@ -50,6 +50,20 @@ describe('settingsFromOptions (the dialog opens with the stored values)', () => 
         expect(DICTIONARY_TYPES[0]).toBe('System.Collections.Generic.Dictionary`2');
     });
 
+    it('offers only the types dotnet-svcutil 8 can load (the core library\'s)', () => {
+        expect(COLLECTION_TYPES).toEqual([
+            'System.Array', 'System.Collections.Generic.List`1', 'System.Collections.ObjectModel.Collection`1', 'System.Collections.ArrayList',
+        ]);
+        expect(DICTIONARY_TYPES).toEqual(['System.Collections.Generic.Dictionary`2', 'System.Collections.Hashtable']);
+    });
+
+    it('a stored type outside the offered ones is still read as it is (shown as an extra choice, the file not changed silently)', () => {
+        const s = settingsFromOptions({ inputs: ['a'], collectionTypes: ['System.Collections.ObjectModel.ObservableCollection`1', 'System.Collections.Generic.SortedDictionary`2'] });
+        expect(s.collectionType).toBe('System.Collections.ObjectModel.ObservableCollection`1');
+        expect(s.dictionaryType).toBe('System.Collections.Generic.SortedDictionary`2');
+        expect(applySettings({ inputs: ['a'] }, s).collectionTypes).toEqual(['System.Collections.ObjectModel.ObservableCollection`1', 'System.Collections.Generic.SortedDictionary`2']);
+    });
+
     it('finds the list and the dictionary whatever their order (Visual Studio wrote [Dictionary`2, List`1])', () => {
         const s = settingsFromOptions({ inputs: ['a'], collectionTypes: ['System.Collections.Generic.Dictionary`2', 'System.Collections.Generic.List`1'] });
         expect(s.collectionType).toBe('System.Collections.Generic.List`1');

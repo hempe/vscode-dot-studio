@@ -5,27 +5,22 @@
 /** `typeReuseMode`: svcutil's TypeReuseMode (None, Specified, All) */
 export type TypeReuseMode = 'None' | 'Specified' | 'All';
 
-/** Visual Studio's "Collection type" choices (the default first) */
+/**
+ * The "Collection type" choices (the default first): Visual Studio's that dotnet-svcutil 8 can load, the core library's. Its others
+ * (LinkedList`1, ObservableCollection`1, BindingList`1) stop svcutil with "No type could be loaded" (tried 2026-12-21); a file that
+ * names one keeps it, shown as an extra choice
+ */
 export const COLLECTION_TYPES: readonly string[] = [
     'System.Array',
     'System.Collections.Generic.List`1',
-    'System.Collections.Generic.LinkedList`1',
     'System.Collections.ObjectModel.Collection`1',
-    'System.Collections.ObjectModel.ObservableCollection`1',
-    'System.ComponentModel.BindingList`1',
     'System.Collections.ArrayList',
 ];
 
-/** Visual Studio's "Dictionary collection type" choices (the default first) */
+/** The "Dictionary collection type" choices (the default first), as for the lists: SortedList, SortedDictionary and the Specialized ones fail */
 export const DICTIONARY_TYPES: readonly string[] = [
     'System.Collections.Generic.Dictionary`2',
-    'System.Collections.Generic.SortedList`2',
-    'System.Collections.Generic.SortedDictionary`2',
     'System.Collections.Hashtable',
-    'System.Collections.SortedList',
-    'System.Collections.Specialized.HybridDictionary',
-    'System.Collections.Specialized.ListDictionary',
-    'System.Collections.Specialized.OrderedDictionary',
 ];
 
 /** A reference of the project svcutil can reuse types from, with the identity svcutil writes into `references` */
