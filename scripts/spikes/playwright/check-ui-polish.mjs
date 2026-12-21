@@ -11,12 +11,14 @@
 // row height, icons in lists, selection colour, list borders, search box, paddings) against the majority; printed as a report, and the
 // rules the views agree on are checked (the primary button is the right-most of its row, the dialog buttons use the theme's button colours).
 // Sessions: Contoso (Solution Explorer, NuGet, .NET Tools, Error List, Project Properties, Configuration Manager, Startup Projects, Publish,
-// Options, Configure Service Reference, Add New Project, Add New Item, Add New Scaffolded Item and its pages, the resx editor), src/__fixtures__/endpoints (Endpoints
+// Options, Configure Service Reference, Add New Project, Add New Item, Add New Scaffolded Item and its pages, Reverse Engineer and its three pages
+// (a SQLite database made here; efcpt restored from the copy's tool manifest), the resx editor), src/__fixtures__/endpoints (Endpoints
 // Explorer and a .http response), src/__fixtures__/refactorings with the C# extension (the refactoring forms; UI_POLISH_CSHARP=0 skips it).
 // Screenshots of every view, page and theme go to UI_POLISH_RESULTS (default: a new folder under the temp folder), with report.json.
 // SESSIONS=contoso,endpoints,refactorings and VIEWS=a,b (substrings of the view names) narrow a run; THEMES=dark,light,... the themes.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, runCommand, installExtension, linkCSharp,
     check, part, screenshotFailure, startServer, tempRoot, settle, quickInput, pickQuick, repo,
@@ -126,11 +128,22 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
     const ws = prepareWorkspace({}, {
         'src/Shop.Web/Resources/Strings.resx': resx('Hello'),
         'src/Shop.Web/Resources/Strings.de.resx': resx('Hallo'),
-        '.config/dotnet-tools.json': JSON.stringify({ version: 1, isRoot: true, tools: { 'dotnet-ef': { version: '10.0.0', commands: ['dotnet-ef'], rollForward: false } } }, null, 2),
+        '.config/dotnet-tools.json': JSON.stringify({
+            version: 1, isRoot: true, tools: {
+                'dotnet-ef': { version: '10.0.0', commands: ['dotnet-ef'], rollForward: false },
+                // Reverse Engineer's engine, restored when the wizard reads the database (nothing global)
+                'erikej.efcorepowertools.cli': { version: '10.1.1620', commands: ['efcpt'], rollForward: false },
+            },
+        }, null, 2),
         // a WCF reference for Configure Service Reference (the form only: nothing is generated)
         'src/Shop.Web/Connected Services/CardOperations/ConnectedService.json': readFileSync(join(repo, 'src/__fixtures__/service-references/CardService/Connected Services/CardOperations/ConnectedService.json'), 'utf8'),
         'src/Shop.Web/Connected Services/CardOperations/CardOperations.wsdl': readFileSync(join(repo, 'src/__fixtures__/service-references/CardService/Connected Services/CardOperations/CardOperations.wsdl'), 'utf8'),
     });
+    // Reverse Engineer's database: two tables and a view
+    const shopDb = join(ws.folder, 'shop.db');
+    const database = new DatabaseSync(shopDb);
+    database.exec('CREATE TABLE Customers (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL); CREATE TABLE Orders (Id INTEGER PRIMARY KEY, CustomerId INTEGER REFERENCES Customers(Id)); CREATE VIEW Names AS SELECT Name FROM Customers;');
+    database.close();
     await installExtension(ws, FILI);
     const { app, win } = await launch(ws, { userSettings });
     const known = new Set();
@@ -278,6 +291,34 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
                 await g.locator('h1', { hasText: /^Add / }).waitFor({ timeout: 20000 }).catch(() => {});
                 await win.waitForTimeout(800);
             }])],
+        });
+        await closeEditors(win);
+
+        // Reverse Engineer: the connection, the database's objects (efcpt reads them), the options
+        await auditView('contoso', ws, win, 'Reverse Engineer', async () => {
+            await contextMenu(win, tree, 'Shop.Web', ['Entity Framework', 'Reverse Engineer...']);
+            const f = remember(await newFrame(win, /Database provider/, known, 60));
+            await f.locator('#provider').click();
+            await f.getByRole('option', { name: 'SQLite', exact: true }).click();
+            await f.locator('#connection').fill(`Data Source=${shopDb}`);
+            return f;
+        }, {
+            pages: (() => {
+                const heading = async f => (await f.locator('h1').innerText().catch(() => '')).trim();
+                const back = async f => { await f.getByRole('button', { name: 'Back', exact: true }).click(); await win.waitForTimeout(400); };
+                const next = async (f, title, seconds) => {
+                    await f.getByRole('button', { name: 'Next', exact: true }).click();
+                    await f.locator('h1', { hasText: title }).waitFor({ timeout: seconds * 1000 });
+                };
+                return [
+                    ['connection', async f => { while (await heading(f) !== 'Reverse Engineer') await back(f); }],
+                    ['objects', async f => {
+                        if (await heading(f) === 'Options') await back(f);
+                        if (await heading(f) === 'Reverse Engineer') await next(f, 'Choose Database Objects', 180);
+                    }],
+                    ['options', async f => { if (await heading(f) === 'Choose Database Objects') await next(f, 'Options', 15); }],
+                ];
+            })(),
         });
         await closeEditors(win);
 

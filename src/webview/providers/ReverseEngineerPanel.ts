@@ -31,6 +31,8 @@ const efcptOutput = () => output ??= vscode.window.createOutputChannel('Shinobi 
 
 const NOTED_KEY = 'shinobi.entityFramework.efcptVersionNoted';
 const SECRET_PREFIX = 'shinobi.efpt.connection:';
+/** The connections of this session, when the secret storage cannot keep them */
+const sessionConnections = new Map<string, StoredConnection>();
 
 /** The package references of the project as MSBuild evaluates them */
 async function packagesOf(project: string): Promise<{ id: string; version: string }[]> {
@@ -91,16 +93,27 @@ export const reverseEngineerDeps: RefreshDeps = {
     writeText: (file, text) => fs.promises.writeFile(file, text, 'utf8'),
     listDir: dir => { try { return fs.readdirSync(dir); } catch { return []; } },
     // The connection string can hold a password: in VS Code's secret storage of this machine, not in the shared file
+    // (a system without a keyring: for this session only)
     getConnection: async file => {
-        const stored = await featureContext()?.secrets.get(SECRET_PREFIX + file);
         try {
+            const stored = await featureContext()?.secrets.get(SECRET_PREFIX + file);
             const parsed = stored ? JSON.parse(stored) as StoredConnection : undefined;
-            return parsed && EF_PROVIDERS.includes(parsed.provider) && typeof parsed.connectionString === 'string' ? parsed : undefined;
-        } catch {
-            return undefined;
+            if (parsed && EF_PROVIDERS.includes(parsed.provider) && typeof parsed.connectionString === 'string') {
+                return parsed;
+            }
+        } catch (error) {
+            log.warn('Reading the connection from the secret storage failed:', error);
+        }
+        return sessionConnections.get(file);
+    },
+    setConnection: async (file, connection) => {
+        sessionConnections.set(file, connection);
+        try {
+            await featureContext()?.secrets.store(SECRET_PREFIX + file, JSON.stringify(connection));
+        } catch (error) {
+            log.warn('Keeping the connection in the secret storage failed:', error);
         }
     },
-    setConnection: async (file, connection) => { await featureContext()?.secrets.store(SECRET_PREFIX + file, JSON.stringify(connection)); },
     efCoreVersion: async project => efCoreVersion(await packagesOf(project)),
     projectPackages: packagesOf,
     versions: id => scaffoldDeps.versions(id),
