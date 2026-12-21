@@ -5,7 +5,7 @@ import { exec, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const repo = resolve(import.meta.dirname, '../../..');
 
@@ -178,7 +178,16 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         ],
         env: {
             ...process.env, WAYLAND_DISPLAY: '',
-            ...(process.platform === 'linux' ? { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') } : {}),
+            // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
+            // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
+            // first took their URLs, "the browser gets ..." failed on Linux)
+            ...(process.platform === 'linux' ? (() => {
+                const first = (process.env.PATH ?? '').split(':')[0];
+                const own = process.env.BROWSER ? dirname(process.env.BROWSER) : first && existsSync(join(first, 'xdg-open')) ? first : undefined;
+                return own
+                    ? { PATH: `${own}:${noBrowser}:${process.env.PATH}` }
+                    : { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') };
+            })() : {}),
             ...env,
         },
         timeout: 60000,
