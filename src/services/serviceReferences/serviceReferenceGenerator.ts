@@ -41,6 +41,7 @@ export async function generateServiceReference(options: GenerateOptions): Promis
         // Local inputs are copied next to the params file, as svcutil resolves them relative to it; those from outside the
         // reference's folder (Add, a WSDL file picked in Configure) are copied into it on success
         const localInputs = new Map<string, string>();
+        const importedInputs: string[] = [];
         const inputs = reference.options.inputs.map(input => {
             if (isUrl(input)) {
                 return input;
@@ -60,10 +61,15 @@ export async function generateServiceReference(options: GenerateOptions): Promis
                 if (outside) {
                     localInputs.set(imported, path.join(path.dirname(source), imported));
                 }
+                importedInputs.push(imported.split(path.sep).join('/'));
             }
             return name;
         });
-        fs.writeFileSync(path.join(tempDir, SVCUTIL_PARAMS_FILE), toSvcutilParams({ ...reference.options, inputs }, targetFramework));
+        // With several inputs svcutil reads only those and follows no imports ("The datatype ... is missing", tried with 8.0.0):
+        // the imported schemas go in as inputs too, for this run only
+        const extra = inputs.length > 1 ? importedInputs.filter(imported => !inputs.includes(imported)) : [];
+        const svcutilInputs = [...inputs, ...extra.filter((imported, i) => extra.indexOf(imported) === i)];
+        fs.writeFileSync(path.join(tempDir, SVCUTIL_PARAMS_FILE), toSvcutilParams({ ...reference.options, inputs: svcutilInputs }, targetFramework));
 
         const result = await options.svcutil(['--update', path.relative(projectDir, tempDir), '--noLogo'], projectDir);
         // Undo what svcutil added to the project file, nothing else: it ran for minutes, and an edit made meanwhile stays

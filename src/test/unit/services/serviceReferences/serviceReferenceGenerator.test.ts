@@ -175,6 +175,35 @@ describe('generateServiceReference', () => {
             fs.rmSync(dir, { recursive: true });
         });
 
+        it('with further inputs, svcutil gets the schemas a WSDL imports as inputs too (it follows imports only for a single input); they are not stored', async () => {
+            const dir = outside();
+            fs.writeFileSync(path.join(folder(), 'Extra.xsd'), '<schema />');
+            let passed: string[] = [];
+            const svcutil: Svcutil = async (args, cwd) => {
+                passed = JSON.parse(fs.readFileSync(path.join(cwd, args[1], 'dotnet-svcutil.params.json'), 'utf8')).options.inputs;
+                return fakeSvcutil([])(args, cwd);
+            };
+            const result = await generateServiceReference({
+                projectPath, reference: configure({ inputs: [path.join(dir, 'Cards2.wsdl'), 'Extra.xsd'] }), targetFramework: 'net10.0', svcutil, addPackage,
+            });
+            expect(result.success).toBe(true);
+            expect(passed).toEqual(['Cards2.wsdl', 'Extra.xsd', 'Types.xsd']);
+            expect(JSON.parse(fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8')).ExtendedData.inputs).toEqual(['Cards2.wsdl', 'Extra.xsd']);
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it('a single WSDL: svcutil follows its imports itself, the inputs stay as they are', async () => {
+            const dir = outside();
+            let passed: string[] = [];
+            const svcutil: Svcutil = async (args, cwd) => {
+                passed = JSON.parse(fs.readFileSync(path.join(cwd, args[1], 'dotnet-svcutil.params.json'), 'utf8')).options.inputs;
+                return fakeSvcutil([])(args, cwd);
+            };
+            await generateServiceReference({ projectPath, reference: configure({ inputs: [path.join(dir, 'Cards2.wsdl')] }), targetFramework: 'net10.0', svcutil, addPackage });
+            expect(passed).toEqual(['Cards2.wsdl']);
+            fs.rmSync(dir, { recursive: true });
+        });
+
         it('a WSDL in a subfolder of the reference stays where it is, by its relative path', async () => {
             fs.mkdirSync(path.join(folder(), 'wsdl'));
             fs.copyFileSync(path.join(folder(), 'CardOperations.wsdl'), path.join(folder(), 'wsdl', 'V2.wsdl'));

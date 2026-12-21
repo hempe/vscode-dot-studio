@@ -11,7 +11,7 @@
 // row height, icons in lists, selection colour, list borders, search box, paddings) against the majority; printed as a report, and the
 // rules the views agree on are checked (the primary button is the right-most of its row, the dialog buttons use the theme's button colours).
 // Sessions: Contoso (Solution Explorer, NuGet, .NET Tools, Error List, Project Properties, Configuration Manager, Startup Projects, Publish,
-// Options, Add New Project, Add New Item, Add New Scaffolded Item and its pages, the resx editor), src/__fixtures__/endpoints (Endpoints
+// Options, Configure Service Reference, Add New Project, Add New Item, Add New Scaffolded Item and its pages, the resx editor), src/__fixtures__/endpoints (Endpoints
 // Explorer and a .http response), src/__fixtures__/refactorings with the C# extension (the refactoring forms; UI_POLISH_CSHARP=0 skips it).
 // Screenshots of every view, page and theme go to UI_POLISH_RESULTS (default: a new folder under the temp folder), with report.json.
 // SESSIONS=contoso,endpoints,refactorings and VIEWS=a,b (substrings of the view names) narrow a run; THEMES=dark,light,... the themes.
@@ -19,7 +19,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, runCommand, installExtension, linkCSharp,
-    check, part, screenshotFailure, startServer, tempRoot, settle, quickInput, pickQuick,
+    check, part, screenshotFailure, startServer, tempRoot, settle, quickInput, pickQuick, repo,
 } from './lib.mjs';
 import { auditPage, outliers } from './lib-ui-polish.mjs';
 
@@ -127,6 +127,9 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
         'src/Shop.Web/Resources/Strings.resx': resx('Hello'),
         'src/Shop.Web/Resources/Strings.de.resx': resx('Hallo'),
         '.config/dotnet-tools.json': JSON.stringify({ version: 1, isRoot: true, tools: { 'dotnet-ef': { version: '10.0.0', commands: ['dotnet-ef'], rollForward: false } } }, null, 2),
+        // a WCF reference for Configure Service Reference (the form only: nothing is generated)
+        'src/Shop.Web/Connected Services/CardOperations/ConnectedService.json': readFileSync(join(repo, 'src/__fixtures__/service-references/CardService/Connected Services/CardOperations/ConnectedService.json'), 'utf8'),
+        'src/Shop.Web/Connected Services/CardOperations/CardOperations.wsdl': readFileSync(join(repo, 'src/__fixtures__/service-references/CardService/Connected Services/CardOperations/CardOperations.wsdl'), 'utf8'),
     });
     await installExtension(ws, FILI);
     const { app, win } = await launch(ws, { userSettings });
@@ -202,6 +205,23 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
         await auditView('contoso', ws, win, 'Configure Startup Projects', async () => {
             await runCommand(win, '.NET: Configure Startup Projects...');
             return remember(await newFrame(win, /Configure Startup Projects/, known, 40));
+        });
+        await closeEditors(win);
+
+        await auditView('contoso', ws, win, 'Configure Service Reference', async () => {
+            await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Connected Services']);
+            await contextMenu(win, tree, 'CardOperations', ['Configure Service Reference...']);
+            return remember(await newFrame(win, /Configure Service Reference: CardOperations[\s\S]*Client Options/, known, 60));
+        }, {
+            pages: [
+                ['main', async () => {}],
+                // a problem shown under the address, the reuse list enabled
+                ['problems and reuse', async f => {
+                    await f.locator('#address').fill('ftp://example.com/Cards.wsdl');
+                    await f.locator('#reuse').check();
+                    await f.locator('#reuse-specified').check();
+                }],
+            ],
         });
         await closeEditors(win);
 
