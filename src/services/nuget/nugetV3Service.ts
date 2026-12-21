@@ -175,6 +175,13 @@ export class NuGetV3Service {
     private static packageCache: Map<string, { timestamp: number, request: Promise<NuGetPackage | null> }> = new Map();
     /** How long the details wait for the sources before the first that has the package, before they come without them */
     private static readonly SOURCE_GRACE_MS = 500;
+    private static readonly lateSourceListeners = new Set<(packageId: string) => void>();
+
+    /** Called with the package id when a source that answered after the details were given has the package too; returns the unsubscribe */
+    static onLateSources(listener: (packageId: string) => void): () => void {
+        this.lateSourceListeners.add(listener);
+        return () => { this.lateSourceListeners.delete(listener); };
+    }
 
     /**
      * Get package details including all versions
@@ -191,10 +198,14 @@ export class NuGetV3Service {
             return cached.request;
         }
 
-        // A source that answers after the details came adds its name to the cached details (while the cache still holds this lookup)
+        // A source that answers after the details came adds its name to the cached details (while the cache still holds this lookup),
+        // and the open managers are told: the Package source of Installed shows that feed's versions without a Refresh
         const request: Promise<NuGetPackage | null> = this._getPackageDetails(packageId, packageSource, complete => {
             const entry = this.packageCache.get(cacheKey);
-            if (entry?.request === request) entry.request = Promise.resolve(complete);
+            if (entry?.request === request) {
+                entry.request = Promise.resolve(complete);
+                for (const listener of [...this.lateSourceListeners]) listener(packageId);
+            }
         });
         try {
             this.packageCache.set(cacheKey, { timestamp: now, request });
@@ -261,7 +272,11 @@ export class NuGetV3Service {
         const early = withNames();
         if (early) {
             if (answers.some(answer => answer === undefined)) {
-                void all.then(() => onLateSources(withNames()));
+                void all.then(() => {
+                    const complete = withNames();
+                    // Only a source that has the package changes anything
+                    if ((complete?.sourceNames?.length ?? 0) > (early.sourceNames?.length ?? 0)) onLateSources(complete);
+                });
             }
             return early;
         }

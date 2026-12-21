@@ -1,4 +1,5 @@
 import { ProjectFileEditor as Xml } from '../../parsers/projectFileEditor';
+import { baseVersion, blockedVersion, isBlockedVersion } from './versionRange';
 
 /**
  * Text edits of `Directory.Packages.props` (and the props files it imports) and of project files for Central
@@ -10,6 +11,8 @@ import { ProjectFileEditor as Xml } from '../../parsers/projectFileEditor';
 export type PackageEdit =
     | { readonly kind: 'setPackageVersion' | 'addPackageVersion' | 'setGlobalPackageVersion' | 'setVersionOverride'; readonly file: string; readonly id: string; readonly version: string }
     | { readonly kind: 'removePackageVersion' | 'removeGlobalPackageReference' | 'addPackageReference' | 'removeVersionOverride' | 'addGlobalOptOut' | 'removeGlobalOptOut'; readonly file: string; readonly id: string }
+    /** Block / Allow Updates on the file's `PackageReference`s of a package: each written version made exact, or plain again */
+    | { readonly kind: 'blockPackageReferences' | 'allowPackageReferences'; readonly file: string; readonly id: string }
     /** The value of the MSBuild property a `Version="$(property)"` names, where it is defined */
     | { readonly kind: 'setVersionProperty'; readonly file: string; readonly property: string; readonly version: string };
 
@@ -179,6 +182,45 @@ export function writtenVersion(content: string, tag: string, id: string): string
     return found ? Xml.unescape(found[1] ?? found[2]).trim() : undefined;
 }
 
+const versionValue = /(\sVersion\s*=\s*)(?:"([^"]*)"|'([^']*)')|(<Version\s*>)([^<]*)(<\/Version\s*>)/;
+
+/** A version written as text (`8.0.0`, `[8.0.0]`, `[8.0,9.0)`): not a property, a wildcard or nothing */
+const literalVersion = (version: string | undefined): version is string => !!version?.trim() && !/[$*@%]/.test(version);
+
+/** The versions written on the file's `<PackageReference Include="id">` elements (one per element; undefined without one) */
+export function packageReferenceVersions(content: string, id: string): (string | undefined)[] {
+    return findElements(content, 'PackageReference').filter(element => same(element.id, id)).map(element => {
+        const found = versionValue.exec(content.slice(element.start, element.end));
+        return found ? Xml.unescape(found[2] ?? found[3] ?? found[5]).trim() : undefined;
+    });
+}
+
+/** Whether Block / Allow Updates can edit the file's references of the package: at least one writes its version as text */
+export const hasLiteralPackageReferenceVersion = (content: string, id: string) => packageReferenceVersions(content, id).some(literalVersion);
+
+/**
+ * Block Updates (`block`) or Allow Updates on every `<PackageReference Include="id">` of the file, each from its own version
+ * (a multi-target project with a version per framework keeps them: `[8.0.0]` and `[8.1.0]`). Allow turns only exact versions
+ * back into plain ones; properties and wildcards stay as they are.
+ */
+export function setPackageReferencesBlocked(content: string, id: string, block: boolean): string {
+    let edited = content;
+    // From the end, so the offsets of the elements before stay valid
+    for (const element of findElements(content, 'PackageReference').filter(candidate => same(candidate.id, id)).reverse()) {
+        const text = edited.slice(element.start, element.end);
+        const found = versionValue.exec(text);
+        const written = found ? Xml.unescape(found[2] ?? found[3] ?? found[5]).trim() : undefined;
+        if (!literalVersion(written) || isBlockedVersion(written) === block) {
+            continue;
+        }
+        const version = Xml.escape(block ? blockedVersion(written) : baseVersion(written));
+        const replaced = text.replace(versionValue, (_all, attribute?: string, _double?: string, _single?: string, open?: string, _value?: string, close?: string) =>
+            attribute !== undefined ? `${attribute}"${version}"` : `${open}${version}${close}`);
+        edited = edited.slice(0, element.start) + replaced + edited.slice(element.end);
+    }
+    return edited;
+}
+
 /** The name of the property a version is when it is just `$(Name)`; undefined for a literal or anything around it */
 export function propertyReference(version: string | undefined): string | undefined {
     return /^\$\(\s*([A-Za-z_][\w.-]*)\s*\)$/.exec(version?.trim() ?? '')?.[1];
@@ -264,5 +306,7 @@ export function applyEdit(content: string, edit: PackageEdit): string {
         case 'removeVersionOverride': return removeVersionOverride(content, edit.id);
         case 'addGlobalOptOut': return addGlobalOptOut(content, edit.id);
         case 'removeGlobalOptOut': return removeGlobalOptOut(content, edit.id);
+        case 'blockPackageReferences': return setPackageReferencesBlocked(content, edit.id, true);
+        case 'allowPackageReferences': return setPackageReferencesBlocked(content, edit.id, false);
     }
 }

@@ -85,7 +85,11 @@ export function activeSyntaxPalette(): SyntaxPalette | undefined {
         if (!name) { return undefined; }
         for (const extension of vscode.extensions.all) {
             const themes = (extension.packageJSON?.contributes?.themes ?? []) as { id?: string; label?: string; path: string }[];
-            const found = themes.find(theme => theme.id === name || theme.label === name);
+            // VS Code's default themes were "Default Dark Modern", "Default Light Modern", ...; their ids lost the "Default " and
+            // settings written before still have it (VS Code takes both)
+            const legacy = name.replace(/^Default /, '');
+            const found = themes.find(theme => theme.id === name || theme.label === name)
+                ?? (legacy !== name ? themes.find(theme => theme.id === legacy) : undefined);
             if (found) {
                 const data = readTheme(path.join(extension.extensionPath, found.path));
                 const customizations = vscode.workspace.getConfiguration('editor').get<{ textMateRules?: TokenRule[]; [theme: string]: unknown }>('tokenColorCustomizations');

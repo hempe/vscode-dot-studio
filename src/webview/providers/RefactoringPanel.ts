@@ -48,8 +48,15 @@ export class RefactoringPanel {
                 this.panel.dispose();
             }
         });
+        // Another colour theme while the form is open: the code in it takes the new theme's colours (the old ones could be unreadable
+        // on the new background, a dark theme's on white)
+        const themeChange = vscode.window.onDidChangeActiveColorTheme(() => {
+            const message: RefactorMessage = { type: 'palette', palette: activeSyntaxPalette() };
+            void this.panel.webview.postMessage(message);
+        });
         this.panel.onDidDispose(() => {
             subscription.dispose();
+            themeChange.dispose();
             if (RefactoringPanel.open === this) {
                 RefactoringPanel.open = undefined;
             }

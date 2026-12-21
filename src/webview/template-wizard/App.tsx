@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TemplateOption, WizardInit, WizardMessage, WizardRequest, WizardTemplate } from '../../types/templateWizard';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { ButtonBar, WizardChooser, WizardRow } from '../shared/Wizard';
 
 export interface WizardApi {
     postMessage(message: WizardRequest): void;
@@ -42,25 +43,22 @@ const TemplateList: React.FC<{
     const recent = showRecent ? templates.filter(template => template.recent) : [];
     const rest = showRecent ? templates.filter(template => !template.recent) : templates;
     const row = (template: WizardTemplate) => (
-        <button
+        <WizardRow
             key={template.id}
-            className="template"
-            role="option"
-            aria-selected={template.id === selectedId}
-            onClick={() => onSelect(template)}
-            onDoubleClick={() => onConfirm(template)}
-        >
-            {template.name}
-            <span className="meta">{[template.language, template.tags.join(', ')].filter(Boolean).join(' · ')}</span>
-        </button>
+            selected={template.id === selectedId}
+            onSelect={() => onSelect(template)}
+            onConfirm={() => onConfirm(template)}
+            name={template.name}
+            meta={[template.language, template.tags.join(', ')].filter(Boolean).join(' · ')}
+        />
     );
     return (
-        <div role="listbox" aria-label={t('Templates')}>
+        <>
             {recent.length > 0 && <div className="group">{t('Recently used')}</div>}
             {recent.map(row)}
             {recent.length > 0 && <div className="group">{t('All templates')}</div>}
             {rest.map(row)}
-        </div>
+        </>
     );
 };
 
@@ -197,34 +195,32 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
     };
 
     const chooser = (
-        <>
-            <div className="toolbar">
-                <input type="text" placeholder={t('Search templates')} aria-label={t('Search templates')} value={search} onChange={e => setSearch(e.target.value)} autoFocus />
-                <Select aria-label={t('Category')} value={category} onChange={setCategory}
-                    options={[{ value: '', label: t('All categories') }, ...categories.map(c => ({ value: c, label: c }))]} />
-            </div>
-            <div className="layout">
-                <div className="templates">
-                    <TemplateList
-                        templates={visible}
-                        selectedId={selected?.id}
-                        onSelect={select}
-                        onConfirm={template => { select(template); if (isProject) { setPage('configure'); } }}
-                        showRecent={isProject && !search && !category}
-                    />
-                </div>
-                <div className="details">
-                    {selected ? (
-                        <>
-                            <h2>{selected.name}</h2>
-                            <div className="description">{selected.description}</div>
-                        </>
-                    ) : (
-                        <div className="description">{t('Select a template to see what it creates.')}</div>
-                    )}
-                </div>
-            </div>
-        </>
+        <WizardChooser
+            searchPlaceholder={t('Search templates')}
+            search={search}
+            onSearch={setSearch}
+            categories={[{ value: '', label: t('All categories') }, ...categories.map(c => ({ value: c, label: c }))]}
+            category={category}
+            onCategory={setCategory}
+            listLabel={t('Templates')}
+            list={(
+                <TemplateList
+                    templates={visible}
+                    selectedId={selected?.id}
+                    onSelect={select}
+                    onConfirm={template => { select(template); if (isProject) { setPage('configure'); } }}
+                    showRecent={isProject && !search && !category}
+                />
+            )}
+            details={selected ? (
+                <>
+                    <h2>{selected.name}</h2>
+                    <div className="description">{selected.description}</div>
+                </>
+            ) : (
+                <div className="description">{t('Select a template to see what it creates.')}</div>
+            )}
+        />
     );
 
     const nameField = selected?.needsName !== false && (
@@ -263,10 +259,10 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
                     </>
                 )}
                 {errorBox}
-                <div className="buttons">
+                <ButtonBar>
                     {cancel}
                     <button className="action primary" disabled={!selected || nameMissing || busy} onClick={create}>{busy ? t('Adding...') : t('Add')}</button>
-                </div>
+                </ButtonBar>
             </>
         );
     }
@@ -277,10 +273,10 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
                 <h1>{init.title}</h1>
                 {chooser}
                 {errorBox}
-                <div className="buttons">
+                <ButtonBar>
                     {cancel}
                     <button className="action primary" disabled={!selected} onClick={() => setPage('configure')}>{t('Next')}</button>
-                </div>
+                </ButtonBar>
             </>
         );
     }
@@ -317,11 +313,11 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
             )}
             <OptionsForm template={selected} values={values} onChange={(option, value) => setValues(v => ({ ...v, [option]: value }))} />
             {errorBox}
-            <div className="buttons">
+            <ButtonBar>
                 <button className="action" disabled={busy} onClick={() => setPage('choose')}>{t('Back')}</button>
                 {cancel}
                 <button className="action primary" disabled={nameMissing || busy} onClick={create}>{busy ? t('Creating...') : t('Create')}</button>
-            </div>
+            </ButtonBar>
         </>
     );
 };

@@ -74,3 +74,29 @@ describe('hover of the Solution Explorer toolbar', () => {
         expect(source).toMatch(/\.shinobi-menu-item:hover[^{]*\{[^}]*list-hoverBackground/);
     });
 });
+
+describe('the form shell (template wizards, scaffolding, Publish)', () => {
+    const html = (bundle?: string, codicons?: boolean) => {
+        let result = '';
+        jest.isolateModules(() => {
+            jest.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
+            const { TemplateWizardWebview } = require('../../../webview/providers/views/TemplateWizardWebview');
+            result = TemplateWizardWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T', bundle, codicons) as string;
+        });
+        return result;
+    };
+
+    it('takes text, background and font from the theme, not the browser defaults', () => {
+        const page = html();
+        const body = /\bbody\s*\{([^}]*)\}/.exec(page)?.[1] ?? '';
+        expect(body).toMatch(/(^|[;\s])color:\s*var\(--vscode-foreground\)/);
+        expect(body).toMatch(/background-color:\s*var\(--vscode-editor-background\)/);
+        expect(body).toMatch(/font-family:\s*var\(--vscode-font-family\)/);
+        expect(page).toMatch(/button,\s*input,\s*select,\s*textarea\s*\{[^}]*color:\s*inherit/);
+    });
+
+    it('loads the codicons only for a view that asks (the scaffolding wizard\'s icons)', () => {
+        expect(html('scaffold-wizard', true)).toContain('res:out/webview/codicons/codicon.css');
+        expect(html()).not.toContain('codicon.css');
+    });
+});

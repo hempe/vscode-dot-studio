@@ -2,7 +2,9 @@
 // (`dotnet nuget list source` agrees, Browse's dropdown follows), Add writes the user's config or the solution's nuget.config, a duplicate name and a bad address show the
 // problem, Remove asks first and edits the file that defined it; with the setting off there is no tab. The Package source dropdown of Browse searches one feed; on Installed
 // every package stays listed with the chosen feed's versions (PrivLib: 2.0.0 from Priv, only its installed 1.0.0 from nuget.org), and the choice holds on Updates, where it
-// filters the list to one feed's packages and offers that feed's newest version (Mirror: 2.0.0, Priv: 3.0.0); Refresh shows a package published meanwhile. The private feed is a folder with packed .nupkg files; HOME is a throwaway one.
+// filters the list to one feed's packages and offers that feed's newest version (Mirror: 2.0.0, Priv: 3.0.0); Refresh shows a package published meanwhile.
+// The details' Version list on Installed is the chosen feed's (Mirror 2.0.0/1.0.0, Priv 3.0.0/2.0.0/1.0.0, nuget.org only the installed 1.0.0); Update Selected
+// with Mirror chosen writes Mirror's 2.0.0 into the project; Consolidate (PrivLib in two versions) lists it under All and Priv, not under nuget.org. The private feed is a folder with packed .nupkg files; HOME is a throwaway one.
 // Remove on a source of the solution's nuget.config edits that file only; a source of the machine-wide config (NUGET_COMMON_APPLICATION_DATA points
 // NuGet at a folder of the check instead of /etc/opt) is listed with its file, Remove edits it, and a read-only one is refused with the reason (#41).
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -85,8 +87,8 @@ try {
         await win.waitForTimeout(2500);
     };
     await add('Feed', localFeed, "The solution's nuget.config");
-    check('Add with the solution\'s nuget.config writes that file, next to Priv', /Feed/.test(readFileSync(solutionConfig, 'utf8')) && /Priv/.test(readFileSync(solutionConfig, 'utf8')), readFileSync(solutionConfig, 'utf8'));
-    check('and the row says where it is defined', /Feed[\s\S]*nuget\.config/.test(await body()), (await body()).slice(0, 500));
+    check('Add with the solution\'s nuget.config writes that file, next to Priv', await wait(async () => /Feed/.test(readFileSync(solutionConfig, 'utf8')) && /Priv/.test(readFileSync(solutionConfig, 'utf8')), 10), `${readFileSync(solutionConfig, 'utf8')}\n${(await body()).slice(-1500)}`);
+    check('and the row says where it is defined', await wait(async () => /Feed[\s\S]*nuget\.config/.test(await body()), 10), (await body()).slice(0, 500));
     await add('Mine', other, 'Your NuGet.Config');
     check('Add with the user config writes the user\'s file', /Mine/.test(readFileSync(userConfig, 'utf8')), readFileSync(userConfig, 'utf8'));
     await add('Mine', other, 'Your NuGet.Config');
@@ -195,9 +197,52 @@ try {
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'Priv', exact: true }).click();
     check('Priv: PrivLib is offered 3.0.0', await wait(async () => /v1\.0\.0 → v3\.0\.0/.test(await privUpdate()), 10), await privUpdate().catch(() => ''));
-    await manager.getByLabel('Package source filter').click();
-    await manager.getByRole('option', { name: 'All', exact: true }).click();
-    await win.waitForTimeout(1000);
+    const chooseSource = async name => {
+        await manager.getByLabel('Package source filter').click();
+        await manager.getByRole('option', { name, exact: true }).click();
+        await win.waitForTimeout(1000);
+    };
+    // Installed: the details' Version list is the chosen feed's (nuget.org has no PrivLib: only the installed version)
+    await tab('Installed').click();
+    await privRow().click();
+    await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
+    const detailVersions = async () => {
+        const dropdown = manager.getByText('Version:', { exact: true }).locator('xpath=following-sibling::*[1]');
+        await dropdown.locator('.vscrui-checkbox__trigger').click();
+        await win.waitForTimeout(300);
+        const list = (await dropdown.locator('.vscrui-checkbox__listbox__item').allInnerTexts()).map(v => v.trim()).filter(Boolean);
+        await win.keyboard.press('Escape');
+        await win.waitForTimeout(300);
+        return list.map(v => v.replace(/\s.*$/, ''));
+    };
+    // A feed that answers after the half second the details wait for joins the open manager when it answers (found in the audit:
+    // Mirror, answering after Priv, was never counted until a Refresh, which could lose the race again): no Refresh here
+    const offers = expected => wait(async () => JSON.stringify(await detailVersions()) === JSON.stringify(expected), 20);
+    await chooseSource('Mirror');
+    check('Installed > Mirror: the details offer Mirror\'s versions, 2.0.0 and 1.0.0', await offers(['2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
+    await chooseSource('Priv');
+    check('Installed > Priv: the details offer 3.0.0, 2.0.0 and 1.0.0', await offers(['3.0.0', '2.0.0', '1.0.0']), JSON.stringify(await detailVersions()));
+    await chooseSource('nuget.org');
+    check('Installed > nuget.org: only the installed 1.0.0', await offers(['1.0.0']), JSON.stringify(await detailVersions()));
+    // Update Selected with Mirror chosen updates to Mirror's newest, 2.0.0 (not Priv's 3.0.0)
+    await tab('Updates').click();
+    await chooseSource('Mirror');
+    await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
+    await wait(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10);
+    await updateButton().click();
+    const coreProject = () => readFileSync(join(ws.folder, 'src/Shop.Core/Shop.Core.csproj'), 'utf8');
+    check('Update Selected with Mirror chosen writes Mirror\'s newest, PrivLib 2.0.0', await wait(async () => /Include="PrivLib" Version="2\.0\.0"/.test(coreProject()), 120), coreProject());
+    // Consolidate: PrivLib in two versions (Shop.Core 2.0.0, Shop.Worker 1.0.0); the filter shows the packages the chosen feed has
+    await sh(ws, 'dotnet add src/Shop.Worker/Shop.Worker.csproj package PrivLib --version 1.0.0');
+    await tab('Consolidate').click();
+    const consolidateHas = async () => await manager.locator('[role="option"]').filter({ has: manager.getByText('PrivLib', { exact: true }) }).count() > 0;
+    await chooseSource('All');
+    check('Consolidate lists PrivLib (2.0.0 and 1.0.0)', await wait(consolidateHas, 90), (await body()).slice(0, 600));
+    await chooseSource('Priv');
+    check('Consolidate > Priv: PrivLib is listed', await wait(consolidateHas, 10), (await body()).slice(0, 600));
+    await chooseSource('nuget.org');
+    check('Consolidate > nuget.org: PrivLib is not', await wait(async () => !await consolidateHas(), 10), (await body()).slice(0, 600));
+    await chooseSource('All');
 
     // Remove on a source of the solution's nuget.config: asks, then only its line leaves that file
     await tab('Sources').click();

@@ -22,6 +22,7 @@ const ALLOWED = new Set<string>([
     'src/services/debug/aspire/aspireHints.ts: irm https://aspire.dev/install.ps1 | iex', // shell commands, put into the CLI warning
     'src/services/debug/aspire/aspireHints.ts: curl -sSL https://aspire.dev/install.sh | bash',
     'src/services/grpc/grpcReferenceService.ts: Google.Protobuf', // a package id
+    'src/services/entityFramework/efCommands.ts: dotnet-ef', // a tool's package id, put into "Updating {0}..."
     'src/services/grpc/grpcReferenceService.ts: Client', // the GrpcServices values written to the project file
     'src/services/grpc/grpcReferenceService.ts: Server',
     'src/services/grpc/grpcReferenceService.ts: Both',

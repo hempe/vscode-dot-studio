@@ -170,10 +170,16 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         });
         const sources = [source('nuget.org', 'public'), source('birs', 'private')];
 
+        const told: string[] = [];
+        const stop = NuGetV3Service.onLateSources(id => told.push(id));
         const first = await NuGetV3Service.getPackageDetails('Serilog', sources);
         expect(first?.sourceNames).toEqual(['nuget.org']);
+        expect(told).toEqual([]);
         releaseSlow();
         await new Promise(resolve => setTimeout(resolve, 50));
+        stop();
+        // The open managers are told, so the Package source of Installed gets the late feed's versions without a Refresh
+        expect(told).toEqual(['Serilog']);
 
         const second = await NuGetV3Service.getPackageDetails('Serilog', sources);
         expect(second?.sourceName).toBe('nuget.org');
