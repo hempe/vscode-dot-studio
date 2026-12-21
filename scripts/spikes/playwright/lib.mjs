@@ -573,10 +573,10 @@ export async function menuLabels(win, frame, name, submenu) {
     await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
     const menus = win.locator('.context-view .monaco-menu:visible');
     if (submenu) {
-        // The label exactly, and until the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu
-        // before the submenu showed, 600 ms after the hover
+        // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
+        // the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu before the submenu showed
         const exact = new RegExp(`^${submenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-        const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).first();
+        const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).last();
         for (let i = 0; i < 3 && await menus.count() < 2; i++) {
             await item.hover();
             // A menu that fills the window's height (Windows CI's 1024x720: Shop.Worker's) opened no submenu on hover: the key opens it
