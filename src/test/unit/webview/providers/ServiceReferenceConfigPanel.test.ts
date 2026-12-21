@@ -41,12 +41,15 @@ jest.mock('vscode', () => ({
         },
         showOpenDialog: (...args: unknown[]) => mockShowOpenDialog(...args),
         showErrorMessage: (...args: unknown[]) => mockShowErrorMessage(...args),
+        withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
+        createOutputChannel: () => mockOutput,
     },
     Uri: {
         file: (p: string) => ({ fsPath: p }),
         joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }),
     },
     ViewColumn: { Active: -1 },
+    ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 
 jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({
@@ -63,6 +66,12 @@ jest.mock('../../../../services/serviceReferences/serviceReferenceService', () =
 const mockEvaluatePackages = jest.fn();
 jest.mock('../../../../services/project/items/projectItemsService', () => ({
     ProjectItemsService: { instance: { evaluatePackages: (...args: unknown[]) => mockEvaluatePackages(...args) } },
+}));
+
+const mockOutput = { appendLine: jest.fn(), show: jest.fn() };
+const mockRunDotnet = jest.fn();
+jest.mock('../../../../services/tools/dotnetTools', () => ({
+    runDotnet: (...args: unknown[]) => mockRunDotnet(...args),
 }));
 
 const mockOutputDir = jest.fn();
@@ -314,5 +323,106 @@ describe('the tab', () => {
         const before = panel.posted.length;
         await panel.receive({ type: 'ready' });
         expect(panel.posted.slice(before)).toContainEqual(expect.objectContaining({ type: 'error', message: expect.stringMatching(/ConnectedService\.json could not be read/) }));
+    });
+});
+
+describe('Finish with type reuse builds the project first when its build output is missing or older than its sources', () => {
+    let outDir: string;
+    const setTime = (file: string, seconds: number) => { const t = new Date(Date.UTC(2026, 0, 1) + seconds * 1000); fs.utimesSync(file, t, t); };
+    const writeSource = (file: string, seconds: number) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, '// x'); setTime(file, seconds); };
+    const assembly = (name: string, seconds: number) => { fs.mkdirSync(outDir, { recursive: true }); const dll = path.join(outDir, name); fs.writeFileSync(dll, ''); setTime(dll, seconds); };
+    const builtAt = (seconds: number) => { assembly('Client.dll', seconds); assembly('Acme.Contracts.dll', seconds); };
+    const save = async (typeReuseMode: 'None' | 'All' | 'Specified', references: string[] = []) => {
+        openServiceReferenceConfig(extensionUri, folder);
+        const panel = mockPanels[mockPanels.length - 1];
+        await panel.receive({ type: 'ready' });
+        const settings = panel.posted.find(m => m.type === 'init').payload.settings;
+        await panel.receive({ type: 'save', settings: { ...settings, typeReuseMode, references } });
+        return panel;
+    };
+
+    beforeEach(() => {
+        outDir = path.join(root, 'Client', 'bin', 'Debug', 'net10.0');
+        mockGenerate.mockResolvedValue(true);
+        mockRunDotnet.mockResolvedValue({ code: 0, output: 'Build succeeded.' });
+        // every source older than the build at 100 s
+        for (const f of [mockProject, path.join(root, 'Contracts', 'Contracts.csproj'), path.join(folder, 'Cards.wsdl'), path.join(folder, 'ConnectedService.json')]) {
+            setTime(f, 10);
+        }
+        writeSource(path.join(root, 'Contracts', 'Product.cs'), 10);
+    });
+
+    it('reuse off: no build', async () => {
+        await save('None');
+        expect(mockRunDotnet).not.toHaveBeenCalled();
+        expect(mockGenerate).toHaveBeenCalled();
+    });
+
+    it('no build output: builds the project, says so in the output, then generates', async () => {
+        await save('All');
+        expect(mockRunDotnet).toHaveBeenCalledWith(['build', mockProject], path.dirname(mockProject));
+        expect(mockOutput.appendLine).toHaveBeenCalledWith(expect.stringMatching(/Building Client/));
+        expect(mockOutput.appendLine).toHaveBeenCalledWith('Build succeeded.');
+        expect(mockGenerate).toHaveBeenCalled();
+        expect(mockRunDotnet.mock.invocationCallOrder[0]).toBeLessThan(mockGenerate.mock.invocationCallOrder[0]);
+    });
+
+    it('a build newer than every source: no build', async () => {
+        builtAt(100);
+        await save('All');
+        expect(mockRunDotnet).not.toHaveBeenCalled();
+        expect(mockGenerate).toHaveBeenCalled();
+    });
+
+    it('a source of a referenced project newer than the build: builds (Specified too)', async () => {
+        builtAt(100);
+        writeSource(path.join(root, 'Contracts', 'Product.cs'), 200);
+        await save('Specified', [path.join(outDir, 'Acme.Contracts.dll')]);
+        expect(mockRunDotnet).toHaveBeenCalled();
+    });
+
+    it('each project against its own assembly in the output: a referenced project\'s change copies its assembly, the client\'s may stay as it was (reference assemblies)', async () => {
+        assembly('Client.dll', 50);
+        writeSource(path.join(root, 'Contracts', 'Product.cs'), 100);
+        assembly('Acme.Contracts.dll', 150);
+        await save('All');
+        expect(mockRunDotnet).not.toHaveBeenCalled();
+    });
+
+    it('a referenced project\'s assembly missing from the output: builds', async () => {
+        assembly('Client.dll', 100);
+        await save('All');
+        expect(mockRunDotnet).toHaveBeenCalled();
+    });
+
+    it('the project file newer than the build: builds', async () => {
+        builtAt(100);
+        setTime(mockProject, 200);
+        await save('All');
+        expect(mockRunDotnet).toHaveBeenCalled();
+    });
+
+    it('files under bin, obj and Connected Services (what Finish writes) do not count', async () => {
+        builtAt(100);
+        writeSource(path.join(root, 'Client', 'obj', 'Debug', 'Generated.cs'), 200);
+        writeSource(path.join(root, 'Contracts', 'bin', 'Debug', 'Contracts.dll'), 200);
+        writeSource(path.join(folder, 'Reference.cs'), 200);
+        await save('All');
+        expect(mockRunDotnet).not.toHaveBeenCalled();
+    });
+
+    it('Specified with nothing checked reuses nothing: no build', async () => {
+        await save('Specified', []);
+        expect(mockRunDotnet).not.toHaveBeenCalled();
+    });
+
+    it('a failed build stops with its errors: nothing generated, the tab stays usable', async () => {
+        mockRunDotnet.mockResolvedValue({ code: 1, output: 'Product.cs(3,1): error CS1002: ; expected' });
+        const panel = await save('All');
+        expect(mockGenerate).not.toHaveBeenCalled();
+        expect(mockOutput.appendLine).toHaveBeenCalledWith('Product.cs(3,1): error CS1002: ; expected');
+        expect(panel.posted).toContainEqual(expect.objectContaining({ type: 'error', message: expect.stringMatching(/Building Client failed; nothing was generated/) }));
+        expect(panel.posted.slice(-1)[0]).toEqual({ type: 'busy', busy: false });
+        expect(panel.disposed).toBe(false);
     });
 });

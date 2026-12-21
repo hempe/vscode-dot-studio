@@ -7,11 +7,13 @@
 // - without dotnet-svcutil: the install question; declined, the tab stays usable; installed, Finish generates: the tab closes, the
 //   message, the WCF packages added, the options and the file's other entries, byte order mark and CRLF kept, the project's framework
 // - each flag on and off (internal classes, synchronous methods, message contracts) in the file and in Reference.cs
-// - collection types (List<T>, an array) and one svcutil cannot load (ObservableCollection<T>): the tab stays open, nothing changes
-// - type reuse All, Specified (the Contracts assembly) and none, with Product reused or generated
+// - collection types (List<T>, an array); the lists offer only what svcutil can load; a stored ObservableCollection<T> stays as an extra
+//   choice and makes svcutil fail: the tab stays open, nothing changes
+// - type reuse All, Specified (the Contracts assembly) and none, with Product reused or generated; with reuse on, Finish builds the project
+//   first when its build output is older than a source (a build that fails stops Finish, nothing generated)
 // - Finish twice runs dotnet-svcutil once; Browse... for a WSDL elsewhere (copied in with its schema); a URL; the params.json format
 // Runs with a throwaway HOME (dotnet-svcutil and the packages are downloaded into it).
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, menuLabels, answerFileDialog, modal, waitForToast, clearToasts,
@@ -131,7 +133,8 @@ try {
     await part('without dotnet-svcutil: declined, then installed; Finish generates', async () => {
         const f = await openConfig('Catalog');
         await finishButton(f).click();
-        let ask = await modal(win, 60);
+        // reuse is on (All): Finish builds the client first, then asks
+        let ask = await modal(win, 240);
         check('Finish asks to install dotnet-svcutil', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
         await ask?.press('Cancel');
         check('declined: the tab stays, without an error, and Finish works again',
@@ -192,15 +195,38 @@ try {
     });
 
     await part('type reuse', async () => {
-        // dotnet-svcutil reuses types from the project's build output
-        const pre = await build();
-        check('the client is built first', pre.ok, pre.out);
+        // dotnet-svcutil reuses types from the project's build output: with reuse on, Finish builds first when it is missing or old
         const productGenerated = code => /class Product\b/.test(code);
+        const productCs = file('Contracts/Product.cs');
+        // the Contracts assembly the client's build copies next to its own (what svcutil reuses from)
+        const dll = file('Client/bin/Debug/net10.0/Contracts.dll');
+        const good = readFileSync(productCs, 'utf8');
+        const dllTime = () => { try { return statSync(dll).mtimeMs; } catch { return 0; } };
+
+        // a source of the referenced project that does not compile: the build fails, nothing is generated
+        writeFileSync(productCs, good.replace('public class Product', 'public class Product oops'));
+        const beforeFailed = { meta: read(`${ref}/ConnectedService.json`), code: read(`${ref}/Reference.cs`) };
         let f = await openConfig('Catalog');
+        await clearToasts(win);
+        await finishButton(f).click();
+        const alert = f.locator('.error[role=alert]');
+        check('reuse on, a source changed and does not compile: Finish builds, fails and says so', await until(async () => /Building Client failed; nothing was generated/.test(await alert.innerText().catch(() => '')), 240),
+            await alert.innerText().catch(() => ''));
+        check('nothing generated, the tab stays usable', read(`${ref}/ConnectedService.json`) === beforeFailed.meta && read(`${ref}/Reference.cs`) === beforeFailed.code
+            && await tabOpen('Catalog') && await until(async () => await finishButton(f).isEnabled(), 10));
+        await clearToasts(win);
+        await f.getByRole('button', { name: 'Cancel' }).click();
+        await until(async () => !await tabOpen('Catalog'), 10);
+
+        // fixed again (newer than the build): Finish builds the project, then reuses Product from it
+        writeFileSync(productCs, good);
+        const before = dllTime();
+        f = await openConfig('Catalog');
         check('reuse All', await f.locator('#reuse-all').isChecked());
         let done = await finish(f);
         check('All: updated', !!done && /updated/.test(await done.innerText()), await toastText());
         let code = await waitFile(`${ref}/Reference.cs`, t => /Acme\.Contracts\.Product/.test(t), 30);
+        check('Finish built the project first (the Contracts assembly in its output is newer)', dllTime() > before, `${before} -> ${dllTime()}`);
         check('All: Product is the Contracts project\'s (not generated)', /List<Acme\.Contracts\.Product>/.test(code) && !productGenerated(code), code.slice(0, 1200));
         let data = json(`${ref}/ConnectedService.json`)?.ExtendedData ?? {};
         check('All: typeReuseMode All, no references', data.typeReuseMode === 'All' && !('references' in data), JSON.stringify(data));
@@ -247,10 +273,21 @@ try {
         await clearToasts(win);
 
         const before = { meta: read(`${ref}/ConnectedService.json`), code: read(`${ref}/Reference.cs`), project: read('Client/Client.csproj'), files: readdirSync(file(ref)).sort().join() };
+        // the lists offer only what dotnet-svcutil can load; a type the file names (written by hand here) stays as an extra choice
+        writeFileSync(file(`${ref}/ConnectedService.json`), before.meta.replace('"System.Array"', '"System.Collections.ObjectModel.ObservableCollection`1"'));
+        before.meta = await waitFile(`${ref}/ConnectedService.json`, t => /ObservableCollection/.test(t));
         f = await openConfig('Catalog');
-        await choose(f, 'collection-type', 'System.Collections.ObjectModel.ObservableCollection`1');
+        await f.locator('#collection-type').click();
+        const offered = (await f.getByRole('option').allInnerTexts()).map(t => t.trim());
+        await f.locator('#collection-type').click();
+        await f.locator('#dictionary-type').click();
+        const offeredDictionaries = (await f.getByRole('option').allInnerTexts()).map(t => t.trim());
+        await f.locator('#dictionary-type').click();
+        check('the lists: the stored ObservableCollection`1 first, then the four lists dotnet-svcutil can load; two dictionaries',
+            JSON.stringify(offered) === JSON.stringify(['System.Collections.ObjectModel.ObservableCollection`1', 'System.Array', 'System.Collections.Generic.List`1', 'System.Collections.ObjectModel.Collection`1', 'System.Collections.ArrayList'])
+            && JSON.stringify(offeredDictionaries) === JSON.stringify(['System.Collections.Generic.Dictionary`2', 'System.Collections.Hashtable']), `${JSON.stringify(offered)} ${JSON.stringify(offeredDictionaries)}`);
         done = await finish(f);
-        check('ObservableCollection<T> (outside the core library): svcutil fails', !!done && /failed/.test(await done.innerText()), await toastText());
+        check('the stored ObservableCollection<T> (outside the core library): svcutil fails', !!done && /failed/.test(await done.innerText()), await toastText());
         const alert = f.locator('.error[role=alert]');
         check('the tab stays open and says so', await until(async () => /failed/.test(await alert.innerText().catch(() => '')), 20) && await tabOpen('Catalog'), await alert.innerText().catch(() => ''));
         check('Finish works again', await until(async () => await finishButton(f).isEnabled(), 10));
@@ -260,6 +297,9 @@ try {
         await clearToasts(win);
         await f.getByRole('button', { name: 'Cancel' }).click();
         await clearToasts(win);
+        // the hand-written type out again, for the parts after this one
+        writeFileSync(file(`${ref}/ConnectedService.json`), before.meta.replace('"System.Collections.ObjectModel.ObservableCollection`1"', '"System.Array"'));
+        await waitFile(`${ref}/ConnectedService.json`, t => !/ObservableCollection/.test(t));
     });
 
     await part('Finish twice runs svcutil once', async () => {

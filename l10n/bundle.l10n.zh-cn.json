@@ -1671,5 +1671,7 @@
   "Client Options": "客户端选项",
   "Access level for generated classes": "生成类的访问级别",
   "Generate Synchronous Operations": "生成同步操作",
-  "Updating...": "正在更新..."
+  "Updating...": "正在更新...",
+  "Building {0}...": "正在生成 {0}...",
+  "Building {0} failed; nothing was generated. The output \"Shinobi .NET Studio: Service References\" shows the errors.": "生成 {0} 失败；未生成任何内容。输出“Shinobi .NET Studio: Service References”中显示了错误。"
 }

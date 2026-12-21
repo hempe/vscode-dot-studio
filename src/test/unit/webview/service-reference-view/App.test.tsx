@@ -110,6 +110,19 @@ describe('Configure Service Reference App', () => {
         expect(screen.getAllByRole('option')[0].textContent).toBe('My.FancyList`1');
     });
 
+    it('the lists offer the types dotnet-svcutil can use; a stored other one stays as an extra choice', () => {
+        setup(init({ dictionaryType: 'System.Collections.Generic.SortedDictionary`2' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Collection type' }));
+        expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
+            'System.Array', 'System.Collections.Generic.List`1', 'System.Collections.ObjectModel.Collection`1', 'System.Collections.ArrayList',
+        ]);
+        fireEvent.click(screen.getByRole('button', { name: 'Collection type' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Dictionary collection type' }));
+        expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
+            'System.Collections.Generic.SortedDictionary`2', 'System.Collections.Generic.Dictionary`2', 'System.Collections.Hashtable',
+        ]);
+    });
+
     describe('type reuse', () => {
         const reuse = () => input('Reuse types in referenced assemblies');
         const all = () => input('Reuse types in all referenced assemblies');
