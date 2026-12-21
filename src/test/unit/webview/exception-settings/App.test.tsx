@@ -263,6 +263,27 @@ describe('Exception Settings page: Add, Remove, Restore to Default', () => {
         expect(lastSent()).toEqual({ type: 'remove', names: [MINE] });
     });
 
+    it('the add row has Cancel first and the primary Add right-most, like the other dialogs (check-ui-polish)', () => {
+        setup();
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        const buttons = Array.from(document.querySelectorAll('.add-row button')).map(button => `${button.textContent}${button.classList.contains('primary') ? ':primary' : ''}`);
+        expect(buttons).toEqual(['Cancel', 'Add:primary']);
+    });
+
+    it('the add row\'s problem reads like VS Code\'s input validation (Light Modern\'s errorForeground on white is 3.35:1)', () => {
+        setup();
+        const style = document.querySelector('style')?.textContent ?? '';
+        expect(style).toMatch(/\.add-row \.problem \{[^}]*color: var\(--vscode-inputValidation-errorForeground, var\(--vscode-foreground\)\)/);
+        expect(style).toMatch(/\.add-row \.problem \{[^}]*background: var\(--vscode-inputValidation-errorBackground\)/);
+        expect(style).not.toMatch(/\.add-row \.problem \{[^}]*errorForeground\)/);
+    });
+
+    it('the notes are in the description colour without opacity (the link in them was 4.21:1 in Light Modern)', () => {
+        setup();
+        const style = document.querySelector('style')?.textContent ?? '';
+        expect(style).toMatch(/p\.note \{[^}]*opacity: 1;[^}]*color: var\(--vscode-descriptionForeground\)/);
+    });
+
     it('the add row refuses names that are not type names, and adds with Enter', () => {
         setup();
         fireEvent.click(screen.getByRole('button', { name: 'Add' }));

@@ -18,7 +18,10 @@ table.exceptions .meta { color: var(--vscode-descriptionForeground); font-size: 
 table.exceptions td.actions { color: var(--vscode-descriptionForeground); white-space: nowrap; }
 table.exceptions tr.selected .meta { color: inherit; }
 table.exceptions button.twisty { border: none; background: none; color: inherit; font: inherit; cursor: pointer; width: 16px; padding: 0; }
-.add-row .problem { color: var(--vscode-errorForeground); align-self: center; }
+/* like VS Code's input validation message: Light Modern's errorForeground on the page is below 4.5:1 */
+.add-row .problem { color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground)); background: var(--vscode-inputValidation-errorBackground); border: 1px solid var(--vscode-inputValidation-errorBorder); padding: 2px 6px; align-self: center; }
+/* the page's notes are dimmed with opacity, which takes the link in them below 4.5:1 in Light Modern */
+p.note { opacity: 1; color: var(--vscode-descriptionForeground); }
 `;
 
 /** A checkbox that can show "some" (the root row when only some types break) */
@@ -225,8 +228,8 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                     <input type="text" autoFocus aria-label={t('Exception type to add')} placeholder="MyApp.OrderNotFoundException" value={adding}
                         onChange={event => setAdding(event.target.value)}
                         onKeyDown={event => { if (event.key === 'Enter') { add(); } else if (event.key === 'Escape') { setAdding(undefined); } }} />
-                    <button className="action primary" disabled={!addName || !!addProblem} onClick={add}>{t('Add')}</button>
                     <button className="action" onClick={() => setAdding(undefined)}>{t('Cancel')}</button>
+                    <button className="action primary" disabled={!addName || !!addProblem} onClick={add}>{t('Add')}</button>
                     {addProblem && <span className="problem" role="status">{addProblem}</span>}
                 </div>
             )}
