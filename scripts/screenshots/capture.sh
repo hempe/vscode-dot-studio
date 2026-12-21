@@ -798,9 +798,9 @@ XML
     # project list shows v17.14.1 and v17.14.0 (override)
     click 1000 126; type_text "Test.Sdk"; pause 2
     click 700 235; pause 4
-    # Shop.Core.XUnit2Tests checked (the last of the nine project rows, which start at 337 and are 35 px apart), the newest
+    # Shop.Core.XUnit2Tests checked (the last of the nine project rows, which start at 347 and are 35 px apart), the newest
     # version (the dropdown's first entry), Set for This Project Only: a VersionOverride in that project, no question
-    row=$(( 337 + 8 * 35 ))
+    row=$(( 347 + 8 * 35 ))
     click 965 "$row"; pause 1.5
     click 1295 $(( row + 65 )); pause 1.5
     click 1240 $(( row + 89 )); pause 1.5
