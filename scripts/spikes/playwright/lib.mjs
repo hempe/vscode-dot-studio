@@ -493,7 +493,7 @@ export async function openNuGetManager(win) {
  * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. `packageTypes` (id -> type, e.g. `{ 'demo-tool': 'DotnetTool' }`; others are `Dependency`):
  * a search with `packageType=` lists only the packages of that type, as nuget.org does. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
  */
-export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, nugetOrg = false, packageTypes = {} } = {}) {
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {} } = {}) {
     const { createServer } = await import('node:http');
     const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
@@ -529,14 +529,14 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
             const type = url.searchParams.get('packageType')?.toLowerCase();
             const typeOf = id => (Object.entries(packageTypes).find(([key]) => key.toLowerCase() === id.toLowerCase())?.[1] ?? 'Dependency').toLowerCase();
             const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length && (!type || typeOf(id) === type));
-            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
+            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: [authors(id)], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
         }
         if ((m = /^\/(reg1?)\/([^/]+)\/index\.json$/.exec(url.pathname))) {
             const v = versions(m[2], m[1] === 'reg');
             if (!v.length) { res.statusCode = 404; return res.end(); }
             const id = packages().find(p => p.id.toLowerCase() === m[2].toLowerCase()).id;
             return json({ count: 1, items: [{ '@id': `${base}/${m[1]}/${m[2]}/page`, count: v.length, lower: v[0], upper: v.at(-1), items: v.map(version => ({
-                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: 'Me', description: description(id), listed: true }, packageContent: `${base}/flat/${m[2]}/${normal(version)}/${m[2]}.${normal(version)}.nupkg` })) }] }, nugetOrg && m[1] === 'reg');
+                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: authors(id), description: description(id), listed: true }, packageContent: `${base}/flat/${m[2]}/${normal(version)}/${m[2]}.${normal(version)}.nupkg` })) }] }, nugetOrg && m[1] === 'reg');
         }
         if ((m = /^\/flat\/([^/]+)\/index\.json$/.exec(url.pathname))) return json({ versions: versions(m[1]).map(normal) });
         if ((m = /^\/flat\/([^/]+)\/([^/]+)\/.+\.nupkg$/.exec(url.pathname))) {

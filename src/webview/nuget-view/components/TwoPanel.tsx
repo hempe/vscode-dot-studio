@@ -13,9 +13,12 @@ interface TwoPanelProps<T> {
 /** The list on the left and the details of the selected package on the right, as in every tab of the manager */
 export function TwoPanel<T>({ left, onKeyDown, selection, children }: TwoPanelProps<T>) {
     return (
+        // minWidth 0 on the row and both columns: a long unbroken word (a commit URL in a description, an author) must not widen the
+        // list beyond its 40% and push the details out of view (#111)
         <div style={{
             display: 'flex',
             minHeight: 0,
+            minWidth: 0,
             flex: 1,
             border: '1px solid var(--vscode-panel-border)',
             borderTop: 'none'
@@ -23,6 +26,7 @@ export function TwoPanel<T>({ left, onKeyDown, selection, children }: TwoPanelPr
             <div
                 style={{
                     width: '40%',
+                    minWidth: 0,
                     borderRight: '1px solid var(--vscode-panel-border)',
                     overflow: 'auto',
                     overscrollBehavior: 'contain',
@@ -33,7 +37,7 @@ export function TwoPanel<T>({ left, onKeyDown, selection, children }: TwoPanelPr
             >
                 {left}
             </div>
-            <div style={{ flex: 1, padding: '16px', overflow: 'auto' }}>
+            <div style={{ flex: 1, minWidth: 0, padding: '16px', overflow: 'auto' }}>
                 {selection ? <div>{children(selection)}</div> : (
                     <div style={{
                         display: 'flex',
