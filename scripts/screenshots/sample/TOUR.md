@@ -169,6 +169,8 @@ Breakpoint on the `return` in `src/Shop.Api/Catalog/Quote.cs`, start Shop.Api wi
 
 Shop.Worker throws a `NullReferenceException` on purpose in `PriceCalculator.Total` (`note.Length`, the warning CS8602).
 
+Needs Microsoft's C# extension (its debugger runs in Microsoft's VS Code): the Open VSX one names the filters **all** and **user-unhandled** and greys out Edit Condition... (see the table in the docs).
+
 1. Run and Debug view > **Breakpoints** > right-click **All Exceptions** > **Edit Condition...** > `System.NullReferenceException`, and tick it.
 2. Right-click Shop.Worker > **Debug > Start New Instance**: it stops in `PriceCalculator.cs` at `_ = note.Length;`.
 3. Change the condition to `!System.NullReferenceException`: it no longer stops there (it still stops on an unhandled exception).
@@ -177,7 +179,7 @@ Shop.Worker throws a `NullReferenceException` on purpose in `PriceCalculator.Tot
 
 [Code analysis: From Ctrl+.](../../../docs/code-analysis.md#from-ctrl-configure-severity)
 
-1. Open `src/Shop.Core/Orders/Order.cs`, Ctrl+. on `unused` (CS0168) > **Configure CS0168 severity** > **Error**. `.editorconfig` appears in this folder and opens.
+1. Open `src/Shop.Core/Orders/Order.cs`, Ctrl+. on `unused` (CS0168) > **Suppress or configure issues** > **Configure CS0168 severity** > **Error**. `.editorconfig` appears in this folder and opens.
 2. Once per window: "Configure severity in Ctrl+. works again after the C# language server restarts." with **Restart Language Server**. Without the restart, a second Configure severity writes nothing (the C# extensions' bug); after it, it works.
 
 Undo: delete `.editorconfig`.
