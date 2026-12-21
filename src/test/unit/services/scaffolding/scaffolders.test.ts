@@ -1,6 +1,6 @@
 import {
     SCAFFOLDERS, codegeneratorArgs, defaultName, generatedMainFile, nameProblem, packageVersion, pluralize, requiredPackages, scaffoldFailure,
-    providerOf, scaffolder,
+    providerOf,
 } from '../../../../services/scaffolding/scaffolders';
 import { ScaffoldRequest } from '../../../../types/scaffolding';
 
@@ -15,14 +15,20 @@ describe('scaffolders', () => {
             'MVC Controller - Empty',
             'MVC Controller with read/write actions',
             'MVC Controller with views, using Entity Framework',
+            'Razor View - Empty',
+            'Razor View',
             'API Controller - Empty',
             'API Controller with read/write actions',
             'API Controller with actions, using Entity Framework',
+            'API with read/write endpoints',
+            'API with read/write endpoints, using Entity Framework',
             'Razor Page - Empty',
             'Razor Pages using Entity Framework (CRUD)',
+            'Razor Component',
+            'Razor Components using Entity Framework (CRUD)',
             'Identity',
         ]);
-        expect(new Set(SCAFFOLDERS.map(s => s.category))).toEqual(new Set(['MVC', 'API', 'Razor Pages', 'Identity']));
+        expect(new Set(SCAFFOLDERS.map(s => s.category))).toEqual(new Set(['MVC', 'API', 'Razor Pages', 'Razor Component', 'Identity']));
     });
 
     describe('codegeneratorArgs', () => {
@@ -104,11 +110,11 @@ describe('scaffolders', () => {
 
     describe('requiredPackages', () => {
         it('the code generation package always; EF Tools and the provider for EF scaffolders; Identity its two packages', () => {
-            expect(requiredPackages(scaffolder('mvcControllerEmpty'), 'sqlserver')).toEqual(['Microsoft.VisualStudio.Web.CodeGeneration.Design']);
-            expect(requiredPackages(scaffolder('razorPagesEf'), 'sqlite')).toEqual([
+            expect(requiredPackages({ scaffolder: 'mvcControllerEmpty' })).toEqual(['Microsoft.VisualStudio.Web.CodeGeneration.Design']);
+            expect(requiredPackages({ scaffolder: 'razorPagesEf', provider: 'sqlite' })).toEqual([
                 'Microsoft.VisualStudio.Web.CodeGeneration.Design', 'Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.Sqlite']);
-            expect(requiredPackages(scaffolder('apiControllerEf'), 'postgres')).toContain('Npgsql.EntityFrameworkCore.PostgreSQL');
-            expect(requiredPackages(scaffolder('identity'), 'sqlserver')).toEqual([
+            expect(requiredPackages({ scaffolder: 'apiControllerEf', provider: 'postgres' })).toContain('Npgsql.EntityFrameworkCore.PostgreSQL');
+            expect(requiredPackages({ scaffolder: 'identity', provider: 'sqlserver' })).toEqual([
                 'Microsoft.VisualStudio.Web.CodeGeneration.Design', 'Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.SqlServer',
                 'Microsoft.AspNetCore.Identity.UI', 'Microsoft.AspNetCore.Identity.EntityFrameworkCore']);
         });

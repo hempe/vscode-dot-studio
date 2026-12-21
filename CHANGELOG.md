@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+Unreleased.
+### Added
+- **More scaffolders in Add > New Scaffolded Item...:** Visual Studio's **Razor View - Empty** and **Razor View** (template Create, Delete, Details, Edit or List for a model class, an optional DbContext, partial view, script libraries and layout page) in projects with MVC; **API with read/write endpoints** with and without Entity Framework (a minimal API endpoints class mapped in `Program.cs`, Enable OpenAPI) in every web project; **Razor Component** and **Razor Components using Entity Framework (CRUD)** (template CRUD or one page, QuickGrid, the packages it needs) in Blazor projects. The files go into the clicked folder with its namespace like the other scaffolders; the Blazor generator, which always writes into `Components/Pages`, has its components moved there, and the `NotFound.razor` it overwrites is put back ([Scaffolding](docs/scaffolding.md)).
+
 ## 1.5.0
 Unreleased.
 ### Added
