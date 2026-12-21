@@ -30,7 +30,10 @@ export const DICTIONARY_TYPES: readonly string[] = [
 
 /** A reference of the project svcutil can reuse types from, with the identity svcutil writes into `references` */
 export interface ReusableReference {
-    /** `Newtonsoft.Json, {Newtonsoft.Json, 13.0.3}` (a package) or the project file's full path (a project) */
+    /**
+     * `Newtonsoft.Json, {Newtonsoft.Json, 13.0.3}` (a package), or for a project its assembly in this project's output
+     * (`.../bin/Debug/net10.0/Contracts.dll`), as Visual Studio writes it and as `dotnet-svcutil --update` matches it
+     */
     readonly identity: string;
     /** What the list shows: the package or project name */
     readonly label: string;
@@ -162,5 +165,5 @@ export function referenceLabel(identity: string): string {
         return (braced[1].trim() || braced[2].trim());
     }
     const file = identity.split(/[\\/]/).pop() ?? identity;
-    return file.replace(/\.(cs|vb|fs)proj$/i, '');
+    return file.replace(/\.((cs|vb|fs)proj|dll)$/i, '');
 }

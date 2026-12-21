@@ -28,6 +28,10 @@ export interface ServiceReference {
     readonly version?: string;
     readonly options: SvcutilOptions;
     readonly eol: string;
+    /** The file started with a byte order mark (Visual Studio writes one) */
+    readonly bom?: boolean;
+    /** The whole file as read: its other keys (`GettingStartedDocument`, ...) and their order are written back */
+    readonly document?: Readonly<Record<string, unknown>>;
 }
 
 export function metadataFileName(format: ServiceReference['format']): string {
@@ -59,15 +63,17 @@ export function readServiceReference(folder: string): ServiceReference {
         version: format === 'visualStudio' ? json.Version : json.version,
         options,
         eol: text.includes('\r\n') ? '\r\n' : '\n',
+        bom: text.startsWith('\uFEFF'),
+        document: json,
     };
 }
 
 /** The metadata file's text, with the keys in the order Visual Studio / svcutil write them */
 export function serializeServiceReference(ref: ServiceReference): string {
     const json = ref.format === 'visualStudio'
-        ? { ProviderId: ref.providerId, Version: ref.version, ExtendedData: ref.options }
-        : { providerId: ref.providerId, ...(ref.version ? { version: ref.version } : {}), options: ref.options };
-    return JSON.stringify(json, null, 2).replace(/\n/g, ref.eol) + ref.eol;
+        ? { ...ref.document, ProviderId: ref.providerId, Version: ref.version, ExtendedData: ref.options }
+        : { ...ref.document, providerId: ref.providerId, ...(ref.version ? { version: ref.version } : {}), options: ref.options };
+    return (ref.bom ? '\uFEFF' : '') + JSON.stringify(json, null, 2).replace(/\n/g, ref.eol) + ref.eol;
 }
 
 /** A new reference in Visual Studio's format with its defaults (type reuse off, see the spec) */

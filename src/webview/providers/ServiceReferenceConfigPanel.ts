@@ -10,6 +10,7 @@ import {
 } from '../../services/serviceReferences/serviceReferenceOptions';
 import { generate, projectFor } from '../../services/serviceReferences/serviceReferenceService';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
+import { projectOutputDir } from '../../services/serviceReferences/projectOutput';
 import { ServiceReferenceConfigInit, ServiceReferenceConfigMessage, ServiceReferenceConfigRequest } from '../../types/serviceReferenceConfig';
 
 const log = logger('ServiceReferenceConfig');
@@ -29,34 +30,63 @@ async function packagesOf(projectPath: string, projectXml: string): Promise<{ id
     });
 }
 
-/**
- * Visual Studio's "Referenced assemblies" list: the project's packages and project references, as the identities svcutil
- * writes into `references` (`Id, {Id, Version}`, the project file's full path), plus what the reference lists already
- */
-export async function reusableReferences(projectPath: string, stored: readonly string[]): Promise<ReusableReference[]> {
-    let projectXml = '';
+function readProject(projectPath: string): string {
     try {
-        projectXml = fs.readFileSync(projectPath, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+        return fs.readFileSync(projectPath, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
     } catch {
-        // no project references then
+        return '';
     }
+}
+
+/** The assembly name of a project: its `<AssemblyName>` when it is plain text, else the project file's name */
+function assemblyName(projectFile: string): string {
+    const name = /<AssemblyName>\s*([^<$]+?)\s*<\/AssemblyName>/i.exec(readProject(projectFile))?.[1];
+    return name ?? path.basename(projectFile).replace(/\.(cs|vb|fs)proj$/i, '');
+}
+
+/** The project references of a project file, by their full paths */
+function projectReferences(projectPath: string, projectXml: string): string[] {
+    return [...projectXml.matchAll(/<ProjectReference\b[^>]*?\bInclude\s*=\s*"([^"]+)"/gi)]
+        .map(match => path.resolve(path.dirname(projectPath), match[1].replace(/[\\/]/g, path.sep)));
+}
+
+const sameIdentity = (a: string, b: string) => a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase();
+
+/**
+ * Visual Studio's "Referenced assemblies" list: the project's packages (`Id, {Id, Version}`) and project references (their
+ * assembly in `outputDir`, the project's build output: what Visual Studio writes into `references` and what
+ * `dotnet-svcutil --update` matches; it does not reuse types from a project file's path), plus what the reference lists already
+ */
+export async function reusableReferences(projectPath: string, stored: readonly string[], outputDir: string): Promise<ReusableReference[]> {
+    const projectXml = readProject(projectPath);
     const list: ReusableReference[] = [];
     for (const p of await packagesOf(projectPath, projectXml)) {
         if (!WCF_PACKAGE.test(p.id) && p.version) {
             list.push({ identity: packageIdentity(p.id, p.version), label: p.id, kind: 'package' });
         }
     }
-    for (const match of projectXml.matchAll(/<ProjectReference\b[^>]*?\bInclude\s*=\s*"([^"]+)"/gi)) {
-        const full = path.resolve(path.dirname(projectPath), match[1].replace(/[\\/]/g, path.sep));
-        list.push({ identity: full, label: path.basename(full).replace(/\.(cs|vb|fs)proj$/i, ''), kind: 'project' });
+    for (const full of projectReferences(projectPath, projectXml)) {
+        list.push({ identity: path.join(outputDir, `${assemblyName(full)}.dll`), label: path.basename(full).replace(/\.(cs|vb|fs)proj$/i, ''), kind: 'project' });
     }
-    const same = (a: string, b: string) => a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase();
     for (const identity of stored) {
-        if (!list.some(r => same(r.identity, identity))) {
+        if (!list.some(r => sameIdentity(r.identity, identity))) {
             list.push({ identity, label: referenceLabel(identity), kind: 'other' });
         }
     }
     return list;
+}
+
+/**
+ * The stored references as the list names them: a referenced project's file (as `dotnet-svcutil -r` writes it) becomes the
+ * project's assembly, an identity written with other spacing the list's
+ */
+export function storedAsListed(projectPath: string, stored: readonly string[], list: readonly ReusableReference[], outputDir: string): string[] {
+    const projects = projectReferences(projectPath, readProject(projectPath));
+    return stored.map(identity => {
+        const project = /\.(cs|vb|fs)proj$/i.test(identity) ? projects.find(p => sameIdentity(p, path.resolve(path.dirname(projectPath), identity))) : undefined;
+        const listed = project ? path.join(outputDir, `${assemblyName(project)}.dll`) : identity;
+        return list.find(r => sameIdentity(r.identity, listed))?.identity ?? listed;
+    });
 }
 
 /** The problem with the dialog's values, if any; a file address is resolved against the reference's folder */
@@ -128,12 +158,14 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
                 try {
                     // Read again: the file may have changed since the menu was opened (an Update, an edit by hand)
                     reference = readServiceReference(folder);
-                    const settings = settingsFromOptions(reference.options);
+                    const stored = settingsFromOptions(reference.options);
+                    const outputDir = await projectOutputDir(projectPath);
+                    const reusable = await reusableReferences(projectPath, storedAsListed(projectPath, stored.references, [], outputDir), outputDir);
                     const init: ServiceReferenceConfigInit = {
                         name: reference.name,
                         projectName: path.basename(projectPath, path.extname(projectPath)),
-                        settings,
-                        reusable: await reusableReferences(projectPath, settings.references),
+                        settings: { ...stored, references: storedAsListed(projectPath, stored.references, reusable, outputDir) },
+                        reusable,
                     };
                     await post({ type: 'init', payload: init });
                 } catch (error) {
@@ -164,11 +196,15 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
                 running = true;
                 await post({ type: 'busy', busy: true });
                 try {
-                    if (await generate(projectPath, configuredReference(reference, message.settings), 'Updating')) {
+                    const generated = await generate(projectPath, configuredReference(reference, message.settings), 'Updating');
+                    if (generated) {
                         panel.dispose();
                         return;
                     }
-                    await post({ type: 'error', message: t('Updating service reference {0} failed.', reference.name) + ' ' + t('The output "Shinobi .NET Studio: Service References" shows why; nothing was changed.') });
+                    // undefined: not started (the dotnet-svcutil install declined, no target framework), which was said already
+                    if (generated === false) {
+                        await post({ type: 'error', message: t('Updating service reference {0} failed.', reference.name) + ' ' + t('The output "Shinobi .NET Studio: Service References" shows why; nothing was changed.') });
+                    }
                 } catch (error) {
                     log.error('Configuring the service reference failed:', error);
                     await post({ type: 'error', message: error instanceof Error ? error.message : String(error) });

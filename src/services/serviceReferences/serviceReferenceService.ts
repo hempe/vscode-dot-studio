@@ -41,16 +41,19 @@ export function ensureSvcutil(projectDir: string): Promise<SvcutilInstall | unde
     });
 }
 
-/** Generates the client (Add, Update and Configure); false when it failed or was not started, with the message shown */
-export async function generate(projectPath: string, reference: ServiceReference, verb: 'Adding' | 'Updating'): Promise<boolean> {
+/**
+ * Generates the client (Add, Update and Configure): true when generated, false when svcutil failed (with the message shown),
+ * undefined when it did not start (no target framework, said; the dotnet-svcutil install declined or failed, said by the offer)
+ */
+export async function generate(projectPath: string, reference: ServiceReference, verb: 'Adding' | 'Updating'): Promise<boolean | undefined> {
     const framework = await targetFramework(projectPath);
     if (!framework) {
         vscode.window.showErrorMessage(t('Could not determine the target framework of {0}.', path.basename(projectPath)));
-        return false;
+        return undefined;
     }
     const install = await ensureSvcutil(path.dirname(projectPath));
     if (!install) {
-        return false;
+        return undefined;
     }
     outputChannel().appendLine(`${verb} ${reference.name} for ${framework}...`);
     const result = await vscode.window.withProgress(

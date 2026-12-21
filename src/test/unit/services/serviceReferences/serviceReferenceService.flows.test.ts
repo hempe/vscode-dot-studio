@@ -35,9 +35,10 @@ import { runSvcutil } from '../../../../services/serviceReferences/svcutil';
 import { findTool, installTool } from '../../../../services/tools/dotnetTools';
 import { generateServiceReference, removeServiceReference } from '../../../../services/serviceReferences/serviceReferenceGenerator';
 import {
-    addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference,
+    addServiceReference, generate, removeServiceReferenceWithConfirmation, updateServiceReference,
 } from '../../../../services/serviceReferences/serviceReferenceService';
 import type { GenerateOptions } from '../../../../services/serviceReferences/serviceReferenceGenerator';
+import { newServiceReference } from '../../../../services/serviceReferences/connectedService';
 
 const WCF = { label: 'WCF Web Service' };
 const ENTER_URL = 'Enter URL...';
@@ -228,6 +229,25 @@ describe('WCF service references', () => {
             await addServiceReference(projectPath);
             expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Installing dotnet-svcutil failed.', 'Show Output');
             expect(generateServiceReference).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('generate (Configure tells a failure from a generation that did not start)', () => {
+        const reference = () => newServiceReference(path.join(connectedServices, 'A'), 'https://example.com/a?wsdl', 'A', 'net8.0');
+        it('true when generated, false when svcutil failed', async () => {
+            await expect(generate(projectPath, reference(), 'Updating')).resolves.toBe(true);
+            (generateServiceReference as jest.Mock).mockResolvedValue({ success: false, output: '' });
+            await expect(generate(projectPath, reference(), 'Updating')).resolves.toBe(false);
+        });
+        it('undefined when the dotnet-svcutil install was declined', async () => {
+            (findTool as jest.Mock).mockResolvedValue(undefined);
+            mockWindow.showWarningMessage.mockResolvedValueOnce(undefined);
+            await expect(generate(projectPath, reference(), 'Updating')).resolves.toBeUndefined();
+        });
+        it('undefined without a target framework (that is said)', async () => {
+            (DebugConfigService.extractTargetFrameworks as jest.Mock).mockResolvedValue([]);
+            await expect(generate(projectPath, reference(), 'Updating')).resolves.toBeUndefined();
+            expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Could not determine the target framework of App.csproj.');
         });
     });
 
