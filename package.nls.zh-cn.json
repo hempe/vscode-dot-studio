@@ -221,6 +221,7 @@
   "command.shinobi.http.selectEnvironment.title": "选择环境",
   "command.shinobi.endpoints.generateRequest.title": "生成请求",
   "command.shinobi.endpoints.refresh.title": "刷新",
+  "command.shinobi.solutionExplorer.fileProperties.title": "属性",
   "submenu.shinobi.solutionExplorer.addToSolution.label": "添加",
   "submenu.shinobi.solutionExplorer.addToProject.label": "添加",
   "submenu.shinobi.solutionExplorer.addToMsbuildProject.label": "添加",

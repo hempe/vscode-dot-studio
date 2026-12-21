@@ -164,6 +164,7 @@ export const menuCommands = {
     openInTerminal: { title: 'Open in Terminal', description: 'Opens a terminal in the folder of the solution, project or folder.' },
     copyFullPath: { title: 'Copy Full Path', description: 'Copies the full path of the item to the clipboard.' },
     properties: { title: 'Properties', description: "Opens the project's Properties tab: Application, Build, Package and Debug (launch profiles), like Visual Studio's project pages; values from Directory.Build.props are shown with their file.", key: 'alt+enter' },
+    fileProperties: { title: 'Properties', description: "Opens the file's Properties tab, like Visual Studio's Properties window: Build Action, Copy to Output Directory, Custom Tool and Custom Tool Namespace (written into the project file as Visual Studio does), File Name and Full Path. F4 on another file shows that file in the same tab.", key: 'f4' },
 } as const satisfies Partial<Record<MenuActionType, MenuCommand>>;
 
 export type MenuCommandAction = keyof typeof menuCommands;
@@ -351,6 +352,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         [], // runTests, debugTests in test projects
         ['codeCleanup'],
         ['copyFullPath', 'revealInExplorer'],
+        ['fileProperties'], // last, as in Visual Studio
     ],
     dependencies: [
         ['manageNuGetPackages'],

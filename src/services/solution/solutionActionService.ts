@@ -13,7 +13,7 @@ import { packStarted } from '../build/pack';
 import { projectForPath } from '../templates/templateService';
 import { DebugConfigService } from '../debug/debugConfigService';
 
-import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer } from './actions/fileActions';
+import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer, projectsLinking } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
 import { handleRename } from './actions/renameActions';
 import { handleMoveInCompileOrder } from './actions/compileOrderActions';
@@ -122,6 +122,18 @@ export class SolutionActionService {
             case 'properties':
                 (await features.projectPropertiesPanel()).show(nodeId.path);
                 break;
+
+            case 'fileProperties': {
+                // The project whose tree shows the file; a linked file lives outside every project folder
+                const shownIn = nodeId.type === 'file' ? nodeId.project : undefined;
+                const projectPath = shownIn ?? projectForPath(nodeId.path) ?? projectsLinking(nodeId.path)[0]?.projectPath;
+                if (!projectPath) {
+                    void vscode.window.showInformationMessage(t('{0} is not in a project of the solution.', path.basename(nodeId.path)));
+                    break;
+                }
+                (await features.filePropertiesPanel()).show(nodeId.path, projectPath);
+                break;
+            }
 
             case 'configurationManager':
                 (await features.configurationManagerPanel()).show();

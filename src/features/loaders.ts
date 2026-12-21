@@ -47,6 +47,14 @@ export const projectPropertiesPanel = lazy(async () => {
     return ProjectPropertiesPanel;
 });
 
+export const filePropertiesPanel = lazy(async () => {
+    const { FilePropertiesPanel } = await import(/* webpackChunkName: "file-properties" */ '../webview/providers/FilePropertiesPanel');
+    if (context) {
+        FilePropertiesPanel.extensionUri ??= context.extensionUri;
+    }
+    return FilePropertiesPanel;
+});
+
 export const configurationManagerPanel = lazy(async () => {
     const { ConfigurationManagerPanel } = await import(/* webpackChunkName: "configuration-manager" */ '../webview/providers/ConfigurationManagerPanel');
     if (context) {

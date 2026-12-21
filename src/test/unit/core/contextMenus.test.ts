@@ -510,3 +510,28 @@ describe('MSBuild projects that are not .NET projects (.sqlproj, .esproj, .shpro
         expect(msbuildProjectOffers('rename')).toBe(true);
     });
 });
+
+describe('file Properties (F4)', () => {
+    const entries = () => buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.fileProperties');
+
+    test('is the last entry of the menu of a file, not of a missing one nor of other nodes', () => {
+        expect(entries().map(entry => entry.when)).toEqual([
+            "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
+        ]);
+        const fileGroups = buildMenuContributions().webviewContext
+            .filter(entry => entry.when.includes("nodeType == 'file'") && entry.when.includes("contextValue != 'missing'") && !/inTestProject|inCompileOrder|canMove/.test(entry.when))
+            .map(entry => entry.group);
+        expect(fileGroups[fileGroups.length - 1]).toBe(entries()[0].group);
+        expect(fileGroups.every(group => group <= entries()[0].group)).toBe(true);
+    });
+
+    test('F4 acts only on a focused file; Alt+Enter on a project still opens the project Properties', () => {
+        const bindings = buildMenuContributions().keybindings;
+        expect(bindings.filter(binding => binding.key === 'f4')).toEqual([
+            { command: 'shinobi.solutionExplorer.fileProperties', key: 'f4', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(file)$/' },
+        ]);
+        expect(bindings.filter(binding => binding.key === 'alt+enter')).toEqual([
+            { command: 'shinobi.solutionExplorer.properties', key: 'alt+enter', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(project)$/' },
+        ]);
+    });
+});

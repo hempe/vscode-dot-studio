@@ -298,6 +298,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Code Cleanup |  | Runs Code Cleanup on the solution, project, folder or C# file: formatting, unused usings and the `.editorconfig` code style fixes (`dotnet format`), with progress and Cancel. See the `shinobi.codeCleanup.severity` setting. |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
 | Reveal in Explorer |  | Shows the file or folder in your operating system's file manager. |
+| Properties | F4 | Opens the file's Properties tab, like Visual Studio's Properties window: Build Action, Copy to Output Directory, Custom Tool and Custom Tool Namespace (written into the project file as Visual Studio does), File Name and Full Path. F4 on another file shows that file in the same tab. |
 
 **On files the project contains (SDK-style projects)**
 

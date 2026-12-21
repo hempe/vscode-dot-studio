@@ -90,6 +90,7 @@ describe('extension bundle', () => {
     it.each([
         'webview/providers/PublishPanel.ts',
         'webview/providers/ProjectPropertiesPanel.ts',
+        'webview/providers/FilePropertiesPanel.ts',
         'webview/providers/ConfigurationManagerPanel.ts',
         'webview/providers/StartupProjectsPanel.ts',
         'webview/providers/DotnetToolsPanel.ts',

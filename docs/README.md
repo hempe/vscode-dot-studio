@@ -10,6 +10,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer, command by command |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | This extension's keys, and Visual Studio's keys in VS Code |
 | [Project Properties](project-properties.md) | The Properties tab of a project: Application, Build, Package and Debug (launch profiles), where each value comes from, Override here and Clear |
+| [File Properties](file-properties.md) | The Properties of a file (F4): Build Action, Copy to Output Directory, Custom Tool, Custom Tool Namespace, written into the project file as Visual Studio does |
 | [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Blazor WebAssembly, .NET Aspire, Attach to Process, Hot Reload, HTTPS development certificate, break on specific exceptions, variable values in the editor |
 | [Error List](error-list.md) | Errors, warnings and messages as a table |
 | [Code analysis](code-analysis.md) | More rules than the built-in ones (analyzer packages, `AnalysisMode`, `EnforceCodeStyleInBuild`), severities in `.editorconfig` and from Ctrl+., where the results show |

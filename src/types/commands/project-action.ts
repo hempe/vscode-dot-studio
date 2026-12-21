@@ -432,6 +432,12 @@ export declare type PropertiesActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** The Properties tab of a file (Visual Studio's Properties window, F4) */
+export declare type FilePropertiesActionCmd = {
+    readonly action: 'fileProperties';
+    readonly nodeId: NodeIdString;
+}
+
 /** Save Solution As... on a temporary solution */
 export declare type SaveSolutionAsActionCmd = {
     readonly action: 'saveSolutionAs';
@@ -525,4 +531,5 @@ export type ProjectActionCmd =
     | SaveSolutionAsActionCmd
     | CodeCleanupActionCmd
     | SyncNamespacesActionCmd
-    | PropertiesActionCmd;
+    | PropertiesActionCmd
+    | FilePropertiesActionCmd;

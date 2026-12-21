@@ -33,6 +33,15 @@ What `check-project-properties.mjs` and `check-project-properties-more.mjs` leav
 - [ ] The file names of inherited values (`Directory.Build.props`, `Directory.Build.targets`) and their tooltips show the right paths on macOS and Windows, and a click opens the file at the line
 - [ ] `docs/images/project-properties.png` matches what the extension shows (Build page, an inherited Language version)
 
+### File Properties (1.7)
+
+What `check-file-properties.mjs` leaves to a person (it covers the menu entry, F4 and Alt+Enter, Copy to Output Directory on a globbed, an explicitly included and a linked file, `appsettings.json` set to Do not copy, Build Action Compile -> None -> Compile, Custom Tool Namespace, the open unsaved project file, and `dotnet build` copying as set):
+
+- [ ] Build Action on a file with its own `Include` and metadata (the item is renamed in place, the metadata kept)
+- [ ] Custom Tool on a `.resx` file (`ResXFileCodeGenerator`)
+- [ ] A conditioned value; an excluded file; a multi-targeted project; WPF/MAUI Build Actions in the list
+- [ ] The tab in Chinese, and in a light and a high-contrast theme
+
 ### Needs another operating system
 
 - [ ] Report Issue of the warning "The refactorings of Shinobi .NET Studio cannot run in the language server of ..." on Windows: `check-refactorings-unavailable.mjs` takes the URL from VS Code's main process (no browser) on every system, but has passed only on Linux so far; it needs a run of the Windows job of the Playwright workflow
