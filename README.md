@@ -39,7 +39,7 @@ The interface is localized in English and Simplified Chinese. It follows VS Code
 
 **Unload Project** and **Reload Project** act on all selected projects, as in Visual Studio: an unloaded project is out of builds and IntelliSense while you refactor the rest. **Solution filters** (`.slnf`) open with only their projects loaded, **Load Direct Dependencies** and **Load Entire Dependency Tree** load what a project needs, and **Save As Solution Filter...** saves the projects you have loaded as one.
 
-![A solution filter open: "Contoso Shop (2 of 7 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](docs/images/solution-filter.png)
+![A solution filter open: "Contoso Shop (2 of 9 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](docs/images/solution-filter.png)
 
 **Other MSBuild projects** the solution lists show too, with their files, and Build, Rebuild and Clean where `dotnet build` can build them: SQL database projects (`.sqlproj`), the JavaScript project of the React and Angular templates (`.esproj`), shared projects, Docker Compose and others.
 

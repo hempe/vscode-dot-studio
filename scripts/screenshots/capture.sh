@@ -1538,7 +1538,7 @@ fi
 if wants solution-filter; then
     scene_start solution-filter
     reset
-    # Visual Studio's solution filter: Shop.slnf loads Shop.Web and Shop.Core of the seven projects (paths as Visual Studio writes them)
+    # Visual Studio's solution filter: Shop.slnf loads Shop.Web and Shop.Core of the nine projects (paths as Visual Studio writes them)
     cat > "$SOLUTION/Shop.slnf" <<'JSON'
 {
   "solution": {
@@ -1555,7 +1555,7 @@ JSON
     type_text "Shop.slnf"; pause 1; key Return; pause 6
     tree_focus
     tree_open Contoso src
-    # The solution's menu: Show Unloaded Projects and Save As Solution Filter... in its last group; the row keeps the funnel and "Shop (2 of 7 projects)"
+    # The solution's menu: Show Unloaded Projects and Save As Solution Filter... in its last group; the row keeps the funnel and "Shop (2 of 9 projects)"
     click 400 "$TREE_TOP" 3
     pause 2
     shot solution-filter
@@ -1586,7 +1586,7 @@ if wants any-project-types; then
     # Customer.sql in the editor
     click 200 "$(row_y 3)"; key Return; pause 2
     xdotool mousemove 1000 900; pause 1
-    shot any-project-types 1100x330+0+0
+    shot any-project-types 1100x352+0+0
     command "View: Close All Editors" 1
     open_folder "$SOLUTION"
 fi
@@ -1856,7 +1856,7 @@ if wants site-solution; then
     scene_start site-solution
     SHOT_DIR="$SITE_OUT"
     reset
-    # The solution filter of the solution-filter scene: Shop.Core and Shop.Web of the seven projects
+    # The solution filter of the solution-filter scene: Shop.Core and Shop.Web of the nine projects
     cat > "$SOLUTION/Shop.slnf" <<'JSON'
 {
   "solution": {
