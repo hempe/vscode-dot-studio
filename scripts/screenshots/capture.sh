@@ -958,9 +958,10 @@ if wants explorer-location; then
     for y in 700 600 500 400 330; do xdotool mousemove 260 "$y"; sleep 0.1; done
     xdotool mouseup 1; pause 1
     key ctrl+alt+l; pause 2
+    debug_shot explorer-location-dragged
     click 250 700
     tree_open Contoso src Shop.Web
-    key ctrl+p; type_text "Program.cs"; pause 1.5; key Return; pause 3
+    key ctrl+p; type_text "Shop.Web/Program.cs"; pause 1.5; key Return; pause 3
     xdotool mousemove 1000 900; pause 1
     shot explorer-location
     printf '{\n  "shinobi.solutionExplorer.location": "sidebar"\n}\n' > "$SOLUTION/.vscode/settings.json"
