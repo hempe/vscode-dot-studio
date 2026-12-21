@@ -323,6 +323,8 @@ try {
         check('"DE" is refused: Strings.DE.resx already exists', await until(async () => (await message()).includes('Strings.DE.resx already exists.')), await message());
         await answerInput(win, 'it');
         check('Strings.it.resx is created', await until(() => existsSync(file('Strings.it.resx'))));
+        // Its text, not only the file: on Windows (CI run 50831064791) it was read empty right after it appeared
+        await until(() => existsSync(file('Strings.it.resx')) && read('Strings.it.resx').includes('</root>'));
         const it = existsSync(file('Strings.it.resx')) ? read('Strings.it.resx') : '';
         check('with the header of Strings.resx and no entries', it.includes('<resheader name="resmimetype">') && it.includes('<xsd:schema') && !it.replace(/<!--[\s\S]*?-->/g, '').includes('<data '), it);
         check('the column it shows', await until(async () => (await headersOf(editor)).includes('it')), JSON.stringify(await headersOf(editor)));

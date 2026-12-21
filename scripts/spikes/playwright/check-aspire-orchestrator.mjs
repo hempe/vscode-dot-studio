@@ -57,8 +57,12 @@ try {
     await settle(win, tree);
 
     await part('menus', async () => {
-        check('Shop.Web has the entry', (await menuLabels(win, tree, 'Shop.Web', 'Add')).includes(ENTRY));
-        check('Shop.Worker has the entry', (await menuLabels(win, tree, 'Shop.Worker', 'Add')).includes(ENTRY));
+        // Each row's menu once its project is read (a slow runner: Windows CI run 50831064791 missed it on Shop.Worker); the labels in the message
+        const hasEntry = async name => { let labels = []; await until(async () => (labels = await menuLabels(win, tree, name, 'Add')).includes(ENTRY), 20); return labels; };
+        const web = await hasEntry('Shop.Web');
+        check('Shop.Web has the entry', web.includes(ENTRY), JSON.stringify(web));
+        const worker = await hasEntry('Shop.Worker');
+        check('Shop.Worker has the entry', worker.includes(ENTRY), JSON.stringify(worker));
         const core = await menuLabels(win, tree, 'Shop.Core', 'Add');
         check('Shop.Core (a library) has not', core.length > 0 && !core.includes(ENTRY), JSON.stringify(core));
     });
