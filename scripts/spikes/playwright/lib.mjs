@@ -577,9 +577,17 @@ export async function menuLabels(win, frame, name, submenu) {
         // the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu before the submenu showed
         const exact = new RegExp(`^${submenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
         const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).last();
+        // As pickMenu: a menu ignores what comes right after it opened (the mouse-up of the right-click); on Windows CI the menu of
+        // Shop.Worker opened over the mouse (shifted up into the 1024x720 window) and the hover at once opened no submenu
+        await win.waitForTimeout(600);
         for (let i = 0; i < 3 && await menus.count() < 2; i++) {
+            if (i > 0) {
+                // A hover on the same spot moves nothing: off the item first, then back
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+            }
             await item.hover();
-            // A menu that fills the window's height (Windows CI's 1024x720: Shop.Worker's) opened no submenu on hover: the key opens it
             if (i > 0) await win.keyboard.press('ArrowRight');
             for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
         }
