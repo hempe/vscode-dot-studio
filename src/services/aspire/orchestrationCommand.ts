@@ -286,11 +286,15 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
 }
 
 /**
- * Writes the changed text; a file that can't be written (read-only: a lock, file permissions) gets its new lines named to add by
- * hand instead of a raw error. True when written
+ * Writes the changed text; a file that can't be written (read-only: a lock, file permissions) or is open with unsaved changes
+ * (written behind the editor, saving it would drop the new lines or the user's) gets its new lines named to add by hand
+ * instead of a raw error. True when written
  */
 function writeOrNameLines(file: string, before: string, after: string, byHand: { file: string; lines: string[] }[]): boolean {
     try {
+        if (vscode.workspace.textDocuments.some(document => document.isDirty && samePath(document.uri.fsPath, file))) {
+            throw new Error('open with unsaved changes');
+        }
         fs.writeFileSync(file, after);
         return true;
     } catch (error) {
