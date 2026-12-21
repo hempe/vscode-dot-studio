@@ -161,7 +161,7 @@ With the Open VSX C# extension the workspace settings get `"csharp.wasm.debug.us
 
 [Run & Debug: Variable values in the editor](../../../docs/run-and-debug.md#variable-values-in-the-editor)
 
-Breakpoint on the `return` in `src/Shop.Api/Catalog/Quote.cs`, start Shop.Api with F5 (Set as Startup Project first), send the last request of `Shop.Api.http` (or `GET http://localhost:5280/api/prices/apples?quantity=12`). The ends of the lines show the values of `product`, `quantity`, `net`, `off` and `total` (12 apples: 18.00 less 10 %), with both C# extensions; they update after each step. `shinobi.debug.inlineValues: false` turns them off.
+Breakpoint on the `return` in `src/Shop.Api/Catalog/Quote.cs`, start Shop.Api with F5 (Set as Startup Project first), send `GET http://localhost:5280/api/prices/apples?quantity=12` (or the last request of `Shop.Api.http`, which asks for `newProduct`'s name and a random quantity). The ends of the lines show the values of `product`, `quantity`, `net`, `off` and `total` (for 12 apples: 18.00 less 10 %), with both C# extensions; they update after each step. `shinobi.debug.inlineValues: false` turns them off.
 
 ### Break on specific exceptions
 
