@@ -56,7 +56,8 @@ if (!ASPIRE_CLI) {
 // applicationUrl is https and shows a modal "Security Warning ... no trusted development certificate was found" that holds the launch
 // until answered (CI run 50538612427: F5 never started); Yes would raise Windows' own trust prompt. On a GitHub runner (an administrator)
 // the check trusts the certificate in LocalMachine\Root, which raises no prompt, as a developer's machine has it trusted (Visual Studio
-// trusts it on install). Elsewhere on Windows the check trusts nothing: the modal is answered with Cancel and named in the output.
+// trusts it on install). Elsewhere on Windows the check trusts nothing. Since 1.5.0 the coreclr "Startup" carries "checkForDevCert": false,
+// so the modal must not appear there (checked); with the Aspire extension's configuration it is answered with Cancel and named in the output.
 run('dotnet dev-certs https');
 if (windows && process.env.GITHUB_ACTIONS === 'true') {
     execFileSync('powershell', ['-NoProfile', '-Command', [
@@ -152,9 +153,11 @@ const setBreakpoint = async (path, line) => {
 };
 const toolbar = win.locator('.debug-toolbar');
 /** Windows: the C# extension's modal about an untrusted HTTPS development certificate holds the launch; Cancel, and say so */
+let certificateWarningShown = false;
 const answerCertificateWarning = async () => {
     const box = win.locator('.monaco-dialog-box').filter({ hasText: /trusted development certificate/ });
     if (await box.isVisible().catch(() => false)) {
+        certificateWarningShown = true;
         console.log(`      the C# extension asks: ${(await box.innerText()).replace(/\s+/g, ' ')}; answered Cancel`);
         await box.getByRole('button', { name: 'Cancel', exact: true }).click().catch(() => {});
     }
@@ -222,6 +225,7 @@ try {
         } else {
             check('"Startup" is coreclr and opens the browser at the dashboard\'s login URL',
                 config?.type === 'coreclr' && config.launchSettingsProfile === 'https' && /Login to the dashboard at/.test(config.serverReadyAction?.pattern ?? ''));
+            check('"Startup" turns the C# extension\'s own certificate check off ("checkForDevCert": false)', config?.checkForDevCert === false);
         }
     });
 
@@ -253,6 +257,7 @@ try {
             let state;
             const atAppHost = await waitFor(async () => { await answerCertificateWarning(); state = await pausedState(); return state.paused; }, 300);
             console.log(`      ${Math.round((Date.now() - started) / 1000)} s to the first stop: ${JSON.stringify(state)}`);
+            if (!withAspireExtension) check('no modal certificate dialog of the C# extension held F5', !certificateWarningShown);
             check('the debugger stops at the breakpoint in AppHost.cs', atAppHost && state.file === 'AppHost.cs' && Math.abs(state.cursorLine - appHostLine) <= 1, JSON.stringify(state));
             if (atAppHost) await win.keyboard.press('F5');
             check('the browser gets the dashboard logged in (its login URL with the token)', await dashboardOpened(180));
