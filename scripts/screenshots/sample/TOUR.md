@@ -117,7 +117,7 @@ Undo (or `git restore` / `git clean` on this folder):
 [.http files and Endpoints Explorer](../../../docs/http-files.md)
 
 1. Start Shop.Api: right-click > **Debug > Start New Instance** (or Ctrl+F5 after Set as Startup Project).
-2. Open `src/Shop.Api/Shop.Api.http`. The status bar shows the environment (`http`); click it to pick `https` (from `http-client.env.json`, which sets `Shop_Api_HostAddress` per environment).
+2. Open `src/Shop.Api/Shop.Api.http`. The status bar shows the environment (`http`); click it to pick `https` (from `http-client.env.json`, which sets `Shop.Api_HostAddress` per environment).
 3. **Send request** above `GET .../api/products/`: the response opens beside the editor (status, headers, indented JSON, the time).
 4. The `{{product}}` request uses the file's variable `@product = Apples`. Send `newProduct` (POST), then the last request: it takes the name from `newProduct`'s response (`{{newProduct.response.body.$.name}}`) and a random quantity.
 5. Type `{{nope}}` in a request: it is underlined as undefined, as Visual Studio warns.

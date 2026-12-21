@@ -1,20 +1,20 @@
 # Start Shop.Api first (right-click > Debug > Start New Instance), then click "Send request" above a request.
-# Shop_Api_HostAddress comes from http-client.env.json: pick the environment "http" or "https" in the status bar.
+# Shop.Api_HostAddress comes from http-client.env.json: pick the environment "http" or "https" in the status bar.
 
 @product = Apples
 
-GET {{Shop_Api_HostAddress}}/api/products/
+GET {{Shop.Api_HostAddress}}/api/products/
 Accept: application/json
 
 ###
 
-GET {{Shop_Api_HostAddress}}/api/products/{{product}}
+GET {{Shop.Api_HostAddress}}/api/products/{{product}}
 Accept: application/json
 
 ###
 
 # @name newProduct
-POST {{Shop_Api_HostAddress}}/api/products/
+POST {{Shop.Api_HostAddress}}/api/products/
 Content-Type: application/json
 
 {
@@ -26,7 +26,7 @@ Content-Type: application/json
 ###
 
 # Uses the name from the last response of newProduct: send that one first
-GET {{Shop_Api_HostAddress}}/api/prices/{{newProduct.response.body.$.name}}?quantity={{$randomInt 1 20}}
+GET {{Shop.Api_HostAddress}}/api/prices/{{newProduct.response.body.$.name}}?quantity={{$randomInt 1 20}}
 Accept: application/json
 
 ###
