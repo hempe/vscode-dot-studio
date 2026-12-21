@@ -27,7 +27,7 @@ Needs: the .NET 10 SDK, a C# extension (Microsoft's or the Open VSX one), the Nu
 2. Open `tests/Shop.Core.Tests/Shop.Core.Tests.csproj` and change `<TargetFramework>net10.0</TargetFramework>` to `<TargetFrameworks>net10.0;net8.0</TargetFrameworks>`. Save.
    - About a second later, without a build: Shop.Core.Tests gets a `net8.0` item that says *not built yet*; the `net10.0` tests stay.
    - Put it back (`<TargetFramework>net10.0</TargetFramework>`), save: the `net8.0` item goes at once.
-3. A missing runtime: use `net9.0` instead of `net8.0` (on a machine without the .NET 9 runtime) and **Run**: the item says *net9.0: the .NET 9.0 runtime is not installed*, not `dotnet`'s long message ([A missing .NET runtime](../../../docs/tests.md#a-missing-net-runtime)).
+3. A missing runtime (on a machine without the .NET 9 runtime): `<TargetFrameworks>net10.0;net9.0</TargetFrameworks>` in `Shop.Core.Tests.csproj` and in `src/Shop.Core/Shop.Core.csproj` (the tests reference Shop.Core, which must build for `net9.0` too), then **Run**: the `net9.0` item says *net9.0: the .NET 9.0 runtime is not installed*, not `dotnet`'s long message ([A missing .NET runtime](../../../docs/tests.md#a-missing-net-runtime)). Put both back afterwards.
 4. Unreadable project file: delete the `>` of `<PropertyGroup>` and save. The project and its tests stay in the view; its item says *The project file cannot be read:* with MSBuild's first error line (the whole error in Output > Shinobi .NET Studio). Fix it and save: the item recovers.
 
 Look for: nothing jumps or disappears while you type and save; other test projects are not re-read (only the changed one).
@@ -36,7 +36,7 @@ Look for: nothing jumps or disappears while you type and save; other test projec
 
 [NuGet](../../../docs/nuget.md#tabs)
 
-1. Right-click the solution > **Manage NuGet Packages for Solution...** > **Installed**. The **Package source** dropdown is there too, as in Visual Studio: pick `nuget.org`, then **All**; every installed package stays listed, the versions shown are the chosen feed's.
+1. Right-click the solution > **Manage NuGet Packages...** > **Installed**. The **Package source** dropdown is there too, as in Visual Studio: pick `nuget.org`, then **All**; every installed package stays listed, the versions shown are the chosen feed's.
 2. **Updates** lists `Microsoft.EntityFrameworkCore.Sqlite` (10.0.13, newer ones exist). Right-click it > **Block Updates**: `src/Shop.Web/Shop.Web.csproj` now says `Version="[10.0.13]"`, the package has a lock and Updates no longer offers it; **Update Selected** skips it.
 3. Right-click it in Installed > **Allow Updates**: the plain `10.0.13` is back.
 
