@@ -1746,11 +1746,15 @@ if wants scaffolding; then
     if wait_editor scaffolding; then
         pause 5
         close_panel
-        # Razor Pages using Entity Framework (CRUD), the eighth scaffolder, opened: its page lists the sample's Customer and
-        # ShopDbContext
+        # Razor Pages using Entity Framework (CRUD), the eighth scaffolder, opened: its page offers the classes of Shop.Web
+        # and the projects it references, and the sample's ShopDbContext
         click 660 369; pause 1.5
         debug_shot scaffolding-tab
         double_click 660 369; pause 5
+        # Model class: Customer (the list starts with the first class in alphabetical order)
+        click 1118 137; pause 1
+        debug_shot scaffolding-list
+        key Down; key Return; pause 1.5
         xdotool mousemove 1000 960; pause 1
         shot scaffolding
     fi
@@ -1768,7 +1772,8 @@ if wants publish-container; then
         close_panel
         # Target (the tab starts on Publish to a folder when the project has no profile): Container registry
         click 1118 137; pause 1
-        type_text "Container"; key Return; pause 2
+        debug_shot publish-container-list
+        key Down; key Return; pause 2
         debug_shot publish-container-tab
         xdotool mousemove 1000 960; pause 1
         shot publish-container
