@@ -32,6 +32,8 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     fail: (message, error) => { calls.push(`fail ${message} ${String(error)}`); },
     runtime: () => 'linux-x64',
     askBundlePath: async fileName => { calls.push(`save ${fileName}`); return `/w/${fileName}`; },
+    isRestored: () => true,
+    restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return true; },
     ...overrides,
 });
 beforeEach(() => { calls.length = 0; });
@@ -45,6 +47,19 @@ describe('runEfAction', () => {
     it('goes on once dotnet-ef is there (found, restored or just installed)', async () => {
         await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps({ ensureTool: async cwd => { calls.push(`ensure in ${cwd}`); return true; } }));
         expect(calls).toEqual(['ensure in /w/Web', 'run Update Database (Web) in /w/Web: ef database update --project /w/Web/Web.csproj']);
+    });
+
+    it('restores the project and its startup project first when they were never restored (a fresh clone: dotnet ef needs project.assets.json)', async () => {
+        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps({ isRestored: () => false }));
+        expect(calls).toEqual([
+            'restore /w/Data/Data.csproj /w/Web/Web.csproj',
+            'run List Migrations (Data) in /w/Data: ef migrations list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('restores only what was never restored, and runs nothing when the restore fails', async () => {
+        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps({ isRestored: project => project.endsWith('Web.csproj'), restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return false; } }));
+        expect(calls).toEqual(['restore /w/Data/Data.csproj']);
     });
 
     it('adds a migration in a library with the solution startup project', async () => {
@@ -188,7 +203,7 @@ describe('List Migrations and Optimize DbContext', () => {
 
     it('generates the compiled model of the picked DbContext in a task', async () => {
         await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ listContexts: async () => 'Shop.ShopContext\nShop.AuditContext\n', pick: async items => items[0] }));
-        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --project /w/Web/Web.csproj --context Shop.ShopContext']);
+        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --output-dir CompiledModels --project /w/Web/Web.csproj --context Shop.ShopContext']);
     });
 
     it('makes sure dotnet-ef is there first, and runs nothing when it is not installed', async () => {

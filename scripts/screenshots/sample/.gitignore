@@ -1,2 +1,11 @@
 bin/
 obj/
+# The SQLite database of Shop.Web (Entity Framework > Update Database creates it)
+*.db
+*.db-shm
+*.db-wal
+# Personal values of the .http environments
+http-client.env.json.user
+# What Bundle Migrations writes into the solution's folder
+efbundle
+efbundle.exe

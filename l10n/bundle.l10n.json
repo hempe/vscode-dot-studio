@@ -1600,5 +1600,7 @@
   "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.": "{0} is an Aspire AppHost and builds only with the Aspire CLI, which is not installed. Install it as a global .NET tool (dotnet tool install -g Aspire.Cli)? Microsoft's install script is on get.aspire.dev.",
   "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.",
   "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)": "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)",
-  "{0} uses the floating version {1} in {2}: choose a version before blocking its updates.": "{0} uses the floating version {1} in {2}: choose a version before blocking its updates."
+  "{0} uses the floating version {1} in {2}: choose a version before blocking its updates.": "{0} uses the floating version {1} in {2}: choose a version before blocking its updates.",
+  "Restoring packages...": "Restoring packages...",
+  "Restoring {0} failed.": "Restoring {0} failed."
 }

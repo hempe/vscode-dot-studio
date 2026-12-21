@@ -799,7 +799,7 @@ export async function part(name, fn) {
 export async function toSln(ws) {
     rmSync(join(ws.folder, 'Contoso.slnx'));
     writeSln(ws, 'Contoso.sln', {
-        src: ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
+        src: ['src/Shop.Api/Shop.Api.csproj', 'src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Storefront/Shop.Storefront.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
         tests: ['tests/Shop.Core.Tests/Shop.Core.Tests.csproj', 'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj', 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj'],
     });
 }

@@ -60,6 +60,13 @@ class ResxEditorSession {
             }),
             vscode.workspace.onDidChangeTextDocument(event => {
                 if (this.isGroupFile(event.document.uri)) {
+                    // Ctrl+Z / Ctrl+Y in this editor undoes its WorkspaceEdits in every file of the group, also after a save emptied
+                    // `edited`: a culture file that changes while no tab shows it is saved with the opened file (else it stayed dirty, unseen);
+                    // one open in its own tab is saved there. Not by isDirty: VS Code reports the text change first (still clean) and the
+                    // dirty state in a second event without changes; only dirty files are saved and listed
+                    if (event.document !== this.document && event.contentChanges.length > 0 && !this.inTab(event.document.uri)) {
+                        this.edited.add(event.document.uri.toString());
+                    }
                     this.scheduleRefresh();
                 }
             }),
@@ -103,6 +110,11 @@ class ResxEditorSession {
 
     private isGroupFile(uri: vscode.Uri): boolean {
         return uri.scheme === this.document.uri.scheme && [this.neutralPath, ...this.cultures.map(culture => culture.path)].some(file => samePath(file, uri.fsPath));
+    }
+
+    /** Whether a tab shows the file as text (then its own save covers it) */
+    private inTab(uri: vscode.Uri): boolean {
+        return vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri.toString()));
     }
 
     private scheduleRefresh(): void {

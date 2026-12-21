@@ -45,7 +45,7 @@ try {
         for (let i = 0; i < 40 && settings()['dotnet.defaultSolution'] !== '.vs/Contoso/Contoso.slnf'; i++) await win.waitForTimeout(250);
         check('dotnet.defaultSolution names .vs/Contoso/Contoso.slnf', settings()['dotnet.defaultSolution'] === '.vs/Contoso/Contoso.slnf', JSON.stringify(settings()));
         const projects = existsSync(filter) ? JSON.parse(readFileSync(filter, 'utf8')).solution.projects : [];
-        check('the filter has the other projects, not the unloaded one', projects.length === 6 && !projects.some(p => /Shop\.Core\.Tests\.csproj/.test(p)), JSON.stringify(projects));
+        check('the filter has the other projects, not the unloaded one', projects.length === 8 && !projects.some(p => /Shop\.Core\.Tests\.csproj/.test(p)), JSON.stringify(projects));
         check('with a .gitignore of * next to it', readFileSync(join(ws.folder, '.vs/Contoso/.gitignore'), 'utf8').trim() === '*');
         let loadedFilter = false;
         for (let i = 0; i < 120 && !loadedFilter; i++) { await win.waitForTimeout(1000); loadedFilter = /Loading .*Contoso\.slnf/.test(csharpLog()); }

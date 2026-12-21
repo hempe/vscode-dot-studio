@@ -3,8 +3,10 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Shop.Api/Shop.Api.csproj" />
     <Project Path="src/Shop.Core/Shop.Core.csproj" />
     <Project Path="src/Shop.Generators/Shop.Generators.csproj" />
+    <Project Path="src/Shop.Storefront/Shop.Storefront.csproj" />
     <Project Path="src/Shop.Web/Shop.Web.csproj" />
     <Project Path="src/Shop.Worker/Shop.Worker.csproj" />
   </Folder>

@@ -54,7 +54,7 @@ await part('highest version', async () => {
         check('the question lists the differing versions', !!question && /1 package has different versions/.test(question.text) && /Microsoft\.NET\.Test\.Sdk: 17\.14\.0, 17\.14\.1/.test(question.text), question?.text);
         await question.press('Use the Highest Version');
         const preview = await modal(win, 15);
-        check('the preview names the new file and its versions', !!preview && /Directory\.Packages\.props with 12 package versions/.test(preview.text) && /Riok\.Mapperly 4\.3\.1/.test(preview.text), preview?.text);
+        check('the preview names the new file and its versions', !!preview && /Directory\.Packages\.props with 15 package versions/.test(preview.text) && /Riok\.Mapperly 4\.3\.1/.test(preview.text), preview?.text);
         check('the preview shows the raised version', /Shop\.Core\.NUnitTests\.csproj: Microsoft\.NET\.Test\.Sdk 17\.14\.0 → 17\.14\.1/.test(preview.text), preview.text);
         await preview.press('Convert');
         check('Directory.Packages.props is written next to the solution', await until(win, () => existsSync(props)), props);
@@ -63,14 +63,14 @@ await part('highest version', async () => {
         await until(win, () => versioned(ws.folder).length === 0 && /<\/Project>/.test(read(props)));
         const text = existsSync(props) ? read(props) : '';
         check('it turns CPM on and has one PackageVersion per package', /<ManagePackageVersionsCentrally>true<\/ManagePackageVersionsCentrally>/.test(text)
-            && (text.match(/<PackageVersion /g) ?? []).length === 12 && /<PackageVersion Include="Microsoft\.NET\.Test\.Sdk" Version="17\.14\.1" \/>/.test(text), text);
+            && (text.match(/<PackageVersion /g) ?? []).length === 15 && /<PackageVersion Include="Microsoft\.NET\.Test\.Sdk" Version="17\.14\.1" \/>/.test(text), text);
         check('no project file keeps a Version on a PackageReference', versioned(ws.folder).length === 0, versioned(ws.folder).join(', '));
         const core = read(join(ws.folder, 'src/Shop.Core/Shop.Core.csproj'));
         check('other attributes stay', /<PackageReference Include="Riok\.Mapperly" PrivateAssets="all" ExcludeAssets="runtime" \/>/.test(core), core);
         check('the file is a solution item', await until(win, () => /<File Path="Directory\.Packages\.props" \/>/.test(read(join(ws.folder, 'Contoso.slnx')))), read(join(ws.folder, 'Contoso.slnx')));
         const toast = await waitForToast(win, /Converted to Central Package Management/, 180);
         const toastText = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
-        check('the restore is reported as done', /12 package versions in Directory\.Packages\.props\. The solution restored\./.test(toastText), toastText);
+        check('the restore is reported as done', /15 package versions in Directory\.Packages\.props\. The solution restored\./.test(toastText), toastText);
         await expandPath(win, tree, ['Contoso', 'Solution Items']);
         check('the tree shows it under Solution Items', await until(win, async () => !!await rowInfo(tree, 'Directory.Packages.props')));
         await clearToasts(win);

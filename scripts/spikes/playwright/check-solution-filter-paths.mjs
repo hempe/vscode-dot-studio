@@ -1,6 +1,6 @@
 // docs/roadmap.md A1-13, solution filters (.slnf) and Windows paths, for a .sln and a .slnx:
-// - a filter as Visual Studio writes it (projects with backslashes) opens: "Shop (2 of 7 projects)"
-// - the filter changed outside (a project added, as a pull brings it) opens again with it: "Shop (3 of 7 projects)"; this goes through
+// - a filter as Visual Studio writes it (projects with backslashes) opens: "Shop (2 of 9 projects)"
+// - the filter changed outside (a project added, as a pull brings it) opens again with it: "Shop (3 of 9 projects)"; this goes through
 //   the `**/*.sln*` watcher and compares its path with the open filter's
 // - with a project unloaded, Build on the solution builds the temporary filter the extension writes: MSBuild accepts it (`dotnet restore`
 //   of that file: no MSB5028 "the filter contains a project that is not in the solution", which MSBuild on Windows reported for entries
@@ -37,7 +37,7 @@ for (const format of ['sln', 'slnx']) {
     const ws = prepareWorkspace({});
     if (format === 'sln') await toSln(ws);
     const solution = `Contoso.${format}`;
-    const total = 7;
+    const total = 9;
     const shopFilter = join(ws.folder, 'Shop.slnf');
     const filter = projects => JSON.stringify({ solution: { path: solution, projects } }, null, 2) + '\n';
     writeFileSync(shopFilter, filter(['src\\Shop.Web\\Shop.Web.csproj', 'src\\Shop.Core\\Shop.Core.csproj']));
