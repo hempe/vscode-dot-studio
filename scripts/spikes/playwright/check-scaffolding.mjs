@@ -70,6 +70,9 @@ try {
     /** The files exist (relative to Shop.Web) and the C# ones have the namespace */
     const expectFiles = async (scaffolder, files, namespace, seconds = 300) => {
         const written = await until(() => files.every(f => existsSync(join(web, f))), seconds);
+        // Windows: a file the generator is still writing reads as empty (truncated first) or fails with EBUSY (CI run 50830041918):
+        // wait for its content, a namespace line in every C# file
+        await until(() => files.filter(f => f.endsWith('.cs')).every(f => namespaceOf(join(web, f))), 30);
         const namespaces = files.filter(f => f.endsWith('.cs')).map(f => [f, namespaceOf(join(web, f))]);
         const right = namespaces.every(([, ns]) => ns === namespace);
         check(`${scaffolder}: ${files.join(', ')} written`, written, files.map(f => `${f}: ${existsSync(join(web, f))}`).join('; '));
