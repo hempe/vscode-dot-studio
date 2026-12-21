@@ -97,6 +97,14 @@ describe('how the AppHost registers projects', () => {
         expect(appHostRegistrationStyle(appHost9)).toBe('projectReference');
     });
 
+    it('Aspire 8 with Central Package Management (IsAspireHost, the version in Directory.Packages.props): ProjectReference', () => {
+        const appHost8 = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><IsAspireHost>true</IsAspireHost></PropertyGroup>'
+            + '<ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" /></ItemGroup></Project>';
+        expect(appHostRegistrationStyle(appHost8, '8.2.2')).toBe('projectReference');
+        expect(appHostRegistrationStyle(appHost8, '17.0.2')).toBe('path');
+        expect(appHostRegistrationStyle(appHost8)).toBe('path');
+    });
+
     it('Aspire 17 with Central Package Management (no version in the project file): by path', () => {
         expect(appHostRegistrationStyle(appHost17.replace(/ Version="17.0.2"/g, ''))).toBe('path');
     });

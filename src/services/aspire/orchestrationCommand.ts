@@ -9,7 +9,7 @@ import { forgetTemplates, readTemplates } from '../templates/templateCache';
 import { dotnet } from '../templates/templateService';
 import { addProjectReferences, projectReferencesOf } from '../project/projectReferences';
 import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
-import { isAspireAppHost } from '../debug/aspire/aspireAppHost';
+import { centralAppHostVersion, isAspireAppHost } from '../debug/aspire/aspireAppHost';
 import { showAppHostHints } from '../debug/aspire/aspireHints';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { SolutionService } from '../solution/solutionService';
@@ -243,7 +243,7 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
         }
     }
 
-    const style = appHostRegistrationStyle(readText(appHost));
+    const style = appHostRegistrationStyle(readText(appHost), centralAppHostVersion(path.dirname(appHost)));
     const entryFile = appHostEntryFile(appHost);
     const relativePath = path.relative(path.dirname(appHost), projectPath).split(path.sep).join('/');
     const registration = registerInAppHost(readText(entryFile), { name: nameOf(projectPath), relativePath }, style);
