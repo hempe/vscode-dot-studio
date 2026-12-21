@@ -35,13 +35,11 @@ What `check-project-properties.mjs` and `check-project-properties-more.mjs` leav
 
 ### File Properties (1.7)
 
-Built without tests (build-only step, 2026-12-20); everything below is still to do, by a test or by hand:
+What `check-file-properties.mjs` leaves to a person (it covers the menu entry, F4 and Alt+Enter, Copy to Output Directory on a globbed, an explicitly included and a linked file, `appsettings.json` set to Do not copy, Build Action Compile -> None -> Compile, Custom Tool Namespace, the open unsaved project file, and `dotnet build` copying as set):
 
-- [ ] Right-click a file > Properties and F4 on a file open the tab; F4 on another file shows it in the same tab; Alt+Enter on a project still opens the project Properties
-- [ ] Copy to Output Directory on a globbed file writes an `Update` item; back to Do not copy removes it; `appsettings.json` in a web project set to Do not copy writes `Never` explicitly
-- [ ] Build Action Compile -> None on a `.cs` file writes `<Compile Remove>` + `<None Include>`, and back takes both out; on a file with its own `Include` the metadata moves along
-- [ ] Custom Tool and Custom Tool Namespace on a `.resx` file; the project file's formatting and comments stay
-- [ ] An open, unsaved project file; a conditioned value; an excluded file; a linked file; a multi-targeted project; WPF/MAUI Build Actions in the list
+- [ ] Build Action on a file with its own `Include` and metadata (the item is renamed in place, the metadata kept)
+- [ ] Custom Tool on a `.resx` file (`ResXFileCodeGenerator`)
+- [ ] A conditioned value; an excluded file; a multi-targeted project; WPF/MAUI Build Actions in the list
 - [ ] The tab in Chinese, and in a light and a high-contrast theme
 
 ### Needs another operating system
