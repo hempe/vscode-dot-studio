@@ -159,9 +159,14 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
     const noBrowser = join(work, 'no-browser');
     if (process.platform === 'linux') {
         mkdirSync(noBrowser, { recursive: true });
-        for (const name of ['xdg-open', 'gio', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
-            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${join(work, 'opened-urls.log')}'\n`, { mode: 0o755 });
+        const log = join(work, 'opened-urls.log');
+        for (const name of ['xdg-open', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
+            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${log}'\n`, { mode: 0o755 });
         }
+        // gio only for `gio open`: Electron deletes to the trash with `gio trash` (Delete in the Solution Explorer), which must reach
+        // the real gio (2026-12-21: a stand-in for all of gio made every Delete a no-op: fsharp-order, linked-files, vs-basics...)
+        writeFileSync(join(noBrowser, 'gio'), `#!/bin/sh\nif [ "$1" = open ]; then shift; echo "$@" >> '${log}'; exit 0; fi\n`
+            + `PATH='${(process.env.PATH ?? '').replace(/'/g, '')}' exec gio "$@"\n`, { mode: 0o755 });
     }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     const code = process.env.CODE_EXECUTABLE;
