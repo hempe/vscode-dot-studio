@@ -2,6 +2,13 @@
 // lines starting with ###, `METHOD URL [HTTP/version]`, headers on the following lines, the body after a blank line, `#` and `//`
 // comment lines, `@name=value` variables and `# @name x` request names. No vscode here (unit-tested).
 
+export const HTTP_LANGUAGE = 'http';
+/** The response tab's documents: in the http language too (for its colours), but not a file of requests */
+export const RESPONSE_SCHEME = 'shinobi-http-response';
+
+/** Whether a document holds requests to send: a .http or .rest file, not the response tab */
+export const isRequestDocument = (languageId: string, scheme: string) => languageId === HTTP_LANGUAGE && scheme !== RESPONSE_SCHEME;
+
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT'] as const;
 
 export interface HttpHeader {

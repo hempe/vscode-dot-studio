@@ -3,7 +3,9 @@
 // configures itself) and Shop.Plain (no Entity Framework). SQLite, no database server; dotnet-ef is a local tool in the copy's tool manifest
 // (installed by the check into its throwaway HOME, nothing global).
 // - the submenu: on Shop.Web and Shop.Data, not on Shop.Plain, not on an unloaded project
-// - without dotnet-ef: the question to install it for the repository or globally (Cancel installs nothing)
+// - without dotnet-ef: the question to install dotnet-ef 10.x (the project's EF Core major, not the newest 11) for the repository or
+//   globally (Cancel installs nothing)
+// - dotnet-ef 9 in the tool manifest: the note that the project uses EF Core 10; Update to 10.x writes 10.x into the manifest
 // - the library without a startup project: the message to set one
 // - Add Migration... asks the name, the DbContext (a picker with two), the terminal runs `dotnet ef migrations add` and the files appear;
 //   on the library with the web project as startup project the command has --startup-project
@@ -73,8 +75,11 @@ try {
     await part('without dotnet-ef', async () => {
         await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
         // The same install as every tool (Manage .NET Tools): for the repository's tool manifest or globally; Cancel installs nothing
-        const question = await modal(win, 60);
-        check('a question says Entity Framework needs dotnet-ef', !!question && /need the dotnet-ef tool/.test(question.text), question?.text ?? await toastText());
+        // after MSBuild's evaluation of the project, which says its EF Core version
+        const question = await modal(win, 120);
+        // The newest dotnet-ef of the project's EF Core major (10.0.16 here), not the newest of all (11.x)
+        check('a question says Entity Framework needs dotnet-ef and names the version of the project\'s EF Core major',
+            !!question && /need dotnet-ef\. Install dotnet-ef 10\.(\d+\.\d+|x) \(matches the project's EF Core 10\)\?/.test(question.text), question?.text ?? await toastText());
         check('and offers to install it for the repository or globally', !!question && ['Install for this Repository', 'Install Globally'].every(b => question.buttons.includes(b)), JSON.stringify(question?.buttons));
         if (question) await question.press('Cancel');
         check('nothing is installed (no tool manifest)', !existsSync(join(ws.folder, 'dotnet-tools.json')) && !existsSync(join(ws.folder, '.config', 'dotnet-tools.json')));
@@ -94,12 +99,23 @@ try {
         check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
     });
 
-    // The local tool, as a repository has it: a tool manifest next to the solution
-    const install = `${await sh(ws, 'dotnet new tool-manifest 2>&1')}${await sh(ws, 'dotnet tool install dotnet-ef --version 10.0.16 2>&1')}`;
+    // The local tool, as a repository has it: a tool manifest next to the solution; first one of another major than the project's EF Core
+    const install = `${await sh(ws, 'dotnet new tool-manifest 2>&1')}${await sh(ws, 'dotnet tool install dotnet-ef --version 9.0.* 2>&1')}`;
     check('dotnet-ef installs as a local tool', /successfully installed/.test(install), install.slice(-800));
+    const manifestVersion = () => {
+        const file = [join(ws.folder, 'dotnet-tools.json'), join(ws.folder, '.config', 'dotnet-tools.json')].find(f => existsSync(f));
+        try { return file && JSON.parse(readFileSync(file, 'utf8')).tools['dotnet-ef'].version; } catch { return undefined; }
+    };
 
     await part('library without a startup project', async () => {
         await contextMenu(win, tree, 'Shop.Data', ef(['Add Migration...']));
+        // dotnet-ef 9 in the manifest, EF Core 10 in the project: the note once per workspace, Update writes the newest 10.x into the manifest
+        const note = await modal(win, 120);
+        check('a note says the installed dotnet-ef has another major than the project\'s EF Core',
+            !!note && /dotnet-ef 9\.0\.\d+ is installed; the project uses EF Core 10\./.test(note.text), note?.text ?? await toastText());
+        check('with Update to 10.x and Not Now', !!note && ['Update to 10.x', 'Not Now'].every(b => note.buttons.includes(b)), JSON.stringify(note?.buttons));
+        if (note) await note.press('Update to 10.x');
+        check('Update writes dotnet-ef 10 into the tool manifest', await until(() => /^10\./.test(manifestVersion() ?? ''), 180), String(manifestVersion()));
         check('the library asks to set a startup project first', !!await waitForToast(win, /Set the project that starts your application as startup project first/, 60), await toastText());
         await clearToasts(win);
     });

@@ -143,21 +143,25 @@ export function activateEndpoints(context: vscode.ExtensionContext, changed: vsc
         const file = path.join(folder, `${node.project.name}.http`);
         const hostVariable = hostVariableName(node.project.name);
         const readText = async (name: string) => fs.promises.readFile(name, 'utf8').catch(() => undefined);
-        const existing = await readText(file);
         const launchSettings = await readText(path.join(folder, 'Properties', 'launchSettings.json'));
         const definedByEnvironment = allVariableNames(loadEnvironments(folder)).has(hostVariable);
-        const text = addRequest(existing, requestText(node, hostVariable), hostVariable, hostAddressOf(launchSettings), definedByEnvironment);
-        // An open, edited .http file gets the request through the editor (its unsaved changes stay); otherwise the file is written
+        const withRequest = (existing: string | undefined) =>
+            addRequest(existing, requestText(node, hostVariable), hostVariable, hostAddressOf(launchSettings), definedByEnvironment);
+        // An open .http file gets the request through the editor: its unsaved changes stay, and the cursor goes onto the new request in the
+        // text the editor has (written to disk, the open document still had the old text when the cursor was placed); saved afterwards
+        // when it had no unsaved changes. Otherwise the file is written.
         const samePath = (a: string, b: string) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
         const open = vscode.workspace.textDocuments.find(document => document.uri.scheme === 'file' && samePath(document.uri.fsPath, file));
-        if (open?.isDirty) {
+        if (open) {
+            const wasDirty = open.isDirty;
             const edit = new vscode.WorkspaceEdit();
-            const request = requestText(node, hostVariable);
-            const end = open.lineAt(open.lineCount - 1).range.end;
-            edit.insert(open.uri, end, `${open.getText().trimEnd() ? '\n\n' : ''}${request}`);
+            edit.replace(open.uri, new vscode.Range(open.positionAt(0), open.positionAt(open.getText().length)), withRequest(open.getText()));
             await vscode.workspace.applyEdit(edit);
+            if (!wasDirty) {
+                await open.save();
+            }
         } else {
-            await fs.promises.writeFile(file, text, 'utf8');
+            await fs.promises.writeFile(file, withRequest(await readText(file)), 'utf8');
         }
         const document = await vscode.workspace.openTextDocument(file);
         const editor = await vscode.window.showTextDocument(document, { preview: false });

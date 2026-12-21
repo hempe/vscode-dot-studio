@@ -30,6 +30,8 @@ Then the small improvements (the rest are [issues labelled enhancement](https://
 
 Odd minor versions bring features and go out as pre-releases; even ones are bug fixes only and go out as stable (decided 2026-12-17). Each feature passes the ship gate (its Playwright check on Linux and Windows, docs and image, zh-cn) before the next starts; what is not through the gate does not ship. 1.5 and 1.7 became one release, 1.5 (decided 2026-12-18); 1.6 is bug fixes, like 1.4.
 
+Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release: architecture and tests) → 1.10 (stable) → 2.0 (stable, the public release) → features again from 2.1. Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
+
 ## 1.5 (quick wins first, decided 2026-12-17; 1.7 folded in on 2026-12-18)
 
 Work on 1.5 starts after 1.4.0 has shipped; until then only small things go on the `1.5` branch (decided 2026-12-18).
@@ -73,6 +75,37 @@ Before 1.5.0 ships (the last steps, in this order; each feature above is only do
 - [ ] Manual checks only a person can do (in manual-testing.md: Visual Studio opening our container profiles, the Aspire install command on Windows, Blazor in Edge/Chrome on Windows, …)
 - [ ] Screenshots and GIFs, last: the `.resx` editor, the container publish form, Blazor WebAssembly debugging, Aspire (dashboard, F5 through the Aspire extension), variable values in the editor, the missing-runtime message (exists: tests-missing-runtime.png), the `.editorconfig` hint — new `capture.sh` scenes, then a full capture run (ideally after capture.sh runs scenes in parallel) Places named by the docs pass (2026-12-19): resx-editor.md top (the table with culture columns and a missing translation); publish.md "Container registry" (the form, pushed/failed status); run-and-debug.md "Blazor WebAssembly" (a breakpoint in Counter.razor) and "Variable values in the editor"; code-analysis.md "From Ctrl+." (the .editorconfig hint); tests.md "When a test project changes" (a framework item "not built yet").
 
+## 1.6 (stable: 1.5's fixes and tests, planned 2026-12-20)
+
+Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes up in it, and the tests that make the next fix cheaper. The `1.6` branch is made from the `v1.5.0` tag when the first fix for a released bug comes; until 1.5.0 is out, fixes go into 1.5. Released one or two days after 1.5.0 at the earliest, once its reports are in.
+
+**Fixes**
+
+- [ ] **Every bug reported on 1.5.0** (GitHub issues labelled bug, "affects 1.5.0"): fixed test first, a check where the bug was in the UI, its CHANGELOG line with the issue link
+- [ ] **What the 1.5 round left open**: findings of the audits and the code review that were not fixed before 1.5.0, and the open bugs it didn't reach (#68 VSTest Debug Test on Ubuntu, #70 Windows build tasks' cut paths, #86, #87 and newer)
+- [ ] **What you find in the Contoso tour** (scripts/screenshots/sample/TOUR.md) that wasn't fixed before 1.5.0
+
+**Tests (the larger part, as in 1.4)**
+
+- [ ] **No flaky check**: the full Playwright run green three times in a row on Linux and Windows (debug-console on Linux and run-settings on Windows failed now and then in 1.5); a check that fails now and then gets its cause found, not a retry
+- [ ] **Full-surface audits for every area not audited in 1.5**: Solution Explorer, NuGet manager, refactorings, project Properties, Publish, Configuration Manager, Error List, Test Explorer, templates: every menu entry, button, option, message and error path driven through the UI and its result asserted (the 1.5 audit rules)
+- [ ] **docs/manual-testing.md down to what really needs a person** (another account, real hardware, Visual Studio on Windows): every entry a check can do becomes one
+- [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
+- [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
+
+**The architecture review's quick wins** (report: `docs/superpowers/plans/2026-12-20-architecture-review.md` on branch `docs/architecture-review`; a day or less each; the larger steps stay in 1.9)
+
+- [ ] **CI that means something**: of 381 runs since 2026-11-20, 66 failed, almost all on three unstable tests (`findAspireCli` mixing the host's path delimiter with a simulated Linux on Windows, the `centralPackageFiles` EBUSY test, the macOS machine-wide NuGet config tests); fixed so a red run is a real failure
+- [ ] **Tests that need dotnet are named so**, so a fast run (`npm run test:fast`) can leave them out
+- [ ] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it), `merge=union` for `CHANGELOG.md`
+- [ ] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test
+- [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
+- [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
+
+**Release**
+
+- [ ] The same steps as every release: CHANGELOG, docs, screenshots last, the PR into master, the GitHub release (stable), Open VSX, the Marketplace
+
 ## 1.7: the next Visual Studio parity step (decided 2026-12-20)
 
 1.5 brought most of Visual Studio's day-to-day tools; 1.7 closes the gaps a Visual Studio user still notices. Work starts after 1.5.0 has shipped.
@@ -83,9 +116,12 @@ Goal:
 2. [ ] **Exception Settings window** (M, probe 2026-12-17 `docs/superpowers/plans/2026-12-17-exception-settings-probe.md` on branch `probe/exception-settings`): Visual Studio's list of exception types to break on (thrown / user-unhandled), plus Break when this type is thrown / Don't break on this type from an exception stop; today the Breakpoints section's filters with a condition
 3. [ ] **Configure Service Reference** (S-M): change a WCF reference's address and options (namespace, collection types, reuse types) like Visual Studio's dialog, instead of editing `ConnectedService.json`
 
+3b. [ ] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
+
 Stretch goal:
 
 4. [ ] **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
+4b. [ ] **Entity Framework like EF Core Power Tools** (M-L; decided 2026-12-20): Visual Studio itself has only the Package Manager Console for these; ErikEJ's free EF Core Power Tools extension gives them a UI, and we do the same. Reverse Engineer (database-first): a wizard for the connection and provider, the tables and views, and the options (namespace, folder, data annotations, pluralisation), saved in a `efpt.config.json` compatible with Power Tools so a team mixing Visual Studio and VS Code shares one configuration, re-run from the project menu; plus Drop Database, Bundle Migrations (`efbundle`) and Optimize DbContext (compiled model) as entries of the Entity Framework submenu. Check whether Power Tools' cross-platform CLI (`efcpt`) can do the generation
 
 Stretch-stretch goal:
 
@@ -93,15 +129,95 @@ Stretch-stretch goal:
 
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last).
 
-## 1.9 (later)
+## 1.9: architecture and tests (decided 2026-12-20)
 
-- [ ] **Architecture review first** (L; asked 2026-12-20): every small change now costs a lot of checking because a change in one place can break features far away. Before the C# layer: map which modules depend on which (extension host, webviews, Solution model, NuGet, the per-feature chunks), find the places where features are coupled through shared state or shared files, and set boundaries a change can't cross unnoticed (each feature behind its own interface, dependency rules enforced by a test like the webview-bundle test). Then check the test pyramid: which regressions only a slow Playwright check catches today and could be caught by a fast unit or contract test instead. Goal: a change in one feature needs that feature's tests, not the whole suite
+A big testing pre-release, no new features: the architecture review's plan and all 29 findings of the deep review (`docs/superpowers/plans/2026-12-20-architecture-review.md` and `2026-12-20-architecture-findings.md` (branch `docs/architecture-review`)), so that a change in one feature needs that feature's tests, not the whole suite. It starts early, as soon as 1.7's features are built. Every step leaves the product working (no big bang) and is covered by tests before the next one; the full Playwright run on Linux and Windows stays green after each. 1.10 (stable) follows with its fixes, then 2.0.
+
+**The plan's steps** (the 1.6 quick wins come first: trustworthy CI, the dependency-rule test, `features.json` and `npm run affected`)
+
+- [ ] **Break the core cycle** (#1, #3): `Solution` no longer imports `DebugConfigService`; `setStartupProject` moves into `services/debug`, `Solution` gets a startup reader; `Project` stops asking the global solution for its framework
+- [ ] **One owner of the startup project** (#2, #9, #21, #23): a `StartupState` read once and cached, changed in one place, one "startup changed" event instead of six hand-wired refreshes; no synchronous re-parse of `launch.json`/`tasks.json` per read
+- [ ] **Launch configuration as a pure function** (#22): `launchConfigurationFor(inputs)` decides Aspire / .NET Framework / Blazor / coreclr without I/O; the two slowest tests (86 s, 67 s) become unit tests
+- [ ] **One message contract per webview** (#13, #14, #15, #26): `BackendCmd` split per webview, exhaustive switches (`assertNever`), incoming messages validated, the shared messaging helper out of the webview folder, one listener hook in the React apps; contract tests at each seam
+- [ ] **A panel base** (#16, #17): the nine panels' singleton and lifecycle code in one place, disposables registered
+- [ ] **Activation that can be tested** (#8, #10, #11, #12): `activate()` split into registrations with explicit dependencies instead of nine static singletons set up in order and static fields written with `??=`; a contribution registry instead of editing `extension.ts` and `package.json` by hand; an activation test
+- [ ] **The solution model's lifetime** (#4, #5, #6, #7): watchers and project subscriptions disposed with what they belong to, project initialisation awaited instead of polled every 100 ms, `SolutionService`'s 11 static fields behind an instance
+- [ ] **Features own their tree nodes** (plan step 8): `Project.ts` stops importing Aspire, gRPC, NuGet, service references and testing; features contribute their nodes
+- [ ] **Solution file edits behind the handler** (#24): `.sln` and `.slnx` edits through `ISolutionFileHandler` instead of `isSlnx` branches in every edit
+- [ ] **NuGet caches** (#19, #20): one cache with one invalidation (Refresh and source edits clear all of it), failures as results with a reason instead of `null`
+- [ ] **The NuGet manager's state** (#27, #28): `nuget-view/App.tsx` (1,420 lines, 31 `useState`) on one reducer; the tabs styled once
+- [ ] **Playwright helpers split** (#29): `lib.mjs` (923 lines, used by 124 of 129 checks) split by concern behind a re-exporting `lib.mjs`; importing it no longer starts the watchdog
+
+**Tests**
+
+- [ ] Each step: unit and contract tests first for what it moves, then the move; `npm run affected` proves the narrower test selection works (a change in one feature selects that feature's tests)
+- [ ] The test pyramid after 1.9: what the review found only Playwright or users caught (about 28 of 38 bugs could have been unit or contract tests) has fast tests; Playwright keeps what needs the real editor, SDK or C# extension
+- [ ] Measured before and after: jest files a change in `Project.ts`/`Solution.ts` selects (131 of 438 today), CI time, the share of red CI runs that are real failures
+
+Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
+
+## After 2.0: features on the cleaner base
+
+The features planned for 1.9 until 2026-12-20, built after the public release (2.1 and later), faster on the new architecture:
+
+1. [ ] **Publish to Azure App Service** (M-L), plus IIS Web Deploy and FTP: Visual Studio's most used publish targets for web apps (today Folder and container registry); the publish profile (`.pubxml`) Visual Studio writes, sign-in through the Azure account VS Code already has (or `az`), the app picked from a list
+2. [ ] **Diagnostic Tools window** (L): what Visual Studio shows beside every F5 session: live CPU, memory, GC and exceptions of the running app (`dotnet-counters`), a memory snapshot (`dotnet-gcdump`) and a CPU trace (`dotnet-trace`) at a click, with a readable view of the result
+3. [ ] **OpenAPI client under Connected Services** (M): Visual Studio's Add > Service Reference > OpenAPI (from a URL or file), generated with NSwag or Kiota (Microsoft deprecated `dotnet openapi` in .NET 10), Update and Remove like the WCF references
+
+Stretch:
+
+4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks
+5. [ ] **Code Cleanup like Visual Studio** (S-M): cleanup profiles and sorting usings (today `dotnet format` with `.editorconfig`)
+6. [ ] **One build for all selected tests** (S-M) instead of one per test project
+7. [ ] **Local folders as NuGet sources browsed in the manager** (S)
+
+Later:
+
 - [ ] **Our own C# layer** (L+L; the three probes of 2026-12-19 on branches `probe/own-roslyn-ls`, `probe/own-debugger`, `probe/dotrush-2`, reports in their `docs/superpowers/plans/2026-12-19-*.md`): our own Roslyn language server and debugger (clrdbg first, netcoredbg as fallback) as an opt-in next to the C# extensions; Razor's HTML side; what it removes (the menu entries we can't hide, the second test runner, the unreadable project context, the `codeActions.exclude` workaround). Not Visual Studio parity by itself, but the way to it for:
 - [ ] **Edit and Continue / Hot Reload while debugging** (XL): no C# extension's debugger can; our own debugger could, through a Hot Reload request over DAP (netcoredbg applies deltas only over MI today; see "Upstream fixes we can contribute")
 - [ ] **DotRush** as a third choice: stays On request (Razor, its own Test Explorer, .NET 11 generators block it; the refactorings run in its server since the 2026-12-19 probe)
 - Wait for an issue: Go to Base for members, Value Tracking (through our server extension), live source-generator output, test-data inlay hints. Skip: postfix templates, smart completion, `.DotSettings`, JetBrains annotations, ReSharper Build
 
-Not planned for a version: Ctrl+F5 with Hot Reload as a setting (Start with dotnet watch (Hot Reload) already does it; On request).
+Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and its extensions): IntelliTrace, Live Unit Testing, Snapshot Debugger, the Task List, T4 templates, the Settings designer, `packages.config`.
+
+## 2.0: the public release (decided 2026-12-20)
+
+2.0 is the version we tell people about: it comes after 1.9 and 1.10, is a stable (even) release, and is the one the outreach points to. Nothing new for its own sake: what's in 2.0 is what someone trying it for the first time, on their own, notices. Done when every item below is ticked; the release gets the same steps as 1.5 and 1.7 before it.
+
+**Works everywhere it says it does**
+
+- [ ] **The full Playwright run green on Linux and Windows**, three runs in a row without a flaky failure (today a few checks fail now and then: debug-console on Linux, run-settings on Windows); every check within its time budget
+- [ ] **macOS**: unit CI runs there already; the Playwright checks on a macOS runner at least once before the release (keys are Cmd there: the checks' key presses and our key bindings' `mac` variants), the fixes it finds, and the README saying what's tested on which system
+- [ ] **Big solutions**: a generated solution with 500 projects and 20,000 files opens, expands, searches and builds without the tree or the NuGet manager getting slow; measured before and after (the tree's rendering is On request today); limits written in the docs
+- [ ] **Both C# extensions and the editors we name** (VS Code, VSCodium, Cursor, Windsurf): a check run in each, or the README says which ones are tested
+
+**First run, on its own**
+
+- [ ] **Someone new gets to F5 without the docs**: install the extension, open a folder with a solution and press F5. Each missing piece says what's missing and offers the fix: no .NET SDK (and which version the `global.json` asks for), no C# extension or a turned-off one, an untrusted dev certificate, a solution that doesn't restore (feed credentials). A check per case, on a clean profile and a machine without .NET
+- [ ] **Open a folder without a solution**: the Solution Explorer offers to create one or open the project files it finds (today: what does it say?)
+- [ ] **A short walkthrough** (VS Code's Getting Started walkthrough contribution): Solution Explorer, F5, NuGet, Test Explorer, the Visual Studio keys, in every language we ship
+
+**Docs and website**
+
+- [ ] **Every feature on a docs page with a current image**, the screenshots retaken last; the README stays the store page
+- [ ] **"Coming from Visual Studio"**: one page mapping what Visual Studio users reach for to where it is here (menus, keys, windows), and what's different or missing (from `docs/visual-studio-comparison.md`)
+- [ ] **The website** (`site/`) brought up to date with 2.0: the feature list, the numbers (tests, checks), the languages
+- [ ] **Privacy and licences**: a page saying what the extension sends where (nothing of its own; NuGet feeds, nuget.org's API, the .NET tools it runs) and the third-party licences of what we ship
+
+**More languages**
+
+- [ ] **More languages** (M per language once the pipeline exists): today English and Simplified Chinese (`zh-cn`). For 2.0: German (`de`), Spanish (`es`) and Portuguese (`pt-br`, the code VS Code's language pack uses). Each needs `package.nls.<lang>.json`, `l10n/bundle.l10n.<lang>.json`, the i18n coverage test extended to every language, the Chinese-UI Playwright check generalised to any language pack, and a native-speaker review of the terms against Visual Studio's own translation of that language (menus and dialogs should read like VS in that language). Not planned for 2.0: French and the other languages VS Code has packs for; On request
+
+**Feedback and support**
+
+- [ ] **Issue templates** for a feature request (with "what does Visual Studio do") next to the bug template, and GitHub Discussions (already on) linked from the README for questions
+- [ ] **Bug reports with what's needed**: a command that collects the versions (VS Code, the extension, the C# extension, the .NET SDKs) and the log into a new issue's text, so a report doesn't need three rounds of questions
+- [ ] **The On request issues** (#88 to #99 and newer) triaged by their votes before 2.0: the most asked-for go into 2.0 or the version after
+
+**Release**
+
+- [ ] **The Marketplace upload automated** like Open VSX's (today by hand): needs a Marketplace token as a GitHub secret, your decision
+- [ ] **Outreach** with 2.0 (see the reach plan: sharing, not selling; plain and checkable): the drafts need your OK
 
 ## Upstream fixes we can contribute
 
@@ -123,29 +239,28 @@ Problems in the C# extensions, their debuggers or the language server that our u
 
 ## On request
 
-Ideas and small things, one line each:
+Ideas and small things, one line each. Those with an issue: 👍 or comment there if you want it; we build what is asked for.
 
-- [ ] Break when this type is thrown / Don't break on this type, from an exception stop (M, probe 2026-12-17): works on both debuggers by sending our own exception breakpoints, but the list is invisible in the Breakpoints section and has to be merged with VS Code's own settings, which it re-sends on every change
+- [ ] [#88](https://github.com/hempe/vscode-dot-studio/issues/88) Azure Functions in .NET Aspire Orchestrator Support (S-M; decided 2026-12-20): Visual Studio offers it on Functions projects too; registered with `builder.AddAzureFunctionsProject<...>()`, the `Aspire.Hosting.Azure.Functions` package and an Azure Storage resource
 - [ ] **Parked, 1.5 or later (decided 2026-12-17):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
   - **Probe done 2026-12-16** (results in `docs/superpowers/plans/2026-12-11-dotrush-dropin-check.md` on the `dotrush` branch): with small fixes on that branch it works as a backend in VS Code and VSCodium (the solution loads, errors in the tree and the Error List, F5 with the launch profile and breakpoints, Ctrl+F5, Attach to Process, debugging tests). In the way for C# web apps: no Razor (its owner declined it), our refactorings cannot run in its server, Sync Namespaces gets no edits, its own Test Explorer cannot be turned off (every test twice)
   - Not posted yet: the upstream asks listed in the probe's results (an extension-message request so our refactorings can run, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its own picker and status bar item, and a setting to hide code actions as `dotnet.codeActions.exclude` does in the other two; posting needs the user's OK)
   - Soft dependency only, never `extensionDependencies` (decided 2026-12-11): each feature asks which C# extension is active what it can do, and menus hide what is missing
 - [ ] AltGr+L on keyboard layouts where it types a character (Polish `ł`; code review A7-5): on Windows AltGr is Ctrl+Alt, so our Ctrl+Alt+L (Visual Studio's Solution Explorer binding) may take it. Check with the Polish layout added in Windows' language settings (no such keyboard needed) if someone with such a layout reports it; they can rebind the key meanwhile
-- [ ] Docker / docker-compose launch profiles (was Not Planned; asked for in vscode-solution-explorer's #85, 4 reactions, and #76): `.dcproj` projects show and build as generic MSBuild projects (see the port line above); the Docker launch itself stays on request
-- [ ] Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
-- [ ] Projects outside the opened folder become workspace folders (or Open Solution as Multi-Root Workspace), so search, source control and the language server see them (from [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer), MIT): only for solutions that span several repositories
-- [ ] Add Package... as a quick pick on a project's Packages node (search as you type, then a version; from C# Solution Explorer, 2026-11-29): Visual Studio has no such shortcut and Manage NuGet Packages covers it
+- [ ] [#89](https://github.com/hempe/vscode-dot-studio/issues/89) Update to Latest Version on a package in the Solution Explorer (from C# Solution Explorer, 2026-12-08): updating is the NuGet manager's job, Update... on a package opens it at the package, as in Visual Studio
+- [ ] [#90](https://github.com/hempe/vscode-dot-studio/issues/90) Projects outside the opened folder become workspace folders (or Open Solution as Multi-Root Workspace), so search, source control and the language server see them (from [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer), MIT): only for solutions that span several repositories
+- [ ] [#91](https://github.com/hempe/vscode-dot-studio/issues/91) Add Package... as a quick pick on a project's Packages node (search as you type, then a version; from C# Solution Explorer, 2026-11-29): Visual Studio has no such shortcut and Manage NuGet Packages covers it
 - [ ] Solution Explorer rendering: hover no longer renders the tree, but a selection, diagnostics or tree message still renders every row (no `React.memo`, no virtualization): measure on a solution with thousands of rows before changing it (A3-8)
 - [ ] Freeze of the whole PC while updating a package in Acme.Core (2026-10-30, memory pressure): the NuGet manager refresh storm, the repeated `dotnet nuget list source` and the restore per project are fixed, the cause is not proven (the C# language server reloaded the projects after every edit); if it happens again, watch which process grows (`htop`, or start VS Code with `systemd-run --user --scope -p MemoryMax=8G`) and look at `Shinobi .NET Studio.log`
-- [ ] NuGet manager: mark an installed package that matches no `packageSourceMapping` pattern on any source in the list (the NU1100 case; the details already warn), not only in the details
-- [ ] Solution Explorer hint over a node with problems: "1 error" and "3 infos" as separate links that narrow the Error List by severity too; the first problems listed in the hint if the space allows
-- [ ] Accessibility pass for High Contrast themes and forced colors: hover as an outline change instead of a background tint, real borders on buttons and tabs, status marks (vulnerable, deprecated, pinned) as icons rather than coloured text; check the toolbar menus, the NuGet manager and the badges
-- [ ] Optional vulnerability script (a setting): a script gets the installed packages as JSON on stdin and prints findings (`packageId`, `version`, `severity`, advisory id, title, url), merged with `dotnet list package --vulnerable`, for an internal feed or a corporate scanner; only if someone asks
-- [ ] Scroll bars: the thumb fades in and out like VS Code's instead of showing while the mouse is over the area
-- [ ] Docs: a "Tidying up VS Code" page on hiding what our views replace (Run and Debug, Problems), with the right-click steps and a shared profile (VS Code has no setting for it)
+- [ ] [#92](https://github.com/hempe/vscode-dot-studio/issues/92) NuGet manager: mark an installed package that matches no `packageSourceMapping` pattern on any source in the list (the NU1100 case; the details already warn), not only in the details
+- [ ] [#93](https://github.com/hempe/vscode-dot-studio/issues/93) Solution Explorer hint over a node with problems: "1 error" and "3 infos" as separate links that narrow the Error List by severity too; the first problems listed in the hint if the space allows
+- [ ] [#94](https://github.com/hempe/vscode-dot-studio/issues/94) Accessibility pass for High Contrast themes and forced colors: hover as an outline change instead of a background tint, real borders on buttons and tabs, status marks (vulnerable, deprecated, pinned) as icons rather than coloured text; check the toolbar menus, the NuGet manager and the badges
+- [ ] [#95](https://github.com/hempe/vscode-dot-studio/issues/95) Optional vulnerability script (a setting): a script gets the installed packages as JSON on stdin and prints findings (`packageId`, `version`, `severity`, advisory id, title, url), merged with `dotnet list package --vulnerable`, for an internal feed or a corporate scanner; only if someone asks
+- [ ] [#96](https://github.com/hempe/vscode-dot-studio/issues/96) Scroll bars: the thumb fades in and out like VS Code's instead of showing while the mouse is over the area
+- [ ] [#97](https://github.com/hempe/vscode-dot-studio/issues/97) Docs: a "Tidying up VS Code" page on hiding what our views replace (Run and Debug, Problems), with the right-click steps and a shared profile (VS Code has no setting for it)
 - [ ] Hot Reload with the debugger attached (was 1.4; probe 2026-12-15, `docs/superpowers/plans/2026-12-15-hot-reload-debug-probe.md` on branch `probe/hot-reload-debug`): not possible with either C# extension's debugger (the runtime refuses `dotnet watch`'s updates while one is attached, and after an applied update none can attach until a restart); only C# Dev Kit makes Microsoft's debugger apply changes. The real path is Edit and Continue in an open debugger: netcoredbg applies deltas only over MI, so it needs a hot-reload request in its DAP, the fork passing it through and Roslyn's deltas from us (XL, with the DotRush / own-debugger item). Until then the command says what it is: **Start with dotnet watch (Hot Reload)** (renamed 2026-12-17)
-- [ ] Start Without Debugging (Ctrl+F5) with Hot Reload, as in Visual Studio, where Ctrl+F5 has Hot Reload on: a setting that runs Ctrl+F5 under `dotnet watch` instead of a separate command; changes how Ctrl+F5 behaves (a rebuild on save, a restart after an edit it cannot apply), so only on request
-- [ ] Go to external sources, first look at what the C# extension has: its Roslyn server already navigates into metadata-as-source, decompiled code and SourceLink or embedded sources, switched by `dotnet.navigation.navigateToDecompiledSources` and `dotnet.navigation.navigateToSourceLinkAndEmbeddedSources` (both on by default in the Open VSX build 2.160.9; its command `csharp.showDecompilationTerms` shows the decompiler's terms). Nothing to build for the navigation itself; the gap is the UX: say what you landed in (a SourceLink file, embedded source, decompiled, metadata signatures only), and make it reachable from the Solution Explorer: Go to Definition from the package and assembly nodes under Dependencies (an assembly's types, a package's assemblies), so a library can be browsed without a call site
+- [ ] [#98](https://github.com/hempe/vscode-dot-studio/issues/98) Start Without Debugging (Ctrl+F5) with Hot Reload, as in Visual Studio, where Ctrl+F5 has Hot Reload on: a setting that runs Ctrl+F5 under `dotnet watch` instead of a separate command; changes how Ctrl+F5 behaves (a rebuild on save, a restart after an edit it cannot apply), so only on request
+- [ ] [#99](https://github.com/hempe/vscode-dot-studio/issues/99) Go to external sources, first look at what the C# extension has: its Roslyn server already navigates into metadata-as-source, decompiled code and SourceLink or embedded sources, switched by `dotnet.navigation.navigateToDecompiledSources` and `dotnet.navigation.navigateToSourceLinkAndEmbeddedSources` (both on by default in the Open VSX build 2.160.9; its command `csharp.showDecompilationTerms` shows the decompiler's terms). Nothing to build for the navigation itself; the gap is the UX: say what you landed in (a SourceLink file, embedded source, decompiled, metadata signatures only), and make it reachable from the Solution Explorer: Go to Definition from the package and assembly nodes under Dependencies (an assembly's types, a package's assemblies), so a library can be browsed without a call site
 - [ ] Debugger extras that matter day to day: inline variable values in the editor while stopped (the DAP gives the values; VS Code has an inline values feature for languages that provide it), dependent breakpoints (a breakpoint that is only armed after another one was hit), a better attach picker (we have one: see Attach to Process). Smart step into and set next statement need the engine to support them: netcoredbg has no smart step into and I do not know of set next statement there, so both depend on the netcoredbg-or-own-debugger question (parked, see the language server and debugger below); check netcoredbg's current feature list before promising either
 
 ### Per-framework packages (hard and error prone, so last)

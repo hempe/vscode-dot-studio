@@ -12,13 +12,14 @@ const init: ScaffoldInit = {
     newDbContextName: 'Shop.Web.Data.ShopWebContext',
     provider: 'sqlite',
     identityFiles: IDENTITY_FILES,
+    usesRazorPages: true,
 };
 
-function renderWizard() {
+function renderWizard(payload: ScaffoldInit = init) {
     const sent: ScaffoldWizardRequest[] = [];
     render(<App api={{ postMessage: message => sent.push(message) }} />);
     const receive = (message: ScaffoldWizardMessage) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: message })); });
-    receive({ type: 'init', payload: init });
+    receive({ type: 'init', payload });
     return { sent, receive };
 }
 
@@ -35,10 +36,18 @@ describe('scaffold wizard', () => {
         expect(sent).toEqual([{ type: 'ready' }]);
     });
 
-    it('lists the scaffolders, filtered by category, with the description of the selected one', () => {
+    it('lists the scaffolders like Add New Item lists templates: search box, category, an icon per entry, the description of the selected one', () => {
         renderWizard();
         expect(scaffolderNames()).toHaveLength(9);
-        fireEvent.click(screen.getByRole('tab', { name: 'Razor Pages' }));
+        expect(screen.getByLabelText('Search scaffolders')).toBeInTheDocument();
+        expect(within(screen.getByRole('listbox', { name: 'Scaffolders' })).getAllByRole('option').every(o => o.querySelector('.codicon'))).toBe(true);
+        expect(document.querySelector('.templates.fill')).not.toBeNull();
+        expect(document.querySelector('.buttons')).not.toBeNull();
+        fireEvent.change(screen.getByLabelText('Search scaffolders'), { target: { value: 'identity' } });
+        expect(scaffolderNames()).toEqual(['Identity']);
+        fireEvent.change(screen.getByLabelText('Search scaffolders'), { target: { value: '' } });
+        fireEvent.click(screen.getByLabelText('Category'));
+        fireEvent.click(screen.getByRole('option', { name: 'Razor Pages' }));
         expect(scaffolderNames()).toEqual(['Razor Page - Empty', 'Razor Pages using Entity Framework (CRUD)']);
         fireEvent.click(screen.getByRole('option', { name: 'Razor Pages using Entity Framework (CRUD)' }));
         expect(screen.getByText(/Create, Delete, Details, Edit, Index/)).toBeInTheDocument();
@@ -91,11 +100,28 @@ describe('scaffold wizard', () => {
         expect((sent.pop() as Extract<ScaffoldWizardRequest, { type: 'create' }>).request).toMatchObject({ scaffolder: 'apiControllerEmpty', name: 'OrdersController' });
     });
 
-    it('Identity: a new DbContext by default; override all files, or the chosen ones', () => {
+    it('Identity like Visual Studio\'s dialog: layout and Override all files first, then every file in one filtered list, then the DbContext, provider, user class', () => {
         const { sent, receive } = renderWizard();
         choose('Identity');
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Add Identity');
         expect(screen.queryByLabelText('Model class')).toBeNull();
-        expect(screen.getByLabelText('Override all files')).not.toBeChecked();
+        const order = ['layout', 'override-all', 'identity-filter', 'context', 'new-context', 'provider', 'user-class', 'overwrite']
+            .map(id => document.getElementById(id));
+        expect(order.every(Boolean)).toBe(true);
+        for (let i = 1; i < order.length; i++) {
+            expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+        expect(screen.getByText('Leave empty if it is set in a Razor _viewstart file')).toBeInTheDocument();
+        // all 34 files in one list, each checkbox inside its label, before the text
+        const list = screen.getByRole('list', { name: 'Files to override' });
+        const labels = within(list).getAllByRole('checkbox').map(box => box.closest('label')!);
+        expect(labels).toHaveLength(IDENTITY_FILES.length);
+        expect(labels.every(label => label.firstElementChild?.tagName === 'INPUT')).toBe(true);
+        fireEvent.change(screen.getByLabelText('Filter files'), { target: { value: 'manage.e' } });
+        expect(within(list).getAllByRole('checkbox').map(box => box.closest('label')!.textContent)).toEqual(['Account.Manage.Email', 'Account.Manage.EnableAuthenticator', 'Account.Manage.ExternalLogins']);
+        fireEvent.change(screen.getByLabelText('Filter files'), { target: { value: '' } });
+
+        expect(screen.getByLabelText('New DbContext name')).toHaveValue('Shop.Web.Data.ShopWebContext');
         expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
         fireEvent.click(screen.getByLabelText('Account.Login'));
         fireEvent.click(screen.getByLabelText('Account.Register'));
@@ -103,11 +129,19 @@ describe('scaffold wizard', () => {
         expect((sent.pop() as Extract<ScaffoldWizardRequest, { type: 'create' }>).request).toMatchObject({
             scaffolder: 'identity', dbContext: 'Shop.Web.Data.ShopWebContext', newDbContext: true, identityFiles: ['Account.Login', 'Account.Register'],
         });
-        receive({ type: 'busy', busy: false }); // the host's answer: the wizard stays open (the question was cancelled)
+        receive({ type: 'busy', busy: false });
+        // Override all files: the list stays, greyed out, as in Visual Studio
         fireEvent.click(screen.getByLabelText('Override all files'));
-        expect(screen.queryByLabelText('Account.Login')).toBeNull();
+        expect(screen.getByLabelText('Account.Login')).toBeDisabled();
         fireEvent.click(screen.getByRole('button', { name: 'Add' }));
         expect((sent.pop() as Extract<ScaffoldWizardRequest, { type: 'create' }>).request).toMatchObject({ identityFiles: [] });
+    });
+
+    it('Identity on a project without Razor Pages says what to add', () => {
+        renderWizard({ ...init, usesRazorPages: false });
+        choose('Identity');
+        expect(screen.getByText(/AddRazorPages\(\)/)).toBeInTheDocument();
+        expect(screen.getByText(/MapRazorPages\(\)/)).toBeInTheDocument();
     });
 
     it('busy while it runs, the error of a failed run, Back to the list', () => {

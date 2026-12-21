@@ -45,6 +45,8 @@ export interface ScaffoldInit {
     readonly provider: DbProvider;
     /** The pages Identity can override (`Account.Login`, ...) */
     readonly identityFiles: readonly string[];
+    /** The project registers Razor Pages (`AddRazorPages` or `MapRazorPages`): Identity's pages need it */
+    readonly usesRazorPages: boolean;
 }
 
 export interface ScaffoldRequest {
