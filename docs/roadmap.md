@@ -126,7 +126,6 @@ Goal:
 
 Stretch goal:
 
-4. [ ] **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
 4b. [ ] **Entity Framework like EF Core Power Tools** (M-L; decided 2026-12-20): Visual Studio itself has only the Package Manager Console for these; ErikEJ's free EF Core Power Tools extension gives them a UI, and we do the same. Reverse Engineer (database-first): a wizard for the connection and provider, the tables and views, and the options (namespace, folder, data annotations, pluralisation), saved in a `efpt.config.json` compatible with Power Tools so a team mixing Visual Studio and VS Code shares one configuration, re-run from the project menu; plus Drop Database, Bundle Migrations (`efbundle`) and Optimize DbContext (compiled model) as entries of the Entity Framework submenu. Check whether Power Tools' cross-platform CLI (`efcpt`) can do the generation
 
 Stretch-stretch goal:
@@ -164,6 +163,8 @@ A big testing pre-release, no new features: the architecture review's plan and a
 Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
 
 ## After 2.0: features on the cleaner base
+
+- [ ] **Docker launch profiles** (moved from 1.7 on 2026-12-22, "we don't ship half features"): started on branch `feature/1.7-docker-profiles` (F5/Ctrl+F5 in the container like Visual Studio's fast mode with netcoredbg, ports, environment, HTTPS, browser; Docker tested). Still to do before it ships: Podman actually run (the team uses it), `.dcproj` docker-compose projects, Stop keeping the container like Visual Studio. Was: **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
 
 The features planned for 1.9 until 2026-12-20, built after the public release (2.1 and later), faster on the new architecture:
 
