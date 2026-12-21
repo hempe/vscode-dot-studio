@@ -73,7 +73,12 @@ await part('side by side', async () => {
         for (let i = 0; i < 240 && !ran; i++) {
             try { readFileSync(join(project, 'started.json')); ran = true; } catch { await win.waitForTimeout(500); }
         }
-        if (!ran) await screenshotFailure(win);
+        if (!ran) {
+            await screenshotFailure(win);
+            // what held the start (run 50849233668: nothing on the screen, an unread notification on Windows)
+            console.log(`      the notifications: ${JSON.stringify(await notifications(win))}`);
+            await win.keyboard.press('Escape');
+        }
         check('F5 starts the console app next to ReSharper', ran);
         const ours = (await notifications(win)).filter(text => OURS.test(text));
         check('no C# extension warning of ours', ours.length === 0, JSON.stringify(ours));
