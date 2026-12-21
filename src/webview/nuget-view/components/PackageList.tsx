@@ -174,9 +174,11 @@ export const PackageList: React.FC<PackageListProps> = ({
                             </div>
 
                             {/* Package Details */}
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'row' }}>
+                            {/* In a narrow list the version moves below the text (it kept its width and left the text a column of
+                                13 px, out of which the description ran) */}
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
                                 {/* Top row: Package name with authors and version */}
-                                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                                <div style={{ flexGrow: 1, flexShrink: 1, flexBasis: '6em', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                                     <div style={{
                                         display: 'flex',
                                         justifyContent: 'space-between',
@@ -288,7 +290,9 @@ export const PackageList: React.FC<PackageListProps> = ({
                                 {/* Version in top right */}
                                 <div style={{
                                     flexShrink: 0,
-                                    marginLeft: '8px',
+                                    // right-aligned also on a line of its own
+                                    marginLeft: 'auto',
+                                    paddingLeft: '8px',
                                     textAlign: 'right'
                                 }}>
                                     <div style={{

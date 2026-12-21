@@ -73,7 +73,12 @@ await part('side by side', async () => {
         for (let i = 0; i < 240 && !ran; i++) {
             try { readFileSync(join(project, 'started.json')); ran = true; } catch { await win.waitForTimeout(500); }
         }
-        if (!ran) await screenshotFailure(win);
+        if (!ran) {
+            await screenshotFailure(win);
+            // what held the start (run 50849233668: nothing on the screen, an unread notification on Windows)
+            console.log(`      the notifications: ${JSON.stringify(await notifications(win))}`);
+            await win.keyboard.press('Escape');
+        }
         check('F5 starts the console app next to ReSharper', ran);
         const ours = (await notifications(win)).filter(text => OURS.test(text));
         check('no C# extension warning of ours', ours.length === 0, JSON.stringify(ours));
@@ -130,7 +135,13 @@ async function showOpensPageWithEnable(win, warning, id, shot) {
     check('Show opens the C# extension\'s page', tabs.some(tab => /^Extension: C#/.test(tab)), JSON.stringify(tabs));
     // The page offers Enable (the extension is installed but turned off); Install where it is missing
     let actions = [];
-    for (let i = 0; i < 30 && !(actions = await visibleActions(win)).some(action => /^Enable/.test(action)); i++) await win.waitForTimeout(500);
+    // ReSharper's setup tab can take the front back after the page opened (run 50894435353, Windows: the page behind it, no buttons
+    // visible): the page's tab brought to the front again
+    const pageTab = win.locator('.tabs-container .tab .label-name').filter({ hasText: /^Extension: / }).first();
+    for (let i = 0; i < 30 && !(actions = await visibleActions(win)).some(action => /^Enable/.test(action)); i++) {
+        if (i % 4 === 3) await pageTab.click({ timeout: 2000 }).catch(() => {});
+        await win.waitForTimeout(500);
+    }
     if (process.env.PW_SHOTS) await win.screenshot({ path: join(process.env.PW_SHOTS, shot) });
     check('the page offers Enable', actions.some(action => /^Enable/.test(action)), JSON.stringify(actions));
 }
