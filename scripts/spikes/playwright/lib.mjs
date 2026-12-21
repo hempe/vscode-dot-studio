@@ -571,11 +571,18 @@ async function pickMenuItems(win, path) {
 export async function menuLabels(win, frame, name, submenu) {
     await rowByName(frame, name).click({ button: 'right' });
     await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
-    if (submenu) {
-        await win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: submenu }) }).first().hover();
-        await win.waitForTimeout(600);
-    }
     const menus = win.locator('.context-view .monaco-menu:visible');
+    if (submenu) {
+        // The label exactly, and until the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu
+        // before the submenu showed, 600 ms after the hover
+        const exact = new RegExp(`^${submenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+        const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).first();
+        for (let i = 0; i < 3 && await menus.count() < 2; i++) {
+            await item.hover();
+            for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
+        }
+        await win.waitForTimeout(300);
+    }
     const labels = (await menus.last().locator('.action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
     await win.keyboard.press('Escape');
     if (submenu) await win.keyboard.press('Escape');
