@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
     applyToConfig, codeGenerationMode, configFileNames, defaultOptions, efcptArgs, efcptMajor, newEfptConfig, optionsFromConfig, parseEfptConfig, parseSchemaObjects,
-    schemaListConfig, selectionFromConfig, serializeEfptConfig, toCliConfig, unsupportedOptions,
+    optionsProblems, schemaListConfig, selectionFromConfig, serializeEfptConfig, sqliteConnectionString, suggestContextName, toCliConfig, unsupportedOptions,
 } from '../../../../services/entityFramework/efptConfig';
 
 // efpt.config.json files made by EF Core Power Tools for Visual Studio, from its repository (github.com/ErikEJ/EFCorePowerTools, MIT):
@@ -181,5 +181,31 @@ describe('the efcpt tool', () => {
         expect(efcptMajor(11, 11, [8, 9, 10])).toBe(10);
         expect(efcptMajor(undefined, undefined, [8, 9, 10])).toBe(10);
         expect(efcptMajor(undefined, undefined, [])).toBeUndefined();
+    });
+});
+
+describe('the wizard', () => {
+    it('suggests the DbContext name from the database', () => {
+        expect(suggestContextName('Data Source=/data/shop-orders.db', 'sqlite')).toBe('ShopOrdersContext');
+        expect(suggestContextName('Data Source=C:\\data\\Shop.sqlite;Cache=Shared', 'sqlite')).toBe('ShopContext');
+        expect(suggestContextName('Server=.;Initial Catalog=Northwind;Trusted_Connection=True', 'sqlserver')).toBe('NorthwindContext');
+        expect(suggestContextName('server=.;database=my_db', 'sqlserver')).toBe('MyDbContext');
+        expect(suggestContextName('Host=localhost;Database=2024sales;Username=x', 'postgres')).toBe('_2024salesContext');
+        expect(suggestContextName('Host=localhost', 'postgres')).toBe('DatabaseContext');
+    });
+
+    it('makes the connection string of a SQLite file', () => {
+        expect(sqliteConnectionString('/data/shop.db')).toBe('Data Source=/data/shop.db');
+    });
+
+    it('checks the names, namespaces and folders', () => {
+        const ok = defaultOptions('Shop.Data', 'ShopContext');
+        expect(optionsProblems(ok)).toEqual({});
+        expect(optionsProblems({ ...ok, contextName: '1Context', rootNamespace: 'Shop..Data', modelNamespace: 'Entities.', contextNamespace: 'Data.Context', entitiesPath: '../Models', contextPath: '/abs' })).toEqual({
+            contextName: 'identifier', rootNamespace: 'namespace', modelNamespace: 'namespace', entitiesPath: 'path', contextPath: 'path',
+        });
+        expect(optionsProblems({ ...ok, entitiesPath: 'C:\\Models' })).toEqual({ entitiesPath: 'path' });
+        expect(optionsProblems({ ...ok, entitiesPath: 'Data\\Entities', contextPath: 'Data/Context' })).toEqual({});
+        expect(optionsProblems({ ...ok, entitiesPath: '' })).toEqual({ entitiesPath: 'path' });
     });
 });

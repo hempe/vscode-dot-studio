@@ -332,3 +332,60 @@ export function efcptMajor(efMajor: number | undefined, frameworkMajor: number |
     }
     return available.includes(wanted) ? wanted : newest;
 }
+
+/** A value of a connection string (`key=value;...`, keys without case) */
+function connectionValue(connectionString: string, keys: readonly string[]): string | undefined {
+    for (const part of connectionString.split(';')) {
+        const at = part.indexOf('=');
+        if (at > 0 && keys.includes(part.slice(0, at).trim().toLowerCase())) {
+            return part.slice(at + 1).trim().replace(/^["']|["']$/g, '');
+        }
+    }
+    return undefined;
+}
+
+/** The DbContext name for a database: its name (SQLite: the file's) in PascalCase and `Context` */
+export function suggestContextName(connectionString: string, provider: EfProvider): string {
+    let name = provider === 'sqlite'
+        ? connectionValue(connectionString, ['data source', 'datasource', 'filename'])?.split(/[\\/]/).pop()?.replace(/\.[^.]*$/, '')
+        : connectionValue(connectionString, ['database', 'initial catalog']);
+    name = (name ?? '').split(/[^A-Za-z0-9]+/).filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join('');
+    if (!name) {
+        return 'DatabaseContext';
+    }
+    return `${/^\d/.test(name) ? '_' : ''}${name}Context`;
+}
+
+export function sqliteConnectionString(file: string): string {
+    return `Data Source=${file}`;
+}
+
+export type OptionsProblem = 'identifier' | 'namespace' | 'path';
+
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const isNamespace = (value: string) => value.split('.').every(part => IDENTIFIER.test(part));
+/** A folder in the project: relative, without `..` */
+const isProjectFolder = (value: string) => !!value.trim() && !/^([\\/]|[A-Za-z]:)/.test(value) && !value.split(/[\\/]/).includes('..');
+
+/** What is wrong with the options of the wizard, per field (nothing: they can be used) */
+export function optionsProblems(options: ReverseEngineerOptions): Partial<Record<keyof ReverseEngineerOptions, OptionsProblem>> {
+    const problems: Partial<Record<keyof ReverseEngineerOptions, OptionsProblem>> = {};
+    if (!IDENTIFIER.test(options.contextName.trim())) {
+        problems.contextName = 'identifier';
+    }
+    if (!isNamespace(options.rootNamespace.trim())) {
+        problems.rootNamespace = 'namespace';
+    }
+    for (const key of ['modelNamespace', 'contextNamespace'] as const) {
+        if (options[key].trim() && !isNamespace(options[key].trim())) {
+            problems[key] = 'namespace';
+        }
+    }
+    if (!isProjectFolder(options.entitiesPath)) {
+        problems.entitiesPath = 'path';
+    }
+    if (options.contextPath.trim() && !isProjectFolder(options.contextPath)) {
+        problems.contextPath = 'path';
+    }
+    return problems;
+}
