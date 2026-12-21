@@ -98,6 +98,8 @@ async function workspace({ vscode = true } = {}) {
         'Directory.Build.targets': '<Project>\n  <Target Name="LogBuild" AfterTargets="Build">\n    <WriteLinesToFile File="$(MSBuildThisFileDirectory)builds.log" Lines="$(MSBuildProjectName)" />\n  </Target>\n</Project>\n',
     });
     const slnx = join(ws.folder, 'Contoso.slnx');
+    // Without Shop.Api and Shop.Storefront: they come before Shop.Web, which must stay the first project that can be started (the fallback)
+    writeFileSync(slnx, readFileSync(slnx, 'utf8').replace(/ *<Project Path="src\/Shop\.(Api|Storefront)\/[^"]*" \/>\r?\n/g, ''));
     writeFileSync(slnx, readFileSync(slnx, 'utf8').replace('    <Project Path="src/Shop.Worker/Shop.Worker.csproj" />', '    <Project Path="src/Shop.Worker/Shop.Worker.csproj" />\n    <Project Path="src/Shop.Cli/Shop.Cli.csproj" />'));
     // One profile (no question on Set as Startup Project), on a free port, the browser opened when it listens
     writeFileSync(join(ws.folder, 'src/Shop.Web/Properties/launchSettings.json'), JSON.stringify({
