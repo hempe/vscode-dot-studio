@@ -1,4 +1,13 @@
-import { parseHttpFile, requestAt } from './httpFile';
+import { isRequestDocument, parseHttpFile, requestAt, RESPONSE_SCHEME } from './httpFile';
+
+describe('isRequestDocument', () => {
+    it('a .http or .rest document, not the response tab (also http, but sending its text sent the response as a request)', () => {
+        expect(isRequestDocument('http', 'file')).toBe(true);
+        expect(isRequestDocument('http', 'untitled')).toBe(true);
+        expect(isRequestDocument('http', RESPONSE_SCHEME)).toBe(false);
+        expect(isRequestDocument('csharp', 'file')).toBe(false);
+    });
+});
 
 describe('parseHttpFile (Visual Studio dialect)', () => {
     it('splits requests at ### lines, with method, URL and HTTP version', () => {

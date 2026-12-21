@@ -25,8 +25,11 @@ export class ErrorListWebview {
         .toolbar { display: flex; gap: 4px; align-items: center; padding: 4px 8px; position: sticky; top: 0; background: var(--vscode-panel-background); z-index: 2; }
         .toolbar .search { flex: 1; max-width: 360px; margin-left: auto; }
         .toggle { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border: 1px solid transparent; border-radius: 2px;
-            background: none; color: inherit; font: inherit; cursor: pointer; opacity: 0.6; }
-        .toggle[aria-pressed=true] { opacity: 1; background: var(--vscode-inputOption-activeBackground); border-color: var(--vscode-inputOption-activeBorder, transparent); }
+            background: none; color: inherit; font: inherit; cursor: pointer; }
+        /* On: a frame in the theme's toggle colour. Not its background: the error and warning icons keep their colours, and on that
+           background they were hard to see (red on blue in Dark Modern, yellow on light blue in Light Modern). Off: plain text, not
+           dimmed (dimmed it read like a disabled button and was too faint in light themes) */
+        .toggle[aria-pressed=true] { border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder)); }
         .toggle:hover { background: var(--vscode-toolbar-hoverBackground); }
         input[type=text] { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent);
             padding: 3px 6px; font: inherit; border-radius: 2px; width: 100%; box-sizing: border-box; }

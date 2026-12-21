@@ -41,3 +41,65 @@ describe('PackageList: the Installed tab\'s "Transitive packages" section', () =
         expect(select).toHaveBeenCalledWith(transitive[0], 3);
     });
 });
+
+describe('PackageList: the selected row', () => {
+    const packages = [
+        { id: 'Serilog', currentVersion: '4.0.0', authors: ['Serilog Contributors'], description: 'Simple .NET logging', projects: [] },
+        { id: 'Newtonsoft.Json', currentVersion: '13.0.3', authors: ['James Newton-King'], description: 'Json.NET', projects: [] },
+    ] as any[];
+
+    it('draws all its text in the selection\'s text colour (the description colour on the selection was below 4.5:1 in Dark Modern)', () => {
+        render(<PackageList {...props} getNote={undefined} packages={packages} selectedIndex={0} onPackageSelect={jest.fn()} />);
+        const [selected, other] = screen.getAllByRole('option');
+
+        expect(selected.style.color).toBe('var(--vscode-list-activeSelectionForeground)');
+        for (const text of ['Serilog', 'by Serilog Contributors', 'Simple .NET logging', 'v4.0.0']) {
+            const element = screen.getByText(text);
+            expect(selected.contains(element)).toBe(true);
+            expect(element.style.color).toBe('inherit');
+        }
+        expect(other.style.color).toBe('');
+        expect(screen.getByText('by James Newton-King').style.color).toBe('var(--vscode-descriptionForeground)');
+        expect(screen.getByText('Newtonsoft.Json').style.color).toBe('var(--vscode-foreground)');
+    });
+});
+
+describe('PackageList: the advisory badges', () => {
+    it('writes "deprecated" in black on the warning colour (the editor background, white in Light Modern, was 3.1:1 on its yellow)', () => {
+        const pkg = { id: 'Old.Package', currentVersion: '1.0.0', projects: [] } as any;
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()}
+            getAdvisory={() => ({ deprecation: { reasons: ['Legacy'] }, vulnerabilities: [{ severity: 'High', url: '' }] }) as any} />);
+
+        const deprecated = screen.getByText('deprecated');
+        expect(deprecated.style.background).toBe('var(--vscode-editorWarning-foreground)');
+        expect(deprecated.style.color).toBe('rgb(0, 0, 0)');
+        expect(screen.getByText('vulnerable: high').style.color).toBe('var(--vscode-editor-background)');
+    });
+});
+
+describe('PackageList: long package ids', () => {
+    it('wraps the id (microsoft.artifacts.credentialprovider.nuget.tool ran into the version column)', () => {
+        const pkg = { id: 'microsoft.artifacts.credentialprovider.nuget.tool', currentVersion: '2.0.0', projects: [] } as any;
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()} />);
+
+        expect(screen.getByText(pkg.id).style.overflowWrap).toBe('anywhere');
+    });
+});
+
+describe('PackageList: a narrow list', () => {
+    it('puts the version below the text instead of squeezing the text column (13 px wide in a 141 px Updates list, its description ran out of it)', () => {
+        const pkg = { id: 'Microsoft.AspNetCore.TestHost', currentVersion: '10.0.0', description: 'ASP.NET Core web server for writing and running tests.', projects: [] } as any;
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()} />);
+
+        const text = screen.getByText(pkg.description).parentElement!;
+        const version = screen.getByText('v10.0.0').parentElement!;
+        const details = text.parentElement!;
+        expect(version.parentElement).toBe(details);
+        expect(details.style.flexWrap).toBe('wrap');
+        // the text column keeps at least 6em before the version moves to a line of its own (right-aligned there too)
+        expect(text.style.flexBasis).toBe('6em');
+        expect(text.style.flexGrow).toBe('1');
+        expect(version.style.flexShrink).toBe('0');
+        expect(version.style.marginLeft).toBe('auto');
+    });
+});

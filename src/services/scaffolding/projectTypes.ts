@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { TypeChoice } from '../../types/scaffolding';
+import { namespaceSegment } from '../templates/itemTemplates';
 
 /**
  * The classes Add New Scaffolded Item offers as model classes and DbContexts, read from the C# files of the project and the projects it
@@ -122,10 +123,31 @@ export function scanProjectTypes(projectPath: string): { models: TypeChoice[]; d
     };
 }
 
+/** The project's RootNamespace (default: the project name, invalid characters as `_`) */
+export function rootNamespace(projectPath: string, projectContent: string): string {
+    const name = path.basename(projectPath, path.extname(projectPath));
+    return /<RootNamespace>\s*([^<]+?)\s*<\/RootNamespace>/.exec(projectContent)?.[1] ?? name.replace(/[^\w.]/g, '_');
+}
+
+/** A folder's namespace without MSBuild: RootNamespace + the folders (each as a namespace segment), as Add New Item names it */
+export function folderNamespace(projectPath: string, projectContent: string, folder: string): string {
+    const relative = path.relative(path.dirname(projectPath), folder);
+    const segments = relative && relative !== '.' ? relative.split(/[\\/]/).filter(Boolean).map(namespaceSegment) : [];
+    return [rootNamespace(projectPath, projectContent), ...segments].join('.');
+}
+
 /** Visual Studio's name for a new DbContext: `<RootNamespace>.Data.<project name without dots and dashes>Context` */
 export function newDbContextName(projectPath: string, projectContent: string): string {
     const name = path.basename(projectPath, path.extname(projectPath));
-    const rootNamespace = /<RootNamespace>\s*([^<]+?)\s*<\/RootNamespace>/.exec(projectContent)?.[1]
-        ?? name.replace(/[^\w.]/g, '_');
-    return `${rootNamespace}.Data.${name.replace(/[^A-Za-z0-9_]/g, '')}Context`;
+    return `${rootNamespace(projectPath, projectContent)}.Data.${name.replace(/[^A-Za-z0-9_]/g, '')}Context`;
+}
+
+/** Whether the project registers Razor Pages (`AddRazorPages()` / `MapRazorPages()` in a C# file of its folder, `Program.cs` or `Startup.cs`) */
+export function usesRazorPages(projectDir: string): boolean {
+    try {
+        return fs.readdirSync(projectDir).filter(file => file.endsWith('.cs'))
+            .some(file => /\b(AddRazorPages|MapRazorPages)\s*\(/.test(withoutCommentsAndStrings(fs.readFileSync(path.join(projectDir, file), 'utf8'))));
+    } catch {
+        return false;
+    }
 }

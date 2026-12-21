@@ -229,15 +229,43 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
             expect(read(csproj('Override'))).toContain('<PackageReference Include="Newtonsoft.Json" VersionOverride="[13.0.2]" />');
         });
 
-        test('a project without CPM goes through dotnet add package with [8.0.0]', async () => {
+        test('a project without CPM: [8.0.0] written into its project file, then restored', async () => {
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="[8.0.0]" />');
+            expect(host.install).not.toHaveBeenCalled();
+            expect(host.restore).toHaveBeenCalled();
+        });
+
+        test('a multi-target project with a version per framework: each reference keeps its own version', async () => {
+            // dotnet add package wrote the evaluated version into every reference: net10.0's 8.1.0 became [8.0.0]
+            fs.writeFileSync(csproj('Legacy'), read(csproj('Legacy'))
+                .replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;net10.0</TargetFrameworks>')
+                .replace(/<ItemGroup>\s*<PackageReference Include="Polly" Version="8\.0\.0" \/>\s*<\/ItemGroup>/,
+                    '<ItemGroup Condition="\'$(TargetFramework)\' == \'net8.0\'">\n    <PackageReference Include="Polly" Version="8.0.0" />\n  </ItemGroup>\n'
+                    + '  <ItemGroup Condition="\'$(TargetFramework)\' == \'net10.0\'">\n    <PackageReference Include="Polly">\n      <Version>8.1.0</Version>\n    </PackageReference>\n  </ItemGroup>'));
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="[8.0.0]" />');
+            expect(read(csproj('Legacy'))).toContain('<Version>[8.1.0]</Version>');
+            expect(host.install).not.toHaveBeenCalled();
+
+            host.states.mockImplementation(async () => states({ LegacyPolly: '[8.0.0]' }));
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], false, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="8.0.0" />');
+            expect(read(csproj('Legacy'))).toContain('<Version>8.1.0</Version>');
+        });
+
+        test('a project without CPM whose version is a property: dotnet add package, as before', async () => {
+            fs.writeFileSync(csproj('Legacy'), read(csproj('Legacy')).replace('Version="8.0.0"', 'Version="$(PollyVersion)"'));
             await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
             expect(host.install).toHaveBeenCalledWith(csproj('Legacy'), 'Polly', '[8.0.0]');
         });
 
         test('Allow updates writes the plain version back; a version that is not blocked is left alone', async () => {
+            fs.writeFileSync(csproj('Legacy'), read(csproj('Legacy')).replace('Version="8.0.0"', 'Version="[8.0.0]"'));
             host.states.mockImplementation(async () => states({ LegacyPolly: '[8.0.0]' }));
             await setUpdatesBlocked('Polly', [csproj('Legacy')], false, host);
-            expect(host.install).toHaveBeenCalledWith(csproj('Legacy'), 'Polly', '8.0.0');
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="8.0.0" />');
+            expect(host.install).not.toHaveBeenCalled();
 
             host.install.mockClear();
             host.states.mockImplementation(async () => states({ LegacyPolly: '[8.0.0,9.0.0)' }));

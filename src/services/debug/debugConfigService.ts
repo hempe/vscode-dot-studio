@@ -416,8 +416,13 @@ export class DebugConfigService {
             console: Settings.debugConsole(),
             ...(debugType !== 'mono' && { stopAtEntry: false }), // mono type doesn't support stopAtEntry
             ...(preLaunchTask && { preLaunchTask }),
-            // An AppHost's first "Now listening on:" is its dashboard without the login token
-            ...(debugType !== 'mono' && profile?.launchBrowser && { serverReadyAction: isAppHost ? dashboardBrowserAction() : browserAction(profile.launchUrl) })
+            // An AppHost's first "Now listening on:" is its dashboard without the login token. With a serverReadyAction the C# extension
+            // checks the HTTPS development certificate itself (on Windows and macOS) with a modal dialog that holds the start until it is
+            // answered; our own notice (checkDevCertificateBeforeStart) does not block, so the C# extension's check is turned off
+            ...(debugType !== 'mono' && profile?.launchBrowser && {
+                serverReadyAction: isAppHost ? dashboardBrowserAction() : browserAction(profile.launchUrl),
+                checkForDevCert: false,
+            })
         };
         return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false, noProxy } };
     }

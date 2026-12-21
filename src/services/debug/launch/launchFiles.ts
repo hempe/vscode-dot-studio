@@ -22,7 +22,7 @@ const log = logger('launchFiles');
 
 /** The "Startup" configuration (and a startup profile's project configurations, see PROFILE_CONFIGURATION_KEYS) */
 const STARTUP_CONFIGURATION_KEYS = [
-    'name', 'type', 'request', 'program', 'args', 'launchSettingsProfile', 'cwd', 'console', 'stopAtEntry', 'preLaunchTask', 'serverReadyAction',
+    'name', 'type', 'request', 'program', 'args', 'launchSettingsProfile', 'cwd', 'console', 'stopAtEntry', 'preLaunchTask', 'serverReadyAction', 'checkForDevCert',
     // blazorwasm (Blazor WebAssembly) and aspire (an AppHost through Microsoft's Aspire extension) write these: owned, so a switch to
     // another startup project or debug type does not leave them behind as if the user had added them
     'url', 'projectPath', 'hosted', 'browser', 'browserConfig', 'dotNetConfig', 'launchProfile', 'dashboardBrowser',

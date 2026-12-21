@@ -11,7 +11,7 @@ export interface EndpointRoute {
 /** What `dotnet run` listens on without launch settings */
 const DEFAULT_HOST = 'http://localhost:5000';
 
-export const hostVariableName = (projectName: string) => `${projectName.replace(/[^\w]/g, '_')}_HostAddress`;
+export const hostVariableName = (projectName: string) => `${projectName.replace(/[^\w.]/g, '_')}_HostAddress`;
 
 /** The first URL of the first `Project` launch profile, as the `.http` file of Visual Studio's templates has it */
 export function hostAddressOf(launchSettingsText: string | undefined): string {

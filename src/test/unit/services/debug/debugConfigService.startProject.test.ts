@@ -116,6 +116,7 @@ describe('DebugConfigService: starting a project that is not the startup project
             cwd: '${workspaceFolder}/Api',
             launchSettingsProfile: 'http',
             serverReadyAction: expect.objectContaining({ uriFormat: '%s/swagger' }),
+            checkForDevCert: false,
         }));
         expect(config.preLaunchTask).toBeUndefined();
     });

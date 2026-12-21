@@ -1414,7 +1414,10 @@
   "Restoring the .NET tools failed.": "Restoring the .NET tools failed.",
   "Installing {0}...": "Installing {0}...",
   "Installing {0} failed.": "Installing {0} failed.",
-  "Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.": "Entity Framework's commands need the dotnet-ef tool. Installing it for the repository adds it to the repository's tool manifest (dotnet-tools.json), so the whole team gets the same version.",
+  "Entity Framework commands need dotnet-ef. Install dotnet-ef {0} (matches the project's EF Core {1})?": "Entity Framework commands need dotnet-ef. Install dotnet-ef {0} (matches the project's EF Core {1})?",
+  "Entity Framework commands need dotnet-ef. Install the latest dotnet-ef?": "Entity Framework commands need dotnet-ef. Install the latest dotnet-ef?",
+  "dotnet-ef {0} is installed; the project uses EF Core {1}.": "dotnet-ef {0} is installed; the project uses EF Core {1}.",
+  "Update to {0}.x": "Update to {0}.x",
   "Restore Tools": "Restore Tools",
   "The .NET tools are restored.": "The .NET tools are restored.",
   "There is no tool manifest (dotnet-tools.json) for this solution.": "There is no tool manifest (dotnet-tools.json) for this solution.",
@@ -1582,6 +1585,12 @@
   "The ServiceDefaults project for {0}": "The ServiceDefaults project for {0}",
   "Show REST Client": "Show REST Client",
   "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).": "The REST Client extension is installed too: both send the requests of .http files, so each request has two links. This extension's client reads Visual Studio's .http format; REST Client can be turned off for this workspace (Disable (Workspace) on its page).",
+  "Search scaffolders": "Search scaffolders",
+  "No scaffolders match.": "No scaffolders match.",
+  "Identity's pages are Razor Pages, and {0} does not register Razor Pages: add builder.Services.AddRazorPages() and app.MapRazorPages() to Program.cs, or the pages cannot be reached.": "Identity's pages are Razor Pages, and {0} does not register Razor Pages: add builder.Services.AddRazorPages() and app.MapRazorPages() to Program.cs, or the pages cannot be reached.",
+  "Filter files": "Filter files",
+  "Files to override": "Files to override",
+  "No files match.": "No files match.",
   "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.": "This repository has no .NET tools yet (no tool manifest). Installing a tool for the repository creates the manifest in {0}.",
   "Repository tools (tool manifest)": "Repository tools (tool manifest)",
   "No tools in the tool manifest": "No tools in the tool manifest",
@@ -1612,5 +1621,6 @@
   "Client Options": "Client Options",
   "Access level for generated classes": "Access level for generated classes",
   "Generate Synchronous Operations": "Generate Synchronous Operations",
-  "Updating...": "Updating..."
+  "Updating...": "Updating...",
+  "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)": "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)"
 }
