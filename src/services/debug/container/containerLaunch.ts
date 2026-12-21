@@ -95,6 +95,9 @@ export function resolveContainerConfiguration(config: ContainerConfiguration): C
     };
 }
 
+/** Product names, not translated */
+const ENGINE_NAMES: Record<ContainerEngine, string> = { docker: 'Docker', podman: 'Podman' };
+
 /** Docker or Podman, as `shinobi.debug.containerEngine` says; undefined (with a message) when none answers */
 async function engineToUse(project: string): Promise<ContainerEngine | undefined> {
     const setting = vscode.workspace.getConfiguration('shinobi.debug').get<EngineSetting>('containerEngine', 'auto');
@@ -102,7 +105,7 @@ async function engineToUse(project: string): Promise<ContainerEngine | undefined
     if (!choice.problem) {
         return choice.engine;
     }
-    const name = choice.engine === 'podman' ? 'Podman' : 'Docker';
+    const name = ENGINE_NAMES[choice.engine ?? 'docker'];
     if (choice.problem === 'notRunning') {
         void vscode.window.showErrorMessage(t('{0} is installed but does not answer. Start it (Docker Desktop or the Docker service, or `podman machine start`) and start {1} again.', name, project));
     } else if (choice.engine) {
