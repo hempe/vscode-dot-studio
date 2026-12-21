@@ -60,6 +60,7 @@ export class NuGetWebview {
             box-sizing: border-box;
             height: 26px;
             align-self: center;
+            white-space: nowrap;
         }
         body .vscrui-button .vscrui-icon {
             color: inherit;

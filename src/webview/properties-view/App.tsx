@@ -49,7 +49,7 @@ const CSS = `
 .pp-hint { color: var(--vscode-descriptionForeground); }
 .pp-note code, .pp-description code { font-family: var(--vscode-editor-font-family); }
 .pp-body .error { margin: 6px 0 0; }
-button.link { background: none; border: none; padding: 0; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }
+button.link { background: none; border: none; padding: 0; font: inherit; white-space: nowrap; color: var(--vscode-textLink-foreground); cursor: pointer; }
 button.link:hover { text-decoration: underline; color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground)); }
 button.link:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 .pp-profiles { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }

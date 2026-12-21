@@ -114,6 +114,10 @@ export function auditPage({ base, scope, contrastOnly }) {
     const overflowing = [];
     for (const el of all) {
         const style = getComputedStyle(el);
+        // a push button whose label wrapped and runs out of its height (a fixed height and a narrow window)
+        if (el.matches('button, [role=button]') && el.scrollHeight > el.clientHeight + 2 && ownText(el)) {
+            add('clipped', el, `label ${el.scrollHeight}px tall in a button of ${el.clientHeight}px (it wrapped)`);
+        }
         // a text area that hides its lines (no scroll bar) shows only part of its text
         if (el.tagName === 'TEXTAREA' && /hidden|clip/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 2) {
             add('clipped', el, `text ${el.scrollHeight}px tall in a text box of ${el.clientHeight}px without a scroll bar`);
