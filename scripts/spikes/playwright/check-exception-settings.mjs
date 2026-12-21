@@ -434,19 +434,17 @@ async function runWith(kind) {
         if (kind === 'microsoft' && process.env.CODE_EXECUTABLE) {
             await part('Ctrl+Alt+E in VS Code\'s own key bindings', async () => {
                 await runCommand(win, 'Preferences: Open Keyboard Shortcuts');
-                const search = win.locator('.keybindings-editor .keybindings-search-container input, .keybindings-editor .search-container textarea, .keybindings-editor .suggest-input-container textarea').first();
+                // Microsoft's VS Code 1.151 opens it as a modal editor; a key in quotes lists the bindings of exactly that key
+                const search = win.getByPlaceholder('Type to search in keybindings').first();
                 await search.waitFor({ timeout: 15000 });
                 await search.click();
-                // Record Keys: the bindings of exactly this key
-                await win.keyboard.press('Alt+k');
-                await win.waitForTimeout(500);
-                await win.keyboard.press('Control+Alt+e');
-                await win.waitForTimeout(1500);
-                const rows = (await win.locator('.keybindings-editor .monaco-list-row').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
-                console.log(`      Ctrl+Alt+E in Microsoft's VS Code ${process.platform}: ${JSON.stringify(rows)}`);
+                await win.keyboard.type('"ctrl+alt+e"');
+                await win.waitForTimeout(2000);
+                const rows = (await win.locator('.keybindings-editor .monaco-list-row, .keybindings-table-container .monaco-list-row').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+                console.log(`      Ctrl+Alt+E in Microsoft's VS Code on ${process.platform}: ${JSON.stringify(rows)}`);
                 const others = rows.filter(text => !/Exception Settings/.test(text));
+                check('Ctrl+Alt+E: the Keyboard Shortcuts editor lists Exception Settings for it', rows.some(text => /Exception Settings/.test(text)), JSON.stringify(rows));
                 check('Ctrl+Alt+E: no other command of VS Code binds it on this system', others.length === 0, JSON.stringify(others));
-                await win.keyboard.press('Alt+k');
                 await closeActiveEditor(win);
             });
         }

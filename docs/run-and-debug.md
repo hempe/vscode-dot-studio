@@ -282,7 +282,7 @@ The settings are kept per workspace and apply to the next debug session and to t
 
 **How it fits with the Breakpoints section.** Types you have not changed in the window follow the Breakpoints section's **All Exceptions** and **User-Unhandled Exceptions** filters (and their conditions, see below): with Microsoft's C# extension User-Unhandled is ticked by default, so no type shows Continue when unhandled in user code until you change it; with the Open VSX one (netcoredbg) the filter is off by default, so every type shows it. A type you check or clear in the window wins over the filters. The window shows the filters as the last debug session got them; before the first session, as the debugger sets them by default. **Show the Breakpoints section** in the window opens it.
 
-The extension sends the debugger its exception settings right after VS Code's own (both debuggers take a list of types on the filters, the same as Edit Condition... below), so ticking a filter in the Breakpoints section does not undo the window: the window's choices are sent again after it. The Breakpoints section does not show the window's choices.
+The extension sends the debugger its exception settings right after VS Code's own (both debuggers take a list of types, or `!` and the types to skip, on both filters, the same as Edit Condition... below; measured with vsdbg and netcoredbg for All Exceptions and User-Unhandled Exceptions), so ticking a filter in the Breakpoints section does not undo the window: the window's choices are sent again after it. The Breakpoints section does not show the window's choices.
 
 **While stopped on an exception**, right-click in the Call Stack section (or the command palette):
 
