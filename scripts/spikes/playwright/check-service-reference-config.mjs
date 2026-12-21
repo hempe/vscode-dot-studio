@@ -69,6 +69,8 @@ try {
     const finishButton = f => f.locator('.buttons button.primary');
     /** Finish, then the message (updated or failed) */
     const finish = async (f, name = 'Catalog', seconds = 400) => {
+        // a toast left over covers the buttons at the bottom of a small window (Windows CI, 1024x720)
+        await clearToasts(win);
         await finishButton(f).click();
         return waitForToast(win, new RegExp(`Service reference ${name} updated|Updating service reference ${name} failed`), seconds);
     };
@@ -254,6 +256,8 @@ try {
         check('Finish works again', await until(async () => await finishButton(f).isEnabled(), 10));
         check('the files and the project are unchanged', read(`${ref}/ConnectedService.json`) === before.meta && read(`${ref}/Reference.cs`) === before.code
             && read('Client/Client.csproj') === before.project && readdirSync(file(ref)).sort().join() === before.files);
+        // the failure's message stays until closed and covers Cancel in a small window (Windows CI)
+        await clearToasts(win);
         await f.getByRole('button', { name: 'Cancel' }).click();
         await clearToasts(win);
     });
@@ -261,6 +265,7 @@ try {
     await part('Finish twice runs svcutil once', async () => {
         const f = await openConfig('Catalog');
         await f.locator('#sync').check();
+        await clearToasts(win);
         await finishButton(f).click();
         await f.locator('#namespace').press('Enter').catch(() => {});
         await finishButton(f).click({ timeout: 1000 }).catch(() => {});
