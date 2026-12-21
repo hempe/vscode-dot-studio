@@ -151,10 +151,11 @@ describe('ResxEditorProvider save of the culture files', () => {
         const settle = () => new Promise(resolve => setTimeout(resolve, 100));
         const lastState = () => (postMessage.mock.calls.map(call => call[0] as { type: string; state?: { unsaved: string[] } }).filter(message => message.type === 'state').pop())?.state;
 
-        // Ctrl+Z in the editor undoes the rename in Strings.resx and Strings.de.resx (one WorkspaceEdit): both are dirty again. VS Code gives
-        // the change of the other file no Undo reason
+        // Ctrl+Z in the editor undoes the rename in Strings.resx and Strings.de.resx (one WorkspaceEdit): both are dirty again. VS Code
+        // reports the text change while the file still counts as saved, then the dirty state in an event without changes
+        mockListeners.onDidChange?.({ document: de, contentChanges: [{}], reason: 1 });
         de.isDirty = true;
-        mockListeners.onDidChange?.({ document: de, contentChanges: [{}] });
+        mockListeners.onDidChange?.({ document: de, contentChanges: [] });
         await settle();
         expect(lastState()?.unsaved).toEqual(['Strings.de.resx']);
 
@@ -187,8 +188,9 @@ describe('ResxEditorProvider save of the culture files', () => {
         new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
         const settle = () => new Promise(resolve => setTimeout(resolve, 100));
 
-        de.isDirty = true;
         mockListeners.onDidChange?.({ document: de, contentChanges: [{}] });
+        de.isDirty = true;
+        mockListeners.onDidChange?.({ document: de, contentChanges: [] });
         mockListeners.onDidSave?.(documents[neutralPath]);
         await settle();
         expect(de.save).not.toHaveBeenCalled();
