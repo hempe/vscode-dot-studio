@@ -84,6 +84,7 @@
   "config.shinobi.diagnostics.showErrors.description": "Show errors in the Error List and mark them in the Solution Explorer (the Error List's Errors toggle)",
   "config.shinobi.diagnostics.showWarnings.description": "Show warnings in the Error List and mark them in the Solution Explorer (the Error List's Warnings toggle)",
   "config.shinobi.diagnostics.showInfos.description": "Show infos and suggestions (the ··· hints in the editor, Visual Studio's \"Messages\") in the Error List and mark them in the Solution Explorer (the Error List's Messages toggle)",
+  "config.shinobi.errorList.statusBar.markdownDescription": "Show the Error List's errors and warnings in the status bar (the last build's, with the language server's live ones for open files, so the counts can differ from Problems'). A click shows the Error List.",
   "config.shinobi.solutionExplorer.diagnostics.showInfos.description": "Also mark infos and suggestions (the ··· hints in the editor, Visual Studio's \"Messages\") in the Solution Explorer; errors and warnings are always marked",
   "configuration.2.title": "Run & Debug",
   "config.shinobi.debug.console.markdownDescription": "Where the program started by F5, Ctrl+F5, Start New Instance and startup profiles reads and writes the console. Applies to the next start.",
