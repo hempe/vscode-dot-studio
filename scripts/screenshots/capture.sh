@@ -954,11 +954,11 @@ if wants explorer-location; then
     pause 4
     key ctrl+shift+e; pause 2
     # The section starts low under the files: its top edge dragged up, so both show
-    xdotool mousemove 260 753 mousedown 1; sleep 0.3
+    # (its top edge is at 726 since the side bar also holds Endpoints Explorer's collapsed section)
+    xdotool mousemove 260 726 mousedown 1; sleep 0.3
     for y in 700 600 500 400 330; do xdotool mousemove 260 "$y"; sleep 0.1; done
     xdotool mouseup 1; pause 1
     key ctrl+alt+l; pause 2
-    debug_shot explorer-location-dragged
     click 250 700
     tree_open Contoso src Shop.Web
     key ctrl+p; type_text "Shop.Web/Program.cs"; pause 1.5; key Return; pause 3
