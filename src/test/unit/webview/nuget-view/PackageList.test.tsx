@@ -85,3 +85,21 @@ describe('PackageList: long package ids', () => {
         expect(screen.getByText(pkg.id).style.overflowWrap).toBe('anywhere');
     });
 });
+
+describe('PackageList: a narrow list', () => {
+    it('puts the version below the text instead of squeezing the text column (13 px wide in a 141 px Updates list, its description ran out of it)', () => {
+        const pkg = { id: 'Microsoft.AspNetCore.TestHost', currentVersion: '10.0.0', description: 'ASP.NET Core web server for writing and running tests.', projects: [] } as any;
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()} />);
+
+        const text = screen.getByText(pkg.description).parentElement!;
+        const version = screen.getByText('v10.0.0').parentElement!;
+        const details = text.parentElement!;
+        expect(version.parentElement).toBe(details);
+        expect(details.style.flexWrap).toBe('wrap');
+        // the text column keeps at least 6em before the version moves to a line of its own (right-aligned there too)
+        expect(text.style.flexBasis).toBe('6em');
+        expect(text.style.flexGrow).toBe('1');
+        expect(version.style.flexShrink).toBe('0');
+        expect(version.style.marginLeft).toBe('auto');
+    });
+});

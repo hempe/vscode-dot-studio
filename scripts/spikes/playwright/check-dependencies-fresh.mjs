@@ -1,5 +1,5 @@
 // manual-testing.md, "Dependencies on every project": a fresh `dotnet new console` project added to the solution shows Dependencies with Analyzers, Packages,
-// Projects, Assemblies (and Frameworks); the Dependencies node's menu has Add Service Reference... and it offers WCF and gRPC like the project menu.
+// Projects, Assemblies (and Frameworks); the Dependencies node's menu has Add Service Reference... and it offers WCF and gRPC like the project's Add > Service Reference....
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, sh, contextMenu, menuLabels, quickItems, part, check } from './lib.mjs';
 
 const ws = prepareWorkspace({});
@@ -22,16 +22,16 @@ try {
     await part('add service reference', async () => {
         const menu = await menuLabels(win, tree, 'Dependencies');
         check('the Dependencies node\'s menu has Add Service Reference...', menu.includes('Add Service Reference...'), JSON.stringify(menu));
-        const offered = async node => {
-            await contextMenu(win, tree, node, ['Add Service Reference...']);
+        const offered = async (node, path) => {
+            await contextMenu(win, tree, node, path);
             const items = await quickItems(win);
             await win.keyboard.press('Escape');
             await win.waitForTimeout(500);
             return items;
         };
-        const fromDependencies = await offered('Dependencies');
+        const fromDependencies = await offered('Dependencies', ['Add Service Reference...']);
         check('it offers WCF Web Service and gRPC', fromDependencies.some(i => /^WCF Web Service/.test(i)) && fromDependencies.some(i => /^gRPC/.test(i)), JSON.stringify(fromDependencies));
-        const fromProject = await offered('Fresh');
+        const fromProject = await offered('Fresh', ['Add', 'Service Reference...']); // on a project it sits in the Add submenu, as in Visual Studio
         check('like the project menu (the same choices)', JSON.stringify(fromProject) === JSON.stringify(fromDependencies), `${JSON.stringify(fromProject)} vs ${JSON.stringify(fromDependencies)}`);
     });
 } finally { await app.close(); }
