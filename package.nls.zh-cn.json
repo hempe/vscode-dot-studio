@@ -227,5 +227,6 @@
   "submenu.shinobi.solutionExplorer.addToProject.label": "添加",
   "submenu.shinobi.solutionExplorer.addToMsbuildProject.label": "添加",
   "submenu.shinobi.solutionExplorer.addToFolder.label": "添加",
-  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "服务引用..."
+  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "服务引用...",
+  "command.shinobi.solutionExplorer.configureServiceReference.title": "配置服务引用..."
 }

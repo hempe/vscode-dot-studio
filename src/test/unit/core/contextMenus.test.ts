@@ -148,6 +148,18 @@ describe('contextMenus', () => {
         expect(when('removeServiceReference')).toEqual([expect.stringContaining("contextValue == 'serviceReference'")]);
     });
 
+    it('offers Configure Service Reference... only on WCF reference folders, between Update and Remove, titled in English and Chinese', () => {
+        const { webviewContext } = buildMenuContributions();
+        const entries = webviewContext.filter(e => e.command === 'shinobi.solutionExplorer.configureServiceReference');
+        expect(entries.map(e => e.when.replace(/^.*webviewSection == 'node' && /, ''))).toEqual(["nodeType == 'folder' && contextValue == 'serviceReference'"]);
+        expect(entries.every(e => !/connectedServices|grpcReference/.test(e.when))).toBe(true);
+        const order = webviewContext.filter(e => e.when.includes("contextValue == 'serviceReference'")).map(e => (e.command ?? '').replace('shinobi.solutionExplorer.', ''));
+        expect(order.indexOf('configureServiceReference')).toBe(order.indexOf('updateServiceReference') + 1);
+        expect(order.indexOf('removeServiceReference')).toBe(order.indexOf('configureServiceReference') + 1);
+        const zh = require('../../../../package.nls.zh-cn.json');
+        expect(zh['command.shinobi.solutionExplorer.configureServiceReference.title']).toBe('配置服务引用...');
+    });
+
     it('offers Open and Remove on gRPC references, Update only on those added from a URL, Add on the Connected Services node', () => {
         const { webviewContext } = buildMenuContributions();
         const when = (command: string) => webviewContext.filter(e => e.command === `shinobi.solutionExplorer.${command}`).map(e => e.when.replace(/^.*webviewSection == 'node' && /, ''));

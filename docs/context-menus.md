@@ -252,6 +252,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Command | Key | What it does |
 |---|---|---|
 | Update Service Reference |  | Regenerates the service reference from its WSDL, for the project's current target framework. |
+| Configure Service Reference... |  | Visual Studio's Configure WCF Web Service Reference: changes the address (a URL or a WSDL file), the namespace, the data type options (message contracts, collection and dictionary types, reusing types from all or the selected referenced packages and projects) and the client options (access level of the generated classes, synchronous operations), then generates the client again with `dotnet-svcutil` and keeps the options in `ConnectedService.json`. |
 | Remove Service Reference |  | Removes the service reference: deletes its folder after asking; the WCF packages stay. |
 
 **On folders the project contains (SDK-style projects)**

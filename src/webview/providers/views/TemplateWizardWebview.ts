@@ -65,7 +65,9 @@ export class TemplateWizardWebview {
         .description { opacity: 0.85; line-height: 1.4; }
         .field { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; gap: 8px; margin: 8px 0; }
         .field .hint { grid-column: 2; opacity: 0.7; font-size: 0.9em; margin-top: -4px; }
-        .field .problem { grid-column: 2; color: var(--vscode-errorForeground); font-size: 0.9em; margin-top: -4px; }
+        .field .problem { grid-column: 2; font-size: 0.9em; margin-top: -4px; padding: 2px 6px; border: 1px solid var(--vscode-inputValidation-errorBorder);
+            /* VS Code's own input validation message: errorForeground on the editor is below 4.5:1 in Light Modern (#f85149 on white) */
+            color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground)); background: var(--vscode-inputValidation-errorBackground); }
         .check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
         details { margin: 12px 0; }
         summary { cursor: pointer; }
@@ -76,7 +78,8 @@ export class TemplateWizardWebview {
             background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
         button.action.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
         button.action:disabled { opacity: 0.5; cursor: default; }
-        .error { white-space: pre-wrap; color: var(--vscode-errorForeground); border-left: 3px solid var(--vscode-inputValidation-errorBorder); padding: 4px 8px; margin: 12px 0; }
+        .error { white-space: pre-wrap; border-left: 3px solid var(--vscode-inputValidation-errorBorder); padding: 4px 8px; margin: 12px 0;
+            color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground)); background: var(--vscode-inputValidation-errorBackground); }
         .empty { padding: 8px; opacity: 0.7; }
         .summary { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 6px 12px; margin: 16px 0; }
         .summary dt { opacity: 0.8; }

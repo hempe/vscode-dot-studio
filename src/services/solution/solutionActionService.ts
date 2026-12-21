@@ -350,6 +350,14 @@ export class SolutionActionService {
                 await (await features.serviceReferences()).updateServiceReference(nodeId.path);
                 break;
 
+            case 'configureServiceReference': {
+                const extensionUri = features.featureContext()?.extensionUri;
+                if (extensionUri) {
+                    (await features.serviceReferenceConfig()).openServiceReferenceConfig(extensionUri, nodeId.path);
+                }
+                break;
+            }
+
             case 'removeServiceReference':
                 await (await features.serviceReferences()).removeServiceReferenceWithConfirmation(nodeId.path);
                 break;

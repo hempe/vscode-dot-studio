@@ -227,5 +227,6 @@
   "submenu.shinobi.solutionExplorer.addToProject.label": "Add",
   "submenu.shinobi.solutionExplorer.addToMsbuildProject.label": "Add",
   "submenu.shinobi.solutionExplorer.addToFolder.label": "Add",
-  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "Service Reference..."
+  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "Service Reference...",
+  "command.shinobi.solutionExplorer.configureServiceReference.title": "Configure Service Reference..."
 }

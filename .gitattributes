@@ -5,6 +5,7 @@
 # Visual Studio writes CRLF; tests read these as CRLF.
 src/__fixtures__/configurations/Sample.sln text eol=crlf
 src/__fixtures__/service-references/CardService/Connected[[:space:]]Services/CardOperations/CardOperations.wsdl text eol=crlf
+src/__fixtures__/service-reference-config/Client/Connected[[:space:]]Services/Catalog/ConnectedService.json text eol=crlf
 
 *.png binary
 *.gif binary

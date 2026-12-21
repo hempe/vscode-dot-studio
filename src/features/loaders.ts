@@ -122,6 +122,8 @@ export const activeFileCleanup = () => import(/* webpackChunkName: "code-cleanup
 export const syncNamespaces = () => import(/* webpackChunkName: "sync-namespaces" */ '../services/code/namespaceSync/runSyncNamespaces');
 export const entityFramework = () => import(/* webpackChunkName: "entity-framework" */ '../services/entityFramework/efCommands');
 export const serviceReferences = () => import(/* webpackChunkName: "service-references" */ '../services/serviceReferences/serviceReferenceService');
+/** Configure Service Reference...: the form of a WCF reference's address and options */
+export const serviceReferenceConfig = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/ServiceReferenceConfigPanel');
 export const grpcReferences = () => import(/* webpackChunkName: "service-references" */ '../services/grpc/grpcReferenceService');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');

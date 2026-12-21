@@ -114,6 +114,7 @@ describe('extension bundle', () => {
         'services/entityFramework/efCommands.ts',
         'services/serviceReferences/serviceReferenceService.ts',
         'services/grpc/grpcReferenceService.ts',
+        'webview/providers/ServiceReferenceConfigPanel.ts',
         'services/nuget/convertToCentralCommand.ts',
         'services/debug/attach/attachToProcess.ts',
         'services/debug/hotReload/startWithHotReload.ts',
