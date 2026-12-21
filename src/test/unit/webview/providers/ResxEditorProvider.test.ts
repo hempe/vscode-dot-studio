@@ -1,5 +1,6 @@
 const mockListeners: { onDidDelete?: () => void; onDidSave?: (document: unknown) => void; onDidChange?: (event: unknown) => void } = {};
-const mockWorkspace: { textDocuments: unknown[]; openTextDocument: (uri: { fsPath: string }) => Promise<unknown>; applyEdit: () => Promise<boolean> } = {
+const mockWorkspace: { tabs: unknown[]; textDocuments: unknown[]; openTextDocument: (uri: { fsPath: string }) => Promise<unknown>; applyEdit: () => Promise<boolean> } = {
+    tabs: [],
     textDocuments: [],
     openTextDocument: async () => { throw new Error('not set'); },
     applyEdit: async () => true,
@@ -19,7 +20,8 @@ jest.mock('vscode', () => {
     return {
         RelativePattern,
         WorkspaceEdit,
-        TextDocumentChangeReason: { Undo: 1, Redo: 2 },
+        TabInputText: class { constructor(public uri: unknown) {} },
+        window: { get tabGroups() { return { all: [{ tabs: mockWorkspace.tabs }] }; } },
         Range,
         Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath, path: fsPath }) },
         l10n: { t: (message: string) => message },
@@ -149,15 +151,48 @@ describe('ResxEditorProvider save of the culture files', () => {
         const settle = () => new Promise(resolve => setTimeout(resolve, 100));
         const lastState = () => (postMessage.mock.calls.map(call => call[0] as { type: string; state?: { unsaved: string[] } }).filter(message => message.type === 'state').pop())?.state;
 
-        // Ctrl+Z in the editor undoes the rename in Strings.resx and Strings.de.resx (one WorkspaceEdit): both are dirty again
+        // Ctrl+Z in the editor undoes the rename in Strings.resx and Strings.de.resx (one WorkspaceEdit): both are dirty again. VS Code gives
+        // the change of the other file no Undo reason
         de.isDirty = true;
-        mockListeners.onDidChange?.({ document: de, contentChanges: [{}], reason: 1 });
+        mockListeners.onDidChange?.({ document: de, contentChanges: [{}] });
         await settle();
         expect(lastState()?.unsaved).toEqual(['Strings.de.resx']);
 
         mockListeners.onDidSave?.(documents[neutralPath]);
         await settle();
         expect(de.save).toHaveBeenCalledTimes(1);
+        fs.rmSync(folder, { recursive: true, force: true });
+    });
+
+    it('a culture file edited in its own tab is left to that tab (not saved with the opened file)', async () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'resx-tab-'));
+        fs.writeFileSync(path.join(folder, 'Strings.resx'), resx);
+        fs.writeFileSync(path.join(folder, 'Strings.de.resx'), resx);
+        const documentFor = (file: string) => {
+            const uri = { fsPath: file, path: file, scheme: 'file', toString: () => `file://${file}`, with: ({ path: other }: { path: string }) => documents[other].uri };
+            return { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: jest.fn(async () => true) };
+        };
+        const neutralPath = path.join(folder, 'Strings.resx');
+        const dePath = path.join(folder, 'Strings.de.resx');
+        const documents: Record<string, ReturnType<typeof documentFor>> = { [neutralPath]: documentFor(neutralPath), [dePath]: documentFor(dePath) };
+        const de = documents[dePath];
+        mockWorkspace.textDocuments = Object.values(documents);
+        mockWorkspace.openTextDocument = async uri => documents[uri.fsPath];
+        const vscode = jest.requireMock('vscode') as { TabInputText: new (uri: unknown) => unknown };
+        mockWorkspace.tabs = [{ input: new vscode.TabInputText(de.uri) }];
+        const panel = {
+            webview: { options: {}, html: '', postMessage: jest.fn(async () => true), onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },
+            onDidDispose: () => ({ dispose: () => undefined }),
+        };
+        new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
+        const settle = () => new Promise(resolve => setTimeout(resolve, 100));
+
+        de.isDirty = true;
+        mockListeners.onDidChange?.({ document: de, contentChanges: [{}] });
+        mockListeners.onDidSave?.(documents[neutralPath]);
+        await settle();
+        expect(de.save).not.toHaveBeenCalled();
+        mockWorkspace.tabs = [];
         fs.rmSync(folder, { recursive: true, force: true });
     });
 });
