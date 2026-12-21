@@ -171,7 +171,9 @@ A Publish tab like Visual Studio's for publishing to a folder or a container reg
 
 ### Entity Framework
 
-Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor) and Remove Last Migration.
+Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor), Bundle Migrations..., Remove Last Migration, Optimize DbContext... and **Drop Database...** (the question names the database).
+
+Database-first like EF Core Power Tools: **Reverse Engineer...** on any C# project is a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and Power Tools' options. It generates the DbContext and entity classes with Power Tools' own engine (`efcpt`) and keeps the choices in Power Tools' `efpt.config.json`, so Visual Studio and VS Code users share one configuration; **Refresh from Database** generates the code again.
 
 ![Generate SQL Script... opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations and which are applied](docs/images/entity-framework.gif)
 

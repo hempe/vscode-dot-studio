@@ -182,7 +182,20 @@ export class SolutionActionService {
             case 'listMigrations':
             case 'bundleMigrations':
             case 'optimizeDbContext':
+            case 'dropDatabase':
                 await (await features.entityFramework()).runEfAction(cmd.action, nodeId.path);
+                break;
+
+            case 'reverseEngineer': {
+                const extensionUri = features.featureContext()?.extensionUri;
+                if (extensionUri) {
+                    await (await features.reverseEngineer()).openReverseEngineer(extensionUri, nodeId.path);
+                }
+                break;
+            }
+
+            case 'refreshFromDatabase':
+                await (await features.reverseEngineer()).refreshProjectFromDatabase(nodeId.path);
                 break;
 
             case 'unloadProject':

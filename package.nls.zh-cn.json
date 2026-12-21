@@ -43,7 +43,7 @@
   "command.shinobi.solutionExplorer.removeMigration.title": "移除最后一个迁移",
   "command.shinobi.solutionExplorer.listMigrations.title": "列出迁移",
   "command.shinobi.solutionExplorer.bundleMigrations.title": "捆绑迁移...",
-  "command.shinobi.solutionExplorer.optimizeDbContext.title": "优化 DbContext",
+  "command.shinobi.solutionExplorer.optimizeDbContext.title": "优化 DbContext...",
   "command.shinobi.solutionExplorer.pack.title": "打包",
   "command.shinobi.solutionExplorer.publish.title": "发布...",
   "command.shinobi.solutionExplorer.configurationManager.title": "配置管理器...",
@@ -228,5 +228,8 @@
   "submenu.shinobi.solutionExplorer.addToMsbuildProject.label": "添加",
   "submenu.shinobi.solutionExplorer.addToFolder.label": "添加",
   "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "服务引用...",
-  "command.shinobi.solutionExplorer.configureServiceReference.title": "配置服务引用..."
+  "command.shinobi.solutionExplorer.configureServiceReference.title": "配置服务引用...",
+  "command.shinobi.solutionExplorer.dropDatabase.title": "删除数据库...",
+  "command.shinobi.solutionExplorer.reverseEngineer.title": "反向工程...",
+  "command.shinobi.solutionExplorer.refreshFromDatabase.title": "从数据库刷新"
 }

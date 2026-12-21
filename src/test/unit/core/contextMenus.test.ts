@@ -190,20 +190,24 @@ describe('contextMenus', () => {
         expect(webviewContext.some(entry => entry.command === 'shinobi.solutionExplorer.startWithHotReload')).toBe(false);
     });
 
-    it('offers the Entity Framework submenu on loaded projects that reference Entity Framework Core', () => {
+    it('offers the Entity Framework submenu on loaded projects that reference Entity Framework Core or can be reverse engineered (C#)', () => {
         const { webviewContext, submenuItems } = buildMenuContributions();
         const entries = webviewContext.filter(entry => entry.submenu === 'shinobi.solutionExplorer.entityFramework');
         expect(entries).toHaveLength(1);
-        expect(entries[0].when).toContain("nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded'");
-        expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
-            'shinobi.solutionExplorer.addMigration',
-            'shinobi.solutionExplorer.listMigrations',
-            'shinobi.solutionExplorer.updateDatabase',
-            'shinobi.solutionExplorer.updateDatabaseToMigration',
-            'shinobi.solutionExplorer.generateScript',
-            'shinobi.solutionExplorer.bundleMigrations',
-            'shinobi.solutionExplorer.removeMigration',
-            'shinobi.solutionExplorer.optimizeDbContext',
+        expect(entries[0].when).toContain("nodeType == 'project' && hasEntityFrameworkMenu && contextValue != 'unloaded'");
+        const items = submenuItems['shinobi.solutionExplorer.entityFramework'];
+        expect(items.map(item => [item.command.replace('shinobi.solutionExplorer.', ''), item.when, item.group])).toEqual([
+            ['reverseEngineer', 'canReverseEngineer', '01_group@1'],
+            ['refreshFromDatabase', 'canReverseEngineer && hasEfptConfig', '01_group@2'],
+            ['addMigration', 'usesEntityFramework', '02_group@3'],
+            ['listMigrations', 'usesEntityFramework', '02_group@4'],
+            ['updateDatabase', 'usesEntityFramework', '02_group@5'],
+            ['updateDatabaseToMigration', 'usesEntityFramework', '02_group@6'],
+            ['generateScript', 'usesEntityFramework', '02_group@7'],
+            ['bundleMigrations', 'usesEntityFramework', '02_group@8'],
+            ['removeMigration', 'usesEntityFramework', '02_group@9'],
+            ['optimizeDbContext', 'usesEntityFramework', '03_group@10'],
+            ['dropDatabase', 'usesEntityFramework', '03_group@11'],
         ]);
     });
 

@@ -32,6 +32,8 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     fail: (message, error) => { calls.push(`fail ${message} ${String(error)}`); },
     runtime: () => 'linux-x64',
     askBundlePath: async fileName => { calls.push(`save ${fileName}`); return `/w/${fileName}`; },
+    askText: async (prompt, value) => { calls.push(`text ${prompt} [${value}]`); return value; },
+    contextInfo: async args => { calls.push(`info ${args.join(' ')}`); return 'data: { "providerName": "Microsoft.EntityFrameworkCore.Sqlite", "databaseName": "main", "dataSource": "/w/Web/shop.db" }'; },
     ...overrides,
 });
 beforeEach(() => { calls.length = 0; });
@@ -186,9 +188,36 @@ describe('List Migrations and Optimize DbContext', () => {
         expect(calls).toEqual(['run List Migrations (Data) in /w/Data: ef migrations list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
     });
 
-    it('generates the compiled model of the picked DbContext in a task', async () => {
+    it('generates the compiled model of the picked DbContext in a task, into the folder and namespace asked', async () => {
         await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ listContexts: async () => 'Shop.ShopContext\nShop.AuditContext\n', pick: async items => items[0] }));
-        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --project /w/Web/Web.csproj --context Shop.ShopContext']);
+        expect(calls).toEqual([
+            'text Folder of the compiled model, in the project [CompiledModels]',
+            'text Namespace of the compiled model (empty: from the project and the folder) []',
+            'run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --output-dir CompiledModels --project /w/Web/Web.csproj --context Shop.ShopContext',
+        ]);
+    });
+
+    it('passes the namespace given, refuses a folder outside the project, and stops on Escape', async () => {
+        const answers = ['Data/Compiled', 'Shop.Compiled'];
+        let validate: ((value: string) => string | undefined) | undefined;
+        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ askText: async (_, __, check) => { validate ??= check; return answers.shift(); } }));
+        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --output-dir Data/Compiled --namespace Shop.Compiled --project /w/Web/Web.csproj']);
+        expect(validate?.('../Other')).toBe('Enter a folder inside the project');
+        expect(validate?.('')).toBe('Enter a folder inside the project');
+        expect(validate?.('CompiledModels')).toBeUndefined();
+
+        calls.length = 0;
+        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ askText: async () => undefined }));
+        expect(calls).toEqual([]);
+    });
+
+    it('refuses a namespace that is not one', async () => {
+        let validate: ((value: string) => string | undefined) | undefined;
+        const answers = ['CompiledModels', undefined];
+        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ askText: async (_, __, check) => { validate = check; return answers.shift(); } }));
+        expect(validate?.('Shop..Compiled')).toBe('Enter a namespace (names separated by dots) or nothing');
+        expect(validate?.('')).toBeUndefined();
+        expect(validate?.('Shop.Compiled')).toBeUndefined();
     });
 
     it('makes sure dotnet-ef is there first, and runs nothing when it is not installed', async () => {
@@ -197,6 +226,40 @@ describe('List Migrations and Optimize DbContext', () => {
         await runEfAction('listMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
         await runEfAction('bundleMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
         expect(calls).toEqual(['ensure in /w/Web', 'ensure in /w/Web', 'ensure in /w/Web']);
+    });
+});
+
+describe('Drop Database...', () => {
+    it('asks, naming the database the DbContext uses, then drops it in a task', async () => {
+        const confirm = jest.fn(async (message: string, button: string) => { calls.push(`confirm ${message} [${button}]`); return true; });
+        await runEfAction('dropDatabase', '/w/Data/Data.csproj', deps({ confirm }));
+        expect(calls).toEqual([
+            'info ef dbcontext info --json --prefix-output --no-build --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'confirm Drop the database /w/Web/shop.db of Data? All its data is lost. [Drop Database]',
+            'run Drop Database (Data) in /w/Data: ef database drop --force --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('names the server of a database on a server', async () => {
+        const confirm = jest.fn(async (message: string) => { calls.push(`confirm ${message}`); return false; });
+        await runEfAction('dropDatabase', '/w/Web/Web.csproj', deps({
+            confirm,
+            contextInfo: async () => 'data: { "providerName": "Microsoft.EntityFrameworkCore.SqlServer", "databaseName": "Shop", "dataSource": "localhost" }',
+        }));
+        expect(calls).toEqual(['confirm Drop the database Shop on localhost of Web? All its data is lost.']);
+    });
+
+    it('builds first when no DbContext was found (so the build error shows), and does nothing when the database cannot be read', async () => {
+        await runEfAction('dropDatabase', '/w/Web/Web.csproj', deps({ listContexts: async () => 'Build FAILED.', contextInfo: async args => { calls.push(`info ${args.join(' ')}`); throw new Error('build failed'); } }));
+        expect(calls).toEqual([
+            'info ef dbcontext info --json --prefix-output --project /w/Web/Web.csproj',
+            'fail Could not read the database of Web. Error: build failed',
+        ]);
+    });
+
+    it('drops nothing when the question is cancelled', async () => {
+        await runEfAction('dropDatabase', '/w/Web/Web.csproj', deps({ confirm: async () => false }));
+        expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
     });
 });
 

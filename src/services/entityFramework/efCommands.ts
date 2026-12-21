@@ -8,8 +8,8 @@ import { SolutionService } from '../solution/solutionService';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import {
-    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, efArgs, efBundleArgs, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem,
-    parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+    BUNDLE_RUNTIMES, EfAction, EfMigration, EfTarget, INITIAL_MIGRATION, bundleFileName, currentRuntime, databaseLabel, efArgs, efBundleArgs, efContextInfoArgs, efDbContextListArgs, efFramework,
+    efMigrationsListArgs, efOptimizeArgs, efScriptArgs, efStartup, migrationNameProblem, outputFolderProblem, parseContextInfo, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from './efArgs';
 import { t } from '../../core/i18n';
 import { ensureTool, showFailure, toolsOutput } from '../tools/toolInstallOffer';
@@ -46,6 +46,10 @@ export interface EfDeps {
     runtime(): string;
     /** Where to write the bundle (a save dialog), or undefined */
     askBundlePath(fileName: string): Promise<string | undefined>;
+    /** An input box with a value to start with; undefined on Escape */
+    askText(prompt: string, value: string, validate: (value: string) => string | undefined): Promise<string | undefined>;
+    /** The output of `dotnet ef dbcontext info` */
+    contextInfo(args: string[], cwd: string): Promise<string>;
 }
 
 export interface EfPickItem { readonly label: string; readonly description?: string; readonly value: string }
@@ -101,6 +105,14 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         await bundleMigrations(target, name, cwd, deps);
         return;
     }
+    if (action === 'optimizeDbContext') {
+        await optimizeDbContext(target, name, cwd, deps);
+        return;
+    }
+    if (action === 'dropDatabase') {
+        await dropDatabase(target, name, cwd, contexts.length === 0, deps);
+        return;
+    }
     const updateQuestion = startup.startupProject
         ? t('Apply the pending migrations of {0} to the database with the configuration of {1}?', name, path.basename(startup.startupProject, path.extname(startup.startupProject)))
         : t('Apply the pending migrations of {0} to the database?', name);
@@ -116,9 +128,49 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         updateDatabase: t('Update Database ({0})', name),
         removeMigration: t('Remove Migration ({0})', name),
         listMigrations: t('List Migrations ({0})', name),
-        optimizeDbContext: t('Optimize DbContext ({0})', name),
     };
     await deps.run(efArgs(action, target, migrationName), cwd, labels[action]);
+}
+
+/** Optimize DbContext... (Visual Studio's `Optimize-DbContext -OutputDir -Namespace`): the compiled model into a folder of the project */
+async function optimizeDbContext(target: EfTarget, name: string, cwd: string, deps: EfDeps): Promise<void> {
+    const outputDir = await deps.askText(t('Folder of the compiled model, in the project'), 'CompiledModels',
+        value => outputFolderProblem(value) ? t('Enter a folder inside the project') : undefined);
+    if (outputDir === undefined) {
+        return;
+    }
+    const namespace = await deps.askText(t('Namespace of the compiled model (empty: from the project and the folder)'), '',
+        value => !value.trim() || value.trim().split('.').every(part => /^[A-Za-z_][A-Za-z0-9_]*$/.test(part)) ? undefined : t('Enter a namespace (names separated by dots) or nothing'));
+    if (namespace === undefined) {
+        return;
+    }
+    await deps.run(efOptimizeArgs(target, { outputDir: outputDir.trim(), namespace: namespace.trim() || undefined }), cwd, t('Optimize DbContext ({0})', name));
+}
+
+/**
+ * Drop Database... (Visual Studio's `Drop-Database`): asks first, naming the database the DbContext uses (EF's `dbcontext info`),
+ * then drops it in a task. `build`: no DbContext was found, so the build runs again and its errors show.
+ */
+async function dropDatabase(target: EfTarget, name: string, cwd: string, build: boolean, deps: EfDeps): Promise<void> {
+    let info;
+    try {
+        info = parseContextInfo(await deps.contextInfo(efContextInfoArgs(target, build), cwd));
+    } catch (error) {
+        deps.fail(t('Could not read the database of {0}.', name), error);
+        return;
+    }
+    if (!info) {
+        deps.fail(t('Could not read the database of {0}.', name), undefined);
+        return;
+    }
+    const database = databaseLabel(info);
+    const question = database.server
+        ? t('Drop the database {0} on {1} of {2}? All its data is lost.', database.name, database.server, name)
+        : t('Drop the database {0} of {1}? All its data is lost.', database.name, name);
+    if (!await deps.confirm(question, t('Drop Database'))) {
+        return;
+    }
+    await deps.run(efArgs('dropDatabase', target), cwd, t('Drop Database ({0})', name));
 }
 
 /**
@@ -314,6 +366,9 @@ const vscodeDeps: EfDeps = {
         });
         return uri?.fsPath;
     },
+    askText: (prompt, value, validate) => Promise.resolve(vscode.window.showInputBox({ prompt, value, validateInput: validate, ignoreFocusOut: true })),
+    contextInfo: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Reading the database of the DbContext...') },
+        () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
     fail: (message, error) => {
         const output = efOutput ??= vscode.window.createOutputChannel('Shinobi .NET Studio: Entity Framework');
         const { stdout = '', stderr = '' } = (error ?? {}) as { stdout?: string; stderr?: string };

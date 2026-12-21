@@ -200,10 +200,12 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
 
-**On projects that reference Entity Framework Core**
+**On projects that reference Entity Framework Core, and on C# projects (Reverse Engineer)**
 
 | Command | Key | What it does |
 |---|---|---|
+| Entity Framework > Reverse Engineer... |  | Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses. |
+| Entity Framework > Refresh from Database |  | Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none). |
 | Entity Framework > Add Migration... |  | Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it. |
 | Entity Framework > List Migrations |  | Runs `dotnet ef migrations list` in a task: the migrations of the project, oldest first, "(Pending)" after those the database does not have yet (when the database cannot be reached, without that). |
 | Entity Framework > Update Database |  | Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking. |
@@ -211,7 +213,8 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Entity Framework > Generate SQL Script... |  | Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it. |
 | Entity Framework > Bundle Migrations... |  | Builds a migrations bundle with `dotnet ef migrations bundle`: an executable (`efbundle`) that updates a database without the SDK or the source, for deployments. Asks for the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and where to save it. |
 | Entity Framework > Remove Last Migration |  | Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking. |
-| Entity Framework > Optimize DbContext |  | Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into `CompiledModels/` of the project, for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes. |
+| Entity Framework > Optimize DbContext... |  | Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into a folder of the project (asked, `CompiledModels` to start with) and a namespace (asked, empty: from the folder), for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes. |
+| Entity Framework > Drop Database... |  | Deletes the database the DbContext uses with `dotnet ef database drop`, after a question that names the database (the SQLite file, or the database and its server). |
 
 **On loaded projects that reference unloaded projects**
 

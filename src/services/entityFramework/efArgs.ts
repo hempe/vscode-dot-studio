@@ -2,7 +2,7 @@ import { upperCaseDrive } from '../../core/windowsPath';
 
 /** The `dotnet ef` actions of the Entity Framework menu */
 export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration' | 'generateScript' | 'updateDatabaseToMigration'
-    | 'listMigrations' | 'bundleMigrations' | 'optimizeDbContext';
+    | 'listMigrations' | 'bundleMigrations' | 'optimizeDbContext' | 'dropDatabase';
 
 export interface EfTarget {
     /** The project with the DbContext and the migrations */
@@ -43,7 +43,7 @@ export function efFramework(projectFrameworks: readonly string[], startupFramewo
 }
 
 /** `dotnet` arguments of an action (run in the project's folder); `migrationName`: the new migration, or the one to update to */
-export function efArgs(action: Exclude<EfAction, 'generateScript' | 'bundleMigrations'>, target: EfTarget, migrationName?: string): string[] {
+export function efArgs(action: Exclude<EfAction, 'generateScript' | 'bundleMigrations' | 'optimizeDbContext'>, target: EfTarget, migrationName?: string): string[] {
     const options = targetOptions(target);
     switch (action) {
         case 'addMigration': return ['ef', 'migrations', 'add', migrationName ?? '', ...options];
@@ -52,9 +52,59 @@ export function efArgs(action: Exclude<EfAction, 'generateScript' | 'bundleMigra
         case 'removeMigration': return ['ef', 'migrations', 'remove', ...options];
         // Get-Migration: the migrations, "(Pending)" after those the database does not have yet
         case 'listMigrations': return ['ef', 'migrations', 'list', ...options];
-        // Optimize-DbContext: the compiled model, into CompiledModels/ of the project
-        case 'optimizeDbContext': return ['ef', 'dbcontext', 'optimize', ...options];
+        // Drop-Database; `--force`: the extension asked, naming the database
+        case 'dropDatabase': return ['ef', 'database', 'drop', '--force', ...options];
     }
+}
+
+/** Where Optimize DbContext... writes the compiled model: a folder of the project, and its namespace (undefined: EF's, from the folder) */
+export interface EfOptimize {
+    readonly outputDir: string;
+    readonly namespace?: string;
+}
+
+/** `dotnet ef dbcontext optimize` (Optimize-DbContext -OutputDir -Namespace) */
+export function efOptimizeArgs(target: EfTarget, optimize: EfOptimize): string[] {
+    return ['ef', 'dbcontext', 'optimize', '--output-dir', optimize.outputDir, ...(optimize.namespace ? ['--namespace', optimize.namespace] : []), ...targetOptions(target)];
+}
+
+/** Why a folder cannot take the compiled model: none given, or not inside the project */
+export function outputFolderProblem(folder: string): 'empty' | 'outside' | undefined {
+    if (!folder.trim()) {
+        return 'empty';
+    }
+    return /^([\\/]|[A-Za-z]:)/.test(folder.trim()) || folder.split(/[\\/]/).includes('..') ? 'outside' : undefined;
+}
+
+/** `dotnet ef dbcontext info` as JSON: the database a DbContext uses; `build: false` when the project was just built */
+export function efContextInfoArgs(target: EfTarget, build: boolean): string[] {
+    return ['ef', 'dbcontext', 'info', '--json', '--prefix-output', ...(build ? [] : ['--no-build']), ...targetOptions(target)];
+}
+
+export interface EfContextInfo {
+    readonly providerName: string;
+    readonly databaseName: string;
+    readonly dataSource: string;
+}
+
+/** The database of `efContextInfoArgs`' output, or undefined (no JSON: EF failed) */
+export function parseContextInfo(output: string): EfContextInfo | undefined {
+    const json = output.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice('data:'.length)).join('\n');
+    try {
+        const info = JSON.parse(json) as Record<string, unknown>;
+        const text = (value: unknown) => typeof value === 'string' ? value : '';
+        return { providerName: text(info.providerName), databaseName: text(info.databaseName), dataSource: text(info.dataSource) };
+    } catch {
+        return undefined;
+    }
+}
+
+/** The database as the question names it: SQLite's file (its database is always `main`), else the database and its server */
+export function databaseLabel(info: EfContextInfo): { readonly name: string; readonly server?: string } {
+    if (/sqlite/i.test(info.providerName)) {
+        return { name: info.dataSource || info.databaseName };
+    }
+    return info.dataSource ? { name: info.databaseName, server: info.dataSource } : { name: info.databaseName };
 }
 
 /** How Bundle Migrations... builds: the file, the runtime (undefined: this machine's) and whether the .NET runtime goes in */

@@ -371,6 +371,21 @@ export declare type OptimizeDbContextActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type DropDatabaseActionCmd = {
+    readonly action: 'dropDatabase';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ReverseEngineerActionCmd = {
+    readonly action: 'reverseEngineer';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type RefreshFromDatabaseActionCmd = {
+    readonly action: 'refreshFromDatabase';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UnloadProjectActionCmd = {
     readonly action: 'unloadProject';
     readonly nodeId: NodeIdString;
@@ -523,6 +538,9 @@ export type ProjectActionCmd =
     | ListMigrationsActionCmd
     | BundleMigrationsActionCmd
     | OptimizeDbContextActionCmd
+    | DropDatabaseActionCmd
+    | ReverseEngineerActionCmd
+    | RefreshFromDatabaseActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
     | LoadDirectDependenciesActionCmd

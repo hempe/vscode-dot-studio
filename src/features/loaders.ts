@@ -104,6 +104,8 @@ export const aspireOrchestration = () => import(/* webpackChunkName: "aspire-orc
 
 /** Add > New Scaffolded Item...: the scaffolding wizard */
 export const scaffoldWizard = () => import(/* webpackChunkName: "scaffold-wizard" */ '../webview/providers/ScaffoldWizardPanel');
+/** Entity Framework > Reverse Engineer... (the wizard) and Refresh from Database, with EF Core Power Tools' efcpt */
+export const reverseEngineer = () => import(/* webpackChunkName: "reverse-engineer" */ '../webview/providers/ReverseEngineerPanel');
 
 /** The refactorings of our server extension (Extract Interface, Pull Members Up, ...): asked for code actions in C# files */
 export const refactorings = lazy(async () => {
