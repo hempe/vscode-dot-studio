@@ -9,7 +9,7 @@ import { PackageOperationsService } from './packageOperationsService';
 import { PackageOperationResult } from './types';
 import { centralFiles } from './centralPackages';
 import { applyPackageEdits, declaredGlobals, importChain } from './centralPackageFiles';
-import { PackageEdit } from './centralPackageEdits';
+import { PackageEdit, hasLiteralPackageReferenceVersion } from './centralPackageEdits';
 import { baseVersion, blockedVersion, isBlockedVersion } from './versionRange';
 import { changesOnlyItself, findVersionProperties, propertyEdit, propertyQuestion } from './versionProperties';
 import { pathKey } from '../project/items/projectItems';
@@ -236,9 +236,31 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
 }
 
 /**
+ * Block / Allow Updates of a project without CPM: its references edited where they are written, each from its own version,
+ * instead of `dotnet add package`, which writes one version into every reference (a multi-target project with a version per
+ * framework lost them). A version written as a property, or a reference inherited from Directory.Build.props, still goes
+ * through `dotnet add package`.
+ */
+function editProjectReferences(id: string, block: boolean, plan: VersionChangePlan, states: readonly ProjectState[]): VersionChangePlan {
+    const cliProjects: string[] = [];
+    const edits: PackageEdit[] = [...plan.edits];
+    for (const projectPath of plan.cliProjects) {
+        const reference = states.find(state => same(state.path, projectPath))?.packages?.references.find(candidate => candidate.id.toLowerCase() === id.toLowerCase());
+        // A reference written in Directory.Build.props (inherited) goes through the CLI as before
+        const own = !reference?.inherited && hasLiteralPackageReferenceVersion(readText(projectPath) ?? '', id);
+        if (own) {
+            edits.push({ kind: block ? 'blockPackageReferences' : 'allowPackageReferences', file: projectPath, id });
+        } else {
+            cliProjects.push(projectPath);
+        }
+    }
+    return { ...plan, cliProjects, edits };
+}
+
+/**
  * Block updates (`block`) or allow them again: the exact version (`[3.1.1]`) or the plain one written where the version is,
  * as Visual Studio reads it (its Updates tab offers nothing for an exact version). A central or global version is written once;
- * when it applies to several projects the question names them. Projects without CPM go through `dotnet add package`. A version
+ * when it applies to several projects the question names them. Projects without CPM: their references edited (`editProjectReferences`). A version
  * that is already so (or, for Allow, a range that is not an exact version) is left alone.
  */
 export async function setUpdatesBlocked(id: string, projects: readonly string[], block: boolean, host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
@@ -252,7 +274,7 @@ export async function setUpdatesBlocked(id: string, projects: readonly string[],
         const version = block ? blockedVersion(written) : baseVersion(written);
         byVersion.set(version, [...(byVersion.get(version) ?? []), projectPath]);
     }
-    const plans = [...byVersion].map(([version, paths]) => planVersionChange(id, version, paths, states, 'shared', writtenGlobals));
+    const plans = [...byVersion].map(([version, paths]) => editProjectReferences(id, block, planVersionChange(id, version, paths, states, 'shared', writtenGlobals), states));
     const shared = plans.filter(plan => plan.sharedFiles.length > 0);
     if (shared.length > 0) {
         // Everyone the central version applies to: the selected projects that take it from there and the others
