@@ -571,11 +571,28 @@ async function pickMenuItems(win, path) {
 export async function menuLabels(win, frame, name, submenu) {
     await rowByName(frame, name).click({ button: 'right' });
     await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
-    if (submenu) {
-        await win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: submenu }) }).first().hover();
-        await win.waitForTimeout(600);
-    }
     const menus = win.locator('.context-view .monaco-menu:visible');
+    if (submenu) {
+        // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
+        // the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu before the submenu showed
+        const exact = new RegExp(`^${submenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+        const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).last();
+        // As pickMenu: a menu ignores what comes right after it opened (the mouse-up of the right-click); on Windows CI the menu of
+        // Shop.Worker opened over the mouse (shifted up into the 1024x720 window) and the hover at once opened no submenu
+        await win.waitForTimeout(600);
+        for (let i = 0; i < 3 && await menus.count() < 2; i++) {
+            if (i > 0) {
+                // A hover on the same spot moves nothing: off the item first, then back
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+            }
+            await item.hover();
+            if (i > 0) await win.keyboard.press('ArrowRight');
+            for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
+        }
+        await win.waitForTimeout(300);
+    }
     const labels = (await menus.last().locator('.action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
     await win.keyboard.press('Escape');
     if (submenu) await win.keyboard.press('Escape');
@@ -606,6 +623,8 @@ export async function closeActiveEditor(win) {
 export async function runCommand(win, title) {
     await win.keyboard.press('Control+Shift+p');
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
+    await win.mouse.move(1, 1);
     await win.keyboard.type(title);
     await win.waitForTimeout(900);
     // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"

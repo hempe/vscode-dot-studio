@@ -21,7 +21,7 @@ describe('Entity Framework tool arguments', () => {
     it('accepts migration names that are class names, nothing else', () => {
         expect(migrationNameProblem('AddOrders_2')).toBeUndefined();
         for (const bad of ['', '  ', '1Orders', 'Add Orders', 'Add-Orders', 'Add.Orders', 'Ärger;']) {
-            expect(migrationNameProblem(bad)).toEqual(expect.any(String));
+            expect(migrationNameProblem(bad)).toEqual(bad.trim() ? 'notClassName' : 'empty');
         }
     });
 

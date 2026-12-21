@@ -1,11 +1,14 @@
 // manual-testing.md, "Entity Framework menu" and "Entity Framework > Generate SQL Script... and Update Database to Migration...", on a copy of
 // src/__fixtures__/entity-framework: Shop.Web (a web project with SQLite and two DbContexts), Shop.Data (a library with a third DbContext that
 // configures itself) and Shop.Plain (no Entity Framework). SQLite, no database server; dotnet-ef is a local tool in the copy's tool manifest
-// (installed by the check into its throwaway HOME, nothing global).
+// (installed through the question, Install for this Repository, into the check's throwaway HOME, nothing global).
 // - the submenu: on Shop.Web and Shop.Data, not on Shop.Plain, not on an unloaded project
 // - without dotnet-ef: the question to install dotnet-ef 10.x (the project's EF Core major, not the newest 11) for the repository or
-//   globally (Cancel installs nothing)
-// - dotnet-ef 9 in the tool manifest: the note that the project uses EF Core 10; Update to 10.x writes 10.x into the manifest
+//   globally (Cancel installs nothing); Install for this Repository writes 10.x into the tool manifest and the command goes on (the name
+//   is asked); names that are no class names are refused (#85: through the translation)
+// - dotnet-ef 9 in the tool manifest (put there by the check): the note that the project uses EF Core 10; Update to 10.x writes 10.x
+// - the solution builds with the generated migrations; Generate SQL Script... of a context without migrations says so
+// - a manifest whose dotnet-ef is not restored on this machine (a fresh clone): List Migrations restores it first
 // - the library without a startup project: the message to set one
 // - Add Migration... asks the name, the DbContext (a picker with two), the terminal runs `dotnet ef migrations add` and the files appear;
 //   on the library with the web project as startup project the command has --startup-project
@@ -18,12 +21,12 @@
 //   migrations to a new database
 // - Optimize DbContext: `dotnet ef dbcontext optimize` writes CompiledModels/ShopContextModel.cs
 // Needs the .NET 10 SDK; restores from nuget.org.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt, answerFileDialog,
-    modal, waitForToast, clearToasts, terminalText, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
+    modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 
 const ws = prepareFixture('entity-framework');
@@ -88,7 +91,37 @@ try {
         check('no name is asked', !quick, quick ? await quick.innerText() : '');
     });
 
+    const manifestVersion = () => {
+        const file = [join(ws.folder, 'dotnet-tools.json'), join(ws.folder, '.config', 'dotnet-tools.json')].find(f => existsSync(f));
+        try { return file && JSON.parse(readFileSync(file, 'utf8')).tools['dotnet-ef'].version; } catch { return undefined; }
+    };
+
+    await part('install for this repository, then the command goes on; the name is checked', async () => {
+        await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
+        const question = await modal(win, 120);
+        check('the question to install dotnet-ef 10.x again', !!question && /Install dotnet-ef 10\./.test(question.text), question?.text ?? await toastText());
+        await question?.press('Install for this Repository');
+        check('Add Migration goes on after the install: it asks for the name', await waitForInputPrompt(win, /Name of the migration/, 240), await toastText());
+        const manifestNow = [join(ws.folder, '.config', 'dotnet-tools.json'), join(ws.folder, 'dotnet-tools.json')].find(f => existsSync(f));
+        check('dotnet-ef 10.x is in the tool manifest the install created (the project\'s EF Core major)', !!manifestNow && /^10\./.test(manifestVersion() ?? ''), manifestNow ? readFileSync(manifestNow, 'utf8') : 'no manifest');
+        const input = win.locator('.quick-input-widget .quick-input-box input');
+        const message = async () => (await win.locator('.quick-input-widget .quick-input-message').innerText().catch(() => '')).trim();
+        await input.fill('Add Orders');
+        check('a name with a space is refused: it becomes a class name', await until(async () => /Use letters, digits and underscores, not starting with a digit/.test(await message()), 10), await message());
+        await input.fill('1Orders');
+        check('a name starting with a digit is refused', await until(async () => /not starting with a digit/.test(await message()), 10), await message());
+        await input.fill('AddOrders');
+        check('a class name is taken', await until(async () => !/Use letters/.test(await message()), 10), await message());
+        await win.keyboard.press('Escape');
+        await win.waitForTimeout(1000);
+        check('Escape: no migration', migrations().length === 0, JSON.stringify(migrations()));
+        await clearToasts(win);
+    });
+
     await part('menus', async () => {
+        // The focus back in the tree first: right after the input box was closed with Escape, a right-click opened no menu (twice)
+        await rowByName(tree, 'Shop.Web').click();
+        await win.waitForTimeout(800);
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
         check('Shop.Web has the Entity Framework submenu with its eight items',
             ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
@@ -98,14 +131,11 @@ try {
         const data = await menuLabels(win, tree, 'Shop.Data');
         check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
     });
+    await win.waitForTimeout(1500);
 
-    // The local tool, as a repository has it: a tool manifest next to the solution; first one of another major than the project's EF Core
-    const install = `${await sh(ws, 'dotnet new tool-manifest 2>&1')}${await sh(ws, 'dotnet tool install dotnet-ef --version 9.0.* 2>&1')}`;
-    check('dotnet-ef installs as a local tool', /successfully installed/.test(install), install.slice(-800));
-    const manifestVersion = () => {
-        const file = [join(ws.folder, 'dotnet-tools.json'), join(ws.folder, '.config', 'dotnet-tools.json')].find(f => existsSync(f));
-        try { return file && JSON.parse(readFileSync(file, 'utf8')).tools['dotnet-ef'].version; } catch { return undefined; }
-    };
+    // Then dotnet-ef of another major than the project's EF Core in the manifest the install wrote (a repository that kept an old one)
+    const downgrade = await sh(ws, 'dotnet tool update dotnet-ef --version 9.0.* --allow-downgrade 2>&1');
+    check('(dotnet-ef 9 is put into the tool manifest)', /successfully|was reinstalled|downgraded/i.test(downgrade), downgrade.slice(-800));
 
     await part('library without a startup project', async () => {
         await contextMenu(win, tree, 'Shop.Data', ef(['Add Migration...']));
@@ -186,6 +216,11 @@ try {
         check('the command names the web project as --startup-project', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Inventory --project \S*Shop\.Data\.csproj --startup-project \S*Shop\.Web\.csproj --context Shop\.Data\.InventoryContext`).test(text), text.slice(-800));
     });
 
+    await part('the generated migrations build', async () => {
+        const out = await sh(ws, 'dotnet build Shop.slnx 2>&1');
+        check('dotnet build of the solution with the migrations of Shop.Web and Shop.Data', /Build succeeded/.test(out) && /\b0 Error\(s\)|0 error/.test(out), out.slice(-1500));
+    });
+
     // Three migrations of ShopContext for the next parts: Initial (applied), AddPrice and AddStock (not applied)
     const addMigration = async (name, property) => {
         const file = join(web, 'ShopContext.cs');
@@ -260,7 +295,19 @@ try {
         await clearToasts(win);
     });
 
+    await part('a context without migrations', async () => {
+        await contextMenu(win, tree, 'Shop.Web', ef(['Generate SQL Script...']));
+        await pickQuick(win, /AuditContext/, 180);
+        check('Generate SQL Script... on AuditContext says it has no migrations', !!await waitForToast(win, /Shop\.Web has no migrations\./, 180), await toastText());
+        const quick = await quickInput(win, 1);
+        check('and asks nothing more', !quick, quick ? await quick.innerText() : '');
+        await clearToasts(win);
+    });
+
     await part('list migrations', async () => {
+        // A fresh clone: the manifest lists dotnet-ef but this machine has not restored it; the command restores it first
+        const toolFolder = join(process.env.HOME, '.nuget', 'packages', 'dotnet-ef');
+        if (existsSync(toolFolder)) renameSync(toolFolder, `${toolFolder}.moved`);
         await contextMenu(win, tree, 'Shop.Web', ef(['List Migrations']));
         const recorded = recordTerminal();
         await pickQuick(win, /ShopContext/, 180);
@@ -271,6 +318,7 @@ try {
         const all = await recorded();
         check('the terminal ran dotnet ef migrations list with the project and the context',
             new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationslist--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(all), all.slice(-800));
+        check('dotnet-ef was restored from the tool manifest first (not installed again)', existsSync(toolFolder), existsSync(join(process.env.HOME, '.nuget', 'packages')) ? readdirSync(join(process.env.HOME, '.nuget', 'packages')).filter(d => /ef/.test(d)).join(', ') : 'no packages folder');
         check('and lists the migrations, (Pending) after those the database does not have',
             listed && new RegExp(`${migrationId('Initial')}(?! \\(Pending)`).test(text) && new RegExp(`${migrationId('AddPrice')} \\(Pending\\)`).test(text), text.slice(-800));
     });

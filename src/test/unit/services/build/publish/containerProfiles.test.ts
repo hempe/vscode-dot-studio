@@ -305,7 +305,8 @@ describe('container registry profiles', () => {
         expect(containerImageName(settings, 'shop-web')).toBe('localhost:5000/shop-web:v1');
         expect(containerImageName({ ...settings, archiveOutputPath: 'bin/container/' }, 'shop-web')).toBe('shop-web:v1');
         expect(containerImageName({ ...settings, registry: '', repository: 'team/shop' }, 'shop-web')).toBe('team/shop:v1');
-        expect(containerArchiveFile('/repo/Web/Web.csproj', 'bin/container/', 'team/shop')).toBe(path.resolve('/repo/Web/bin/container/shop.tar.gz'));
+        // The SDK writes <folder>/<repository>.tar.gz, a repository with a path in subfolders (SDK 10.0.1xx)
+        expect(containerArchiveFile('/repo/Web/Web.csproj', 'bin/container/', 'team/shop')).toBe(path.resolve('/repo/Web/bin/container/team/shop.tar.gz'));
         expect(containerArchiveFile('/repo/Web/Web.csproj', 'out\\image.tar.gz', 'web')).toBe(path.resolve('/repo/Web/out/image.tar.gz'));
     });
 
