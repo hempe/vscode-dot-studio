@@ -579,6 +579,8 @@ export async function menuLabels(win, frame, name, submenu) {
         const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).first();
         for (let i = 0; i < 3 && await menus.count() < 2; i++) {
             await item.hover();
+            // A menu that fills the window's height (Windows CI's 1024x720: Shop.Worker's) opened no submenu on hover: the key opens it
+            if (i > 0) await win.keyboard.press('ArrowRight');
             for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
         }
         await win.waitForTimeout(300);

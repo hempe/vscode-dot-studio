@@ -58,7 +58,11 @@ try {
 
     await part('menus', async () => {
         // Each row's menu once its project is read (a slow runner: Windows CI run 50831064791 missed it on Shop.Worker); the labels in the message
-        const hasEntry = async name => { let labels = []; await until(async () => (labels = await menuLabels(win, tree, name, 'Add')).includes(ENTRY), 20); return labels; };
+        const hasEntry = async name => {
+            let labels = [];
+            for (let i = 0; i < 3 && !(labels = await menuLabels(win, tree, name, 'Add')).includes(ENTRY); i++) await win.waitForTimeout(3000);
+            return labels;
+        };
         const web = await hasEntry('Shop.Web');
         check('Shop.Web has the entry', web.includes(ENTRY), JSON.stringify(web));
         const worker = await hasEntry('Shop.Worker');
