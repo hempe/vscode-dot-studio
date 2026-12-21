@@ -179,7 +179,7 @@ Needs Microsoft's C# extension (its debugger runs in Microsoft's VS Code): the O
 
 [Code analysis: From Ctrl+.](../../../docs/code-analysis.md#from-ctrl-configure-severity)
 
-1. Open `src/Shop.Core/Orders/Order.cs`, Ctrl+. on `unused` (CS0168) > **Suppress or configure issues** > **Configure CS0168 severity** > **Error**. `.editorconfig` appears in this folder and opens.
+1. Open `src/Shop.Core/Orders/Order.cs`, Ctrl+. on `unused` (CS0168) > **Suppress or configure issues** > **Configure CS0168 severity -> Error**. `.editorconfig` appears in this folder and opens with `dotnet_diagnostic.CS0168.severity = error`, not saved yet (the C# extension's edit): Ctrl+S.
 2. Once per window: "Configure severity in Ctrl+. works again after the C# language server restarts." with **Restart Language Server**. Without the restart, a second Configure severity writes nothing (the C# extensions' bug); after it, it works.
 
 Undo: delete `.editorconfig`.
