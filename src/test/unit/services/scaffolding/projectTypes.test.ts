@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { classesIn, newDbContextName, scanProjectTypes } from '../../../../services/scaffolding/projectTypes';
+import { classesIn, folderNamespace, newDbContextName, scanProjectTypes, usesRazorPages } from '../../../../services/scaffolding/projectTypes';
 
 describe('classesIn', () => {
     it('finds classes and records with their namespace (file-scoped and block) and tells DbContexts apart', () => {
@@ -91,5 +91,29 @@ describe('newDbContextName', () => {
         expect(newDbContextName('/w/My-App/My-App.csproj', '<Project><PropertyGroup><RootNamespace>Contoso.App</RootNamespace></PropertyGroup></Project>'))
             .toBe('Contoso.App.Data.MyAppContext');
         expect(newDbContextName('/w/my-app/my-app.csproj', '<Project />')).toBe('my_app.Data.myappContext');
+    });
+});
+
+describe('folderNamespace', () => {
+    it('RootNamespace (default the project name) and the folders', () => {
+        expect(folderNamespace('/w/Api/Api.csproj', '<Project />', '/w/Api/Controllers')).toBe('Api.Controllers');
+        expect(folderNamespace('/w/Api/Api.csproj', '<Project />', '/w/Api')).toBe('Api');
+        expect(folderNamespace('/w/Shop.Web/Shop.Web.csproj', '<Project />', '/w/Shop.Web/Pages/Products')).toBe('Shop.Web.Pages.Products');
+        expect(folderNamespace('/w/my-app/my-app.csproj', '<Project><PropertyGroup><RootNamespace>Contoso</RootNamespace></PropertyGroup></Project>', '/w/my-app/2024 Reports'))
+            .toBe('Contoso._2024_Reports');
+    });
+});
+
+describe('usesRazorPages', () => {
+    it('AddRazorPages or MapRazorPages in a C# file of the project folder; not in a comment', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-pages-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'Program.cs'), 'builder.Services.AddControllers();\n// builder.Services.AddRazorPages();\napp.MapControllers();');
+            expect(usesRazorPages(dir)).toBe(false);
+            fs.writeFileSync(path.join(dir, 'Program.cs'), 'builder.Services.AddRazorPages();\napp.MapRazorPages();');
+            expect(usesRazorPages(dir)).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

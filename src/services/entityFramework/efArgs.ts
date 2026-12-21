@@ -11,6 +11,8 @@ export interface EfTarget {
     readonly startupProject?: string;
     /** The DbContext, when the project has several */
     readonly context?: string;
+    /** The target framework (`--framework`), for a multi-targeted project: EF Core 10's tools refuse one without it */
+    readonly framework?: string;
 }
 
 /** The options that say which project, startup project and DbContext */
@@ -19,7 +21,25 @@ function targetOptions(target: EfTarget): string[] {
         '--project', upperCaseDrive(target.project),
         ...(target.startupProject ? ['--startup-project', upperCaseDrive(target.startupProject)] : []),
         ...(target.context ? ['--context', target.context] : []),
+        ...(target.framework ? ['--framework', target.framework] : []),
     ];
+}
+
+/** `dotnet ef dbcontext list` (it builds the project) */
+export function efDbContextListArgs(target: EfTarget): string[] {
+    return ['ef', 'dbcontext', 'list', ...targetOptions(target)];
+}
+
+/**
+ * The `--framework` of the commands: undefined unless the project or its startup project targets several frameworks; then the
+ * startup project's (EF builds and runs it), the active one (Select Framework) when it targets that, else its first
+ */
+export function efFramework(projectFrameworks: readonly string[], startupFrameworks: readonly string[] | undefined, active: string | null | undefined): string | undefined {
+    const startup = startupFrameworks ?? projectFrameworks;
+    if (projectFrameworks.length <= 1 && startup.length <= 1) {
+        return undefined;
+    }
+    return active && startup.includes(active) ? active : startup[0];
 }
 
 /** `dotnet` arguments of an action (run in the project's folder); `migrationName`: the new migration, or the one to update to */

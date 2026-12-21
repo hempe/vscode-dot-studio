@@ -14,6 +14,7 @@ function fakeDeps(overrides: Partial<ScaffoldDeps> = {}) {
     const events: string[] = [];
     const deps: ScaffoldDeps = {
         ensureTool: async () => true,
+        namespaceOf: async (_project, folder) => folder.endsWith('Controllers') ? 'Shop.Web.Controllers' : 'Shop.Web',
         ask: async (message, detail, button) => { events.push(`ask ${message} | ${detail} | ${button}`); return true; },
         progress: (_title, task) => task(),
         projectPackages: async () => [{ id: 'Microsoft.EntityFrameworkCore.Sqlite', version: '10.0.16' }],
@@ -37,8 +38,14 @@ describe('runScaffold', () => {
         expect(await runScaffold(project, controllers, efRequest, deps)).toEqual({ kind: 'done' });
         expect(events[0]).toBe('ask Scaffolding adds these packages to Shop.Web: | Microsoft.VisualStudio.Web.CodeGeneration.Design 10.0.3\nMicrosoft.EntityFrameworkCore.Tools 10.0.16 | Add Packages');
         expect(events[1]).toBe('packages Microsoft.VisualStudio.Web.CodeGeneration.Design@10.0.3, Microsoft.EntityFrameworkCore.Tools@10.0.16');
-        expect(events[2]).toBe(`dotnet aspnet-codegenerator -p ${project} controller -name ProductsController -m Shop.Web.Product -dc Shop.Web.ShopContext -dbProvider sqlite -outDir Controllers -scripts -udl`);
+        expect(events[2]).toBe(`dotnet aspnet-codegenerator -p ${project} controller -name ProductsController -m Shop.Web.Product -dc Shop.Web.ShopContext -dbProvider sqlite -outDir Controllers -namespace Shop.Web.Controllers -scripts -udl`);
         expect(events.slice(3)).toEqual(['refresh', `open ${path.join(controllers, 'ProductsController.cs')}`]);
+    });
+
+    it('an empty controller on the project node: into the project folder with the root namespace', async () => {
+        const { deps, events } = fakeDeps({ exists: () => false });
+        await runScaffold(project, path.dirname(project), { scaffolder: 'apiControllerEmpty', name: 'ValuesController' }, deps);
+        expect(events.find(e => e.startsWith('dotnet'))).toBe(`dotnet aspnet-codegenerator -p ${project} controller -api -name ValuesController -namespace Shop.Web`);
     });
 
     it('packages already there: no question', async () => {
