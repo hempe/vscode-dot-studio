@@ -386,7 +386,7 @@ try {
         await until(taskEnded, 60);
         const text = await recorded();
         check('the terminal ran dotnet ef dbcontext optimize with the project and the context',
-            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--output-dirCompiledModels--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
     });
 
     await part('unloaded project', async () => {

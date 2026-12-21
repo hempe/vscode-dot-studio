@@ -203,7 +203,7 @@ describe('List Migrations and Optimize DbContext', () => {
 
     it('generates the compiled model of the picked DbContext in a task', async () => {
         await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ listContexts: async () => 'Shop.ShopContext\nShop.AuditContext\n', pick: async items => items[0] }));
-        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --project /w/Web/Web.csproj --context Shop.ShopContext']);
+        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --output-dir CompiledModels --project /w/Web/Web.csproj --context Shop.ShopContext']);
     });
 
     it('makes sure dotnet-ef is there first, and runs nothing when it is not installed', async () => {

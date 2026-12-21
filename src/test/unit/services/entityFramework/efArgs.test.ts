@@ -109,7 +109,11 @@ describe('Entity Framework: list, bundle, optimize', () => {
 
     it('lists the migrations (Get-Migration) and optimizes the DbContext (Optimize-DbContext) with the target options', () => {
         expect(efArgs('listMigrations', target)).toEqual(['ef', 'migrations', 'list', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
-        expect(efArgs('optimizeDbContext', { project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' })).toEqual(['ef', 'dbcontext', 'optimize', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
+        expect(efArgs('optimizeDbContext', { project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' })).toEqual(['ef', 'dbcontext', 'optimize', '--output-dir', 'CompiledModels', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
+    });
+
+    it('names CompiledModels as the output folder: without it dotnet-ef 10 wrote a DbContext in a sub-namespace (Shop.Web.Data) to /Data and failed', () => {
+        expect(efArgs('optimizeDbContext', { project: '/w/Web/Web.csproj' }).slice(0, 5)).toEqual(['ef', 'dbcontext', 'optimize', '--output-dir', 'CompiledModels']);
     });
 
     it('bundles into the chosen file, overwriting it (the save dialog asked), for this machine or a runtime, self-contained when asked', () => {

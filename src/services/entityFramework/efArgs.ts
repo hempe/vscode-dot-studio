@@ -52,8 +52,9 @@ export function efArgs(action: Exclude<EfAction, 'generateScript' | 'bundleMigra
         case 'removeMigration': return ['ef', 'migrations', 'remove', ...options];
         // Get-Migration: the migrations, "(Pending)" after those the database does not have yet
         case 'listMigrations': return ['ef', 'migrations', 'list', ...options];
-        // Optimize-DbContext: the compiled model, into CompiledModels/ of the project
-        case 'optimizeDbContext': return ['ef', 'dbcontext', 'optimize', ...options];
+        // Optimize-DbContext: the compiled model, into CompiledModels/ of the project. Named: without --output-dir, dotnet-ef 10 put the
+        // model of a DbContext in a sub-namespace (Shop.Web.Data) into /Data, at the root of the file system, and failed
+        case 'optimizeDbContext': return ['ef', 'dbcontext', 'optimize', '--output-dir', 'CompiledModels', ...options];
     }
 }
 

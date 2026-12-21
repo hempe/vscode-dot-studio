@@ -129,7 +129,7 @@ Undo: `git restore src/Shop.Api/Shop.Api.http`.
 
 [Resource editor (.resx)](../../../docs/resx-editor.md)
 
-1. Double-click `src/Shop.Web/Resources/Labels.resx`: a table with **Name**, **Neutral value**, a **de (German)** column and **Comment**.
+1. Double-click `src/Shop.Web/Resources/Labels.resx`: a table with **Name**, **Neutral value**, a **de** column (*German* under the code) and **Comment**.
 2. `SoldOut` has no German value: marked *No value*, counted in the toolbar; **Missing translations only** shows just it. Type `Ausverkauft` into its cell: the entry is added to `Labels.de.resx` ("Also changed, saved with Labels.resx: Labels.de.resx"); Ctrl+S saves both.
 3. Rename `Price` to `UnitPrice`: renamed in both files (the Products page, which looks the texts up by name through `Resources/Texts.cs`, then shows `Price` as is). Ctrl+Z undoes in both.
 4. **Add Language...** `fr`: `Labels.fr.resx` and a new column.
