@@ -77,6 +77,18 @@ describe('scanInlineValues', () => {
         expect(byLine(spots)).toEqual({ 2: ['name'], 3: ['count'], 4: ['name', 'count'] });
     });
 
+    it('a verbatim string that starts with an escaped quote (@"""a"" b") is no raw string: the code after it is read', () => {
+        const text = [
+            'void M()',
+            '{',
+            '    var s = @"""quoted"" text";',
+            '    var count = 1;',
+            '    Next(count);',
+            '}',
+        ].join('\n');
+        expect(names(scanInlineValues(text, stopAt(text, 'Next(')))).toEqual(['count', 's']);
+    });
+
     it('skips comments, strings, members and calls', () => {
         const text = [
             'class C',

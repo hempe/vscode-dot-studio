@@ -81,9 +81,10 @@ export function orchestrationProjectNames(prefix: string, taken: (name: string) 
 
 /**
  * How the AppHost registers a project: Aspire 17 (`Aspire.Hosting.Dotnet`, no AppHost SDK) by path, `AddDotnetProject("x", "../X/X.csproj")`;
- * Aspire 8 to 13 (the `Aspire.AppHost.Sdk` SDK, or an AppHost package before 17) with a ProjectReference and `AddProject<Projects.X>("x")`
+ * Aspire 8 to 13 (the `Aspire.AppHost.Sdk` SDK, or an AppHost package before 17) with a ProjectReference and `AddProject<Projects.X>("x")`.
+ * `centralVersion`: the AppHost package's version in Directory.Packages.props, for a reference without a version
  */
-export function appHostRegistrationStyle(appHostXml: string): 'path' | 'projectReference' {
+export function appHostRegistrationStyle(appHostXml: string, centralVersion?: string): 'path' | 'projectReference' {
     const xml = withoutComments(appHostXml);
     if (/<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Aspire\.Hosting\.Dotnet["']/i.test(xml)) {
         return 'path';
@@ -92,7 +93,8 @@ export function appHostRegistrationStyle(appHostXml: string): 'path' | 'projectR
         return 'projectReference';
     }
     const element = /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Aspire\.Hosting\.AppHost["'][^>]*>/i.exec(xml)?.[0];
-    const major = Number(/\bVersion\s*=\s*["']\[?\s*(\d+)\./i.exec(element ?? '')?.[1]);
+    const version = /\bVersion\s*=\s*["']([^"']*)["']/i.exec(element ?? '')?.[1] ?? (element ? centralVersion : undefined);
+    const major = Number(/^\[?\s*(\d+)\./.exec(version ?? '')?.[1]);
     return Number.isFinite(major) && major > 0 && major < 17 ? 'projectReference' : 'path';
 }
 

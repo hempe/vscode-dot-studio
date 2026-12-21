@@ -75,8 +75,8 @@ function joinRoute(prefix: string, route: string): string {
 }
 
 const STRING = String.raw`@?"([^"]*)"`;
-/** An attribute section: [ … ] with strings that may hold brackets ([Route("api/[controller]")]) */
-const ATTRIBUTE = String.raw`\[(?:[^\[\]"]|"[^"]*")*\]`;
+/** An attribute section: [ … ] with strings that may hold brackets ([Route("api/[controller]")]) and one level of brackets (typeof(Item[]), new[] { … }) */
+const ATTRIBUTE = String.raw`\[(?:[^\[\]"]|"[^"]*"|\[(?:[^\[\]"]|"[^"]*")*\])*\]`;
 
 // ---- minimal APIs ----
 

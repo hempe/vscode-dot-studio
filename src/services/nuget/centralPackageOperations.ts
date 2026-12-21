@@ -266,15 +266,25 @@ function editProjectReferences(id: string, block: boolean, plan: VersionChangePl
 export async function setUpdatesBlocked(id: string, projects: readonly string[], block: boolean, host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
     const states = await host.states(projects);
     const byVersion = new Map<string, string[]>();
+    const refused: PackageOperationResult[] = [];
     for (const projectPath of projects) {
-        const written = states.find(state => same(state.path, projectPath))?.packages?.references.find(reference => reference.id.toLowerCase() === id.toLowerCase())?.version;
+        const state = states.find(state => same(state.path, projectPath));
+        const written = state?.packages?.references.find(reference => reference.id.toLowerCase() === id.toLowerCase())?.version;
         if (!written || isBlockedVersion(written) === block) {
+            continue;
+        }
+        if (block && written.includes('*')) {
+            // `[8.*]` is no version range: the restore of every project that takes it would fail
+            refused.push({ success: false, message: t('{0} uses the floating version {1} in {2}: choose a version before blocking its updates.', id, written, state?.name ?? path.basename(projectPath)) });
             continue;
         }
         const version = block ? blockedVersion(written) : baseVersion(written);
         byVersion.set(version, [...(byVersion.get(version) ?? []), projectPath]);
     }
     const plans = [...byVersion].map(([version, paths]) => editProjectReferences(id, block, planVersionChange(id, version, paths, states, 'shared', writtenGlobals), states));
+    if (plans.length === 0) {
+        return { cancelled: false, results: refused };
+    }
     const shared = plans.filter(plan => plan.sharedFiles.length > 0);
     if (shared.length > 0) {
         // Everyone the central version applies to: the selected projects that take it from there and the others
@@ -293,7 +303,8 @@ export async function setUpdatesBlocked(id: string, projects: readonly string[],
             }
         }
     }
-    return runPlans(plans, states, host);
+    const outcome = await runPlans(plans, states, host);
+    return { ...outcome, results: [...refused, ...outcome.results] };
 }
 
 /**

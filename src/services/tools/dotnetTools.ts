@@ -216,6 +216,11 @@ export async function updateTool(id: string, scope: ToolScope, options: ToolChan
             return removed;
         }
         const installed = await run(['tool', 'install', id, ...global, '--version', options.version], options.cwd);
+        if (installed.code !== 0) {
+            // Not on the feed, or the feed is down: put the old version back, else the tool (and its manifest entry) is gone
+            const restored = await run(['tool', 'install', id, ...global, '--version', options.from], options.cwd);
+            return { code: installed.code, output: `${removed.output}${installed.output}${restored.output}` };
+        }
         return { code: installed.code, output: `${removed.output}${installed.output}` };
     }
     return run(['tool', 'update', id, ...global, ...(options.version ? ['--version', options.version] : [])], options.cwd);

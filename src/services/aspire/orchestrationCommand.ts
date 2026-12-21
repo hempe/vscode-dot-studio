@@ -9,7 +9,7 @@ import { forgetTemplates, readTemplates } from '../templates/templateCache';
 import { dotnet } from '../templates/templateService';
 import { addProjectReferences, projectReferencesOf } from '../project/projectReferences';
 import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
-import { isAspireAppHost } from '../debug/aspire/aspireAppHost';
+import { centralAppHostVersion, isAspireAppHost } from '../debug/aspire/aspireAppHost';
 import { showAppHostHints } from '../debug/aspire/aspireHints';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { SolutionService } from '../solution/solutionService';
@@ -243,7 +243,7 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
         }
     }
 
-    const style = appHostRegistrationStyle(readText(appHost));
+    const style = appHostRegistrationStyle(readText(appHost), centralAppHostVersion(path.dirname(appHost)));
     const entryFile = appHostEntryFile(appHost);
     const relativePath = path.relative(path.dirname(appHost), projectPath).split(path.sep).join('/');
     const registration = registerInAppHost(readText(entryFile), { name: nameOf(projectPath), relativePath }, style);
@@ -286,11 +286,15 @@ async function enlist(deps: OrchestrationDeps, projectPath: string, kind: 'web' 
 }
 
 /**
- * Writes the changed text; a file that can't be written (read-only: a lock, file permissions) gets its new lines named to add by
- * hand instead of a raw error. True when written
+ * Writes the changed text; a file that can't be written (read-only: a lock, file permissions) or is open with unsaved changes
+ * (written behind the editor, saving it would drop the new lines or the user's) gets its new lines named to add by hand
+ * instead of a raw error. True when written
  */
 function writeOrNameLines(file: string, before: string, after: string, byHand: { file: string; lines: string[] }[]): boolean {
     try {
+        if (vscode.workspace.textDocuments.some(document => document.isDirty && samePath(document.uri.fsPath, file))) {
+            throw new Error('open with unsaved changes');
+        }
         fs.writeFileSync(file, after);
         return true;
     } catch (error) {

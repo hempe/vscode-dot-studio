@@ -167,6 +167,17 @@ describe('dotnet tools', () => {
             ]);
         });
 
+        it('puts the old version back when installing the older one fails (the manifest keeps the tool)', async () => {
+            const { calls, run } = runner(['tool install dotnet-ef --version 8.0.0']);
+            const result = await updateTool('dotnet-ef', 'local', { cwd: '/r', run, from: '9.0.0', version: '8.0.0' });
+            expect(result.code).not.toBe(0);
+            expect(calls).toEqual([
+                'tool uninstall dotnet-ef @ /r',
+                'tool install dotnet-ef --version 8.0.0 @ /r',
+                'tool install dotnet-ef --version 9.0.0 @ /r',
+            ]);
+        });
+
         it('uninstalls from the manifest or globally', async () => {
             const { calls, run } = runner();
             await uninstallTool('dotnet-ef', 'local', { cwd: '/r', run });

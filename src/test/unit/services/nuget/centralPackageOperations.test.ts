@@ -223,6 +223,16 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
             expect(read(props())).toBe(before);
         });
 
+        test('a floating version (8.*) is not blocked: [8.*] is no version range and the restore would fail', async () => {
+            host.states.mockImplementation(async () => states({ LegacyPolly: '8.*' }));
+            const before = read(csproj('Legacy'));
+            const outcome = await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(read(csproj('Legacy'))).toBe(before);
+            expect(host.install).not.toHaveBeenCalled();
+            expect(outcome.results).toEqual([expect.objectContaining({ success: false })]);
+            expect(outcome.results[0].message).toContain('8.*');
+        });
+
         test('a VersionOverride gets the exact version in the project file, without a question', async () => {
             await setUpdatesBlocked('Newtonsoft.Json', [csproj('Override')], true, host);
             expect(host.ask).not.toHaveBeenCalled();

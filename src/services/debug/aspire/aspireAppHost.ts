@@ -55,7 +55,7 @@ const majorOf = (version: string | undefined) => {
 };
 
 /** The version Directory.Packages.props (the nearest one above the project) gives the AppHost package */
-function centralAppHostVersion(projectDir: string): string | undefined {
+export function centralAppHostVersion(projectDir: string): string | undefined {
     for (let dir = projectDir; ; dir = path.dirname(dir)) {
         const props = path.join(dir, 'Directory.Packages.props');
         if (fs.existsSync(props)) {

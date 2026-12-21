@@ -185,8 +185,8 @@ function readString(text: string, pos: number, end: number, prefix: string, quot
     pos += prefix.length;
     const literal: Token = { kind: 'literal', text: '"', start, end };
     out.push(literal);
-    if (quotes >= 3) {
-        // a raw string: ends at the same number of quotes; its holes are not read
+    if (quotes >= 3 && !verbatim) {
+        // a raw string: ends at the same number of quotes; its holes are not read (@"""a"" b" is verbatim, starting with an escaped quote)
         const close = text.indexOf('"'.repeat(quotes), pos + quotes);
         pos = close < 0 ? end : close + quotes;
         literal.end = pos;
