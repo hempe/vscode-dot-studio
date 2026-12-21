@@ -60,6 +60,12 @@ class ResxEditorSession {
             }),
             vscode.workspace.onDidChangeTextDocument(event => {
                 if (this.isGroupFile(event.document.uri)) {
+                    // Ctrl+Z / Ctrl+Y in this editor undoes its WorkspaceEdits in every file of the group, also after a save emptied
+                    // `edited`: a culture file it changes again is saved with the opened file (else it stayed dirty, unseen)
+                    const undoOrRedo = event.reason === vscode.TextDocumentChangeReason.Undo || event.reason === vscode.TextDocumentChangeReason.Redo;
+                    if (undoOrRedo && event.document !== this.document && event.document.isDirty) {
+                        this.edited.add(event.document.uri.toString());
+                    }
                     this.scheduleRefresh();
                 }
             }),

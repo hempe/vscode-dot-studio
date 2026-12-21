@@ -1,4 +1,4 @@
-const mockListeners: { onDidDelete?: () => void; onDidSave?: (document: unknown) => void } = {};
+const mockListeners: { onDidDelete?: () => void; onDidSave?: (document: unknown) => void; onDidChange?: (event: unknown) => void } = {};
 const mockWorkspace: { textDocuments: unknown[]; openTextDocument: (uri: { fsPath: string }) => Promise<unknown>; applyEdit: () => Promise<boolean> } = {
     textDocuments: [],
     openTextDocument: async () => { throw new Error('not set'); },
@@ -19,6 +19,7 @@ jest.mock('vscode', () => {
     return {
         RelativePattern,
         WorkspaceEdit,
+        TextDocumentChangeReason: { Undo: 1, Redo: 2 },
         Range,
         Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath, path: fsPath }) },
         l10n: { t: (message: string) => message },
@@ -29,7 +30,7 @@ jest.mock('vscode', () => {
                 onDidCreate: event,
                 onDidDelete: (listener: () => void) => { mockListeners.onDidDelete = listener; return disposable; },
             }),
-            onDidChangeTextDocument: event,
+            onDidChangeTextDocument: (listener: (event: unknown) => void) => { mockListeners.onDidChange = listener; return disposable; },
             onDidSaveTextDocument: (listener: (document: unknown) => void) => { mockListeners.onDidSave = listener; return disposable; },
             get textDocuments() { return mockWorkspace.textDocuments; },
             openTextDocument: (uri: { fsPath: string }) => mockWorkspace.openTextDocument(uri),
@@ -121,6 +122,42 @@ describe('ResxEditorProvider save of the culture files', () => {
         mockListeners.onDidSave?.(documents[neutralPath]);
         await settle();
         expect(fr.save).toHaveBeenCalledTimes(2);
+        fs.rmSync(folder, { recursive: true, force: true });
+    });
+
+    it('a culture file changed by Undo after a save (a rename undone) is listed as unsaved and saved with the next save', async () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'resx-undo-'));
+        fs.writeFileSync(path.join(folder, 'Strings.resx'), resx);
+        fs.writeFileSync(path.join(folder, 'Strings.de.resx'), resx);
+        const documentFor = (file: string) => {
+            const uri = { fsPath: file, path: file, scheme: 'file', toString: () => `file://${file}`, with: ({ path: other }: { path: string }) => documents[other].uri };
+            const document = { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: jest.fn(async () => { document.isDirty = false; return true; }) };
+            return document;
+        };
+        const neutralPath = path.join(folder, 'Strings.resx');
+        const dePath = path.join(folder, 'Strings.de.resx');
+        const documents: Record<string, ReturnType<typeof documentFor>> = { [neutralPath]: documentFor(neutralPath), [dePath]: documentFor(dePath) };
+        const de = documents[dePath];
+        mockWorkspace.textDocuments = Object.values(documents);
+        mockWorkspace.openTextDocument = async uri => documents[uri.fsPath];
+        const postMessage = jest.fn(async (_message: unknown) => true);
+        const panel = {
+            webview: { options: {}, html: '', postMessage, onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },
+            onDidDispose: () => ({ dispose: () => undefined }),
+        };
+        new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
+        const settle = () => new Promise(resolve => setTimeout(resolve, 100));
+        const lastState = () => (postMessage.mock.calls.map(call => call[0] as { type: string; state?: { unsaved: string[] } }).filter(message => message.type === 'state').pop())?.state;
+
+        // Ctrl+Z in the editor undoes the rename in Strings.resx and Strings.de.resx (one WorkspaceEdit): both are dirty again
+        de.isDirty = true;
+        mockListeners.onDidChange?.({ document: de, contentChanges: [{}], reason: 1 });
+        await settle();
+        expect(lastState()?.unsaved).toEqual(['Strings.de.resx']);
+
+        mockListeners.onDidSave?.(documents[neutralPath]);
+        await settle();
+        expect(de.save).toHaveBeenCalledTimes(1);
         fs.rmSync(folder, { recursive: true, force: true });
     });
 });
