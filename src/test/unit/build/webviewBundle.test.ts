@@ -117,6 +117,8 @@ describe('extension bundle', () => {
         'services/nuget/convertToCentralCommand.ts',
         'services/debug/attach/attachToProcess.ts',
         'services/debug/hotReload/startWithHotReload.ts',
+        'services/debug/container/containerLaunch.ts',
+        'services/debug/container/containerStart.ts',
     ])('loads %s when first used, not at activation', source => {
         expect(built.mainModules.length).toBeGreaterThan(0);
         expect(built.mainModules.filter(name => name.endsWith(source))).toEqual([]);

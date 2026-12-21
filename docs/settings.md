@@ -52,6 +52,7 @@ A new setting of the extension shows in the tab without further work: the page c
 | `shinobi.debug.console` | `integratedTerminal` | Where the program started by F5, Ctrl+F5, Start New Instance and startup profiles reads and writes the console: `integratedTerminal` (a VS Code terminal), `externalTerminal` (a console window of its own, like Visual Studio's console applications) or `internalConsole` (the Debug Console, which has no input). Applies to the next start. The Open VSX C# extension's debugger ignores it (always the Debug Console) |
 | `shinobi.debug.inlineValues` | `true` | While debugging C#, show the values of the stopped method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`), with both C# extensions ([Variable values in the editor](run-and-debug.md#variable-values-in-the-editor)). VS Code's `debug.inlineValues` set to `off` turns them off for every language. Off: only what the C# extension shows |
 | `shinobi.debug.checkDevCertificate` | `true` | When a project with an `https://` launch profile starts, check once per session whether the HTTPS development certificate is trusted and offer to trust it. Off: nothing is checked (the *Trust HTTPS Development Certificate* command still works) |
+| `shinobi.debug.containerEngine` | `auto` | The container engine of [Docker launch profiles](run-and-debug.md#docker-launch-profiles), like Visual Studio's Container runtime: `auto` takes Docker when it answers, else Podman; `docker` or `podman` always that one |
 
 ### Build
 

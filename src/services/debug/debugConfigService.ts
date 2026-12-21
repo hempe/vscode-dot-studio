@@ -23,6 +23,7 @@ import { findChromiumBrowser } from './blazor/chromiumBrowser';
 import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
 import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, isAspireAppHostFile } from './aspire/aspireAppHost';
 import { installedExtensions, showAppHostHints } from './aspire/aspireHints';
+import { CONTAINER_DEBUG_TYPE } from './container/containerDebugType';
 export type { LaunchProfile } from './launch/launchProfiles';
 
 const log = logger('DebugConfigService');
@@ -114,7 +115,7 @@ export class DebugConfigService {
             }
             const vscodeFolder = path.join(workspacePath, '.vscode');
             const startupConfig = readStartupConfig(path.join(vscodeFolder, 'launch.json'));
-            if (!startupConfig || !['coreclr', 'clr', 'mono', BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE, 'aspire'].includes(startupConfig.type)) {
+            if (!startupConfig || !['coreclr', 'clr', 'mono', BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE, 'aspire', CONTAINER_DEBUG_TYPE].includes(startupConfig.type)) {
                 return undefined;
             }
 
@@ -362,6 +363,21 @@ export class DebugConfigService {
         }
         const targetPath = await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
         const program = this.workspacePathVariable(targetPath, workspacePath);
+
+        // Visual Studio's Docker profile: built on the host, run (and debugged) in a container of the project's Dockerfile
+        if (profile?.container) {
+            const config = {
+                name,
+                type: CONTAINER_DEBUG_TYPE,
+                request: 'launch',
+                program,
+                projectPath: this.workspacePathVariable(projectPath, workspacePath),
+                launchSettingsProfile: profile.name,
+                cwd: `\${workspaceFolder}/${relativeProjectDir}`,
+                ...(preLaunchTask && { preLaunchTask }),
+            };
+            return { config, framework: selectedFramework, configuration, platform };
+        }
 
         const isNetFramework = isNetFrameworkTarget(selectedFramework);
 

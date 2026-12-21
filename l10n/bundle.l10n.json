@@ -1648,5 +1648,21 @@
   "Optional: the generator reads the keys of the model from it.": "Optional: the generator reads the keys of the model from it.",
   "Enable OpenAPI": "Enable OpenAPI",
   "Create as a partial view": "Create as a partial view",
-  "A component's name must start with an uppercase letter.": "A component's name must start with an uppercase letter."
+  "A component's name must start with an uppercase letter.": "A component's name must start with an uppercase letter.",
+  "{0} builds to {1}, outside its project and solution folders, the only folders the container sees.": "{0} builds to {1}, outside its project and solution folders, the only folders the container sees.",
+  "{0} has no Dockerfile ({1}), which its Docker launch profile builds.": "{0} has no Dockerfile ({1}), which its Docker launch profile builds.",
+  "{0} is installed but does not answer. Start it (Docker Desktop or the Docker service, or `podman machine start`) and start {1} again.": "{0} is installed but does not answer. Start it (Docker Desktop or the Docker service, or `podman machine start`) and start {1} again.",
+  "{0} was not found, which the setting shinobi.debug.containerEngine asks for. Install it or set the setting to auto.": "{0} was not found, which the setting shinobi.debug.containerEngine asks for. Install it or set the setting to auto.",
+  "{0} was not started.": "{0} was not started.",
+  "Building the container image of {0} failed. See the Container Tools output.": "Building the container image of {0} failed. See the Container Tools output.",
+  "Downloading the debugger for the container: {0}": "Downloading the debugger for the container: {0}",
+  "Neither Docker nor Podman was found. Install one of them to start {0} in a container.": "Neither Docker nor Podman was found. Install one of them to start {0} in a container.",
+  "No port of {0} is published to the host: set publishAllPorts or httpPort in its launch profile to open the browser.": "No port of {0} is published to the host: set publishAllPorts or httpPort in its launch profile to open the browser.",
+  "Starting {0} in a container": "Starting {0} in a container",
+  "Starting the container of {0} failed. See the Container Tools output.": "Starting the container of {0} failed. See the Container Tools output.",
+  "The debugger for the container (netcoredbg) could not be downloaded: {0}": "The debugger for the container (netcoredbg) could not be downloaded: {0}",
+  "The HTTPS development certificate could not be exported for the container, {0} starts with HTTP only.": "The HTTPS development certificate could not be exported for the container, {0} starts with HTTP only.",
+  "The launch configuration \"{0}\" names no project, program or launch profile. Set the startup project again.": "The launch configuration \"{0}\" names no project, program or launch profile. Set the startup project again.",
+  "The launch profile \"{0}\" of {1} is not a Docker profile in its launchSettings.json (any more). Choose the launch profile again.": "The launch profile \"{0}\" of {1} is not a Docker profile in its launchSettings.json (any more). Choose the launch profile again.",
+  "There is no debugger for containers on {0}: netcoredbg is built for x64 and Arm64 Linux only.": "There is no debugger for containers on {0}: netcoredbg is built for x64 and Arm64 Linux only."
 }

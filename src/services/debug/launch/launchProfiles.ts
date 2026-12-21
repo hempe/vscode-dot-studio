@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { logger } from '../../../core/logger';
 import { isRunnableProfile, readLaunchSettings } from '../../../parsers/launchSettingsRead';
+import { isContainerCommand } from '../container/containerProfile';
 
 const log = logger('launchProfiles');
 
@@ -12,11 +13,13 @@ export interface LaunchProfile {
     readonly applicationUrl?: string;
     readonly launchBrowser: boolean;
     readonly launchUrl?: string;
+    /** Visual Studio's Docker profile (`"commandName": "Docker"`): F5 runs the project in a container, see services/debug/container */
+    readonly container?: boolean;
 }
 
 /**
- * Profiles of Properties/launchSettings.json that `dotnet run` can launch (`commandName: "Project"`, in any case, see `isRunnableProfile`);
- * IIS Express, Docker and similar profiles don't apply
+ * Profiles of Properties/launchSettings.json that F5 can start: those `dotnet run` can launch (`commandName: "Project"`, in any case, see
+ * `isRunnableProfile`) and Visual Studio's Docker profiles (in a container); IIS Express and similar profiles don't apply
  */
 export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
     const launchSettingsPath = path.join(projectDir, 'Properties', 'launchSettings.json');
@@ -29,7 +32,7 @@ export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
         log.warn(`Ignoring ${launchSettingsPath}: ${problem}`);
     }
     return settings.profiles
-        .filter(isRunnableProfile)
+        .filter(profile => isRunnableProfile(profile) || isContainerCommand(profile.commandName))
         .map(profile => ({
             name: profile.name,
             commandLineArgs: profile.commandLineArgs,
@@ -37,6 +40,7 @@ export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
             applicationUrl: profile.applicationUrl,
             launchBrowser: profile.launchBrowser,
             launchUrl: profile.launchUrl,
+            ...(isContainerCommand(profile.commandName) && { container: true }),
         }));
 }
 

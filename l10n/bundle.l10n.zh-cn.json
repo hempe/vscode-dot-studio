@@ -1648,5 +1648,21 @@
   "Optional: the generator reads the keys of the model from it.": "可选：生成器从中读取模型的键。",
   "Enable OpenAPI": "启用 OpenAPI",
   "Create as a partial view": "创建为分部视图",
-  "A component's name must start with an uppercase letter.": "组件名称必须以大写字母开头。"
+  "A component's name must start with an uppercase letter.": "组件名称必须以大写字母开头。",
+  "{0} builds to {1}, outside its project and solution folders, the only folders the container sees.": "{0} 生成到 {1}，位于其项目和解决方案文件夹之外，而容器只能看到这两个文件夹。",
+  "{0} has no Dockerfile ({1}), which its Docker launch profile builds.": "{0} 没有 Dockerfile（{1}），而其 Docker 启动配置文件需要生成它。",
+  "{0} is installed but does not answer. Start it (Docker Desktop or the Docker service, or `podman machine start`) and start {1} again.": "{0} 已安装但没有响应。请启动它（Docker Desktop 或 Docker 服务，或 `podman machine start`），然后再次启动 {1}。",
+  "{0} was not found, which the setting shinobi.debug.containerEngine asks for. Install it or set the setting to auto.": "未找到设置 shinobi.debug.containerEngine 所要求的 {0}。请安装它，或将该设置改为 auto。",
+  "{0} was not started.": "{0} 未启动。",
+  "Building the container image of {0} failed. See the Container Tools output.": "生成 {0} 的容器映像失败。请查看 Container Tools 输出。",
+  "Downloading the debugger for the container: {0}": "正在下载容器所用的调试器：{0}",
+  "Neither Docker nor Podman was found. Install one of them to start {0} in a container.": "未找到 Docker 或 Podman。请安装其中之一，以便在容器中启动 {0}。",
+  "No port of {0} is published to the host: set publishAllPorts or httpPort in its launch profile to open the browser.": "{0} 没有向主机发布任何端口：请在其启动配置文件中设置 publishAllPorts 或 httpPort，以便打开浏览器。",
+  "Starting {0} in a container": "正在容器中启动 {0}",
+  "Starting the container of {0} failed. See the Container Tools output.": "启动 {0} 的容器失败。请查看 Container Tools 输出。",
+  "The debugger for the container (netcoredbg) could not be downloaded: {0}": "无法下载容器所用的调试器（netcoredbg）：{0}",
+  "The HTTPS development certificate could not be exported for the container, {0} starts with HTTP only.": "无法为容器导出 HTTPS 开发证书，{0} 将仅以 HTTP 启动。",
+  "The launch configuration \"{0}\" names no project, program or launch profile. Set the startup project again.": "启动配置“{0}”未指定项目、程序或启动配置文件。请重新设置启动项目。",
+  "The launch profile \"{0}\" of {1} is not a Docker profile in its launchSettings.json (any more). Choose the launch profile again.": "{1} 的启动配置文件“{0}”（已）不是其 launchSettings.json 中的 Docker 配置文件。请重新选择启动配置文件。",
+  "There is no debugger for containers on {0}: netcoredbg is built for x64 and Arm64 Linux only.": "{0} 上没有用于容器的调试器：netcoredbg 仅为 x64 和 Arm64 Linux 构建。"
 }

@@ -227,5 +227,10 @@
   "submenu.shinobi.solutionExplorer.addToProject.label": "Add",
   "submenu.shinobi.solutionExplorer.addToMsbuildProject.label": "Add",
   "submenu.shinobi.solutionExplorer.addToFolder.label": "Add",
-  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "Service Reference..."
+  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "Service Reference...",
+  "debugger.dotnet-container.label": ".NET in a container (Docker launch profile)",
+  "config.shinobi.debug.containerEngine.markdownDescription": "The container engine that starts Docker launch profiles (`\"commandName\": \"Docker\"` in `launchSettings.json`), like Visual Studio's Container runtime option: `auto` takes Docker when it answers, else Podman.",
+  "config.shinobi.debug.containerEngine.enumDescription.0": "Docker when it answers, else Podman",
+  "config.shinobi.debug.containerEngine.enumDescription.1": "Always Docker",
+  "config.shinobi.debug.containerEngine.enumDescription.2": "Always Podman"
 }

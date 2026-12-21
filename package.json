@@ -79,6 +79,7 @@
     "onLanguage:http",
     "onDebugResolve:coreclr",
     "onDebugResolve:dotnet-run",
+    "onDebugResolve:dotnet-container",
     "onView:shinobi-solution-webview",
     "onView:shinobi.endpointsExplorer"
   ],
@@ -89,6 +90,11 @@
       {
         "type": "dotnet-run",
         "label": "%debugger.dotnet-run.label%",
+        "hiddenWhen": "true"
+      },
+      {
+        "type": "dotnet-container",
+        "label": "%debugger.dotnet-container.label%",
         "hiddenWhen": "true"
       }
     ],
@@ -254,6 +260,21 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.shinobi.debug.inlineValues.markdownDescription%"
+          },
+          "shinobi.debug.containerEngine": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "docker",
+              "podman"
+            ],
+            "enumDescriptions": [
+              "%config.shinobi.debug.containerEngine.enumDescription.0%",
+              "%config.shinobi.debug.containerEngine.enumDescription.1%",
+              "%config.shinobi.debug.containerEngine.enumDescription.2%"
+            ],
+            "default": "auto",
+            "markdownDescription": "%config.shinobi.debug.containerEngine.markdownDescription%"
           }
         }
       },

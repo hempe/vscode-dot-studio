@@ -52,6 +52,7 @@ import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution
 import { isSolutionFilter } from './services/solution/solutionFilter';
 import { recordPendingOpen } from './services/solution/pendingOpen';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { CONTAINER_DEBUG_TYPE } from './services/debug/container/containerDebugType';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { solutionForProject } from './services/solution/solutionForProject';
 import { Settings } from './services/shared/settings';
@@ -492,6 +493,21 @@ export function activate(context: vscode.ExtensionContext) {
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
+        // A Docker launch profile: built and debugged in a container (its code loads on the first start)
+        vscode.debug.registerDebugConfigurationProvider(CONTAINER_DEBUG_TYPE, {
+            resolveDebugConfigurationWithSubstitutedVariables: async (_folder, config) => (await features.containerLaunch()).resolveContainerConfiguration(config),
+        }),
+        vscode.debug.registerDebugAdapterDescriptorFactory(CONTAINER_DEBUG_TYPE, {
+            createDebugAdapterDescriptor: async session => (await features.containerLaunch()).createContainerAdapter(session),
+        }),
+        vscode.debug.registerDebugAdapterTrackerFactory(CONTAINER_DEBUG_TYPE, {
+            createDebugAdapterTracker: async session => (await features.containerLaunch()).containerTracker(session),
+        }),
+        vscode.debug.onDidTerminateDebugSession(session => {
+            if (session.type === CONTAINER_DEBUG_TYPE) {
+                void features.containerLaunch().then(launch => launch.sessionEnded(session));
+            }
+        }),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(

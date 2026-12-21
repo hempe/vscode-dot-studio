@@ -464,12 +464,42 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
             expect(startup().launchSettingsProfile).toBe('Staging (no browser)');
         });
 
-        it('offers a profile choice only for several Project profiles', () => {
+        it('offers a profile choice only for several Project or Docker profiles', () => {
             expect(DebugConfigService.hasLaunchProfileChoice(projectPath)).toBe(true);
 
             fs.rmSync(path.join(env.workspacePath, 'App', 'Properties'), { recursive: true });
-            writeLaunchSettings({ App: { commandName: 'Project' }, Docker: { commandName: 'Docker' } });
+            writeLaunchSettings({ App: { commandName: 'Project' }, 'IIS Express': { commandName: 'IISExpress' } });
             expect(DebugConfigService.hasLaunchProfileChoice(projectPath)).toBe(false);
+
+            fs.rmSync(path.join(env.workspacePath, 'App', 'Properties'), { recursive: true });
+            writeLaunchSettings({ App: { commandName: 'Project' }, Docker: { commandName: 'Docker' } });
+            expect(DebugConfigService.hasLaunchProfileChoice(projectPath)).toBe(true);
+            expect(DebugConfigService.launchProfileNames(projectPath)).toEqual(['App', 'Docker']);
+        });
+
+        it('starts a Docker profile in a container: our own debug type, with the project and the host\'s build output', async () => {
+            fs.rmSync(path.join(env.workspacePath, 'App', 'Properties'), { recursive: true });
+            writeLaunchSettings({
+                App: { commandName: 'Project' },
+                'Container (Dockerfile)': { commandName: 'Docker', launchBrowser: true, launchUrl: '{Scheme}://{ServiceHost}:{ServicePort}', publishAllPorts: true },
+            });
+            env.pick = 'Container (Dockerfile)';
+
+            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+
+            expect(startup()).toEqual({
+                name: 'Startup',
+                type: 'dotnet-container',
+                request: 'launch',
+                program: '${workspaceFolder}/App/bin/Debug/net10.0/App.dll',
+                projectPath: '${workspaceFolder}/App/App.csproj',
+                launchSettingsProfile: 'Container (Dockerfile)',
+                cwd: '${workspaceFolder}/App',
+                preLaunchTask: 'StartupPreBuild',
+            });
+            // still the startup project, F5 builds it on the host first
+            expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+            expect(DebugConfigService.getStartupLaunchProfile()).toBe('Container (Dockerfile)');
         });
 
         it('changing the profile of the startup project marks the current one and keeps the framework', async () => {
@@ -491,7 +521,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         it('uses the only Project profile without asking', async () => {
             fs.rmSync(path.join(env.workspacePath, 'App', 'Properties'), { recursive: true });
-            writeLaunchSettings({ App: { commandName: 'Project' }, Docker: { commandName: 'Docker' } });
+            writeLaunchSettings({ App: { commandName: 'Project' }, 'IIS Express': { commandName: 'IISExpress' } });
 
             await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
 

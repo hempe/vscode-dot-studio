@@ -227,5 +227,10 @@
   "submenu.shinobi.solutionExplorer.addToProject.label": "添加",
   "submenu.shinobi.solutionExplorer.addToMsbuildProject.label": "添加",
   "submenu.shinobi.solutionExplorer.addToFolder.label": "添加",
-  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "服务引用..."
+  "command.shinobi.solutionExplorer.addToProject.addServiceReference.title": "服务引用...",
+  "debugger.dotnet-container.label": "容器中的 .NET（Docker 启动配置文件）",
+  "config.shinobi.debug.containerEngine.markdownDescription": "启动 Docker 启动配置文件（`launchSettings.json` 中的 `\"commandName\": \"Docker\"`）的容器引擎，与 Visual Studio 的“容器运行时”选项相同：`auto` 在 Docker 有响应时使用 Docker，否则使用 Podman。",
+  "config.shinobi.debug.containerEngine.enumDescription.0": "Docker 有响应时使用 Docker，否则使用 Podman",
+  "config.shinobi.debug.containerEngine.enumDescription.1": "始终使用 Docker",
+  "config.shinobi.debug.containerEngine.enumDescription.2": "始终使用 Podman"
 }

@@ -54,7 +54,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | HTTPS development certificate prompt | Offers to trust it when an `https://` profile starts | ✅ |
 | Publish: Folder, Azure App Service, container registry, FTP, IIS Web Deploy | Folder and container registry profiles (.NET SDK container build: registry, image name, tag, base image, runtime; also to a `.tar.gz` file) shared with Visual Studio; Dockerfile-built container profiles, Azure App Service, FTP and IIS are listed and publish from Visual Studio | ≈ |
 | Remote debugging over SSH | Not a Visual Studio feature for .NET either (it attaches over SSH) | ❌ |
-| Docker launch profiles | Written by hand | ❌ |
+| Docker launch profiles | F5 and Ctrl+F5 on a `Docker` profile build the Dockerfile's base stage and run and debug the app in a container (fast mode, debugger netcoredbg), with Docker or Podman; Docker Compose (`.dcproj`) does not start yet ([Run & Debug](run-and-debug.md#docker-launch-profiles)) | ≈ |
 
 ## NuGet
 
@@ -117,7 +117,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 ## Planned, and what changes it
 
 - **Planned:** per-framework packages for multi-targeted projects ([the roadmap](roadmap.md#per-framework-packages-hard-and-error-prone-so-last)), only if the team's real project files need it.
-- **To be built when someone opens an issue:** Solution Explorer search, the Configure Service Reference dialog, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
+- **To be built when someone opens an issue:** Solution Explorer search, the Configure Service Reference dialog, scaffolding, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together

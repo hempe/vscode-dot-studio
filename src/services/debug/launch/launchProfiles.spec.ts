@@ -33,6 +33,13 @@ describe('readLaunchProfiles', () => {
         expect(readLaunchProfiles(dir).map(profile => profile.name)).toEqual(['lower']);
     });
 
+    it('reads Visual Studio\'s Docker profiles too (they start in a container), marked as such', () => {
+        write('{ "profiles": { "http": { "commandName": "Project" }, "Container (Dockerfile)": { "commandName": "Docker", "launchBrowser": true }, "iis": { "commandName": "IISExpress" } } }');
+
+        const profiles = readLaunchProfiles(dir);
+        expect(profiles.map(profile => [profile.name, profile.container])).toEqual([['http', undefined], ['Container (Dockerfile)', true]]);
+    });
+
     it('returns no profiles for a malformed file', () => {
         write('{ "profiles": ');
 

@@ -125,6 +125,14 @@ export const serviceReferences = () => import(/* webpackChunkName: "service-refe
 export const grpcReferences = () => import(/* webpackChunkName: "service-references" */ '../services/grpc/grpcReferenceService');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');
+/** F5 and Ctrl+F5 on a Docker launch profile: the project in a container */
+export const containerLaunch = lazy(async () => {
+    const launch = await import(/* webpackChunkName: "container-launch" */ '../services/debug/container/containerLaunch');
+    if (context && !launch.storageDir) {
+        launch.setStorageDir(context.globalStorageUri.fsPath);
+    }
+    return launch;
+});
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */

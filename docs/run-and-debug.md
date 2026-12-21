@@ -26,7 +26,7 @@ Profiles from `Properties/launchSettings.json` with `"commandName": "Project"` a
 - **Set Launch Profile...** on the startup project picks another one.
 - Edits to `launchSettings.json` are picked up; a removed or renamed profile falls back to another.
 
-IIS Express, Docker and similar profiles don't apply.
+Visual Studio's Docker profiles (`"commandName": "Docker"`) are offered too and start the project in a container, see [Docker launch profiles](#docker-launch-profiles). IIS Express and similar profiles don't apply.
 
 ## Starting
 
@@ -249,6 +249,40 @@ The first time, when the solution has no AppHost or no ServiceDefaults, it asks 
 Run on a second project, it only registers it in the AppHost and does steps 3 and 4: no second AppHost, and the startup project stays. A project already registered is not added again. With several AppHosts or ServiceDefaults in the solution it asks which one.
 
 When the Aspire templates are missing it offers `dotnet new install Aspire.ProjectTemplates` (in Visual Studio they come with the Aspire workload). Creating the projects restores their packages, so it needs the NuGet feed.
+
+## Docker launch profiles
+
+A profile with `"commandName": "Docker"` in `launchSettings.json` (the one Visual Studio's Add > Docker Support writes, `Container (Dockerfile)` or `Docker`) runs the project in a container, as Visual Studio's Container Tools do in their fast mode. Choose it like any profile (Set as Startup Project, Set Launch Profile..., the status bar), then:
+
+- **F5** builds the project on your machine (the `StartupPreBuild` task), builds the Dockerfile's first stage (`base`, or the stage of `ContainerFastModeStage` / `DockerfileFastModeStage` in the project file) as the image `<project>:dev`, and starts a container named after the project with the project folder mounted at `/app` and the solution folder at `/src`. The app runs from your build output in the container, under the debugger: breakpoints, stepping and variables work as on your machine. The progress is in a notification and the commands with their output in the **Container Tools** output (View > Output); the app's output is in the Debug Console.
+- **Ctrl+F5** does the same without the debugger.
+- With `launchBrowser`, the browser opens at `launchUrl` once the app says it listens; `{Scheme}`, `{ServiceHost}` (localhost) and `{ServicePort}` (the host port) are filled in as in Visual Studio.
+- **Stop** ends the app and removes the container. The image stays, so the next start is quick.
+
+What the profile and the project file set:
+
+| | |
+|---|---|
+| `publishAllPorts` | The Dockerfile's `EXPOSE` ports to random host ports (`-P`); the browser gets the one the app's HTTP (or HTTPS) port was given |
+| `httpPort`, `sslPort` | Host ports mapped to the app's HTTP and HTTPS ports in the container: `ASPNETCORE_HTTP_PORTS` / `ASPNETCORE_HTTPS_PORTS` (or `ASPNETCORE_URLS`) of the profile, else the Dockerfile's first and second `EXPOSE`, else 80 and 443 |
+| `useSSL` | HTTPS (by default when there is an `sslPort`): your HTTPS development certificate is exported for the container (`dotnet dev-certs https -ep`, a new password each start, kept in the extension's storage) and given to Kestrel; when that fails the app starts with HTTP only and a warning says so |
+| `environmentVariables` | The container's environment, over `ASPNETCORE_ENVIRONMENT=Development` |
+| `containerRunEnvironmentFiles` | `.env` files (separated by `;`, relative to the project) passed with `--env-file` |
+| `containerRunArguments` (or `DockerfileRunArguments` in the project file) | More arguments for `docker run`, such as `--memory 512m` |
+| `commandLineArgs`, `workingDirectory` | The app's arguments and its folder in the container (default `/app`) |
+| `DockerfileFile`, `DockerfileContext` (project file) | Another Dockerfile, another build context (relative to the project; by default the solution folder, which Visual Studio's Dockerfiles expect) |
+
+Your user secrets are mounted read-only, so an app in Development reads them as on your machine.
+
+**Docker or Podman.** The engine is Docker when it answers, else Podman (Visual Studio's Container runtime: Auto). The setting `shinobi.debug.containerEngine` (`auto`, `docker`, `podman`) forces one. When none answers, a message says whether to install one or to start it (Docker Desktop, the Docker service, `podman machine start`). Podman takes the same commands; it was not tried yet, and on hosts with SELinux its mounts may need relabelling (`containerRunArguments` cannot do that for the mounts the extension adds).
+
+**The debugger in the container** is [netcoredbg](https://github.com/Samsung/netcoredbg) (MIT), the Open VSX C# extension's debugger, whatever C# extension you use: Microsoft's debugger (vsdbg) answers only Microsoft's C# extension, which cannot reach into a container this way. The first F5 downloads netcoredbg 3.1.2 for Linux (x64 or Arm64, like the engine) from its GitHub releases into the extension's storage (once, about 4 MB); it is mounted read-only at `/remote_debugger` and talks to VS Code through `docker exec`. Its limits:
+
+- The image needs glibc 2.34 or later: the .NET 8 and later images (Debian 12, Ubuntu 24.04, Azure Linux) have it. **Alpine images** (musl) cannot be debugged; Ctrl+F5 works.
+- Debugging works as with the Open VSX C# extension (netcoredbg): no Hot Reload, no Edit and Continue, no `launchSettingsProfile` of its own (the extension passes the profile's settings to the container).
+- A `console` setting does not apply: the app's output goes to the Debug Console, without input.
+
+**Not like Visual Studio (yet):** only fast mode: in Release too, your build output runs in the base stage (Visual Studio builds the whole Dockerfile there). The container is removed on Stop (Visual Studio keeps it running for the next start). No Containers window: use `docker ps` or the Docker / Container Tools extensions. Docker Compose projects (`.dcproj`) show in the Solution Explorer and build, but do not start yet. On Windows (Docker Desktop or Podman Desktop with Linux containers) this is not tested yet: the paths of your build output are mapped to the container's, and the debugger finds the sources by the paths in the build's symbols.
 
 ## HTTPS development certificate
 
