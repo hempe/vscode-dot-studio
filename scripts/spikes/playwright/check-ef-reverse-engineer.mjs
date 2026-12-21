@@ -16,7 +16,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check,
+    prepareFixture, launch, openSolutionExplorer, expandPath, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName,
 } from './lib.mjs';
 
 const ws = prepareFixture('reverse-engineer');
@@ -45,7 +45,34 @@ const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
     const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
-    const ef = path => ['Entity Framework', ...path];
+    /** Entity Framework > <item> of Shop.Data, opening the submenu as menuLabels does (a hover alone left it closed here, twice) */
+    const efMenu = async ([label]) => {
+        const menus = win.locator('.context-view .monaco-menu:visible');
+        const itemIn = (menu, text) => menu.locator('.action-item').filter({ has: win.locator('.action-label', { hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).last();
+        await rowByName(tree, 'Shop.Data').click({ button: 'right' });
+        await menus.first().waitFor({ timeout: 8000 });
+        await win.waitForTimeout(600);
+        const sub = itemIn(menus.first(), 'Entity Framework');
+        for (let i = 0; i < 4 && await menus.count() < 2; i++) {
+            if (i > 0) {
+                // A hover on the same spot moves nothing: off the item first, then back
+                const box = await sub.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+            }
+            await sub.hover();
+            if (i > 0) await win.keyboard.press('ArrowRight');
+            for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
+        }
+        const item = itemIn(menus.last(), label);
+        await item.waitFor({ timeout: 8000 }).catch(async error => {
+            const seen = [];
+            for (const menu of await menus.all()) seen.push((await menu.locator('.action-label').allTextContents()).map(t => t.trim()).filter(Boolean));
+            throw new Error(`${error.message.split('\n')[0]}: no ${label} in the menus ${JSON.stringify(seen)}`);
+        });
+        await win.waitForTimeout(400);
+        await item.click();
+    };
     await expandPath(win, tree, ['Shop']);
     await settle(win, tree);
 
@@ -55,7 +82,7 @@ try {
     });
 
     await part('reverse engineer', async () => {
-        await contextMenu(win, tree, 'Shop.Data', ef(['Reverse Engineer...']));
+        await efMenu(['Reverse Engineer...']);
         const wiz = await findFrame(win, /Database provider/, 60);
         await wiz.getByRole('heading', { name: 'Reverse Engineer' }).waitFor({ timeout: 30000 });
         check('the tab is Reverse Engineer: Shop.Data', (await editorTabs(win)).some(tab => /Reverse Engineer: Shop\.Data/.test(tab)), JSON.stringify(await editorTabs(win)));
@@ -65,9 +92,9 @@ try {
         await wiz.locator('#provider').click();
         await wiz.getByRole('option', { name: 'SQLite', exact: true }).click();
         check('SQLite has Browse... for the database file', await wiz.getByRole('button', { name: 'Browse...' }).isVisible());
-        check('Next waits for a connection string', await wiz.getByRole('button', { name: 'Next' }).isDisabled());
+        check('Next waits for a connection string', await wiz.getByRole('button', { name: 'Next', exact: true }).isDisabled());
         await wiz.locator('#connection').fill(`Data Source=${dbFile}`);
-        await wiz.getByRole('button', { name: 'Next' }).click();
+        await wiz.getByRole('button', { name: 'Next', exact: true }).click();
 
         const tool = await modal(win, 120);
         check('efcpt is missing: install efcpt 10.x (the project targets net10.0) for the repository or globally',
@@ -92,14 +119,14 @@ try {
         await wiz.locator('#object-filter').fill('');
         await wiz.getByLabel('AuditLog', { exact: true }).uncheck();
         check('3 of 4 selected', /3 of 4 selected/.test(await wiz.locator('.status').innerText()), await wiz.locator('.status').innerText());
-        await wiz.getByRole('button', { name: 'Next' }).click();
+        await wiz.getByRole('button', { name: 'Next', exact: true }).click();
 
         await wiz.getByRole('heading', { name: 'Options' }).waitFor({ timeout: 15000 });
         check('the DbContext is named after shop.db, the namespace is the project\'s',
             await wiz.locator('#contextName').inputValue() === 'ShopContext' && await wiz.locator('#rootNamespace').inputValue() === 'Shop.Data',
             `${await wiz.locator('#contextName').inputValue()} / ${await wiz.locator('#rootNamespace').inputValue()}`);
         await wiz.locator('#contextName').fill('1Shop');
-        check('a name that is no C# identifier is refused, Generate waits', await wiz.locator('.problem').count() === 1 && await wiz.getByRole('button', { name: 'Generate' }).isDisabled(),
+        check('a name that is no C# identifier is refused, Generate waits', await wiz.locator('.problem').count() === 1 && await wiz.getByRole('button', { name: 'Generate', exact: true }).isDisabled(),
             await wiz.locator('.problem').allInnerTexts().then(t => t.join(' | ')));
         await wiz.locator('#contextName').fill('ShopContext');
         await wiz.locator('#entitiesPath').fill('Entities');
@@ -107,7 +134,7 @@ try {
         check('the sub-namespaces say what empty gives', /empty: Shop\.Data\.Entities/.test(await wiz.locator('.field', { has: wiz.locator('#modelNamespace') }).innerText())
             && /empty: Shop\.Data\.Data/.test(await wiz.locator('.field', { has: wiz.locator('#contextNamespace') }).innerText()), await wiz.locator('.field', { has: wiz.locator('#modelNamespace') }).innerText());
         await wiz.locator('#data-annotations').check();
-        await wiz.getByRole('button', { name: 'Generate' }).click();
+        await wiz.getByRole('button', { name: 'Generate', exact: true }).click();
 
         const pkg = await modal(win, 300);
         check('asks before adding the provider package, with its version (EF Core 10)', !!pkg && /The generated code needs the SQLite provider package\. Add it to Shop\.Data\?/.test(pkg.text)
@@ -147,7 +174,7 @@ try {
         const change = new DatabaseSync(dbFile);
         change.exec('ALTER TABLE Customers ADD COLUMN Phone TEXT;');
         change.close();
-        await contextMenu(win, tree, 'Shop.Data', ef(['Refresh from Database']));
+        await efMenu(['Refresh from Database']);
         const customer = join(data, 'Entities', 'Customer.cs');
         check('Refresh writes the new column into Customer.cs', await until(() => /public string\? Phone \{ get; set; \}/.test(read(customer)), 300), read(customer));
         check('says so', !!await waitForToast(win, /The code of Shop\.Data was generated again from the database/, 60));
@@ -158,21 +185,21 @@ try {
     });
 
     await part('wizard again', async () => {
-        await contextMenu(win, tree, 'Shop.Data', ef(['Reverse Engineer...']));
+        await efMenu(['Reverse Engineer...']);
         const wiz = await findFrame(win, /Database provider/, 60);
         await wiz.locator('#connection').waitFor({ timeout: 30000 });
         check('the configuration is named, the connection of this machine is filled in (SQLite)', /with the choices in efpt\.config\.json/.test(await wiz.locator('.note').innerText())
             && await wiz.locator('#connection').inputValue() === `Data Source=${dbFile}` && /SQLite/.test(await wiz.locator('#provider').innerText()),
             `${await wiz.locator('.note').innerText()} / ${await wiz.locator('#connection').inputValue()}`);
-        await wiz.getByRole('button', { name: 'Next' }).click();
+        await wiz.getByRole('button', { name: 'Next', exact: true }).click();
         await wiz.getByRole('heading', { name: 'Choose Database Objects' }).waitFor({ timeout: 120000 });
         const checked = await wiz.locator('ul.checklist li:has(input)').evaluateAll(items => items.map(li => `${li.textContent.trim()}${li.querySelector('input').checked ? ' [x]' : ' [ ]'}`));
         check('the objects of the file are checked, AuditLog is not', JSON.stringify(checked) === JSON.stringify(['AuditLog [ ]', 'Customers [x]', 'Orders [x]', 'BigOrders [x]']), JSON.stringify(checked));
-        await wiz.getByRole('button', { name: 'Next' }).click();
+        await wiz.getByRole('button', { name: 'Next', exact: true }).click();
         await wiz.getByRole('heading', { name: 'Options' }).waitFor({ timeout: 15000 });
         check('with its options', await wiz.locator('#entitiesPath').inputValue() === 'Entities' && await wiz.locator('#contextPath').inputValue() === 'Data'
             && await wiz.locator('#data-annotations').isChecked() && await wiz.locator('#contextName').inputValue() === 'ShopContext', await wiz.locator('#entitiesPath').inputValue());
-        await wiz.getByRole('button', { name: 'Cancel' }).click();
+        await wiz.getByRole('button', { name: 'Cancel', exact: true }).click();
         check('Cancel closes the tab', await until(async () => !(await editorTabs(win)).some(tab => /Reverse Engineer/.test(tab)), 15), JSON.stringify(await editorTabs(win)));
     });
 } finally {
