@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 
 const env = {
     workspacePath: '',
@@ -17,8 +17,6 @@ const env = {
     /** The AppHosts the Aspire hints were shown for */
     hintsShown: [] as string[],
 };
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
 jest.mock('vscode', () => ({
     workspace: {

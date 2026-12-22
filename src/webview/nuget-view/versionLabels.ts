@@ -1,5 +1,4 @@
-import type { InstalledPackage, PackageVersionSource, ProjectInfo } from '../../services/nuget/types';
-import type { LocalNuGetPackage } from './shared';
+import type { InstalledPackage, PackageVersionSource, ProjectInfo, LocalNuGetPackage } from '../../types/nuget';
 import { t } from '../shared/i18n';
 
 /**

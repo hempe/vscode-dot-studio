@@ -8,7 +8,7 @@ import { NodeIdString } from '../../../types/nodeId';
 import { NodeType, ProjectNode } from '../../../types';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
 import { UICmd } from '../../../types/commands/ui';
-import { sendToBackend } from '../../nuget-view/shared';
+import { sendToBackend } from '../../shared/backend';
 import { canDrop, dropNodeIndex, DropNode, isDraggable } from '../../../core/dropRules';
 import { DiagnosticsHint } from './DiagnosticsHint';
 import { describeMarker } from './TreeNode/diagnosticMarker';

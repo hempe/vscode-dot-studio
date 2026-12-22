@@ -1,15 +1,13 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 
 jest.mock('vscode', () => ({
     window: { createOutputChannel: () => ({ appendLine: () => { } }) },
 }), { virtual: true });
 
 import { createSolutionWithProject } from '../../../../services/templates/templateService';
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 const consoleTemplate = { identity: 'Microsoft.Common.Console.CSharp', name: 'Console App', shortName: 'console', description: '', language: 'C#', type: 'project', tags: [], options: [] };
 
 describe('createSolutionWithProject (Visual Studio\'s "Create a new project")', () => {

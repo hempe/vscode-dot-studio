@@ -67,11 +67,11 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
   - [x] **Unit tests:** every sleep followed by an assertion waits for the condition (`waitFor` from `@testing-library/react`) or uses fake timers (the debounce managers, the tree's icon and hover tests); the pauses that stay (simulated work in a mock, a check that nothing happens, a flush of fully mocked promises) say why with `// deliberate:`. The unit-test half of the guard is `src/test/unit/build/noFixedWaits.test.ts`
   - **Playwright:** every `waitForTimeout` followed by a single `check` becomes a wait for the state (`waitFor`, `waitForFileContent`, a polling helper in `lib.mjs`); pauses inside polling loops and the short pauses that let VS Code settle before an input stay, each with a comment saying why
   - **A guard test** (like the README and bundle tests) that fails on a new "fixed wait, then one assertion" in unit tests and checks, with an allow-comment for the deliberate cases, so it doesn't creep back
-- [ ] **Tests that need dotnet are named so**, so a fast run (`npm run test:fast`) can leave them out
-- [ ] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it), `merge=union` for `CHANGELOG.md`
-- [ ] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test
-- [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
-- [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
+- [x] **Tests that need dotnet are named so**, so a fast run (`npm run test:fast`) can leave them out (done 2026-12-22: whole files `*.dotnet.test.ts` / `*.msbuild.test.ts`, single tests `withDotnet` from `testSupport/dotnet.ts`; `dotnetTestNames.test.ts` keeps it so)
+- [x] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it; done 2026-12-22: `npm run sort:l10n`, `l10nSorted.test.ts`, also `package.nls*.json`), `merge=union` for `CHANGELOG.md` (only there; DEVELOPER.md, "Merging", says why)
+- [x] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test (done 2026-12-22: `dependencyRules.test.ts`, 8 rules plus the lazy features, a baseline of 87 imports)
+- [x] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files (done 2026-12-22: 23 features, every source file, jest test and check mapped, `featureMap.test.ts` keeps it so; a change in `services/resx` selects 4 of 454 jest files and 1 check, `Project.ts` 129 and 16, `Solution.ts` 96 and 7)
+- [x] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel` (done 2026-12-22: the NuGet model types with `LocalNuGetPackage` in `types/nuget.ts`, `sendToBackend` in `webview/shared/backend.ts`, `sendToUi` in `webview/providers/post.ts`; the refactorings get the form from `features/loaders.ts`; the dependency baseline went from 87 to 63)
 
 **Small follow-ups found along the way**
 

@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { PackageSource } from './types';
+import { PackageSource } from '../../types/nuget';
 import { xmlAttribute } from './configXml';
 import { t } from '../../core/i18n';
 

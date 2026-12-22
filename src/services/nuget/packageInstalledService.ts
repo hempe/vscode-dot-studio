@@ -2,7 +2,7 @@ import * as path from 'path';
 import { execDotnet } from './dotnetCli';
 import * as fs from 'fs';
 import { logger } from '../../core/logger';
-import { BasicInstalledPackage, InstalledPackage, ProjectInfo, NuGetPackage } from './types';
+import { BasicInstalledPackage, InstalledPackage, ProjectInfo, NuGetPackage } from '../../types/nuget';
 import { PackageSharedService } from './packageSharedService';
 import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';

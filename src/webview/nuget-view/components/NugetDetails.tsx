@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { LocalNuGetPackage } from "../shared";
-import { PackageAdvisory } from "../../../services/nuget/types";
+import { LocalNuGetPackage, PackageAdvisory } from "../../../types/nuget";
 import NugetReadme from "./NugetReadme";
 import NugetDetail from "./NugetDetail";
 import { t } from "../../shared/i18n";

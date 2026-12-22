@@ -6,7 +6,7 @@ import { t } from '../../core/i18n';
 import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageOperationsService } from './packageOperationsService';
-import { PackageOperationResult } from './types';
+import { PackageOperationResult } from '../../types/nuget';
 import { centralFiles } from './centralPackages';
 import { applyPackageEdits, declaredGlobals, importChain } from './centralPackageFiles';
 import { PackageEdit, hasLiteralPackageReferenceVersion } from './centralPackageEdits';
