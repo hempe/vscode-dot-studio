@@ -1,4 +1,14 @@
-// Minimal LSP client for the Roslyn language server over stdio: opens a solution, asks for code actions on a class name.
+// Minimal LSP client for the Roslyn language server over stdio, to probe what the C# server offers outside VS Code.
+// It starts `Microsoft.CodeAnalysis.LanguageServer --stdio [--extension <dll>]` (ROSLYN_SERVER, default the muhammad-sammy.csharp
+// extension's .roslyn folder) on a copy of the Contoso sample (scripts/screenshots/sample, restored with `dotnet restore Contoso.slnx`),
+// waits for the projects, and prints the code actions at a few positions of src/Shop.Core/Orders/Order.cs (FILE for another file) and
+// what resolving *Extract interface* edits. NEWFILE=1 (or =open) and TOUCH=1 replay what Extract Interface does to the workspace.
+//
+//     node scripts/tools/lsp-probe.mjs <copy of the sample> [out/server-extension/Shinobi.Refactorings.dll]
+//
+// Written for the 2026-11-02 spike that loaded a refactoring provider into the C# extension's language server; it works, and the
+// refactorings are built on it (server-extension/, see *Refactorings inside the C# server* in docs/history.md). Not part of the
+// extension or its build.
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';

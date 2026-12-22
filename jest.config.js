@@ -8,6 +8,9 @@ module.exports = {
     '**/__tests__/**/*.tsx',
     '**/?(*.)+(spec|test).tsx'
   ],
+  // The Playwright checks (src/test/e2e, run with its run.sh) are no Jest tests; their own node_modules stays out of the module map
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/src/test/e2e/'],
+  modulePathIgnorePatterns: ['<rootDir>/src/test/e2e/'],
   transform: {
     '^.+\\.(ts|tsx)$': 'ts-jest',
   },

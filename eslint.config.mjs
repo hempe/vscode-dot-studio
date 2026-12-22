@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
-    { ignores: ['out/**', 'coverage/**', 'node_modules/**', 'src/__fixtures__/**', 'scripts/screenshots/sample/**', '*.js', '*.mjs'] },
+    { ignores: ['out/**', 'coverage/**', 'node_modules/**', 'src/__fixtures__/**', 'scripts/screenshots/sample/**', 'src/test/e2e/**', '*.js', '*.mjs'] },
     ...tseslint.configs.recommended,
     {
         files: ['src/**/*.{ts,tsx}'],

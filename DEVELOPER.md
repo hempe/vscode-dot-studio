@@ -44,6 +44,7 @@ To try your changes, press **F5** in VS Code with this launch configuration in `
 | `npm run test:coverage` | The tests with a coverage report in `coverage/` (ignored by git) |
 | `npm run generate:menus` | Writes the context menus from `src/core/contextMenus.ts` into `package.json` and `docs/context-menus.md` (a test fails if you forget) |
 | `scripts/screenshots/capture.sh` | Captures the screenshots in `docs/images/` (see below) |
+| `node scripts/tools/lsp-probe.mjs <copy of the sample> [extension.dll]` | A minimal LSP client: starts the C# extension's Roslyn language server (`ROSLYN_SERVER`) on a copy of `scripts/screenshots/sample` and prints the code actions it offers in a file (`FILE`); see its header |
 
 ## Project structure
 
@@ -70,9 +71,9 @@ src/
 │   └── shared/             #   settings, single-flight, debounce, versions, own-write tracking, extension checks
 ├── types/                  # Webview ⇄ extension message types
 ├── webview/                # React UIs (Solution Explorer, NuGet manager, Error List, template wizard, Publish, Configuration Manager) and their providers
-└── test/unit/              # Jest tests; test/unit/services mirrors the services folders (a few sit next to sources as *.spec.ts)
+├── test/unit/              # Jest tests; test/unit/services mirrors the services folders (a few sit next to sources as *.spec.ts)
+└── test/e2e/               # Playwright checks that drive the real VS Code (see below)
 server-extension/           # C# refactorings loaded into the C# extension's Roslyn language server, their xunit tests
-scripts/spikes/playwright/  # checks that drive the real VS Code (see below)
 ```
 
 There are two webpack bundles: the extension (Node) and the webviews (browser). Webview code must not import `vscode` or Node modules, not even through shared files; a test builds the webview bundles to catch it. [CLAUDE.md](CLAUDE.md) describes the architecture in more detail.
@@ -85,7 +86,7 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 - **Commands register at activation, their code loads on the call:** an active extension whose contributed command is not registered answers "command not found". The refactorings' command ids are in `services/refactoring/refactoringCommands.ts` for that (a test compares them with the refactorings). The custom editors and the refactorings' code action provider are registered as small stand-ins that load the real one on the first call; the Test Explorer loads right after the activation in a workspace with .NET files (not inside it); NuGet in project files when a project or `Directory.*` file opens in an editor.
 - **Packaging:** `.vscodeignore` lets `out/chunks/*.js` into the `.vsix` (a test checks it); without them every lazily loaded feature fails.
 - The extension activates where .NET is: `workspaceContains` for solution and project files, the language of a solution or project file opened without a folder (`sln`, our `slnf` for solution filters, VS Code's `xml` for `.slnx` and project files), a `coreclr` or `dotnet-run` launch, and VS Code's implicit events for our commands, views, editors and task type. Not `onStartupFinished`: a window without .NET does not load the extension until one of its commands, views or editors is used.
-- `scripts/spikes/playwright/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory, in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
+- `src/test/e2e/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory, in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
 
 ## Conventions
 
@@ -96,7 +97,7 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 ## Checks in the real VS Code
 
-`scripts/spikes/playwright` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Each check has a time budget (`budgets.json`, about twice its slowest passing run): a check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit; `PW_BUDGET=<minutes>` overrides it for one run. Its [README](scripts/spikes/playwright/README.md) lists what each check covers.
+`src/test/e2e` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Each check has a time budget (`budgets.json`, about twice its slowest passing run): a check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit; `PW_BUDGET=<minutes>` overrides it for one run. Its [README](src/test/e2e/README.md) lists what each check covers.
 
 ## CI
 
