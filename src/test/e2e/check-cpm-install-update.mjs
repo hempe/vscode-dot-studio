@@ -46,7 +46,7 @@ try {
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Serilog');
         await chooseVersion(win, manager, '4.0.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const question = await modal(win, 30);
         check('the confirmation names OptOut', !!question && /Change Serilog to 4\.0\.0 for every project that uses it\?/.test(question.text) && /OptOut/.test(question.text), question?.text);
         check('it offers Update All Projects and Set for This Project Only', !!question && /Update All Projects/.test(question.text) && /Set for This Project Only/.test(question.text), question?.text);
@@ -66,7 +66,7 @@ try {
         await selectPackage(win, manager, 'Serilog');
         await until(win, async () => /v4\.0\.0|4\.0\.0/.test(await text(manager)), 30);
         await chooseVersion(win, manager, '3.1.1');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const question = await modal(win, 30);
         check('the confirmation comes again', !!question && /OptOut/.test(question.text), question?.text);
         await question?.press('Set for This Project Only');
@@ -85,7 +85,7 @@ try {
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Polly');
         await chooseVersion(win, manager, '8.2.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         // Legacy has CPM off: no other project uses the central Polly, so there may be no question; answer one if it comes
         const question = await modal(win, 5);
         if (question) await question.press('Update All Projects').catch(() => {});
@@ -100,7 +100,7 @@ try {
         const manager = await openProjectManager(win, tree, project);
         await search(win, manager, 'Humanizer');
         await selectPackage(win, manager, 'Humanizer.Core');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
     };
 
     await part('Install on GlobalOnly from Browse', async () => {

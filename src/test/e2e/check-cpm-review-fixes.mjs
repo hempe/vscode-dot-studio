@@ -26,9 +26,9 @@ await part('PackageReference from Directory.Build.props', async () => {
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Serilog');
         check('GlobalOnly\'s manager lists Serilog (from Directory.Build.props)', /Serilog/.test(await text(manager)));
-        check('no Set for This Project Only under Install', await button(manager, 'Install').count() === 1 && await button(manager, 'Set for This Project Only').count() === 0);
+        check('no Set for This Project Only under Update', await button(manager, 'Update').count() === 1 && await button(manager, 'Set for This Project Only').count() === 0);
         await chooseVersion(win, manager, '4.0.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const question = await modal(win, 30);
         check('the confirmation names App and OptOut', !!question && /App/.test(question.text) && /OptOut/.test(question.text), question?.text);
         check('the confirmation offers no Set for This Project Only', !!question && !/Set for This Project Only/.test(question.text) && /Update All Projects/.test(question.text), question?.text);

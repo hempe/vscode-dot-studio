@@ -1305,6 +1305,7 @@
   "Updating {0} failed: {1}. {0} is unchanged.": "Updating {0} failed: {1}. {0} is unchanged.",
   "Updating {0} package(s)": "Updating {0} package(s)",
   "Updating {0}...": "Updating {0}...",
+  "Updating...": "Updating...",
   "Use": "Use",
   "Use Base Type": "Use Base Type",
   "Use Base Type for {0}": "Use Base Type for {0}",

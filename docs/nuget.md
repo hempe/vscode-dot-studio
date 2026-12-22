@@ -22,6 +22,8 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 
 ![Shop.Web's NuGet manager on Installed: the right-click menu of Microsoft.EntityFrameworkCore.Design (10.0.13 installed, 11.0.1 available) with Block Updates](images/nuget-block-updates.png)
 
+**Install or Update:** as in Visual Studio, the button next to **Version** says **Update** when every selected project already has the package (on any tab; for a newer or an older version), and is greyed out while the version they have is the one selected; otherwise it says **Install**. **Uninstall** is below it.
+
 **Transitive packages:** Install makes one a direct reference, e.g. to pin a newer version with a security fix; they have no Uninstall, since only the package that brings them in can be removed. Solution Explorer: [Dependencies > Packages](solution-explorer.md#dependencies) shows the same tree under each package.
 
 ## In project files
@@ -62,7 +64,7 @@ Solutions that keep their package versions in `Directory.Packages.props` (`Manag
 
 ![Central Package Management: an override, a global package, Set for This Project Only and Consolidate](images/central-packages.gif)
 
-Packages from a `GlobalPackageReference` carry a **global** badge in the lists. The details pane says where the selected package's version is set: the props file, and in the solution's manager which projects use that central version and which override it. **Set for This Project Only** (under Install, when the selected projects take the version from `Directory.Packages.props` and have the `PackageReference` in their own project file) writes a `VersionOverride` with the chosen version instead of changing the central one, without asking. A `PackageReference` that comes from a props file such as `Directory.Build.props` has nothing in the project file to put a `VersionOverride` on, so the button is not offered for it.
+Packages from a `GlobalPackageReference` carry a **global** badge in the lists. The details pane says where the selected package's version is set: the props file, and in the solution's manager which projects use that central version and which override it. **Set for This Project Only** (under Install or Update, when the selected projects take the version from `Directory.Packages.props` and have the `PackageReference` in their own project file) writes a `VersionOverride` with the chosen version instead of changing the central one, without asking. A `PackageReference` that comes from a props file such as `Directory.Build.props` has nothing in the project file to put a `VersionOverride` on, so the button is not offered for it.
 
 A project that turns CPM off (`<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>`) keeps the versions in its project file, as before. When the .NET SDK cannot evaluate a project, its versions show as not known and are never offered as updates. A project that targets several frameworks is evaluated for its first target framework only: packages that only another framework uses are not shown, updated or counted. Updates of pinned transitive packages (`CentralPackageTransitivePinningEnabled`) are not offered; change them in `Directory.Packages.props`.
 

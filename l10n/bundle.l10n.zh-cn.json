@@ -1305,6 +1305,7 @@
   "Updating {0} failed: {1}. {0} is unchanged.": "更新 {0} 失败：{1}。{0} 未更改。",
   "Updating {0} package(s)": "正在更新 {0} 个包",
   "Updating {0}...": "正在更新 {0}...",
+  "Updating...": "正在更新...",
   "Use": "使用",
   "Use Base Type": "使用基类型",
   "Use Base Type for {0}": "为 {0} 使用基类型",
