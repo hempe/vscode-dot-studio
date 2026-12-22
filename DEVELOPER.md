@@ -116,7 +116,7 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 ## CI
 
-- **CI** (every push and pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux and Windows, then a `.vsix`; macOS (slow to get a runner) only for pull requests, pushes to master, and by hand (Actions > CI > Run workflow, tick macos) while fixing a macOS problem.
+- **CI** (only three reasons, decided 2026-12-22: a push to master, a pull request into master, and by hand for a system we don't have locally before that pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux, Windows and macOS (by hand: the systems you pick), then a `.vsix`. Release branches (1.6, 1.7, ...) have no build of their own: a merge into one is gated locally (typecheck, lint, the tests `npm run affected` selects, the affected checks on Linux; Windows checks through Playwright CI only when the change can behave differently there).
 - **C# extension check** (every night): the refactorings in the language server of the newest Microsoft C# extension (stable and pre-release) and the Open VSX one.
 - **Playwright checks** (started by hand): every check above as its own job on Ubuntu and Windows.
 
