@@ -53,7 +53,7 @@ import { NuGetBackendCmd } from '../../../../types/commands/backend';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { readPackageGraphs } from '../../../../services/nuget/packageGraph';
-import { setLogSink } from '../../../../core/logger';
+import { Contract, contractTest } from '../../helpers/contractTest';
 
 /** An editor of the solution's manager; its listeners are counted on channels named after it */
 async function openEditor(provider: NuGetCustomEditorProvider, name = 'editor') {
@@ -81,24 +81,10 @@ async function openEditor(provider: NuGetCustomEditorProvider, name = 'editor') 
     return { webview, send: (message: unknown) => fire(`${name}:message`, message) };
 }
 
-/** The log lines while `run` runs (the provider reports a message it does not know there) */
-async function logged(run: () => Promise<unknown>): Promise<string[]> {
-    const lines: string[] = [];
-    const push = (line: string) => { lines.push(line); };
-    setLogSink({ trace: push, debug: push, info: push, warn: push, error: push });
-    try {
-        await run();
-    } finally {
-        setLogSink(undefined);
-    }
-    return lines;
-}
-
 const pkg = { id: 'Serilog', currentVersion: '1.0.0' } as any;
-// One message per type: a type missing here is a compile error, so a new message needs its handler and this line
-type Contract = { [K in NuGetBackendCmd['type']]: { message: Extract<NuGetBackendCmd, { type: K }>; reached(): boolean } };
 const called = (mock: unknown) => () => (mock as jest.Mock).mock.calls.length > 0;
-const contract: Contract = {
+// One message per type: a type missing here is a compile error, so a new message needs its handler and this line
+const contract: Contract<NuGetBackendCmd, unknown> = {
     getNuGetData: { message: { type: 'getNuGetData', payload: { includePrerelease: false } }, reached: called(mockHandlers.getNuGetData) },
     searchPackages: { message: { type: 'searchPackages', payload: { query: 'serilog' } }, reached: called(mockHandlers.handleSearchPackages) },
     refreshNuGet: { message: { type: 'refreshNuGet', payload: { includePrerelease: false } }, reached: called(NuGetV3Service.clearCaches) },
@@ -131,21 +117,15 @@ beforeEach(() => {
 });
 
 describe('the contract with the manager (every message of NuGetBackendCmd has a handler)', () => {
-    it.each(Object.keys(contract) as NuGetBackendCmd['type'][])('%s reaches its handler', async type => {
-        const { send } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
-        // The data the editor loads when it opens does not count
-        mockHandlers.getNuGetData.mockClear();
-        const lines = await logged(() => send(contract[type].message));
-        expect(lines.filter(line => line.includes('Unknown message'))).toEqual([]);
-        expect(contract[type].reached()).toBe(true);
-    });
-
-    it('a message of another webview (or an older manager) is logged and ignored', async () => {
-        const { send, webview } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
-        webview.postMessage.mockClear();
-        const lines = await logged(() => send({ type: 'moveNodes', payload: {} }));
-        expect(lines.some(line => line.includes('Unknown message') && line.includes('moveNodes'))).toBe(true);
-        expect(webview.postMessage).not.toHaveBeenCalled();
+    contractTest({
+        contract,
+        open: async () => {
+            const { send, webview } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
+            // The data the editor loads when it opens does not count
+            mockHandlers.getNuGetData.mockClear();
+            return { receiver: undefined, send, posted: () => webview.postMessage.mock.calls.map(([message]: unknown[]) => message) };
+        },
+        foreign: { type: 'moveNodes' },
     });
 });
 

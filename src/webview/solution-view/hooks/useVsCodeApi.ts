@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { ToolbarAction, ToolbarChoice, ToolbarState } from '../../../types/toolbar';
 import { logger } from '../../shared/logger';
-import { sendToBackend } from '../../shared/backend';
+import { sendToSolutionBackend } from '../../shared/backend';
+import { useHostMessages } from '../../shared/useHostMessages';
 import { NodeIdString } from '../../../types/nodeId';
 import { DiagnosticMarkers, NodeType, ProjectNode, SolutionData } from '../../../types';
 import { SolutionUiCmd } from '../../../types/commands/ui';
@@ -194,81 +195,58 @@ export const useVsCodeApi = () => {
     const [markers, setMarkers] = useState<DiagnosticMarkers>({} as DiagnosticMarkers);
     const [iconTheme, setIconTheme] = useState<IconThemePayload | null>(null);
 
+    // The extension's messages (startRename and selectNode go to the tree: SolutionTree)
+    useHostMessages<SolutionUiCmd>({
+        toolbarState: message => setToolbar(message.payload),
+        hideLoading: () => {
+            setLoading(false);
+            setRefreshing(false);
+        },
+        solutionData: message => {
+            setSolutionData(prev => mergeTreeData(prev, message.payload));
+            setLoadError(null);
+            setLoading(false);
+            setRefreshing(false);
+        },
+        error: message => {
+            log.debug('Received error:', message.payload.message);
+            setLoadError(message.payload.message);
+            setLoading(false);
+        },
+        addTemporaryNode: message => {
+            log.debug('Adding temporary node:', message);
+            setSolutionData(prev => {
+                if (!prev) return prev;
+                const parentNodeId = message.payload.parentNodeId;
+                if (parentNodeId) {
+                    return addTemporaryNodeToTree(prev, parentNodeId, message.payload.nodeId, message.payload.nodeType);
+                } else {
+                    log.error('Could not find nodeId for parentNodeId:', message.payload.parentNodeId);
+                }
+                return prev;
+            });
+        },
+        removeTemporaryNodes: message => {
+            log.debug('Removing temporary nodes from parent:', message.payload.parentPath);
+            setSolutionData(prev => {
+                if (!prev) return prev;
+                const parentNodeId = message.payload.parentPath;
+                if (parentNodeId) {
+                    return removeTemporaryNodesFromParent(prev, parentNodeId);
+                }
+                return prev;
+            });
+        },
+        removeTemporaryNode: message => setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId)),
+        // activeFileChanged: nothing in the tree shows it, so an editor switch does not render the tree
+        diagnostics: message => setMarkers(message.payload.markers),
+        iconTheme: message => setIconTheme(message.payload.theme),
+    });
+
     useEffect(() => {
+        // The listener above is added first (effects run in order): the answer cannot come before it
         log.debug('Hook initialized, requesting solution data');
-
-        // Request initial solution data
-        sendToBackend({ type: 'getSolutionData' });
-
-        // Listen for messages from the extension
-        const handleMessage = (event: MessageEvent) => {
-            const message = event.data as SolutionUiCmd;
-            switch (message.type) {
-                case 'toolbarState':
-                    setToolbar(message.payload);
-                    break;
-                case 'hideLoading':
-                    setLoading(false);
-                    setRefreshing(false);
-                    break;
-                case 'solutionData':
-                    setSolutionData(prev => mergeTreeData(prev, message.payload));
-                    setLoadError(null);
-                    setLoading(false);
-                    setRefreshing(false);
-                    break;
-                case 'error':
-                    log.debug('Received error:', message.payload.message);
-                    setLoadError(message.payload.message);
-                    setLoading(false);
-                    break;
-                case 'addTemporaryNode':
-                    log.debug('Adding temporary node:', message);
-                    setSolutionData(prev => {
-                        if (!prev) return prev;
-                        const parentNodeId = message.payload.parentNodeId;
-                        log.debug('findNodeIdFromPath result for path:', message.payload.parentNodeId, 'nodeId:', parentNodeId);
-                        if (parentNodeId) {
-                            return addTemporaryNodeToTree(prev, parentNodeId, message.payload.nodeId, message.payload.nodeType);
-                        } else {
-                            log.error('Could not find nodeId for parentNodeId:', message.payload.parentNodeId);
-                        }
-                        return prev;
-                    });
-                    break;
-                case 'removeTemporaryNodes':
-                    log.debug('Removing temporary nodes from parent:', message.payload.parentPath);
-                    setSolutionData(prev => {
-                        if (!prev) return prev;
-                        const parentNodeId = message.payload.parentPath;
-                        if (parentNodeId) {
-                            return removeTemporaryNodesFromParent(prev, parentNodeId);
-                        }
-                        return prev;
-                    });
-                    break;
-                case 'removeTemporaryNode':
-                    setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId));
-                    break;
-                case 'activeFileChanged':
-                    // Nothing in the tree shows it: no state, so an editor switch does not render the tree
-                    break;
-                case 'diagnostics':
-                    setMarkers(message.payload.markers);
-                    break;
-                case 'iconTheme':
-                    setIconTheme(message.payload.theme);
-                    break;
-                default:
-                    log.debug('Unknown message command:', message.payload);
-            }
-        };
-
-        window.addEventListener('message', handleMessage);
-        return () => {
-            log.debug('Cleaning up message listener');
-            window.removeEventListener('message', handleMessage);
-        };
+        sendToSolutionBackend({ type: 'getSolutionData' });
     }, []);
 
     const handleProjectAction = useCallback((cmd: ProjectActionCmd) => {
@@ -281,7 +259,7 @@ export const useVsCodeApi = () => {
                 return removeTemporaryNodeFromTree(prev, cmd.nodeId);
             });
         } else {
-            sendToBackend({
+            sendToSolutionBackend({
                 type: 'projectAction',
                 payload: cmd
             });
@@ -290,20 +268,20 @@ export const useVsCodeApi = () => {
 
     const expandNode = useCallback((nodeId: NodeIdString) => {
         log.debug('Expanding node:', nodeId);
-        sendToBackend({ type: 'expandNode', payload: { nodeId: nodeId } });
+        sendToSolutionBackend({ type: 'expandNode', payload: { nodeId: nodeId } });
     }, []);
 
     const collapseNode = useCallback((nodeId: NodeIdString) => {
         log.debug('Collapsing node:', nodeId);
-        sendToBackend({ type: 'collapseNode', payload: { nodeId: nodeId } });
+        sendToSolutionBackend({ type: 'collapseNode', payload: { nodeId: nodeId } });
     }, []);
 
     const toolbarChoose = useCallback((choice: ToolbarChoice, value: string) => {
-        sendToBackend({ type: 'toolbarAction', payload: { action: choice, value } });
+        sendToSolutionBackend({ type: 'toolbarAction', payload: { action: choice, value } });
     }, []);
 
     const toolbarAction = useCallback((action: ToolbarAction) => {
-        sendToBackend({ type: 'toolbarAction', payload: { action } });
+        sendToSolutionBackend({ type: 'toolbarAction', payload: { action } });
     }, []);
 
     return {

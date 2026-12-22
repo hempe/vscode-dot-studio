@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ensureArray } from "../shared";
 import { LocalNuGetPackage, advisoryKey, PackageAdvisories, ProjectInfo as BackendProjectInfo } from "../../../types/nuget";
-import { sendToBackend } from "../../shared/backend";
-import { UICmd } from "../../../types/commands/ui";
+import { sendToNuGetBackend } from "../../shared/backend";
+import { NuGetUiCmd } from "../../../types/commands/ui";
+import { useHostMessages } from "../../shared/useHostMessages";
 import { Checkbox } from "vscrui";
 import { logger } from "../../shared/logger";
 import { versionLabel } from "../versionLabels";
@@ -38,21 +39,17 @@ export default function ProjectList({
     const [paths, setPaths] = useState<Record<string, { framework: string; hops: string[] }[]>>({});
     // The hovered project and where its version is on the screen (the box is fixed to the window: nothing clips it)
     const [hovered, setHovered] = useState<{ path: string; rect: DOMRect } | undefined>(undefined);
-    useEffect(() => {
-        const listener = (event: MessageEvent<UICmd>) => {
-            if (event.data.type === 'dependencyPaths') {
-                const { projectPath: path, packageId, paths: found } = event.data.payload;
-                setPaths(current => ({ ...current, [`${path}|${packageId.toLowerCase()}`]: found }));
-            }
-        };
-        window.addEventListener('message', listener);
-        return () => window.removeEventListener('message', listener);
-    }, []);
+    useHostMessages<NuGetUiCmd>({
+        dependencyPaths: message => {
+            const { projectPath: path, packageId, paths: found } = message.payload;
+            setPaths(current => ({ ...current, [`${path}|${packageId.toLowerCase()}`]: found }));
+        },
+    });
     const hover = (projectPath: string | undefined, rect?: DOMRect) => {
         setHovered(projectPath && rect ? { path: projectPath, rect } : undefined);
         const key = projectPath && `${projectPath}|${selectedPackage.id.toLowerCase()}`;
         if (projectPath && key && !paths[key]) {
-            sendToBackend({ type: 'getDependencyPaths', payload: { projectPath, packageId: selectedPackage.id } });
+            sendToNuGetBackend({ type: 'getDependencyPaths', payload: { projectPath, packageId: selectedPackage.id } });
         }
     };
     /** A version with the vulnerabilities it has, marked: the colour of an error, bold, and the severity in the tooltip */

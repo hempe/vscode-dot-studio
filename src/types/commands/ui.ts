@@ -256,6 +256,3 @@ export declare type NuGetUiCmd =
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
     PackageSourcesCmd;
-
-/** Both webviews' messages, for code not yet switched to its webview's union */
-export declare type UICmd = SolutionUiCmd | NuGetUiCmd;

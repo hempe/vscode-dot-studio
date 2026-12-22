@@ -7,8 +7,9 @@ import { nodeIdToKey, keyToNodeId } from '../../shared/nodeIdUtils';
 import { NodeIdString } from '../../../types/nodeId';
 import { NodeType, ProjectNode } from '../../../types';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
-import { UICmd } from '../../../types/commands/ui';
-import { sendToBackend } from '../../shared/backend';
+import { SolutionUiCmd } from '../../../types/commands/ui';
+import { sendToSolutionBackend } from '../../shared/backend';
+import { useHostMessages } from '../../shared/useHostMessages';
 import { canDrop, dropNodeIndex, DropNode, isDraggable } from '../../../core/dropRules';
 import { DiagnosticsHint } from './DiagnosticsHint';
 import { describeMarker } from './TreeNode/diagnosticMarker';
@@ -89,23 +90,19 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const [revealFocus, setRevealFocus] = useState(false);
 
     // Rename (menu or F2 key binding) and Sync with Active Document are routed back here by the extension
-    useEffect(() => {
-        const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
-            if (message.type === 'startRename') {
-                setFocusedNodeId(message.payload.nodeId);
-                setRenamingNodeId(message.payload.nodeId);
-            } else if (message.type === 'selectNode') {
-                setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
-                setSelectionAnchor(message.payload.nodeId);
-                setFocusedNodeId(message.payload.nodeId);
-                setRevealNodeId(message.payload.nodeId);
-                setRevealFocus(message.payload.focus !== false);
-            }
-        };
-        window.addEventListener('message', handleMessage);
-        return () => window.removeEventListener('message', handleMessage);
-    }, []);
+    useHostMessages<SolutionUiCmd>({
+        startRename: message => {
+            setFocusedNodeId(message.payload.nodeId);
+            setRenamingNodeId(message.payload.nodeId);
+        },
+        selectNode: message => {
+            setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
+            setSelectionAnchor(message.payload.nodeId);
+            setFocusedNodeId(message.payload.nodeId);
+            setRevealNodeId(message.payload.nodeId);
+            setRevealFocus(message.payload.focus !== false);
+        },
+    });
 
     const handleRenameConfirm = (newName: string, nodeId: NodeIdString, nodeType: NodeType, oldName: string) => {
         log.debug(`Rename confirmed: ${oldName} -> ${newName}`);
@@ -294,7 +291,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         const verdict = dropVerdict(nodeId, e);
         if (verdict && verdict.nodes.length > 0) {
             e.preventDefault();
-            sendToBackend({
+            sendToSolutionBackend({
                 type: 'moveNodes',
                 payload: { nodeIds: verdict.nodes.map(node => node.nodeId), targetNodeId: nodeId, copy: verdict.effect === 'copy' },
             });
@@ -539,7 +536,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const focusedNode = focusedNodeId ? flatNodes.find(item => item.node.nodeId === focusedNodeId)?.node : undefined;
     const shortcutNode = windowFocused && !renamingNodeId && focusedNode && !focusedNode.isTemporary ? focusedNode : undefined;
     useEffect(() => {
-        sendToBackend({
+        sendToSolutionBackend({
             type: 'treeFocusChanged',
             payload: shortcutNode ? { nodeId: shortcutNode.nodeId, nodeType: shortcutNode.type } : {}
         });
@@ -549,7 +546,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     // The extension applies multi-select commands (Delete, Build, ...) to all selected nodes
     useEffect(() => {
-        sendToBackend({ type: 'treeSelectionChanged', payload: { nodeIds: selection } });
+        sendToSolutionBackend({ type: 'treeSelectionChanged', payload: { nodeIds: selection } });
     }, [selection]);
 
     // Check if any node in the tree is loading (backend state or local frontend state)
