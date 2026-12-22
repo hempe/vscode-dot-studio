@@ -196,6 +196,7 @@
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
         "src/test/e2e/check-hover.mjs",
+        "src/test/e2e/check-hover-real-mouse.mjs",
         "src/test/e2e/check-dependencies.mjs",
         "src/test/e2e/check-dependencies-fresh.mjs"
       ]
@@ -505,7 +506,8 @@
         "src/test/unit/webview/providers/ResxEditorProvider.messages.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-resx-editor.mjs"
+        "src/test/e2e/check-resx-editor.mjs",
+        "src/test/e2e/check-resx-editor-large.mjs"
       ]
     },
     "entity-framework": {
