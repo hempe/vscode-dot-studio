@@ -501,7 +501,8 @@
       "jest": [
         "src/test/unit/services/resx/**",
         "src/test/unit/webview/resx-view/**",
-        "src/test/unit/webview/providers/ResxEditorProvider.test.ts"
+        "src/test/unit/webview/providers/ResxEditorProvider.test.ts",
+        "src/test/unit/webview/providers/ResxEditorProvider.messages.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-resx-editor.mjs"
