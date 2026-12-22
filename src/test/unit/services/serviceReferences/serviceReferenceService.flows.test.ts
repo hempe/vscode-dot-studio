@@ -28,6 +28,7 @@ jest.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcRefe
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { waitFor } from '@testing-library/react';
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
@@ -174,7 +175,7 @@ describe('WCF service references', () => {
             mockWindow.showErrorMessage.mockResolvedValueOnce('Show Output');
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await waitFor(() => expect(mockOutput.show).toHaveBeenCalled());
             expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Adding service reference A failed.', 'Show Output');
             expect(mockOutput.appendLine).toHaveBeenCalledWith('error: bad wsdl');
             expect(mockOutput.show).toHaveBeenCalled();

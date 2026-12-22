@@ -2,7 +2,7 @@ jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window:
 
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
-import { isNuGetOrgUrl } from '../../../../services/nuget/types';
+import { isNuGetOrgUrl } from '../../../../types/nuget';
 
 const source = (name: string, url: string, enabled = true) => ({ name, url, enabled, isLocal: false });
 

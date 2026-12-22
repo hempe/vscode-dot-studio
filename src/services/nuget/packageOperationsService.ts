@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { logger } from '../../core/logger';
-import { PackageInstallOptions, PackageOperationResult } from './types';
+import { PackageInstallOptions, PackageOperationResult } from '../../types/nuget';
 import { reportRejectedInOutput } from './feedAuth';
 import { cliFailureReason, execDotnet } from './dotnetCli';
 

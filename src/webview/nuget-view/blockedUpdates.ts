@@ -1,4 +1,4 @@
-import { LocalNuGetPackage } from './shared';
+import { LocalNuGetPackage } from '../../types/nuget';
 import { allowedVersions, isBlockedVersion, isConstrainedVersion, newestAllowed } from '../../services/nuget/versionRange';
 import { t } from '../shared/i18n';
 

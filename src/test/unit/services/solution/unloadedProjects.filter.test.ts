@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { waitFor } from '@testing-library/react';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
 
 class Memento {
@@ -69,8 +70,7 @@ describe('UnloadedProjects with a solution filter open', () => {
         await state.update('shinobi.filterSessions', { [path.resolve('/gone/Old.slnf')]: kept, [__filename]: kept });
         UnloadedProjects.initialize(state as never);
         UnloadedProjects.openFilter(sln, filter, [web], [web, core], 'h1');
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(Object.keys(state.get<Record<string, unknown>>('shinobi.filterSessions')!).sort()).toEqual([__filename, filter].sort());
+        await waitFor(() => expect(Object.keys(state.get<Record<string, unknown>>('shinobi.filterSessions')!).sort()).toEqual([__filename, filter].sort()));
     });
 
     describe('on Windows and macOS, where paths are compared without case', () => {
@@ -90,8 +90,7 @@ describe('UnloadedProjects with a solution filter open', () => {
             await state.update('shinobi.filterSessions', { [path.resolve('/gone/Old.slnf')]: kept, [__filename]: kept });
             UnloadedProjects.initialize(state as never);
             UnloadedProjects.openFilter(sln, filter, [web], [web, core], 'h1');
-            await new Promise(resolve => setTimeout(resolve, 0));
-            expect(Object.keys(state.get<Record<string, unknown>>('shinobi.filterSessions')!).sort()).toEqual([__filename, filter].sort());
+            await waitFor(() => expect(Object.keys(state.get<Record<string, unknown>>('shinobi.filterSessions')!).sort()).toEqual([__filename, filter].sort()));
         });
 
         it('finds a session written under another case of the filter path', async () => {

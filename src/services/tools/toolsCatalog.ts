@@ -1,4 +1,4 @@
-import { isNuGetOrgUrl, NuGetPackage, PackageSearchOptions, PackageSource } from '../nuget/types';
+import { isNuGetOrgUrl, NuGetPackage, PackageSearchOptions, PackageSource } from '../../types/nuget';
 import { DotnetToolsState, ToolRow } from '../../types/dotnetTools';
 import { findToolManifests, InstalledTool, localToolsFromManifests } from './dotnetTools';
 import { toolCommandsFromNupkg } from './nupkgCommands';

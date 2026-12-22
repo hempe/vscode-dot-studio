@@ -282,3 +282,32 @@ export interface ManagedSource {
     /** The NuGet.Config that adds it; undefined for a source of the machine-wide config or when not found */
     readonly file?: string;
 }
+
+/** A package as the NuGet manager's lists show it (the message contract carries these) */
+export interface LocalNuGetPackage extends NuGetPackage {
+    selected?: boolean;
+    projectName?: string;
+    /** Transitive packages: the top-level packages that bring it in */
+    transitiveReferencedBy?: string[];
+    /** Every version of the package the projects use (the list shows one); an advisory may be for another than the shown one */
+    versionsInUse?: string[];
+    /** Transitive packages: the version(s) each project gets, by project path */
+    projectVersions?: Record<string, string[]>;
+    /** Installed packages: where the version comes from (Central Package Management) */
+    versionSource?: PackageVersionSource;
+    /** Installed packages: the file the version is written in */
+    versionFile?: string;
+    projects?: {
+        name: string;
+        path: string;
+        framework: string;
+        packages: InstalledPackage[];
+    }[];
+}
+
+/** What a feed that answered after the list was read adds to a package: the extension posts it (`packageSourceVersions`) */
+export interface LateSources {
+    readonly id: string;
+    readonly sourceNames: readonly string[];
+    readonly sourceVersions: Readonly<Record<string, readonly string[]>>;
+}

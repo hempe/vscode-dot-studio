@@ -6,6 +6,10 @@
 src/__fixtures__/configurations/Sample.sln text eol=crlf
 src/__fixtures__/service-references/CardService/Connected[[:space:]]Services/CardOperations/CardOperations.wsdl text eol=crlf
 
+# Branches each add their lines to the same section of the changelog: a union merge keeps both instead of a
+# conflict (DEVELOPER.md, "Merging", says why only this file)
+CHANGELOG.md merge=union
+
 *.png binary
 *.gif binary
 *.ico binary

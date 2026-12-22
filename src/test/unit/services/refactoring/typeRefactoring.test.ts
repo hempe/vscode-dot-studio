@@ -32,7 +32,6 @@ jest.mock('vscode', () => ({
         getConfiguration: () => ({ get: (_key: string, fallback: unknown) => (disabled.length > 0 ? disabled : fallback) }),
     },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/RefactoringPanel', () => ({ RefactoringPanel: { pick: (...args: unknown[]) => picked(...args) } }));
 jest.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: () => false }));
 
 import * as vscode from 'vscode';
@@ -58,7 +57,7 @@ const lineOf = (text: string) => ({ lineAt: () => ({ text }), uri }) as unknown 
 function setup(spec = EXTRACT_PARTIAL) {
     const server = { document };
     document.mockReset();
-    return new TypeRefactoring(server as never, spec);
+    return new TypeRefactoring(server as never, spec, (...args) => picked(...args));
 }
 
 describe('TypeRefactoring', () => {

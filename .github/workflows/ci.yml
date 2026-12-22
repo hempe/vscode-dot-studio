@@ -1,18 +1,21 @@
 name: CI
 
-# Typecheck, test and build on every push to master or a release branch (1.6) and every pull request.
-# Linux and Windows always; macOS (slow to get a runner) only for pull requests, pushes to master, and by hand
-# (Actions > CI > Run workflow, macos ticked) when a macOS problem is being fixed (decided 2026-12-22).
+# Typecheck, test and build. Build agents run for exactly three reasons (decided 2026-12-22):
+# 1. a push to master (a merged pull request), 2. a pull request into master (Linux, Windows and macOS are its gates),
+# 3. by hand (Actions > CI > Run workflow) for a system we don't have locally, before the pull request into master.
+# Release branches (1.6, 1.7, ...) get no build of their own: their merges are gated locally (see DEVELOPER.md).
 on:
   push:
-    branches: [master, '[0-9]+.[0-9]+']
+    branches: [master]
   pull_request:
+    branches: [master]
   workflow_dispatch:
     inputs:
-      macos:
-        description: 'Also run on macOS'
-        type: boolean
-        default: false
+      systems:
+        description: 'Systems to build on'
+        type: choice
+        options: [windows-latest, macos-latest, 'windows-latest and macos-latest', all]
+        default: windows-latest
 
 permissions:
   contents: read
@@ -28,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/master' || inputs.macos) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
     steps:
       - uses: actions/checkout@v7
 

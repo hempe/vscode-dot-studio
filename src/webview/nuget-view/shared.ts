@@ -1,32 +1,6 @@
-import { NuGetPackage, InstalledPackage, PackageVersionSource } from "../../services/nuget/types";
 import { logger } from "../shared/logger";
-import { BackendCmd } from "../../types/commands/backend";
-import { UICmd } from "../../types/commands/ui";
-import type * as vscode from 'vscode';
 
 const log = logger('NuGetReact');
-
-// Using shared NuGetPackage interface from types
-export interface LocalNuGetPackage extends NuGetPackage {
-    selected?: boolean;
-    projectName?: string;
-    /** Transitive packages: the top-level packages that bring it in */
-    transitiveReferencedBy?: string[];
-    /** Every version of the package the projects use (the list shows one); an advisory may be for another than the shown one */
-    versionsInUse?: string[];
-    /** Transitive packages: the version(s) each project gets, by project path */
-    projectVersions?: Record<string, string[]>;
-    /** Installed packages: where the version comes from (Central Package Management) */
-    versionSource?: PackageVersionSource;
-    /** Installed packages: the file the version is written in */
-    versionFile?: string;
-    projects?: {
-        name: string;
-        path: string;
-        framework: string;
-        packages: InstalledPackage[];
-    }[];
-}
 
 // Helper function to format authors display
 export function formatAuthors(authors?: string[] | string): string {
@@ -52,22 +26,4 @@ export function ensureArray<T>(value: T | T[] | null | undefined): T[] {
     }
 
     return [];
-};
-
-declare global {
-    interface Window {
-        acquireVsCodeApi(): any;
-    }
-}
-
-// This file is also loaded by the extension host (sendToUi below), where there is no window: the webview API is taken on first use
-let vs: { postMessage(message: BackendCmd): void } | undefined;
-
-
-export function sendToBackend(message: BackendCmd) {
-    (vs ??= window.acquireVsCodeApi()).postMessage(message);
-}
-
-export function sendToUi(webview: vscode.Webview | undefined, cmd: UICmd) {
-    webview?.postMessage(cmd);
 }

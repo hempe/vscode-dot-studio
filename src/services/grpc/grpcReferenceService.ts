@@ -7,7 +7,7 @@ import { ProjectItems } from '../project/items/projectItems';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { changePackageVersions, OperationsHost, vscodeHost as packageOperationsHost } from '../nuget/centralPackageOperations';
 import { PackageBrowseService } from '../nuget/packageBrowseService';
-import { PackageOperationResult } from '../nuget/types';
+import { PackageOperationResult } from '../../types/nuget';
 import { VersionUtils } from '../shared/versionUtils';
 import { serviceReferencesOutput, showServiceReferenceFailure } from '../serviceReferences/output';
 import { Cancellation, download, DownloadCancelled, redactUrl, WebPageAnswer } from './download';
