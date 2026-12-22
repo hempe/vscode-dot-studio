@@ -84,3 +84,9 @@ export function baseVersion(text: string): string {
 
 /** What Block updates writes: the exact version, `[1.2.3]` */
 export const blockedVersion = (version: string) => `[${baseVersion(version)}]`;
+
+/** Whether `to` is a newer version than `from` */
+export const isNewerVersion = (from: string, to: string) => VersionUtils.isOutdated(from, to);
+
+/** Sort order for versions, the newest first */
+export const compareNewestFirst = (a: string, b: string) => VersionUtils.compare(a, b);

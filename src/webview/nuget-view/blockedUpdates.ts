@@ -1,7 +1,6 @@
 import { LocalNuGetPackage } from '../../types/nuget';
-import { allowedVersions, isBlockedVersion, isConstrainedVersion, newestAllowed } from '../../services/nuget/versionRange';
+import { allowedVersions, compareNewestFirst, isBlockedVersion, isConstrainedVersion, isNewerVersion, newestAllowed } from '../../services/nuget/versionRange';
 import { t } from '../shared/i18n';
-import { VersionUtils } from '../../services/shared/versionUtils';
 
 /** The `webviewSection` of package rows: their native context menu has Block Updates / Allow Updates (package.json, webview/context) */
 export const PACKAGE_ROW_SECTION = 'nugetPackage';
@@ -35,7 +34,7 @@ export function pendingUpdate(pkg: LocalNuGetPackage, includePrerelease: boolean
     let best: { from: string; to: string } | undefined;
     for (const from of writtenVersions(pkg)) {
         const to = newestAllowed(from, pkg.versions, includePrerelease);
-        if (to && VersionUtils.isOutdated(from, to) && (!best || VersionUtils.compare(to, best.to) < 0)) {
+        if (to && isNewerVersion(from, to) && (!best || compareNewestFirst(to, best.to) < 0)) {
             best = { from, to };
         }
     }
