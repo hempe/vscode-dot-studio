@@ -417,8 +417,10 @@ export class TestExplorer implements vscode.Disposable {
         const affected = new Set<string>();
         for (const file of files.filter(file => file !== PROJECT_LIST).map(file => this.pathKey(file))) {
             if (/^directory\.build\./i.test(path.basename(file))) {
+                // A drive root's folder (C:\, /) already ends with the separator
                 const folder = path.dirname(file);
-                projects.filter(({ key }) => key.startsWith(folder + path.sep)).forEach(({ key }) => affected.add(key));
+                const prefix = folder.endsWith(path.sep) ? folder : folder + path.sep;
+                projects.filter(({ key }) => key.startsWith(prefix)).forEach(({ key }) => affected.add(key));
             } else {
                 affected.add(file);
             }

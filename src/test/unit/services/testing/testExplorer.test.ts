@@ -1091,6 +1091,19 @@ describe('TestExplorer follows changes to test project files without a build', (
         expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
     });
 
+    // 1.5 review nit 20: the folder of a props file at a drive root (C:\) already ends with the separator; C:\\ matched nothing
+    it('a Directory.Build.props at the root of the drive re-evaluates every project', async () => {
+        const solution = changing();
+        solution.setProjects([projectPath, other]);
+        solution.setText(other, testPackage);
+        await solution.tests.refresh(false);
+        solution.evaluated.length = 0;
+
+        solution.tests.projectFilesChanged([path.join(path.parse(projectPath).root, 'Directory.Build.props')]);
+        await settle(solution.tests);
+        expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
+    });
+
     it('lists a project that got a test package, and drops one that lost it', async () => {
         const solution = changing();
         await solution.tests.refresh(false);
