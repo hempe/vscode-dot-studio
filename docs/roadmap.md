@@ -83,6 +83,12 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
 - [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
 
+**Small follow-ups found along the way**
+
+- [ ] **The website brought up to 1.6** (1.5 was a pre-release and left `site/` as it was): its own images in `site/assets/images` (the `site-*` scenes of `capture.sh`, whose click positions are from before 1.5's taller side bar), the numbers (tests, checks), the 1.5 and 1.6 features
+- [ ] **Error List in a folder without .NET files**: Show Error List still does nothing there (only the no-folder case got a message in #103); say why, as for the no-folder case
+- [ ] **Activation with an upper-case solution file**: the `workspaceContains:**/*.sln` activation globs are case-sensitive on Linux, so a folder with only `App.SLN` doesn't start the extension by itself (#101 made it load once running)
+
 **Release**
 
 - [ ] The same steps as every release: CHANGELOG, docs, screenshots last, the PR into master, the GitHub release (stable), Open VSX, the Marketplace
