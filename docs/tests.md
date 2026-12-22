@@ -11,7 +11,7 @@ Test projects of the solution show in VS Code's **Testing** view (the flask icon
 
 Which kind a project is, MSBuild decides (`IsTestingPlatformApplication`).
 
-A multi-targeted test project (`<TargetFrameworks>`) is tested for every target framework, as in Visual Studio: the Testing view shows one item per framework (`MyTests (net8.0)`, `MyTests (net10.0)`), each with its own discovery, run and results; Run Tests on the project runs all of them. Their builds run one after the other. Select Framework (which framework F5 starts) doesn't matter for tests. A framework whose runtime isn't installed shows the error of `dotnet` on its item. The **Shinobi .NET Studio** output lists the framework each item tests.
+A multi-targeted test project (`<TargetFrameworks>`) is tested for every target framework, as in Visual Studio: the Testing view shows one item per framework (`MyTests (net8.0)`, `MyTests (net10.0)`), each with its own discovery, run and results; Run Tests on the project runs all of them. Their builds run one after the other. Select Framework (which framework F5 starts) doesn't matter for tests. A framework whose runtime isn't installed says which runtime is missing on its item (see [A missing .NET runtime](#a-missing-net-runtime)). The **Shinobi .NET Studio** output lists the framework each item tests.
 
 ## .NET Framework test projects (net472, net48, ...)
 
