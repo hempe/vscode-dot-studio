@@ -1,9 +1,7 @@
 import { ToolbarState } from "../toolbar"
 import { DiagnosticMarkers, NodeType, ProjectNode } from ".."
-import { ManagedSource, NuGetPackage, PackageAdvisories, ProjectInfo } from "../../services/nuget/types"
+import { LateSources, LocalNuGetPackage, ManagedSource, NuGetPackage, PackageAdvisories, ProjectInfo } from "../nuget"
 import { SourceMapping } from "../../services/nuget/packageSourceMapping"
-import { LocalNuGetPackage } from "../../webview/nuget-view/shared"
-import type { LateSources } from "../../webview/nuget-view/sourceVersions"
 import { NodeIdString } from "../nodeId"
 import { IconThemePayload } from "../iconTheme"
 

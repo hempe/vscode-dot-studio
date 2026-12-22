@@ -8,7 +8,7 @@ import { t } from '../shared/i18n';
 import { PropertyField } from './PropertyField';
 import { ProfilesPage } from './ProfilesPage';
 import { BuildEventField } from './BuildEventField';
-import { CSS } from './styles';
+import { CSS } from '../shared/propertiesStyles';
 
 export interface ProjectPropertiesApi {
     postMessage(message: ProjectPropertiesRequest): void;

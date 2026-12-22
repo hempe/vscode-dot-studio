@@ -18,8 +18,8 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: any[] = [];
-jest.mock('../../../../webview/nuget-view/shared', () => ({
-    ...jest.requireActual('../../../../webview/nuget-view/shared'),
+jest.mock('../../../../webview/shared/backend', () => ({
+    ...jest.requireActual('../../../../webview/shared/backend'),
     sendToBackend: (message: unknown) => { mockSent.push(message); },
 }));
 

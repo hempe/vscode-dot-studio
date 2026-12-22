@@ -8,7 +8,7 @@ import { t } from '../../core/i18n';
 import { logger as loggerFn } from '../../core/logger';
 import { HTTP_LANGUAGE, isRequestDocument, parseHttpFile, requestAt, RESPONSE_SCHEME } from './httpFile';
 import { dynamicVariable } from './dynamicVariables';
-import { allVariableNames, environmentNames, environmentValues, findProjectFolder, flattenSecrets, loadEnvironments, parseDotenv, SecretReference, userSecretsFile } from './environments';
+import { allVariableNames, environmentNames, environmentValues, findProjectFolder, flattenSecrets, loadEnvironments, parseDotenv, SecretReference, userSecretsFile, userSecretsIdOf } from './environments';
 import { EnvValue, StoredExchange, unknownVariables } from './resolve';
 import { buildRequest, formatResponse } from './exchange';
 import { sendRequest } from './send';
@@ -78,9 +78,7 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         if (reference.provider !== 'AspnetUserSecrets') {
             return { error: t('Secrets from {0} are not supported yet (Visual Studio reads them); put the value in http-client.env.json.user', reference.provider) };
         }
-        const folder = environmentFile ? path.dirname(environmentFile) : undefined;
-        const project = folder ? fs.readdirSync(folder).find(entry => /\.(cs|vb|fs)proj$/i.test(entry)) : undefined;
-        const id = project ? /<UserSecretsId>\s*([^<\s]+)\s*<\/UserSecretsId>/i.exec(fs.readFileSync(path.join(folder!, project), 'utf8'))?.[1] : undefined;
+        const id = environmentFile ? userSecretsIdOf(path.dirname(environmentFile)) : undefined;
         if (!id) {
             return { error: t('The secret {0} needs a project with a UserSecretsId in the folder of http-client.env.json', reference.secretName ?? '') };
         }

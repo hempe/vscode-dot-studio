@@ -4,6 +4,7 @@ jest.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredenti
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { setExtensionStoragePath } from '../../../../core/extensionStorage';
 
@@ -54,7 +55,7 @@ describe('the request cache of the NuGet V3 client', () => {
             .mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }))
             .mockResolvedValue({ body: 'fresh', statusCode: 200 });
         const inFlight = service.makeRequest('https://feed/y');
-        await new Promise(resolve => setTimeout(resolve, 20));
+        await waitFor(() => expect(http).toHaveBeenCalled());
 
         await NuGetV3Service.clearCaches();
         answer({ body: 'from before the refresh', statusCode: 200 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { LocalNuGetPackage } from '../shared';
+import { LocalNuGetPackage } from '../../../types/nuget';
 import { Button, Dropdown } from 'vscrui';
 import { logger } from '../../shared/logger';
 import { t } from '../../shared/i18n';

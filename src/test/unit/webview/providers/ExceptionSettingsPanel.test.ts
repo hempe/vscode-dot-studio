@@ -71,7 +71,7 @@ import { ExceptionSettingsPanel } from '../../../../webview/providers/ExceptionS
 import { ExceptionSettingsStore } from '../../../../services/debug/exceptionSettings/exceptionSettingsStore';
 import { breakWhenThrown, dontBreakOnType } from '../../../../services/debug/exceptionSettings/exceptionSettingsCommands';
 import { CLR_EXCEPTIONS } from '../../../../services/debug/exceptionSettings/exceptionCatalog';
-import { ALL_TYPES, NO_TYPES } from '../../../../services/debug/exceptionSettings/exceptionFilters';
+import { ALL_TYPES, NO_TYPES } from '../../../../types/exceptionFilters';
 
 const IOE = 'System.InvalidOperationException';
 const ANE = 'System.ArgumentNullException';
@@ -83,7 +83,7 @@ class FakeMemento {
     keys() { return [...this.values.keys()]; }
 }
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const flush = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 const panel = () => mockPanels[mockPanels.length - 1];
 const lastState = () => [...panel().posted].reverse().find(message => message.type === 'state')?.state;
 const settings = () => ExceptionSettingsStore.settings;

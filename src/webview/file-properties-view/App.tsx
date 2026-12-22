@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ITEM_TYPE_TAG, type FileMetadataStatus, type FilePropertiesMessage, type FilePropertiesRequest, type FilePropertiesState } from '../../types/fileProperties';
-import { FILE_METADATA, isDefaultValue, type FileMetadataDefinition } from '../../services/project/items/fileMetadataCatalog';
+import { FILE_METADATA, isDefaultValue, type FileMetadataDefinition } from '../../types/fileMetadataCatalog';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
-import { CSS } from '../properties-view/styles';
-import { Rich } from '../properties-view/PropertyField';
-import { useDraft } from '../properties-view/useDraft';
+import { CSS } from '../shared/propertiesStyles';
+import { Rich } from '../shared/Rich';
+import { useDraft } from '../shared/useDraft';
 
 export interface FilePropertiesApi {
     postMessage(message: FilePropertiesRequest): void;

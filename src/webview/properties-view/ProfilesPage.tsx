@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { EditableProfileFields, LaunchProfileEntry, ProjectPropertiesRequest } from '../../types/projectProperties';
 import { t } from '../shared/i18n';
-import { useDraft } from './useDraft';
+import { useDraft } from '../shared/useDraft';
 
 interface Props {
     readonly profiles: readonly LaunchProfileEntry[];

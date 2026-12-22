@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { logger } from '../../../core/logger';
 import {
     DEFAULT_FILTER_IDS, ExceptionBreakpointsArgs, FilterIds, breaksOn, editorFiltersOf, exceptionTypeOf, filterIdsOf, isDefault, mergeRequest,
-} from './exceptionFilters';
+} from '../../../types/exceptionFilters';
 import { ExceptionDebugger, ExceptionSettingsStore } from './exceptionSettingsStore';
 
 const log = logger('ExceptionSettings');

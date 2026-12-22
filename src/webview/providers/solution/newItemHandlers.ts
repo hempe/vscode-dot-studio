@@ -6,7 +6,7 @@ import { SolutionExpansionService } from '../../../services/solution/solutionExp
 import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { logger } from '../../../core/logger';
 import { NodeIdString } from '../../../types/nodeId';
-import { sendToUi } from '../../nuget-view/shared';
+import { sendToUi } from '../post';
 import { projectForPath } from '../../../services/templates/templateService';
 import { templateWizard } from '../../../features/loaders';
 import { t } from '../../../core/i18n';

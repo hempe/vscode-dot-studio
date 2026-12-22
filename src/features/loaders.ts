@@ -21,7 +21,8 @@ export function featureContext(): vscode.ExtensionContext | undefined {
 }
 
 /** One load per feature; a load that failed is tried again on the next use */
-function lazy<T>(load: () => Promise<T>): () => Promise<T> {
+/** Loads on the first call and keeps it; a failed load is not kept, the next call tries again */
+export function lazy<T>(load: () => Promise<T>): () => Promise<T> {
     let loaded: Promise<T> | undefined;
     return () => loaded ??= load().catch(error => {
         loaded = undefined;
@@ -115,7 +116,7 @@ export const refactorings = lazy(async () => {
     if (context) {
         RefactoringPanel.extensionUri ??= context.extensionUri;
     }
-    return new Refactorings(context?.extensionUri);
+    return new Refactorings(context?.extensionUri, (title, form) => RefactoringPanel.pick(title, form));
 });
 
 // Solution Explorer actions that are rarely used

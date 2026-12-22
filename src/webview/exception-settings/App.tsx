@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
-import { breaksOn, effectiveSet, isValidTypeName, rootState } from '../../services/debug/exceptionSettings/exceptionFilters';
+import { breaksOn, effectiveSet, isValidTypeName, rootState } from '../../types/exceptionFilters';
 import { t } from '../shared/i18n';
 
 export interface ExceptionSettingsApi {

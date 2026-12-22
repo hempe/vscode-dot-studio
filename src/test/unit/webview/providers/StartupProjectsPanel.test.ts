@@ -115,6 +115,7 @@ jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({
     refreshStartup: () => mockRefreshStartup(),
 }));
 
+import { waitFor } from '@testing-library/react';
 import { StartupProjectsPanel } from '../../../../webview/providers/StartupProjectsPanel';
 
 const ROOT = path.resolve('/repo');
@@ -135,18 +136,8 @@ const profile = (name: string, projects: Array<[string, string, string?]>) => ({
 
 const panel = () => mockPanels[mockPanels.length - 1];
 const lastState = () => [...panel().posted].reverse().find(message => message.type === 'state')?.state;
-/** Waits until the debounced refresh (100 ms) has posted: no new message for 300 ms, at most 3 s (a fixed 150 ms was too short on CI's macOS runner) */
-const settle = async () => {
-    const count = () => panel()?.posted.length ?? 0;
-    let last = -1, stableSince = Date.now();
-    const start = Date.now();
-    while (Date.now() - start < 3000) {
-        const now = count();
-        if (now !== last) { last = now; stableSince = Date.now(); }
-        else if (Date.now() - stableSince >= 300) return;
-        await new Promise(resolve => setTimeout(resolve, 25));
-    }
-};
+/** The types of the messages the panel sent */
+const types = () => panel().posted.map(message => message.type);
 
 beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
@@ -295,8 +286,7 @@ describe('Configure Startup Projects tab', () => {
         fire(`change:${ROOT}/Shop.slnLaunch*`);
         fire(`delete:${ROOT}/Shop.slnLaunch*`);
         fire('choice');
-        await settle();
-        expect(panel().posted.map(message => message.type)).toEqual(['state', 'state', 'state', 'state', 'state']);
+        await waitFor(() => expect(types()).toEqual(['state', 'state', 'state', 'state', 'state']));
     });
 
     it('sends the state once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
@@ -304,27 +294,28 @@ describe('Configure Startup Projects tab', () => {
         for (let i = 0; i < 500; i++) {
             fire('solution:Shop');
         }
-        await settle();
-        expect(panel().posted.map(message => message.type)).toEqual(['state']);
+        await waitFor(() => expect(types()).toEqual(['state']));
+        await new Promise(resolve => setTimeout(resolve, 150)); // deliberate: longer than the 100 ms debounce; checks that no second state follows
+        expect(types()).toEqual(['state']);
     });
 
     it('follows a solution opened instead, and stops watching the old one', async () => {
         StartupProjectsPanel.show();
         mockSolution = fakeSolution('Other');
         fire('activeSolution');
-        await settle();
-        expect(mockWatched).toEqual([`${ROOT}/Other.slnLaunch*`]);
-        expect(listening('solution:Shop')).toBe(0);
-        expect(listening('solution:Other')).toBe(1);
-        expect(panel().posted.map(message => message.type)).toEqual(['state']);
+        await waitFor(() => {
+            expect(mockWatched).toEqual([`${ROOT}/Other.slnLaunch*`]);
+            expect(listening('solution:Shop')).toBe(0);
+            expect(listening('solution:Other')).toBe(1);
+            expect(types()).toEqual(['state']);
+        });
     });
 
     it('sends nothing when the solution is closed, and stops listening when the tab is closed', async () => {
         StartupProjectsPanel.show();
         mockSolution = undefined;
         fire('activeSolution');
-        await settle();
-        expect(mockWatched).toEqual([]);
+        await waitFor(() => expect(mockWatched).toEqual([]));
         expect(panel().posted).toEqual([]);
         panel().dispose();
         expect(listening('choice')).toBe(0);

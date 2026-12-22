@@ -42,6 +42,12 @@ describe('VersionUtils.isOutdated', () => {
         expect(VersionUtils.isOutdated('[2.0.3, )', '2.0.4')).toBe(true);
         expect(VersionUtils.isOutdated('[2.0.3, )', '2.0.3')).toBe(false);
     });
+
+    test('also an exclusive lower bound: (1.0,2.0) with 1.5 allowed is outdated', () => {
+        expect(VersionUtils.isOutdated('(1.0,2.0)', '1.5.0')).toBe(true);
+        expect(VersionUtils.isOutdated('( 1.0.0 , 2.0.0 )', '1.9.0')).toBe(true);
+        expect(VersionUtils.isOutdated('(,2.0]', '2.0.0')).toBe(false);
+    });
 });
 
 describe('NuGet data of a solution with Central Package Management', () => {

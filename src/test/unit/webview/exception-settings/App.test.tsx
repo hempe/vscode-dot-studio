@@ -3,7 +3,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/exception-settings/App';
 import type { ExceptionRowContext, ExceptionSettingsRequest, ExceptionSettingsState } from '../../../../types/exceptionSettings';
-import { ALL_TYPES, NO_TYPES } from '../../../../services/debug/exceptionSettings/exceptionFilters';
+import { ALL_TYPES, NO_TYPES } from '../../../../types/exceptionFilters';
 
 const IOE = 'System.InvalidOperationException';
 const ANE = 'System.ArgumentNullException';

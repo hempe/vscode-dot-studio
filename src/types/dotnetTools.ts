@@ -1,4 +1,4 @@
-import type { NuGetPackage } from '../services/nuget/types';
+import type { NuGetPackage } from './nuget';
 
 /** Messages of the Manage .NET Tools tab (`webview/nuget-view/ToolsApp.tsx` ⇄ `providers/DotnetToolsPanel.ts`) */
 

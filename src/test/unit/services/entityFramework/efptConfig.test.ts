@@ -3,7 +3,7 @@ import * as path from 'path';
 import {
     applyToConfig, codeGenerationMode, configFileNames, defaultOptions, efcptArgs, efcptMajor, newEfptConfig, optionsFromConfig, parseEfptConfig, parseSchemaObjects,
     optionsProblems, schemaListConfig, selectionFromConfig, serializeEfptConfig, sqliteConnectionString, suggestContextName, toCliConfig, unsupportedOptions,
-} from '../../../../services/entityFramework/efptConfig';
+} from '../../../../types/efptConfig';
 
 // efpt.config.json files made by EF Core Power Tools for Visual Studio, from its repository (github.com/ErikEJ/EFCorePowerTools, MIT):
 // test/EfPlayground/EfPlayground (Northwind on SQL Server, with views, procedures and functions), test/ScaffoldingTester/ConsoleApp (Chinook)

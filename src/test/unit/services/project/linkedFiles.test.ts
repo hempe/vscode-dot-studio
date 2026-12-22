@@ -1,5 +1,5 @@
 // Delete and Remove Link on linked files: SolutionActionService with a stubbed solution, on files in a temp folder
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -195,9 +195,7 @@ describe('linked files: Delete and Remove Link', () => {
         expect(fs.existsSync(shared)).toBe(false);
         expect(fs.existsSync(program)).toBe(false);
     });
-
-    const hasDotnet = spawnSync('dotnet', ['--version']).status === 0;
-    (hasDotnet ? test : test.skip)('real MSBuild: the link is there before Remove Link and gone after it', async () => {
+    withDotnet('real MSBuild: the link is there before Remove Link and gone after it', async () => {
         const app = addProject('App', csproj(linkItem), true);
         const before = await new ProjectItemsService().evaluate(app);
         expect(before?.isLinked(shared)).toBe(true);

@@ -11,7 +11,8 @@
 # Environment: CODE (default code-oss),
 # CSHARP_EXT (C# extension folder, default the newest muhammad-sammy.csharp or ms-dotnettools.csharp),
 # SCENES (space-separated scene names to capture, default all), KEEP=1 keeps the work folder,
-# SCENE_BUDGET (minutes for every scene, or "name=minutes ..."; default budgets.json).
+# SCENE_BUDGET (minutes for every scene, or "name=minutes ..."; default budgets.json), PACE=fixed (the GIFs with the fixed
+# pauses of before 1.6, see pacing.sh).
 #
 # Each scene has a time budget (budgets.json: about three times its run, which the log prints after it as "(name: N s of
 # B min)"; "default" for the others). Over it the scene gets a screenshot (<traces>/<name>-budget.png) and its last steps
@@ -24,6 +25,8 @@ THEME="${1:-Default Dark Modern}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scenes.sh
 source "$REPO/scripts/screenshots/scenes.sh"
+# shellcheck source=pacing.sh
+source "$REPO/scripts/screenshots/pacing.sh"
 OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
@@ -56,11 +59,13 @@ trap cleanup EXIT
 
 # --- helpers -------------------------------------------------------------------------------------------------
 
-key() { xdotool key --clearmodifiers "$@"; sleep 0.5; }
-type_text() { xdotool type --delay 30 "$1"; sleep 0.5; }
-click() { xdotool mousemove "$1" "$2" click "${3:-1}"; sleep 0.8; }
-double_click() { xdotool mousemove "$1" "$2" click --repeat 2 --delay 80 1; sleep 0.8; }
-pause() { sleep "${1:-1}"; }
+# After each input: `step` (pacing.sh) waits for the screen to settle and 0.2 s while a GIF is recorded, else the fixed time;
+# `hold` is a pause for the viewer (a dialog to read), always its full time
+key() { xdotool key --clearmodifiers "$@"; step 0.5; }
+type_text() { xdotool type --delay 30 "$1"; step 0.5; }
+click() { xdotool mousemove "$1" "$2" click "${3:-1}"; step 0.8; }
+double_click() { xdotool mousemove "$1" "$2" click --repeat 2 --delay 80 1; step 0.8; }
+pause() { step "${1:-1}"; }
 # Runs a command from the command palette
 command() { key ctrl+shift+p; pause 0.8; type_text "$1"; pause 1; key Return; pause "${2:-2}"; }
 # Saves the screen as docs/images/<name>.png, cropped to WxH+X+Y; by default the whole screen, title bar (menus) included
@@ -125,7 +130,7 @@ row_y() { echo $(( TREE_TOP + $1 * 203 / 10 )); }
 drag() {
     xdotool mousemove "$1" "$2" mousedown 1; sleep 0.3
     local i; for i in 1 2 3 4 5 6 7 8; do xdotool mousemove $(( $1 + ($3 - $1) * i / 8 )) $(( $2 + ($4 - $2) * i / 8 )); sleep 0.1; done
-    sleep "${5:-1}"; xdotool mouseup 1; sleep 1
+    sleep "${5:-1}"; xdotool mouseup 1; step 1
 }
 # Opens Shop.Web's context menu and clicks an entry by its offset below the click (from context-menu.png; since 1.5's Add
 # submenu the menu fits below the row, so the offsets are from the row: an entry added to the project menu moves the ones
@@ -276,6 +281,8 @@ cat > "$WORK/profile/User/settings.json" <<EOF
   "workbench.tips.enabled": false,
   "git.enabled": false,
   "editor.minimap.enabled": false,
+  "editor.cursorBlinking": "solid",
+  "terminal.integrated.cursorBlinking": false,
   "chat.disableAIFeatures": true,
   "workbench.secondarySideBar.defaultVisibility": "hidden",
   "window.restoreWindows": "none",
@@ -710,7 +717,8 @@ if wants gif-show-all-files; then (
     row_y=$(( row_y - 20 ))
     click 200 "$row_y" 3; pause 1.5
     click 280 $(( row_y + 137 )); pause 3
-    xdotool mousemove 1000 400; pause 1
+    # the end result, before the GIF starts again
+    xdotool mousemove 1000 400; hold 1
     record_stop show-all-files
     rm -rf "$SOLUTION/src/Shop.Core/Legacy"
     cp "$WORK/Shop.Core.csproj.orig" "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
@@ -836,10 +844,11 @@ XML
     click 784 88; pause 4
     click 731 160; pause 1
     click 1524 126; pause 1
-    center_dialog; pause 4
+    # The confirmation lists the edits: read for 2 s once it is there; then the consolidation runs until the list is redrawn
+    center_dialog; settle 4; hold 2
     debug_shot central-packages-dialog
-    click_dialog_button 2; pause 10
-    xdotool mousemove 1000 700; pause 2
+    click_dialog_button 2; settle 10
+    xdotool mousemove 1000 700; hold 1.5
     record_stop central-packages
     click 1300 52; command "Notifications: Toggle Do Not Disturb Mode" 1
     command "Notifications: Clear All Notifications" 1

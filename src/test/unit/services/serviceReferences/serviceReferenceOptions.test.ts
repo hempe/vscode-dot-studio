@@ -2,7 +2,7 @@
 import {
     applySettings, COLLECTION_TYPES, DICTIONARY_TYPES, isHttpUrl, isValidNamespace, packageIdentity, referenceLabel, ServiceReferenceSettings,
     settingsFromOptions,
-} from '../../../../services/serviceReferences/serviceReferenceOptions';
+} from '../../../../types/serviceReferenceOptions';
 
 /** The options of the CardOperations fixture (Visual Studio made it) */
 const vsOptions = {

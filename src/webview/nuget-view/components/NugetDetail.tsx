@@ -1,6 +1,6 @@
 // import React, { useEffect, useState } from "react";
-import { formatAuthors, LocalNuGetPackage } from "../shared";
-import { PackageAdvisory } from "../../../services/nuget/types";
+import { formatAuthors } from "../shared";
+import { LocalNuGetPackage, PackageAdvisory } from "../../../types/nuget";
 import { t } from "../../shared/i18n";
 
 interface NugetDetailProps {

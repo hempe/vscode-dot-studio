@@ -4,7 +4,7 @@ import { t } from '../../core/i18n';
 import {
     DbObject, EF_PROVIDER_NAMES, EF_PROVIDER_PACKAGES, EFCPT_TOOL, EfProvider, EfptConfig, EfptFormat, ReverseEngineerOptions, applyToConfig, configFileNames,
     EfptNotAnObjectError, efcptArgs, efcptMajor, newEfptConfig, parseEfptConfig, parseSchemaObjects, schemaListConfig, serializeEfptConfig, toCliConfig, unsupportedOptions,
-} from './efptConfig';
+} from '../../types/efptConfig';
 import { majorOf, newestOfMajor } from './efToolVersion';
 import type { ToolScope } from '../../types/dotnetTools';
 

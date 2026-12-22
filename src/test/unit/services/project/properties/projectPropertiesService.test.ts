@@ -22,6 +22,7 @@ jest.mock('vscode', () => {
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { waitFor } from '@testing-library/react';
 import * as launchSettingsEdit from '../../../../../parsers/launchSettingsEdit';
 import { ChangedWhileSavingError, ProjectPropertiesService, PropertiesIo, vscodeIo } from '../../../../../services/project/properties/projectPropertiesService';
 
@@ -309,10 +310,10 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
     it('drops an evaluation that finishes after the files changed', async () => {
         const files = io({ [projectPath]: project });
         const answer = deferred<Record<string, string> | undefined>();
-        files.query = () => answer.promise;
+        const query = files.query = jest.fn(() => answer.promise);
         const service = new ProjectPropertiesService(projectPath, files);
         const evaluation = service.evaluate();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(query).toHaveBeenCalled());
         service.invalidate();
         answer.resolve({ LangVersion: '12.0' });
         await evaluation;
@@ -322,10 +323,10 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
     it('drops an evaluation that finishes after a write', async () => {
         const files = io({ [projectPath]: project });
         const answer = deferred<Record<string, string> | undefined>();
-        files.query = () => answer.promise;
+        const query = files.query = jest.fn(() => answer.promise);
         const service = new ProjectPropertiesService(projectPath, files);
         const evaluation = service.evaluate();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(query).toHaveBeenCalled());
         expect(await service.setProperty('Nullable', 'disable')).toEqual({ ok: true });
         answer.resolve({ Nullable: 'enable' });
         await evaluation;
