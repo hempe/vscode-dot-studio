@@ -36,6 +36,27 @@ describe('keepSolutionTextStyle (dotnet sln add/remove rewrite the whole file wi
         expect(fs.readFileSync(file, 'utf8')).toBe(`${BOM}\r\nA\r\nB\r\n`);
     });
 
+    it('puts back the XML declaration, BOM and CRLF of a .slnx (dotnet drops the declaration and the BOM, leaving a blank first line)', async () => {
+        const slnx = path.join(dir, 'App.slnx');
+        fs.writeFileSync(slnx, `${BOM}<?xml version="1.0" encoding="utf-8"?>\r\n<Solution>\r\n  <Project Path="A/A.csproj" />\r\n</Solution>\r\n`);
+        await keepSolutionTextStyle(slnx, async () => fs.writeFileSync(slnx, '\n<Solution>\n  <Project Path="A/A.csproj" />\n  <Project Path="B/B.csproj" />\n</Solution>\n'));
+        expect(fs.readFileSync(slnx, 'utf8')).toBe(`${BOM}<?xml version="1.0" encoding="utf-8"?>\r\n<Solution>\r\n  <Project Path="A/A.csproj" />\r\n  <Project Path="B/B.csproj" />\r\n</Solution>\r\n`);
+    });
+
+    it('puts back an XML declaration on the same line as the root element', async () => {
+        const slnx = path.join(dir, 'App.slnx');
+        fs.writeFileSync(slnx, '<?xml version="1.0"?><Solution>\n</Solution>\n');
+        await keepSolutionTextStyle(slnx, async () => fs.writeFileSync(slnx, '<Solution>\n  <Project Path="B/B.csproj" />\n</Solution>\n'));
+        expect(fs.readFileSync(slnx, 'utf8')).toBe('<?xml version="1.0"?><Solution>\n  <Project Path="B/B.csproj" />\n</Solution>\n');
+    });
+
+    it('adds no XML declaration to a .slnx that had none', async () => {
+        const slnx = path.join(dir, 'App.slnx');
+        fs.writeFileSync(slnx, '<Solution>\r\n</Solution>\r\n');
+        await keepSolutionTextStyle(slnx, async () => fs.writeFileSync(slnx, '<Solution>\n  <Project Path="B/B.csproj" />\n</Solution>\n'));
+        expect(fs.readFileSync(slnx, 'utf8')).toBe('<Solution>\r\n  <Project Path="B/B.csproj" />\r\n</Solution>\r\n');
+    });
+
     it('passes on the failure of the command', async () => {
         fs.writeFileSync(file, 'A\r\n');
         await expect(keepSolutionTextStyle(file, async () => { throw new Error('refused'); })).rejects.toThrow('refused');
