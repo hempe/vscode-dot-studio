@@ -20,7 +20,7 @@ import { findTool, runProcess, updateTool } from '../../services/tools/dotnetToo
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { NamespaceService } from '../../services/code/namespaceService';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
 import { featureContext } from '../../features/loaders';
 import { scaffoldDeps } from './ScaffoldWizardPanel';
 
@@ -48,7 +48,7 @@ function globalToolPath(command: string): string {
 
 const efcptToolDeps: EfcptToolDeps = {
     efCoreVersion: async project => efCoreVersion(await packagesOf(project)),
-    framework: async project => (await DebugConfigService.extractTargetFrameworks(project))[0],
+    framework: async project => (await extractTargetFrameworks(project))[0],
     installed: async cwd => {
         const found = await findTool(EFCPT_TOOL, cwd);
         return found && { version: found.version, scope: found.scope };

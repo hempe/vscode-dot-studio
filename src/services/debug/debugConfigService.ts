@@ -24,6 +24,7 @@ import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
 import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, isAspireAppHostFile } from './aspire/aspireAppHost';
 import { installedExtensions, showAppHostHints } from './aspire/aspireHints';
 import { waitForLaunchConfiguration } from './launch/launchReload';
+import { parseStartupBuild, StartupBuild } from './launch/startupBuild';
 export type { LaunchProfile } from './launch/launchProfiles';
 
 const log = logger('DebugConfigService');
@@ -42,9 +43,10 @@ export interface ProfileProjectLaunch {
 
 export class DebugConfigService {
 
-    // The files and the framework lookups live in launch/; these are what the rest of the code calls
-    static readonly extractTargetFrameworks = extractTargetFrameworks;
-    static readonly removeStartupProfileConfiguration = removeStartupProfileConfiguration;
+    /**
+     * @deprecated import `hasStartupProfileConfiguration` from `./launch/launchFiles`. Left only for extension.ts and
+     * SolutionWebviewProvider.ts, which other 1.9 tasks hold; delete it once they import it directly (architecture finding 23).
+     */
     static readonly hasStartupProfileConfiguration = hasStartupProfileConfiguration;
     /**
      * The startup project: the project the "StartupPreBuild" task builds, as long as launch.json still
@@ -107,33 +109,17 @@ export class DebugConfigService {
     }
 
     /** Project and framework of the "StartupPreBuild" task (`dotnet build <project> --framework <tfm> ...`) */
-    private static readStartupBuild(): { projectPath: string; framework?: string } | undefined {
+    private static readStartupBuild(): StartupBuild | undefined {
         try {
             const workspacePath = solutionWorkspaceFolder()?.uri.fsPath;
             if (!workspacePath) {
                 return undefined;
             }
             const vscodeFolder = path.join(workspacePath, '.vscode');
-            const startupConfig = readStartupConfig(path.join(vscodeFolder, 'launch.json'));
-            if (!startupConfig || !['coreclr', 'clr', 'mono', BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE, 'aspire'].includes(startupConfig.type)) {
-                return undefined;
-            }
-
-            const tasksJsonPath = path.join(vscodeFolder, 'tasks.json');
-            if (!fs.existsSync(tasksJsonPath)) {
-                return undefined;
-            }
-            const { value } = parseJsonc(fs.readFileSync(tasksJsonPath, 'utf8'));
-            const args = value?.tasks?.find((task: any) => task?.label === 'StartupPreBuild')?.args;
-            if (!Array.isArray(args) || args[0] !== 'build' || typeof args[1] !== 'string') {
-                return undefined;
-            }
-
-            const frameworkIndex = args.indexOf('--framework');
-            return {
-                projectPath: path.resolve(workspacePath, args[1]),
-                framework: frameworkIndex > 0 && typeof args[frameworkIndex + 1] === 'string' ? args[frameworkIndex + 1] : undefined,
-            };
+            const readIfExists = (file: string) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
+            const launchText = readIfExists(path.join(vscodeFolder, 'launch.json'));
+            // tasks.json is not read when launch.json is missing, as before the parse was split out
+            return parseStartupBuild(launchText, launchText === undefined ? undefined : readIfExists(path.join(vscodeFolder, 'tasks.json')), workspacePath);
         } catch (error) {
             log.error('Error reading the startup project:', error);
             return undefined;

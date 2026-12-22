@@ -54,6 +54,7 @@ jest.mock('../../../../../services/solution/unloadedProjects', () => ({
 }));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
+import { hasStartupProfileConfiguration } from '../../../../../services/debug/launch/launchFiles';
 import { StartupChoice } from '../../../../../services/debug/startupProfiles/startupChoice';
 import { defaultStartupProject, refreshStartup, selectStartupProfile } from '../../../../../services/debug/startupProfiles/startProfile';
 import { parseJsonc } from '../../../../../core/jsonc';
@@ -169,7 +170,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
             args: ['build', 'Shop.sln', '--configuration', 'Debug', '/property:GenerateFullPaths=true', '/consoleloggerparameters:NoSummary;ForceNoAlign', '-property:EmitCompilerGeneratedFiles=true'],
             options: { env: { MSBUILDTERMINALLOGGER: 'off' } },
         })]);
-        expect(DebugConfigService.hasStartupProfileConfiguration()).toBe(true);
+        expect(hasStartupProfileConfiguration()).toBe(true);
         expect(DebugConfigService.getStartupProject()).toBeNull();
 
         // Once, not on every refresh

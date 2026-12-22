@@ -68,7 +68,7 @@ const mockChangeVersions = jest.fn();
 jest.mock('../../../../services/nuget/centralPackageOperations', () => ({ changePackageVersions: (...args: unknown[]) => mockChangeVersions(...args) }));
 const mockNamespace = jest.fn();
 jest.mock('../../../../services/code/namespaceService', () => ({ NamespaceService: { calculateExpectedNamespace: (...args: unknown[]) => mockNamespace(...args) } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: async () => ['net10.0', 'net9.0'] } }));
+jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net9.0'] }));
 
 const mockRun = jest.fn();
 jest.mock('../../../../services/scaffolding/scaffoldService', () => ({

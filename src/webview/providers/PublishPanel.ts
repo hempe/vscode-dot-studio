@@ -11,7 +11,7 @@ import {
 } from '../../services/build/publish/publishProfiles';
 import { setProperty as setProjectProperty, isRefusal } from '../../parsers/projectPropertyWriter';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
 import { runTask } from '../../services/build/runTask';
 import { t } from '../../core/i18n';
@@ -150,7 +150,7 @@ export class PublishPanel {
     }
 
     private async init(selected?: string): Promise<void> {
-        const frameworks = await DebugConfigService.extractTargetFrameworks(this.projectPath);
+        const frameworks = await extractTargetFrameworks(this.projectPath);
         const lastPublished = this.lastPublished();
         const defaultRepository = this.defaultRepository();
         const payload: PublishInit = {
@@ -217,7 +217,7 @@ export class PublishPanel {
 
             case 'createProfile': {
                 const name = newProfileName(listProfiles(this.projectPath).map(p => p.name));
-                const frameworks = await DebugConfigService.extractTargetFrameworks(this.projectPath);
+                const frameworks = await extractTargetFrameworks(this.projectPath);
                 const folder = profilesFolder(this.projectPath);
                 await fs.promises.mkdir(folder, { recursive: true });
                 await fs.promises.writeFile(path.join(folder, `${name}.pubxml`),

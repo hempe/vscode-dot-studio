@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { DebugConfigService, ProfileProjectLaunch } from '../debugConfigService';
+import { hasStartupProfileConfiguration, removeStartupProfileConfiguration } from '../launch/launchFiles';
 import { SolutionService } from '../../solution/solutionService';
 import { UnloadedProjects } from '../../solution/unloadedProjects';
 import { StartupProfile } from './slnLaunch';
@@ -167,7 +168,7 @@ async function doRefreshStartup(): Promise<void> {
         await writeProfileStartup(resolved.profile, solutionPath);
         return;
     }
-    if (DebugConfigService.hasStartupProfileConfiguration()) {
+    if (hasStartupProfileConfiguration()) {
         // Back to the single startup project (chosen, or the profile or its file is gone)
         const single = solutionPath ? StartupChoice.rememberedSingle(solutionPath) : undefined;
         if (single && fs.existsSync(single.projectPath)) {
@@ -182,7 +183,7 @@ async function doRefreshStartup(): Promise<void> {
             log.info(message);
             void vscode.window.showInformationMessage(message);
         } else {
-            DebugConfigService.removeStartupProfileConfiguration();
+            removeStartupProfileConfiguration();
             const message = t('The startup profile is no longer used and the solution has no project that can be started: F5 has nothing to start.');
             log.info(message);
             void vscode.window.showInformationMessage(message);

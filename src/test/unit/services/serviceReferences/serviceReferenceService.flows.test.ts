@@ -18,7 +18,7 @@ jest.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: jest.fn() } }));
+jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: jest.fn() }));
 jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: jest.fn() } }));
 jest.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: jest.fn() }));
 jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
@@ -30,7 +30,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { waitFor } from '@testing-library/react';
 import { SolutionService } from '../../../../services/solution/solutionService';
-import { DebugConfigService } from '../../../../services/debug/debugConfigService';
+import { extractTargetFrameworks } from '../../../../services/debug/launch/targetFramework';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
 import { runSvcutil } from '../../../../services/serviceReferences/svcutil';
 import { findTool, installTool } from '../../../../services/tools/dotnetTools';
@@ -65,7 +65,7 @@ describe('WCF service references', () => {
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk" />');
         mockWorkspace.workspaceFolders = [{ uri: { fsPath: dir } }];
         (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({ projects: new Map([[projectPath, {}]]) });
-        (DebugConfigService.extractTargetFrameworks as jest.Mock).mockResolvedValue(['net8.0', 'net48']);
+        (extractTargetFrameworks as jest.Mock).mockResolvedValue(['net8.0', 'net48']);
         (findTool as jest.Mock).mockResolvedValue({ scope: 'local', restored: true });
         (generateServiceReference as jest.Mock).mockResolvedValue({ success: true, output: 'svcutil done' });
     });
@@ -150,7 +150,7 @@ describe('WCF service references', () => {
         });
 
         it('says so when the target framework of the project cannot be found', async () => {
-            (DebugConfigService.extractTargetFrameworks as jest.Mock).mockResolvedValue([]);
+            (extractTargetFrameworks as jest.Mock).mockResolvedValue([]);
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
             expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Could not determine the target framework of App.csproj.');
@@ -246,7 +246,7 @@ describe('WCF service references', () => {
             await expect(generate(projectPath, reference(), 'Updating')).resolves.toBeUndefined();
         });
         it('undefined without a target framework (that is said)', async () => {
-            (DebugConfigService.extractTargetFrameworks as jest.Mock).mockResolvedValue([]);
+            (extractTargetFrameworks as jest.Mock).mockResolvedValue([]);
             await expect(generate(projectPath, reference(), 'Updating')).resolves.toBeUndefined();
             expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Could not determine the target framework of App.csproj.');
         });
