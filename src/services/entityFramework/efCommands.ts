@@ -50,6 +50,10 @@ export interface EfDeps {
     askText(prompt: string, value: string, validate: (value: string) => string | undefined): Promise<string | undefined>;
     /** The output of `dotnet ef dbcontext info` */
     contextInfo(args: string[], cwd: string): Promise<string>;
+    /** Whether the project was restored (its `obj/project.assets.json` is there) */
+    isRestored(project: string): boolean;
+    /** `dotnet restore` of the projects (shows the failure); false when it failed */
+    restore(projects: string[]): Promise<boolean>;
 }
 
 export interface EfPickItem { readonly label: string; readonly description?: string; readonly value: string }
@@ -87,6 +91,12 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         }
     }
 
+    // dotnet ef reads the project's metadata before it builds, and that needs a restore: a fresh clone failed with "project.assets.json
+    // not found" (Visual Studio restores the solution when it opens it)
+    const unrestored = [project, ...(startup.startupProject ? [startup.startupProject] : [])].filter(file => !deps.isRestored(file));
+    if (unrestored.length > 0 && !await deps.restore(unrestored)) {
+        return;
+    }
     const contexts = parseDbContexts(await deps.listContexts(efDbContextListArgs(base), cwd).catch(() => ''));
     let context: string | undefined;
     if (contexts.length > 1) {
@@ -369,6 +379,18 @@ const vscodeDeps: EfDeps = {
     askText: (prompt, value, validate) => Promise.resolve(vscode.window.showInputBox({ prompt, value, validateInput: validate, ignoreFocusOut: true })),
     contextInfo: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Reading the database of the DbContext...') },
         () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
+    isRestored: project => fs.existsSync(path.join(path.dirname(project), 'obj', 'project.assets.json')),
+    restore: projects => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Restoring packages...') }, async () => {
+        for (const project of projects) {
+            try {
+                await execDotnet(['restore', project], { cwd: path.dirname(project), timeout: 300000 });
+            } catch (error) {
+                vscodeDeps.fail(t('Restoring {0} failed.', path.basename(project, path.extname(project))), error);
+                return false;
+            }
+        }
+        return true;
+    })),
     fail: (message, error) => {
         const output = efOutput ??= vscode.window.createOutputChannel('Shinobi .NET Studio: Entity Framework');
         const { stdout = '', stderr = '' } = (error ?? {}) as { stdout?: string; stderr?: string };

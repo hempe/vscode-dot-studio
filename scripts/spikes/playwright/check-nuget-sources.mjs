@@ -133,7 +133,9 @@ try {
     await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
     await win.waitForTimeout(1000);
     const updatesCount = async () => Number(/Updates \((\d+)\)/.exec(await body())?.[1] ?? -1);
-    check('filtered to nuget.org the list loses PrivLib (10 of 11 left)', await updatesCount() === 10, String(await updatesCount()));
+    // The sample's packages with a newer version on nuget.org (a package added to the sample at an older version counts here)
+    const nugetOrgUpdates = 13;
+    check(`filtered to nuget.org the list loses PrivLib (${nugetOrgUpdates} of ${nugetOrgUpdates + 1} left)`, await updatesCount() === nugetOrgUpdates, String(await updatesCount()));
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'Priv', exact: true }).click();
     await win.waitForTimeout(1000);
@@ -145,7 +147,7 @@ try {
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'All', exact: true }).click();
     await win.waitForTimeout(1000);
-    check('All shows PrivLib once', await updatesCount() === 11, String(await updatesCount()));
+    check('All shows PrivLib once', await updatesCount() === nugetOrgUpdates + 1, String(await updatesCount()));
     // Installed has the dropdown too (one choice with Updates and Consolidate), as Visual Studio: every package stays listed, the versions are the chosen feed's
     await tab('Installed').click();
     const installedCount = async () => Number(/Top-level packages \((\d+)\)/.exec(await body())?.[1] ?? -1);
@@ -175,10 +177,10 @@ try {
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
     await win.waitForTimeout(1000);
-    check('PrivLib is hidden by the source filter', await updatesCount() === 10, String(await updatesCount()));
+    check('PrivLib is hidden by the source filter', await updatesCount() === nugetOrgUpdates, String(await updatesCount()));
     check('the hidden tick still counts and enables Update Selected (1)', /Update Selected \(1\)/.test(await updateButton().innerText()) && await updateButton().isEnabled(), await updateButton().innerText());
     await manager.getByText('Select all', { exact: true }).click();
-    check('Select all ticks only what is shown: 10 + the hidden one', await wait(async () => /Update Selected \(11\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    check(`Select all ticks only what is shown: ${nugetOrgUpdates} + the hidden one`, await wait(async () => updateButton().innerText().then(t => t.includes(`Update Selected (${nugetOrgUpdates + 1})`)), 10), await updateButton().innerText());
     await manager.getByText('Select all', { exact: true }).click();
     check('Select all again unticks what is shown, the hidden tick stays', await wait(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
     await manager.getByLabel('Package source filter').click();

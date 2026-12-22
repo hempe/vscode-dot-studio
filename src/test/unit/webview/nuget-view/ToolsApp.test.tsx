@@ -136,3 +136,31 @@ describe('Manage .NET Tools', () => {
         expect(screen.getByRole('alert').textContent).toContain('dotnet was not found');
     });
 });
+
+describe('Manage .NET Tools: long descriptions and authors (#111)', () => {
+    const longUrl = 'https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9';
+    const longAuthor = 'Ã¤Ã¶Ã¼'.repeat(40);
+    const openApi = { id: 'Microsoft.dotnet-openapi', currentVersion: '10.0.1', versions: ['10.0.1'], description: `Commit: ${longUrl}`, authors: [longAuthor] };
+
+    it('keeps the list in its column: the tab, the view and both panels may shrink below their longest word (it pushed the details out of view)', () => {
+        const { container } = render(<ToolsApp />);
+        post({ type: 'state', state: state() });
+        fireEvent.click(screen.getByRole('tab', { name: 'Browse' }));
+        const search = mockSent.filter(m => m.type === 'search').pop();
+        post({ type: 'searchResults', requestId: search.requestId, results: [openApi] });
+        fireEvent.click(screen.getByText(openApi.id));
+
+        // the panels' view (vscrui's flex item) and the tab's column shrink below their content's widest word
+        expect(container.querySelector('style')!.textContent).toMatch(/\.vscrui-view:not\(\[hidden\]\) \{[^}]*min-width: 0/);
+        const list = screen.getByRole('option').closest('[tabindex="0"]') as HTMLElement;
+        const twoPanel = list.parentElement!;
+        const details = twoPanel.children[1] as HTMLElement;
+        expect(twoPanel.parentElement!.style.minWidth).toBe('0');
+        expect(twoPanel.style.minWidth).toBe('0');
+        expect(list.style.minWidth).toBe('0');
+        expect(details.style.minWidth).toBe('0');
+        // the author and the description wrap anywhere (no unbroken word sets the list's width)
+        expect(within(list).getByText(`by ${longAuthor}`).style.overflowWrap).toBe('anywhere');
+        expect(within(list).getByText(`Commit: ${longUrl}`).style.overflowWrap).toBe('anywhere');
+    });
+});

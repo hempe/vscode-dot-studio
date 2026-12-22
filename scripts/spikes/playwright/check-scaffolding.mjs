@@ -2,6 +2,7 @@
 // Products and AuditContext with AuditEntry; Shop.Data: a library with its own DbContext; Shop.Plain: no web SDK), with a throwaway HOME (nothing
 // global, the tool goes into the copy's tool manifest). Every scaffolder of the catalogue runs through the wizard, into one cumulative Shop.Web:
 // - the menu item: on Shop.Web and its folders, not on the library Shop.Data or Shop.Plain
+// - Model class: the classes of Shop.Web and Shop.Data, not of Shop.Generators, which Shop.Data references only as an analyzer (#113)
 // - the first page looks like Add New Item's: the search box, the category, the button bar at the same place with the same classes, an icon per entry
 // - MVC Controller with views, using Entity Framework into Controllers: the tool question (Install for this Repository), the packages question
 //   (CodeGeneration.Design 10.x, EF Tools 10.0.16), the controller (namespace Shop.Web.Controllers) and its five views, the controller opens;
@@ -13,7 +14,7 @@
 //   Register in Areas/Identity, Program.cs registers it
 // - no generated file has the generator's placeholder MyApp.Namespace; `dotnet build` of Shop.Web succeeds
 // Needs the .NET 10 SDK; restores from nuget.org.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, editorTabs, isolateHome, sh, settle, part, check,
@@ -23,7 +24,13 @@ const ws = prepareFixture('entity-framework', {}, {
     'Shop.Web/Controllers/readme.txt': 'Controllers go here.\n',
     'Shop.Web/Controllers/Api/readme.txt': 'API controllers go here.\n',
     'Shop.Web/Pages/Products/readme.txt': 'Product pages go here.\n',
+    // #113: a project Shop.Data references only as an analyzer (as the Contoso sample's source generator): its classes are no models
+    'Shop.Generators/Shop.Generators.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework></PropertyGroup></Project>\n',
+    'Shop.Generators/BuildInfoGenerator.cs': 'namespace Shop.Generators\n{\n    public class BuildInfoGenerator { }\n}\n',
 });
+const dataProject = join(ws.folder, 'Shop.Data', 'Shop.Data.csproj');
+writeFileSync(dataProject, readFileSync(dataProject, 'utf8').replace('</Project>',
+    '  <ItemGroup>\n    <ProjectReference Include="..\\Shop.Generators\\Shop.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />\n  </ItemGroup>\n\n</Project>'));
 isolateHome(ws);
 process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
 process.env.DOTNET_NOLOGO = '1';
@@ -123,7 +130,11 @@ try {
 
     await part('mvc controller with views', async () => {
         const wiz = await openScaffolder('Controllers', 'MVC Controller with views, using Entity Framework');
-        await pick(wiz, '#model', 'Product (Shop.Web)');
+        await wiz.locator('#model').click();
+        const models = await wiz.getByRole('option').allInnerTexts();
+        check('Model class lists the classes of Shop.Web and Shop.Data, not of Shop.Generators (referenced only as an analyzer, #113)',
+            models.some(m => /Product \(Shop\.Web\)/.test(m)) && models.some(m => /\(Shop\.Data\)/.test(m)) && !models.some(m => /BuildInfoGenerator|Shop\.Generators/.test(m)), JSON.stringify(models));
+        await wiz.getByRole('option', { name: 'Product (Shop.Web)', exact: true }).click();
         await pick(wiz, '#context', 'ShopContext (Shop.Web)');
         check('the name follows the model', await wiz.locator('#name').inputValue() === 'ProductsController', await wiz.locator('#name').inputValue());
         check('an existing DbContext keeps its provider (SQLite, not changeable)',

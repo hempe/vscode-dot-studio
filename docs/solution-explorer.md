@@ -271,7 +271,7 @@ As in Visual Studio:
 A solution filter (`.slnf`, Visual Studio's) opens a solution with only some of its projects loaded, for big solutions where you work on a few projects.
 
 - **Open Solution...** lists the `.slnf` files of the workspace next to the solutions, and **Browse...** takes any `.slnf`. **Open in Solution Explorer** on a `.slnf` in VS Code's Explorer opens it too. A `.slnf` opened in VS Code without a folder reopens the window on the folder that holds the filter and its solution. The filter is what opens next time. In the editor a `.slnf` is a *Solution Filter* with JSON colours.
-- The projects outside the filter are unloaded and hidden; empty solution folders stay. The solution row shows a funnel on its icon and, after its name, the filter's name and how much of the solution it loads: **Contoso** Shop (2 of 7 projects).
+- The projects outside the filter are unloaded and hidden; empty solution folders stay. The solution row shows a funnel on its icon and, after its name, the filter's name and how much of the solution it loads: **Contoso** Shop (2 of 9 projects).
 - Unload Project, Reload Project and the Load commands change the session only, never the `.slnf` file (often a shared file in git). What you change is remembered per filter and comes back when you open it again; when the `.slnf` file changes (a pull), the open filter opens again right away and starts over from the file. A deleted `.slnf` leaves the open filter as it is. A project added to the solution after the filter was saved comes in unloaded.
 - **Save As Solution Filter...** on the solution's menu saves the loaded projects as a `.slnf` in Visual Studio's format (paths relative, projects with backslashes, so it works on other machines, in Visual Studio and with older MSBuild on Windows). The save dialog starts at the open filter (to update it) or next to the solution. The saved filter is then the open one. It is offered when the solution has unloaded projects or a filter is open.
 - **Rename** of the solution while a filter is open keeps the filter open: the `.slnf` then names the new solution file (the rest of the file stays as it was), and what you loaded and unloaded stays.
@@ -279,7 +279,7 @@ A solution filter (`.slnf`, Visual Studio's) opens a solution with only some of 
 
 A folder with a solution and a filter still opens the solution: as in Visual Studio, a filter opens only when you choose it.
 
-![A solution filter open: "Contoso Shop (2 of 7 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](images/solution-filter.png)
+![A solution filter open: "Contoso Shop (2 of 9 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](images/solution-filter.png)
 
 ## Moving the Solution Explorer
 

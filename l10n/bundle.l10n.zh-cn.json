@@ -1768,5 +1768,7 @@
   "Until the first debug session, the filters are shown as the debugger sets them by default.": "在第一个调试会话之前，筛选器按调试器的默认设置显示。",
   "Additional Actions": "其他操作",
   "Continue when unhandled in user code": "在用户代码中未处理时继续",
-  "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "选中的类型会在引发时使 .NET 调试器中断。当你的代码未处理异常时，调试器也会中断，除非该类型显示“在用户代码中未处理时继续”(右键单击类型可更改)。未更改的类型遵循“断点”部分中 All Exceptions 和 User-Unhandled Exceptions 筛选器的设置。"
+  "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "选中的类型会在引发时使 .NET 调试器中断。当你的代码未处理异常时，调试器也会中断，除非该类型显示“在用户代码中未处理时继续”(右键单击类型可更改)。未更改的类型遵循“断点”部分中 All Exceptions 和 User-Unhandled Exceptions 筛选器的设置。",
+  "Restoring packages...": "正在还原包...",
+  "Restoring {0} failed.": "还原 {0} 失败。"
 }

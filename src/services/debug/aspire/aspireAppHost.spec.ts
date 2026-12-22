@@ -84,14 +84,15 @@ describe('needsAspireCli', () => {
 
 describe('findAspireCli', () => {
     it('finds aspire on PATH', () => {
-        const exists = (file: string) => file === path.join('/opt/aspire/bin', 'aspire');
-        expect(findAspireCli({ PATH: ['/usr/bin', '/opt/aspire/bin'].join(path.delimiter) }, 'linux', exists)).toBe(path.join('/opt/aspire/bin', 'aspire'));
+        // A simulated Linux on any host: its ':' and '/' (the host's path.delimiter and path.join broke this on Windows)
+        const exists = (file: string) => file === '/opt/aspire/bin/aspire';
+        expect(findAspireCli({ PATH: '/usr/bin:/opt/aspire/bin' }, 'linux', exists)).toBe('/opt/aspire/bin/aspire');
         expect(findAspireCli({ PATH: '/usr/bin' }, 'linux', exists)).toBeUndefined();
     });
 
     it('on Windows with the extensions of PATHEXT, and Path spelled any way', () => {
-        const exists = (file: string) => file.toLowerCase() === path.join('C:\\tools', 'aspire.exe').toLowerCase();
-        expect(findAspireCli({ Path: 'C:\\tools', PATHEXT: '.COM;.EXE;.CMD' }, 'win32', exists)).toBeDefined();
+        const exists = (file: string) => file.toLowerCase() === 'c:\\tools\\aspire.exe';
+        expect(findAspireCli({ Path: 'C:\\tools', PATHEXT: '.COM;.EXE;.CMD' }, 'win32', exists)).toBe('C:\\tools\\aspire.exe');
     });
 
     it('AspireCliPath or AspireCliBundlePath in the environment count as found (MSBuild reads them)', () => {

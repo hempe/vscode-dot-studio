@@ -23,6 +23,8 @@ Above the tabs: the tool manifest the solution uses (click it to open the file),
 
 The details of a tool show where it is installed and in which version, **Install for:** (**Repository (tool manifest)** or **Global (for me only)**), the **Version**, and the **Commands** the tool provides, as you type them: a local tool's with `dotnet` before it (`dotnet csharpier`), a `dotnet-x` command as `dotnet x` (`dotnet ef`), a global tool's as is (`csharpier`). For a version you have not installed, the commands are read from the package itself (its `DotnetToolSettings.xml`); that downloads the package from the source once. Below them, as in the NuGet manager: **Package Details** (description, authors, license, versions) and the **README** (from nuget.org, when nuget.org is one of your sources).
 
+![The .NET Tools tab on Installed, filtered to dotnet-ef: Repository tools (tool manifest) lists dotnet-ef 10.0.13; its details say "Installed for the repository: 10.0.13", Install for: Repository (tool manifest) or Global (for me only), and the command it provides, dotnet ef](images/dotnet-tools.png)
+
 ## Install, update, uninstall
 
 | Button | Runs (in the solution's folder) |

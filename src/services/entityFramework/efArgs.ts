@@ -63,7 +63,10 @@ export interface EfOptimize {
     readonly namespace?: string;
 }
 
-/** `dotnet ef dbcontext optimize` (Optimize-DbContext -OutputDir -Namespace) */
+/**
+ * `dotnet ef dbcontext optimize` (Optimize-DbContext -OutputDir -Namespace). Always with `--output-dir` (#109): without it, dotnet-ef 10
+ * put the model of a DbContext in a sub-namespace (Shop.Web.Data) into /Data, at the root of the file system, and failed
+ */
 export function efOptimizeArgs(target: EfTarget, optimize: EfOptimize): string[] {
     return ['ef', 'dbcontext', 'optimize', '--output-dir', optimize.outputDir, ...(optimize.namespace ? ['--namespace', optimize.namespace] : []), ...targetOptions(target)];
 }

@@ -829,7 +829,7 @@ export const App: React.FC = () => {
     );
 
     const browseView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search Input */}
             <div style={{
                 paddingBottom: '12px',
@@ -940,7 +940,7 @@ export const App: React.FC = () => {
     );
 
     const installedView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search and Filter */}
             <div style={{
                 paddingBottom: '12px',
@@ -1052,7 +1052,7 @@ export const App: React.FC = () => {
     );
 
     const updatesView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search and Filter */}
             <div style={{
                 paddingBottom: '12px',
@@ -1279,7 +1279,7 @@ export const App: React.FC = () => {
     );
 
     const consolidateView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search and Filter */}
             <div style={{
                 paddingBottom: '12px',
@@ -1405,7 +1405,7 @@ export const App: React.FC = () => {
                 .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
                 .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
                 .nuget-panels .vscrui-panels__views { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; }
+                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; min-width: 0; }
                 .nuget-panels [role="tab"][aria-selected="true"] {
                     border-bottom: 2px solid var(--vscode-focusBorder) !important;
                 }

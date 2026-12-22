@@ -83,6 +83,30 @@ describe('scanProjectTypes', () => {
         write('B/X.cs', 'namespace B; public class X {}');
         expect(scanProjectTypes(path.join(root, 'A/A.csproj')).models.map(t => t.fullName)).toEqual(['B.X']);
     });
+
+    it('not the classes of a project referenced only as an analyzer or without its assembly (#113: BuildInfoGenerator in Model class)', () => {
+        write('Web/Web.csproj', '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><ProjectReference Include="..\\Core\\Core.csproj" /></ItemGroup></Project>');
+        write('Web/Page.cs', 'namespace Web; public class Page {}');
+        // Shop.Core of the Contoso sample: the generator as an analyzer (attributes), one more each way (child elements, other case)
+        write('Core/Core.csproj', `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>
+    <ProjectReference Include="..\\Generators\\Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\\Analyzers\\Analyzers.csproj">
+      <OutputItemType>analyzer</OutputItemType>
+    </ProjectReference>
+    <ProjectReference Include="..\\BuildOnly\\BuildOnly.csproj"><ReferenceOutputAssembly>False</ReferenceOutputAssembly></ProjectReference>
+    <ProjectReference Include="..\\Shared\\Shared.csproj"><Private>false</Private></ProjectReference>
+  </ItemGroup></Project>`);
+        write('Core/Product.cs', 'namespace Core; public class Product {}');
+        write('Generators/Generators.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+        write('Generators/BuildInfoGenerator.cs', 'namespace Generators; public class BuildInfoGenerator : IIncrementalGenerator {}');
+        write('Analyzers/Analyzers.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+        write('Analyzers/NamingAnalyzer.cs', 'namespace Analyzers; public class NamingAnalyzer {}');
+        write('BuildOnly/BuildOnly.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+        write('BuildOnly/Task.cs', 'namespace BuildOnly; public class Task {}');
+        write('Shared/Shared.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+        write('Shared/Customer.cs', 'namespace Shared; public class Customer {}');
+        expect(scanProjectTypes(path.join(root, 'Web/Web.csproj')).models.map(t => t.fullName).sort()).toEqual(['Core.Product', 'Shared.Customer', 'Web.Page']);
+    });
 });
 
 describe('newDbContextName', () => {

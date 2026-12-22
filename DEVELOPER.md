@@ -12,7 +12,7 @@ npm run build:dev     # or: npm run watch
 npm test
 ```
 
-To try your changes, press **F5** in VS Code with this launch configuration in `.vscode/launch.json` (the file is ignored by git, so everyone points it at their own solutions). It builds the extension and opens a second VS Code window, the Extension Development Host, on the sample solution in `scripts/screenshots/sample/`:
+To try your changes, press **F5** in VS Code with this launch configuration in `.vscode/launch.json` (the file is ignored by git, so everyone points it at their own solutions). It builds the extension and opens a second VS Code window, the Extension Development Host, on the sample solution in `scripts/screenshots/sample/` (Contoso: a web app with Entity Framework and a `.resx`, a minimal API with a `.http` file, a Blazor WebAssembly app, a worker, three test frameworks and a tool manifest; [its tour](scripts/screenshots/sample/TOUR.md) walks through every feature with it, and many Playwright checks and the screenshots start from a copy of it, so a project added there changes their trees):
 
 ```jsonc
 {

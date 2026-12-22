@@ -133,7 +133,7 @@ try {
         check('Home focuses the first row (the solution)', await focusedRow() === 'Contoso', await focusedRow());
         await win.keyboard.type('Sh', { delay: 80 });
         await win.waitForTimeout(400);
-        check('typing "Sh" moves the focus to the first row starting with it (Shop.Core)', await focusedRow() === 'Shop.Core', await focusedRow());
+        check('typing "Sh" moves the focus to the first row starting with it (Shop.Api)', await focusedRow() === 'Shop.Api', await focusedRow());
         await win.keyboard.press('End');
         await win.waitForTimeout(300);
         const all = await visible();
