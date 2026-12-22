@@ -4,7 +4,7 @@
 // carried over to another solution opened with Open Solution...
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, runCommand, pickQuick } from './lib.mjs';
 import { expect, verify, checkEventually } from './expect.mjs';
 
 const csprojPath = join(import.meta.dirname, '../../../scripts/screenshots/sample/src/Shop.Core/Shop.Core.csproj');
@@ -72,14 +72,10 @@ await part('after a reload', async () => {
         // Another solution in the folder, opened with .NET: Open Solution...
         writeFileSync(join(ws.folder, 'Other.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');
         const openSolution = async name => {
-            await win.keyboard.press('Control+Shift+p');
-            await win.keyboard.type('.NET: Open Solution...');
-            await win.waitForTimeout(1200);
-            await win.keyboard.press('Enter');
-            await win.waitForTimeout(1500);
-            await win.keyboard.type(name);
-            await win.waitForTimeout(800);
-            await win.keyboard.press('Enter');
+            // the palette's row and then the solution's row picked when they are there (typed blind after fixed pauses, a slow
+            // window took the name before the solution list had come: "switches to Other" failed once in three runs, 2026-12-22)
+            await runCommand(win, '.NET: Open Solution...');
+            await pickQuick(win, new RegExp(`^${name}\\.slnx`));
             const root = () => tree.locator('.tree-node').first().textContent().then(t => t.trim(), () => '');
             for (let i = 0; i < 40 && await root() !== name; i++) await win.waitForTimeout(500);
             return root();
