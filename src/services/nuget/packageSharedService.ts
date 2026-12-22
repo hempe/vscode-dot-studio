@@ -1,5 +1,5 @@
 import { logger } from '../../core/logger';
-import { NuGetPackage } from './types';
+import { NuGetPackage } from '../../types/nuget';
 import { PackageBrowseService } from './packageBrowseService';
 import { RequestQueue } from '../../core/requestQueue';
 

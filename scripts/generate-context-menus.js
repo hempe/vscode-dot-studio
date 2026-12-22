@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
+const { sortedText } = require('./sort-l10n');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'src/core/contextMenus.ts'), 'utf8');
@@ -24,5 +25,6 @@ try {
 } catch {
     // The file does not exist yet: the first `npm run generate:menus` creates it
 }
-fs.writeFileSync(nlsPath, JSON.stringify({ ...nls, ...mod.exports.buildMenuNls() }, null, 2) + '\n');
+// Sorted by key like the other translation files (scripts/sort-l10n.js), so parallel branches seldom conflict
+fs.writeFileSync(nlsPath, sortedText({ ...nls, ...mod.exports.buildMenuNls() }));
 console.log('package.json context menus, docs/context-menus.md and package.nls.json updated');

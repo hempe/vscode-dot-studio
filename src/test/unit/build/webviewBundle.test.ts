@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { lazyFeatures } from './lazyFeatures';
 
 // The webview HTML shells forbid eval in their Content Security Policy (script-src with a nonce only),
 // so the webview bundles must not be built with an eval source map: the views would stay empty
@@ -87,45 +88,7 @@ describe('extension bundle', () => {
     });
 
     // A static import of one of these from the startup code (extension.ts and what it imports) puts the feature back into extension.js
-    it.each([
-        'webview/providers/PublishPanel.ts',
-        'webview/providers/ProjectPropertiesPanel.ts',
-        'webview/providers/FilePropertiesPanel.ts',
-        'webview/providers/ConfigurationManagerPanel.ts',
-        'webview/providers/StartupProjectsPanel.ts',
-        'webview/providers/DotnetToolsPanel.ts',
-        'webview/providers/ScaffoldWizardPanel.ts',
-        'services/aspire/orchestrationCommand.ts',
-        'features/httpClient/httpClientFeature.ts',
-        'features/endpoints/endpointsFeature.ts',
-        'webview/providers/OptionsPanel.ts',
-        'webview/providers/TemplateWizardPanel.ts',
-        'webview/providers/RefactoringPanel.ts',
-        'services/refactoring/typeRefactoring.ts',
-        'services/refactoring/extractMethodChecked.ts',
-        'webview/providers/NuGetCustomEditorProvider.ts',
-        'services/nuget/nugetManagerService.ts',
-        'services/nuget/projectFileNuGet.ts',
-        'services/nuget/nugetV3Service.ts',
-        'webview/providers/ResxEditorProvider.ts',
-        'services/testing/testExplorer.ts',
-        'services/code/codeCleanup/codeCleanup.ts',
-        'services/code/namespaceSync/runSyncNamespaces.ts',
-        'services/entityFramework/efCommands.ts',
-        'webview/providers/ReverseEngineerPanel.ts',
-        'services/entityFramework/reverseEngineer.ts',
-        // The tree only asks whether a project has efpt.config.json (efptConfigFiles.ts)
-        'services/entityFramework/efptConfig.ts',
-        'services/serviceReferences/serviceReferenceService.ts',
-        'services/grpc/grpcReferenceService.ts',
-        'webview/providers/ServiceReferenceConfigPanel.ts',
-        'services/nuget/convertToCentralCommand.ts',
-        'services/debug/attach/attachToProcess.ts',
-        'services/debug/hotReload/startWithHotReload.ts',
-        'webview/providers/ExceptionSettingsPanel.ts',
-        'services/debug/exceptionSettings/exceptionSettingsCommands.ts',
-        'services/debug/exceptionSettings/exceptionCatalog.ts',
-    ])('loads %s when first used, not at activation', source => {
+    it.each(lazyFeatures)('loads %s when first used, not at activation', source => {
         expect(built.mainModules.length).toBeGreaterThan(0);
         expect(built.mainModules.filter(name => name.endsWith(source))).toEqual([]);
     });

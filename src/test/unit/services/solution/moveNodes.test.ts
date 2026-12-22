@@ -63,6 +63,7 @@ import { ProjectItemsService } from '../../../../services/project/items/projectI
 import { SolutionTreeService } from '../../../../services/solution/solutionTreeService';
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { ProjectNode } from '../../../../types';
+import { withDotnet } from '../../testSupport/dotnet';
 
 const fixture = path.join(__dirname, '../../../../__fixtures__/solution-hierarchy');
 
@@ -280,7 +281,7 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
         }
     });
 
-    (require('child_process').spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip)(
+    withDotnet(
         'a project dropped onto another project\'s Dependencies becomes a project reference; a circle is refused', async () => {
             const webApi = at('src', 'WebApi', 'WebApi.csproj');
             const deps = (...parts: string[]) => NodeIdService.generateDependenciesId(at(...parts));

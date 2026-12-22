@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 
 const env = {
     workspacePath: '',
@@ -17,8 +17,6 @@ const env = {
     /** The AppHosts the Aspire hints were shown for */
     hintsShown: [] as string[],
 };
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
 jest.mock('vscode', () => ({
     workspace: {
@@ -43,6 +41,7 @@ jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
     showAppHostHints: (projectPath: string) => { env.hintsShown.push(projectPath); },
 }));
 
+import { waitFor } from '@testing-library/react';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 import { parseJsonc } from '../../../../core/jsonc';
 
@@ -201,7 +200,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10));
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
 
@@ -216,15 +215,15 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
-        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10));
+        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
         await DebugConfigService.updateStartupConfiguration(projectPath);
 
         // Set as Startup Project waits for MSBuild before it writes; a refresh (the solution file changed) comes meanwhile
         const chosen = DebugConfigService.updateStartupConfiguration(other);
-        await new Promise(resolve => setTimeout(resolve, 20));
+        await waitFor(() => expect(asked.mock.calls.map(call => call[0])).toContain(other));
         await Promise.all([chosen, DebugConfigService.refreshStartupConfiguration()]);
 
         expect(DebugConfigService.getStartupProject()).toBe(other);
@@ -237,8 +236,8 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         let slow = false;
-        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10));
+        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
         // Other's files, as a git checkout or another editor writes them later
@@ -248,8 +247,9 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         // A refresh (the solution file was parsed) reads App and waits for MSBuild; the files are switched to Other meanwhile
         slow = true;
+        const before = asked.mock.calls.length;
         const refresh = DebugConfigService.refreshStartupConfiguration();
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(before));
         fs.writeFileSync(tasksJsonPath, otherFiles.tasks);
         fs.writeFileSync(launchJsonPath, otherFiles.launch);
         await refresh;

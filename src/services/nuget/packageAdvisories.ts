@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { cliFailureReason, execDotnet } from './dotnetCli';
-import { advisoryKey, PackageAdvisories, PackageAdvisory, PackageSource, upgradeNuGetOrgUrl } from './types';
+import { advisoryKey, PackageAdvisories, PackageAdvisory, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
 import { logger } from '../../core/logger';
 
 const log = logger('PackageAdvisories');

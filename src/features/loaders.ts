@@ -115,7 +115,7 @@ export const refactorings = lazy(async () => {
     if (context) {
         RefactoringPanel.extensionUri ??= context.extensionUri;
     }
-    return new Refactorings(context?.extensionUri);
+    return new Refactorings(context?.extensionUri, (title, form) => RefactoringPanel.pick(title, form));
 });
 
 // Solution Explorer actions that are rarely used

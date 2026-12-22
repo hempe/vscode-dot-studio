@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 
 const ui = {
     answer: undefined as string | undefined,
@@ -59,8 +59,6 @@ import {
     handleManageNuGetPackagesForSolution, handleRemoveDependency, handleRestoreDependencies, removeDependencyFromCsproj,
 } from '../../../../services/solution/actions/referenceActions';
 import { NodeId } from '../../../../services/solution/nodeIdService';
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
 const projectXml = (items = '') => `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

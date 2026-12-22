@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react';
 import { PackageUpdateNotes } from './packageUpdateNotes';
 
 // Dependencies > Packages notes a newer version next to a package ("4.3.0 available"), from the same answer as the NuGet manager's
@@ -22,18 +23,17 @@ describe('PackageUpdateNotes', () => {
         notes.noteFor(project, 'Serilog');
         expect(asked).toEqual([project]);
         reply();
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(changed).toEqual([project]);
+        await waitFor(() => expect(changed).toEqual([project]));
         expect(notes.noteFor(project, 'serilog')).toBe('4.3.0');
         expect(notes.noteFor(project, 'Newtonsoft.Json')).toBeUndefined();
         expect(asked).toEqual([project]);
     });
 
     it('asks again after the project changed (an update, a restore)', async () => {
-        const { notes, asked, reply } = setup();
+        const { notes, asked, changed, reply } = setup();
         notes.noteFor(project, 'Serilog');
         reply();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(changed).toEqual([project]));
         notes.invalidate(project);
         notes.noteFor(project, 'Serilog');
         expect(asked).toEqual([project, project]);
@@ -49,8 +49,10 @@ describe('PackageUpdateNotes', () => {
         const asked: string[] = [];
         const notes = new PackageUpdateNotes(() => true, async projectPath => { asked.push(projectPath); throw new Error('offline'); });
         notes.noteFor(project, 'Serilog');
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(notes.noteFor(project, 'Serilog')).toBeUndefined();
-        expect(asked).toEqual([project, project]);
+        // once the failed answer is through, the next look asks again (until then a look asks nothing)
+        await waitFor(() => {
+            expect(notes.noteFor(project, 'Serilog')).toBeUndefined();
+            expect(asked).toEqual([project, project]);
+        });
     });
 });

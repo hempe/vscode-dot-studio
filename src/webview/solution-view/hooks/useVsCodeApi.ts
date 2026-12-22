@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { ToolbarAction, ToolbarChoice, ToolbarState } from '../../../types/toolbar';
 import { logger } from '../../shared/logger';
-import { sendToBackend } from '../../nuget-view/shared';
+import { sendToBackend } from '../../shared/backend';
 import { NodeIdString } from '../../../types/nodeId';
 import { DiagnosticMarkers, NodeType, ProjectNode, SolutionData } from '../../../types';
 import { UICmd } from '../../../types/commands/ui';

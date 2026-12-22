@@ -2932,11 +2932,14 @@
     "typecheck": "tsc --noEmit",
     "typecheck:watch": "tsc --noEmit --watch",
     "test": "jest",
+    "test:fast": "jest -c jest.fast.config.js",
     "check:server-extension": "node scripts/check-server-extension.mjs",
     "test:server-extension": "dotnet test server-extension/Shinobi.Refactorings.Tests --nologo -v q",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "generate:menus": "node scripts/generate-context-menus.js",
+    "sort:l10n": "node scripts/sort-l10n.js",
+    "affected": "node scripts/affected.js",
     "lint": "eslint src"
   },
   "dependencies": {

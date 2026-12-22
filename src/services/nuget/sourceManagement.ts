@@ -5,7 +5,7 @@ import { machineWideConfigFiles, nugetConfigFiles } from './nugetCredentials';
 import { configStartDir } from './feedAuth';
 import { PackageBrowseService } from './packageBrowseService';
 import { NuGetV3Service } from './nugetV3Service';
-import { ManagedSource } from './types';
+import { ManagedSource } from '../../types/nuget';
 import { decodeXml } from './configXml';
 import { t } from '../../core/i18n';
 

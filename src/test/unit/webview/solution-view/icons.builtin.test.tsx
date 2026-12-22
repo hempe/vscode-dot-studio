@@ -7,10 +7,13 @@ const fetchSpy = jest.fn(async () => { throw new TypeError('Failed to fetch'); }
 import { SolutionTree } from '../../../../webview/solution-view/components/SolutionTree';
 
 describe('Solution Explorer built-in icons', () => {
+    // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
     it('show a chevron and an icon in a row without a network request', async () => {
         const projects = [{ nodeId: 'a', type: 'project', name: 'App', fileName: 'App.csproj', expanded: false, hasChildren: true }] as any;
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 200)); });
+        await act(async () => { await jest.advanceTimersByTimeAsync(200); });
 
         const row = container.querySelector('.tree-node')!;
         expect(row.querySelector('.codicon-chevron-right')).not.toBeNull();
@@ -28,7 +31,7 @@ describe('Solution Explorer built-in icons', () => {
                 ] }],
         }] as any;
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 200)); });
+        await act(async () => { await jest.advanceTimersByTimeAsync(200); });
 
         const icons = [...container.querySelectorAll('.node-icon .codicon')].map(element => element.className);
         expect(icons.some(name => name.includes('codicon-references'))).toBe(true);

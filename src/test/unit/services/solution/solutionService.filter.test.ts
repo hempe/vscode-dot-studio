@@ -34,6 +34,7 @@ jest.mock('../../../../core/constants', () => ({
     isSystemPath: () => false,
 }));
 
+import { waitFor } from '@testing-library/react';
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
@@ -107,9 +108,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
 
     it('never asks MSBuild to evaluate a project outside the filter', async () => {
         await SolutionService.openSolution(filter);
-        await new Promise(resolve => setTimeout(resolve, 20));
-
-        expect(evaluate).toHaveBeenCalledWith(web);
+        await waitFor(() => expect(evaluate).toHaveBeenCalledWith(web));
         expect(evaluate).not.toHaveBeenCalledWith(api);
     });
 

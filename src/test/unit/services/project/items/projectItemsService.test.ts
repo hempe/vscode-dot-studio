@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +8,7 @@ const fixture = path.resolve(__dirname, '../../../../../__fixtures__/project-ite
 const dir = path.dirname(fixture);
 const output = (...files: string[]) => JSON.stringify({ Items: { Compile: files.map(file => ({ Identity: file, FullPath: path.join(dir, file) })) } });
 
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chains of the stubbed MSBuild runs (no timer, no I/O): one macrotask is enough
 
 /** An MSBuild runner whose runs end when the test says so; counts the runs of each project running at once */
 const deferredRuns = () => {
@@ -349,7 +349,7 @@ describe('ProjectItemsService', () => {
         const service = new ProjectItemsService(run, 2);
         const projects = [1, 2, 3, 4, 5].map(i => path.join(dir, `P${i}.csproj`));
         const all = Promise.all(projects.map(project => service.evaluate(project)));
-        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chains of the stubbed MSBuild runs (no timer, no I/O): one macrotask is enough
         await settle();
         expect(run).toHaveBeenCalledTimes(2);
         while (finishers.length > 0) {
@@ -367,9 +367,7 @@ describe('ProjectItemsService', () => {
         await service.evaluate(path.join(dir, 'P1.csproj'));
         expect(await service.evaluate(path.join(dir, 'P2.csproj'))).toBeDefined();
     });
-
-    const hasDotnet = spawnSync('dotnet', ['--version']).status === 0;
-    (hasDotnet ? test : test.skip)('real MSBuild: Remove, DefaultItemExcludes and Link are followed', async () => {
+    withDotnet('real MSBuild: Remove, DefaultItemExcludes and Link are followed', async () => {
         const items = await new ProjectItemsService().evaluate(fixture);
         expect(items).toBeDefined();
         expect(items!.isIncluded(path.join(dir, 'Program.cs'))).toBe(true);
@@ -379,7 +377,7 @@ describe('ProjectItemsService', () => {
         expect(items!.linkedFilesIn(path.join(dir, 'Linked')).map(item => path.basename(item.fullPath))).toEqual(['Shared.cs']);
     }, 150000);
 
-    (hasDotnet ? test : test.skip)('real MSBuild: a half-saved project file fails, and the retry after the delay reads the saved one', async () => {
+    withDotnet('real MSBuild: a half-saved project file fails, and the retry after the delay reads the saved one', async () => {
         // realpath: on Windows os.tmpdir() can be an 8.3 short path (RUNNER~1) while MSBuild reports the long one
         const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'items-retry-')));
         try {

@@ -16,6 +16,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
 
+import { waitFor } from '@testing-library/react';
 import { findTool, installTool, restoreTools } from '../../../../services/tools/dotnetTools';
 import { ensureTool } from '../../../../services/tools/toolInstallOffer';
 
@@ -89,8 +90,7 @@ describe('ensureTool', () => {
         mockWindow.showErrorMessage.mockResolvedValueOnce('Show Output');
         expect(await ensureTool({ packageId: 'dotnet-ef', cwd: '/repo', question: QUESTION })).toBeUndefined();
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Installing dotnet-ef failed.', 'Show Output');
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(mockOutput.show).toHaveBeenCalled();
+        await waitFor(() => expect(mockOutput.show).toHaveBeenCalled());
     });
 
     it('writes to the output the caller gives', async () => {

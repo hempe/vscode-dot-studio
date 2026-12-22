@@ -4,7 +4,8 @@ import { addSource, listManagedSources, removeSource, setSourceEnabled, sourcePr
 import { NuGetManagerService } from '../../../services/nuget/nugetManagerService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
-import { LocalNuGetPackage, sendToUi } from '../../nuget-view/shared';
+import { LocalNuGetPackage } from '../../../types/nuget';
+import { sendToUi } from '../post';
 import { changePackageVersions, consolidatePackages, uninstallPackages } from '../../../services/nuget/centralPackageOperations';
 import { BackendCmd, BulkConsolidatePackagesCmd, BulkUpdatePackagesCmd, InstallPackageCmd, SearchPackagesCmd, UnInstallPackageCmd } from '../../../types/commands/backend';
 import { NuGetViewData } from '../../../types/commands/ui';

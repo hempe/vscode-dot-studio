@@ -19,6 +19,9 @@ const DARK = ['#181818', '#1e1e1e', '#252526', '#000000'];
 const LIGHT = ['#f8f8f8', '#f3f3f3', '#ffffff'];
 
 describe('Solution Explorer icon colours (#56)', () => {
+    // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
     it.each(Object.entries(ICON_COLORS))('%s has at least 3:1 contrast in dark and in light themes', (_name, { dark, light }) => {
         const faint = [
             ...DARK.map(background => [dark, background, contrast(dark, background)] as const),
@@ -64,7 +67,7 @@ describe('Solution Explorer icon colours (#56)', () => {
             ],
         }] as any;
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+        await act(async () => { await jest.advanceTimersByTimeAsync(100); });
 
         const colours = [...container.querySelectorAll<HTMLElement>('.node-icon > .codicon')].map(icon => icon.style.color);
         expect(colours.length).toBeGreaterThan(25);
