@@ -22,7 +22,7 @@ import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
 import { LateSources, withLateSources, withSourceVersions } from './sourceVersions';
 import { baseVersion } from '../../services/nuget/versionRange';
-import { offeredVersions, packageRowContext, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
+import { offeredVersions, packageRowContext, pendingUpdate, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
 
 const log = logger('NuGetReact');
 
@@ -131,8 +131,10 @@ export const App: React.FC = () => {
 
     // Helper function to get version change text for Updates tab
     const getVersionChangeText = (pkg: LocalNuGetPackage): string => {
-        // The newest version inside the range the project writes (all of them for a plain version)
-        return formatVersionDisplay(pkg.currentVersion, updateTarget(pkg, includePrerelease));
+        // The newest version inside the range the project writes (all of them for a plain version); of a package in several
+        // projects, the version that has the update (not the first project's, which may be blocked)
+        const pending = pendingUpdate(pkg, includePrerelease);
+        return formatVersionDisplay(pending?.from ?? pkg.currentVersion, pending?.to ?? updateTarget(pkg, includePrerelease));
     };
 
     // The package source of Installed, Updates and Consolidate ('' = all), one choice for the three as Visual Studio's one dropdown. Updates and
@@ -149,7 +151,8 @@ export const App: React.FC = () => {
     const fromListSource = (pkg: LocalNuGetPackage) => !listSource || (pkg.sourceNames ?? (pkg.sourceName ? [pkg.sourceName] : [])).includes(listSource);
     // With a source chosen, Updates offers that feed's newest version (as Visual Studio): a package it has no newer version of is not listed
     const fromChosenFeed = (pkg: LocalNuGetPackage) => pkg.sourceVersions ? withSourceVersions(pkg, listSource) : pkg;
-    const hasUpdate = (pkg: LocalNuGetPackage) => VersionUtils.isOutdated(pkg.currentVersion, updateTarget(pkg, includePrerelease));
+    // Any project's version with an update, as the backend lists the package
+    const hasUpdate = (pkg: LocalNuGetPackage) => !!pendingUpdate(pkg, includePrerelease);
     const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource).map(fromChosenFeed)
         .filter(pkg => !listSource || !pkg.sourceVersions || hasUpdate(pkg));
 

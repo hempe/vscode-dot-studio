@@ -1,6 +1,7 @@
 import { LocalNuGetPackage } from './shared';
 import { allowedVersions, isBlockedVersion, isConstrainedVersion, newestAllowed } from '../../services/nuget/versionRange';
 import { t } from '../shared/i18n';
+import { VersionUtils } from '../../services/shared/versionUtils';
 
 /** The `webviewSection` of package rows: their native context menu has Block Updates / Allow Updates (package.json, webview/context) */
 export const PACKAGE_ROW_SECTION = 'nugetPackage';
@@ -26,9 +27,24 @@ export function offeredVersions(pkg: LocalNuGetPackage, versions: readonly strin
     return written.length === 0 ? [...versions] : versions.filter(version => written.some(range => allowedVersions(range, [version]).length > 0));
 }
 
-/** The update the Updates tab shows: the newest version inside the written range */
+/**
+ * The update the Updates tab shows: of the versions the projects write, one that has an update, with the newest version its range
+ * allows (the backend lists a package when any of them has one: `[4.1.0]` in one project and `4.0.0` in another is 4.0.0's update)
+ */
+export function pendingUpdate(pkg: LocalNuGetPackage, includePrerelease: boolean): { from: string; to: string } | undefined {
+    let best: { from: string; to: string } | undefined;
+    for (const from of writtenVersions(pkg)) {
+        const to = newestAllowed(from, pkg.versions, includePrerelease);
+        if (to && VersionUtils.isOutdated(from, to) && (!best || VersionUtils.compare(to, best.to) < 0)) {
+            best = { from, to };
+        }
+    }
+    return best;
+}
+
+/** The version the Updates tab offers: the pending update's, else the newest inside the package's written range */
 export function updateTarget(pkg: LocalNuGetPackage, includePrerelease: boolean): string | undefined {
-    return newestAllowed(pkg.currentVersion, pkg.versions, includePrerelease);
+    return pendingUpdate(pkg, includePrerelease)?.to ?? newestAllowed(pkg.currentVersion, pkg.versions, includePrerelease);
 }
 
 /** The line of the details about a blocked or constrained version; undefined for a plain one */
