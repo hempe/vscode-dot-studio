@@ -1610,5 +1610,6 @@
   "The Error List needs a folder: open the folder of your solution or project.": "错误列表需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
   "The Solution Explorer needs a folder: open the folder of your solution or project.": "解决方案资源管理器需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
   "Open the folder of a solution file opened without one": "为单独打开的解决方案文件打开其所在文件夹",
-  "The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project.": "错误列表显示 .NET 解决方案或项目的错误，而此文件夹中没有解决方案或项目文件。请打开你的解决方案或项目所在的文件夹。"
+  "The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project.": "错误列表显示 .NET 解决方案或项目的错误，而此文件夹中没有解决方案或项目文件。请打开你的解决方案或项目所在的文件夹。",
+  "dotnet was not found: is the .NET SDK installed and on the PATH?": "找不到 dotnet：.NET SDK 是否已安装并在 PATH 中？"
 }

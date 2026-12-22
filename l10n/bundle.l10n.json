@@ -1610,5 +1610,6 @@
   "The Error List needs a folder: open the folder of your solution or project.": "The Error List needs a folder: open the folder of your solution or project.",
   "The Solution Explorer needs a folder: open the folder of your solution or project.": "The Solution Explorer needs a folder: open the folder of your solution or project.",
   "Open the folder of a solution file opened without one": "Open the folder of a solution file opened without one",
-  "The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project.": "The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project."
+  "The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project.": "The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project.",
+  "dotnet was not found: is the .NET SDK installed and on the PATH?": "dotnet was not found: is the .NET SDK installed and on the PATH?"
 }

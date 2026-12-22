@@ -16,7 +16,7 @@ import { EMIT_GENERATED_FILES } from '../diagnostics/analyzers';
 import { Settings } from '../shared/settings';
 import { connectTestApp, TestApp, TestNode, TestSession } from './testingPlatformClient';
 import { buildTestTree, outcomeOf, TreeEntry } from './testTree';
-import { evaluateTestProject, isTestProjectCandidate, ProjectReadError, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
+import { evaluateTestProject, isTestProjectCandidate, MSBUILD_TIMEOUT_SECONDS, ProjectReadError, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
 import { connectVsTest, VsTestCase, vstestCaseNode, vstestResultNode, VsTestSession } from './vstestClient';
 import { clrDebuggerMissing, monoDebugUnsupported, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
@@ -501,7 +501,7 @@ export class TestExplorer implements vscode.Disposable {
             if (!(error instanceof ProjectReadError)) {
                 throw error;
             }
-            this.projectUnreadable(projectPath, error.message);
+            this.projectUnreadable(projectPath, error);
         }))));
     }
 
@@ -509,9 +509,12 @@ export class TestExplorer implements vscode.Disposable {
      * MSBuild could not read the project file (a saved typo, an SDK global.json asks for that isn't installed, a missing import):
      * its items stay with their tests, as in Visual Studio, and say why with MSBuild's first error line; the whole text is in the log
      */
-    private projectUnreadable(projectPath: string, msbuildError: string): void {
-        log.error(`MSBuild could not read ${projectPath}:`, msbuildError);
-        const reason = t('The project file cannot be read: {0}', msbuildError.split(/\r?\n/).find(line => line.trim() !== '')?.trim() ?? '');
+    private projectUnreadable(projectPath: string, error: ProjectReadError): void {
+        log.error(`MSBuild could not read ${projectPath} (${error.kind}):`, error.message);
+        // A timeout or a missing dotnet is not the project file's fault
+        const reason = error.kind === 'timeout' ? t('{0} did not answer within {1} seconds.', 'MSBuild', MSBUILD_TIMEOUT_SECONDS)
+            : error.kind === 'noDotnet' ? t('dotnet was not found: is the .NET SDK installed and on the PATH?')
+                : t('The project file cannot be read: {0}', error.message.split(/\r?\n/).find(line => line.trim() !== '')?.trim() ?? '');
         for (const state of this.states.values()) {
             if (state.project.projectPath === projectPath) {
                 state.unreadable = true;
