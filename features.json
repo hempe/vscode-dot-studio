@@ -19,7 +19,8 @@
       "src/test/e2e/lib.mjs",
       "src/test/e2e/run-check.mjs",
       "src/test/e2e/run.sh",
-      "src/test/e2e/files.mjs"
+      "src/test/e2e/files.mjs",
+      "src/test/e2e/expect.mjs"
     ],
     "smoke": {
       "jest": [
@@ -98,7 +99,8 @@
         "src/test/e2e/README.md",
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
-        "src/test/e2e/files.mjs"
+        "src/test/e2e/files.mjs",
+      "src/test/e2e/expect.mjs"
       ],
       "jest": [
         "src/test/unit/build/**",

@@ -4,7 +4,7 @@
 Playwright's `_electron.launch` with this extension loaded (`--extensionDevelopmentPath`, so `npm run build:dev` first), a throwaway
 profile in `/tmp` and a copy of the sample solution, opens the Solution Explorer, expands the tree with the keyboard and prints the rows.
 
-Setup once: `cd src/test/e2e && npm install` (only `playwright-core`; no browser is downloaded, Electron is VS Code's).
+Setup once: `cd src/test/e2e && npm install` (`playwright-core` and `@playwright/test` for its `expect`, both pinned to the same version and only here, not in the extension's dependencies; no browser is downloaded, Electron is VS Code's).
 
 What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with Electron 42 from Arch):
 
@@ -31,6 +31,18 @@ What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with El
   (`contextMenu`, `menuLabels`, `pickQuick`, `answerInput`, `modal`, `waitForToast`, `terminalText`, `editorTabs`). A menu ignores a
   click that comes right after it opened (the mouse-up of the right-click): `pickMenu` waits 0.6 s and hovers first.
 - `part(name, fn)` runs a part of a check and turns an exception into a failed check (with a screenshot in `/tmp/pw-fail-<part>.png`), so the rest still runs; `PARTS=a,b ./run.sh check-x.mjs` runs only the parts whose names contain a or b. `prepareFixture(name)` copies `src/__fixtures__/<name>` without its obj folders, `startServer(handler)` is a local HTTP server.
+- Waiting: wait for the thing, never for a fixed time (a check that sleeps 1.5 s and then reads the state once fails on a slow runner as
+  soon as the state takes 1.6 s). `expect.mjs` has Playwright's `expect` (default timeout 5 s, set once there) with the checks' reporting:
+  `await checkEventually(name, probe, ok, { timeout })` polls `probe()` (`expect.poll`) until `ok(value)` holds (default: truthy) and
+  reports one check, failed with the last value; `await verify(name, async () => { await expect(locator).toBeVisible(); ... })` runs
+  assertions as one check (a failed expect is a failed check with its message, not an exception that ends the check); `passes(name, fn,
+  { timeout })` is `toPass`, which has no default timeout in Playwright (it retries forever), so a `toPass` always gets one. A long step
+  passes its own `{ timeout }`; the time budget below stays the outer net. lib.mjs's waits (`waitForToast`, `waitForFileContent`,
+  `settle`, a locator's `waitFor`) and a check's own polling helper with a deadline (`until`) are fine too. A fixed pause stays only
+  before an input (a menu that ignores a click right after it opened) or where the check is that nothing happens within a time; such a
+  pause followed by a check carries `// deliberate: <why>` on its line. `src/test/unit/build/noFixedWaits.test.ts` fails on a
+  `waitForTimeout`, `sleep(...)` or `setTimeout` promise followed within 5 lines by a `check(` or `expect(` with no wait in between
+  (polling loops and `// deliberate:` lines pass), and on a `toPass(` without `timeout`.
 - Time budget: `run.sh` runs the check through `run-check.mjs` (CI too: `node run-check.mjs check-x.mjs`), which ends a check that runs longer than its budget in `budgets.json` (minutes; about twice its slowest passing run locally, on CI Linux and on CI Windows, at least 3; a check not listed gets `default`, 10). Over the budget it prints `BUDGET EXCEEDED after Xm: check-x.mjs` and the last line the check wrote; `lib.mjs` adds the part and the Playwright calls still waiting and a screenshot (`pw-budget-check-x-mjs.png` in `PW_SHOTS`, default `/tmp`), then the check, VS Code and everything else the check started (dotnet, terminals) are killed and the run fails (exit 1). `PW_BUDGET=<minutes>` overrides the budget for one run (a slow machine, a debug session). A check that got slower for a reason gets a higher budget in `budgets.json`; a new check that needs more than 10 minutes is listed there. A single Playwright call that has not returned for `HANG_LIMIT` seconds (default 300) ends the check earlier, the same way.
 
 Not tried yet: native context menus (not reachable from the DOM), the NuGet custom editor. The C# extension in the profile and the
