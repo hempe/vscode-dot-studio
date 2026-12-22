@@ -65,7 +65,6 @@ import { ENDPOINTS_VIEW, registerEndpointsExplorer } from './features/endpoints/
 import * as features from './features/loaders';
 import { REFACTORING_COMMANDS } from './services/refactoring/refactoringCommands';
 import type { TestExplorer } from './services/testing/testExplorer';
-import type { NuGetCustomEditorProvider } from './webview/providers/NuGetCustomEditorProvider';
 
 const logger = loggerFn('Extensions');
 
@@ -159,7 +158,7 @@ export function activate(context: vscode.ExtensionContext) {
         // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
         // (after the await above: activate() has made loadTestExplorer by then)
         if (has) {
-            void loadTestExplorer();
+            loadTestExplorer().catch(error => logger.error('Loading the Test Explorer failed:', error));
         }
     };
     void updateDotnetContext();
@@ -194,12 +193,12 @@ export function activate(context: vscode.ExtensionContext) {
     setFeedSources(async () => (await features.packageBrowse()).PackageBrowseService.getPackageSources());
     // The Test Explorer loads after the activation in a .NET workspace (updateDotnetContext), or with the first request for tests
     let testExplorer: TestExplorer | undefined;
-    let testExplorerLoading: Promise<TestExplorer> | undefined;
-    const loadTestExplorer = () => testExplorerLoading ??= features.testing().then(({ createTestExplorer }) => {
+    // features.lazy: a failed load is tried again on the next request, not kept for the session
+    const loadTestExplorer = features.lazy(() => features.testing().then(({ createTestExplorer }) => {
         testExplorer = createTestExplorer(context.workspaceState);
         context.subscriptions.push(testExplorer);
         return testExplorer;
-    });
+    }));
     context.subscriptions.push(
         // The Solution Explorer calls this once the solution is loaded: tests of built projects show right away
         vscode.commands.registerCommand('shinobi.internal.refreshTests', async () => (await loadTestExplorer()).refresh(false)),
@@ -287,12 +286,11 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(centralPackageWatchers);
 
     // The NuGet Package Manager editor, made when the first one opens
-    let nugetEditorLoading: Promise<NuGetCustomEditorProvider> | undefined;
-    const nugetEditorProvider = () => nugetEditorLoading ??= features.nugetEditor().then(({ NuGetCustomEditorProvider }) => {
+    const nugetEditorProvider = features.lazy(() => features.nugetEditor().then(({ NuGetCustomEditorProvider }) => {
         const provider = new NuGetCustomEditorProvider(context.extensionUri, context, () => centralPackageWatchers.recheck());
         context.subscriptions.push(provider);
         return provider;
-    });
+    }));
 
     context.subscriptions.push(
         vscode.window.registerWebviewViewProvider(

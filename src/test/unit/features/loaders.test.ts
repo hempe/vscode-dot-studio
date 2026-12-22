@@ -48,3 +48,21 @@ describe('features loaded when first used', () => {
         expect((await features.optionsPanel()).manifest).toEqual({ name: 'x' });
     });
 });
+
+// 1.5 review nit 15: the NuGet editor's and the Test Explorer's loaders in extension.ts kept a failed load for the session (`??=`)
+describe('lazy', () => {
+    it('loads once', async () => {
+        const load = jest.fn(async () => 1);
+        const get = features.lazy(load);
+        expect(await get()).toBe(1);
+        expect(await get()).toBe(1);
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed load is tried again on the next call', async () => {
+        const load = jest.fn<Promise<number>, []>().mockRejectedValueOnce(new Error('load failed')).mockResolvedValueOnce(2);
+        const get = features.lazy(load);
+        await expect(get()).rejects.toThrow('load failed');
+        expect(await get()).toBe(2);
+    });
+});
