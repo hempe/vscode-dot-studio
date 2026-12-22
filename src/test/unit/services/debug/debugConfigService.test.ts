@@ -43,7 +43,12 @@ jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
     showAppHostHints: (projectPath: string) => { env.hintsShown.push(projectPath); },
 }));
 
+// The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
+jest.mock('../../../../services/debug/launch/targetFramework', () =>
+    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+
 import { waitFor } from '@testing-library/react';
+import { targetPathFromMsbuild } from '../../testSupport/targetPath';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 import { parseJsonc } from '../../../../core/jsonc';
 
@@ -294,7 +299,12 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.writeFileSync(path.join(env.workspacePath, 'Directory.Build.props'),
             '<Project><PropertyGroup><UseArtifactsOutput>true</UseArtifactsOutput><AssemblyName>Renamed</AssemblyName></PropertyGroup></Project>');
 
-        await DebugConfigService.updateStartupConfiguration(projectPath);
+        targetPathFromMsbuild.enabled = true;
+        try {
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+        } finally {
+            targetPathFromMsbuild.enabled = false;
+        }
 
         const [config] = parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations;
         expect(config.program).toBe('${workspaceFolder}/artifacts/bin/App/debug/Renamed.dll');

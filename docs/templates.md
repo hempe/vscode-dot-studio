@@ -30,7 +30,7 @@ Right-click a project or folder > **Add** > **New Item...** (Ctrl+Shift+A):
 - **Built in, F# projects:** Source File (`.fs`, a module named after the file), Signature File (`.fsi`), Script File (`.fsx`). The project file gets the file's item at the end of the folder in the compile order; Add Above / Add Below on a file put it right above or below that file, see [F# compile order](solution-explorer.md#f-compile-order).
 - **From `dotnet new`:** API controllers, Razor pages and components, test classes, config files (`.gitignore`, `.editorconfig`, `global.json`, ...) and your own item templates, with their settings.
 
-The new file opens in the editor. **Add** > **New File** creates an empty file instead; **Add** > **Existing Item...** copies files in.
+The new file opens in the editor, and the Solution Explorer opens its folder (collapsed ones too) and selects it, as Visual Studio does. **Add** > **New File** creates an empty file instead; **Add** > **Existing Item...** copies files in.
 
 On the solution or a solution folder, **Add** > **New Item...** offers what belongs next to a solution: Text File, JSON File and the config file templates (`.editorconfig`, `.gitignore`, `global.json`, `nuget.config`, `Directory.Build.props`, `Directory.Packages.props`, ...). The file is created in the solution's folder and becomes a solution item, see [Solution Explorer](solution-explorer.md#the-tree).
 

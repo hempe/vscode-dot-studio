@@ -1,12 +1,12 @@
 // manual-testing.md, Central Package Management, install and update, on a copy of src/__fixtures__/central-packages/cpm whose packages come from a
 // local feed (cpm-lib.mjs), Directory.Packages.props with a comment and a blank line added:
-// - App's manager > Installed > Serilog > 4.0.0 > Install: the confirmation names OptOut; Update All Projects changes the PackageVersion in
+// - App's manager > Installed > Serilog > 4.0.0 > Update: the confirmation names OptOut; Update All Projects changes the PackageVersion in
 //   Directory.Packages.props and nothing else (comment, blank line, indentation kept); App's and OptOut's trees show Serilog (4.0.0) after the restore
 // - again (3.1.1) with Set for This Project Only: App.csproj gets VersionOverride="3.1.1", the central version and OptOut stay at 4.0.0
 // - Polly (from the imported Packages.Extra.props) to 8.2.0: changed in that file, not in Directory.Packages.props
 // - Browse > Humanizer.Core > Install on GlobalOnly: a PackageReference without Version and a PackageVersion in Directory.Packages.props
 // - the same on Legacy (CPM off): a PackageReference with a Version attribute
-// - Legacy (CPM off), test audit 1.6: Updates > Polly > 8.1.0 (not the newest) > Install writes Version="8.1.0" and Updates still offers 8.2.0;
+// - Legacy (CPM off), test audit 1.6: Updates > Polly > 8.1.0 (not the newest) > Update writes Version="8.1.0" and Updates still offers 8.2.0;
 //   Installed > Humanizer.Core > Uninstall takes its PackageReference out; the solution builds afterwards
 import { openSolutionExplorer, settle, modal, part, check, clearToasts, sh } from './lib.mjs';
 import {
@@ -46,7 +46,7 @@ try {
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Serilog');
         await chooseVersion(win, manager, '4.0.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const question = await modal(win, 30);
         check('the confirmation names OptOut', !!question && /Change Serilog to 4\.0\.0 for every project that uses it\?/.test(question.text) && /OptOut/.test(question.text), question?.text);
         check('it offers Update All Projects and Set for This Project Only', !!question && /Update All Projects/.test(question.text) && /Set for This Project Only/.test(question.text), question?.text);
@@ -66,7 +66,7 @@ try {
         await selectPackage(win, manager, 'Serilog');
         await until(win, async () => /v4\.0\.0|4\.0\.0/.test(await text(manager)), 30);
         await chooseVersion(win, manager, '3.1.1');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const question = await modal(win, 30);
         check('the confirmation comes again', !!question && /OptOut/.test(question.text), question?.text);
         await question?.press('Set for This Project Only');
@@ -85,7 +85,7 @@ try {
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Polly');
         await chooseVersion(win, manager, '8.2.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         // Legacy has CPM off: no other project uses the central Polly, so there may be no question; answer one if it comes
         const question = await modal(win, 5);
         if (question) await question.press('Update All Projects').catch(() => {});
@@ -125,7 +125,7 @@ try {
         await openTab(win, manager, 'Updates');
         await selectPackage(win, manager, 'Polly');
         await chooseVersion(win, manager, '8.1.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const asked = await modal(win, 3);
         check('one project, no CPM: no question', !asked, asked?.text);
         check('Updates > Polly > 8.1.0: Legacy.csproj gets Version="8.1.0"', await until(win, async () => /<PackageReference Include="Polly" Version="8\.1\.0" \/>/.test(legacy()), 120), legacy());

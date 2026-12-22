@@ -245,6 +245,8 @@ Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the
 
 There is no offer when a `.slnx` of the same name already exists.
 
+**Remove from Solution** edits either file as Visual Studio does: the project's entry, its configuration lines and the other projects' build dependencies on it go; solution folders stay, also empty ones and the one the project leaves empty. The rest of the file keeps its text, line ends and byte order mark.
+
 ## Unload and reload projects
 
 **Unload Project** on a project (like Visual Studio's) leaves it out of solution builds: the project stays in the tree, greyed out as "(unloaded)", collapsed and without files, and its menu shrinks to Reload Project, Edit Project File, Remove, Delete and the path commands. Build, Rebuild, Clean and Restore on the solution (and Ctrl+Shift+B) then run through a solution filter of the other projects, which the extension writes to your temp folder. **Reload Project** takes it back.

@@ -608,7 +608,39 @@ describe('project actions', () => {
     it('opens the Add New Item wizard', async () => {
         const { view } = await loaded();
         await action(view, { action: 'addNewItem', nodeId: projectId });
-        expect(mockNewItems.addNewItem).toHaveBeenCalledWith(projectId);
+        expect(mockNewItems.addNewItem).toHaveBeenCalledWith(projectId, undefined, expect.any(Function));
+    });
+
+    it('selects the new item once the tree has it, its folders opened (#124)', async () => {
+        const created = '/repo/App/Models/Customer.cs';
+        const customer = NodeIdService.generateFileId(created, '/repo/App/App.csproj');
+        mockExpansion.revealPath.mockResolvedValueOnce(undefined).mockResolvedValueOnce(customer);
+        const { provider, view } = await loaded();
+        await action(view, { action: 'addNewItem', nodeId: projectId });
+        mockNewItems.addNewItem.mock.calls[0][2](created);
+        expect(mockSolution.forceRefreshAllProjects).toHaveBeenCalled();
+        await rebuild();
+        // The project has not picked the file up yet: looked for again with the next rebuild
+        expect(view.ofType('selectNode')).toEqual([]);
+        provider.refresh();
+        await rebuild();
+        expect(mockExpansion.revealPath.mock.calls.map(call => call[0])).toEqual([created, created]);
+        expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: customer, focus: false } }]);
+        // Found once: later rebuilds leave the selection alone
+        provider.refresh();
+        await rebuild();
+        expect(mockExpansion.revealPath).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops looking for the new item after a while', async () => {
+        const { provider, view } = await loaded();
+        await action(view, { action: 'addNewItem', nodeId: projectId });
+        mockNewItems.addNewItem.mock.calls[0][2]('/repo/App/Gone.cs');
+        await rebuild();
+        await jest.advanceTimersByTimeAsync(11000);
+        provider.refresh();
+        await rebuild();
+        expect(mockExpansion.revealPath).toHaveBeenCalledTimes(1);
     });
 
     it('shows the Error List for the node, and nothing for a node that is gone', async () => {

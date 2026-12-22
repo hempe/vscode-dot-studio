@@ -25,7 +25,7 @@ Done: 1.3 plus the fixes for the bugs found in it, see the [history](history.md#
 
 Odd minor versions bring features and go out as pre-releases; even ones are bug fixes only and go out as stable (decided 2026-12-17). Each feature passes the ship gate (its Playwright check on Linux and Windows, docs and image, zh-cn) before the next starts; what is not through the gate does not ship. 1.5 and 1.7 became one release, 1.5 (decided 2026-12-18); 1.7 was planned again on 2026-12-20 (below); 1.6 is bug fixes, like 1.4.
 
-Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release: architecture and tests) → 1.10 (stable) → 2.0 (stable, the public release) → features again from 2.1. Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
+Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release: architecture and tests) → 1.10 (stable) → 2.0 (stable, the public release) → 2.1 (pre-release: .NET 11 support and the upstream fixes) → 2.2 (stable) → features again from 2.3 (decided 2026-12-22). Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
 
 ## 1.5.0 (pre-release)
 
@@ -136,11 +136,11 @@ A big testing pre-release, no new features: the architecture review's plan and a
 
 Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
 
-## After 2.0: features on the cleaner base
+## 2.3 and later: features on the cleaner base
 
 - [ ] **Docker launch profiles** (moved from 1.7 on 2026-12-22, "we don't ship half features"): started on branch `feature/1.7-docker-profiles` (F5/Ctrl+F5 in the container like Visual Studio's fast mode with netcoredbg, ports, environment, HTTPS, browser; Docker tested). Still to do before it ships: Podman actually run (the team uses it), `.dcproj` docker-compose projects, Stop keeping the container like Visual Studio. Was: **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
 
-The features planned for 1.9 until 2026-12-20, built after the public release (2.1 and later), faster on the new architecture:
+The features planned for 1.9 until 2026-12-20, built after the public release and 2.1 (2.3 and later; moved one step back on 2026-12-22), faster on the new architecture:
 
 1. [ ] **Publish to Azure App Service** (M-L), plus IIS Web Deploy and FTP: Visual Studio's most used publish targets for web apps (today Folder and container registry); the publish profile (`.pubxml`) Visual Studio writes, sign-in through the Azure account VS Code already has (or `az`), the app picked from a list
 2. [ ] **Diagnostic Tools window** (L): what Visual Studio shows beside every F5 session: live CPU, memory, GC and exceptions of the running app (`dotnet-counters`), a memory snapshot (`dotnet-gcdump`) and a CPU trace (`dotnet-trace`) at a click, with a readable view of the result
@@ -201,6 +201,15 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 - [ ] **The Marketplace upload automated** like Open VSX's (today by hand): needs a Marketplace token as a GitHub secret, your decision
 - [ ] **Outreach** with 2.0 (see the reach plan: sharing, not selling; plain and checkable): the drafts need your OK
 
+## 2.1: .NET 11 support and the upstream fixes (decided 2026-12-22)
+
+The first version after 2.0 (pre-release; 2.2 stable follows with its fixes). No new Visual Studio features: everything works on .NET 11 as it does on .NET 10, and the problems our users meet in the tools under us get fixed where they are, with a pull request or an issue upstream ("Upstream fixes we can contribute" below is its work list).
+
+- [ ] **.NET 11 everywhere we test .NET 10**: CI and the Playwright runs install the 11.0 SDK next to 8 and 10; the checks that write their own app target the SDK's own version again (today `check-exception-settings.mjs` prefers `net10.0` while a .NET 10 runtime is installed, because netcoredbg crashes on Arch's .NET 11 runtime); the templates, scaffolders, EF, Aspire, Blazor and test checks run on .NET 11 projects
+- [ ] **Debugging .NET 11 apps with netcoredbg**: the crash on Arch's source-built runtime 11 (its DAC, `libmscordaccore.so`; issue for Arch's `dotnet-core` package, netcoredbg [#165](https://github.com/Samsung/netcoredbg/issues/165)); runtime async: `next` over a suspending `await` stops in the caller (netcoredbg [#266](https://github.com/Samsung/netcoredbg/issues/266))
+- [ ] **dotnet watch and Blazor on .NET 11**: the SDK 11 watch crash outside Debug and the Blazor Gateway left running (both in the list below)
+- [ ] **The upstream list worked through**: each entry below gets its pull request or issue upstream, with our workaround removed once a fixed version ships; the posts need your OK
+
 ## Upstream fixes we can contribute
 
 Problems in the C# extensions, their debuggers or the language server that our users meet. Not ours to fix in this repository, but ours to fix upstream with a pull request (decided 2026-12-17: "it can be our problem, and a nice one to fix for the project"). Each starts with a reproduction and an issue; posting needs the user's OK.
@@ -230,7 +239,7 @@ Ideas and small things, one line each. Those with an issue: 👍 or comment ther
 - [ ] [#116](https://github.com/hempe/vscode-dot-studio/issues/116) Multi-targeted projects: per-framework package edits in the NuGet manager (moved out of 1.7 on 2026-12-22; Select Framework already covers the tree, F5 and the C# context)
 
 - [ ] [#88](https://github.com/hempe/vscode-dot-studio/issues/88) Azure Functions in .NET Aspire Orchestrator Support (S-M; decided 2026-12-20): Visual Studio offers it on Functions projects too; registered with `builder.AddAzureFunctionsProject<...>()`, the `Aspire.Hosting.Azure.Functions` package and an Azure Storage resource
-- [ ] **Parked (decided 2026-12-17; not in 1.5, see After 2.0):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
+- [ ] **Parked (decided 2026-12-17; not in 1.5, see 2.3 and later):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
   - **Probe done 2026-12-16** (results in `docs/superpowers/plans/2026-12-11-dotrush-dropin-check.md` on the `dotrush` branch): with small fixes on that branch it works as a backend in VS Code and VSCodium (the solution loads, errors in the tree and the Error List, F5 with the launch profile and breakpoints, Ctrl+F5, Attach to Process, debugging tests). In the way for C# web apps: no Razor (its owner declined it), our refactorings cannot run in its server, Sync Namespaces gets no edits, its own Test Explorer cannot be turned off (every test twice)
   - Not posted yet: the upstream asks listed in the probe's results (an extension-message request so our refactorings can run, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its own picker and status bar item, and a setting to hide code actions as `dotnet.codeActions.exclude` does in the other two; posting needs the user's OK)
   - Soft dependency only, never `extensionDependencies` (decided 2026-12-11): each feature asks which C# extension is active what it can do, and menus hide what is missing
@@ -288,7 +297,7 @@ The extension needs a C# extension for the language server and the debugger (`co
 - Code navigation features that the C# extension already provides (Go to Definition, Find References, symbol search)
 - Task List (`// TODO` comments)
 - Visual Studio's Git integration (also git status in the Solution Explorer): VS Code's Source Control view and Explorer cover it
-- Publish targets other than a folder and a container registry (the container registry came in 1.5): Azure App Service, IIS Web Deploy and FTP are planned after 2.0 (above); profiles for them are listed but publish from Visual Studio
+- Publish targets other than a folder and a container registry (the container registry came in 1.5): Azure App Service, IIS Web Deploy and FTP are planned for 2.3 and later (above); profiles for them are listed but publish from Visual Studio
 - `dotnet-svcutil` limits, not ours to fix: updating a reference Visual Studio created changes the generator version in every type of `Reference.cs` (svcutil 8.0.0 instead of Visual Studio's 2.0.2), and it cannot read .NET Framework assembly references (`<Reference Include="System.ServiceModel" />`; remove them when porting before updating a reference)
 - Exclude From Project and Include In Project on old-style (non-SDK) projects, and Exclude for linked files: SDK-style projects only
 - Drag & drop from VS Code's Explorer or the file manager into the Solution Explorer: a webview gets no file paths from such drops
