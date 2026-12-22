@@ -3,7 +3,7 @@ import * as os from 'os';
 import { t } from '../../core/i18n';
 import {
     DbObject, EF_PROVIDER_NAMES, EF_PROVIDER_PACKAGES, EFCPT_TOOL, EfProvider, EfptConfig, EfptFormat, ReverseEngineerOptions, applyToConfig, configFileNames,
-    efcptArgs, efcptMajor, newEfptConfig, parseEfptConfig, parseSchemaObjects, schemaListConfig, serializeEfptConfig, toCliConfig, unsupportedOptions,
+    EfptNotAnObjectError, efcptArgs, efcptMajor, newEfptConfig, parseEfptConfig, parseSchemaObjects, schemaListConfig, serializeEfptConfig, toCliConfig, unsupportedOptions,
 } from './efptConfig';
 import { majorOf, newestOfMajor } from './efToolVersion';
 import type { ToolScope } from '../../types/dotnetTools';
@@ -103,6 +103,12 @@ export async function readDatabaseObjects(project: string, connection: StoredCon
     }
 }
 
+/** Why a configuration file cannot be read: JSON's error, or that it is no object */
+export function configReadProblem(file: string, error: unknown): string {
+    const reason = error instanceof EfptNotAnObjectError ? t('it is not a JSON object') : error instanceof Error ? error.message : String(error);
+    return t('{0} cannot be read: {1}', path.basename(file), reason);
+}
+
 /** The configuration files of the project (efpt.config.json first) */
 export function projectConfigs(project: string, deps: Pick<ReverseEngineerDeps, 'listDir'>): string[] {
     return configFileNames(deps.listDir(path.dirname(project))).map(file => path.join(path.dirname(project), file));
@@ -181,7 +187,7 @@ export async function reverseEngineer(project: string, configFile: string, reque
     try {
         read = readConfig(configFile, deps);
     } catch (error) {
-        return { kind: 'error', message: t('{0} cannot be read: {1}', path.basename(configFile), error instanceof Error ? error.message : String(error)) };
+        return { kind: 'error', message: configReadProblem(configFile, error) };
     }
     const config = applyToConfig(read.config, request.options, request.objects, command.major);
     await deps.writeText(configFile, serializeEfptConfig(config, read.format));
@@ -215,7 +221,7 @@ export async function refreshFromDatabase(project: string, deps: RefreshDeps): P
     try {
         config = readConfig(configFile, deps).config;
     } catch (error) {
-        deps.fail(t('{0} cannot be read: {1}', path.basename(configFile), error instanceof Error ? error.message : String(error)));
+        deps.fail(configReadProblem(configFile, error));
         return;
     }
     const ignored = unsupportedOptions(config);

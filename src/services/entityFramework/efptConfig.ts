@@ -80,11 +80,14 @@ export interface EfptFormat {
     readonly eol: string;
 }
 
+/** The file is JSON, but not an object (the caller says so in the user's language) */
+export class EfptNotAnObjectError extends Error { }
+
 export function parseEfptConfig(text: string): { config: EfptConfig; format: EfptFormat } {
     const bom = text.startsWith('﻿');
     const parsed: unknown = JSON.parse(bom ? text.slice(1) : text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('efpt.config.json is not a JSON object');
+        throw new EfptNotAnObjectError();
     }
     return { config: parsed as EfptConfig, format: { bom, eol: text.includes('\r\n') ? '\r\n' : '\n' } };
 }

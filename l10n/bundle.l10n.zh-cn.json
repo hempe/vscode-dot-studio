@@ -1741,5 +1741,6 @@
   "Include the connection string in the generated code": "在生成的代码中包含连接字符串",
   "In OnConfiguring of the DbContext: it ends up in the repository, with a password if it has one.": "位于 DbContext 的 OnConfiguring 中：它会进入存储库，如果有密码也会一起进入。",
   "Generating...": "正在生成...",
-  "Generate": "生成"
+  "Generate": "生成",
+  "it is not a JSON object": "它不是 JSON 对象"
 }

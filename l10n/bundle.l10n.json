@@ -1741,5 +1741,6 @@
   "Include the connection string in the generated code": "Include the connection string in the generated code",
   "In OnConfiguring of the DbContext: it ends up in the repository, with a password if it has one.": "In OnConfiguring of the DbContext: it ends up in the repository, with a password if it has one.",
   "Generating...": "Generating...",
-  "Generate": "Generate"
+  "Generate": "Generate",
+  "it is not a JSON object": "it is not a JSON object"
 }

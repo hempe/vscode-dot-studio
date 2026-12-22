@@ -12,7 +12,7 @@ import {
     EF_PROVIDERS, EF_PROVIDER_NAMES, EFCPT_COMMAND, EFCPT_TOOL, EfProvider, defaultOptions, optionsFromConfig, selectionFromConfig, sqliteConnectionString, suggestContextName,
 } from '../../services/entityFramework/efptConfig';
 import {
-    EfcptToolDeps, RefreshDeps, StoredConnection, ensureEfcpt, projectConfigs, providerOfPackages, readConfig, readDatabaseObjects, refreshFromDatabase, reverseEngineer,
+    EfcptToolDeps, RefreshDeps, StoredConnection, configReadProblem, ensureEfcpt, projectConfigs, providerOfPackages, readConfig, readDatabaseObjects, refreshFromDatabase, reverseEngineer,
 } from '../../services/entityFramework/reverseEngineer';
 import { efCoreVersion } from '../../services/entityFramework/efToolVersion';
 import { ensureTool, restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
@@ -105,7 +105,7 @@ export const reverseEngineerDeps: RefreshDeps = {
                 return parsed;
             }
         } catch (error) {
-            log.warn('Reading the connection from the secret storage failed:', error);
+            log.error('Reading the connection from the secret storage failed:', error);
         }
         return sessionConnections.get(file);
     },
@@ -114,7 +114,7 @@ export const reverseEngineerDeps: RefreshDeps = {
         try {
             await featureContext()?.secrets.store(SECRET_PREFIX + file, JSON.stringify(connection));
         } catch (error) {
-            log.warn('Keeping the connection in the secret storage failed:', error);
+            log.error('Keeping the connection in the secret storage failed:', error);
         }
     },
     efCoreVersion: async project => efCoreVersion(await packagesOf(project)),
@@ -189,7 +189,7 @@ export async function openReverseEngineer(extensionUri: vscode.Uri, project: str
     try {
         readConfig(configFile, reverseEngineerDeps);
     } catch (error) {
-        reverseEngineerDeps.fail(t('{0} cannot be read: {1}', path.basename(configFile), error instanceof Error ? error.message : String(error)));
+        reverseEngineerDeps.fail(configReadProblem(configFile, error));
         return;
     }
 
