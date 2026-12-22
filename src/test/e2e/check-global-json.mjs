@@ -2,9 +2,9 @@
 // (net8.0 and not net10.0 under the pinned 8.0 SDK, both without a global.json), and Create works (no "Invalid option(s)", a net8.0 project is written).
 // Add New Item from a folder's context menu shows the pinned SDK's item templates (8.0's "NUnit 3 Test Item", not 10.0's "MSTest Test Class")
 // and Add writes the item (API Controller with read/write actions) without "Invalid option(s)"; without a global.json the 10.0 templates show.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, sh, part, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, sh, part, check, waitForFileContent } from './lib.mjs';
 
 const sdks = await sh({ folder: '.' }, 'dotnet --list-sdks');
 check('an 8.0 SDK and a newer one are installed (the check needs both)', /^8\.0\./m.test(sdks) && /^(9|10)\./m.test(sdks), sdks);
@@ -50,13 +50,9 @@ await wizard(pinned, 'pinned', async ({ win, wiz }) => {
     for (let i = 0; i < 60 && !existsSync(created); i++) await win.waitForTimeout(1000);
     check('pinned: Create writes the project', existsSync(created));
     // dotnet new may still be writing it: on Windows the file is locked (EBUSY) until it is done; on Linux it can be there and
-    // still empty (CI 2026-12-15: read as '' at once, and the loop, which only waited after an error, ended in 0.2 ms)
-    let xml = '';
-    for (let i = 0; i < 40 && !xml.includes('</Project>'); i++) {
-        try { xml = readFileSync(created, 'utf8'); } catch (error) { if (error.code !== 'EBUSY' && error.code !== 'ENOENT') throw error; }
-        if (!xml.includes('</Project>')) await win.waitForTimeout(250);
-    }
-    check('and it targets net8.0', /<TargetFramework>net8\.0</.test(xml), xml ? xml.slice(0, 300) : '(the file stayed empty for 10 s)');
+    // still empty (CI 2026-12-15: read as '' at once)
+    const { text: xml } = await waitForFileContent(created, '</Project>');
+    check('and it targets net8.0', /<TargetFramework>net8\.0</.test(xml), xml ? xml.slice(0, 300) : '(the file stayed empty for 30 s)');
     const text = (await wiz.locator('body').innerText().catch(() => '')) + (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).join(' ');
     check('and says nothing about invalid options', !/Invalid option/i.test(text), text.slice(0, 300));
 });
@@ -98,8 +94,8 @@ await part('add new item pinned', async () => {
         await wiz.locator('#option-actions').check();
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();
         const file = join(ws.folder, 'src/Shop.Core/Pricing/OrdersController.cs');
-        for (let i = 0; i < 60 && !(existsSync(file) && /\[HttpPost\]/.test(readFileSync(file, 'utf8'))); i++) await win.waitForTimeout(1000);
-        check('pinned: Add writes the API Controller with its actions', existsSync(file) && /\[HttpPost\]/.test(readFileSync(file, 'utf8')), existsSync(file) ? readFileSync(file, 'utf8').slice(0, 300) : 'no file');
+        const controller = await waitForFileContent(file, /\[HttpPost\]/, { seconds: 60 });
+        check('pinned: Add writes the API Controller with its actions', controller.ok, existsSync(file) ? controller.text.slice(0, 300) : 'no file');
         const text = (await wiz.locator('body').innerText().catch(() => '')) + (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).join(' ');
         check('and says nothing about invalid options', !/Invalid option/i.test(text), text.slice(0, 300));
     });

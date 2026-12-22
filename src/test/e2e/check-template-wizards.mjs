@@ -1,12 +1,12 @@
 // manual-testing.md, "Test Phase 5 (template wizards)" on the Contoso sample: Add New Project on the solution and on a solution folder (framework, location), Add New
 // Item on a folder (a class, an API Controller with read/write actions, a config file), rename a file with nested files (Index.cshtml with Index.cshtml.cs).
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, findFrame, modal, renameRow, part, settle, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, findFrame, modal, renameRow, part, settle, check, readText } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 // On Windows a file dotnet is still writing cannot be opened (EBUSY/EPERM, run 50481418173): read as not written yet, the until() loops retry
-const read = file => { try { return readFileSync(file, 'utf8'); } catch (error) { if (['EBUSY', 'EPERM', 'ENOENT'].includes(error.code)) return ''; throw error; } };
+const read = file => readText(file);
 const slnx = () => read(join(ws.folder, 'Contoso.slnx'));
 const { app, win } = await launch(ws);
 try {

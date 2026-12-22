@@ -16,6 +16,11 @@ on:
         description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 8)'
         type: string
         required: true
+      log:
+        description: 'VS Code log level (PW_LOG); set, the logs of every window are uploaded with the screenshots, also when the check passes'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -94,11 +99,13 @@ jobs:
         working-directory: src/test/e2e
         env:
           PW_SHOTS: ${{ github.workspace }}/pw-shots
+          PW_LOG: ${{ inputs.log }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node run-check.mjs "${{ matrix.check }}"; else node run-check.mjs "${{ matrix.check }}"; fi
 
       # Also after a cancel (the job's time limit): the screenshots then show where the check stopped (over its budget: pw-budget-<check>.png)
-      - if: failure() || cancelled()
+      # With a log level (PW_LOG) also when it passed: the logs of the windows (lib.mjs copies them into pw-shots/logs-<n>)
+      - if: failure() || cancelled() || inputs.log != ''
         uses: actions/upload-artifact@v7
         with:
           name: screenshots-${{ inputs.os }}-${{ matrix.check }}

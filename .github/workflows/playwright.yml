@@ -14,6 +14,10 @@ on:
         type: choice
         options: [both, ubuntu-latest, windows-latest]
         default: both
+      log:
+        description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace": the logs of every window are kept as an artifact (empty: none)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -51,6 +55,7 @@ jobs:
       os: ubuntu-latest
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
+      log: ${{ inputs.log }}
 
   windows:
     needs: list
@@ -60,3 +65,4 @@ jobs:
       os: windows-latest
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
+      log: ${{ inputs.log }}

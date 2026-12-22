@@ -38,7 +38,7 @@ editor area's refactoring forms work since (`check-refactor-*.mjs`).
 
 ## In CI
 
-The workflow *Playwright checks* (`.github/workflows/playwright.yml`, started by hand: Actions > Playwright checks > Run workflow, optionally with the checks to run) runs each check as its own job on Ubuntu (in `xvfb-run`) and Windows. It downloads Microsoft's VS Code (`ci-download-vscode.mjs`), which `lib.mjs` launches when `CODE_EXECUTABLE` names it, and installs Microsoft's C# extension for the checks that need it (`ci-install-csharp.mjs`). A failed job keeps the `pw-fail-*.png` screenshots as an artifact (`PW_SHOTS` names their folder; default `/tmp`). Each job's limit is the check's budget plus 8 minutes for the setup (`playwright.yml` reads `budgets.json`), so a hang in the setup also ends early; the check itself is ended by its budget first, with the screenshot.
+The workflow *Playwright checks* (`.github/workflows/playwright.yml`, started by hand: Actions > Playwright checks > Run workflow, optionally with the checks to run) runs each check as its own job on Ubuntu (in `xvfb-run`) and Windows. It downloads Microsoft's VS Code (`ci-download-vscode.mjs`), which `lib.mjs` launches when `CODE_EXECUTABLE` names it, and installs Microsoft's C# extension for the checks that need it (`ci-install-csharp.mjs`). A failed job keeps the `pw-fail-*.png` screenshots as an artifact (`PW_SHOTS` names their folder; default `/tmp`). Each job's limit is the check's budget plus 8 minutes for the setup (`playwright.yml` reads `budgets.json`), so a hang in the setup also ends early; the check itself is ended by its budget first, with the screenshot. Its input *log* (e.g. `shinobi.dotnet-studio=trace`) runs the checks with that `PW_LOG`: `lib.mjs` copies each window's logs into `PW_SHOTS/logs-<n>` when it closes, and the artifact is kept also when the check passes, to compare a passing run with a failing one (`gh workflow run playwright.yml --ref <branch> -f checks=check-x.mjs -f log=shinobi.dotnet-studio=trace`).
 
 What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing when a check passes here and fails there:
 
@@ -49,7 +49,13 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
 - Windows: `isolateHome` sets `USERPROFILE` and `APPDATA` too (NuGet ignores `HOME` there; `userNuGetConfig(home)` is the file), and the temp folder is used by its long name (`tempRoot`), not as `C:\Users\RUNNER~1`.
 - A part that opens its own window calls `screenshotFailure(win)` before closing it, so the failure has a screenshot.
 - Windows (run 50408482202): a file that `dotnet` is writing reads as empty (it truncates first) or fails with EBUSY (opened without
-  sharing): wait for the written content, not for a string to be gone. Every webview's frame is a `fake.html`: look for the one with
+  sharing): wait for the written content, not for a string to be gone. Never read a generated or saved file once after an action:
+  `await waitForFileContent(file, expected)` (lib.mjs, from `files.mjs`) waits up to 30 s (`{ seconds }`) until the file exists and its
+  text contains `expected` (a string), matches it (a RegExp) or makes it true (a function of the text; none: not empty), counting a
+  missing, empty or locked (EBUSY, EPERM) file as not written yet, and resolves to `{ ok, text }` (`check(name, ok, text)`).
+  `waitForJsonFile(file, condition)` waits until the JSON parses, `readText(file)` reads once with '' for a missing or locked file. A
+  condition that something is gone also asks for the end of the file (`text.includes('</root>') && !text.includes(...)`), or an empty
+  or half-written file passes it. Unit tests: `src/test/unit/e2e/files.test.ts`. Every webview's frame is a `fake.html`: look for the one with
   the content, not the first. Segoe UI is wider than Linux's fonts: panel tabs go into "Additional Views", one-word labels overflow
   sooner. The first PowerShell of a runner can take over 15 s to start.
 
