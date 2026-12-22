@@ -1,0 +1,172 @@
+// The chain: one VS Code per run working through the chapters of scenario/ (and side/), each continuing from the state the one before
+// left. See README.md in this folder. Run it in its own display: `PW_DISPLAY=91 PW_BUDGET=60 ./run.sh chain/run.mjs` from src/test/e2e.
+//
+//   CHAPTERS=2-4,S-chinese  which chapters (default: every main chapter from 1; chapter 0, the smoke chapter, only when asked or alone)
+//   START=3                 from chapter 3 on: restores checkpoint-2 from CHAIN_CHECKPOINTS, or runs the chapters before it first
+//   CAPTURE=1               steps with `capture` write their image to CHAIN_CAPTURE_DIR (default <out>/capture)
+//   BUDGET_SCALE=2          multiplies every step's budget (a slow runner)
+//   CHAIN_SELFTEST=1        the smoke chapter's deliberate failure and hang (the runner's own test)
+//   CHAIN_CHECKPOINTS       where checkpoint tarballs are kept (default <tmp>/shinobi-chain-checkpoints)
+//   CHAIN_OUT               where summary.json, failure screenshots and logs go (default a new <tmp>/shinobi-chain-out-*)
+//   CHAIN_SCENARIO_DIR      another folder with scenario/ and side/ (default this one)
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// lib.mjs's watchdog ends the process at a Playwright call that hangs; here a step's budget decides, and the runner restarts VS Code
+process.env.HANG_LIMIT ??= String(24 * 3600);
+const L = await import('../lib.mjs');
+const { loadScenario, planRun, filesTo } = await import('./runner/scenario.mjs');
+const C = await import('./runner/checkpoints.mjs');
+const { summarize, resultLine } = await import('./runner/summary.mjs');
+const { Session, firstLine } = await import('./runner/session.mjs');
+const { runStep } = await import('./runner/steps.mjs');
+
+const started = Date.now();
+const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
+const chapters = await loadScenario(scenarioDir);
+const byId = id => chapters.find(c => String(c.id) === String(id));
+const checkpointOf = chapter => /^checkpoint-(.+)$/.exec(String(chapter.from))?.[1];
+/** The fixture the chain to a chapter starts from */
+const rootFixture = id => { let c = byId(id); while (c && checkpointOf(c)) c = byId(checkpointOf(c)); return c?.from; };
+const FOLDERS = { contoso: 'Contoso', empty: 'Start' };
+const fixtureHashes = { contoso: C.hashTree(join(L.repo, 'scripts/screenshots/sample')), empty: 'empty' };
+const store = process.env.CHAIN_CHECKPOINTS ?? join(L.tempRoot, 'shinobi-chain-checkpoints');
+const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), fixtureHashes[rootFixture(id)])));
+
+const plan = planRun(chapters, { chapters: process.env.CHAPTERS, start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
+const out = process.env.CHAIN_OUT ?? mkdtempSync(join(L.tempRoot, 'shinobi-chain-out-'));
+mkdirSync(out, { recursive: true });
+const captureDir = process.env.CAPTURE === '1' ? (process.env.CHAIN_CAPTURE_DIR ?? join(out, 'capture')) : undefined;
+const budgetScale = Number(process.env.BUDGET_SCALE ?? 1) || 1;
+
+const sequence = [...plan.prefix, ...plan.run];
+console.log(`CHAIN ${sequence.map(({ chapter }) => chapter.id).join(', ') || '(nothing to run)'}${plan.prefix.length ? ` (${plan.prefix.map(p => p.chapter.id).join(', ')} first: no saved checkpoint for the start)` : ''}${plan.restore !== null ? `, from the saved checkpoint-${plan.restore}` : ''}; output ${out}`);
+
+const results = [];
+const events = [];
+let session;
+let ws;
+let lastMark;
+let lastCheckpoint = null;
+let launchKey;
+
+const parseSettings = text => { try { return JSON.parse(text ?? '{}'); } catch { return {}; } };
+
+/** VS Code (again) on the workspace, with the settings kept at the mark */
+async function startSession(chapter, settingsAt) {
+    if (session) await session.stop();
+    session = new Session(ws, chapter.launch ?? {});
+    await session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {});
+    launchKey = JSON.stringify(chapter.launch ?? {});
+    await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
+}
+
+/** After a hang or a crash: VS Code stopped, the workspace back at the mark (nothing holds its files now), VS Code started again */
+async function restartAt(chapter, name, why, step) {
+    console.log(`RESTART after ${why}${step ? ` in ${step.id}` : ''}: back to ${name}`);
+    events.push({ type: 'restart', step: step?.id, reason: why, to: name });
+    await session.stop();
+    C.resetTo(ws.folder, name, {});
+    await startSession(chapter, name);
+}
+
+/** After a failed step (or a detour): the window calmed, the step's processes killed, the workspace and settings back at the mark */
+async function resetTo(chapter, name, before, step) {
+    const said = await session.calm().catch(error => [`calming the window failed: ${firstLine(error)}`]);
+    const killed = session.killStartedSince(before);
+    try {
+        C.resetTo(ws.folder, name, { settingsFile: session.settingsFile });
+    } catch (error) {
+        // a file still held open (Windows): the slow way, without VS Code
+        console.log(`NOTE  the reset to ${name} failed (${firstLine(error)}): restarting VS Code for it`);
+        await restartAt(chapter, name, 'a reset that failed', step);
+        return;
+    }
+    await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
+    events.push({ type: 'reset', step: step.id, to: name, killed, said });
+    console.log(`RESET to ${name}${killed.length ? `; killed ${killed.length} process(es) the step started` : ''}${said.length ? `; ${said.join(', ')}` : ''}`);
+}
+
+/** The workspace and VS Code ready at the chapter's `from` */
+async function prepare(chapter) {
+    const from = checkpointOf(chapter);
+    if (!from) {
+        if (session) await session.stop();
+        if (chapter.from === 'contoso') ws = L.prepareWorkspace();
+        else { const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-')); ws = { work, folder: join(work, FOLDERS.empty) }; mkdirSync(ws.folder); }
+        C.initRepo(ws.folder);
+        session = undefined;
+        await startSession(chapter);
+        C.mark(ws.folder, 'start', { settingsFile: session.settingsFile });
+        lastMark = 'start';
+        console.log(`START ${chapter.from} in ${ws.folder}`);
+        return;
+    }
+    const name = `checkpoint-${from}`;
+    if (ws && lastCheckpoint === String(from)) {
+        // straight on from the chapter just run
+    } else if (ws && C.hasMark(ws.folder, name)) {
+        await resetTo(chapter, name, session.processes(), { id: `${chapter.id}.0` });
+    } else {
+        const file = tarballOf(from);
+        if (!existsSync(file)) throw new Error(`no ${name} to start chapter ${chapter.id} from (${file})`);
+        if (session) await session.stop();
+        const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-'));
+        ws = { work, folder: join(work, FOLDERS[rootFixture(from)] ?? 'Workspace') };
+        C.restoreTarball(file, ws.folder);
+        session = undefined;
+        events.push({ type: 'restore', checkpoint: name, file });
+        console.log(`RESTORE ${name} from ${file} into ${ws.folder}`);
+        await startSession(chapter, name);
+    }
+    lastMark = name;
+    if (!session || session.closed || launchKey !== JSON.stringify(chapter.launch ?? {})) {
+        events.push({ type: 'restart', reason: `chapter ${chapter.id} starts VS Code with other options`, to: name });
+        await startSession(chapter, name);
+    }
+}
+
+async function runChapter(chapter) {
+    console.log(`\nCHAPTER ${chapter.id} ${chapter.title} (from ${chapter.from})`);
+    await prepare(chapter);
+    const state = {};
+    for (const step of chapter.steps) {
+        if (session.closed) await restartAt(chapter, lastMark, 'VS Code closed or crashed', step);
+        const before = session.processes();
+        console.log(`STEP  ${step.id} ${step.title}${step.detour ? ' (detour)' : ''}`);
+        const r = await runStep(session, { step, chapter, state, budgetScale, out, captureDir });
+        results.push(...r.results);
+        for (const line of r.results) console.log(resultLine(line));
+        if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
+        else if (r.failed || step.detour) await resetTo(chapter, lastMark, before, step);
+        else { C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile }); lastMark = `after-${step.id}`; }
+    }
+    const name = `checkpoint-${chapter.id}`;
+    C.mark(ws.folder, name, { settingsFile: session.settingsFile });
+    lastMark = name;
+    lastCheckpoint = String(chapter.id);
+    if (Number.isInteger(chapter.id)) {
+        const file = tarballOf(chapter.id);
+        C.saveTarball(ws.folder, file);
+        console.log(`CHECKPOINT ${name} saved: ${file}`);
+    }
+}
+
+let exitCode = 1;
+const stopAll = async () => { await session?.stop().catch(() => {}); };
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { void stopAll().then(() => process.exit(1)); });
+try {
+    for (const { chapter } of sequence) await runChapter(chapter);
+    exitCode = 0;
+} catch (error) {
+    console.log(`FAIL  the run stopped: ${error?.stack ?? error}`);
+    results.push({ step: '-', assertion: 'runner', title: 'the run went through', result: 'fail', seconds: 0, detail: firstLine(error) });
+} finally {
+    await stopAll();
+}
+const summary = summarize(results, { started, ended: Date.now(), events });
+writeFileSync(join(out, 'summary.json'), JSON.stringify({ ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder }, null, 2));
+console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
+for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
+console.log(`summary ${join(out, 'summary.json')}`);
+process.exit(summary.exitCode || (exitCode ? 1 : 0));

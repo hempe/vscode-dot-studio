@@ -73,12 +73,13 @@ describe('chain runner: scenario validation', () => {
         const r = await run(`
             const c = ${chapter()};
             c.steps[1].id = '3.1';
-            c.steps[0].expect.push({ id: '2.5/x', check: async () => ({ ok: true }) }, { id: '2.4/Not A Slug', check: async () => ({ ok: true }) });
+            c.steps[0].expect.push({ id: '2.5/x', check: async () => ({ ok: true }) }, { id: '2.4/Not A Slug', check: async () => ({ ok: true }) }, { id: '2.4/run', check: async () => ({ ok: true }) });
             return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
         const text = r.join('\n');
         expect(text).toMatch(/step ID 3\.1 is not <chapter>\.<n> of chapter 2/);
         expect(text).toMatch(/assertion ID 2\.5\/x is not 2\.4\/<slug>/);
         expect(text).toMatch(/assertion ID 2\.4\/Not A Slug is not 2\.4\/<slug>/);
+        expect(text).toMatch(/assertion ID 2\.4\/run: the runner writes \/run and \/capture itself/);
     });
 
     it('checks budgets, run/expect, capture regions and the gif range', async () => {

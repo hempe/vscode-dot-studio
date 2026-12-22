@@ -15,6 +15,8 @@ export const REGIONS = ['window', 'tree', 'sidebar', 'editor', 'panel', 'statusb
 /** Where a chapter can start: a fixture (a fresh workspace) or the checkpoint an earlier chapter left */
 export const FIXTURES = ['empty', 'contoso'];
 
+/** The runner's own result IDs of a step: <step>/run (ran through within its budget), <step>/capture */
+const RESERVED = new Set(['run', 'capture']);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SIDE_ID = /^S-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isMain = id => Number.isInteger(id) && id >= 0;
@@ -86,6 +88,7 @@ export function validateScenario(parts) {
                 for (const key of unknownKeys(assertion, EXPECT_KEYS)) errors.push(`assertion ${aid}: unknown key "${key}"`);
                 const slash = String(aid).indexOf('/');
                 if (slash < 0 || String(aid).slice(0, slash) !== String(id) || !SLUG.test(String(aid).slice(slash + 1))) errors.push(`${at}: assertion ID ${aid} is not ${id}/<slug>`);
+                if (RESERVED.has(String(aid).slice(slash + 1))) errors.push(`${at}: assertion ID ${aid}: the runner writes /run and /capture itself`);
                 if (assertionIds.has(aid)) errors.push(`duplicate assertion ID ${aid}`);
                 assertionIds.add(aid);
                 if (typeof assertion?.check !== 'function') errors.push(`assertion ${aid}: check must be a function`);

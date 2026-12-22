@@ -1,0 +1,155 @@
+// One VS Code for the whole run (launch() of lib.mjs), restarted only after a hang or a crash; the guarded window a step drives; the
+// reset of the window after a failed step (dialogs, debugging, processes the step started, editors). Import after HANG_LIMIT is set
+// (run.mjs): lib.mjs's own watchdog would end the whole run at a hung call, the runner restarts instead.
+import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as L from '../../lib.mjs';
+import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
+
+const firstLine = error => String(error?.message ?? error).split('\n')[0];
+const within = (promise, ms, fallback) => Promise.race([Promise.resolve(promise).catch(() => fallback), new Promise(resolve => setTimeout(() => resolve(fallback), ms))]);
+
+/** A view of a Playwright object that refuses every use once `state.revoked` is set: a step past its budget keeps running in the
+ *  background (a promise cannot be cancelled), and must not click into the steps after it */
+export function guard(target, state) {
+    return new Proxy(target, {
+        get(t, key) {
+            if (state.revoked) throw new Error(`step ${state.step} is over: it ran out of its budget or the window was reset`);
+            const value = Reflect.get(t, key, t);
+            return typeof value === 'function' ? value.bind(t) : value;
+        },
+    });
+}
+
+export class Session {
+    /** ws: { work, folder } (the workspace copy, a git repository); launchOptions: launch()'s (MSBUILDDISABLENODEREUSE=1 is added) */
+    constructor(ws, launchOptions = {}) {
+        this.ws = ws;
+        this.launchOptions = launchOptions;
+        this.app = undefined;
+        this.win = undefined;
+        this.closed = true;
+    }
+
+    get settingsFile() { return join(this.ws.work, 'profile', 'User', 'settings.json'); }
+
+    /** Starts VS Code on the workspace; `userSettings`: the settings of the checkpoint (on a restart) */
+    async start(userSettings = {}) {
+        const options = this.launchOptions;
+        // MSBuild nodes that outlive a build keep files in obj open: on Windows the reset's git clean could not delete them
+        const env = { ...(options.env ?? {}), MSBUILDDISABLENODEREUSE: '1' };
+        const { app, win } = await L.launch(this.ws, { ...options, userSettings: { ...(options.userSettings ?? {}), ...userSettings }, env });
+        this.app = app;
+        this.win = win;
+        this.closed = false;
+        this.pid = app.process()?.pid;
+        app.once('close', () => { this.closed = true; });
+        win.once('crash', () => { this.closed = true; });
+        return this;
+    }
+
+    /** The pids below VS Code now (the baseline of a step, for the reset) */
+    processes() {
+        return this.pid ? new Set(descendantsOf(processTable(), this.pid)) : new Set();
+    }
+
+    /** Kills what was started below VS Code since `before` (dotnet run, watch, test hosts, terminals' shells); returns their pids */
+    killStartedSince(before) {
+        if (!this.pid) return [];
+        const pids = toKill(processTable(), this.pid, before);
+        kill(pids);
+        return pids;
+    }
+
+    /** Whether the window still answers within `ms` */
+    async responsive(ms = 10000) {
+        if (this.closed || !this.win) return false;
+        return within(this.win.evaluate(() => 1).then(v => v === 1), ms, false);
+    }
+
+    /** A screenshot of the window; when the page does not answer (a hung renderer), Electron's own capture of the window from the
+     *  main process (the last frame the compositor drew) */
+    async screenshot(path) {
+        if (!this.win || this.closed) return undefined;
+        const page = await within(this.win.screenshot({ path, timeout: 15000 }).then(() => path), 20000, undefined);
+        if (page) return page;
+        const png = await within(this.app.evaluate(async ({ BrowserWindow }) => {
+            const [window] = BrowserWindow.getAllWindows();
+            return window ? (await window.webContents.capturePage()).toPNG().toString('base64') : undefined;
+        }), 15000, undefined);
+        if (!png) return undefined;
+        writeFileSync(path, Buffer.from(png, 'base64'));
+        return path;
+    }
+
+    /** Copies the window's logs (VS Code's and every extension's: the newest session folder) to `dest` */
+    copyLogs(dest) {
+        const logs = join(this.ws.work, 'profile', 'logs');
+        try {
+            const newest = readdirSync(logs).map(name => join(logs, name)).filter(p => statSync(p).isDirectory()).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+            if (newest) { cpSync(newest, dest, { recursive: true }); return dest; }
+        } catch { /* no logs */ }
+        return undefined;
+    }
+
+    /** The Solution Explorer's frame (opens the view) */
+    async tree() {
+        return L.openSolutionExplorer(this.win);
+    }
+
+    /**
+     * The window back to a calm state before the workspace is reset: dialogs and quick picks closed, debugging stopped, every editor
+     * closed without saving (VS Code would otherwise ask about, or later reload, files that git puts back)
+     */
+    async calm() {
+        const win = this.win;
+        const say = [];
+        for (let i = 0; i < 3; i++) await win.keyboard.press('Escape').catch(() => {});
+        const dialog = await L.modal(win, 1).catch(() => undefined);
+        if (dialog) {
+            const cancel = dialog.buttons.find(b => /^(Cancel|Close|No|Don't Save|OK)$/.test(b)) ?? dialog.buttons.at(-1);
+            say.push(`dialog "${dialog.text.slice(0, 80)}" answered ${cancel}`);
+            if (cancel) await dialog.press(cancel).catch(() => {});
+        }
+        for (let i = 0; i < 5 && await win.locator('.debug-toolbar').isVisible().catch(() => false); i++) {
+            if (i === 0) say.push('debugging stopped');
+            await L.runCommand(win, 'Debug: Stop').catch(() => {});
+            await win.waitForTimeout(1000);
+        }
+        if ((await win.locator('.tabs-container .tab, .modal-editor-part').count().catch(() => 0)) > 0) {
+            await L.runCommand(win, 'View: Close All Editors').catch(() => {});
+            const save = await L.modal(win, 2).catch(() => undefined);
+            if (save) {
+                say.push('unsaved editors closed without saving');
+                await save.press(save.buttons.find(b => /Don't Save|Do not save/i.test(b)) ?? save.buttons.at(-1)).catch(() => {});
+            }
+        }
+        await L.clearToasts(win).catch(() => {});
+        return say;
+    }
+
+    /** Opens the files (paths in the workspace) with Quick Open */
+    async reopen(editors) {
+        for (const file of editors ?? []) {
+            await this.win.keyboard.press('Control+p');
+            await this.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+            await this.win.keyboard.type(file);
+            await L.pickQuick(this.win, new RegExp(file.split('/').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 15);
+        }
+    }
+
+    /** Ends VS Code: close, and kill what is left of its tree (a hung window does not close) */
+    async stop() {
+        const pid = this.pid;
+        const tree = pid ? descendantsOf(processTable(), pid) : [];
+        if (this.app && !this.closed) await within(this.app.close(), 20000, undefined);
+        kill([...tree, ...(pid ? [pid] : [])].filter(p => { try { process.kill(p, 0); return true; } catch { return false; } }));
+        this.closed = true;
+        this.app = undefined;
+        this.win = undefined;
+        this.pid = undefined;
+    }
+}
+
+export { firstLine, within };
+export const workspaceHasSolution = folder => existsSync(folder) && readdirSync(folder).some(name => /\.(sln|slnx|slnf)$/.test(name));
