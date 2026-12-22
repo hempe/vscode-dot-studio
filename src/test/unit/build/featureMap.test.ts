@@ -77,7 +77,7 @@ describe('npm run affected', () => {
         expect(result.features).toEqual(['resx']);
         expect(result.jest).toContain('src/test/unit/webview/providers/ResxEditorProvider.test.ts');
         expect(result.jest.filter(test => test.includes('/nuget'))).toEqual([]);
-        expect(result.checks).toEqual(['src/test/e2e/check-resx-editor.mjs']);
+        expect(result.checks).toEqual(['src/test/e2e/check-resx-editor-large.mjs', 'src/test/e2e/check-resx-editor.mjs']);
         expect(result.smoke).toBe(false);
     });
 
