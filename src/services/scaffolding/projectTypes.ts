@@ -72,10 +72,17 @@ function sourceFiles(dir: string, root: string, files: string[]): void {
     }
 }
 
+/** A ProjectReference (its attributes and child elements) whose assembly is not compiled against: an analyzer or source generator
+ * (`OutputItemType="Analyzer"`) or `ReferenceOutputAssembly="false"`, as MSBuild leaves them out of the compile references (#113) */
+const notCompiledAgainst = (reference: string) =>
+    /\bOutputItemType\s*=\s*"\s*Analyzer\s*"|<OutputItemType>\s*Analyzer\s*<\/OutputItemType>/i.test(reference)
+    || /\bReferenceOutputAssembly\s*=\s*"\s*false\s*"|<ReferenceOutputAssembly>\s*false\s*<\/ReferenceOutputAssembly>/i.test(reference);
+
 function referencedProjects(projectPath: string): string[] {
     try {
         const content = fs.readFileSync(projectPath, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-        return [...content.matchAll(/<ProjectReference\b[^>]*?\bInclude\s*=\s*"([^"]+)"/g)]
+        return [...content.matchAll(/<ProjectReference\b[^>]*?\bInclude\s*=\s*"([^"]+)"[^>]*?(?:\/>|>[\s\S]*?<\/ProjectReference\s*>)/g)]
+            .filter(match => !notCompiledAgainst(match[0]))
             .map(match => path.resolve(path.dirname(projectPath), match[1].replace(/[\\/]/g, path.sep)));
     } catch {
         return [];
