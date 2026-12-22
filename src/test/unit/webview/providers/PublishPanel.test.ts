@@ -58,7 +58,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: async () => ['net10.0', 'net8.0'] } }));
+jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
 const mockTasks: any[] = [];
 const mockRunTask = jest.fn();
 jest.mock('../../../../services/build/dotnetTaskProvider', () => ({

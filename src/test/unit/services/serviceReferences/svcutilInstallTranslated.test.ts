@@ -17,7 +17,7 @@ jest.mock('vscode', () => ({
     l10n: { t: (message: string) => `«${message}»` },
 }), { virtual: true });
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: jest.fn() } }));
+jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: jest.fn() }));
 jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: jest.fn() } }));
 jest.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: jest.fn() }));
 jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));

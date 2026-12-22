@@ -6,7 +6,7 @@ import { execFile } from 'child_process';
 import { logger } from '../../core/logger';
 import { SolutionService } from '../solution/solutionService';
 import { NamespaceService } from '../code/namespaceService';
-import { DebugConfigService } from '../debug/debugConfigService';
+import { extractTargetFrameworks } from '../debug/launch/targetFramework';
 import { TemplateInfo, WizardInit, WizardTemplate } from '../../types/templateWizard';
 import { cliLanguageEnv, optionArgs, readTemplates } from './templateCache';
 import { BUILTIN_ITEMS, FSHARP_ITEMS, builtinItemContent, fsharpItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
@@ -121,7 +121,7 @@ export async function newProjectWizard(solutionFolderPath?: string): Promise<Wiz
         .map(template => wizardTemplate(template, recent.includes(template.identity)))
         .sort((a, b) => (recent.indexOf(a.id) + 1 || Infinity) - (recent.indexOf(b.id) + 1 || Infinity) || a.name.localeCompare(b.name));
 
-    const framework = mostCommonFramework(await Promise.all(projectPaths.map(project => DebugConfigService.extractTargetFrameworks(project))));
+    const framework = mostCommonFramework(await Promise.all(projectPaths.map(project => extractTargetFrameworks(project))));
     return {
         kind: 'project',
         title: solutionFolderPath ? `Add New Project to ${solutionFolderPath}` : 'Add New Project',

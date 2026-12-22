@@ -16,7 +16,7 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { PackageOperationsService } from '../../services/nuget/packageOperationsService';
 import { changePackageVersions } from '../../services/nuget/centralPackageOperations';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
 
 const log = logger('ScaffoldWizard');
 
@@ -85,7 +85,7 @@ export const scaffoldDeps: ScaffoldDeps = {
         ?? folderNamespace(projectPath, readText(projectPath), folder),
     projectPackages: packagesOf,
     referencedProjectPackages: async projectPath => (await Promise.all(referencedProjects(projectPath).map(packagesOf))).flat(),
-    framework: async projectPath => (await DebugConfigService.extractTargetFrameworks(projectPath))[0],
+    framework: async projectPath => (await extractTargetFrameworks(projectPath))[0],
     versions: async id => {
         const details = await PackageBrowseService.getPackageDetails(id);
         return details ? [...(details.versions ?? []), details.currentVersion].filter(Boolean) : [];
