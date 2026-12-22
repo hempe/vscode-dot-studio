@@ -73,10 +73,12 @@ export function efOptimizeArgs(target: EfTarget, optimize: EfOptimize): string[]
 
 /** Why a folder cannot take the compiled model: none given, or not inside the project */
 export function outputFolderProblem(folder: string): 'empty' | 'outside' | undefined {
-    if (!folder.trim()) {
+    // As it is used: trimmed; a segment `.. ` is `..` on Windows, which drops trailing spaces
+    const trimmed = folder.trim();
+    if (!trimmed) {
         return 'empty';
     }
-    return /^([\\/]|[A-Za-z]:)/.test(folder.trim()) || folder.split(/[\\/]/).includes('..') ? 'outside' : undefined;
+    return /^([\\/]|[A-Za-z]:)/.test(trimmed) || trimmed.split(/[\\/]/).some(segment => segment.trim() === '..') ? 'outside' : undefined;
 }
 
 /** `dotnet ef dbcontext info` as JSON: the database a DbContext uses; `build: false` when the project was just built */

@@ -12,7 +12,7 @@ import { ShowAllFiles } from './showAllFiles';
 import { projectsNeedingUnloaded } from './projectDependencies';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
-import { configFileNames } from '../entityFramework/efptConfig';
+import { configFileNames } from '../entityFramework/efptConfigFiles';
 
 const log = logger('SolutionTreeService');
 

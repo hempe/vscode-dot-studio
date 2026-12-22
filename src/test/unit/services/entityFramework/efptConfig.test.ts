@@ -207,5 +207,8 @@ describe('the wizard', () => {
         expect(optionsProblems({ ...ok, entitiesPath: 'C:\\Models' })).toEqual({ entitiesPath: 'path' });
         expect(optionsProblems({ ...ok, entitiesPath: 'Data\\Entities', contextPath: 'Data/Context' })).toEqual({});
         expect(optionsProblems({ ...ok, entitiesPath: '' })).toEqual({ entitiesPath: 'path' });
+        // Checked as they are written (trimmed): a leading space must not hide the root or the ..
+        expect(optionsProblems({ ...ok, entitiesPath: ' ../Models', contextPath: ' /abs' })).toEqual({ entitiesPath: 'path', contextPath: 'path' });
+        expect(optionsProblems({ ...ok, entitiesPath: '.. /Models' })).toEqual({ entitiesPath: 'path' });
     });
 });

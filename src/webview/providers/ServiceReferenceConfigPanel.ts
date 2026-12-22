@@ -213,7 +213,9 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
     open.set(folder, panel);
     panel.onDidDispose(() => open.delete(folder));
     panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'service-reference-view');
-    const post = (message: ServiceReferenceConfigMessage) => panel.webview.postMessage(message);
+    // The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false
+    const webview = panel.webview;
+    const post = (message: ServiceReferenceConfigMessage) => webview.postMessage(message);
     let running = false;
     let outputDir: string | undefined;
     const projectName = path.basename(projectPath, path.extname(projectPath));

@@ -22,15 +22,22 @@ jest.mock('vscode', () => ({
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
             const disposed: Listener[] = [];
+            const webview = {
+                html: '',
+                postMessage: async (message: unknown) => { if (panel.disposed) { return false; } panel.posted.push(message); return true; },
+                onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
+            };
             const panel = {
                 title,
                 posted: [] as any[],
                 reveal: jest.fn(),
                 disposed: false,
-                webview: {
-                    html: '',
-                    postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
-                    onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
+                // As VS Code's: the panel's webview cannot be reached once the tab is closed; the webview itself answers false then
+                get webview() {
+                    if (panel.disposed) {
+                        throw new Error('Webview is disposed');
+                    }
+                    return webview;
                 },
                 onDidDispose: (listener: Listener) => { disposed.push(listener); return { dispose: () => undefined }; },
                 receive: async (request: unknown) => { await Promise.all(received.map(listener => listener(request))); },
@@ -302,6 +309,17 @@ describe('the tab', () => {
         expect(panel.disposed).toBe(false);
         expect(panel.posted.filter(m => m.type === 'error')).toEqual([]);
         expect(panel.posted.slice(-1)[0]).toEqual({ type: 'busy', busy: false });
+    });
+
+    it('closed while svcutil runs and it fails: nothing is posted to the closed tab, no rejection', async () => {
+        let finish: (ok: boolean) => void = () => undefined;
+        mockGenerate.mockReturnValue(new Promise<boolean>(resolve => { finish = resolve; }));
+        const panel = await open();
+        const saving = panel.receive({ type: 'save', settings: init(panel).settings });
+        await flush();
+        panel.dispose();
+        finish(false);
+        await expect(saving).resolves.toBeUndefined();
     });
 
     it('Finish twice while it runs generates once', async () => {

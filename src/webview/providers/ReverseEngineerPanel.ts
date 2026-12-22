@@ -200,7 +200,9 @@ export async function openReverseEngineer(extensionUri: vscode.Uri, project: str
         localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
     });
     panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'ef-reverse-engineer', true);
-    const post = (message: ReverseEngineerMessage) => panel.webview.postMessage(message);
+    // The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false
+    const webview = panel.webview;
+    const post = (message: ReverseEngineerMessage) => webview.postMessage(message);
     let running = false;
     /** One request at a time (Enter twice would run efcpt twice); errors go to the wizard */
     const busy = async (work: () => Promise<void>) => {

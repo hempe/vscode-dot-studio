@@ -288,11 +288,7 @@ export function unsupportedOptions(config: EfptConfig): string[] {
     return differs.filter(([key, normal]) => typeof config[key] === 'boolean' && config[key] !== normal).map(([key]) => key);
 }
 
-/** Power Tools' configuration files in a project folder: `efpt.config.json`, then `efpt.<name>.config.json` (Power Tools lets you pick one) */
-export function configFileNames(files: readonly string[]): string[] {
-    const configs = files.filter(file => /^efpt(\.[^.]+)?\.config\.json$/i.test(file));
-    return configs.sort((a, b) => (a.toLowerCase() === 'efpt.config.json' ? -1 : 0) - (b.toLowerCase() === 'efpt.config.json' ? -1 : 0) || a.localeCompare(b));
-}
+export { configFileNames } from './efptConfigFiles';
 
 /** `efcpt <connection> <provider> --input <efcpt-config.json> --output <project folder> --no-readme` */
 export function efcptArgs(connection: string, provider: EfProvider, configFile: string, output: string): string[] {
@@ -367,8 +363,8 @@ export type OptionsProblem = 'identifier' | 'namespace' | 'path';
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const isNamespace = (value: string) => value.split('.').every(part => IDENTIFIER.test(part));
-/** A folder in the project: relative, without `..` */
-const isProjectFolder = (value: string) => !!value.trim() && !/^([\\/]|[A-Za-z]:)/.test(value) && !value.split(/[\\/]/).includes('..');
+/** A folder in the project: relative, without `..`; checked as it is written (trimmed; Windows drops the spaces after `..`) */
+const isProjectFolder = (value: string) => !!value.trim() && !/^([\\/]|[A-Za-z]:)/.test(value.trim()) && !value.trim().split(/[\\/]/).some(segment => segment.trim() === '..');
 
 /** What is wrong with the options of the wizard, per field (nothing: they can be used) */
 export function optionsProblems(options: ReverseEngineerOptions): Partial<Record<keyof ReverseEngineerOptions, OptionsProblem>> {
