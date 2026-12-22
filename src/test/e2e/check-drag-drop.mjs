@@ -7,6 +7,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const files = {};
 for (const n of ['a', 'b', 'c', 'd']) files[`src/Shop.Web/Docs/${n}.txt`] = n;
@@ -54,8 +55,7 @@ await part('refusals, auto-expand, selection', async () => {
         const p = await centre('Properties');
         await win.mouse.move(p.x, p.y - 3, { steps: 12 });
         await win.mouse.move(p.x, p.y, { steps: 4 });
-        await win.waitForTimeout(1500);
-        check('hovering it while dragging opens it', await row('launchSettings.json').count() > 0);
+        await checkEventually('hovering it while dragging opens it', async () => await row('launchSettings.json').count() > 0);
         // Cancel: drop on the file's own folder row (Shop.Web), which keeps it where it is
         const w = await centre('Shop.Web');
         await win.mouse.move(w.x, w.y, { steps: 8 });
@@ -95,7 +95,7 @@ await part('unselected row, rename', async () => {
         await row('a.txt').click();
         await win.waitForTimeout(500);
         await dragRow(win, row('d.txt'), row('wwwroot'));
-        check('a row dragged while another is selected moves alone', there('wwwroot/d.txt') && there('Docs/a.txt') && !there('wwwroot/a.txt'));
+        await checkEventually('a row dragged while another is selected moves alone', () => there('wwwroot/d.txt') && there('Docs/a.txt') && !there('wwwroot/a.txt'));
 
         // F2 on b.txt, then a click and a mouse drag inside the input
         await row('b.txt').click();
@@ -107,21 +107,17 @@ await part('unselected row, rename', async () => {
         const box = await input.boundingBox();
         const y = box.y + box.height / 2;
         await win.mouse.click(box.x + box.width - 4, y);
-        await win.waitForTimeout(300);
-        const caret = await input.evaluate(e => [e.selectionStart, e.selectionEnd]);
+        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd]), caret => caret[0] === caret[1]);
         await win.mouse.move(box.x + box.width - 4, y);
         await win.mouse.down();
         await win.mouse.move(box.x + 3, y, { steps: 10 });
         await win.mouse.up();
-        await win.waitForTimeout(500);
-        const selected = await input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]);
+        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]), selected => selected[0] !== selected[1] && selected[0] === 0);
         const events = await takeDragEvents(tree);
-        check('the click put the caret in the input (nothing selected)', caret[0] === caret[1], JSON.stringify(caret));
-        check('the mouse drag selected text in the input', selected[0] !== selected[1] && selected[0] === 0, JSON.stringify(selected));
         check('and started no drag of the row', events.starts === 0 && events.over.length === 0, JSON.stringify(events));
         check('the input is still open', await input.isVisible());
         await win.keyboard.press('Escape');
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: the file must NOT move or change, nothing to wait for
         check('Escape leaves the file where and as it was', there('Docs/b.txt') && await row('b.txt').count() === 1);
     } finally { await app.close(); }
 });
@@ -169,7 +165,7 @@ for (const theme of ['Default Dark Modern', 'Default Light Modern']) {
             const back = await centre(row('Docs'));
             await win.mouse.move(back.x, back.y, { steps: 8 });
             await win.mouse.up();
-            await win.waitForTimeout(1000);
+            await win.waitForTimeout(1000); // deliberate: lets the drop back on Docs (a no-op) end before the next theme; the checks read what was recorded while hovering
 
             check(`${theme}: Pages is the drop target while hovered`, seen.target === 'Pages', JSON.stringify(seen));
             const target = rgba(seen.targetBg ?? '');

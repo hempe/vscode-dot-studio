@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, recordDragEvents, takeDragEvents, effectsOver } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const cs = (ns, cls) => `namespace ${ns};\n\npublic class ${cls} { }\n`;
 const files = {
@@ -79,8 +80,7 @@ await session('Ctrl while dropping copies', async ({ win, drag, dialog, has, see
     await drag('S.cs', 'Pages', { ctrl: true });
     check('while dragging with Ctrl, the pointer over Pages is copy', seen().effects.at(-1) === 'copy', JSON.stringify(seen()));
     check('and Pages is highlighted', JSON.stringify(seen().rows) === '["Pages"]', JSON.stringify(seen()));
-    await win.waitForTimeout(3000);
-    check('the file is in both places', has('Shop.Web/Pages/S.cs') && has('Shop.Core/Single/S.cs'));
+    await checkEventually('the file is in both places', () => has('Shop.Web/Pages/S.cs') && has('Shop.Core/Single/S.cs'), Boolean, { timeout: 10000 });
     check('and nothing is asked', await dialog().count() === 0);
 });
 

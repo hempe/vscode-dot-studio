@@ -17,6 +17,7 @@ import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, rowByName, contextMenu, contextMenuOn, renameRow, modal, waitForToast, clearToasts,
     editorTabs, isolateHome, sh, settle, part, writeSln, tempRoot, check,
 } from './lib.mjs';
+import { expect } from './expect.mjs';
 import { prepareCpm, launch as launchCpm, openProjectManager, openTab, selectPackage, chooseVersion, button, closeEditors } from './cpm-lib.mjs';
 
 const until = async (win, fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
@@ -263,7 +264,7 @@ const library = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <Ta
             await win.keyboard.down('Control');
             await (await deepest(tree, 'MyLegacy')).click();
             await win.keyboard.up('Control');
-            await win.waitForTimeout(600);
+            await expect(tree.locator('.tree-node.selected')).toHaveCount(2);
             // Remove from the menu of a selected row acts on the selection (the Delete key needs the webview to have reported its focus,
             // which Playwright's clicks after a menu do not always bring about)
             await contextMenuOn(win, await deepest(tree, 'MyLegacy'), ['Remove']);

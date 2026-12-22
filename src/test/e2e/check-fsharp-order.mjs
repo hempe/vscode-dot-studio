@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, menuLabels, findFrame, modal, settle, part, check, screenshotFailure,
 } from './lib.mjs';
+import { expect } from './expect.mjs';
 
 const ws = prepareFixture('fsharp-order');
 const projectFile = join(ws.folder, 'FsOrder', 'FsOrder.fsproj');
@@ -106,7 +107,7 @@ try {
         await rowByName(tree, 'Report.fs').click();
         await win.waitForTimeout(800);
         await rowByName(tree, 'Geometry').click({ modifiers: ['Control'] });
-        await win.waitForTimeout(800);
+        await expect(tree.locator('.tree-node.selected')).toHaveCount(2);
         await win.keyboard.press('Delete');
         const ask = await modal(win);
         check('Delete on Report.fs and Geometry asks once', !!ask && /2/.test(ask.text), ask?.text);

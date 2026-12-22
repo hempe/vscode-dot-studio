@@ -4,6 +4,7 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, writeSln } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const centre = async locator => { await locator.scrollIntoViewIfNeeded(); const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 
@@ -44,7 +45,7 @@ for (const kind of ['slnx', 'sln']) {
         await win.waitForTimeout(800);
         // A file onto a collapsed folder of a project
         await collapse('wwwroot');
-        check(`[${label}] wwwroot is collapsed`, !(await isOpen('wwwroot')));
+        await checkEventually(`[${label}] wwwroot is collapsed`, async () => !(await isOpen('wwwroot')));
         await drag('appsettings.json', 'wwwroot');
         check(`[${label}] a file dropped onto the collapsed folder opens it`, await isOpen('wwwroot'));
         let fileSelected = false;
@@ -57,14 +58,14 @@ for (const kind of ['slnx', 'sln']) {
         for (let i = 0; i < 40 && !(await isOpen('Pages')); i++) await win.waitForTimeout(100);
         await row('Pages').click();
         await win.keyboard.press('ArrowLeft');
-        await win.waitForTimeout(3500);
+        await win.waitForTimeout(3500); // deliberate: the target must NOT open again after the drop, nothing to wait for
         check(`[${label}] collapsing the target right after the drop keeps it collapsed`, !(await isOpen('Pages')));
     });
     const ws2 = ws;
     await scenario(kind, ws2, async ({ win, tree, row, isOpen, selected, drag, collapse, label }) => {
         await expandPath(win, tree, ['Contoso', 'src']);
         await win.waitForTimeout(800);
-        check(`[${label}] tests starts collapsed`, !(await isOpen('tests')));
+        await checkEventually(`[${label}] tests starts collapsed`, async () => !(await isOpen('tests')));
         await drag('Shop.Worker', 'tests');
         check(`[${label}] a project dropped onto the collapsed folder opens it`, await isOpen('tests') && await row('Shop.Worker').count() > 0);
         check(`[${label}] and the moved project is selected`, JSON.stringify(await selected()) === JSON.stringify(['Shop.Worker']), JSON.stringify(await selected()));
@@ -78,8 +79,8 @@ for (const kind of ['slnx', 'sln']) {
         await win.keyboard.up('Control');
         await win.waitForTimeout(800);
         await drag('Shop.Web', 'tests');
-        const two = await selected();
-        check(`[${label}] two projects dropped at once: the folder opens and both are selected`, await isOpen('tests') && two.includes('Shop.Generators') && two.includes('Shop.Web'), JSON.stringify(two));
+        await checkEventually(`[${label}] two projects dropped at once: the folder opens and both are selected`, async () => ({ open: await isOpen('tests'), two: await selected() }),
+            ({ open, two }) => open && two.includes('Shop.Generators') && two.includes('Shop.Web'));
 
         await collapse('tests');
         await drag('src', 'tests');
@@ -108,7 +109,7 @@ const ws = prepareWorkspace({}, { 'Contoso.slnx': nested });
 await scenario('slnx without Ids', ws, async ({ win, tree, row, isOpen, drag }) => {
     await expandPath(win, tree, ['Contoso', 'A', 'B', 'C']);
     await win.waitForTimeout(800);
-    check('A, B and C are open', await isOpen('A') && await isOpen('B') && await isOpen('C'));
+    await checkEventually('A, B and C are open', async () => await isOpen('A') && await isOpen('B') && await isOpen('C'));
     await drag('A', 'Z');
     check('A moved into Z (Z is open)', await isOpen('Z'));
     check('A stays open', await isOpen('A'));
