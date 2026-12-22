@@ -95,6 +95,7 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [ ] **Full-surface audits for every area not audited in 1.5**: Solution Explorer, NuGet manager, refactorings, project Properties, Publish, Configuration Manager, Error List, Test Explorer, templates: every menu entry, button, option, message and error path driven through the UI and its result asserted (the 1.5 audit rules)
 - [ ] **docs/manual-testing.md down to what really needs a person** (another account, real hardware, Visual Studio on Windows): every entry a check can do becomes one
 - [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
+- [ ] **A time budget per screenshot scene** (asked 2026-12-22): `scripts/screenshots/capture.sh` has only the queue's overall limit, so one hanging scene holds the whole 90-minute run; give each scene a budget (like the Playwright checks' `budgets.json`), and on expiry a screenshot of the window, the scene's last step, kill it and go on with the next scene, listing the failed ones at the end so only they are taken again
 - [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
 
 **The architecture review's quick wins** (report: `docs/superpowers/plans/2026-12-20-architecture-review.md` on branch `docs/architecture-review`; a day or less each; the larger steps stay in 1.9)
