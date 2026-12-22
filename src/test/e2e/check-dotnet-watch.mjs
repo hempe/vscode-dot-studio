@@ -259,10 +259,14 @@ try {
 
     await part('a rude edit restarts the app', async () => {
         const before = (await page())?.pid;
+        const edited = Date.now();
         edit(indexModel, 'Greeting(int n)', 'Greeting(long n)');
         let now;
         const restarted = await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before, 180);
-        check('a new process serves the page', restarted, `${before} -> ${now?.pid}`);
+        // #114: how long the restart takes (Windows CI: the bigger Shop.Web is built again), and what dotnet watch said when it did not
+        console.log(`      the rude edit's restart: ${restarted ? `${Math.round((Date.now() - edited) / 1000)} s` : 'not within 180 s'}`);
+        if (!restarted) await screenshotFailure(win);
+        check('a new process serves the page', restarted, `${before} -> ${now?.pid}; the terminal: ${(await terminalText(win)).slice(-2500)}`);
         check('it still shows the edits', now?.razor === 'Razor two' && now?.code === 'Code two', JSON.stringify(now));
         check('the same dotnet watch runs on', watchProcesses(ws.folder).some(p => p.pid === watch?.pid), JSON.stringify(watchProcesses(ws.folder)));
     });
