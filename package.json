@@ -2775,6 +2775,7 @@
     "test:coverage": "jest --coverage",
     "generate:menus": "node scripts/generate-context-menus.js",
     "sort:l10n": "node scripts/sort-l10n.js",
+    "affected": "node scripts/affected.js",
     "lint": "eslint src"
   },
   "dependencies": {

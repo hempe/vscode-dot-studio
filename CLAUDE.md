@@ -18,6 +18,7 @@ npm run typecheck        # tsc --noEmit
 npm run lint             # ESLint: no floating promises (write `void` when meant), hooks rules
 npm test                 # jest (all tests)
 npm run test:fast        # jest without the tests that run dotnet/MSBuild (*.dotnet.test.ts, *.msbuild.test.ts, withDotnet)
+npm run affected origin/1.6  # the jest files and Playwright checks this branch's diff needs (features.json; -- --fast, -- --files a.ts)
 npx jest path/to/file.test.ts          # single test file
 npx jest -t "test name substring"      # single test by name
 ```
@@ -48,6 +49,7 @@ The extension bundle is split: activation loads only `out/extension.js` (tree, s
 - `services/solution/solutionActionService.ts` routes context-menu actions to `services/solution/actions/` (files and clipboard, solution file edits, renames, references, drag and drop, multi-select; build/rebuild/clean stay in the router). dotnet CLI commands for these run in VS Code terminals; NuGet services under `services/nuget/` use `child_process.exec` and the NuGet V3 API (`nugetV3Service.ts`, cached with `core/persistentCache.ts`).
 - Logging: use `logger('Name')` from `core/logger.ts` (webview has its own in `webview/shared/logger.ts`).
 - Import directions are checked by `src/test/unit/build/dependencyRules.test.ts` (webview ↛ host/vscode/Node/other webviews, host ↛ webview code, `types/` ↛ implementation, services/core ↛ panels, `core/` and `services/shared/` ↛ feature services, startup code ↛ lazy features). Today's violations are in `dependencyRules.baseline.json`, which may only shrink: never add a line, fix the import.
+- `features.json` maps every file under `src/`, jest test and Playwright check to a feature (`core` for the model and shared code); `featureMap.test.ts` fails on a new file outside it, so put new files into their feature's globs. `npm run affected` uses it to pick tests (DEVELOPER.md, "Which tests a change needs").
 
 ### Webview ⇄ extension messaging
 

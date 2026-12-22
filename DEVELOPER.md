@@ -44,6 +44,7 @@ To try your changes, press **F5** in VS Code with this launch configuration in `
 | `npm run check:server-extension` | Loads the refactorings (`out/server-extension/Shinobi.Refactorings.dll` and the build for Roslyn 5.13 and later in `roslyn-5.13/`) into the real language server of the installed C# extension and asks every refactoring's handler on a small solution; prints the Roslyn version the server binds. Run `npm run build:server-extension` first; skipped when no C# extension is installed (`ROSLYN_SERVER` names a server). The workflow *C# extension check* runs it every night against the newest Microsoft C# extension (stable and pre-release) and the Open VSX one (`scripts/ci/fetch-csharp-server.mjs` downloads them) |
 | `npm run test:coverage` | The tests with a coverage report in `coverage/` (ignored by git) |
 | `npm run generate:menus` | Writes the context menus from `src/core/contextMenus.ts` into `package.json` and `docs/context-menus.md` (a test fails if you forget) |
+| `npm run affected [base]` | The jest test files and Playwright checks a change needs, from `features.json` (see "Which tests a change needs" below); `-- --fast` without the dotnet/MSBuild tests, `-- --files a.ts b.ts` for given files |
 | `npm run sort:l10n` | Sorts the translation files (`l10n/bundle.l10n*.json`, `package.nls*.json`) by key; kept sorted so that branches adding strings seldom conflict (a test fails when one is not sorted) |
 | `scripts/screenshots/capture.sh` | Captures the screenshots in `docs/images/` (see below) |
 | `node scripts/tools/lsp-probe.mjs <copy of the sample> [extension.dll]` | A minimal LSP client: starts the C# extension's Roslyn language server (`ROSLYN_SERVER`) on a copy of `scripts/screenshots/sample` and prints the code actions it offers in a file (`FILE`); see its header |
@@ -97,6 +98,17 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 - **Manual checks.** What unit tests can't cover goes into [docs/manual-testing.md](docs/manual-testing.md); an entry leaves the list once a Playwright check covers it or someone tried it in VS Code.
 - TypeScript is strict, with `noUnusedLocals`/`noUnusedParameters`: unused variables break the build.
 - **Import directions.** `src/test/unit/build/dependencyRules.test.ts` reads the imports of `src/` and fails on one that breaks a rule: webviews import no `vscode`/Node, no extension-host folders and no other webview; the host imports no webview code; `types/` imports only `types/`; services, the model, parsers and handlers import no panel; `core/` and `services/shared/` import no feature services; nothing the activation loads statically imports a feature of `lazyFeatures.ts`. The imports that broke a rule when the test came (1.6) are in `dependencyRules.baseline.json`, which may only shrink: fixing one fails the test until its line is taken out (`UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules` rewrites the file; check that the diff only removes lines).
+
+## Which tests a change needs
+
+`features.json` maps the repository to features (the Solution Explorer, NuGet, debug, refactorings, publish, ...; `core` for the model, shared code and types): for each one the files that belong to it (globs), its jest test files and its Playwright checks with their helper libraries. A file may be in several features. `npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files and prints the jest files and checks to run, with the command lines:
+
+- a changed source file selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources;
+- a changed test file or check selects itself; a helper of the checks (`lib-testing.mjs`) the checks of its feature;
+- a hub file (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs`, `package.json`, ...) adds a small smoke set (the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`);
+- a file of no feature is listed as such.
+
+`src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a jest test or a check belongs to no feature, or when a glob matches nothing (a renamed folder): put a new file into its feature, or into `core`. The full suite stays CI's job; `affected` is what to run before pushing.
 
 ## Checks in the real VS Code
 
