@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-type Doc = { uri: { scheme: string; fsPath: string }; isDirty: boolean };
+type Doc = { uri: { scheme: string; fsPath: string }; isDirty: boolean; hidden?: boolean };
 const vs = {
     folders: [] as Array<{ uri: { fsPath: string } }>,
     documents: [] as Doc[],
@@ -23,6 +23,8 @@ jest.mock('vscode', () => ({
         getConfiguration: () => ({ get: (key: string, fallback: unknown) => (key === 'openFolderOfFile' && vs.setting !== undefined ? vs.setting : fallback) }),
     },
     window: {
+        // the open editors' tabs: hidden documents (output channels) are not in them
+        get tabGroups() { return { all: [{ tabs: vs.documents.filter(d => !d.hidden).map(d => ({ isDirty: d.isDirty })) }] }; },
         get activeTextEditor() { return vs.active ? { document: vs.active } : undefined; },
         onDidChangeActiveTextEditor: (listener: (editor: { document: Doc } | undefined) => void) => { vs.editorListener = listener; return { dispose() {} }; },
         showWarningMessage: async (message: string) => { vs.warnings.push(message); return vs.answer; },
@@ -114,6 +116,13 @@ describe('a solution file opened without a folder', () => {
         vs.answer = 'Open Folder';
         expect(await openFileWithoutFolder(state, doc(other).uri)).toBe(true);
         expect(openedFolder()?.args[0]).toEqual({ scheme: 'file', fsPath: path.join(root, 'sub') });
+    });
+
+    it('a hidden document with changes (an output channel) is no unsaved editor: no question', async () => {
+        const file = write('App.sln');
+        vs.documents = [doc(file), { ...doc('extension-output-shinobi', true), hidden: true }];
+        expect(await openFileWithoutFolder(state, doc(file).uri)).toBe(true);
+        expect(vs.warnings).toEqual([]);
     });
 
     it('also a file opened after the activation (File > Open File... in a window where the extension already runs)', async () => {

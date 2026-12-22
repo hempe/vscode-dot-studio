@@ -53,7 +53,8 @@ export async function openFileWithoutFolder(
     }
     reopening = true;
     try {
-        if (vscode.workspace.textDocuments.some(document => document.isDirty)) {
+        // The editors with unsaved changes (their tabs; not every text document: hidden ones such as output channels count as dirty)
+        if (vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.isDirty))) {
             const open = t('Open Folder');
             const answer = await vscode.window.showWarningMessage(
                 t('Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?', path.basename(file.fsPath)),
