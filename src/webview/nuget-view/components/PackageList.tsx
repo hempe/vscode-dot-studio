@@ -240,7 +240,8 @@ export const PackageList: React.FC<PackageListProps> = ({
                                                     fontWeight: 'normal',
                                                     fontSize: '12px',
                                                     color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)',
-                                                    marginLeft: '8px'
+                                                    marginLeft: '8px',
+                                                    overflowWrap: 'anywhere'
                                                 }}>
                                                     {t('by {0}', formatAuthors(pkg.authors))}
                                                 </span>

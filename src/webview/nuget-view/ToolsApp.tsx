@@ -328,7 +328,7 @@ export const ToolsApp: React.FC = () => {
     );
 
     const tabView = (tab: Tab) => (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {toolbar(tab)}
             {listView(tab)}
         </div>
@@ -343,7 +343,7 @@ export const ToolsApp: React.FC = () => {
                 .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
                 .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
                 .nuget-panels .vscrui-panels__views { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; }
+                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; min-width: 0; }
                 .nuget-panels [role="tab"] { border-bottom: 2px solid transparent; }
                 .nuget-panels [role="tab"][aria-selected="true"] { border-bottom: 2px solid var(--vscode-focusBorder) !important; }
             `}</style>

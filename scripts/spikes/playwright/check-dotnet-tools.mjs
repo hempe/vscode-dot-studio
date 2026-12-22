@@ -9,6 +9,8 @@
 // - Browse asks the feed for packageType=DotnetTool with the credentials and lists the tools only (not DemoLib); the commands of a version that
 //   is not installed are read from the package; Install for Global (for me only) installs it into the HOME's tools, Installed shows both rows;
 //   Uninstall of the global one removes it
+// - Browse at 1024x720 too: a tool with a long unbroken URL in its description and a long author (demo-other) keeps the list in its column and
+//   the details beside it in the window (#111)
 // - Filter on Installed by id and by description; the details show the package's description
 // - repository: an older version through the Version dropdown (downgrade) writes 1.0.0; Uninstall takes it out of the manifest
 // - without a manifest the header says so and names the folder; Install for the repository creates the manifest there with the version picked
@@ -57,9 +59,14 @@ await packProject('demo-other', toolProject('demo-other', 'Another tool of the l
 await packProject('DemoLib', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><PackageId>DemoLib</PackageId></PropertyGroup></Project>', ['1.0.0'], 'public class C {}\n');
 // A private feed: Basic credentials from the NuGet.Config's packageSourceCredentials, else 401
 let failingDownload;
+const longUrl = 'https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9d203efbcc95e6e682202de9bfe890a1bfd20a3f9';
+const longAuthor = 'Ã¤Ã¶Ã¼'.repeat(40);
 const credentials = `Basic ${Buffer.from('me:tools-token').toString('base64')}`;
 const feed = await startFeed(feedDir, {
-    description: id => id === 'demo-tool' ? 'A demo tool of the local feed' : `${id} of the local feed`,
+    // demo-other: a description with a long unbroken URL and a long author without spaces, as nuget.org's Microsoft.dotnet-openapi and
+    // monorepo-dotnet have (#111: they pushed the details pane out of view)
+    description: id => id === 'demo-tool' ? 'A demo tool of the local feed' : id === 'demo-other' ? `${id} of the local feed: ${longUrl}` : `${id} of the local feed`,
+    authors: id => id === 'demo-other' ? longAuthor : 'Me',
     packageTypes: { 'demo-tool': 'DotnetTool', 'demo-other': 'DotnetTool' },
     // failingDownload: the id whose package downloads are refused (a failed install), the index still lists it
     authorize: req => req.headers.authorization === credentials && !(failingDownload && new RegExp(`/flat/${failingDownload}/.+\\.nupkg$`, 'i').test(req.url)),
@@ -236,6 +243,20 @@ try {
         }, 30), JSON.stringify(await options().allInnerTexts()));
         await options().filter({ hasText: 'demo-tool' }).first().click();
         check('the details show the package\'s description', await until(async () => /A demo tool of the local feed/.test(await body()), 20), (await body()).slice(0, 800));
+        // #111: demo-other's long URL and author stay in the list's column; the details show beside it, within the window
+        await until(async () => /Commands/.test(await body()), 20);
+        const layout = await manager.evaluate(() => {
+            const view = [...document.querySelectorAll('.vscrui-view')].find(e => !e.hidden);
+            const list = document.querySelector('[role="option"]')?.closest('[tabindex="0"]');
+            const details = [...document.querySelectorAll('div')].find(e => e.textContent === 'Commands' && e.childElementCount === 0);
+            const box = e => e ? (({ left, right, width }) => ({ left, right, width }))(e.getBoundingClientRect()) : null;
+            return { width: window.innerWidth, page: document.documentElement.scrollWidth, view: view && { scroll: view.scrollWidth, client: view.clientWidth },
+                list: box(list), listScroll: list && list.scrollWidth - list.clientWidth, details: box(details) };
+        });
+        check('Browse with a long description and author: the list stays in its column (no horizontal scroll), the details beside it in the window (#111)',
+            !!layout.list && !!layout.details && layout.page <= layout.width && layout.view.scroll <= layout.view.client + 1 && layout.listScroll <= 1
+            && layout.list.width < layout.width * 0.6 && layout.details.left >= layout.list.right - 1 && layout.details.right <= layout.width && layout.details.width > 100,
+            JSON.stringify(layout));
     });
 
     await part('filter', async () => {
