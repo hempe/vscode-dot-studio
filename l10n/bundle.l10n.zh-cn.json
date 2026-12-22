@@ -703,6 +703,7 @@
   "No packages need consolidation": "没有需要统一版本的包",
   "No packages selected for consolidation": "未选择要整合的包",
   "No packages selected for update": "未选择要更新的包",
+  "No project of the solution names a target framework.": "解决方案中没有项目指定目标框架。",
   "No project uses {0} any more. Remove its version from {1}?": "已没有项目使用 {0}。要从 {1} 中移除它的版本吗？",
   "No projects selected for installation": "未选择要安装的项目",
   "No projects selected for uninstallation": "未选择要卸载的项目",

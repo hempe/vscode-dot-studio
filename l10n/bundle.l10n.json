@@ -703,6 +703,7 @@
   "No packages need consolidation": "No packages need consolidation",
   "No packages selected for consolidation": "No packages selected for consolidation",
   "No packages selected for update": "No packages selected for update",
+  "No project of the solution names a target framework.": "No project of the solution names a target framework.",
   "No project uses {0} any more. Remove its version from {1}?": "No project uses {0} any more. Remove its version from {1}?",
   "No projects selected for installation": "No projects selected for installation",
   "No projects selected for uninstallation": "No projects selected for uninstallation",
