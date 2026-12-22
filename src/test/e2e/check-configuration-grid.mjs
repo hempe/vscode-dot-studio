@@ -5,7 +5,7 @@
 // Not covered: F5 and Pack using the mapped configuration.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent } from './lib.mjs';
+import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent, runCommand } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async () => {
@@ -21,10 +21,8 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async
     const { app, win } = await launch(ws);
     try {
         await openSolutionExplorer(win);
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('.NET: Configuration Manager');
-        await win.waitForTimeout(1200);
-        await win.keyboard.press('Enter');
+        // runCommand waits until the palette has the command focused (a fixed pause before Enter missed it now and then)
+        await runCommand(win, '.NET: Configuration Manager...');
         let cm;
         for (let i = 0; i < 40 && !cm; i++) {
             for (const f of win.frames()) if (await f.getByRole('heading', { name: 'Configuration Manager' }).count().catch(() => 0)) cm = f;
@@ -83,10 +81,7 @@ await part('platform column', async () => {
     const { app, win } = await launch(ws);
     try {
         await openSolutionExplorer(win);
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('.NET: Configuration Manager');
-        await win.waitForTimeout(1200); // deliberate: lets the palette filter its list before Enter (input; the check below waits with findFrame)
-        await win.keyboard.press('Enter');
+        await runCommand(win, '.NET: Configuration Manager...');
         const cm = await findFrame(win, /Configuration Manager[\s\S]*App/, 40);
         check('[platform] the tab opens on the fixture', !!cm);
         if (!cm) return;

@@ -6,7 +6,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, contextMenu, editorTabs, part, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, contextMenu, editorTabs, part, check, runCommand } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
@@ -16,10 +16,8 @@ const original = slnx();
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
-    await win.keyboard.press('Control+Shift+p');
-    await win.keyboard.type('.NET: Configuration Manager');
-    await win.waitForTimeout(1200);
-    await win.keyboard.press('Enter');
+    // runCommand waits until the palette has the command focused (a fixed pause before Enter missed it now and then)
+    await runCommand(win, '.NET: Configuration Manager...');
     let cm;
     for (let i = 0; i < 40 && !cm; i++) {
         for (const f of win.frames()) if (await f.getByRole('heading', { name: 'Configuration Manager' }).count().catch(() => 0)) cm = f;
