@@ -140,7 +140,7 @@ export function activate(context: vscode.ExtensionContext) {
         const fileName = filePath.split('/').pop() || '';
         logger.debug(`File ${changeType}: ${fileName}`);
 
-        // The **/*.sln* watcher also sees the startup profiles (.slnLaunch, .slnLaunch.user)
+        // The solution watcher (**/*.sln*, any case) also sees the startup profiles (.slnLaunch, .slnLaunch.user)
         void startupProfilesChanged(filePath).then(changed => changed && solutionWebviewProvider.refresh());
 
         // A solution or project file that appears turns the .NET features on (a solution created into an open folder)
@@ -622,7 +622,8 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
 
     // Watch only solution and project files (any MSBuild project: `*.*proj`) to reduce load
-    const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.sln*');
+    // App.SLN too (#101: Windows file systems ignore case, the glob does not everywhere)
+    const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.[sS][lL][nN]*');
     const projectWatcher = vscode.workspace.createFileSystemWatcher(PROJECT_FILE_GLOB);
 
     // Set up handlers for both watchers

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+Unreleased.
+### Fixed
+- **A solution file with an upper-case extension loads** ([#101](https://github.com/hempe/vscode-dot-studio/issues/101)): `App.SLN` or `App.SLNX` (Windows file systems ignore case, so such names occur there) failed to open with *Unsupported solution file type*; every place that recognises a solution file now ignores the case of its extension (opening, the file watcher, Build, the `.slnx` conversion offer).
+
 ## 1.5.0
 Unreleased.
 ### Added
