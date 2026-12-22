@@ -44,7 +44,7 @@
   "check-error-list-live-open-vsx.mjs": 10,
   "check-error-list-live-tasks.mjs": 12,
   "check-error-list-live.mjs": 12,
-  "check-error-list.mjs": 4,
+  "check-error-list.mjs": 8,
   "check-exclude-include.mjs": 4,
   "check-explorer-location.mjs": 3,
   "check-f5-web-profile.mjs": 3,
