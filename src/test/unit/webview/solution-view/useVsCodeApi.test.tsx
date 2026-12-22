@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useVsCodeApi } from '../../../../webview/solution-view/hooks/useVsCodeApi';
 import { ProjectNode, SolutionData } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
-import { UICmd } from '../../../../types/commands/ui';
+import { SolutionUiCmd } from '../../../../types/commands/ui';
 
 const postMessage = jest.fn();
 (window as unknown as { acquireVsCodeApi: () => unknown }).acquireVsCodeApi = () => ({ postMessage, setState: jest.fn(), getState: jest.fn() });
@@ -18,7 +18,7 @@ const solution = (): SolutionData => ({
     ])],
 } as SolutionData);
 
-const send = (message: UICmd | { type: string; payload?: unknown }) =>
+const send = (message: SolutionUiCmd | { type: string; payload?: unknown }) =>
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: message })); });
 
 const find = (nodes: ProjectNode[] | undefined, nodeId: string): ProjectNode | undefined => {

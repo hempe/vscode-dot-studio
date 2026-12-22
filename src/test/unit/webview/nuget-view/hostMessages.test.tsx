@@ -21,7 +21,7 @@ jest.mock('vscrui', () => {
 const mockSent: { type: string }[] = [];
 jest.mock('../../../../webview/shared/backend', () => ({
     ...jest.requireActual('../../../../webview/shared/backend'),
-    sendToBackend: (message: { type: string }) => { mockSent.push(message); },
+    sendToNuGetBackend: (message: { type: string }) => { mockSent.push(message); },
 }));
 
 import { App } from '../../../../webview/nuget-view/App';
