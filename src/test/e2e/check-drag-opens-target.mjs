@@ -3,10 +3,8 @@
 // the drop keeps it collapsed. And, in a `.slnx` without Ids: an open solution folder with open subfolders dragged into another solution folder stays open, subfolders too.
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, writeSln } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, writeSln, startRowDrag } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
-
-const centre = async locator => { await locator.scrollIntoViewIfNeeded(); const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 
 async function scenario(label, ws, body) {
     const { app, win } = await launch(ws);
@@ -16,10 +14,8 @@ async function scenario(label, ws, body) {
         const isOpen = async n => (await row(n).count()) > 0 && await row(n).locator('.expand-icon').first().evaluate(e => !e.style.transform.includes('rotate(0deg)')).catch(() => false);
         const selected = async () => (await tree.locator('.tree-node.selected').allTextContents()).map(t => t.trim());
         const drag = async (from, to, { wait = 2500 } = {}) => {
-            const a = await centre(row(from));
-            await win.mouse.move(a.x, a.y, { steps: 3 });
-            await win.mouse.down();
-            const b = await centre(row(to));
+            // The drag starts before the target scrolls into view (startRowDrag): with Shop.Web's Dependencies under the press nothing was dragged (Windows CI)
+            const b = await startRowDrag(win, row(from), row(to));
             await win.mouse.move(b.x, b.y - 3, { steps: 12 });
             await win.mouse.move(b.x, b.y, { steps: 4 });
             await win.waitForTimeout(300);
