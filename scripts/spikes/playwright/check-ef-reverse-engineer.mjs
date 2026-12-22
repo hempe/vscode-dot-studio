@@ -14,13 +14,18 @@
 // Needs the .NET 10 SDK; restores from nuget.org.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { platform } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName,
 } from './lib.mjs';
 
 const ws = prepareFixture('reverse-engineer');
-isolateHome(ws);
+const home = isolateHome(ws);
+// Windows: efcpt installed globally, into the throwaway home (DOTNET_CLI_HOME, where `dotnet tool install -g` puts it and where the
+// extension runs it from); elsewhere for the repository (the tool manifest)
+const globalTool = platform === 'win32';
+if (globalTool) process.env.DOTNET_CLI_HOME = home;
 process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
 process.env.DOTNET_NOLOGO = '1';
 
@@ -100,7 +105,7 @@ try {
         check('efcpt is missing: install efcpt 10.x (the project targets net10.0) for the repository or globally',
             !!tool && /Install efcpt 10\.\d+\.\d+ \(for EF Core 10\)/.test(tool.text) && /ErikEJ\.EFCorePowerTools\.Cli/.test(tool.text)
             && ['Install for this Repository', 'Install Globally'].every(b => tool.buttons.includes(b)), JSON.stringify(tool));
-        await tool?.press('Install for this Repository');
+        await tool?.press(globalTool ? 'Install Globally' : 'Install for this Repository');
 
         await wiz.getByRole('heading', { name: 'Choose Database Objects' }).waitFor({ timeout: 300000 });
         const list = async () => wiz.locator('ul.checklist li').evaluateAll(items => items.map(li => {
@@ -111,7 +116,12 @@ try {
         check('the tables and the view of the database, grouped, all checked (a new configuration)',
             JSON.stringify(first) === JSON.stringify(['# Tables', 'AuditLog [x]', 'Customers [x]', 'Orders [x]', '# Views', 'BigOrders [x]']), JSON.stringify(first));
         const manifest = [join(ws.folder, '.config', 'dotnet-tools.json'), join(ws.folder, 'dotnet-tools.json')].find(existsSync);
-        check('efcpt 10.x is in the tool manifest the install created', !!manifest && /"erikej\.efcorepowertools\.cli"\s*:\s*\{\s*"version"\s*:\s*"10\./i.test(read(manifest)), manifest ? read(manifest) : 'no manifest');
+        if (globalTool) {
+            const exe = join(home, '.dotnet', 'tools', 'efcpt.exe');
+            check('efcpt is installed globally (into the throwaway home), not into a tool manifest', existsSync(exe) && !manifest, `${exe}: ${existsSync(exe)}; manifest: ${manifest}`);
+        } else {
+            check('efcpt 10.x is in the tool manifest the install created', !!manifest && /"erikej\.efcorepowertools\.cli"\s*:\s*\{\s*"version"\s*:\s*"10\./i.test(read(manifest)), manifest ? read(manifest) : 'no manifest');
+        }
 
         await wiz.locator('#object-filter').fill('Ord');
         const filtered = await list();

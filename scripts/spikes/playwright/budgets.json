@@ -39,6 +39,7 @@
   "check-drag-drop.mjs": 4,
   "check-drag-opens-target.mjs": 5,
   "check-emit-generated.mjs": 5,
+  "check-ef-reverse-engineer-servers.mjs": 20,
   "check-ef-reverse-engineer.mjs": 15,
   "check-entity-framework.mjs": 12,
   "check-error-list-live-fsharp.mjs": 6,
