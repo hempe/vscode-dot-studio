@@ -91,7 +91,7 @@ xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS C
 
 ### NuGet Package Manager
 
-Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio. Editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds, and an outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
+Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio. **Block Updates** on a package writes its version as an exact one (`[4.1.0]`), which Visual Studio reads too: no more update offers for it, for the whole team. Editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds, and an outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
 
 ![The NuGet Package Manager](docs/images/nuget.gif)
 
@@ -175,7 +175,7 @@ A Publish tab like Visual Studio's for publishing to a folder or a container reg
 
 ### Entity Framework
 
-Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor) and Remove Last Migration.
+Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor), Remove Last Migration, **List Migrations** (which are pending), **Bundle Migrations...** (an `efbundle` executable for deployments) and **Optimize DbContext** (the compiled model). A missing `dotnet-ef` is installed in the version of the project's EF Core, after asking.
 
 ![Generate SQL Script... opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations and which are applied](docs/images/entity-framework.gif)
 
