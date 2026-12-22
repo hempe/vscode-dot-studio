@@ -100,6 +100,8 @@ export class Project {
     private _isSdkStyle = false;
     private _changeEmitter = new vscode.EventEmitter<void>();
     private _isInitialized = false;
+    /** Disposed: what was still running (initialization, an evaluation, a timer, a late watcher event) does nothing more */
+    private _disposed = false;
     private _collapsedState: Map<string, boolean> = new Map(); // Track expanded/collapsed state
     private _folderWatchers: Map<string, vscode.FileSystemWatcher> = new Map(); // Lazy folder watchers
     private _reevaluateTimer?: ReturnType<typeof setTimeout>; // New files: evaluate once a burst is over
@@ -221,6 +223,9 @@ export class Project {
             // Initialize root file tree structure (but don't load all files yet)
             await this.initializeFileTree();
 
+            if (this._disposed) {
+                return;
+            }
             this._isInitialized = true;
             void this.evaluateItems();
             log.debug(`Initialized project: ${this.name}`);
@@ -247,6 +252,9 @@ export class Project {
     }
 
     private async handleFileCreated(uri: vscode.Uri): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         const filePath = uri.fsPath;
         const fileName = path.basename(filePath);
 
@@ -261,6 +269,9 @@ export class Project {
             // Project file itself changed (also: back after a deletion, a replaced file)
             this.cancelGoneTimer();
             await this.parseProjectFile();
+            if (this._disposed) {
+                return;
+            }
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
         } else {
@@ -274,6 +285,9 @@ export class Project {
     }
 
     private async handleFileChanged(uri: vscode.Uri): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         const filePath = uri.fsPath;
         const fileName = path.basename(filePath);
 
@@ -291,6 +305,9 @@ export class Project {
             }
             this.cancelGoneTimer();
             await this.parseProjectFile();
+            if (this._disposed) {
+                return;
+            }
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
         }
@@ -298,6 +315,9 @@ export class Project {
     }
 
     private async handleFileDeleted(uri: vscode.Uri): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         const filePath = uri.fsPath;
 
         // Skip excluded files (build artifacts, temp files, etc.)
@@ -326,18 +346,21 @@ export class Project {
      * `FILE_GONE_MS` shows as unavailable (the tree checks the file) until it comes back.
      */
     private projectFileDeleted(): void {
-        if (this._goneTimer || !this._isInitialized) {
+        if (this._goneTimer || !this._isInitialized || this._disposed) {
             return;
         }
         log.debug(`Project file deleted: ${this.name}, waiting ${FILE_GONE_MS} ms for it to come back`);
         this._goneTimer = setTimeout(() => {
             this._goneTimer = undefined;
-            if (!this._isInitialized) {
+            if (!this._isInitialized || this._disposed) {
                 return;
             }
             if (fs.existsSync(this._projectPath)) {
                 // Back without an event for it
                 void this.parseProjectFile().then(() => {
+                    if (this._disposed) {
+                        return;
+                    }
                     this._changeEmitter.fire();
                     return this.reevaluateItemsIfProjectFileChanged();
                 });
@@ -358,6 +381,9 @@ export class Project {
     private async handleFileSystemChange(filePath: string, changeType: 'created' | 'deleted'): Promise<void> {
         // Only notify about file changes if the area of the tree where this file lives is loaded
         // This avoids unnecessary work for files in unexpanded folders
+        if (this._disposed) {
+            return;
+        }
         const relativePath = path.relative(path.dirname(this._projectPath), filePath);
 
         if (this.isPathInLoadedArea(relativePath)) {
@@ -420,7 +446,7 @@ export class Project {
             if (this._isTestProject && !isTestProjectCandidate(projectXml)) {
                 // The test packages come from a props file, maybe under a condition: MSBuild says whether this project is one
                 void confirmTestProject(this._projectPath).then(confirmed => {
-                    if (!confirmed && this._isTestProject) {
+                    if (!confirmed && this._isTestProject && !this._disposed) {
                         this._isTestProject = false;
                         this._changeEmitter.fire();
                     }
@@ -894,7 +920,7 @@ export class Project {
 
     /** Asks MSBuild what the project contains, then shows the tree accordingly (it was drawn from the disk before) */
     async evaluateItems(): Promise<void> {
-        if (this._isUnloaded()) {
+        if (this._disposed || this._isUnloaded()) {
             return;
         }
         const service = ProjectItemsService.instance;
@@ -902,6 +928,9 @@ export class Project {
         const packagesBefore = service.packagesVersion(this._projectPath);
         const fromDiskBefore = this.filesFromDisk;
         await service.evaluate(this._projectPath);
+        if (this._disposed) {
+            return;
+        }
         this.scheduleRetry();
         // New package versions (Directory.Packages.props changed): Dependencies > Packages shows them. An MSBuild project that is not
         // a .NET project and could not be evaluated: its tooltip says the tree shows the folder's files
@@ -932,10 +961,13 @@ export class Project {
      * folders are read again either way (they stay open).
      */
     async showConfiguration(): Promise<void> {
-        if (this._isUnloaded()) {
+        if (this._disposed || this._isUnloaded()) {
             return;
         }
         await ProjectItemsService.instance.evaluate(this._projectPath);
+        if (this._disposed) {
+            return;
+        }
         this.scheduleRetry();
         const anyExpanded = Array.from(this._collapsedState.values()).some(isCollapsed => !isCollapsed);
         if (this._fileTree?.isLoaded || anyExpanded) {
@@ -946,6 +978,9 @@ export class Project {
 
     /** The project file or a props file changed, or the items were edited: evaluate again */
     async reevaluateItems(): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         this._evaluatedProjectFile = this.projectFileStamp();
         ProjectItemsService.instance.invalidate(this._projectPath);
         await this.evaluateItems();
@@ -976,7 +1011,7 @@ export class Project {
     /** A failed evaluation (timeout, half-saved project file) is tried again after a delay that grows with each failure */
     private scheduleRetry(): void {
         const delay = ProjectItemsService.instance.retryDelay(this._projectPath);
-        if (delay === undefined || !this._isInitialized) {
+        if (delay === undefined || !this._isInitialized || this._disposed) {
             return;
         }
         if (this._retryTimer) {
@@ -990,6 +1025,9 @@ export class Project {
 
     /** New files may match a glob: evaluate again when no file was created for a moment */
     private scheduleReevaluation(): void {
+        if (this._disposed) {
+            return;
+        }
         if (this._reevaluateTimer) {
             clearTimeout(this._reevaluateTimer);
         }
@@ -1084,6 +1122,9 @@ export class Project {
      * Creates a folder watcher for a specific directory when it's expanded
      */
     public createFolderWatcher(folderPath: string): void {
+        if (this._disposed) {
+            return;
+        }
         if (this._folderWatchers.has(folderPath)) {
             log.debug(`Folder watcher already exists for: ${folderPath}`);
             return;
@@ -1138,6 +1179,10 @@ export class Project {
     }
 
     dispose(): void {
+        if (this._disposed) {
+            return;
+        }
+        this._disposed = true;
         log.debug(`Disposing project: ${this.name}`);
 
         if (this._reevaluateTimer) {
