@@ -932,21 +932,27 @@ export class Solution {
     }
 
     /**
-     * Removes a project from the solution file
+     * Removes a project from the solution file with a text edit, as Visual Studio does: solution folders stay, also one
+     * the project leaves empty (`dotnet sln remove` drops every empty solution folder of the file, #130), and the rest
+     * of the file keeps its text.
      */
     async removeProject(projectPath: string): Promise<void> {
         log.debug(`Removing project from solution: ${projectPath}`);
         await this.ensureSaved();
 
         try {
-            // Use the dotnet CLI command to remove the project; no shell, so `$(...)` in the path is just text
             const solutionDir = path.dirname(this._solutionPath);
-            const args = ['sln', this._solutionPath, 'remove', path.relative(solutionDir, projectPath)];
-            log.debug(`Executing: dotnet ${args.join(' ')}`);
-
-            const { execFile } = require('child_process');
-            const { promisify } = require('util');
-            await keepSolutionTextStyle(this._solutionPath, () => promisify(execFile)('dotnet', args, { cwd: solutionDir, timeout: 60000 }));
+            const key = pathKey(path.resolve(projectPath));
+            const entry = (this._solutionFile?.projects ?? []).find(project => !SolutionFileParser.isSolutionFolder(project)
+                && pathKey(path.resolve(solutionDir, project.path)) === key);
+            if (!entry) {
+                throw new Error(t('{0} is not in the solution', path.basename(projectPath)));
+            }
+            if (this.isSlnx) {
+                await this.editSlnx(content => SolutionXFileEditor.removeProject(content, entry.path));
+            } else {
+                await this.editSlnLines(lines => SolutionFileEditor.removeProject(lines, entry.guid));
+            }
 
             log.debug(`Successfully removed project from solution: ${projectPath}`);
 

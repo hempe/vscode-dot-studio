@@ -85,6 +85,87 @@ const hasDotnet = (() => { try { execFileSync('dotnet', ['--version'], { stdio: 
             fs.rmSync(dir, { recursive: true, force: true });
         }
     }, 120000);
+    const classlib = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+    const listed = (solutionFile: string) => execFileSync('dotnet', ['sln', solutionFile, 'list'], { encoding: 'utf8' });
+
+    // #130: dotnet sln remove dropped every empty solution folder of the file; Visual Studio keeps them
+    it('keeps the empty solution folders of a .sln, their nesting and the folder the project leaves empty', async () => {
+        const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-slnfolders-')));
+        try {
+            for (const name of ['A', 'B']) {
+                fs.mkdirSync(path.join(dir, name));
+                fs.writeFileSync(path.join(dir, name, `${name}.csproj`), classlib);
+            }
+            const sln = path.join(dir, 'App.sln');
+            const a = '{AAAAAAAA-0000-0000-0000-000000000001}';
+            const b = '{BBBBBBBB-0000-0000-0000-000000000002}';
+            const src = '{5C5C5C5C-0000-0000-0000-000000000003}';
+            const lib = '{1B1B1B1B-0000-0000-0000-000000000004}';
+            const empty = '{E0E0E0E0-0000-0000-0000-000000000005}';
+            const top = '{70707070-0000-0000-0000-000000000006}';
+            const folder = '{2150E333-8FDC-42A3-9474-1A3956D46DE8}';
+            const cs = '{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}';
+            fs.writeFileSync(sln, ['', 'Microsoft Visual Studio Solution File, Format Version 12.00', '# Visual Studio Version 17', 'VisualStudioVersion = 17.0.31903.59',
+                'MinimumVisualStudioVersion = 10.0.40219.1',
+                `Project("${folder}") = "src", "src", "${src}"`, 'EndProject',
+                `Project("${cs}") = "A", "A\\A.csproj", "${a}"`, 'EndProject',
+                `Project("${folder}") = "lib", "lib", "${lib}"`, 'EndProject',
+                `Project("${cs}") = "B", "B\\B.csproj", "${b}"`,
+                '\tProjectSection(ProjectDependencies) = postProject', `\t\t${a} = ${a}`, '\tEndProjectSection', 'EndProject',
+                `Project("${folder}") = "Empty", "Empty", "${empty}"`, 'EndProject',
+                `Project("${folder}") = "Top", "Top", "${top}"`, 'EndProject',
+                'Global', '\tGlobalSection(SolutionConfigurationPlatforms) = preSolution', '\t\tDebug|Any CPU = Debug|Any CPU', '\tEndGlobalSection',
+                '\tGlobalSection(ProjectConfigurationPlatforms) = postSolution',
+                `\t\t${a}.Debug|Any CPU.ActiveCfg = Debug|Any CPU`, `\t\t${a}.Debug|Any CPU.Build.0 = Debug|Any CPU`,
+                `\t\t${b}.Debug|Any CPU.ActiveCfg = Debug|Any CPU`, `\t\t${b}.Debug|Any CPU.Build.0 = Debug|Any CPU`, '\tEndGlobalSection',
+                '\tGlobalSection(NestedProjects) = preSolution', `\t\t${a} = ${src}`, `\t\t${b} = ${lib}`, `\t\t${empty} = ${lib}`, '\tEndGlobalSection',
+                'EndGlobal', ''].join('\r\n'));
+            const solution = new Solution(sln);
+            await solution.ready;
+            await solution.removeProject(path.join(dir, 'A', 'A.csproj'));
+            const text = fs.readFileSync(sln, 'utf8');
+            expect(text).not.toContain('A.csproj');
+            expect(text).not.toContain(a);
+            expect(text).not.toContain('ProjectDependencies');
+            for (const name of ['src', 'lib', 'Empty', 'Top']) {
+                expect(text).toContain(`Project("${folder}") = "${name}", "${name}", `);
+            }
+            expect(text).toContain(`\t\t${b} = ${lib}\r\n`);
+            expect(text).toContain(`\t\t${empty} = ${lib}\r\n`);
+            expect(text).toContain(`\t\t${b}.Debug|Any CPU.Build.0 = Debug|Any CPU\r\n`);
+            expect(text).not.toMatch(/[^\r]\n/);
+            expect(text.startsWith('\uFEFF')).toBe(false);
+            expect(solution.getSolutionFolders().map(f => solution.getSolutionFolderPath(f.guid)).sort()).toEqual(['Top', 'lib', 'lib/Empty', 'src']);
+            expect([...solution.projects.keys()].map(p => path.basename(p))).toEqual(['B.csproj']);
+            expect(listed(sln)).toContain(path.join('B', 'B.csproj'));
+            solution.dispose();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 120000);
+    it('keeps the empty solution folders of a .slnx and the folder the project leaves empty', async () => {
+        const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-slnxfolders-')));
+        try {
+            for (const name of ['A', 'B']) {
+                fs.mkdirSync(path.join(dir, name));
+                fs.writeFileSync(path.join(dir, name, `${name}.csproj`), classlib);
+            }
+            const slnx = path.join(dir, 'App.slnx');
+            fs.writeFileSync(slnx, ['<Solution>', '  <Folder Name="/Empty/" />', '  <Folder Name="/lib/">', '    <Project Path="B/B.csproj">',
+                '      <BuildDependency Project="A/A.csproj" />', '    </Project>', '  </Folder>', '  <Folder Name="/lib/inner/" />',
+                '  <Folder Name="/src/">', '    <Project Path="A/A.csproj" />', '  </Folder>', '</Solution>', ''].join('\n'));
+            const solution = new Solution(slnx);
+            await solution.ready;
+            await solution.removeProject(path.join(dir, 'A', 'A.csproj'));
+            expect(fs.readFileSync(slnx, 'utf8')).toBe(['<Solution>', '  <Folder Name="/Empty/" />', '  <Folder Name="/lib/">', '    <Project Path="B/B.csproj" />',
+                '  </Folder>', '  <Folder Name="/lib/inner/" />', '  <Folder Name="/src/" />', '</Solution>', ''].join('\n'));
+            expect([...solution.projects.keys()].map(p => path.basename(p))).toEqual(['B.csproj']);
+            expect(listed(slnx)).toContain(path.join('B', 'B.csproj'));
+            solution.dispose();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 120000);
     it('keeps the CRLF line ends, BOM and XML declaration of a .slnx when dotnet sln adds and removes a project', async () => {
         const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-slnxeol-')));
         try {
