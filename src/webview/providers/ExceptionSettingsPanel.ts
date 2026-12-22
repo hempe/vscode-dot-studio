@@ -66,6 +66,8 @@ export class ExceptionSettingsPanel {
     }
 
     private readonly panel: vscode.WebviewPanel;
+    /** The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false */
+    private readonly webview: vscode.Webview;
     private readonly subscriptions: vscode.Disposable[] = [];
     private selection: string[] = [];
 
@@ -76,6 +78,7 @@ export class ExceptionSettingsPanel {
             retainContextWhenHidden: true,
             localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
         });
+        this.webview = this.panel.webview;
         this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'exception-settings');
         this.subscriptions.push(
             this.panel.webview.onDidReceiveMessage((request: ExceptionSettingsRequest) => this.handle(request).catch(error => {
@@ -92,7 +95,7 @@ export class ExceptionSettingsPanel {
     }
 
     private post(message: ExceptionSettingsMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.webview.postMessage(message);
     }
 
     private state(): ExceptionSettingsState {
