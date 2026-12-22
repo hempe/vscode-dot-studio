@@ -25,10 +25,10 @@ const solution = { projects: new Map<string, unknown>() };
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
 
 // The template wizard is a webview panel of its own
-const wizards: { folder: string; projectPath: string }[] = [];
+const wizards: { folder: string; projectPath: string; onCreated?: unknown }[] = [];
 const solutionItemWizards: string[] = [];
 jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
-    openNewItemWizard: (folder: string, projectPath: string) => { wizards.push({ folder, projectPath }); },
+    openNewItemWizard: (folder: string, projectPath: string, _placement: unknown, onCreated?: unknown) => { wizards.push({ folder, projectPath, ...onCreated ? { onCreated } : {} }); },
     openNewSolutionItemWizard: async (nodeId: string) => { solutionItemWizards.push(nodeId); },
     openNewProjectWizard: async () => undefined,
 }));
@@ -92,6 +92,12 @@ describe('Add New Item...', () => {
     it('opens the template wizard for the folder and its project', async () => {
         await handleAddNewItemAction(NodeIdService.generateFolderId(at('App', 'Models')));
         expect(wizards).toEqual([{ folder: at('App', 'Models'), projectPath }]);
+    });
+
+    it('passes on what to do with the new file (the Solution Explorer selects it, #124)', async () => {
+        const onCreated = jest.fn();
+        await handleAddNewItemAction(NodeIdService.generateFolderId(at('App', 'Models')), undefined, onCreated);
+        expect(wizards).toEqual([{ folder: at('App', 'Models'), projectPath, onCreated }]);
     });
 
     it('opens the wizard at the project folder for a project node', async () => {

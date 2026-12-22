@@ -109,8 +109,8 @@ export async function openNewProjectWizard(solutionFolderPath?: string): Promise
         });
 }
 
-/** "Add New Item..." in `folder` of `projectPath`; the new file opens */
-export function openNewItemWizard(folder: string, projectPath: string, placement?: Placement): void {
+/** "Add New Item..." in `folder` of `projectPath`; the new file opens and goes to `onCreated` (the Solution Explorer selects it, #124) */
+export function openNewItemWizard(folder: string, projectPath: string, placement?: Placement, onCreated?: (file: string) => void): void {
     TemplateWizardPanel.open(
         t('Add New Item: {0}', path.basename(folder)),
         () => newItemWizard(folder, projectPath),
@@ -120,6 +120,7 @@ export function openNewItemWizard(folder: string, projectPath: string, placement
             await addToFsharpProject(projectPath, result.files ?? [], placement ?? { position: 'end', folder });
             if (result.file) {
                 await vscode.window.showTextDocument(vscode.Uri.file(result.file));
+                onCreated?.(result.file);
             }
             return result.error;
         });

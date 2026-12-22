@@ -53,6 +53,10 @@ jest.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { buildTarget: (solutionPath: string) => solutionPath, isUnloaded: (_solutionPath: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 
+// The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
+jest.mock('../../../../../services/debug/launch/targetFramework', () =>
+    require('../../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../../services/debug/launch/targetFramework')));
+
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
 import { StartupChoice } from '../../../../../services/debug/startupProfiles/startupChoice';
 import { defaultStartupProject, refreshStartup, selectStartupProfile } from '../../../../../services/debug/startupProfiles/startProfile';

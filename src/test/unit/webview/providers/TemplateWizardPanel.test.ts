@@ -185,6 +185,16 @@ describe('Add New Item', () => {
         expect(lastPanel().disposed).toBe(true);
     });
 
+    it('hands the new file to the Solution Explorer to select it (#124), not when it fails', async () => {
+        const created = jest.fn();
+        mockTemplates.createItem.mockResolvedValueOnce({ error: 'Customer.cs exists' }).mockResolvedValueOnce({ file: '/repo/App/Models/Customer.cs', files: ['/repo/App/Models/Customer.cs'] });
+        openNewItemWizard('/repo/App/Models', '/repo/App/App.csproj', undefined, created);
+        await lastPanel().receive(createRequest());
+        expect(created).not.toHaveBeenCalled();
+        await lastPanel().receive(createRequest());
+        expect(created).toHaveBeenCalledWith('/repo/App/Models/Customer.cs');
+    });
+
     it('stays open with the error when the item cannot be created', async () => {
         mockTemplates.createItem.mockResolvedValue({ error: 'Customer.cs exists' });
         openNewItemWizard('/repo/App', '/repo/App/App.csproj');

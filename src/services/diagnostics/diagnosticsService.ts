@@ -1,10 +1,13 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as path from 'path';
 import { DiagnosticCounts } from '../../types';
 import { FileCounts, normalizePath } from './diagnosticsRollup';
 import { SimpleDebounceManager } from '../shared/debounceManager';
 import { affectsSeverityFilter, readSeverityFilter, SeverityFilter } from './diagnosticsFilter';
 import { LIVE_EXTENSIONS, LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnostics';
 import { logger } from '../../core/logger';
+import { remapCutPaths } from './cutBuildPath';
 
 const log = logger('Diagnostics');
 
@@ -248,7 +251,9 @@ export class DiagnosticsService implements vscode.Disposable {
     recompute(): void {
         const changed = this._changed;
         this._changed = new Set();
-        this._files = collectDiagnostics(this._live.update(vscode.languages.getDiagnostics(), this._open, changed));
+        // A build task's path cut to its file name (`\Order.cs`, #70) goes to the file of the project MSBuild names, when it is there
+        const entries = remapCutPaths(vscode.languages.getDiagnostics(), fs.existsSync, fsPath => vscode.Uri.file(fsPath), path, file => normalizePath(file));
+        this._files = collectDiagnostics(this._live.update(entries, this._open, changed));
         this._counts = countFiles(this._files, readSeverityFilter());
         this._onDidChange.fire();
     }

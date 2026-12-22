@@ -25,13 +25,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Jest in parallel shards per system (issue #74: one job took 6-8 minutes for Jest alone). scripts/ci/jestSequencer.js splits
+  # the files by their running times (scripts/ci/jest-durations.json), so the shards take about the same time; with a fourth
+  # shard, change both the list and the /3 below.
   test:
-    name: Test (${{ matrix.os }})
+    name: Jest ${{ matrix.shard }}/3 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
@@ -48,13 +52,36 @@ jobs:
             10.0.x
 
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
       # The github-actions reporter turns failing tests into annotations on the run
-      - run: npm test -- --reporters=default --reporters=github-actions --json --outputFile=jest.json
+      - run: npm test -- --shard=${{ matrix.shard }}/3 --reporters=default --reporters=github-actions --json --outputFile=jest.json
       # Suite-level failures (crashes, setup errors) produce no annotation from the reporter, so list them from the JSON result
       - if: failure()
         run: node scripts/ci/annotate-jest.js
+
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
       # The refactorings' C# logic (xunit, source text in, source text out, the result must compile); needs the .NET SDK and the dotnet-tools feed
       - run: npm run test:server-extension
       # The production build (webpack, extension and webviews), as `vsce package` runs it
@@ -62,7 +89,7 @@ jobs:
 
   package:
     name: Package
-    needs: test
+    needs: [test, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

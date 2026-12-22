@@ -72,3 +72,13 @@ export function canSetForProjectOnly(pkg: LocalNuGetPackage, projects: readonly 
     return selected.size > 0 && found.length === selected.size
         && found.every(({ entry }) => (entry.versionSource === 'central' || entry.versionSource === 'override') && !entry.inherited);
 }
+
+/**
+ * The details pane's main button, as Visual Studio has it: Update when every selected project has the package (for a
+ * newer or an older version), disabled while the version they have is the one selected; Install otherwise (#125)
+ */
+export function installAction(pkg: LocalNuGetPackage, projects: readonly ProjectInfo[] | null | undefined, selected: ReadonlySet<string>, version: string): { update: boolean; disabled: boolean } {
+    const found = entries(pkg, projects).filter(({ project }) => selected.has(project.path));
+    const update = selected.size > 0 && found.length === selected.size;
+    return { update, disabled: update && found.every(({ entry }) => entry.currentVersion.toLowerCase() === version.toLowerCase()) };
+}

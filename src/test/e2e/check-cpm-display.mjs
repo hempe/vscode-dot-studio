@@ -5,7 +5,8 @@
 // - the solution's manager: no "Unknown" anywhere; Updates lists the packages with newer versions and not SourceLink; the global badge; the
 //   project list shows v13.0.1 for App and v13.0.2 (override) for Override; the note names Directory.Packages.props, "used by App" and
 //   "Override sets its own version"
-// - App's manager: the global badge; Set for This Project Only for Serilog, not for the global package; Legacy's: not for Polly; Set for This
+// - App's manager: the global badge; Set for This Project Only for Serilog, not for the global package; Legacy's: not for Polly, whose button says Update
+//   (#125: disabled with the installed version selected, enabled with another); Set for This
 //   Project Only writes VersionOverride into App.csproj without a question, OptOut keeps the central version
 // - a project the SDK cannot evaluate (an Import of a missing file) shows "version not known" and nothing in Updates
 // Not covered: the GIF docs/images/central-packages.gif (a person compares it).
@@ -96,7 +97,12 @@ await part('project managers and Set for This Project Only', async () => {
         manager = await openProjectManager(win, tree, 'Legacy');
         await openTab(win, manager, 'Installed');
         await selectPackage(win, manager, 'Polly');
-        check('no Set for This Project Only for Polly on Legacy (CPM off)', await button(manager, 'Set for This Project Only').count() === 0 && await button(manager, 'Install').count() === 1);
+        check('no Set for This Project Only for Polly on Legacy (CPM off)', await button(manager, 'Set for This Project Only').count() === 0 && await button(manager, 'Update').count() === 1);
+        // #125, as Visual Studio: an installed package's button is Update (not Install), disabled while the installed version is selected
+        check('Installed > Polly: the button says Update, not Install', await button(manager, 'Install').count() === 0);
+        check('with the installed version selected, Update is disabled', await until(win, async () => !await button(manager, 'Update').isEnabled(), 15));
+        await chooseVersion(win, manager, '8.2.0');
+        check('with another version selected, Update is enabled', await until(win, async () => button(manager, 'Update').isEnabled(), 15));
     } finally { await app.close(); cpm.feed.close(); }
 });
 

@@ -3,6 +3,7 @@
 // Test audit 1.6: the built-in Interface, Record (a name typed with .cs), Enum and Struct in the folder "Admin Tools" (namespace Shop.Web.Admin_Tools, as
 // Visual Studio makes it); the second Add New Project lists the template used before under "Recently used"; a category shows only its templates;
 // the solution builds with everything the wizards added.
+// #124: Add New Item into the collapsed folder "Admin Tools" opens it and selects the new file, as Visual Studio does.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,6 +54,12 @@ try {
             await addItem('Admin Tools', template, name);
             const path = join(admin, file);
             check(`Add New Item > ${template} writes Admin Tools/${file} with namespace Shop.Web.Admin_Tools`, await until(() => /^namespace Shop\.Web\.Admin_Tools;/m.test(read(path)) && declaration.test(read(path))), read(path) || JSON.stringify(readdirSync(admin)));
+            if (template === 'Interface') {
+                // #124, as Visual Studio: the collapsed folder opens and the new file is selected (trackActiveItem is off)
+                const selected = () => tree.locator('.tree-node.selected').allTextContents();
+                check('the collapsed Admin Tools opens and IThing.cs is selected (#124)', await until(async () => (await selected()).some(row => row.includes('IThing.cs'))), JSON.stringify(await selected()));
+                check('IThing.cs is in view', await tree.locator('.tree-node.selected').first().isVisible().catch(() => false));
+            }
         }
         check('a name typed with .cs gets no second extension', !existsSync(join(admin, 'Price.cs.cs')), JSON.stringify(readdirSync(admin)));
         await expandPath(win, tree, ['Admin Tools']);
