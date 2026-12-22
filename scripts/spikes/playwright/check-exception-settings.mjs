@@ -149,13 +149,6 @@ async function runWith(kind) {
         await win.waitForTimeout(1500);
         for (let i = 0; i < 3 && await paused(); i++) { await resume(); await win.waitForTimeout(700); }
     };
-    /** Changes made at a stop (as a user does): while every few hundred ms a stop comes, a stop takes the focus and closes a context
-     *  menu the check just opened; the stops of the settings before are continued afterwards (drain) */
-    const atStop = async change => {
-        await waitFor(paused, 10);
-        await change();
-        await drain();
-    };
     const start = async () => {
         // a session a failed part left running
         if (await toolbar().isVisible().catch(() => false)) await stopSession();
@@ -167,7 +160,7 @@ async function runWith(kind) {
     };
     const stopSession = async () => {
         // the toolbar's button: keys typed into the palette could go into the editor when a stop takes the focus
-        await win.locator('.debug-toolbar .codicon-debug-stop').first().click();
+        if (await toolbar().isVisible().catch(() => false)) await win.locator('.debug-toolbar .codicon-debug-stop').first().click();
         await waitFor(async () => !await toolbar().isVisible().catch(() => false), 30);
         writeFileSync(join(ws.folder, 'App/round.txt'), '-1');
     };
@@ -207,9 +200,12 @@ async function runWith(kind) {
     /** The labels of a webview row's context menu, closed again */
     const menuOf = async row => {
         await row.scrollIntoViewIfNeeded();
-        await row.click({ button: 'right', position: ON_NAME });
         const menu = win.locator('.context-view .monaco-menu:visible').first();
-        await menu.waitFor({ timeout: 8000 });
+        for (let attempt = 0; attempt < 3; attempt++) {
+            await row.click({ button: 'right', position: ON_NAME });
+            if (await menu.waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+        }
+        await menu.waitFor({ timeout: 3000 });
         const items = await menu.locator('.action-item').evaluateAll(items => items.map(item => ({
             label: item.querySelector('.action-label')?.textContent?.trim() ?? '',
             checked: item.querySelector('.action-menu-item')?.getAttribute('aria-checked') === 'true'
@@ -224,7 +220,12 @@ async function runWith(kind) {
     const setContinues = async (row, continues) => {
         if ((await rowContext(row)).exceptionContinuesUnhandled === continues) return;
         await row.scrollIntoViewIfNeeded();
-        await row.click({ button: 'right', position: ON_NAME });
+        // a menu a focus change closed at once (CI run 50923949819): right-click again
+        const menu = win.locator('.context-view .monaco-menu:visible').first();
+        for (let attempt = 0; attempt < 3; attempt++) {
+            await row.click({ button: 'right', position: ON_NAME });
+            if (await menu.waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+        }
         await pickMenu(win, ['Continue When Unhandled in User Code']);
         await waitFor(async () => (await rowContext(row)).exceptionContinuesUnhandled === continues, 5);
     };
@@ -296,6 +297,10 @@ async function runWith(kind) {
         });
 
         await part(`${label}: user-unhandled per type`, async () => {
+            // The choices are made with no session: while every type breaks when user-unhandled the app stops every few hundred ms, and
+            // a stop that takes the focus closes the row's context menu (CI runs 50915907937, 50923949819: netcoredbg once, vsdbg once).
+            // Changes during a session are covered by Break When Thrown above, the Breakpoints section and the Call Stack below.
+            await stopSession();
             await setThrown(IOE, false);
             // Add the custom type: as in Visual Studio it comes checked; cleared again here
             await frame.getByRole('button', { name: 'Add', exact: true }).click();
@@ -306,28 +311,32 @@ async function runWith(kind) {
             check(`${label}: Add puts ${ORDER} in the list, checked`, await box(ORDER).isChecked().catch(() => false));
             await setThrown(ORDER, false);
             await setContinues(categoryRow(), false);
-            await drain();
-            const all = await stops(6, 10);
+            /** F5 with the window's choices as they are now: the types of its first stops, then the session is stopped */
+            const run = async count => {
+                await start();
+                const types = await stops(count, 15);
+                await stopSession();
+                return types;
+            };
+            const all = await run(6);
             check(`${label}: every type breaking when user-unhandled (the category's menu): both swallowed exceptions stop, the caught one not`,
                 all.includes(ORDER) && all.includes(NSE) && !all.includes(IOE), JSON.stringify(all));
-            await atStop(async () => {
-                const menu = await menuOf(rowOf(ORDER));
-                const item = menu.find(entry => entry.label === 'Continue When Unhandled in User Code');
-                check(`${label}: a row's context menu has Continue When Unhandled in User Code, and Delete for an added type`, !!item && menu.some(entry => entry.label === 'Delete'), JSON.stringify(menu.map(entry => entry.label)));
-                await setContinues(rowOf(ORDER), true);
-                check(`${label}: the row shows Continue when unhandled in user code`, (await rowOf(ORDER).innerText()).includes('Continue when unhandled in user code'));
-            });
-            const notOrder = await stops(4, 10);
+            const menu = await menuOf(rowOf(ORDER));
+            const item = menu.find(entry => entry.label === 'Continue When Unhandled in User Code');
+            check(`${label}: a row's context menu has Continue When Unhandled in User Code, and Delete for an added type`, !!item && menu.some(entry => entry.label === 'Delete'), JSON.stringify(menu.map(entry => entry.label)));
+            await setContinues(rowOf(ORDER), true);
+            check(`${label}: the row shows Continue when unhandled in user code`, (await rowOf(ORDER).innerText()).includes('Continue when unhandled in user code'));
+            const notOrder = await run(4);
             check(`${label}: MEASURED a "!" condition on the user-unhandled filter: Continue on ${ORDER} leaves only ${NSE}`,
                 notOrder.length === 4 && notOrder.every(type => type === NSE), JSON.stringify(notOrder));
-            await atStop(async () => {
-                await setContinues(categoryRow(), true);
-                await setContinues(rowOf(ORDER), false);
-            });
-            const onlyOrder = await stops(4, 10);
+            await setContinues(categoryRow(), true);
+            await setContinues(rowOf(ORDER), false);
+            // the window's state before F5: the other types continue (the category row shows the mix), Demo.OrderException does not
+            check(`${label}: ${NSE} continues when user-unhandled, ${ORDER} does not`, await waitFor(async () => (await rowContext(rowOf(NSE))).exceptionContinuesUnhandled === true
+                && (await rowContext(rowOf(ORDER))).exceptionContinuesUnhandled === false, 5));
+            const onlyOrder = await run(4);
             check(`${label}: MEASURED a list condition on the user-unhandled filter: only ${ORDER} breaking when user-unhandled stops only on it`,
                 onlyOrder.length === 4 && onlyOrder.every(type => type === ORDER), JSON.stringify(onlyOrder));
-            await stopSession();
         });
 
         await part(`${label}: the next F5`, async () => {
