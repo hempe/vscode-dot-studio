@@ -2097,9 +2097,12 @@ JS
     xdotool windowfocus "$WINDOW"; click 700 300
     record_start
     pause 2
-    key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
+    # line 8 is <h1 class="display-4">@Texts.Get("Welcome...")</h1> (the heading comes from Texts.resx since 1.5): the edit goes
+    # in front of @Texts, 22 characters after the line's first, where the editor shows it left of the browser
+    key ctrl+g; type_text "8"; key Return; key Home
+    key $(printf "Right %.0s" $(seq 22))
     # saved: dotnet watch applies the change and refreshes the page in the browser by itself
-    type_text " to Contoso"; key ctrl+s; pause 7
+    type_text "Hot Reload: "; key ctrl+s; pause 7
     record_stop hotreload 1130x935+470+40
     kill "$FIREFOX_PID" 2>/dev/null || true; FIREFOX_PID=""
     xdotool windowfocus "$WINDOW"; click 1000 300
