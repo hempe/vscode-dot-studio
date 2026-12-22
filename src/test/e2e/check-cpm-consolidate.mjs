@@ -18,6 +18,7 @@ try {
     const tick = async id => { await packageRow(manager, id).getByRole('checkbox').evaluate(e => e.click()); await win.waitForTimeout(300); };
 
     await part('the Consolidate tab', async () => {
+        await until(win, async () => /Newtonsoft\.Json/.test(await text(manager)) && /Polly/.test(await text(manager)), 30);
         const body = await text(manager);
         check('Consolidate lists Newtonsoft.Json and Polly', /Newtonsoft\.Json/.test(body) && /Polly/.test(body), body.slice(0, 800));
         check('and not Serilog (one version)', !/Serilog/.test(body.split(/Select a package|Package Details/)[0]), body.slice(0, 800));
@@ -36,7 +37,7 @@ try {
         const question = await modal(win, 30);
         check('the confirmation names Newtonsoft.Json 13.0.3 and the removed override', !!question && /Consolidate Newtonsoft\.Json to 13\.0\.3\?/.test(question.text) && /Override: VersionOverride 13\.0\.2 removed/.test(question.text), question?.text);
         await question?.press('Cancel');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: Cancel writes nothing, so there is no state to wait for; no file may change after it
         check('Cancel changes nothing', files() === before);
         await clearToasts(win);
         // The tick may have stayed after Cancel

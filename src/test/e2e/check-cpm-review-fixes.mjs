@@ -33,7 +33,7 @@ await part('PackageReference from Directory.Build.props', async () => {
         check('the confirmation names App and OptOut', !!question && /App/.test(question.text) && /OptOut/.test(question.text), question?.text);
         check('the confirmation offers no Set for This Project Only', !!question && !/Set for This Project Only/.test(question.text) && /Update All Projects/.test(question.text), question?.text);
         await question?.press('Cancel');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: Cancel writes nothing, so there is no state to wait for; no file may change after it
         check('Cancel writes nothing', ['Directory.Packages.props', 'GlobalOnly/GlobalOnly.csproj', 'GlobalOnly/Directory.Build.props', 'App/App.csproj'].map(cpm.read).join('\n') === before);
     } finally { await app.close(); cpm.feed.close(); }
 });
@@ -94,13 +94,13 @@ await part('no watcher of the first solution left after opening another', async 
         from = log().length;
         const edits = from;
         cpm.write('Packages.Extra.props', cpm.read('Packages.Extra.props').replace('Version="8.2.0"', 'Version="8.0.0"'));
-        await win.waitForTimeout(15000);
+        await win.waitForTimeout(15000); // deliberate: no evaluation may start after the edit (one would within a few seconds); nothing to wait for
         let after = log().slice(from);
         check('an edit of the first\'s Packages.Extra.props starts no evaluation', !after.some(isEvaluation), after.join('\n'));
 
         from = log().length;
         cpm.write('Directory.Packages.props', cpm.read('Directory.Packages.props').replace('Include="Serilog" Version="3.1.1"', 'Include="Serilog" Version="4.0.0"'));
-        await win.waitForTimeout(15000);
+        await win.waitForTimeout(15000); // deliberate: none of the first solution's projects may be evaluated after the edit; nothing to wait for
         await logQuiet(win, cpm.ws);
         after = log().slice(from);
         console.log(`after the edit of the first's Directory.Packages.props:\n${after.map(l => `  ${l.slice(0, 220)}`).join('\n')}`);
