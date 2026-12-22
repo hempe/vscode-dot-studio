@@ -55,7 +55,7 @@ const cert = (trust: string) => JSON.stringify([{
 }]);
 const https = { applicationUrl: 'https://localhost:7275;http://localhost:5181' };
 const http = { applicationUrl: 'http://localhost:5181' };
-const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 /** A fresh module state per test: the check is once per session, kept in the module */
 function load() {

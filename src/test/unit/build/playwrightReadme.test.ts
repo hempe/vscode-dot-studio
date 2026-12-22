@@ -2,7 +2,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const folder = path.join(__dirname, '../../../../scripts/spikes/playwright');
+const folder = path.join(__dirname, '../../e2e');
 
 describe('Playwright README', () => {
     const readme = fs.readFileSync(path.join(folder, 'README.md'), 'utf8');

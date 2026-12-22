@@ -11,6 +11,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ solutionPath: '/w/App.sln', projects: new Map([['/w/A.csproj', {}], ['/w/B.csproj', {}], ['/w/C.csproj', {}]]) }) },
 }));
 
+import { waitFor } from '@testing-library/react';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
@@ -50,7 +51,7 @@ describe('NuGetManagerService.getAdvisories', () => {
         mockRead.mockImplementation(() => new Promise(resolve => { finish = () => resolve(whole({ 'a|1': {} })); }));
         const first = NuGetManagerService.getAdvisories(solution);
         const second = NuGetManagerService.getAdvisories(solution);
-        await new Promise(resolve => setTimeout(resolve, 10));
+        await waitFor(() => expect(mockRead).toHaveBeenCalled());
         finish();
         expect(await first).toBe(await second);
         expect(mockRead).toHaveBeenCalledTimes(1);
