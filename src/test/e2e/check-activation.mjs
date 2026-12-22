@@ -51,6 +51,18 @@ await part('a folder without .NET', async () => {
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 
+// The activation globs are case-sensitive on Linux: a folder whose only .NET file is App.SLN (made on Windows, which ignores case) starts it too
+await part('a folder with only App.SLN', async () => {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
+    const folder = join(work, 'upper');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'App.SLN'), '\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nGlobal\r\nEndGlobal\r\n');
+    const { app, win } = await launch({ work, folder });
+    try {
+        check('the extension starts by itself', await until(() => isActivated(win), 60));
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+});
+
 await part('an empty window', async () => {
     const { app, win } = await launch({ work: mkdtempSync(join(tempRoot, 'shinobi-pw-')), folder: null });
     try {
