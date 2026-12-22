@@ -23,6 +23,7 @@ jest.mock('vscode', () => {
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { waitFor } from '@testing-library/react';
 import { Project } from '../../../core/Project';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 import { ShowAllFiles } from '../../../services/solution/showAllFiles';
@@ -56,7 +57,7 @@ describe('a branch switch that rewrites 500 files of a project', () => {
     });
     afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
 
-    const settled = () => new Promise(resolve => setTimeout(resolve, 600));
+    const settled = () => new Promise(resolve => setTimeout(resolve, 600)); // deliberate: lets the watchers of the initial expand go quiet before the measuring starts; no assertion follows
 
     it('evaluates the project at most twice and parses the project file once per change of it', async () => {
         const project = new Project(projectPath, { name: 'App', path: 'App.csproj', guid: 'g', typeGuid: 't' } as never);
@@ -95,7 +96,12 @@ describe('a branch switch that rewrites 500 files of a project', () => {
             handled.push(...watcher.change.map(handler => handler({ fsPath: projectPath })));
         }
         await Promise.all(handled);
-        await settled();
+        // The burst is over: MSBuild's list has the last file created and no evaluation is waiting for its timer
+        const last = path.join(dir, 'Models', `Entity${FILES - 1}.cs`);
+        await waitFor(() => {
+            expect(ProjectItemsService.instance.get(projectPath)?.isIncluded(last)).toBe(true);
+            expect((project as unknown as { _reevaluateTimer?: unknown })._reevaluateTimer).toBeUndefined();
+        }, { timeout: 10000 });
 
         // Measured 2026-12-11: 1002 events handled in about 200 ms (writing the files included), 2 MSBuild runs (the one
         // running when the burst began, then one more), 2 parses of the project file (its two watchers), and one change
