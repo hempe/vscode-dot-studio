@@ -50,3 +50,21 @@ Today: 260 jobs, ~1 h wall time, ~5 h check time per system. After: ~8-10 jobs p
 - A step can hide another step's bug (state from before): partly wanted (realistic), partly risky; checkpoints limit it.
 - A failure at step 300 is harder to reproduce: start-at-chapter.
 - Flakiness adds up over a long chain: per-step budgets and checkpoint resets are required, not optional.
+
+## Screenshots as step attributes (added 2026-12-22)
+
+`capture.sh` (xdotool, pixel positions) goes away; a step can carry a capture:
+
+```
+step 8.3 "Send the request in Shop.Api.http"
+  action:  click Send Request over GET /api/products
+  expect:  the response tab shows 200 and the product list
+  capture: docs/images/http-files.png (crop: editor + response)
+```
+
+- Normal runs (CI, agents): the step runs and asserts; no image is written.
+- Release run (`CAPTURE=1`): the same chain also writes the images to `docs/images/`; a GIF is a range of steps marked as one recording (Playwright frames or video).
+- Side tours carry captures too (e.g. the Chinese UI image comes from the Chinese side tour).
+- Visual check for free: each capture is compared with the committed image, and the steps whose view changed visibly are listed (a small visual regression check, and the list of images to look at).
+
+So tests, the manual tour (`TOUR.md`) and the screenshots are made from one scenario: a main chain plus a few side tours, no separate screenshot run.
