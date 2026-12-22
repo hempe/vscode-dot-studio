@@ -4,7 +4,8 @@
 //   error in its terminal and leaves its output (the dll, a newer dll, no dll, project.assets.json, the .nupkg, the published dll)
 // - Add Project Reference... (Dependencies) refuses a circle and a reference to the project itself with a message, and adds a valid one
 //   without opening a terminal
-// - Remove from Solution of a project whose folder is `Evil$(touch PWNED)` runs no command (no terminal, no PWNED file)
+// - Remove from Solution of a project whose folder is `Evil$(touch PWNED)` runs no command (no terminal, no PWNED file), and the
+//   solution's empty solution folder stays (#130: `dotnet sln remove` dropped every empty one)
 // - the NuGet manager installs and uninstalls a package (a local feed) in a project with a folder `error-pages`: success messages
 // Runs with a throwaway HOME (the console and library need no packages; the package comes from the local feed).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ write('App/error-pages/404.html', '<h1>Not found</h1>\n');
 write('Tool/Tool.csproj', lib());
 write('Tool/ToolThing.cs', 'namespace Tool;\n\npublic class ToolThing { }\n');
 write(`${evil}/Evil.csproj`, lib());
-write('Quoting.slnx', `<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="${evil}/Evil.csproj" />\n  <Project Path="Shop(2)/Shop.Lib.csproj" />\n  <Project Path="Tool/Tool.csproj" />\n</Solution>\n`);
+write('Quoting.slnx', `<Solution>\n  <Folder Name="/Empty/" />\n  <Project Path="App/App.csproj" />\n  <Project Path="${evil}/Evil.csproj" />\n  <Project Path="Shop(2)/Shop.Lib.csproj" />\n  <Project Path="Tool/Tool.csproj" />\n</Solution>\n`);
 
 // A package on a local feed, the only source
 isolateHome(ws);
@@ -64,6 +65,7 @@ try {
         await win.waitForTimeout(1500);
         check('no terminal opened', await terminals() === before, `${before} -> ${await terminals()}`);
         check('and nothing ran: no PWNED file', !pwned());
+        check('the empty solution folder stays (#130)', slnx().includes('  <Folder Name="/Empty/" />\n'), slnx());
         rmSync(join(folder, evil), { recursive: true, force: true });
     });
 

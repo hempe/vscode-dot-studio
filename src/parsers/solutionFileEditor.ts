@@ -204,6 +204,49 @@ export class SolutionFileEditor {
     }
 
     /**
+     * Takes a project out of the solution as Visual Studio does: its `Project` block, its configuration lines, its
+     * NestedProjects line and the other projects' build dependencies on it (a ProjectDependencies section left empty goes
+     * too). Solution folders stay, also one the project leaves empty; `dotnet sln remove` drops every empty one (#130).
+     */
+    static removeProject(lines: string[], projectGuid: string): string[] {
+        let result = SolutionFileEditor.removeProjectByGuid(lines, projectGuid);
+        result = SolutionFileEditor.removeProjectConfigurationLines(result, projectGuid);
+        result = SolutionFileEditor.removeNestedProjectEntries(result, projectGuid);
+        return SolutionFileEditor.removeProjectDependencyLines(result, projectGuid);
+    }
+
+    /** Removes `{guid} = {guid}` from every ProjectDependencies section, and a section that becomes empty */
+    static removeProjectDependencyLines(lines: string[], projectGuid: string): string[] {
+        const guid = projectGuid.toLowerCase();
+        const result: string[] = [];
+        let section: string[] | undefined;
+        let kept = 0;
+        for (const line of lines) {
+            const trimmed = line.trim();
+            if (section === undefined) {
+                if (trimmed.startsWith('ProjectSection(ProjectDependencies)')) {
+                    section = [line];
+                    kept = 0;
+                } else {
+                    result.push(line);
+                }
+                continue;
+            }
+            if (trimmed === 'EndProjectSection') {
+                section.push(line);
+                if (kept > 0) {
+                    result.push(...section);
+                }
+                section = undefined;
+            } else if (trimmed.split('=')[0].trim().toLowerCase() !== guid) {
+                section.push(line);
+                kept += trimmed ? 1 : 0;
+            }
+        }
+        return section ? [...result, ...section] : result;
+    }
+
+    /**
      * Removes the project's lines of the ProjectConfigurationPlatforms section
      */
     static removeProjectConfigurationLines(lines: string[], projectGuid: string): string[] {
