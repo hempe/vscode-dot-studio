@@ -49,7 +49,7 @@ export async function checkEventually(name, probe, ok = Boolean, { timeout = DEF
     try {
         await expect.poll(async () => {
             try { value = await probe(); thrown = undefined; } catch (error) { thrown = error; return false; }
-            return !!ok(value);
+            return !!await ok(value);
         }, { timeout, ...(intervals ? { intervals } : {}) }).toBe(true);
         passed = true;
     } catch { /* said below */ }
