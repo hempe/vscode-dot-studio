@@ -79,7 +79,7 @@ class Marker { }
 `;
 const CLI_LINE = CLI.split('\n').findIndex(line => line.includes('// breakpoint')) + 1;
 // Shop.Web stops before it listens: a debugger attached means the port does not answer until Continue
-const WEB_LINE = readFileSync(join(import.meta.dirname, '../../screenshots/sample/src/Shop.Web/Program.cs'), 'utf8').split('\n').findIndex(line => line.startsWith('var app = builder.Build()')) + 1;
+const WEB_LINE = readFileSync(join(import.meta.dirname, '../../../scripts/screenshots/sample/src/Shop.Web/Program.cs'), 'utf8').split('\n').findIndex(line => line.startsWith('var app = builder.Build()')) + 1;
 
 const slnLaunch = JSON.stringify([{
     Name: PROFILE,

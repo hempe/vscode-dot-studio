@@ -144,7 +144,7 @@ const appProject = crlf(`<Project Sdk="Microsoft.NET.Sdk">
 `);
 const library = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n';
 {
-    const sample = join(import.meta.dirname, '../../screenshots/sample');
+    const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
     const slnx = readFileSync(join(sample, 'Contoso.slnx'), 'utf8').replace('  <Folder Name="/tests/">',
         '  <Folder Name="/refs/">\n    <Project Path="src/App/App.csproj" />\n    <Project Path="src/Core/Core.csproj" />\n    <Project Path="src/MyCore/MyCore.csproj" />\n  </Folder>\n  <Folder Name="/tests/">');
     const ws = prepareWorkspace({}, {

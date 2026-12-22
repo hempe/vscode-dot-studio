@@ -20,5 +20,6 @@
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
         "types": ["node", "jest"]
-    }
+    },
+    "exclude": ["node_modules", "out", "src/test/e2e"]
 }

@@ -30,7 +30,7 @@ The setting is a list of regular expressions, matched case-insensitively against
 ]
 ```
 
-The `^` and `$` matter: our entries start with the same words (*Extract interface (choose members)...*, *Extract method (checked)...*) and run in the same language server, so an expression such as `^Extract interface` would hide ours as well. These match the server's English titles; with the editor in another display language the server's titles can be translated, and the expressions must match the titles your menu shows. Checked with `muhammad-sammy.csharp` 11.10.5 (`scripts/spikes/playwright/probe-codeactions-exclude.mjs`, 2026-12-17): without the setting the four show next to ours, with it they are gone and ours remain; with Microsoft's 11.15.9 all of them stay.
+The `^` and `$` matter: our entries start with the same words (*Extract interface (choose members)...*, *Extract method (checked)...*) and run in the same language server, so an expression such as `^Extract interface` would hide ours as well. These match the server's English titles; with the editor in another display language the server's titles can be translated, and the expressions must match the titles your menu shows. Checked with `muhammad-sammy.csharp` 11.10.5 (`src/test/e2e/probe-codeactions-exclude.mjs`, 2026-12-17): without the setting the four show next to ours, with it they are gone and ours remain; with Microsoft's 11.15.9 all of them stay.
 
 ## What is added, what is planned
 
