@@ -32,7 +32,6 @@ import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
 import { globLiteral } from '../services/shared/globLiteral';
 import { referencedProjectPaths } from '../services/solution/projectDependencies';
-import { activeFrameworkOf } from '../services/project/projectFramework';
 import { chosenFrameworkReferences, readPackageGraph } from '../services/nuget/packageGraph';
 
 export interface ProjectFileNode {
@@ -118,12 +117,15 @@ export class Project {
     /**
      * @param _isUnloaded whether the user unloaded the project: then MSBuild does not evaluate it
      * @param _solutionProjects the project files of the solution: a folder holding one of them is not offered Exclude
+     * @param _activeFramework the solution's active framework (Select Framework's pick, else the Startup configuration's); none
+     * given: the project is in no solution and a multi-targeted one shows what MSBuild evaluated
      */
     constructor(
         private _projectPath: string,
         private _solutionProject: SolutionProject,
         private readonly _isUnloaded: () => boolean = () => false,
-        private readonly _solutionProjects: () => readonly string[] = () => []
+        private readonly _solutionProjects: () => readonly string[] = () => [],
+        private readonly _activeFramework?: () => string | null
     ) {
         void this.initialize();
     }
@@ -783,10 +785,23 @@ export class Project {
             || (/\.shproj$/i.test(own) && name === `${path.basename(own, path.extname(own))}.projitems`);
     }
 
+    /**
+     * The framework whose dependencies the tree shows: the solution's active framework if the project targets it, else its first;
+     * undefined for a single framework or a project in no solution (as `activeFrameworkOf`, which asks the active solution)
+     */
+    private shownFramework(): string | undefined {
+        const frameworks = this.frameworks;
+        if (!this._activeFramework || frameworks.length <= 1) {
+            return undefined;
+        }
+        const active = this._activeFramework();
+        return active && frameworks.includes(active) ? active : frameworks[0];
+    }
+
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
     private frameworkNames(): string[] {
         // A multi-targeted project: the framework the Packages node shows too (picked, startup's or first), as restore recorded it
-        const framework = activeFrameworkOf(this._projectPath);
+        const framework = this.shownFramework();
         const chosen = framework ? chosenFrameworkReferences(readPackageGraph(this._projectPath, framework), framework) : undefined;
         if (chosen) {
             return chosen;

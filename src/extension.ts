@@ -182,6 +182,8 @@ export function activate(context: vscode.ExtensionContext) {
     // Visual Studio's temporary solutions (a folder or project without a solution); those not opened for 30 days go
     const temporaryRoot = path.join(context.globalStorageUri.fsPath, 'temp-solutions');
     SolutionService.setTemporaryRoot(temporaryRoot);
+    // The solution model reads the startup project and framework from launch.json through debug, without importing it
+    SolutionService.setStartupReader({ project: () => DebugConfigService.getStartupProject(), framework: () => DebugConfigService.getActiveFramework() });
     for (const stale of staleTempFolders(temporaryRoot, Date.now())) {
         fs.promises.rm(stale, { recursive: true, force: true }).catch(error => logger.warn(`Could not delete ${stale}:`, error));
     }

@@ -6,6 +6,7 @@ import { DebugConfigService } from './debugConfigService';
 import { readStartupProfiles, StartupChoice } from './startupProfiles/startupChoice';
 import { selectStartupProfile, startableProjects } from './startupProfiles/startProfile';
 import { startupProjectPickItems, startupStatusBarState } from './startupStatusBarModel';
+import { setStartupProject } from './startupProject';
 
 export const SELECT_STARTUP_PROJECT_COMMAND = 'shinobi.internal.selectStartupProject';
 
@@ -53,7 +54,7 @@ async function selectStartupProject(): Promise<void> {
         await DebugConfigService.chooseLaunchProfile(action.projectPath);
     } else if (!picked.description) {
         // The current project (marked) again changes nothing; while a startup profile is active none is marked
-        await solution.setStartupProject(action.projectPath);
+        await setStartupProject(solution, action.projectPath);
     }
 }
 

@@ -6,8 +6,6 @@ import { SolutionFolderEditor, SolutionEditHost } from './solutionFolderEditor';
 import { renameProjectInSln, renameProjectInSlnx, retargetProjectReferences } from '../parsers/projectRename';
 import { SolutionFile, SolutionProject } from '../types/solution';
 import { ISolutionFileHandler, createSolutionFileHandler } from '../handlers';
-import { DebugConfigService } from '../services/debug/debugConfigService';
-import { StartupChoice } from '../services/debug/startupProfiles/startupChoice';
 import { configurationProjectsOf, readConfigurationModel } from '../services/build/configurationManager/configurationManager';
 import { ConfigurationModel } from '../services/build/configurationManager/model';
 import { BuildConfiguration } from '../services/build/buildConfiguration';
@@ -50,6 +48,18 @@ export interface SolutionFileItem {
 const eolOf = (content: string) => content.includes('\r\n') ? '\r\n' : '\n';
 
 const log = logger('Solution');
+
+/**
+ * Where the solution reads the startup project and the framework of the Startup configuration (launch.json): handed in by
+ * `SolutionService.setStartupReader` (wired in extension.ts to DebugConfigService), so the model does not import debug
+ */
+export interface StartupReader {
+    project(): string | null;
+    framework(): string | null;
+}
+
+/** No startup state: a solution nobody gave a reader (the tests) */
+const noStartup: StartupReader = { project: () => null, framework: () => null };
 
 export class Solution {
     private _disposables: vscode.Disposable[] = [];
@@ -113,9 +123,11 @@ export class Solution {
     private _reloading: Promise<void> | undefined;
     private _reloadAgain = false;
     private _disposed = false;
+    private readonly _startupReader: StartupReader;
 
-    constructor(private _solutionPath: string, options: { temporary?: boolean } = {}) {
+    constructor(private _solutionPath: string, options: { temporary?: boolean; startupReader?: StartupReader } = {}) {
         this._temporary = !!options.temporary;
+        this._startupReader = options.startupReader ?? noStartup;
         // Create the appropriate file handler based on file extension
         this._handler = createSolutionFileHandler(_solutionPath);
         // Initialize debouncer for launch.json changes
@@ -291,14 +303,18 @@ export class Solution {
         this._changeEmitter.fire();
     }
 
+    /** Reads the startup project and the Startup configuration's framework again (`setStartupProject` after its write) */
+    async refreshStartup(): Promise<void> {
+        await this.refreshLaunchJsonCache();
+    }
+
     private async refreshLaunchJsonCache(): Promise<void> {
         try {
-            log.debug('Calling DebugConfigService.getStartupProject()...');
-            const startupProject = DebugConfigService.getStartupProject();
-            log.debug(`DebugConfigService returned startup project: ${startupProject}`);
+            const startupProject = this._startupReader.project();
+            log.debug(`Startup reader returned startup project: ${startupProject}`);
 
-            const framework = DebugConfigService.getActiveFramework();
-            log.debug(`DebugConfigService returned framework: ${framework}`);
+            const framework = this._startupReader.framework();
+            log.debug(`Startup reader returned framework: ${framework}`);
 
             this._cachedStartupProject = startupProject;
             this._cachedFramework = framework;
@@ -578,7 +594,7 @@ export class Solution {
 
                 try {
                     const project = new Project(absolutePath, solutionProject, () => UnloadedProjects.isUnloaded(this._solutionPath, absolutePath),
-                        () => [...this._projects.keys()]);
+                        () => [...this._projects.keys()], () => this.getActiveFramework());
 
                     // Subscribe to project changes
                     project.onDidChange(() => {
@@ -1028,44 +1044,13 @@ export class Solution {
     /**
      * Sets the startup project for the solution
      */
-    /** `askForProfile`: pick the launch profile when the project has several (Set as Startup Project); otherwise `launchProfile` or the configured one */
-    async setStartupProject(projectPath: string, askForProfile = true, launchProfile?: string): Promise<void> {
-        try {
-            // Normalize the path for comparison (handle both absolute and relative paths)
-            const solutionDir = path.dirname(this._solutionPath);
-            const normalizedProjectPath = path.isAbsolute(projectPath)
-                ? path.relative(solutionDir, projectPath)
-                : projectPath;
-
-            // Find the project by normalized path
-            const project = this._solutionFile?.projects.find(p => {
-                // Normalize solution file path for comparison (handle different path separators)
-                const normalizedSolutionPath = p.path.replace(/\\/g, '/');
-                const normalizedInputPath = normalizedProjectPath.replace(/\\/g, '/');
-                return normalizedSolutionPath === normalizedInputPath;
-            });
-
-            if (!project) {
-                log.error(`Project not found. Looking for: ${normalizedProjectPath}`);
-                log.error(`Available projects:`, this._solutionFile?.projects.map(p => p.path));
-                throw new Error(`Project not found: ${projectPath}`);
-            }
-
-            // Update launch.json with the new startup project (this is now the source of truth)
-            log.debug(`About to update launch.json with startup project: ${projectPath}`);
-            if (await DebugConfigService.updateStartupConfiguration(projectPath, undefined, askForProfile, launchProfile)) {
-                // Like Visual Studio, a single startup project replaces a multi-project startup profile
-                await StartupChoice.chooseSingle(this.solutionPath);
-            }
-            log.debug(`Finished updating launch.json`);
-
-            // Note: No need to emit change event here - the launch.json file watcher will handle UI updates
-
-            log.debug(`Set startup project: ${projectPath} (${project.guid})`);
-        } catch (error) {
-            log.error('Error setting startup project:', error);
-            throw error;
-        }
+    /** The solution file's entry for a project, by its absolute path or its path relative to the solution (Set as Startup Project) */
+    findSolutionProject(projectPath: string): SolutionProject | undefined {
+        // Normalize the path for comparison (handle both absolute and relative paths)
+        const solutionDir = path.dirname(this._solutionPath);
+        const normalizedProjectPath = (path.isAbsolute(projectPath) ? path.relative(solutionDir, projectPath) : projectPath).replace(/\\/g, '/');
+        // Normalize solution file path for comparison (handle different path separators)
+        return this._solutionFile?.projects.find(p => p.path.replace(/\\/g, '/') === normalizedProjectPath);
     }
 
     /**
@@ -1075,7 +1060,7 @@ export class Solution {
         log.debug(`getStartupProject() called, cached value: ${this._cachedStartupProject}`);
 
         // Check if we need to refresh the cache synchronously
-        const freshStartupProject = DebugConfigService.getStartupProject();
+        const freshStartupProject = this._startupReader.project();
         if (freshStartupProject !== this._cachedStartupProject) {
             log.debug(`Cache is stale (${this._cachedStartupProject} vs ${freshStartupProject}), updating...`);
             this._cachedStartupProject = freshStartupProject;

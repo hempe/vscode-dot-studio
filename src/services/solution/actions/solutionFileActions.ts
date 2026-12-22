@@ -10,6 +10,7 @@ import { errorReason } from '../../../core/errorReason';
 import { isSaveCancelled } from '../../../core/saveCancelled';
 import { deleteToTrash } from '../../shared/deleteToTrash';
 import { isMsbuildProjectFile, PROJECT_FILE_EXTENSIONS } from '../../../parsers/projectKind';
+import { setStartupProject } from '../../debug/startupProject';
 
 const log = logger('solutionFileActions');
 
@@ -324,7 +325,7 @@ export async function handleSetStartupProject(nodeId: NodeId): Promise<void> {
         }
 
         // Set the startup project in the solution
-        await solution.setStartupProject(projectPath);
+        await setStartupProject(solution, projectPath);
 
 
 
