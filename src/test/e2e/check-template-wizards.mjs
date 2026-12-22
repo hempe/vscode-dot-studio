@@ -1,10 +1,14 @@
 // manual-testing.md, "Test Phase 5 (template wizards)" on the Contoso sample: Add New Project on the solution and on a solution folder (framework, location), Add New
 // Item on a folder (a class, an API Controller with read/write actions, a config file), rename a file with nested files (Index.cshtml with Index.cshtml.cs).
+// Test audit 1.6: the built-in Interface, Record (a name typed with .cs), Enum and Struct in the folder "Admin Tools" (namespace Shop.Web.Admin_Tools, as
+// Visual Studio makes it); the second Add New Project lists the template used before under "Recently used"; a category shows only its templates;
+// the solution builds with everything the wizards added.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, findFrame, modal, renameRow, part, settle, check, readText } from './lib.mjs';
 
-const ws = prepareWorkspace({});
+const ws = prepareWorkspace({}, { 'src/Shop.Web/Admin Tools/Panel.cs': 'namespace Shop.Web.Admin_Tools;\n\npublic class Panel\n{\n}\n' });
 // On Windows a file dotnet is still writing cannot be opened (EBUSY/EPERM, run 50481418173): read as not written yet, the until() loops retry
 const read = file => readText(file);
 const slnx = () => read(join(ws.folder, 'Contoso.slnx'));
@@ -37,12 +41,29 @@ try {
         check('API Controller with read/write actions writes the actions (Get, Post, Put, Delete)', await until(() => existsSync(controller) && /\[HttpPost\]/.test(read(controller)) && /\[HttpPut/.test(read(controller)) && /\[HttpDelete/.test(read(controller))), existsSync(controller) ? read(controller).slice(0, 300) : 'no file');
         await addItem('Pages', 'Web Config');
         check('a config file (Web Config) is written into the folder', await until(() => existsSync(join(pages, 'web.config'))), JSON.stringify(readdirSync(pages)));
+
+        // The built-in C# types, in a folder whose name is no identifier
+        const admin = join(ws.folder, 'src/Shop.Web/Admin Tools');
+        for (const [template, name, file, declaration] of [
+            ['Interface', 'IThing', 'IThing.cs', /public interface IThing\b/],
+            ['Record', 'Price.cs', 'Price.cs', /public record Price\b/],
+            ['Enum', 'Size', 'Size.cs', /public enum Size\b/],
+            ['Struct', 'Point', 'Point.cs', /public struct Point\b/],
+        ]) {
+            await addItem('Admin Tools', template, name);
+            const path = join(admin, file);
+            check(`Add New Item > ${template} writes Admin Tools/${file} with namespace Shop.Web.Admin_Tools`, await until(() => /^namespace Shop\.Web\.Admin_Tools;/m.test(read(path)) && declaration.test(read(path))), read(path) || JSON.stringify(readdirSync(admin)));
+        }
+        check('a name typed with .cs gets no second extension', !existsSync(join(admin, 'Price.cs.cs')), JSON.stringify(readdirSync(admin)));
+        await expandPath(win, tree, ['Admin Tools']);
+        check('the tree shows the new files in Admin Tools', await until(async () => (await Promise.all(['IThing.cs', 'Price.cs', 'Size.cs', 'Point.cs'].map(name => rowInfo(tree, name)))).every(Boolean)));
     });
 
-    const addProject = async (node, template, name, framework) => {
+    const addProject = async (node, template, name, framework, inspect) => {
         await contextMenu(win, tree, node, ['Add', 'New Project...']);
         const wiz = await findFrame(win, /Add New Project/, 60);
         await win.waitForTimeout(1000);
+        if (inspect) await inspect(wiz);
         await wiz.getByPlaceholder('Search templates').fill(template);
         await win.waitForTimeout(800);
         await wiz.locator('[role=listbox] [role=option]').filter({ hasText: new RegExp(`^${template}`) }).first().click();
@@ -65,7 +86,23 @@ try {
         check('with the chosen framework (net8.0)', await until(() => /<TargetFramework>net8\.0<\/TargetFramework>/.test(read(project))), read(project).slice(0, 300));
         check('and adds it to the solution, outside the solution folders', await until(() => /Lib2\.csproj/.test(slnx()) && !/<Folder[^>]*>[^]*?Lib2\.csproj[^]*?<\/Folder>/.test(slnx()), 30), slnx());
         await settle(win, tree);
-        const toolLocation = await addProject('src', 'Console App', 'Tool2');
+        const toolLocation = await addProject('src', 'Console App', 'Tool2', undefined, async wiz => {
+            const list = wiz.getByRole('listbox', { name: 'Templates' });
+            const rows = async () => (await list.locator(':scope > *').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+            await until(async () => (await list.getByRole('option').count()) > 3, 30);
+            const first = await rows();
+            check('"Recently used" lists Class Library, above "All templates"', /^Recently used$/i.test(first[0]) && /^Class Library/.test(first[1] ?? '') && first.findIndex(row => /^All templates$/i.test(row)) > 1, JSON.stringify(first.slice(0, 4)));
+            // A category shows only its templates (the first tag of each), without the recent group
+            await wiz.locator('[aria-haspopup=listbox][aria-label="Category"]').click();
+            const categories = (await wiz.getByRole('listbox', { name: 'Category' }).getByRole('option').allInnerTexts()).map(text => text.trim());
+            const category = categories.includes('Test') ? 'Test' : categories[1];
+            await wiz.getByRole('listbox', { name: 'Category' }).getByRole('option', { name: category, exact: true }).click();
+            const metas = async () => (await list.locator('[role=option] .meta').allInnerTexts()).map(meta => meta.split(' · ').pop().split(', ')[0].trim());
+            check(`the category ${category} lists only its templates`, await until(async () => { const m = await metas(); return m.length > 0 && m.every(c => c === category); }, 10)
+                && !(await rows()).some(row => /^Recently used$/i.test(row)), JSON.stringify(await metas()));
+            await wiz.locator('[aria-haspopup=listbox][aria-label="Category"]').click();
+            await wiz.getByRole('listbox', { name: 'Category' }).getByRole('option', { name: 'All categories', exact: true }).click();
+        });
         const tool = join(ws.folder, toolLocation, 'Tool2.csproj');
         check('Add New Project on the solution folder src creates the project', await until(() => existsSync(tool), 120), `${toolLocation}`);
         check('inside src in the solution file', await until(() => /<Folder Name="\/src\/">[^]*?Tool2\.csproj[^]*?<\/Folder>/.test(slnx()), 30), slnx());
@@ -77,5 +114,11 @@ try {
         const ask = await modal(win, 5);
         if (ask) { console.log(`note: renaming asked "${ask.text}"`); await ask.press(/No|Skip/.test(ask.text) ? 'No' : 'Cancel').catch(() => {}); }
         check('renaming Privacy.cshtml renames its nested Privacy.cshtml.cs too', await until(() => existsSync(join(pages, 'Policy.cshtml')) && existsSync(join(pages, 'Policy.cshtml.cs')) && !existsSync(join(pages, 'Privacy.cshtml.cs'))), JSON.stringify(readdirSync(pages)));
+    });
+
+    await part('builds', async () => {
+        let ok = true, out = '';
+        try { out = execFileSync('dotnet', ['build', 'Contoso.slnx', '-nologo', '-v', 'q', '-clp:NoSummary;ErrorsOnly'], { cwd: ws.folder, encoding: 'utf8' }); } catch (e) { ok = false; out = `${e.stdout ?? ''}${e.stderr ?? ''}`; }
+        check('the solution builds with what the wizards added (Lib2, Tool2, the C# types, the controller, the renamed page)', ok, out.slice(-1500));
     });
 } finally { await app.close(); }

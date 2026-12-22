@@ -12,9 +12,9 @@ Publish profiles are `Properties/PublishProfiles/<Name>.pubxml` files in Visual 
 
 ## Publishing
 
-Pick a profile and **Publish**. It runs `dotnet publish -p:PublishProfile=<Name>` as a task: the output is in the terminal, errors in the [Error List](error-list.md). When it is done, **Open folder** opens the publish folder.
+Pick a profile and **Publish**. It runs `dotnet publish -p:PublishProfile=<Name> --configuration <the profile's configuration>` as a task: the output is in the terminal, errors in the [Error List](error-list.md). When it is done, **Open folder** opens the publish folder.
 
-The summary shows the target location, configuration, target framework, deployment mode, target runtime and file publish options, and when the profile was last published. A profile that names the configuration only as Visual Studio's `LastUsedBuildConfiguration` publishes in that configuration.
+The summary shows the target location, configuration, target framework, deployment mode, target runtime and file publish options, and when the profile was last published. The configuration is the profile's `Configuration`, or Visual Studio's `LastUsedBuildConfiguration` when it names only that; it is passed on the command line because `dotnet publish` (since .NET 8) would otherwise publish in Release whatever the profile says.
 
 ## Settings (Show all settings)
 
