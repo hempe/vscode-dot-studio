@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+Unreleased.
+### Fixed
+- **NuGet package details per set of sources** ([#100](https://github.com/hempe/vscode-dot-studio/issues/100)): the package details were remembered for ten minutes by package id alone (and with its exact casing), whatever sources were asked; a lookup with other sources could get that answer, with the wrong feeds in the Package source filter of Updates and Consolidate. They are now remembered per package id (in any casing) and the sources asked.
+
 ## 1.5.0
 Unreleased.
 ### Added
