@@ -56,6 +56,25 @@ describe('dynamicVariable', () => {
         expect(() => dynamicVariable('$processEnv NOPE', deps())).toThrow(/NOPE/);
     });
 
+    it('errors name what is wrong: a range, an offset, a variable without a name or value', () => {
+        expect(() => dynamicVariable('$randomInt 5 1', deps())).toThrow('$randomInt 5 1: the range is not two whole numbers, the first not greater than the second');
+        expect(() => dynamicVariable('$randomInt a', deps())).toThrow(/the range/);
+        expect(dynamicVariable('$randomInt 5 5', deps())).toBe('5');
+        expect(() => dynamicVariable('$timestamp 1', deps())).toThrow('$timestamp 1: an offset is a whole number and one of the units ms, s, m, h, d, w, M, y');
+        expect(() => dynamicVariable('$timestamp 1.5 d', deps())).toThrow(/an offset/);
+        expect(() => dynamicVariable('$datetime iso8601 1 x', deps())).toThrow(/an offset/);
+        expect(() => dynamicVariable('$dotenv NOPE', deps())).toThrow('NOPE is not defined in a .env file');
+        expect(() => dynamicVariable('$dotenv', deps())).toThrow(' is not defined in a .env file');
+        expect(() => dynamicVariable('$processEnv', deps())).toThrow('The environment variable  is not set');
+    });
+
+    it('offsets in every unit; a number alone after the name is an offset, not a format', () => {
+        expect(dynamicVariable('$datetime "HH:mm:ss.fff" 250 ms', deps())).toBe('22:59:55.784');
+        expect(dynamicVariable('$datetime "HH:mm:ss" 5 s', deps())).toBe('23:00:00');
+        expect(dynamicVariable('$datetime "yyyy-MM-dd" 2 w', deps())).toBe('2024-01-31');
+        expect(dynamicVariable('$datetime -1 d', deps())).toBe('2024-01-16T22:59:55.5340000+00:00');
+    });
+
     it('an unknown function is an error', () => {
         expect(() => dynamicVariable('$what', deps())).toThrow(/\$what/);
     });
@@ -69,5 +88,15 @@ describe('formatDotnetDate', () => {
         expect(formatDotnetDate(date, 0, 'dddd, MMMM d')).toBe('Sunday, January 7');
         expect(formatDotnetDate(date, 0, "'at' HH")).toBe('at 09');
         expect(formatDotnetDate(date, -120, 'HH zzz')).toBe('11 +02:00');
+    });
+
+    it('12-hour clock, AM/PM, K, z and literals', () => {
+        const at = (hours: number) => new Date(Date.UTC(2024, 0, 7, hours, 0, 0, 0));
+        expect(formatDotnetDate(at(0), 0, 'hh h tt t')).toBe('12 12 AM A');
+        expect(formatDotnetDate(at(12), 0, 'hh h tt t')).toBe('12 12 PM P');
+        expect(formatDotnetDate(at(13), 0, 'hh h tt t')).toBe('01 1 PM P');
+        expect(formatDotnetDate(at(13), 0, 'K')).toBe('Z');
+        expect(formatDotnetDate(at(13), 210, 'K z zz')).toBe('-03:30 -3 -03');
+        expect(formatDotnetDate(at(13), 0, '"at" H\\h \'open')).toBe('at 13h open');
     });
 });
