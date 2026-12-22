@@ -200,6 +200,13 @@ describe('edits', () => {
         expect(parseResx(text).entries[0].name).toBe('Hello"2');
     });
 
+    it("renames an entry whose name is in single quotes to a name with ' (the file stays well-formed)", () => {
+        const single = VS.replace('<data name="Hello"', "<data name='Hello'");
+        const text = edit(single, renameEntryEdits(single, 'Hello', "Don't"));
+        expect(text).toContain("<data name='Don&apos;t'");
+        expect(parseResx(text).entries[0].name).toBe("Don't");
+    });
+
     it('removes an entry with its line', () => {
         const text = edit(VS, removeEntryEdits(VS, 'Empty'));
         expect(text).toBe(VS.replace('  <data name="Empty" xml:space="preserve">\n    <value />\n  </data>\n', ''));
