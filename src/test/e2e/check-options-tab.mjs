@@ -1,10 +1,10 @@
 // The Options tab (Visual Studio's Tools > Options for this extension's settings): opens from the palette and from the Solution Explorer
 // toolbar's More menu; on Projects and Solutions > General, Preview Selected Items unchecked writes `false` to the user settings.json and
 // the toolbar's Preview Selected Items button follows; a value written into settings.json shows in the tab (live, with its origin);
-// the Workspace scope writes to .vscode/settings.json.
+// the Workspace scope writes to .vscode/settings.json; Reset removes a user value; a list setting has Edit in settings.json, which opens it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, editorTabs } from './lib.mjs';
 
 const KEY = 'shinobi.solutionExplorer.previewSelectedItems';
 const ws = prepareWorkspace({});
@@ -132,6 +132,22 @@ try {
         await box.fill('');
         await box.press('Enter');
         check('emptied and Enter removes the entry', await until(() => !(COUNT in readJson(userSettingsPath))), JSON.stringify(readJson(userSettingsPath)));
+    });
+
+    await part('Reset, and a list setting edited in settings.json', async () => {
+        await options.getByRole('radio', { name: 'User' }).check();
+        await options.getByRole('treeitem', { name: 'Projects and Solutions' }).getByRole('treeitem', { name: 'General' }).click();
+        // The user settings still have false from the part before
+        check('(Preview Selected Items is false in the user settings)', readJson(userSettingsPath)[KEY] === false, JSON.stringify(readJson(userSettingsPath)));
+        await options.getByRole('button', { name: 'Reset Preview Selected Items', exact: true }).click();
+        check('Reset removes the entry from the user settings.json', await until(() => !(KEY in readJson(userSettingsPath))), JSON.stringify(readJson(userSettingsPath)));
+        check('and the box shows the default again (checked, Default)', await until(async () => await options.getByLabel('Preview Selected Items', { exact: true }).isChecked()
+            && (await options.getByTestId(`origin-${KEY}`).innerText()) === 'Default'));
+        await options.getByRole('treeitem', { name: 'Refactorings' }).click();
+        await options.getByRole('button', { name: 'Edit in settings.json' }).first().click();
+        check('a list setting (disabled refactorings) has Edit in settings.json, which opens the user settings.json',
+            await until(async () => (await editorTabs(win)).some(tab => /settings\.json/.test(tab)), 15), JSON.stringify(await editorTabs(win)));
+        await win.locator('.tabs-container .tab').filter({ hasText: 'Options' }).first().click();
     });
 
     await part('opens from the toolbar\'s More menu', async () => {
