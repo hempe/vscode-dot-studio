@@ -160,7 +160,9 @@ try {
             await win.screenshot({ path: `/tmp/aa3-severity-${which}-${label}.png` });
             await win.keyboard.press('Control+s').catch(() => {});
             await runCommand(win, 'File: Save All').catch(() => {});
-            for (let i = 0; i < 40 && JSON.stringify(editorConfigs()) === before; i++) await win.waitForTimeout(250);
+            // until the entry is written (an .editorconfig can show up empty first)
+            const written = () => Object.values(editorConfigs()).some(t => t.toLowerCase().includes(`dotnet_diagnostic.${id.toLowerCase()}.severity`));
+            for (let i = 0; i < 40 && !written(); i++) await win.waitForTimeout(250);
             const after = editorConfigs();
             console.log(`      ${label} .editorconfig: ${JSON.stringify(after)}`);
             check(`${which}: ${label}: an .editorconfig got dotnet_diagnostic.${id}.severity`, JSON.stringify(after) !== before && Object.values(after).some(t => t.toLowerCase().includes(`dotnet_diagnostic.${id.toLowerCase()}.severity`)), JSON.stringify(after));
