@@ -10,12 +10,12 @@ import {
     InstalledPackage,
     UpdateablePackage,
     PackageAdvisories,
-    isNuGetOrgUrl
-} from './types';
+    isNuGetOrgUrl,
+    LocalNuGetPackage
+} from '../../types/nuget';
 import { advisorySourceArgs, mergeAdvisories, readTargetAdvisories } from './packageAdvisories';
 import { SolutionService } from '../solution/solutionService';
 import { UnloadedProjects } from '../solution/unloadedProjects';
-import { LocalNuGetPackage } from '../../webview/nuget-view/shared';
 import { collectTransitivePackages, readPackageGraphs } from './packageGraph';
 import { foldTransitiveIntoInstalled } from './transitiveFold';
 import { newestAllowed } from './versionRange';

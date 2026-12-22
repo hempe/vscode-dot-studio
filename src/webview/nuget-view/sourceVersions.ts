@@ -1,4 +1,4 @@
-import { LocalNuGetPackage } from './shared';
+import { LateSources, LocalNuGetPackage } from '../../types/nuget';
 
 /**
  * The package with the versions of the chosen package source, as Visual Studio's Installed tab shows them: the package stays
@@ -13,12 +13,6 @@ export function withSourceVersions<P extends LocalNuGetPackage>(pkg: P, source: 
     return versions === pkg.versions ? pkg : { ...pkg, versions: [...(versions ?? [])] };
 }
 
-/** What a feed that answered after the list was read adds to a package: the extension posts it (`packageSourceVersions`) */
-export interface LateSources {
-    readonly id: string;
-    readonly sourceNames: readonly string[];
-    readonly sourceVersions: Readonly<Record<string, readonly string[]>>;
-}
 
 /**
  * The packages of a list with the late feeds joined: the feeds a package has no versions of yet are added (what the list

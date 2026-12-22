@@ -3,8 +3,8 @@ jest.mock('vscrui', () => ({ Checkbox: ({ checked, onChange }: { checked: boolea
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const mockSent: unknown[] = [];
-jest.mock('../../../../webview/nuget-view/shared', () => ({
-    ...jest.requireActual('../../../../webview/nuget-view/shared'),
+jest.mock('../../../../webview/shared/backend', () => ({
+    ...jest.requireActual('../../../../webview/shared/backend'),
     sendToBackend: (message: unknown) => { mockSent.push(message); },
 }));
 import ProjectList from '../../../../webview/nuget-view/components/ProjectList';

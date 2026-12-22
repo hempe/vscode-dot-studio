@@ -5,7 +5,7 @@ import { projectFileKind } from '../../parsers/projectKind';
 import { t } from '../../core/i18n';
 import { ConversionInput, VersionStrategy, analyzeConversion, planConversion, previewText } from './convertToCentral';
 import { collectConversionInput, writeConversion } from './convertToCentralFiles';
-import { PackageOperationResult } from './types';
+import { PackageOperationResult } from '../../types/nuget';
 import { PackageOperationsService } from './packageOperationsService';
 import { vscodeHost } from './centralPackageOperations';
 import { SolutionService } from '../solution/solutionService';

@@ -1,6 +1,6 @@
 import { UnreachableWarnings } from './unreachableWarnings';
 import { logger } from '../../core/logger';
-import { NuGetPackage, PackageDependency, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from './types';
+import { NuGetPackage, PackageDependency, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
 import { VersionUtils } from '../shared/versionUtils';
 import { pickRegistrationUrl } from './httpBody';
 import { httpGet } from './httpGet';

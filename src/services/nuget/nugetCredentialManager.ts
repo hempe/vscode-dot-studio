@@ -1,5 +1,5 @@
 import { logger } from '../../core/logger';
-import { PackageSource } from './types';
+import { PackageSource } from '../../types/nuget';
 import { readSourceCredential } from './nugetCredentials';
 import { basicAuth, configStartDir } from './feedAuth';
 

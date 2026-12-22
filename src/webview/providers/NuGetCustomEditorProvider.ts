@@ -9,7 +9,7 @@ import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { logger } from '../../core/logger';
 import { NuGetWebview } from './views/NuGetWebview';
-import { sendToUi } from '../nuget-view/shared';
+import { sendToUi } from './post';
 import { dependencyPaths, readPackageGraphs } from '../../services/nuget/packageGraph';
 import { BackendCmd } from '../../types/commands/backend';
 import type { NuGetViewData } from '../../types/commands/ui';

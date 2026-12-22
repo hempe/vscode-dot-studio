@@ -86,7 +86,7 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [x] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it; done 2026-12-22: `npm run sort:l10n`, `l10nSorted.test.ts`, also `package.nls*.json`), `merge=union` for `CHANGELOG.md` (only there; DEVELOPER.md, "Merging", says why)
 - [x] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test (done 2026-12-22: `dependencyRules.test.ts`, 8 rules plus the lazy features, a baseline of 87 imports)
 - [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
-- [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
+- [x] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel` (done 2026-12-22: the NuGet model types with `LocalNuGetPackage` in `types/nuget.ts`, `sendToBackend` in `webview/shared/backend.ts`, `sendToUi` in `webview/providers/post.ts`; the refactorings get the form from `features/loaders.ts`; the dependency baseline went from 87 to 63)
 
 **Small follow-ups found along the way**
 
