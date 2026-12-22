@@ -138,6 +138,9 @@
         "src/webview/providers/solution/**",
         "src/webview/providers/nativeContextMenu.ts",
         "src/webview/providers/views/SolutionWebview.ts",
+        "src/webview/shared/backend.ts",
+        "src/webview/shared/useHostMessages.ts",
+        "src/test/unit/helpers/contractTest.ts",
         "src/core/contextMenus.ts",
         "src/core/dropRules.ts",
         "src/core/solutionFolderEditor.ts",
@@ -397,6 +400,8 @@
         "src/webview/providers/post.ts",
         "src/webview/providers/views/NuGetWebview.ts",
         "src/webview/shared/backend.ts",
+        "src/webview/shared/useHostMessages.ts",
+        "src/test/unit/helpers/contractTest.ts",
         "src/types/nuget.ts",
         "src/core/dependencyNodes.ts"
       ],
