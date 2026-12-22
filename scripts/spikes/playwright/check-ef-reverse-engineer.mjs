@@ -136,7 +136,12 @@ try {
         await wiz.locator('#data-annotations').check();
         await wiz.getByRole('button', { name: 'Generate', exact: true }).click();
 
-        const pkg = await modal(win, 300);
+        let pkg = await modal(win, 300);
+        if (/OS keyring couldn't be identified/.test(pkg?.text ?? '')) {
+            // Linux without a keyring (CI): VS Code's own question when the connection goes into the secret storage
+            await pkg.press('Use weaker encryption');
+            pkg = await modal(win, 300);
+        }
         check('asks before adding the provider package, with its version (EF Core 10)', !!pkg && /The generated code needs the SQLite provider package\. Add it to Shop\.Data\?/.test(pkg.text)
             && /Microsoft\.EntityFrameworkCore\.Sqlite 10\.\d+\.\d+/.test(pkg.text) && pkg.buttons.includes('Add Package'), JSON.stringify(pkg));
         await pkg?.press('Add Package');

@@ -574,6 +574,19 @@ async function pickMenuItems(win, path) {
         await win.waitForTimeout(600);
         await item.hover({ timeout: 8000 });
         await win.waitForTimeout(i < path.length - 1 ? 600 : 200);
+        if (i < path.length - 1) {
+            // A submenu: until it is open, as menuLabels does (a hover alone left Entity Framework's closed, locally and on Windows CI run
+            // 50932481970): off the item and back, then the right arrow
+            const menus = win.locator('.context-view .monaco-menu:visible');
+            for (let attempt = 0; attempt < 3 && await menus.count() < i + 2; attempt++) {
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+                await item.hover();
+                await win.keyboard.press('ArrowRight');
+                for (let j = 0; j < 20 && await menus.count() < i + 2; j++) await win.waitForTimeout(150);
+            }
+        }
         if (i === path.length - 1) {
             const box = await item.boundingBox();
             await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
