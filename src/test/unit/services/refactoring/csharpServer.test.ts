@@ -108,7 +108,7 @@ describe('CSharpServer', () => {
         let registered = true;
         let lost = true; // the server dropped our handlers (a project reload) but still knows the registration
         send.mockImplementation(async (type: { method: string }) => {
-            await new Promise(resolve => setTimeout(resolve, 0)); // answers come later, so the two requests interleave
+            await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: answers come later, so the two requests interleave
             if (type.method.includes('deactivate')) { registered = false; return {}; }
             if (type.method.includes('activate')) {
                 if (registered) { throw new Error("Extension '/x.dll' is already registered."); }
@@ -143,7 +143,7 @@ describe('CSharpServer', () => {
         // Ctrl+. asks for several refactorings at once: each failed with the new name and switched the name, the second switching it back
         send.mockImplementation(async (type: { method: string }) => {
             if (type.method.includes('activate')) { return {}; }
-            await new Promise(resolve => setTimeout(resolve, 5));
+            await new Promise(resolve => setTimeout(resolve, 5)); // deliberate: the answers come later, so the requests overlap
             if (type.method === 'textDocument/_vs_dispatchExtensionMessage') {
                 throw new Error("No method by the name 'textDocument/_vs_dispatchExtensionMessage' is found.");
             }

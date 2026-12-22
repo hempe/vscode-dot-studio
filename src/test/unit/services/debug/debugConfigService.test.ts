@@ -202,7 +202,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10));
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
 
@@ -218,7 +218,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10));
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
         await DebugConfigService.updateStartupConfiguration(projectPath);
@@ -239,7 +239,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.writeFileSync(other, '<Project />');
         let slow = false;
         const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10));
+            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
         // Other's files, as a git checkout or another editor writes them later

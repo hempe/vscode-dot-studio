@@ -119,7 +119,7 @@ describe('SolutionDiscovery.discover', () => {
             expect(offer).toHaveBeenCalledTimes(1);
         } finally {
             answer(null);
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: lets the answered offer finish before its spy is restored
             offer.mockRestore();
         }
     });

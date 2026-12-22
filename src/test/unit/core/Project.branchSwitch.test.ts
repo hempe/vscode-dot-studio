@@ -50,7 +50,7 @@ describe('a branch switch that rewrites 500 files of a project', () => {
         // MSBuild lists the files of Models/ (the old branch's names: the new ones are unknown until it runs again)
         jest.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run').mockImplementation(async () => {
             msbuildRuns++;
-            await new Promise(resolve => setTimeout(resolve, 20));
+            await new Promise(resolve => setTimeout(resolve, 20)); // deliberate: an MSBuild run takes a moment
             const files = fs.readdirSync(path.join(dir, 'Models'));
             return JSON.stringify({ Items: { Compile: files.map(file => ({ Identity: `Models/${file}`, FullPath: path.join(dir, 'Models', file) })) } });
         });

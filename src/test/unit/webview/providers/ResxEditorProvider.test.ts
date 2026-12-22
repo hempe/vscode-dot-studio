@@ -55,6 +55,7 @@ jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ 
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
+import { waitFor } from '@testing-library/react';
 import { ResxEditorProvider } from '../../../../webview/providers/ResxEditorProvider';
 
 const resx = '<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <data name="Hello" xml:space="preserve">\n    <value>Hello</value>\n  </data>\n</root>\n';
@@ -78,10 +79,8 @@ describe('ResxEditorProvider refresh', () => {
             mockListeners.onDidDelete?.();
             jest.advanceTimersByTime(100);
             jest.useRealTimers();
-            await new Promise(resolve => setTimeout(resolve, 20));
-
+            await waitFor(() => expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'state', state: expect.objectContaining({ designer: undefined }) })));
             expect(unhandled).not.toHaveBeenCalled();
-            expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'state', state: expect.objectContaining({ designer: undefined }) }));
         } finally {
             process.off('unhandledRejection', unhandled);
             jest.useRealTimers();
@@ -116,23 +115,19 @@ describe('ResxEditorProvider save of the culture files', () => {
             onDidDispose: () => ({ dispose: () => undefined }),
         };
         new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
-        const settle = () => new Promise(resolve => setTimeout(resolve, 100));
         const lastState = () => (postMessage.mock.calls.map(call => call[0] as { type: string; state?: { unsaved: string[] } }).filter(message => message.type === 'state').pop())?.state;
 
         receive({ type: 'setValue', name: 'Hello', culture: 'fr', value: 'Bonjour' });
-        await settle();
-        expect(lastState()?.unsaved).toEqual(['Strings.fr.resx']);
+        await waitFor(() => expect(lastState()?.unsaved).toEqual(['Strings.fr.resx']));
 
         // Strings.resx saved: Strings.fr.resx is read-only, its save fails (VS Code says so) and it stays dirty
         mockListeners.onDidSave?.(documents[neutralPath]);
-        await settle();
-        expect(fr.save).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(fr.save).toHaveBeenCalledTimes(1));
         expect(lastState()?.unsaved).toEqual(['Strings.fr.resx']);
 
         // The next save of Strings.resx tries it again
         mockListeners.onDidSave?.(documents[neutralPath]);
-        await settle();
-        expect(fr.save).toHaveBeenCalledTimes(2);
+        await waitFor(() => expect(fr.save).toHaveBeenCalledTimes(2));
         fs.rmSync(folder, { recursive: true, force: true });
     });
 
@@ -157,7 +152,6 @@ describe('ResxEditorProvider save of the culture files', () => {
             onDidDispose: () => ({ dispose: () => undefined }),
         };
         new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
-        const settle = () => new Promise(resolve => setTimeout(resolve, 100));
         const lastState = () => (postMessage.mock.calls.map(call => call[0] as { type: string; state?: { unsaved: string[] } }).filter(message => message.type === 'state').pop())?.state;
 
         // Ctrl+Z in the editor undoes the rename in Strings.resx and Strings.de.resx (one WorkspaceEdit): both are dirty again. VS Code
@@ -165,12 +159,10 @@ describe('ResxEditorProvider save of the culture files', () => {
         mockListeners.onDidChange?.({ document: de, contentChanges: [{}], reason: 1 });
         de.isDirty = true;
         mockListeners.onDidChange?.({ document: de, contentChanges: [] });
-        await settle();
-        expect(lastState()?.unsaved).toEqual(['Strings.de.resx']);
+        await waitFor(() => expect(lastState()?.unsaved).toEqual(['Strings.de.resx']));
 
         mockListeners.onDidSave?.(documents[neutralPath]);
-        await settle();
-        expect(de.save).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(de.save).toHaveBeenCalledTimes(1));
         fs.rmSync(folder, { recursive: true, force: true });
     });
 
@@ -195,13 +187,12 @@ describe('ResxEditorProvider save of the culture files', () => {
             onDidDispose: () => ({ dispose: () => undefined }),
         };
         new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
-        const settle = () => new Promise(resolve => setTimeout(resolve, 100));
 
         mockListeners.onDidChange?.({ document: de, contentChanges: [{}] });
         de.isDirty = true;
         mockListeners.onDidChange?.({ document: de, contentChanges: [] });
         mockListeners.onDidSave?.(documents[neutralPath]);
-        await settle();
+        await new Promise(resolve => setTimeout(resolve, 100)); // deliberate: checks that the culture file is not saved
         expect(de.save).not.toHaveBeenCalled();
         mockWorkspace.tabs = [];
         fs.rmSync(folder, { recursive: true, force: true });
@@ -260,14 +251,15 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
         new ResxEditorProvider({} as never).resolveCustomTextEditor(opened as never, panel as never);
         return { folder, opened, culture, dePath, edits, receive: (request: unknown) => receive(request), dispose: () => disposePanel(), postMessage };
     }
-    const settle = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms));
+    /** The cell edit is applied (one WorkspaceEdit) */
+    const edited = (g: ReturnType<typeof group>) => waitFor(() => expect(g.edits).toHaveLength(1));
     /** VS Code reports a document that turned clean (saved, reverted, Don't Save on close) in an event without changes */
     const turnedClean = (document: { isDirty: boolean }) => { document.isDirty = false; mockListeners.onDidChange?.({ document, contentChanges: [] }); };
 
     it('the edit of a culture cell also touches the opened document, without changing its text: the tab is dirty and Undo in it undoes the change', async () => {
         const g = group();
         g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
-        await settle();
+        await edited(g);
 
         expect(g.edits).toHaveLength(1);
         const touched = g.edits[0].replaces.map(replace => replace.uri);
@@ -282,7 +274,7 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
     it('an edit of the opened file itself is not touched twice', async () => {
         const g = group();
         g.receive({ type: 'setValue', name: 'Hello', value: 'Hi' });
-        await settle();
+        await edited(g);
 
         expect(g.edits[0].replaces.every(replace => replace.uri === g.opened.uri)).toBe(true);
         expect(g.edits[0].replaces).toHaveLength(1);
@@ -292,14 +284,15 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
     it('Revert File on the tab reverts the culture file too (back to what is on disk, nothing left dirty)', async () => {
         const g = group();
         g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
-        await settle();
+        await edited(g);
 
         g.opened.text = resx;
         turnedClean(g.opened);
-        await settle(600);
 
-        expect(g.culture.text).toBe(de);
-        expect(g.culture.isDirty).toBe(false);
+        await waitFor(() => {
+            expect(g.culture.text).toBe(de);
+            expect(g.culture.isDirty).toBe(false);
+        });
         expect(fs.readFileSync(g.dePath, 'utf8')).toBe(de);
         fs.rmSync(g.folder, { recursive: true, force: true });
     });
@@ -307,29 +300,29 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
     it('a save is not mistaken for a revert: the culture file is saved with the change', async () => {
         const g = group();
         g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
-        await settle();
+        await edited(g);
 
         // VS Code: the dirty state first, then the save
         turnedClean(g.opened);
         mockListeners.onDidSave?.(g.opened);
-        await settle(600);
 
-        expect(fs.readFileSync(g.dePath, 'utf8')).toContain('<value>Servus</value>');
-        expect(g.culture.isDirty).toBe(false);
+        await waitFor(() => {
+            expect(fs.readFileSync(g.dePath, 'utf8')).toContain('<value>Servus</value>');
+            expect(g.culture.isDirty).toBe(false);
+        });
         fs.rmSync(g.folder, { recursive: true, force: true });
     });
 
     it("closed with Don't Save: the culture file does not stay dirty without a tab", async () => {
         const g = group();
         g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
-        await settle();
+        await edited(g);
 
         // Don't Save marks the opened document clean (a soft revert), then the editor closes
         turnedClean(g.opened);
         g.dispose();
-        await settle(600);
 
-        expect(g.culture.isDirty).toBe(false);
+        await waitFor(() => expect(g.culture.isDirty).toBe(false));
         expect(fs.readFileSync(g.dePath, 'utf8')).toBe(de);
         fs.rmSync(g.folder, { recursive: true, force: true });
     });
@@ -337,15 +330,16 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
     it('closed with Save: the culture file is saved, also when the editor closed before the save event', async () => {
         const g = group();
         g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
-        await settle();
+        await edited(g);
 
         g.dispose();
         turnedClean(g.opened);
         mockListeners.onDidSave?.(g.opened);
-        await settle(600);
 
-        expect(fs.readFileSync(g.dePath, 'utf8')).toContain('<value>Servus</value>');
-        expect(g.culture.isDirty).toBe(false);
+        await waitFor(() => {
+            expect(fs.readFileSync(g.dePath, 'utf8')).toContain('<value>Servus</value>');
+            expect(g.culture.isDirty).toBe(false);
+        });
         fs.rmSync(g.folder, { recursive: true, force: true });
     });
 });
