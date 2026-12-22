@@ -288,11 +288,7 @@ export function unsupportedOptions(config: EfptConfig): string[] {
     return differs.filter(([key, normal]) => typeof config[key] === 'boolean' && config[key] !== normal).map(([key]) => key);
 }
 
-/** Power Tools' configuration files in a project folder: `efpt.config.json`, then `efpt.<name>.config.json` (Power Tools lets you pick one) */
-export function configFileNames(files: readonly string[]): string[] {
-    const configs = files.filter(file => /^efpt(\.[^.]+)?\.config\.json$/i.test(file));
-    return configs.sort((a, b) => (a.toLowerCase() === 'efpt.config.json' ? -1 : 0) - (b.toLowerCase() === 'efpt.config.json' ? -1 : 0) || a.localeCompare(b));
-}
+export { configFileNames } from './efptConfigFiles';
 
 /** `efcpt <connection> <provider> --input <efcpt-config.json> --output <project folder> --no-readme` */
 export function efcptArgs(connection: string, provider: EfProvider, configFile: string, output: string): string[] {
