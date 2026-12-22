@@ -86,6 +86,7 @@
   "config.shinobi.solutionExplorer.fileNesting.enumDescription.2": "默认规则外加 Web 资源：编译、压缩和映射文件显示在源文件下（site.ts > site.js > site.min.js）",
   "config.shinobi.solutionExplorer.trackActiveItem.markdownDescription": "切换文件时，在解决方案资源管理器中选择活动编辑器的文件，类似 Visual Studio 的*在解决方案资源管理器中跟踪活动项*。未启用时，可使用*与活动文档同步*（`Ctrl+[, S`）。",
   "config.shinobi.solutionExplorer.previewSelectedItems.markdownDescription": "在预览标签页中显示解决方案资源管理器焦点所在的文件，焦点保留在树中，类似 Visual Studio 的*预览所选项*（工具栏按钮可打开或关闭）。",
+  "config.shinobi.solution.openFolderOfFile.markdownDescription": "在没有打开文件夹的窗口中打开解决方案文件（`.sln`、`.slnx`、`.slnf`）或项目文件时，在该文件所在的文件夹上重新打开窗口，并在解决方案资源管理器中打开该解决方案，与 Visual Studio 相同。如有未保存的文件，会先询问。关闭：文件作为文本打开。",
   "config.shinobi.solution.offerSlnxConversion.markdownDescription": "打开 `.sln` 时，提示将其转换为 `.slnx`（当前解决方案格式）（*不再询问*会针对该解决方案关闭此提示）。",
   "config.shinobi.nuget.offerV3Migration.markdownDescription": "当解决方案的 `NuGet.Config` 以旧地址列出 nuget.org（`https://www.nuget.org/api/v2/`，或无 `index.json` 的 `.../api/v3/`）时，提示将其改为 `https://api.nuget.org/v3/index.json`：V2 源没有漏洞数据（*不再询问*会针对该解决方案关闭此提示）。",
   "config.shinobi.solution.offerNugetConfigMove.markdownDescription": "当解决方案中存在 Visual Studio 时代的 `.nuget/NuGet.Config` 且旁边没有 `nuget.config` 时，提示将其移到那里：`dotnet restore` 不会读取 `.nuget` 文件夹（*不再询问*会针对该解决方案关闭此提示）。",

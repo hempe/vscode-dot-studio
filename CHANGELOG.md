@@ -3,6 +3,7 @@
 ## 1.6.0
 Unreleased.
 ### Fixed
+- **Opening a solution file opens the solution, also in a window that is already running** ([#103](https://github.com/hempe/vscode-dot-studio/issues/103)): a `.sln`, `.slnx`, `.slnf` or project file opened without a folder reopened the window on its folder only when it was what started the extension; opened with File > Open File... in an empty window where the extension already ran, it stayed text and the Error List did nothing. Now any such file reopens the window on its folder (same window) with that solution in the Solution Explorer, also when the folder has several; with unsaved editors you are asked first. The new setting `shinobi.solution.openFolderOfFile` turns it off; without a folder, **Show Error List** and **Focus Solution Explorer** say that they need one and offer to open it ([Solution Explorer](docs/solution-explorer.md#opening-a-solution-or-project-file)).
 - **A solution file with an upper-case extension loads** ([#101](https://github.com/hempe/vscode-dot-studio/issues/101)): `App.SLN` or `App.SLNX` (Windows file systems ignore case, so such names occur there) failed to open with *Unsupported solution file type*; every place that recognises a solution file now ignores the case of its extension (opening, the file watcher, Build, the `.slnx` conversion offer).
 
 ## 1.5.0
