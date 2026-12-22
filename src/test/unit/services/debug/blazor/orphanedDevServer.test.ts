@@ -62,6 +62,38 @@ describe('stopOrphanedDevServers', () => {
         expect(await run(wasmSession('${workspaceFolder}/WasmApp/WasmApp.csproj'), [gateway(10, 1)])).toEqual([10]);
     });
 
+    it('without projectPath takes the cwd folder; without either does nothing', async () => {
+        const session = wasmSession('');
+        delete (session.configuration as { projectPath?: string }).projectPath;
+        expect(await run(session, [gateway(10, 1)])).toEqual([10]);
+        expect(await run({ ...session, configuration: {} }, [gateway(10, 1)])).toEqual([]);
+        expect(await run({ ...session, configuration: undefined }, [gateway(10, 1)])).toEqual([]);
+    });
+
+    it('looks again after each delay until the server is orphaned, then stops; a server that cannot be stopped does not stop the others', async () => {
+        const lists = [[gateway(10, 5), { pid: 5, ppid: 1, args: 'dotnet run --project WasmApp' }], [gateway(10, 1), gateway(11, 1)]];
+        const killed: number[] = [];
+        let listed = 0;
+        const registration = stopOrphanedDevServers({
+            platform: 'linux',
+            list: async () => lists[listed++] ?? [],
+            kill: pid => { if (pid === 10) { throw new Error('EPERM'); } killed.push(pid); },
+            delays: [0, 0, 0],
+        });
+        await Promise.all(listeners.map(listener => listener(wasmSession(`${APP}/WasmApp.csproj`))));
+        registration.dispose();
+        expect(listed).toBe(2);
+        expect(killed).toEqual([11]);
+    });
+
+    it('gives up after the last delay when no server is orphaned', async () => {
+        let listed = 0;
+        const registration = stopOrphanedDevServers({ platform: 'linux', list: async () => { listed++; return []; }, kill: () => { throw new Error('no'); }, delays: [0, 0] });
+        await Promise.all(listeners.map(listener => listener(wasmSession(`${APP}/WasmApp.csproj`))));
+        registration.dispose();
+        expect(listed).toBe(2);
+    });
+
     it('does nothing for other sessions or on Windows', async () => {
         expect(await run({ ...wasmSession(`${APP}/WasmApp.csproj`), type: 'coreclr' }, [gateway(10, 1)])).toEqual([]);
         expect(await run(wasmSession(`${APP}/WasmApp.csproj`), [gateway(10, 1)], 'win32')).toEqual([]);
