@@ -87,14 +87,14 @@ describe('npm run affected', () => {
 
     it('a changed test file or check selects itself', () => {
         const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-grpc.mjs');
-        expect(result.jest).toEqual(['src/test/unit/services/resx/resxErrors.test.ts']);
+        expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/services/resx/resxErrors.test.ts']);
         expect(result.checks).toEqual(['src/test/e2e/check-grpc.mjs']);
     });
 
     it('a helper of the checks selects the checks of its feature', () => {
         const result = select('src/test/e2e/lib-testing.mjs');
         expect(result.checks).toContain('src/test/e2e/check-test-explorer.mjs');
-        expect(result.jest).toEqual([]);
+        expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts']);
     });
 
     it('a hub file adds the smoke set', () => {
@@ -113,6 +113,14 @@ describe('npm run affected', () => {
         const fast = affected.select(['src/services/project/items/projectItems.ts'], map, files, { fast: true });
         expect(all.jest.some(test => test.endsWith('.msbuild.test.ts'))).toBe(true);
         expect(fast.jest.some(test => test.endsWith('.msbuild.test.ts'))).toBe(false);
+    });
+
+    it('a changed check, check library or chain file adds the assertion inventory test', () => {
+        const coverage = 'src/test/unit/build/e2eAssertionCoverage.test.ts';
+        expect(select('src/test/e2e/check-vs-basics.mjs').jest).toContain(coverage);
+        expect(select('src/test/e2e/lib.mjs').jest).toContain(coverage);
+        expect(select('src/test/e2e/chain/scenario/00-smoke.mjs').jest).toContain(coverage);
+        expect(select('src/services/resx/resxDocument.ts').jest).not.toContain(coverage);
     });
 
     it('lists a file of no feature', () => {

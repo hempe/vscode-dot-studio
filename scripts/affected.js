@@ -78,6 +78,12 @@ function select(changed, map, files, { fast = false } = {}) {
         }
         if (!mapped) unmapped.push(file);
     }
+    // The assertion inventory (src/test/e2e/chain/assertions.json) goes stale when a check's labels or the chain's steps change
+    const assertionCoverage = 'src/test/unit/build/e2eAssertionCoverage.test.ts';
+    if (changed.some(file => /^src\/test\/e2e\/(check-[^/]+|lib[^/]*|[^/]+-lib)\.mjs$/.test(file) || file.startsWith('src/test/e2e/chain/'))
+        && files.includes(assertionCoverage)) {
+        jest.add(assertionCoverage);
+    }
     if (smoke) {
         files.filter(file => isJestTest(file) && matches(file, map.hubs.smoke.jest)).forEach(test => jest.add(test));
         files.filter(file => isCheck(file) && matches(file, map.hubs.smoke.checks)).forEach(check => checks.add(check));

@@ -64,6 +64,9 @@ export default {
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
 - `win`, `app` and the frames are guarded: once the step is over (budget used up, or reset) every use throws, so a step still running
   in the background cannot click into the next one.
+- A chapter imports neither `lib.mjs` nor Playwright at the top level: `list-ids.mjs` imports every chapter under jest, without VS Code,
+  to check the assertion targets (`src/test/unit/build/e2eAssertionCoverage.test.ts`). Reach them through `ctx.L` and `ctx.win`.
+- After changing a check's labels or a chapter's steps, run `npm run generate:assertions` (`npm run affected` picks the coverage test).
 - A chapter's first steps should not depend on its editors or panels being open: after a restart VS Code starts with the workspace and
   settings of the last mark, and only the chapter's `editors` are reopened.
 
