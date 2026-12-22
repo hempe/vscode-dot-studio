@@ -69,12 +69,23 @@ public static class Helper
 }
 `;
 
+/**
+ * The app's target framework: PW_TFM if set; else net10.0 while a .NET 10 runtime is installed; else the SDK's major version.
+ * Arch's source-built .NET 11 runtime (11.0.1) makes netcoredbg crash at startup (its DAC, libmscordaccore.so; netcoredbg issue
+ * #165), so the debugger parts can't pass on it. Drop the net10 preference once Arch ships a runtime 11 that netcoredbg can debug.
+ */
+function appFramework() {
+    if (process.env.PW_TFM) return process.env.PW_TFM;
+    const runtimes = execSync('dotnet --list-runtimes', { encoding: 'utf8' });
+    if (/^Microsoft\.NETCore\.App 10\./m.test(runtimes)) return 'net10.0';
+    return `net${execSync('dotnet --version', { encoding: 'utf8' }).trim().split('.')[0]}.0`;
+}
+
 /** The console app in a folder of its own, built */
 function prepareApp() {
     const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
     const folder = join(work, 'Demo');
-    const sdk = execSync('dotnet --version', { encoding: 'utf8' }).trim();
-    const tfm = `net${sdk.split('.')[0]}.0`;
+    const tfm = appFramework();
     const write = (path, text) => { mkdirSync(join(folder, path, '..'), { recursive: true }); writeFileSync(join(folder, path), text); };
     write('Demo.slnx', '<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
     write('App/App.csproj', `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="../Lib/Lib.csproj" />\n  </ItemGroup>\n</Project>\n`);
