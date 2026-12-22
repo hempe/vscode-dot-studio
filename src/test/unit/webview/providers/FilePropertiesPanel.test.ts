@@ -113,7 +113,7 @@ function fakeService(projectPath: string, file: string, projectChanged: () => Pr
     };
 }
 
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 const states = (panel: FakePanel) => panel.posted.filter(message => message.type === 'state').map(message => `${path.basename(message.state.fullPath)}:${message.state.evaluation}`);
 
 describe('FilePropertiesPanel', () => {

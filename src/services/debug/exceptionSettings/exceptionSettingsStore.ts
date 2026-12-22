@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { DEFAULT_SETTINGS, EditorFilters, ExceptionSettings, NO_TYPES, ALL_TYPES } from './exceptionFilters';
+import { DEFAULT_SETTINGS, EditorFilters, ExceptionSettings, NO_TYPES, ALL_TYPES } from '../../../types/exceptionFilters';
 
 const SETTINGS_KEY = 'shinobi.exceptionSettings';
 const EDITOR_KEY = 'shinobi.exceptionSettings.editorFilters';

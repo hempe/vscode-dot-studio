@@ -1,4 +1,4 @@
-import type { DbObject, EfProvider, ReverseEngineerOptions } from '../services/entityFramework/efptConfig';
+import type { DbObject, EfProvider, ReverseEngineerOptions } from './efptConfig';
 
 /** What the Reverse Engineer wizard starts with */
 export interface ReverseEngineerInit {

@@ -1,4 +1,4 @@
-import type { EditorFilters, ExceptionColumn, ExceptionSettings } from '../services/debug/exceptionSettings/exceptionFilters';
+import type { EditorFilters, ExceptionColumn, ExceptionSettings } from './exceptionFilters';
 
 /** What the Exception Settings tab shows */
 export interface ExceptionSettingsState {

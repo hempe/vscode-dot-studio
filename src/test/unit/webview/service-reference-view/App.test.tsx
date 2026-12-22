@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/service-reference-view/App';
 import { ServiceReferenceConfigInit, ServiceReferenceConfigRequest } from '../../../../types/serviceReferenceConfig';
-import { ServiceReferenceSettings } from '../../../../services/serviceReferences/serviceReferenceOptions';
+import { ServiceReferenceSettings } from '../../../../types/serviceReferenceOptions';
 
 const settings = (change: Partial<ServiceReferenceSettings> = {}): ServiceReferenceSettings => ({
     address: 'Cards.wsdl', namespace: 'Client.Cards', internalAccess: false, sync: false, messageContract: false,

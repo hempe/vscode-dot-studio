@@ -29,7 +29,7 @@ export const lazyFeatures: string[] = [
     'webview/providers/ReverseEngineerPanel.ts',
     'services/entityFramework/reverseEngineer.ts',
     // The tree only asks whether a project has efpt.config.json (efptConfigFiles.ts)
-    'services/entityFramework/efptConfig.ts',
+    'types/efptConfig.ts',
     'services/serviceReferences/serviceReferenceService.ts',
     'services/grpc/grpcReferenceService.ts',
     'webview/providers/ServiceReferenceConfigPanel.ts',

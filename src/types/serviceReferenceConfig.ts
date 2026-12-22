@@ -1,5 +1,5 @@
 // Configure Service Reference: the messages between the dialog (webview) and the extension. No vscode/node imports.
-import type { ReusableReference, ServiceReferenceSettings } from '../services/serviceReferences/serviceReferenceOptions';
+import type { ReusableReference, ServiceReferenceSettings } from './serviceReferenceOptions';
 
 export interface ServiceReferenceConfigInit {
     /** The reference's folder name under Connected Services */

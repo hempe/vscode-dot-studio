@@ -114,7 +114,7 @@ describe('Generate', () => {
         await openReverseEngineer({ fsPath: '/ext' } as any, project);
         const panel = mockPanels[0];
         const running = panel.receive(generate);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: lets the mocked run start before the next step (no timer, no I/O); the assertion after it awaits its own promise
         panel.dispose();
         finish({ kind: 'error', message: 'x' });
         await expect(running).resolves.toBeUndefined();
