@@ -25,7 +25,7 @@ Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one o
 
 Everything planned for 1.6 is done or moved (checked 2026-12-22 against the commits of `1.6`, the CHANGELOG and the issues), see the [history](history.md#released-in-160-stable-done-2026-12-22). What moved went to 1.8 below with the reason. Left before the release:
 
-- [ ] **The website's `hotreload.gif`**: the other nine `site/` images are retaken; this one stays the 1.4 one until it is taken again with Microsoft's .NET SDK (`SCENES=site-hotreload`). The source-built SDK 11.0.101 of this machine crashes the net10.0 sample under `dotnet watch` ([#132](https://github.com/hempe/vscode-dot-studio/issues/132), documented in [run-and-debug.md](run-and-debug.md#hot-reload))
+- [x] **The website's `hotreload.gif`** (done 2026-12-22): retaken with Microsoft's .NET SDK 11.0.101 (Arch's source-built SDK crashes Hot Reload of net10 apps, #132); the edit now goes in front of the heading's `@Texts` and shows in the editor. Also retaken for #125's Update button: `nuget.gif`, `central-packages.gif`, `nuget-block-updates.png`
 - [ ] **CI on the pull request** (release branches run no CI since 2026-12-22): the unit tests on Linux, Windows and macOS, which is also the proof for [#74](https://github.com/hempe/vscode-dot-studio/issues/74) (Jest in three time-balanced shards per system, b0769b14: the run's Jest jobs should take a few minutes each), and the full Playwright run on Linux and Windows
 - [ ] The release: the PR into master, the GitHub release (stable), Open VSX, the Marketplace; at the release the bug issues fixed in 1.6 are closed with "fixed in 1.6.0"
 
