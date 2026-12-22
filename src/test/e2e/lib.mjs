@@ -206,9 +206,15 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
     if (process.env.PW_SHOTS) {
         const close = app.close.bind(app);
         const shot = join(shotsDir, `pw-last-${++launches}.png`);
+        const launch = launches;
         app.close = async () => {
             await win.screenshot({ path: shot, timeout: 15000 }).catch(error => console.log(`      no screenshot ${shot}: ${firstLine(error)}`));
-            return close();
+            const closed = await close();
+            // PW_LOG: the window's logs (VS Code's and every extension's) next to the screenshots, which CI keeps as an artifact
+            if (process.env.PW_LOG) {
+                try { cpSync(join(work, 'profile', 'logs'), join(shotsDir, `logs-${launch}`), { recursive: true }); } catch (error) { console.log(`      no logs copied: ${firstLine(error)}`); }
+            }
+            return closed;
         };
     }
     await win.waitForLoadState('domcontentloaded');

@@ -13,7 +13,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure } from './lib.mjs';
+import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure, readText } from './lib.mjs';
 
 /** A copy of the Hello console solution (restored) in a work folder of its own, so each copy has its own profile */
 function helloWorkspace() {
@@ -68,6 +68,9 @@ await part('side by side', async () => {
         if (labels.includes('Set as Startup Project')) await contextMenu(win, tree, 'Hello', ['Set as Startup Project']);
         check('Hello can be made the startup project', labels.includes('Set as Startup Project'), JSON.stringify(labels));
         rmSync(join(project, 'started.json'), { force: true });
+        // #105 (diagnostic): what VS Code's F5 finds in launch.json at that moment
+        const launchJson = join(ws.folder, '.vscode', 'launch.json');
+        console.log(`      launch.json at F5: ${existsSync(launchJson) ? (/"name":\s*"Startup"/.test(readText(launchJson)) ? 'has Startup' : `no Startup: ${readText(launchJson).slice(0, 200)}`) : 'missing'}`);
         await runCommand(win, 'Debug: Start Debugging');
         let ran = false;
         for (let i = 0; i < 240 && !ran; i++) {
