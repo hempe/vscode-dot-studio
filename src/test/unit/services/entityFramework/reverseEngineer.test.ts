@@ -252,6 +252,8 @@ describe('the efcpt tool', () => {
             askUpdate: async message => { calls.push(`note ${message}`); return true; },
             update: async (_, scope, from, version) => { calls.push(`update ${scope} ${from} -> ${version}`); return true; },
             command: scope => scope === 'local' ? { file: 'dotnet', args: ['tool', 'run', 'efcpt', '--'] } : { file: '/home/u/.dotnet/tools/efcpt', args: [] },
+            runs: async () => true,
+            restore: async () => { calls.push('restore'); return true; },
             ...overrides,
         };
         return { deps, calls };
@@ -291,6 +293,18 @@ describe('the efcpt tool', () => {
         const { deps, calls } = toolDeps({ versions: async () => { throw new Error('offline'); } });
         await ensureEfcpt(project, deps);
         expect(calls).toEqual(['install undefined (Reverse Engineer needs the efcpt tool of EF Core Power Tools (ErikEJ.EFCorePowerTools.Cli). Install the latest efcpt?)']);
+    });
+
+    it('restores the tool manifest once when the manifest\'s efcpt does not run yet (its package was only in the NuGet cache)', async () => {
+        let restored = false;
+        const { deps, calls } = toolDeps({ installed: async () => ({ version: '10.1.1620', scope: 'local' }), install: async () => 'local', runs: async () => restored, restore: async () => { calls.push('restore'); restored = true; return true; } });
+        expect((await ensureEfcpt(project, deps))?.major).toBe(10);
+        expect(calls).toEqual(['restore']);
+    });
+
+    it('is undefined when it still does not run', async () => {
+        const { deps } = toolDeps({ runs: async () => false });
+        expect(await ensureEfcpt(project, deps)).toBeUndefined();
     });
 
     it('is undefined when the install is declined', async () => {

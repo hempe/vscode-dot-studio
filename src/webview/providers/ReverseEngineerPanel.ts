@@ -15,7 +15,7 @@ import {
     EfcptToolDeps, RefreshDeps, StoredConnection, ensureEfcpt, projectConfigs, providerOfPackages, readConfig, readDatabaseObjects, refreshFromDatabase, reverseEngineer,
 } from '../../services/entityFramework/reverseEngineer';
 import { efCoreVersion } from '../../services/entityFramework/efToolVersion';
-import { ensureTool, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
+import { ensureTool, restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
 import { findTool, runProcess, updateTool } from '../../services/tools/dotnetTools';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
@@ -82,6 +82,9 @@ const efcptToolDeps: EfcptToolDeps = {
     command: scope => scope === 'local'
         ? { file: 'dotnet', args: ['tool', 'run', EFCPT_COMMAND, '--'] }
         : { file: globalToolPath(EFCPT_COMMAND), args: [] },
+    // efcpt --version ends with exit code 1 (its parser's way after --version): its version line says it ran
+    runs: async (command, cwd) => /efcpt\.\d+ \d+\./.test((await runProcess(command.file, [...command.args, '--version'], cwd, { DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' })).output),
+    restore: cwd => restoreWithProgress(cwd, efcptOutput()),
 };
 
 export const reverseEngineerDeps: RefreshDeps = {

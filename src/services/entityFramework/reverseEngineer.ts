@@ -257,6 +257,22 @@ export interface EfcptToolDeps {
     update(cwd: string, scope: ToolScope, from: string, version: string): Promise<boolean>;
     /** The command of the tool where it is */
     command(scope: ToolScope): { file: string; args: string[] };
+    /** Whether the command runs (`--version`): a manifest's tool whose package is in the NuGet cache can still need `dotnet tool restore` */
+    runs(command: { file: string; args: readonly string[] }, cwd: string): Promise<boolean>;
+    /** `dotnet tool restore` in `cwd`; whether it worked (a failure is reported) */
+    restore(cwd: string): Promise<boolean>;
+}
+
+/** The command where the tool is, restored once when it does not run yet */
+async function runnable(cwd: string, scope: ToolScope | undefined, major: number | undefined, deps: EfcptToolDeps): Promise<EfcptCommand | undefined> {
+    if (!scope) {
+        return undefined;
+    }
+    const command = { ...deps.command(scope), major };
+    if (await deps.runs(command, cwd)) {
+        return command;
+    }
+    return scope === 'local' && await deps.restore(cwd) && await deps.runs(command, cwd) ? command : undefined;
 }
 
 /**
@@ -290,13 +306,11 @@ export async function ensureEfcpt(project: string, deps: EfcptToolDeps): Promise
         }
     }
     if (installed) {
-        const scope = await deps.install(cwd, '', undefined);
-        return scope && { ...deps.command(scope), major: majorOf(installed.version) };
+        return runnable(cwd, await deps.install(cwd, '', undefined), majorOf(installed.version), deps);
     }
     const { major, version } = await target();
     const question = version && major !== undefined
         ? t('Reverse Engineer needs the efcpt tool of EF Core Power Tools ({0}). Install efcpt {1} (for EF Core {2})?', EFCPT_TOOL, version, major)
         : t('Reverse Engineer needs the efcpt tool of EF Core Power Tools ({0}). Install the latest efcpt?', EFCPT_TOOL);
-    const scope = await deps.install(cwd, question, version);
-    return scope && { ...deps.command(scope), major: major ?? majorOf(version ?? '') };
+    return runnable(cwd, await deps.install(cwd, question, version), major ?? majorOf(version ?? ''), deps);
 }
