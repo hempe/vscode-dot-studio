@@ -149,9 +149,10 @@ describe('container registry profiles', () => {
         });
     });
 
-    it('the configuration for dotnet publish: only when the profile names it as LastUsedBuildConfiguration', () => {
+    it('the configuration for dotnet publish: Configuration, else LastUsedBuildConfiguration (dotnet publish ignores the profile\'s Configuration, #123)', () => {
         expect(publishConfiguration(dockerHubConsole)).toBe('Debug');
-        expect(publishConfiguration('<Project><PropertyGroup><Configuration>Release</Configuration><LastUsedBuildConfiguration>Debug</LastUsedBuildConfiguration></PropertyGroup></Project>')).toBeUndefined();
+        expect(publishConfiguration('<Project><PropertyGroup><Configuration>Debug</Configuration></PropertyGroup></Project>')).toBe('Debug');
+        expect(publishConfiguration('<Project><PropertyGroup><Configuration>Release</Configuration><LastUsedBuildConfiguration>Debug</LastUsedBuildConfiguration></PropertyGroup></Project>')).toBe('Release');
         expect(publishConfiguration(sdkDefault)).toBeUndefined();
     });
 

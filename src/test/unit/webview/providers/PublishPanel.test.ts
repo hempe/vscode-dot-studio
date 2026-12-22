@@ -173,12 +173,20 @@ describe('Publish tab', () => {
             mockRunTask.mockResolvedValue(0);
             await open();
             await panel().receive({ type: 'publish', profile: 'FolderProfile' });
-            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'FolderProfile' }]);
+            expect(mockTasks).toEqual([{ type: 'dotnet', action: 'publish', target: project, profile: 'FolderProfile', configuration: 'Release' }]);
             const messages = panel().posted.map(message => message.type);
             expect(messages.slice(-3)).toEqual(['publishing', 'init', 'published']);
             expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'FolderProfile', succeeded: true });
             expect(lastInit().profiles[0].lastPublished).toEqual(expect.any(String));
             expect(Object.keys(stateStore['shinobi.publish.lastPublished'] as object)).toEqual([file]);
+        });
+
+        it('publishes in the profile\'s configuration: dotnet publish would take Release over the profile\'s Debug (#123)', async () => {
+            writeProfile('FolderProfile', { configuration: 'Debug' });
+            mockRunTask.mockResolvedValue(0);
+            await open();
+            await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+            expect(mockTasks[0].configuration).toBe('Debug');
         });
 
         it('reports a failed publish and does not remember it', async () => {
