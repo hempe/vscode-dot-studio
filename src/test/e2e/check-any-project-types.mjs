@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, contextMenu, menuLabels, terminalText, settle, part, check } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const iconOf = (tree, name) => rowByName(tree, name).locator('.node-icon .codicon').first().getAttribute('class').catch(() => '');
 
@@ -37,12 +38,9 @@ for (const format of ['slnx', 'sln']) {
             check(`[${format}] no Dependencies under any of them`, !await rowInfo(tree, 'Dependencies'));
             check(`[${format}] no project file shown as a file`, !await rowInfo(tree, 'Db.sqlproj') && !await rowInfo(tree, 'web.client.esproj'));
             // The shared project's evaluation fails (Visual Studio's CodeSharing targets): its tooltip says the folder's files are shown
-            let title = '';
-            for (let i = 0; i < 60 && !/MSBuild could not read/.test(title); i++) {
-                title = await rowByName(tree, 'Shared').locator('.node-name').getAttribute('title').catch(() => '') ?? '';
-                await win.waitForTimeout(500);
-            }
-            check(`[${format}] Shared's tooltip says MSBuild could not read it`, /MSBuild could not read this project here/.test(title), title);
+            await checkEventually(`[${format}] Shared's tooltip says MSBuild could not read it`,
+                async () => await rowByName(tree, 'Shared').locator('.node-name').getAttribute('title').catch(() => '') ?? '',
+                title => /MSBuild could not read this project here/.test(title), { timeout: 30000 });
         });
         await part(`[${format}] the MSBuild project menu`, async () => {
             const menu = await menuLabels(win, tree, 'Db');
@@ -54,16 +52,13 @@ for (const format of ['slnx', 'sln']) {
             const dacpac = join(ws.folder, 'Db/bin/Debug/Db.dacpac');
             await contextMenu(win, tree, 'Db', ['Build']);
             for (let i = 0; i < 240 && !existsSync(dacpac); i++) await win.waitForTimeout(1000);
-            await win.waitForTimeout(3000);
-            const text = await terminalText(win);
-            check(`[${format}] Build on Db makes Db.dacpac`, existsSync(dacpac), text.slice(-400));
+            check(`[${format}] Build on Db makes Db.dacpac`, existsSync(dacpac), (await terminalText(win)).slice(-400));
             const dist = join(ws.folder, 'web.client/dist/main.js');
             await contextMenu(win, tree, 'web.client', ['Build']);
             for (let i = 0; i < 240 && !existsSync(dist); i++) await win.waitForTimeout(1000);
-            await win.waitForTimeout(3000);
-            const npm = await terminalText(win);
-            check(`[${format}] Build on web.client runs npm's build (dist/main.js)`, existsSync(dist), npm.slice(-400));
-            check(`[${format}] and npm's output is in the build output`, /web\.client: built dist\/main\.js/.test(npm), npm.slice(-400));
+            check(`[${format}] Build on web.client runs npm's build (dist/main.js)`, existsSync(dist), (await terminalText(win)).slice(-400));
+            await checkEventually(`[${format}] and npm's output is in the build output`, () => terminalText(win), npm => /web\.client: built dist\/main\.js/.test(npm),
+                { timeout: 15000, detail: npm => npm.slice(-400) });
         });
         await part(`[${format}] F2 renames the sqlproj`, async () => {
             await rowByName(tree, 'Db').click();

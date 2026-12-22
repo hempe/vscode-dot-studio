@@ -17,6 +17,7 @@ import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenu, contextMenuOn, menuLabels, pickQuick, answerInput, quickItems,
     quickInput, modal, waitForToast, clearToasts, editorTabs, runCommand, isolateHome, userNuGetConfig, answerFileDialog, answerInputBox, screenshotFailure, sh, part, settle, startServer, repo, check,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const GITHUB_PROTO = 'https://raw.githubusercontent.com/grpc/grpc-dotnet/master/examples/Greeter/Proto/greet.proto';
 const read = (ws, p) => readFileSync(join(ws.folder, p), 'utf8');
@@ -69,9 +70,8 @@ await part('tree', async () => {
         const connected = (await rowsNamed(tree, 'Connected Services'))[0].locator;
         check('with the plug icon', await connected.locator('.codicon-plug, [class*="plug"]').count() > 0 || /plug/.test(await connected.innerHTML()));
         await expandPath(win, tree, ['Connected Services']);
-        await win.waitForTimeout(800);
-        const refs = await below('Connected Services');
-        check('it lists greet.proto (Client), money.proto (None), remote.proto (Client)', JSON.stringify(refs) === JSON.stringify(['greet.proto (Client)', 'money.proto (None)', 'remote.proto (Client)']), JSON.stringify(refs));
+        await checkEventually('it lists greet.proto (Client), money.proto (None), remote.proto (Client)', () => below('Connected Services'),
+            refs => JSON.stringify(refs) === JSON.stringify(['greet.proto (Client)', 'money.proto (None)', 'remote.proto (Client)']));
         await (await rowsNamed(tree, 'greet.proto (Client)'))[0].locator.dblclick();
         check('double-click opens greet.proto', await until(async () => (await editorTabs(win)).includes('greet.proto'), 10), JSON.stringify(await editorTabs(win)));
         await runCommand(win, 'View: Close All Editors');
@@ -102,7 +102,7 @@ await part('tree', async () => {
             const node = await consumerConnected();
             if (node && !await isOpen(node)) { await node.locator('.expand-icon').first().click(); await win.waitForTimeout(1000); }
             wcf = await firstWcf();
-            if (!wcf) await win.waitForTimeout(500);
+            if (!wcf) await win.waitForTimeout(500); // deliberate: the pause of the polling loop above (until the WCF folder is listed first)
         }
         check('with a WCF reference folder in Connected Services, it lists the WCF reference first, then the gRPC references', wcf && (await below('Connected Services', 1)).slice(1).join('|') === 'greet.proto (Client)|money.proto (None)|remote.proto (Client)', JSON.stringify(await below('Connected Services', 1)));
     });
@@ -122,7 +122,7 @@ await part('add from a file', async () => {
         check('WCF goes on to the WSDL question', wsdl.some(k => /Browse for WSDL File/.test(k)), JSON.stringify(wsdl));
         await win.keyboard.press('Escape');
         await win.locator('.quick-input-widget').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
-        await win.waitForTimeout(500);
+        await win.waitForTimeout(500); // deliberate: lets the closed quick pick settle before the next Add Service Reference (input)
         const services = await addGrpc(win, tree, 'Client', { file: join(ws.folder, 'shared/greet.proto') });
         check('What to generate? has Client preselected (first) for a console project', /^Client\b/.test(services[0] ?? ''), JSON.stringify(services));
         check('the reference is added', !!await waitForToast(win, /gRPC reference greet\.proto added \(Client\)/, 240), await toastsText(win));
@@ -192,7 +192,7 @@ await part('add from a URL', async () => {
         const progress = await waitForToast(win, /Download/i, 20);
         const cancel = progress?.getByRole('button', { name: 'Cancel' });
         if (cancel && await cancel.count()) await cancel.click();
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: after Cancel no error and no file may come; they would within this
         check('Cancel on the download notification stops it without an error', !!progress && !(await win.locator('.notification-toast').allInnerTexts()).some(t => /could not|failed|error/i.test(t)) && !existsSync(join(ws.folder, 'Web/Protos/other.proto')), await toastsText(win));
         await clearToasts(win);
 

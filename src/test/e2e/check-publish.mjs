@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 const profiles = join(ws.folder, 'src/Shop.Web/Properties/PublishProfiles');
@@ -25,11 +26,11 @@ try {
         return panel;
     };
     const body = async () => (await panel.locator('body').innerText()).replace(/\s+/g, ' ');
-    const pick = async (id, option) => { await panel.locator(`#${id}`).click(); await panel.getByRole('option', { name: option, exact: true }).click(); await win.waitForTimeout(400); };
+    const pick = async (id, option) => { await panel.locator(`#${id}`).click(); await panel.getByRole('option', { name: option, exact: true }).click(); await win.waitForTimeout(400); }; // deliberate: lets the option list close after a pick (input); the checks after a pick wait for their state
 
     await part('folder profile', async () => {
         check('Publish... opens the tab', !!await open());
-        check('it starts with "Publish to a folder"', /Publish to a folder/.test(await body()), (await body()).slice(0, 300));
+        await checkEventually('it starts with "Publish to a folder"', body, text => /Publish to a folder/.test(text), { detail: text => text.slice(0, 300) });
         const location = panel.locator('#new-location');
         if (!(await location.inputValue()).trim()) await location.fill('bin/Release/publish/');
         console.log(`note: the default folder is ${await location.inputValue()}`);
@@ -43,7 +44,7 @@ try {
 
     await part('all settings', async () => {
         await panel.getByRole('button', { name: 'Show all settings' }).click();
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: lets the settings show before the picks (input)
         await pick('deployment', 'Self-contained');
         await pick('runtime', 'linux-x64');
         await panel.locator('#single-file').check();
