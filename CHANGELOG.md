@@ -81,7 +81,7 @@ Pre-release, 2026-12-22.
 
 ## 1.4.0
 
-Unreleased.
+Stable, 2026-12-19.
 
 ### Fixed
 
