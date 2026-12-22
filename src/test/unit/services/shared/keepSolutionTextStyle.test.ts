@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { keepSolutionTextStyle } from '../../../../services/solution/keepSolutionTextStyle';
+import { keepSolutionTextStyle } from '../../../../services/shared/keepSolutionTextStyle';
 
 const BOM = '﻿';
 

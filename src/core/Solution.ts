@@ -23,7 +23,7 @@ import { t } from './i18n';
 import { FILE_GONE_MS } from './fileGone';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
-import { keepSolutionTextStyle } from '../services/solution/keepSolutionTextStyle';
+import { keepSolutionTextStyle } from '../services/shared/keepSolutionTextStyle';
 import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
 import { SolutionFileEditor } from '../parsers/solutionFileEditor';
 import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
