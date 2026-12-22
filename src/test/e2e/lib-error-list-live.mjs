@@ -8,6 +8,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText, closeActiveEditor } from './lib.mjs';
 import { waitForCSharp, expectedFailure } from './lib-refactor.mjs';
+import { checkEventually } from './expect.mjs';
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
 export async function errorListLive(csharp) {
@@ -53,7 +54,7 @@ export async function errorListLive(csharp) {
 
         // Open Order.cs at the warning (double-click on the row) and give the language server time to report on it
         await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
-        await win.waitForTimeout(5000);
+        await win.waitForTimeout(5000); // deliberate: the list must stay as it was while the language server reports on the opened file (nothing changes to wait for)
         listed = await codes();
         check('opened: CS0168 is still listed (the language server reports it too)', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
 
@@ -69,7 +70,7 @@ export async function errorListLive(csharp) {
         await win.keyboard.press('Control+s');
         await win.waitForTimeout(1000);
         await runCommand(win, 'View: Close All Editors');
-        await win.waitForTimeout(6000);
+        await win.waitForTimeout(6000); // deliberate: CS0168 must not come back once the closed file's live result is dropped (nothing to wait for)
         listed = await codes();
         check('saved and closed: CS0168 does not come back', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
         check('closed: the tree still does not mark Order.cs', await orderMarked() === 0);
@@ -90,17 +91,16 @@ export async function errorListLive(csharp) {
         await win.waitForTimeout(1000);
         const orderTabs = () => win.locator('.tab[aria-label*="Order.cs"]').count();
         await runCommand(win, 'View: Split Editor Right');
-        await win.waitForTimeout(1500);
-        check('Order.cs is open in two editors', await orderTabs() === 2, String(await orderTabs()));
+        await checkEventually('Order.cs is open in two editors', orderTabs, n => n === 2);
         await closeActiveEditor(win);
-        await win.waitForTimeout(4000);
-        check('one of them closed', await orderTabs() === 1, String(await orderTabs()));
+        await checkEventually('one of them closed', orderTabs, n => n === 1);
+        await win.waitForTimeout(4000); // deliberate: closing one of the two editors must not take CS0168 off the list (nothing to wait for)
         listed = await codes();
         check('open in two editors, one closed: still listed once', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
 
         // Closed with the error: the last live result stays
         await runCommand(win, 'View: Close All Editors');
-        await win.waitForTimeout(6000);
+        await win.waitForTimeout(6000); // deliberate: closed with the error, the last live result must stay (nothing to wait for)
         listed = await codes();
         check('closed with the error: CS0168 stays', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
         const text = await el.locator('tbody tr.row', { hasText: 'CS0168' }).innerText().then(t => t.replace(/\s+/g, ' '), () => '');

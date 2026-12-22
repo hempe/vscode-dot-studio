@@ -61,7 +61,7 @@ try {
             await cursorOnName(win, ws, 'Other/App/Use.cs', 'public Greeter Greeter', 'Greeter');
             await win.keyboard.press('F12');
             landed = await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() === 'Greeter.cs', 10);
-            if (!landed) await win.waitForTimeout(5000);
+            if (!landed) await win.waitForTimeout(5000); // deliberate: the pause of the retry loop above (the server may still be loading)
         }
         check('F12 on Greeter in App/Use.cs opens Lib/Greeter.cs', landed, JSON.stringify(await editorTabs(win)));
     });
@@ -73,7 +73,7 @@ try {
         const text = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
         check('opening the first again asks (Load Contoso.slnx ...)', /Load Contoso\.slnx in the C# language server too\?/.test(text), text || JSON.stringify(await toasts(win)));
         await toast?.getByRole('button', { name: 'Not Now', exact: true }).click();
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: Not Now writes nothing, so there is no state to wait for
         check('Not Now writes nothing', readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8') === before, readFileSync(join(ws.folder, '.vscode/settings.json'), 'utf8'));
     });
 

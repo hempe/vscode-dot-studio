@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, settle, check } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 for (const emit of [true, false]) {
     console.log(`emitGeneratedFiles: ${emit}`);
@@ -17,18 +18,19 @@ for (const emit of [true, false]) {
         check('the build ran', existsSync(dll));
         await settle(win, f, 3000);
         await expandPath(win, f, ['Contoso', 'src', 'Shop.Core', 'Dependencies', 'Analyzers']);
-        await win.waitForTimeout(1500);
         // Riok.Mapperly: a generator whose name no project row shares
-        const generator = await rowInfo(f, 'Riok.Mapperly');
-        check(emit ? 'the generator has files to expand' : 'the generator has no files', generator && generator.expandable === emit, JSON.stringify(generator));
+        await checkEventually(emit ? 'the generator has files to expand' : 'the generator has no files', () => rowInfo(f, 'Riok.Mapperly'),
+            generator => generator && generator.expandable === emit, { timeout: 10000 });
         if (emit) {
             await expandPath(win, f, ['Riok.Mapperly']);
-            await win.waitForTimeout(800);
-            const rows = await f.locator('.tree-node').evaluateAll(l => l.map(e => ({ name: e.textContent.trim(), depth: parseFloat(getComputedStyle(e).paddingLeft) || 0 })));
-            const at = rows.findIndex(r => r.name === 'Riok.Mapperly');
-            const children = [];
-            for (let i = at + 1; i < rows.length && rows[i].depth > rows[at].depth; i++) children.push(rows[i].name);
-            check('something is listed below it', children.length > 0, JSON.stringify(children));
+            const below = async () => {
+                const rows = await f.locator('.tree-node').evaluateAll(l => l.map(e => ({ name: e.textContent.trim(), depth: parseFloat(getComputedStyle(e).paddingLeft) || 0 })));
+                const at = rows.findIndex(r => r.name === 'Riok.Mapperly');
+                const children = [];
+                for (let i = at + 1; i < rows.length && rows[i].depth > rows[at].depth; i++) children.push(rows[i].name);
+                return children;
+            };
+            await checkEventually('something is listed below it', below, children => children.length > 0);
         }
     } finally { await app.close(); }
 }

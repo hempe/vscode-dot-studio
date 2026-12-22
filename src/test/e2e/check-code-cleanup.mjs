@@ -227,13 +227,13 @@ try {
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Severity']);
         writeFileSync(settings, JSON.stringify({ 'shinobi.codeCleanup.severity': 'error' }, null, 2));
         // No sign in the window that VS Code has read the settings file again: give its watcher a moment
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: no state shows that the setting was read; a pause before the input (the check waits for the cleanup's toast)
         await contextMenu(win, tree, 'Var.cs', ['Code Cleanup']);
         const nothing = await finished();
         check('severity error: a rule set to suggestion is left alone (nothing to change)', !!nothing && /nothing to change in Var\.cs/.test(await nothing.innerText()) && /int count = 1;/.test(read('src/Shop.Core/Severity/Var.cs')), `${await toastText()} ${read('src/Shop.Core/Severity/Var.cs')}`);
         await clearToasts(win);
         writeFileSync(settings, JSON.stringify({ 'shinobi.codeCleanup.severity': 'info' }, null, 2));
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: as above, no state shows that the setting was read
         await contextMenu(win, tree, 'Var.cs', ['Code Cleanup']);
         const done = await finished();
         check('severity info: the same rule is fixed (var count)', !!done && /var count = 1;/.test(read('src/Shop.Core/Severity/Var.cs')), `${await toastText()} ${read('src/Shop.Core/Severity/Var.cs')}`);
