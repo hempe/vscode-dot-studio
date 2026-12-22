@@ -13,15 +13,20 @@ const execFileAsync = promisify(execFile);
 
 const log = logger('targetFramework');
 
+/** The assembly of a project without an evaluation: `bin/<configuration>/<framework>/<project>.dll` (`.exe` for .NET Framework) */
+export function defaultTargetPath(projectPath: string, configuration: string, framework: string | null): string {
+    return path.join(path.dirname(projectPath), 'bin', configuration, framework || 'net*',
+        `${path.basename(projectPath, path.extname(projectPath))}.${isNetFrameworkTarget(framework) ? 'exe' : 'dll'}`);
+}
+
 /**
  * The assembly the project builds for a configuration and framework, as MSBuild evaluates it
  * (`TargetPath`): respects OutputPath, AssemblyName, the artifacts layout and Directory.Build.props.
- * Falls back to the default `bin/<configuration>/<framework>/<project>.dll` when evaluation fails.
+ * Falls back to {@link defaultTargetPath} when evaluation fails.
  */
 export async function resolveTargetPath(projectPath: string, configuration: string, framework: string | null, platform?: string): Promise<string> {
     const projectDir = path.dirname(projectPath);
-    const fallback = path.join(projectDir, 'bin', configuration, framework || 'net*',
-        `${path.basename(projectPath, path.extname(projectPath))}.${isNetFrameworkTarget(framework) ? 'exe' : 'dll'}`);
+    const fallback = defaultTargetPath(projectPath, configuration, framework);
     try {
         const { stdout } = await execFileAsync('dotnet', [
             'msbuild', projectPath, '-nologo', '-getProperty:TargetPath',

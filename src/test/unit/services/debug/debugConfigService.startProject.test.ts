@@ -68,6 +68,10 @@ jest.mock('../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: (profiles: any[]) => { devCertChecks.push(profiles); },
 }));
 
+// The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
+jest.mock('../../../../services/debug/launch/targetFramework', () =>
+    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 
 describe('DebugConfigService: starting a project that is not the startup project', () => {
