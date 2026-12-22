@@ -28,6 +28,9 @@ Unreleased.
 - **Select Framework without a solution says so** ([#86](https://github.com/hempe/vscode-dot-studio/issues/86)): from the Command Palette in a folder without a solution, or when no project of the solution names a target framework, it opened an empty list with no explanation. It now says *Open a solution first.*, or that no project names a target framework, like the extension's other solution commands ([Run & Debug](docs/run-and-debug.md)).
 - **Error List: a build task's path cut to its file name finds the file in its project's folder** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70)): on Windows a build task of your own in `tasks.json` can report `\Order.cs` instead of the full path, and the entry was listed under Miscellaneous Files and didn't open. The file is now looked for in the folder of the project MSBuild names at the end of the message; when it is there, the entry is listed under its project, opens and marks the file in the Solution Explorer, and the language server's same diagnostic is listed once. A file in a subfolder of the project still can't be found, since the output no longer says which subfolder ([Error List](docs/error-list.md)).
 
+### Docs
+- **Start with dotnet watch: a `net10.0` app that ends at once with a source-built SDK 11** ([#132](https://github.com/hempe/vscode-dot-studio/issues/132)): with the .NET SDK 11.0.101 of a Linux distribution (built from source, e.g. Arch's), `dotnet watch` gives a .NET 10 app a Hot Reload agent that needs .NET 11, and the app ends with *Could not load file or assembly 'System.Runtime, Version=11.0.0.0'* (exit code 134), also on the command line. A bug in that SDK's build, not in Microsoft's SDK; the Hot Reload page now says how to avoid it (Microsoft's SDK on `PATH`, SDK 10 in a `global.json`, or `RollForward`) ([Run & Debug](docs/run-and-debug.md#hot-reload)).
+
 ## 1.5.0
 Pre-release, 2026-12-22.
 ### Added
