@@ -104,12 +104,23 @@ try {
     const field = tag => page.locator(`#property-${tag}`);
     const fieldBox = tag => page.locator('.pp-field').filter({ has: field(tag) });
     const editable = async tag => until(async () => await field(tag).count() === 1 && !await field(tag).evaluate(e => e.readOnly || e.disabled).catch(() => true), 30);
+    /** Fills a text field. Again when the field's value came in while Playwright filled it: a field turns editable when MSBuild's
+     *  answer arrives and shows the value of that answer a moment later, between Playwright's select-all and its typing, which then
+     *  added the text to it (Contoso.FieldsContoso.Fields.Pkg) */
+    const fill = async (tag, value) => {
+        for (let attempt = 0; attempt < 5; attempt++) {
+            await field(tag).fill(value);
+            if (await until(async () => await field(tag).inputValue() === value, 1)) return;
+        }
+    };
     /** Types into a text field and presses Enter; waits until the project file has the declaration */
     const setText = async (tag, value, written = new RegExp(`\\t\\t<${tag}>${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</${tag}>\\r\\n`)) => {
         await editable(tag);
-        await field(tag).fill(value);
+        await fill(tag, value);
         await field(tag).press('Enter');
-        check(`${tag} "${value}" is written into Lib.csproj (tab-indented, CRLF)`, await until(() => written.test(lib())), lib());
+        const ok = await until(() => written.test(lib()));
+        // On failure, what the field says (its origin badge, a refusal) besides the file
+        check(`${tag} "${value}" is written into Lib.csproj (tab-indented, CRLF)`, ok, ok ? '' : `input: ${await field(tag).inputValue().catch(() => '?')}\n${await fieldBox(tag).innerText().catch(() => '?')}\n${lib()}`);
     };
     /** Picks a value of the shared Select (button + listbox) */
     const pick = async (tag, label, written) => {
@@ -133,13 +144,13 @@ try {
 
         // Two frameworks: <TargetFrameworks> instead of <TargetFramework>, and the framework list in the header
         await editable('TargetFrameworks');
-        await field('TargetFrameworks').fill('net10.0;net8.0');
+        await fill('TargetFrameworks', 'net10.0;net8.0');
         await field('TargetFrameworks').press('Enter');
         check('Target framework "net10.0;net8.0" writes <TargetFrameworks> in place of <TargetFramework>',
             await until(() => /\t\t<TargetFrameworks>net10\.0;net8\.0<\/TargetFrameworks>\r\n/.test(lib()) && !/<TargetFramework>/.test(lib())), lib());
         check('and the header offers the framework to show', await until(async () => /Target framework to show/.test(await page.locator('body').innerText()), 60));
         await editable('TargetFrameworks');
-        await field('TargetFrameworks').fill('net10.0');
+        await fill('TargetFrameworks', 'net10.0');
         await field('TargetFrameworks').press('Enter');
         check('one framework writes <TargetFramework> again, on the same line',
             await until(() => lib().split('\r\n')[4] === '\t\t<TargetFramework>net10.0</TargetFramework>' && !/<TargetFrameworks>/.test(lib())), lib());
@@ -176,7 +187,7 @@ try {
 
         // Escape puts the value back and writes nothing
         const before = lib();
-        await field('PackageId').fill('Not.This');
+        await fill('PackageId', 'Not.This');
         await field('PackageId').press('Escape');
         check('Escape puts the old value back', await until(async () => await field('PackageId').inputValue() === 'Contoso.Fields.Pkg', 5), await field('PackageId').inputValue());
         await page.getByRole('tab', { name: 'Package' }).click();
