@@ -417,12 +417,15 @@ export function emptyCultureFile(neutralText: string): string {
     return applyEdits(neutralText, file.entries.map(entry => ({ ...withLeadingLine(neutralText, entry.element), text: '' })));
 }
 
-/** Why a name can't be used: empty, or already used (ignoring case: the generated class and VB would clash) */
+/**
+ * Why a name can't be used: empty, or already used (ignoring case: the generated class and VB would clash). Compared
+ * trimmed, as it is written (#131: `Hello ` added a second `Hello`)
+ */
 export function validateResxName(name: string, names: readonly string[], current?: string): 'empty' | 'duplicate' | undefined {
     if (!name.trim()) {
         return 'empty';
     }
-    const lower = name.toLowerCase();
+    const lower = name.trim().toLowerCase();
     return names.some(other => other !== current && other.toLowerCase() === lower) ? 'duplicate' : undefined;
 }
 

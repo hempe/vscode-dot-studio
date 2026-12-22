@@ -237,6 +237,11 @@ describe('validateResxName', () => {
         expect(validateResxName('B', ['A'])).toBeUndefined();
         expect(validateResxName('a', ['A'], 'A')).toBeUndefined();
     });
+
+    it('compares the name as it is written: without spaces before and after (#131)', () => {
+        expect(validateResxName('A ', ['A'])).toBe('duplicate');
+        expect(validateResxName(' a', ['A'])).toBe('duplicate');
+    });
 });
 
 describe('resxGroup', () => {

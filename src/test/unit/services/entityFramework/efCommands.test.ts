@@ -193,6 +193,16 @@ describe('Update Database to Migration...', () => {
         await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({ pickItem: async () => '0' }));
         expect(calls[calls.length - 1]).toBe('run Update Database to (initial) (Web) in /w/Web: ef database update 0 --project /w/Web/Web.csproj');
     });
+
+    it('does nothing when no migration is picked', async () => {
+        const asked: string[] = [];
+        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({
+            pickItem: async () => undefined,
+            confirm: async message => { asked.push(message); return true; },
+        }));
+        expect(asked).toEqual([]);
+        expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
+    });
 });
 
 describe('List Migrations and Optimize DbContext', () => {
