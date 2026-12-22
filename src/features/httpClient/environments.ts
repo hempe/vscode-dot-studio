@@ -89,6 +89,16 @@ export function environmentValues(texts: EnvironmentTexts, name: string | undefi
     return values;
 }
 
+/** The UserSecretsId of the project in the folder; undefined without one, or when the folder or project can't be read */
+export function userSecretsIdOf(folder: string): string | undefined {
+    try {
+        const project = fs.readdirSync(folder).find(entry => /\.(cs|vb|fs)proj$/i.test(entry));
+        return project ? /<UserSecretsId>\s*([^<\s]+)\s*<\/UserSecretsId>/i.exec(fs.readFileSync(path.join(folder, project), 'utf8'))?.[1] : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 /** Where `dotnet user-secrets` keeps the secrets of a UserSecretsId */
 export function userSecretsFile(id: string, platform: NodeJS.Platform, env: Record<string, string | undefined>): string {
     return platform === 'win32'
