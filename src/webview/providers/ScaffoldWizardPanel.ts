@@ -151,10 +151,12 @@ export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string
         retainContextWhenHidden: true,
         localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
     });
-    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'scaffold-wizard', true);
-    const post = (message: ScaffoldWizardMessage) => panel.webview.postMessage(message);
+    // The webview itself: `panel.webview` throws once the tab is closed (during a run), `postMessage` on it answers false
+    const webview = panel.webview;
+    webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, webview, title, 'scaffold-wizard', true);
+    const post = (message: ScaffoldWizardMessage) => webview.postMessage(message);
     let running = false;
-    panel.webview.onDidReceiveMessage(async (message: ScaffoldWizardRequest) => {
+    webview.onDidReceiveMessage(async (message: ScaffoldWizardRequest) => {
         switch (message.type) {
             case 'ready':
                 try {
