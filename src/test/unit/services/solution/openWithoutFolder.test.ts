@@ -34,7 +34,7 @@ jest.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
 }), { virtual: true });
 
-import { explainNoFolder, openFileWithoutFolder, registerOpenWithoutFolder } from '../../../../services/solution/openWithoutFolder';
+import { explainNoDotnetFiles, explainNoFolder, openFileWithoutFolder, registerOpenWithoutFolder } from '../../../../services/solution/openWithoutFolder';
 import { takePendingOpen } from '../../../../services/solution/pendingOpen';
 
 class Memento {
@@ -155,6 +155,35 @@ describe('a solution file opened without a folder', () => {
         it('nothing to say with a folder', async () => {
             vs.folders = [{ uri: { fsPath: root } }];
             expect(await explainNoFolder('errorList', state)).toBe(false);
+            expect(vs.infos).toEqual([]);
+        });
+    });
+
+    describe('Error List in a folder without .NET files says why (its view is hidden there)', () => {
+        it('a folder with no solution or project: says so, with Open Folder...', async () => {
+            write('index.js', '');
+            vs.folders = [{ uri: { fsPath: root } }];
+            vs.answer = 'Open Folder...';
+            expect(await explainNoDotnetFiles()).toBe(true);
+            expect(vs.infos[0]).toMatch(/Error List shows the errors of a \.NET solution or project/);
+            expect(vs.executed.map(e => e.command)).toEqual(['workbench.action.files.openFolder']);
+        });
+
+        it('nothing to say with a solution in the folder', async () => {
+            write('App.SLN', '');
+            vs.folders = [{ uri: { fsPath: root } }];
+            expect(await explainNoDotnetFiles()).toBe(false);
+            expect(vs.infos).toEqual([]);
+        });
+
+        it('nothing to say with a project in a subfolder', async () => {
+            write('src/Web/Web.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+            vs.folders = [{ uri: { fsPath: root } }];
+            expect(await explainNoDotnetFiles()).toBe(false);
+        });
+
+        it('nothing to say without a folder (explainNoFolder covers that)', async () => {
+            expect(await explainNoDotnetFiles()).toBe(false);
             expect(vs.infos).toEqual([]);
         });
     });

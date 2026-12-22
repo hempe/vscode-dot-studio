@@ -47,7 +47,7 @@ import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { t } from './core/i18n';
 import { staleTempFolders } from './services/solution/tempSolution';
-import { explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
+import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { Settings } from './services/shared/settings';
@@ -564,8 +564,9 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
         vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
         vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
-        // Without a folder the view is hidden and focusing it does nothing: say why instead (#103)
+        // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
         vscode.commands.registerCommand('shinobi.errorList.show', async () => await explainNoFolder('errorList', context.globalState)
+            || await explainNoDotnetFiles()
             || vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`)),
         vscode.commands.registerCommand('shinobi.internal.refreshSolution', () => {
             // Clear cache to force fresh data rebuild (needed for startup project changes)
