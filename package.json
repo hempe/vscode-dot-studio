@@ -2937,6 +2937,7 @@
     "test:server-extension": "dotnet test server-extension/Shinobi.Refactorings.Tests --nologo -v q",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
+    "generate:assertions": "node src/test/e2e/chain/assertion-inventory.mjs",
     "generate:menus": "node scripts/generate-context-menus.js",
     "sort:l10n": "node scripts/sort-l10n.js",
     "affected": "node scripts/affected.js",

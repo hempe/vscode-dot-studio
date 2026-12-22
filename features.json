@@ -591,6 +591,7 @@
         "src/test/e2e/chain/**"
       ],
       "jest": [
+        "src/test/unit/build/e2eAssertionCoverage.test.ts",
         "src/test/unit/e2e/chainRunner.test.ts"
       ],
       "checks": [
