@@ -3,7 +3,8 @@
 // which the Web SDK copies. The check opens the tab from a file's context menu and with F4 (another file: the same tab, its title follows;
 // Alt+Enter on the project still opens the project Properties), then asserts the project file's text after each change:
 // Copy to Output Directory on a globbed file (an Update item; Do not copy restores the file), Build Action Compile -> None -> Compile
-// (Remove + Include, then the file as before), Custom Tool Namespace on the explicit Include (a child, taken out again), Copy on the linked
+// (Remove + Include, then the file as before), Custom Tool Namespace on the explicit Include (a child, taken out again; typed, confirmed and
+// cleared at once ends cleared, #104), Copy on the linked
 // file (on its own Include), Do not copy on appsettings.json (Never written: the SDK default would win). With the project file open in an
 // editor a change lands there unsaved, the tab says so, and after Ctrl+S MSBuild evaluates again. Last `dotnet build` of both projects
 // passes and copies the files as set.
@@ -143,6 +144,18 @@ try {
         await input.fill('');
         await win.keyboard.press('Tab');
         check('emptied: the Include is self-closing again, the project file as before', await until(() => coreText() === before), coreText());
+
+        // #104: a value confirmed with Enter and cleared at once (before the tab's new state comes) is written as cleared
+        await evaluated(page);
+        await input.click();
+        await input.fill('Quick.Namespace');
+        await input.press('Enter');
+        await input.fill('');
+        await input.press('Enter');
+        // Give the first write time to land: a clear that was not sent would leave <CustomToolNamespace>Quick.Namespace</CustomToolNamespace>
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        check('typed, confirmed and cleared at once: the project file ends as before (the clear was written)', await until(() => coreText() === before), coreText());
+        check('and the field stays empty', await input.inputValue().catch(() => '?') === '', await input.inputValue().catch(() => '?'));
     });
 
     await part('linked file', async () => {

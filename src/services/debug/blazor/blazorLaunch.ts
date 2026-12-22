@@ -50,7 +50,7 @@ export interface BlazorLaunch {
 /**
  * F5 on a Blazor WebAssembly app, as Visual Studio does it: the C# extension's `blazorwasm` configuration starts the app, a browser
  * through VS Code's JavaScript debugger, and the debugger of the .NET code in the browser, so breakpoints in the client's .razor and
- * .cs files hit (checked 2026-12-17 with both C# extensions and Brave; scripts/spikes/playwright/probe-blazor-wasm.mjs).
+ * .cs files hit (checked 2026-12-17 with both C# extensions and Brave; src/test/e2e/probe-blazor-wasm.mjs).
  * - standalone: the extension runs `dotnet run` in `cwd` (the development server); `dotNetConfig.args` picks the launch profile
  * - hosted (the server of a Blazor Web App): the extension runs the server's `program` under the .NET debugger with `env`; the
  *   profile's URLs, environment and arguments go in here, as the server is started as a dll (no launchSettings.json)

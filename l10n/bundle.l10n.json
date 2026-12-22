@@ -1770,5 +1770,13 @@
   "Continue when unhandled in user code": "Continue when unhandled in user code",
   "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.",
   "Restoring packages...": "Restoring packages...",
-  "Restoring {0} failed.": "Restoring {0} failed."
+  "Restoring {0} failed.": "Restoring {0} failed.",
+  "Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?": "Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?",
+  "Open Folder": "Open Folder",
+  "Open Folder...": "Open Folder...",
+  "Open {0}": "Open {0}",
+  "The Error List needs a folder: open the folder of your solution or project.": "The Error List needs a folder: open the folder of your solution or project.",
+  "The Solution Explorer needs a folder: open the folder of your solution or project.": "The Solution Explorer needs a folder: open the folder of your solution or project.",
+  "Open the folder of a solution file opened without one": "Open the folder of a solution file opened without one",
+  "Show the errors and warnings in the status bar": "Show the errors and warnings in the status bar"
 }

@@ -1,7 +1,7 @@
 // manual-testing.md, "Project Properties" (Shop.Web of the sample, which declares Nullable; a Directory.Build.props with Authors written by the check):
 // the tab opens from the project's context menu (Properties, drawn in the page with window.menuStyle custom) and with Alt+Enter on the focused row;
 // changing Nullable is a one-line diff of the .csproj; Authors from Directory.Build.props is read only with the file named, Override here adds it to the
-// project file and Clear removes it again; with the project file open in an editor a change lands there unsaved (tab dirty, file on disk unchanged, the
+// project file and Clear removes it again; a Description typed, confirmed with Enter and cleared at once ends cleared in the file (#104); with the project file open in an editor a change lands there unsaved (tab dirty, file on disk unchanged, the
 // page says the project file has unsaved changes), Ctrl+Z undoes it, and after Ctrl+S MSBuild evaluates again; Debug page: a new profile typed in the
 // page, renamed and deleted with the page's own question reach Properties/launchSettings.json. Build > Events: a post-build event typed in the page
 // becomes Visual Studio's PostBuild target, building Shop.Web from its menu shows the event's output in the terminal, emptying the field removes it.
@@ -96,6 +96,20 @@ try {
         await authorsField().getByRole('button', { name: 'Clear Authors' }).click();
         check('Clear removes Authors from the project file', await until(() => !/<Authors>/.test(csproj())), csproj());
         check('and the field is inherited again', await until(async () => /Inherited/.test(await authorsField().innerText())), await authorsField().innerText());
+    });
+
+    // #104: a value confirmed with Enter and cleared at once (before the tab's new state comes) is written as cleared
+    await part('typed, confirmed and cleared at once', async () => {
+        const description = page.locator('#property-Description');
+        await description.click();
+        await description.fill('Quick shop');
+        await description.press('Enter');
+        await description.fill('');
+        await description.press('Enter');
+        // Give the first write time to land: a cleared field that was not sent would leave <Description>Quick shop</Description>
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        check('the project file ends without the typed description (the clear was written)', await until(() => !/Quick shop/.test(csproj())), csproj());
+        check('and the field stays empty', await description.inputValue().catch(() => '?') === '', await description.inputValue().catch(() => '?'));
     });
 
     await part('build events', async () => {

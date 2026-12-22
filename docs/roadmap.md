@@ -46,6 +46,7 @@ Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one o
 
 Every feature and every step before the release is done, see the [history](history.md#released-in-150-pre-release-done-2026-12-22). Left before it ships:
 
+- [ ] `src/test/e2e/README.md` lists every check (missing on 2026-12-19: check-add-new-item-solution, check-code-coverage, check-container-publish, check-explorer-location, check-http-client, check-inline-values, check-long-name, check-rename-symbol-file, check-status-bar-startup, check-test-explorer-project-changes, check-test-time-estimate, check-tree-configuration); a test that fails when one is missing
 - [ ] Manual checks only a person can do: the 1.5 entries of [manual-testing.md](manual-testing.md) (Visual Studio opening our container profiles, container publish to Docker Hub and with Podman only, the Aspire install command on Windows, Blazor WebAssembly in Edge or Chrome on Windows and macOS, ReSharper set up with a JetBrains account, ...); they don't hold the pre-release, a person ticks or removes them
 - [ ] Screenshots and GIFs, last (the full capture run is in progress, 2026-12-22): `capture.sh` has the 1.5 scenes `resx-editor`, `http-files`, `dotnet-tools`, `scaffolding`, `publish-container`, `nuget-block-updates` and `inline-values` (`tests-missing-runtime.png` exists too). No scene yet for Blazor WebAssembly debugging (run-and-debug.md "Blazor WebAssembly"), Aspire (the dashboard, F5 through the Aspire extension), the `.editorconfig` hint (code-analysis.md "From Ctrl+.") and the Testing view's "not built yet" after a project change (tests.md "When a test project changes")
 - [ ] The release: the PR into master, the GitHub release (pre-release), Open VSX, the Marketplace
@@ -56,7 +57,7 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 
 **First, before any other 1.6 branch** (asked 2026-12-21; every open branch touches these files, so right after 1.5.0 is merged)
 
-- [ ] **No more `scripts/spikes/`**: the Playwright checks are no spike any more (129 checks, `lib.mjs`, budgets, the runner, CI) and move with `git mv` to `src/test/e2e/`, next to `src/test/unit/`; the finished Roslyn spike's `lsp.mjs` (an LSP client for probing the C# server) moves to `scripts/tools/lsp-probe.mjs`, its README's result is in `docs/history.md` already. Every reference follows: the Playwright workflows, `.gitignore`, `capture.sh`, CLAUDE.md, DEVELOPER.md, the docs pages, the website, the fixture READMEs, comments in `src/`. Spikes from now on live on `probe/...` branches only, their results in `docs/`
+- [x] **No more `scripts/spikes/`**: the Playwright checks are no spike any more (129 checks, `lib.mjs`, budgets, the runner, CI) and move with `git mv` to `src/test/e2e/`, next to `src/test/unit/`; the finished Roslyn spike's `lsp.mjs` (an LSP client for probing the C# server) moves to `scripts/tools/lsp-probe.mjs`, its README's result is in `docs/history.md` already. Every reference follows: the Playwright workflows, `.gitignore`, `capture.sh`, CLAUDE.md, DEVELOPER.md, the docs pages, the website, the fixture READMEs, comments in `src/`. Spikes from now on live on `probe/...` branches only, their results in `docs/`
 
 **Fixes**
 
@@ -71,6 +72,7 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [ ] **docs/manual-testing.md down to what really needs a person** (another account, real hardware, Visual Studio on Windows): every entry a check can do becomes one
 - [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
 - [ ] **A time budget per screenshot scene** (asked 2026-12-22): `scripts/screenshots/capture.sh` has only the queue's overall limit, so one hanging scene holds the whole 90-minute run; give each scene a budget (like the Playwright checks' `budgets.json`), and on expiry a screenshot of the window, the scene's last step, kill it and go on with the next scene, listing the failed ones at the end so only they are taken again
+- [ ] **GIFs without the dead time** (asked 2026-12-22): the scenes wait about 4 seconds before each action (e.g. central-packages.gif), which makes them slow to watch; wait for the UI to be ready instead of fixed pauses, then a pause of about 200 ms before the next action (at most half a second), enough to see what changed; longer only where the result itself takes a moment to read (a dialog with text), and then measured, not guessed
 - [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
 
 **The architecture review's quick wins** (report: `docs/superpowers/plans/2026-12-20-architecture-review.md` on branch `docs/architecture-review`; a day or less each; the larger steps stay in 1.9)
@@ -81,6 +83,12 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [ ] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test
 - [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
 - [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
+
+**Small follow-ups found along the way**
+
+- [ ] **The website brought up to 1.6** (1.5 was a pre-release and left `site/` as it was): its own images in `site/assets/images` (the `site-*` scenes of `capture.sh`, whose click positions are from before 1.5's taller side bar), the numbers (tests, checks), the 1.5 and 1.6 features
+- [ ] **Error List in a folder without .NET files**: Show Error List still does nothing there (only the no-folder case got a message in #103); say why, as for the no-folder case
+- [ ] **Activation with an upper-case solution file**: the `workspaceContains:**/*.sln` activation globs are case-sensitive on Linux, so a folder with only `App.SLN` doesn't start the extension by itself (#101 made it load once running)
 
 **Release**
 
@@ -132,6 +140,7 @@ A big testing pre-release, no new features: the architecture review's plan and a
 - [ ] The test pyramid after 1.9: what the review found only Playwright or users caught (about 28 of 38 bugs could have been unit or contract tests) has fast tests; Playwright keeps what needs the real editor, SDK or C# extension
 - [ ] **Chained Playwright checks, one run per system** (asked 2026-12-21; design 2026-12-22: `docs/superpowers/plans/2026-12-22-chained-e2e-design.md` on branch `docs/architecture-review`, a main chain in 11 chapters from an empty folder to the UI sweep, side tours for other VS Code starts, checkpoints, assertion IDs so nothing is lost): today each of the 129 checks starts from nothing (copy the sample, start VS Code, wait for the C# server, restore and build) in its own CI job, 258 jobs that take about an hour behind GitHub's ~20 parallel jobs, most of it setup. Instead one VS Code per system works through the steps like a working day (open the solution, build, packages, refactorings, debugging, publish...), each step building on the one before. Needed so it doesn't become a row of dominoes: a failed step is recorded, the workspace goes back to a known point (a git reset of the copy) and the chain goes on; steps that change the machine (trusting the dev certificate, Docker, tool installs, another C# extension) are placed on purpose or in a short chain of their own; a result per step in the summary; a single step can still run on its own (its prerequisites set up first) for work on one feature. Measured before and after: run time per system and runner minutes
   - The scenario is written once and both are made from it (asked 2026-12-22): the steps (what to click, what should happen) produce `TOUR.md` for people and drive the chained run, so the manual tour is always tested and the test always readable. Starting point: the walk-through of `TOUR.md` the 1.5 tour agent wrote (branch `probe/chained-tour`)
+  - Screenshots and GIFs from the chain (asked 2026-12-22, instead of running `capture.sh` in parallel shards): the chain already reaches every feature in a real state, so it takes the README and docs images on its way (Playwright screenshots, recorded frames for the GIFs), replacing `capture.sh`'s second automation with xdotool and pixel positions (which 1.5's 22 px taller side bar broke for almost every scene); only images that changed need a look
 - [ ] Measured before and after: jest files a change in `Project.ts`/`Solution.ts` selects (131 of 438 today), CI time, the share of red CI runs that are real failures
 
 Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).

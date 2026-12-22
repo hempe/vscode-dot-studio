@@ -1770,5 +1770,13 @@
   "Continue when unhandled in user code": "在用户代码中未处理时继续",
   "Checked types stop the .NET debugger when they are thrown. The debugger also stops when your code does not handle an exception, unless the type shows Continue when unhandled in user code (right-click a type to change it). Types you leave as they are follow the All Exceptions and User-Unhandled Exceptions filters of the Breakpoints section.": "选中的类型会在引发时使 .NET 调试器中断。当你的代码未处理异常时，调试器也会中断，除非该类型显示“在用户代码中未处理时继续”(右键单击类型可更改)。未更改的类型遵循“断点”部分中 All Exceptions 和 User-Unhandled Exceptions 筛选器的设置。",
   "Restoring packages...": "正在还原包...",
-  "Restoring {0} failed.": "还原 {0} 失败。"
+  "Restoring {0} failed.": "还原 {0} 失败。",
+  "Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?": "打开 {0} 会在其所在文件夹上重新打开此窗口，这会关闭有未保存更改的文件。是否打开该文件夹？",
+  "Open Folder": "打开文件夹",
+  "Open Folder...": "打开文件夹...",
+  "Open {0}": "打开 {0}",
+  "The Error List needs a folder: open the folder of your solution or project.": "错误列表需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
+  "The Solution Explorer needs a folder: open the folder of your solution or project.": "解决方案资源管理器需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
+  "Open the folder of a solution file opened without one": "为单独打开的解决方案文件打开其所在文件夹",
+  "Show the errors and warnings in the status bar": "在状态栏中显示错误和警告"
 }

@@ -4,6 +4,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { logger } from '../../core/logger';
+import { sln } from '../../core/utils';
 import { Settings } from '../shared/settings';
 import { t } from '../../core/i18n';
 
@@ -46,7 +47,7 @@ const migrateWithDotnet = async (solutionPath: string) => {
  */
 export async function offerSlnxMigration(solutionPath: string, deps: Partial<SlnxMigrationDeps> & Pick<SlnxMigrationDeps, 'open'>): Promise<void> {
     const migrate = deps.migrate ?? migrateWithDotnet;
-    if (path.extname(solutionPath).toLowerCase() !== '.sln' || SlnxMigration.isDeclined(solutionPath) || !Settings.offerSlnxConversion()) {
+    if (sln(solutionPath) !== '.sln' || SlnxMigration.isDeclined(solutionPath) || !Settings.offerSlnxConversion()) {
         return;
     }
     const slnxPath = solutionPath.replace(/\.sln$/i, '.slnx');

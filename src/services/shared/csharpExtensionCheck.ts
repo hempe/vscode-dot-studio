@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
+import { sln } from '../../core/utils';
 import { t } from '../../core/i18n';
 
 const log = logger('CSharpExtensionCheck');
@@ -168,7 +169,7 @@ const omniSharpWarnedFor = new Set<string>();
  * chosen in the settings; it offers to switch the workspace to Roslyn, which ships with the same extension.
  */
 export async function checkOmniSharpForSlnx(solutionPath: string): Promise<void> {
-    if (!solutionPath.toLowerCase().endsWith('.slnx') || omniSharpWarnedFor.has(solutionPath)) {
+    if (sln(solutionPath) !== '.slnx' || omniSharpWarnedFor.has(solutionPath)) {
         return;
     }
 

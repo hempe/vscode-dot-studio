@@ -18,7 +18,8 @@ const log = logger('ResxEditorProvider');
  * The resource editor of `.resx` files, like Visual Studio's Resource Explorer: one table of name, neutral value, a column per
  * culture file (`Strings.de.resx` beside `Strings.resx`) and comment. A custom text editor: every change is an edit of the
  * files' text (WorkspaceEdit), so undo, the dirty state, save and an XML editor on the same file work as for any text.
- * Culture files changed here are saved with the file the editor was opened on.
+ * Culture files changed here are saved with the file the editor was opened on, and reverted with it (#106): VS Code knows only
+ * that file's document as the tab's, so every change of another file of the group touches it too (its own text again).
  */
 export class ResxEditorProvider implements vscode.CustomTextEditorProvider {
     public static readonly viewType = 'shinobi.resxEditor';
@@ -33,14 +34,24 @@ export class ResxEditorProvider implements vscode.CustomTextEditorProvider {
     }
 }
 
+/** How long a revert of the opened file waits for a save: VS Code reports a saved file clean first, then the save */
+const REVERT_WAIT_MS = 300;
+
 class ResxEditorSession {
     private readonly folder: string;
     private neutralPath = '';
     private cultures: Array<{ culture: string; path: string }> = [];
     /** Files of the group other than the opened one that this editor changed (saved with the opened file) */
     private readonly edited = new Set<string>();
+    /** The table's: the webview and the folder */
     private readonly subscriptions: vscode.Disposable[] = [];
+    /** The documents': they outlive the tab while culture files changed here wait for the opened file's save or revert */
+    private readonly documentSubscriptions: vscode.Disposable[] = [];
     private refreshTimer?: ReturnType<typeof setTimeout>;
+    private revertTimer?: ReturnType<typeof setTimeout>;
+    /** Saves of the opened file so far: a revert check that sees one more knows it was a save */
+    private saves = 0;
+    private disposed = false;
     /** Requests run one after another: each edit is computed from the text the one before left */
     private queue: Promise<void> = Promise.resolve();
 
@@ -58,7 +69,13 @@ class ResxEditorSession {
                     void this.post({ type: 'refused', message: resxErrorReason(error) });
                 });
             }),
+        );
+        this.documentSubscriptions.push(
             vscode.workspace.onDidChangeTextDocument(event => {
+                // The opened file turned clean: saved (its save event follows), or reverted (Revert File, Don't Save on close)
+                if (event.document === this.document && !event.document.isDirty && this.edited.size > 0) {
+                    this.scheduleRevertCheck();
+                }
                 if (this.isGroupFile(event.document.uri)) {
                     // Ctrl+Z / Ctrl+Y in this editor undoes its WorkspaceEdits in every file of the group, also after a save emptied
                     // `edited`: a culture file that changes while no tab shows it is saved with the opened file (else it stayed dirty, unseen);
@@ -72,6 +89,7 @@ class ResxEditorSession {
             }),
             vscode.workspace.onDidSaveTextDocument(saved => {
                 if (saved.uri.toString() === this.document.uri.toString()) {
+                    this.saves++;
                     void this.saveEdited();
                 } else if (this.isGroupFile(saved.uri)) {
                     this.scheduleRefresh();
@@ -80,15 +98,74 @@ class ResxEditorSession {
         );
     }
 
+    /**
+     * The tab closed. Culture files changed here and not saved yet stay with the opened file: saved with its save (Save in the
+     * close question, or later in another editor of it), reverted when it turned clean without one (Don't Save)
+     */
     dispose(): void {
+        this.disposed = true;
         if (this.refreshTimer) {
             clearTimeout(this.refreshTimer);
         }
         this.subscriptions.forEach(subscription => subscription.dispose());
+        if (this.edited.size === 0) {
+            this.finish();
+        } else if (!this.document.isDirty) {
+            this.scheduleRevertCheck();
+        }
+    }
+
+    /** Stops following the documents (the tab is closed and nothing waits for the opened file any more) */
+    private finish(): void {
+        if (this.revertTimer) {
+            clearTimeout(this.revertTimer);
+        }
+        this.documentSubscriptions.forEach(subscription => subscription.dispose());
     }
 
     private post(message: ResxMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.disposed ? Promise.resolve(false) : this.panel.webview.postMessage(message);
+    }
+
+    /** The opened file turned clean: unless its save follows, it was reverted, and the culture files changed with it are reverted too */
+    private scheduleRevertCheck(): void {
+        if (this.revertTimer) {
+            clearTimeout(this.revertTimer);
+        }
+        const saves = this.saves;
+        this.revertTimer = setTimeout(() => {
+            this.revertTimer = undefined;
+            if (this.saves === saves && !this.document.isDirty) {
+                this.queue = this.queue.then(() => this.revertEdited()).catch(error => log.error('Reverting the culture files failed:', error));
+            }
+        }, REVERT_WAIT_MS);
+    }
+
+    /** Puts the culture files changed here back to what is on disk (no API reverts a document without an editor: their text, then a save) */
+    private async revertEdited(): Promise<void> {
+        for (const uri of [...this.edited]) {
+            const document = vscode.workspace.textDocuments.find(open => open.uri.toString() === uri);
+            // One shown in its own tab is that tab's to revert
+            if (document?.isDirty && !this.inTab(document.uri)) {
+                const onDisk = Buffer.from(await vscode.workspace.fs.readFile(document.uri)).toString('utf8').replace(/^\uFEFF/, '');
+                const edit = new vscode.WorkspaceEdit();
+                edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)), onDisk);
+                if (await vscode.workspace.applyEdit(edit)) {
+                    await document.save();
+                }
+            }
+            this.edited.delete(uri);
+        }
+        this.afterEdited();
+    }
+
+    /** After a save or revert of the culture files: the table shows it, or, with the tab closed, the session ends once none waits */
+    private afterEdited(): void {
+        if (!this.disposed) {
+            this.scheduleRefresh();
+        } else if (this.edited.size === 0) {
+            this.finish();
+        }
     }
 
     private regroup(): void {
@@ -188,7 +265,11 @@ class ResxEditorSession {
                 this.edited.delete(uri);
             }
         }
-        await this.postState();
+        if (this.disposed) {
+            this.afterEdited();
+        } else {
+            await this.postState();
+        }
     }
 
     /** The edits as one WorkspaceEdit (one undo step, also across files) */
@@ -200,6 +281,16 @@ class ResxEditorSession {
             }
             if (edits.length && document !== this.document) {
                 this.edited.add(document.uri.toString());
+            }
+        }
+        // A change of other files only touches the opened file too, with its own text: VS Code marks the tab dirty, asks when it
+        // closes, and Undo / Redo in the tab undo the whole WorkspaceEdit, the culture files with it (#106)
+        if (edit.size && !changes.some(({ document, edits }) => document === this.document && edits.length > 0)) {
+            const text = this.document.getText();
+            // One character that is not part of a line break (\r\n is one position)
+            const at = text.search(/[^\r\n]/);
+            if (at >= 0) {
+                edit.replace(this.document.uri, new vscode.Range(this.document.positionAt(at), this.document.positionAt(at + 1)), text[at]);
             }
         }
         if (edit.size && !await vscode.workspace.applyEdit(edit)) {

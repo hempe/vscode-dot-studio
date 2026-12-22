@@ -18,7 +18,7 @@ import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, pickQuick, quickItems,
     modal, part, check, closeActiveEditor } from './lib.mjs';
 
-const slnx = readFileSync(join(import.meta.dirname, '../../screenshots/sample/Contoso.slnx'), 'utf8')
+const slnx = readFileSync(join(import.meta.dirname, '../../../scripts/screenshots/sample/Contoso.slnx'), 'utf8')
     .replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', '<Project Path="src/Multi/Multi.csproj" />\n    <Project Path="src/Pinned/Pinned.csproj" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />');
 const ws = prepareWorkspace({}, {
     'Contoso.slnx': slnx,

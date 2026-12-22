@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check } from './lib.mjs';
 
-const csprojPath = join(import.meta.dirname, '../../screenshots/sample/src/Shop.Core/Shop.Core.csproj');
+const csprojPath = join(import.meta.dirname, '../../../scripts/screenshots/sample/src/Shop.Core/Shop.Core.csproj');
 const csproj = readFileSync(csprojPath, 'utf8').replace('</Project>', '  <ItemGroup>\n    <Compile Remove="Old/**" />\n    <Compile Include="..\\Shared\\x.cs" Link="Links/x.cs" />\n  </ItemGroup>\n</Project>');
 const ws = prepareWorkspace({}, {
     'src/Shop.Core/Shop.Core.csproj': csproj,

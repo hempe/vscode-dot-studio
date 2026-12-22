@@ -117,6 +117,31 @@ describe('file Properties tab', () => {
         expect(sent).toHaveLength(2);
     });
 
+    it('a value written and cleared before the new state comes is written as cleared (#104)', () => {
+        const sent = setup();
+        const input = screen.getByLabelText('Custom Tool') as HTMLInputElement;
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: 'Gen' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        // The extension's new state (Generator = Gen) has not come yet
+        fireEvent.change(input, { target: { value: '  ' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        fireEvent.blur(input);
+        expect(sent.slice(1)).toEqual([
+            { type: 'setMetadata', name: 'Generator', value: 'Gen' },
+            { type: 'setMetadata', name: 'Generator', value: '' },
+        ]);
+    });
+
+    it('a value only padded with spaces is not a change', () => {
+        const sent = setup(state({ metadata: metadata({ Generator: { value: 'Gen', origin: 'declared' } }) }));
+        const input = screen.getByLabelText('Custom Tool') as HTMLInputElement;
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: ' Gen ' } });
+        fireEvent.blur(input);
+        expect(sent.slice(1)).toEqual([]);
+    });
+
     it('waits for MSBuild before writing: pending disables the fields and says so', () => {
         setup(state({ evaluation: 'pending' }));
         expect(screen.getByRole('status').textContent).toBe('Asking MSBuild for the item of the file...');
