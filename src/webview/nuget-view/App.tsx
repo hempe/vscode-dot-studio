@@ -917,7 +917,7 @@ export const App: React.FC = () => {
                         onInstallUpdate={handleInstallPackage}
                         onUninstall={handleUninstallPackage}
                         getVersionOptions={getVersionOptions}
-                        installButtonText={t('Install')}
+                        projects={data.projects}
                     />
 
                     {selectedProjects.size === 0 && (
@@ -1040,6 +1040,7 @@ export const App: React.FC = () => {
                         onInstallUpdate={handleInstallPackage}
                         onUninstall={handleUninstallPackage}
                         getVersionOptions={getVersionOptions}
+                        projects={data.projects}
                         canUninstall={!selectedPackage.transitiveReferencedBy}
                         onSetForProjectOnly={canSetForProjectOnly(selectedPackage, data.projects, selectedProjects) ? handleSetForProjectOnly : undefined}
                     />
@@ -1157,7 +1158,7 @@ export const App: React.FC = () => {
                         onInstallUpdate={handleInstallPackage}
                         onUninstall={handleUninstallPackage}
                         getVersionOptions={getVersionOptions}
-                        installButtonText={t('Install')}
+                        projects={data.projects}
                         onSetForProjectOnly={canSetForProjectOnly(selectedPackage, data.projects, selectedProjects) ? handleSetForProjectOnly : undefined}
                     />
 
@@ -1246,7 +1247,7 @@ export const App: React.FC = () => {
                         onInstallUpdate={handleInstallPackage}
                         onUninstall={handleUninstallPackage}
                         getVersionOptions={getVersionOptions}
-                        installButtonText={t('Install')}
+                        projects={data.projects}
                     />
 
                     {selectedProjects.size === 0 && (

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { FrameworkDropdownService } from './services/debug/frameworkDropdownService';
+import { selectFramework } from './services/debug/selectFramework';
 import { SolutionService } from './services/solution/solutionService';
 import { SolutionWebviewProvider } from './webview/providers/SolutionWebviewProvider';
 import { DiagnosticsService } from './services/diagnostics/diagnosticsService';
@@ -397,26 +398,7 @@ export function activate(context: vscode.ExtensionContext) {
                 void applyChosenFramework([editor.document]);
             }
         }),
-        vscode.commands.registerCommand('shinobi.solution.selectFramework', async () => {
-            const frameworkOptions = frameworkDropdownService.getFrameworkOptions();
-            const currentFramework = frameworkDropdownService.getActiveFramework();
-
-            const quickPickItems = frameworkOptions.map(option => ({
-                label: option.label,
-                description: option.description,
-                detail: option.detail,
-                picked: option.value === currentFramework || (!currentFramework && option.value === undefined)
-            }));
-
-            const selection = await vscode.window.showQuickPick(quickPickItems, {
-                placeHolder: t('Select target framework')
-            });
-
-            if (selection) {
-                const selectedOption = frameworkOptions.find(option => option.label === selection.label);
-                await frameworkDropdownService.setActiveFramework(selectedOption?.value);
-            }
-        }),
+        vscode.commands.registerCommand('shinobi.solution.selectFramework', () => selectFramework(frameworkDropdownService)),
         vscode.commands.registerCommand('shinobi.solution.configuration.debug', () => BuildConfiguration.set('Debug')),
         vscode.commands.registerCommand('shinobi.solution.configuration.release', () => BuildConfiguration.set('Release')),
         // The checked entries of the configuration menu; choosing the active configuration again does nothing

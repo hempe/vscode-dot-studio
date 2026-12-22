@@ -37,8 +37,9 @@ export function getContainerDirectory(nodeId: NodeIdString): string | undefined 
 /**
  * "Add New Item...": the template wizard for the folder (or project root), or for the solution's items. With a placement (F#'s
  * Add Above / Add Below > New Item... on a file): the wizard for the file's folder, the new file goes above or below it.
+ * `onCreated` gets the new file of a project (the Solution Explorer opens its folders and selects it, as Visual Studio does).
  */
-export async function handleAddNewItemAction(parentNodeId: NodeIdString, position?: 'above' | 'below'): Promise<void> {
+export async function handleAddNewItemAction(parentNodeId: NodeIdString, position?: 'above' | 'below', onCreated?: (file: string) => void): Promise<void> {
     // On the solution or a solution folder: a file next to the solution that becomes a solution item
     const type = NodeIdService.parse(parentNodeId)?.type;
     if (type === 'solution' || type === 'solutionFolder') {
@@ -53,7 +54,7 @@ export async function handleAddNewItemAction(parentNodeId: NodeIdString, positio
         log.error('Add New Item: no project for', parentNodeId);
         return;
     }
-    (await templateWizard()).openNewItemWizard(parentDir, projectPath, anchor && position ? { position, anchor } : undefined);
+    (await templateWizard()).openNewItemWizard(parentDir, projectPath, anchor && position ? { position, anchor } : undefined, onCreated);
 }
 
 /**
