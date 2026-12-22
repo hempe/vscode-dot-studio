@@ -9,6 +9,15 @@ interface FakePanel {
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
+const mockState = {
+    solution: true as boolean,
+    infos: [] as string[],
+    opened: [] as string[],
+    failures: [] as string[],
+    calls: [] as string[],
+    reveals: 0,
+    result: { code: 0, output: 'done' },
+};
 
 jest.mock('vscode', () => ({
     window: {
@@ -29,7 +38,7 @@ jest.mock('vscode', () => ({
                     }
                     return webview;
                 },
-                reveal: () => undefined,
+                reveal: () => { mockState.reveals++; },
                 onDidDispose: (listener: Listener) => { disposed.push(listener); return { dispose: () => undefined }; },
                 // the panel's own handler catches and logs: the test looks at the handler's promise through the error it posts
                 receive: async (request: unknown) => { await Promise.all(received.map(listener => listener(request))); },
@@ -39,18 +48,20 @@ jest.mock('vscode', () => ({
             return panel;
         },
         withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
+        showInformationMessage: async (message: string) => { mockState.infos.push(message); },
+        showTextDocument: async (uri: { fsPath: string }) => { mockState.opened.push(uri.fsPath); },
     },
     workspace: {
         createFileSystemWatcher: () => ({ onDidChange: () => ({ dispose() {} }), onDidCreate: () => ({ dispose() {} }), onDidDelete: () => ({ dispose() {} }), dispose() {} }),
     },
-    Uri: { joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
+    Uri: { file: (fsPath: string) => ({ fsPath }), joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 
 jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html></html>' } }));
 jest.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => ({ solutionPath: '/s/App.sln' }), onDidChangeActiveSolution: () => ({ dispose() {} }) },
+    SolutionService: { getActiveSolution: () => mockState.solution ? { solutionPath: '/s/App.sln' } : undefined, onDidChangeActiveSolution: () => ({ dispose() {} }) },
 }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
@@ -58,10 +69,16 @@ jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: 
 jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
 let mockInstallDone: ((result: unknown) => void) | undefined;
 jest.mock('../../../../services/tools/dotnetTools', () => ({
-    installTool: () => new Promise(resolve => { mockInstallDone = resolve; }),
+    installTool: (id: string, scope: string, options: { version?: string }) => {
+        mockState.calls.push(`install ${id} ${scope} ${options.version ?? ''}`.trim());
+        return id === 'slow' ? new Promise(resolve => { mockInstallDone = resolve; }) : Promise.resolve(mockState.result);
+    },
+    updateTool: async (id: string, scope: string, options: { from: string; version?: string }) => { mockState.calls.push(`update ${id} ${scope} ${options.from}>${options.version}`); return mockState.result; },
+    uninstallTool: async (id: string, scope: string) => { mockState.calls.push(`uninstall ${id} ${scope}`); return mockState.result; },
 }));
 jest.mock('../../../../services/tools/toolInstallOffer', () => ({
-    showFailure: async () => undefined,
+    showFailure: async (message: string) => { mockState.failures.push(message); },
+    restoreWithProgress: async (cwd: string) => { mockState.calls.push(`restore ${cwd}`); if (mockState.result.code !== 0) { throw new Error('restore failed'); } },
     toolsOutput: () => ({ appendLine: () => undefined }),
 }));
 const mockReadCommands = jest.fn();
@@ -69,6 +86,7 @@ jest.mock('../../../../services/tools/toolsCatalog', () => ({
     ...jest.requireActual('../../../../services/tools/toolsCatalog'),
     readToolsState: async () => ({ tools: [] }),
     readToolCommands: (...args: unknown[]) => mockReadCommands(...args),
+    searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; },
 }));
 
 import { DotnetToolsPanel } from '../../../../webview/providers/DotnetToolsPanel';
@@ -86,6 +104,7 @@ beforeEach(() => {
     mockPanels.length = 0;
     mockReadCommands.mockReset();
     mockInstallDone = undefined;
+    Object.assign(mockState, { solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
     DotnetToolsPanel.extensionUri = { fsPath: '/ext' } as never;
     DotnetToolsPanel.show();
     panel = mockPanels[0];
@@ -117,12 +136,82 @@ describe('Manage .NET Tools', () => {
     });
 
     it('a tab closed while dotnet tool runs: its answers go nowhere, without an error', async () => {
-        const installing = panel.receive({ type: 'install', id: 'dotnet-ef', scope: 'local' });
+        const installing = panel.receive({ type: 'install', id: 'slow', scope: 'local' });
         await until(() => !!mockInstallDone);
         panel.dispose();
         mockInstallDone!({ code: 0, output: '' });
         await installing;
         // An error of the handler would be posted as { type: 'error' } (and fail on the closed tab too): none was raised
         expect(panel.posted.filter(message => message.type === 'error')).toEqual([]);
+    });
+
+    it('install, update and uninstall: busy around the command, a failure said, the state posted again', async () => {
+        await panel.receive({ type: 'install', id: 'dotnet-ef', scope: 'local', version: '9.0.0' });
+        await panel.receive({ type: 'update', id: 'dotnet-ef', scope: 'global', from: '8.0.0', version: '9.0.0' });
+        mockState.result = { code: 1, output: 'error' };
+        await panel.receive({ type: 'uninstall', id: 'csharpier', scope: 'local' });
+        expect(mockState.calls).toEqual(['install dotnet-ef local 9.0.0', 'update dotnet-ef global 8.0.0>9.0.0', 'uninstall csharpier local']);
+        expect(mockState.failures).toEqual(['Uninstalling csharpier failed.']);
+        expect(panel.posted.map(message => message.type === 'busy' ? `busy ${message.busy}` : message.type)).toEqual([
+            'busy true', 'busy false', 'state', 'state',
+            'busy true', 'busy false', 'state', 'state',
+            'busy true', 'busy false', 'state', 'state',
+        ]);
+    });
+
+    it('restore: busy around it, the state again also when it fails (the failure is the handler\'s error)', async () => {
+        await panel.receive({ type: 'restore' });
+        mockState.result = { code: 1, output: '' };
+        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        await panel.receive({ type: 'restore' });
+        logged.mockRestore();
+        expect(mockState.calls).toEqual(['restore /s', 'restore /s']);
+        expect(panel.posted.map(message => message.type === 'busy' ? `busy ${message.busy}` : message.type)).toEqual([
+            'busy true', 'busy false', 'state', 'state',
+            'busy true', 'busy false', 'state', 'state', 'error',
+        ]);
+        expect(panel.posted[panel.posted.length - 1]).toEqual({ type: 'error', message: 'restore failed' });
+    });
+
+    it('search answers with the results or with the error, under the request\'s id', async () => {
+        await panel.receive({ type: 'search', query: 'ef', requestId: 1 });
+        await panel.receive({ type: 'search', query: 'bad', requestId: 2 });
+        expect(panel.posted).toEqual([
+            { type: 'searchResults', requestId: 1, results: [{ id: 'ef' }] },
+            { type: 'searchResults', requestId: 2, results: [], error: 'feed down' },
+        ]);
+    });
+
+    it('opens only a dotnet-tools.json', async () => {
+        await panel.receive({ type: 'openManifest', path: '/s/.config/dotnet-tools.json' });
+        await panel.receive({ type: 'openManifest', path: '/etc/passwd' });
+        expect(mockState.opened).toEqual(['/s/.config/dotnet-tools.json']);
+    });
+
+    it('ready posts the state twice (at once, then with details)', async () => {
+        await panel.receive({ type: 'ready' });
+        expect(panel.posted.map(message => message.type)).toEqual(['state', 'state']);
+    });
+
+    it('a second show reveals the open tab; after it closes, show opens a new one', async () => {
+        DotnetToolsPanel.show();
+        expect(mockPanels).toHaveLength(1);
+        expect(mockState.reveals).toBe(1);
+        panel.dispose();
+        DotnetToolsPanel.show();
+        expect(mockPanels).toHaveLength(2);
+        panel = mockPanels[1];
+    });
+
+    it('without a solution: show says to open one, and a request to an open tab is an error', async () => {
+        mockState.solution = false;
+        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        await panel.receive({ type: 'ready' });
+        logged.mockRestore();
+        expect(panel.posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);
+        panel.dispose();
+        DotnetToolsPanel.show();
+        expect(mockState.infos).toEqual(['Open a solution to manage its .NET tools.']);
+        expect(mockPanels).toHaveLength(1);
     });
 });
