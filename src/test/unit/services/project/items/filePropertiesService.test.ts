@@ -421,6 +421,22 @@ describe('FilePropertiesService writes', () => {
             expect(io.text).toContain('  <ItemGroup>\n    <Content Remove="data.json" />\n  </ItemGroup>\n');
         });
 
+        it('right after a change, before the tab asked MSBuild again: the next write is on the new item type', async () => {
+            const io = fakeIo(project());
+            // The glob gives None; a Content or EmbeddedResource Include in the project file moves the file there
+            const typeOf = (text: string) => /<(Content|EmbeddedResource) Include="data.json"/.exec(text)?.[1] ?? 'None';
+            const { run } = fakeMsbuild(text => msbuildJson({ [typeOf(text)]: [item(data)] }), io);
+            const files = service(io, run);
+            await files.evaluate();
+            expect(await files.setItemType('Content')).toEqual({ ok: true });
+            expect(await files.setMetadata('CopyToOutputDirectory', 'PreserveNewest')).toEqual({ ok: true });
+            expect(io.text).not.toContain('<None Update=');
+            expect(io.text).toContain('<Content Include="data.json">\n      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>\n    </Content>');
+            expect(await files.setItemType('EmbeddedResource')).toEqual({ ok: true });
+            expect(io.text).not.toContain('<Content Include=');
+            expect(io.text).toContain('<EmbeddedResource Include="data.json">');
+        });
+
         it('the same type, or an invalid name: no write', async () => {
             const io = fakeIo(project());
             const files = service(io, async () => '');

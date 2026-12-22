@@ -129,13 +129,17 @@ export class FilePropertiesService {
 
     /** Asks MSBuild, then the state with its answer */
     async evaluate(): Promise<FilePropertiesState> {
+        await this.askMsbuild();
+        return this.read();
+    }
+
+    private async askMsbuild(): Promise<void> {
         const generation = this.generation;
         const result = await evaluateFile(this.projectPath, this.file, this.io.configuration(), this.run);
         if (generation === this.generation) {
             this.evaluation = result ?? this.evaluation;
             this.evaluated = result ? 'done' : 'failed';
         }
-        return this.read();
     }
 
     private state(text: string | undefined): FilePropertiesState {
@@ -215,14 +219,22 @@ export class FilePropertiesService {
         return { ok: true };
     }
 
-    private currentType(): string | undefined {
+    /**
+     * The file's item type for a write. After a write (or a change) the last evaluation is of the older project file: a Build
+     * Action changed a moment ago would still read as the old one, and the next write would edit the old type's items. MSBuild
+     * is asked again first then (not for an unsaved project file: MSBuild reads the disk).
+     */
+    private async currentType(): Promise<string | undefined> {
+        if (this.evaluation && this.evaluated === 'pending' && !this.io.isDirty(this.projectPath)) {
+            await this.askMsbuild();
+        }
         return this.evaluation ? primaryItemType(this.evaluation.types.keys()) : this.knownType();
     }
 
     /** Visual Studio's Build Action change */
     setItemType(to: string): Promise<WriteResult> {
         return this.queue(async () => {
-            const from = this.currentType();
+            const from = await this.currentType();
             const type = to.trim();
             if (!from) {
                 return fail('{0} is not part of the project: include it in the project to set its properties.', path.basename(this.file));
@@ -253,7 +265,7 @@ export class FilePropertiesService {
     setMetadata(name: string, rawValue: string): Promise<WriteResult> {
         return this.queue(async () => {
             const definition = FILE_METADATA.find(candidate => candidate.name === name);
-            const itemType = this.currentType();
+            const itemType = await this.currentType();
             if (!definition) {
                 return fail('{0} cannot be set here.', name);
             }
