@@ -104,9 +104,6 @@ Stretch goal:
 
 4b. [x] **Entity Framework like EF Core Power Tools** (M-L; decided 2026-12-20): Visual Studio itself has only the Package Manager Console for these; ErikEJ's free EF Core Power Tools extension gives them a UI, and we do the same. Reverse Engineer (database-first): a wizard for the connection and provider, the tables and views, and the options (namespace, folder, data annotations, pluralisation), saved in a `efpt.config.json` compatible with Power Tools so a team mixing Visual Studio and VS Code shares one configuration, re-run from the project menu; plus Drop Database, Bundle Migrations (`efbundle`) and Optimize DbContext (compiled model) as entries of the Entity Framework submenu. Check whether Power Tools' cross-platform CLI (`efcpt`) can do the generation. Done 2026-12-22: it can and does (same engine and files as Power Tools, stored procedures and functions), see [Entity Framework](entity-framework.md#reverse-engineer-database-first)
 
-Stretch-stretch goal:
-
-5. [ ] **Packages per target framework** (L, hard and error prone, see "Per-framework packages" under On request): evaluate every framework of a multi-targeted project and show each framework's packages in the tree, the NuGet manager and the update confirmation; edits respect the conditions
 
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last). Screenshots and GIFs to add (none of the 1.7 features has one yet): Properties per file (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components), Entity Framework Reverse Engineer (the wizard's three pages)
 
@@ -229,6 +226,7 @@ Problems in the C# extensions, their debuggers or the language server that our u
 ## On request
 
 Ideas and small things, one line each. Those with an issue: 👍 or comment there if you want it; we build what is asked for.
+- [ ] [#116](https://github.com/hempe/vscode-dot-studio/issues/116) Multi-targeted projects: per-framework package edits in the NuGet manager (moved out of 1.7 on 2026-12-22; Select Framework already covers the tree, F5 and the C# context)
 
 - [ ] [#88](https://github.com/hempe/vscode-dot-studio/issues/88) Azure Functions in .NET Aspire Orchestrator Support (S-M; decided 2026-12-20): Visual Studio offers it on Functions projects too; registered with `builder.AddAzureFunctionsProject<...>()`, the `Aspire.Hosting.Azure.Functions` package and an Azure Storage resource
 - [ ] **Parked (decided 2026-12-17; not in 1.5, see After 2.0):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
