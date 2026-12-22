@@ -111,6 +111,15 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 `scripts/screenshots/capture.sh ["Theme"]` captures every image in `docs/images/` in a virtual display, so it doesn't disturb your desktop. Rerun it after UI or theme changes. It needs Linux with Xvfb, xdotool and ImageMagick (Arch: `pacman -S xorg-server-xvfb xdotool imagemagick`), `code-oss` or `code` (`CODE=code`), a C# extension and a built extension. `SCENES="nuget publish"` captures only some. Each scene has a time budget (`scripts/screenshots/budgets.json`, minutes; `SCENE_BUDGET=<minutes>` or `SCENE_BUDGET="name=minutes ..."` overrides it for a run): a scene over it, or one whose command fails, gets a screenshot and its last steps in the log, is ended, and the run goes on with the next scene; at the end the log lists the failed scenes with the `SCENES=` to take only them again, and the run exits with 1. The log says after each scene how long it took (`(name: N s of B min)`), from which the budgets are set (about three times that). The script describes each scene; it steers VS Code with clicks at fixed positions, so a layout change may need its coordinates adjusted.
 
+## Merging
+
+Release and feature branches merge into each other often (1.5 into 1.6, master into both), and most conflicts are two branches adding lines at the same place of a list. Two things keep these away:
+
+- **`CHANGELOG.md` merges as a union** (`.gitattributes`): when both sides added entries to the same section, git keeps both sides' lines instead of stopping with a conflict. Look at the result once: when both sides changed the *same* entry, both versions stay, one under the other, and one has to go by hand.
+- **The translation files are sorted by key** (`npm run sort:l10n`, see above): a new key goes in its place, so two branches seldom add at the same spot.
+
+Union is only for the changelog. It never reports a conflict, it just keeps every line of both sides; in code that means a silently wrong file (a statement twice, both versions of a changed line). In the JSON files (`package.json`, the l10n bundles, `budgets.json`) it also breaks the file: two entries added at the end both lose or both get the comma the last entry needs, and a key changed on both sides is there twice, which `JSON.parse` takes without a word (the last one wins). `docs/roadmap.md` and `docs/history.md` are edited in place (ticks, entries moved between sections), so a union would keep both the old and the new version of a line. There a real conflict is the better outcome.
+
 ## Releasing
 
 Publishing a new version is a GitHub Release plus a changelog entry; the accounts and tokens are a one-time setup. Everything, including what to do when a run fails, is in [RELEASING.md](RELEASING.md).
