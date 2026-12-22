@@ -67,7 +67,7 @@ try {
         const first = await modal(win, 30);
         check('the question offers Cancel', !!first && first.buttons.includes('Cancel'), JSON.stringify(first?.buttons));
         await first?.press('Cancel');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: Cancel writes nothing, so there is no state to wait for; the file must still be as it was after it
         check('Cancel writes nothing', props() === originalProps, props());
         await contextMenuOn(win, serilog, ['Block Updates']);
         const question = await modal(win, 30);
@@ -202,7 +202,7 @@ try {
         check('the details name the range', /Updates stay inside the version range \[13\.0\.1,13\.0\.3\)/.test(await text(manager)), (await text(manager)).slice(0, 800));
         const dropdown = manager.getByText('Version:', { exact: true }).locator('xpath=following-sibling::*[1]');
         await dropdown.locator('.vscrui-checkbox__trigger').click();
-        await win.waitForTimeout(300);
+        await until(win, async () => await dropdown.locator('.vscrui-checkbox__listbox__item').count() > 0, 10);
         const offered = (await dropdown.locator('.vscrui-checkbox__listbox__item').allInnerTexts()).map(v => v.trim()).filter(Boolean);
         await win.keyboard.press('Escape');
         check('the version list offers only the versions inside the range', offered.some(v => /^13\.0\.2/.test(v)) && offered.some(v => /^13\.0\.1/.test(v)) && !offered.some(v => /13\.0\.3/.test(v)), JSON.stringify(offered));
