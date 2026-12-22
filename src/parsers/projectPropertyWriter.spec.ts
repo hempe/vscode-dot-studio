@@ -277,6 +277,16 @@ describe('setTargetFrameworks', () => {
         expect(await parseTargetFrameworks(result.text)).toEqual(['net10.0']);
     });
 
+    it('switches the tag on its own line, both ways: nothing else of the file changes', () => {
+        const multi = setTargetFrameworks(simple, ['net9.0', 'net10.0']);
+        expect(multi.text).toBe(simple.replace('<TargetFramework>net10.0</TargetFramework>', '<TargetFrameworks>net9.0;net10.0</TargetFrameworks>'));
+        const back = setTargetFrameworks(multi.text, ['net10.0']);
+        expect(back.text).toBe(simple);
+        // CRLF and a tab-indented file the same
+        const crlf = simple.replace(/\n/g, '\r\n').replace(/ {4}/g, '\t\t').replace(/ {2}/g, '\t');
+        expect(setTargetFrameworks(crlf, ['net8.0', 'net10.0']).text).toBe(crlf.replace('<TargetFramework>net10.0</TargetFramework>', '<TargetFrameworks>net8.0;net10.0</TargetFrameworks>'));
+    });
+
     it('round-trips through the reader', async () => {
         for (const frameworks of [['net10.0'], ['net8.0', 'net9.0', 'net10.0']]) {
             const result = setTargetFrameworks(simple, frameworks);

@@ -120,7 +120,7 @@ describe('buildAddEdit', () => {
         expect(edit.profiles.grpc).toEqual({
             commandName: 'Project',
             launchBrowser: false,
-            dotnetRunMessages: false,
+            dotnetRunMessages: true,
             environmentVariables: {},
         });
         expect(edit.renames).toBe(undefined);

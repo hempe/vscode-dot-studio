@@ -300,4 +300,125 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
         expect(read('Shop.Web/Program.cs')).toBe(webProgram);
         expect(startup).toBeUndefined();
     });
+    it('without a solution: says so', async () => {
+        deps.solution = () => undefined;
+        await addAspireOrchestratorSupport(webProject('Shop.Web'), deps);
+        expect(ui.errors).toEqual(['No solution is currently open']);
+        expect(commands).toEqual([]);
+    });
+
+    it('a library: refused, it is neither web nor worker', async () => {
+        const lib = write('Shop.Lib/Shop.Lib.csproj', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        solutionProjects.push(lib);
+        await addAspireOrchestratorSupport(lib, deps);
+        expect(ui.infos).toEqual(['.NET Aspire orchestration is added to web and worker projects; Shop.Lib is neither.']);
+        expect(commands).toEqual([]);
+    });
+
+    describe('a solution with several AppHosts or ServiceDefaults', () => {
+        const appHostProject = (name: string) => {
+            const file = write(`${name}/${name}.csproj`, '<Project Sdk="Aspire.AppHost.Sdk/13.0.0">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
+            write(`${name}/Program.cs`, 'var builder = DistributedApplication.CreateBuilder(args);\n\nbuilder.Build().Run();\n');
+            solutionProjects.push(file);
+            return file;
+        };
+        const defaultsProject = (name: string) => {
+            const file = write(`${name}/${name}.csproj`, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <IsAspireSharedProject>true</IsAspireSharedProject>\n  </PropertyGroup>\n</Project>\n');
+            solutionProjects.push(file);
+            return file;
+        };
+
+        it('the user picks the AppHost and the ServiceDefaults (an AppHost without AppHost.cs gets it in Program.cs)', async () => {
+            appHostProject('A.AppHost');
+            appHostProject('B.AppHost');
+            defaultsProject('A.ServiceDefaults');
+            defaultsProject('B.ServiceDefaults');
+            const web = webProject('Shop.Web');
+
+            await addAspireOrchestratorSupport(web, deps);
+
+            // The mock picks the last of each list
+            expect(ui.picks).toEqual(['A.AppHost,B.AppHost', 'A.ServiceDefaults,B.ServiceDefaults']);
+            expect(commands).toEqual([
+                ['add', 'Shop.Web.csproj', 'reference', 'B.ServiceDefaults.csproj'],
+                ['add', 'B.AppHost.csproj', 'reference', 'Shop.Web.csproj'],
+            ]);
+            expect(read('B.AppHost/Program.cs')).toContain('builder.AddProject<Projects.Shop_Web>("shop-web");');
+            expect(read('A.AppHost/Program.cs')).not.toContain('Shop_Web');
+        });
+
+        it('cancelling either pick changes nothing', async () => {
+            const vscode = jest.requireMock('vscode');
+            appHostProject('A.AppHost');
+            appHostProject('B.AppHost');
+            defaultsProject('A.ServiceDefaults');
+            defaultsProject('B.ServiceDefaults');
+            const web = webProject('Shop.Web');
+
+            vscode.window.showQuickPick.mockImplementationOnce(async () => undefined);
+            await addAspireOrchestratorSupport(web, deps);
+            expect(commands).toEqual([]);
+
+            vscode.window.showQuickPick
+                .mockImplementationOnce(async (items: Array<{ label: string }>) => items[0])
+                .mockImplementationOnce(async () => undefined);
+            await addAspireOrchestratorSupport(web, deps);
+            expect(commands).toEqual([]);
+            expect(read('Shop.Web/Program.cs')).toBe(webProgram);
+        });
+    });
+
+    it('a failed template install: its output in an error, nothing created', async () => {
+        templatesInstalled = false;
+        deps.dotnet = async args => { commands.push(args); return { code: 1, output: '\nerror NU1301: Unable to load the service index\n' }; };
+        ui.answers = ['Install'];
+
+        await addAspireOrchestratorSupport(webProject('Shop.Web'), deps);
+
+        expect(commands).toEqual([['new', 'install', 'Aspire.ProjectTemplates']]);
+        expect(deps.forgetTemplates).toHaveBeenCalled();
+        expect(ui.errors).toEqual(['Installing the .NET Aspire project templates failed: error NU1301: Unable to load the service index']);
+    });
+
+    it('only the AppHost is missing: one project is named in the question; a failed AppHost creation stops before enlisting', async () => {
+        const defaults = write('Shop.ServiceDefaults/Shop.ServiceDefaults.csproj', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <IsAspireSharedProject>true</IsAspireSharedProject>\n  </PropertyGroup>\n</Project>\n');
+        solutionProjects.push(defaults);
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+        deps.dotnet = async args => { commands.push(args); return { code: 1, output: 'error: disk full' }; };
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        const { showInformationMessage } = jest.requireMock('vscode').window;
+        expect(showInformationMessage.mock.calls.at(-1)[1].detail)
+            .toBe('Creates the project Shop.AppHost with dotnet new and adds it to the solution, registers Shop.Web in the AppHost and references ServiceDefaults from it.');
+        expect(commands).toEqual([['new', 'aspire-apphost', '-n', 'Shop.AppHost', '-o', path.join(dir, 'Shop.AppHost')]]);
+        expect(ui.errors).toEqual(['Creating Shop.AppHost failed: error: disk full']);
+        expect(read('Shop.Web/Program.cs')).toBe(webProgram);
+        expect(startup).toBeUndefined();
+    });
+
+    it('a reference that cannot be added is an error; the rest is still done', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+        deps.addReference = async () => 'the project is locked';
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(ui.errors).toEqual(['The reference from Shop.Web to Shop.ServiceDefaults could not be added: the project is locked']);
+        expect(read('Shop.AppHost/AppHost.cs')).toContain('builder.AddDotnetProject("shop-web", "../Shop.Web/Shop.Web.csproj");');
+        // No "registered" message next to the error
+        expect(ui.infos.filter(info => info.includes('is registered'))).toEqual([]);
+    });
+
+    it('a project registered already: says so', async () => {
+        const web = webProject('Shop.Web');
+        ui.answers = ['Add'];
+        await addAspireOrchestratorSupport(web, deps);
+        ui.infos = [];
+
+        await addAspireOrchestratorSupport(web, deps);
+
+        expect(ui.infos).toEqual(['Shop.Web was registered in Shop.AppHost already; it uses Shop.ServiceDefaults.']);
+    });
 });

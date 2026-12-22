@@ -6,9 +6,11 @@
 // - Polly (from the imported Packages.Extra.props) to 8.2.0: changed in that file, not in Directory.Packages.props
 // - Browse > Humanizer.Core > Install on GlobalOnly: a PackageReference without Version and a PackageVersion in Directory.Packages.props
 // - the same on Legacy (CPM off): a PackageReference with a Version attribute
-import { openSolutionExplorer, settle, modal, part, check, clearToasts } from './lib.mjs';
+// - Legacy (CPM off), test audit 1.6: Updates > Polly > 8.1.0 (not the newest) > Install writes Version="8.1.0" and Updates still offers 8.2.0;
+//   Installed > Humanizer.Core > Uninstall takes its PackageReference out; the solution builds afterwards
+import { openSolutionExplorer, settle, modal, part, check, clearToasts, sh } from './lib.mjs';
 import {
-    prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, chooseVersion, button, text, expandAfter, projectPackages, search,
+    prepareCpm, launch, until, closeEditors, openProjectManager, openTab, selectPackage, chooseVersion, button, text, expandAfter, projectPackages, search, packageRow,
 } from './cpm-lib.mjs';
 
 const PROPS = `<Project>
@@ -113,5 +115,34 @@ try {
         await installFromBrowse('Legacy');
         check('Legacy.csproj gets a PackageReference with a Version attribute', await until(win, async () => /<PackageReference Include="Humanizer\.Core" Version="2\.14\.1" \/>/.test(cpm.read('Legacy/Legacy.csproj')), 120), cpm.read('Legacy/Legacy.csproj'));
         check('Directory.Packages.props keeps one Humanizer.Core', (cpm.read('Directory.Packages.props').match(/Humanizer\.Core/g) ?? []).length === 1);
+    });
+
+    await part('Update and Uninstall on Legacy (CPM off)', async () => {
+        await clearToasts(win);
+        await closeEditors(win);
+        const legacy = () => cpm.read('Legacy/Legacy.csproj');
+        const manager = await openProjectManager(win, tree, 'Legacy');
+        await openTab(win, manager, 'Updates');
+        await selectPackage(win, manager, 'Polly');
+        await chooseVersion(win, manager, '8.1.0');
+        await button(manager, 'Install').click();
+        const asked = await modal(win, 3);
+        check('one project, no CPM: no question', !asked, asked?.text);
+        check('Updates > Polly > 8.1.0: Legacy.csproj gets Version="8.1.0"', await until(win, async () => /<PackageReference Include="Polly" Version="8\.1\.0" \/>/.test(legacy()), 120), legacy());
+        check('Directory.Packages.props is not changed by it', /<PackageVersion Include="Polly" Version="8\.1\.0" \/>/.test(cpm.read('Packages.Extra.props')) || !/Polly/.test(cpm.read('Directory.Packages.props')), cpm.read('Directory.Packages.props'));
+        check('Updates still offers Polly (8.2.0 is newer)', await until(win, async () => /Polly[\s\S]{0,200}8\.2\.0/.test(await text(manager)), 60), (await text(manager)).slice(0, 600));
+
+        await openTab(win, manager, 'Installed');
+        await selectPackage(win, manager, 'Humanizer.Core');
+        await button(manager, 'Uninstall').click();
+        await modal(win, 3).then(question => question?.press(question.buttons.find(b => /Uninstall|Remove|OK/.test(b)) ?? question.buttons[0]));
+        check('Installed > Humanizer.Core > Uninstall takes it out of Legacy.csproj', await until(win, async () => !/Humanizer/.test(legacy()) && /<\/Project>/.test(legacy()), 120), legacy());
+        check('the other projects keep it (GlobalOnly)', /Humanizer\.Core/.test(cpm.read('GlobalOnly/GlobalOnly.csproj')));
+        check('Installed no longer lists Humanizer.Core', await until(win, async () => await packageRow(manager, 'Humanizer.Core').count() === 0 && await packageRow(manager, 'Polly').count() === 1, 60), (await text(manager)).slice(0, 600));
+    });
+
+    await part('builds', async () => {
+        const out = await sh(cpm.ws, 'dotnet build Central.slnx --disable-build-servers -nologo -v q 2>&1');
+        check('the solution builds with what the manager wrote', /Build succeeded/i.test(out) && !/ error /i.test(out), out.slice(-1500));
     });
 } finally { await app.close(); cpm.feed.close(); }

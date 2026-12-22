@@ -23,6 +23,7 @@ import { t } from './i18n';
 import { FILE_GONE_MS } from './fileGone';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
+import { keepSolutionTextStyle } from '../services/solution/keepSolutionTextStyle';
 import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
 import { SolutionFileEditor } from '../parsers/solutionFileEditor';
 import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
@@ -780,8 +781,8 @@ export class Solution {
             }
             if (dotnetSlnAddHandles(projectPath)) {
                 try {
-                    await dotnetSlnAdd(this._solutionPath, [path.relative(solutionDir, projectPath)],
-                        solutionFolderPath ? ['--solution-folder', solutionFolderPath] : ['--in-root'], solutionDir);
+                    await keepSolutionTextStyle(this._solutionPath, () => dotnetSlnAdd(this._solutionPath, [path.relative(solutionDir, projectPath)],
+                        solutionFolderPath ? ['--solution-folder', solutionFolderPath] : ['--in-root'], solutionDir));
                 } catch (error) {
                     // A .NET project it refuses is refused; another type may still be written by us below
                     if (projectFileKind(projectPath) === 'dotnet') {
@@ -929,7 +930,7 @@ export class Solution {
 
             const { execFile } = require('child_process');
             const { promisify } = require('util');
-            await promisify(execFile)('dotnet', args, { cwd: solutionDir, timeout: 60000 });
+            await keepSolutionTextStyle(this._solutionPath, () => promisify(execFile)('dotnet', args, { cwd: solutionDir, timeout: 60000 }));
 
             log.debug(`Successfully removed project from solution: ${projectPath}`);
 

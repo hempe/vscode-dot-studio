@@ -293,6 +293,23 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
         expect(files.written[projectPath]).toContain('<TargetFramework>net10.0</TargetFramework>');
     });
 
+    it('a default set right after another write (MSBuild not asked again yet) waits for its answer instead of being refused', async () => {
+        const files = io({ [projectPath]: project }, { LangVersion: '12.0', DirectoryBuildPropsPath: '', DirectoryBuildTargetsPath: '' });
+        const service = new ProjectPropertiesService(projectPath, files);
+        await service.evaluate();
+        // The page still shows LangVersion editable (the state of the write before has not arrived)
+        expect(await Promise.all([service.setProperty('Nullable', 'disable'), service.setProperty('LangVersion', 'latest')])).toEqual([{ ok: true }, { ok: true }]);
+        expect(files.written[projectPath]).toContain('<Nullable>disable</Nullable>');
+        expect(files.written[projectPath]).toContain('<LangVersion>latest</LangVersion>');
+    });
+
+    it('a not verified value is still refused when MSBuild cannot answer', async () => {
+        const files = io({ [projectPath]: project }, undefined);
+        const service = new ProjectPropertiesService(projectPath, files);
+        expect(await service.setProperty('LangVersion', 'latest')).toMatchObject({ ok: false });
+        expect(files.written[projectPath]).toBeUndefined();
+    });
+
     it('serializes profile writes: two quick additions both land', async () => {
         const files = io({ [projectPath]: project });
         const service = new ProjectPropertiesService(projectPath, files);

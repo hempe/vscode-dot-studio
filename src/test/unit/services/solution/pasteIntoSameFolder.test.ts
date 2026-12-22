@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 const questions: string[] = [];
+const errors: string[] = [];
 
 jest.mock('vscode', () => {
     const nodeFs = require('fs');
@@ -22,7 +23,7 @@ jest.mock('vscode', () => {
         },
         window: {
             showWarningMessage: async (message: string) => { questions.push(message); return undefined; },
-            showErrorMessage: async () => undefined,
+            showErrorMessage: async (message: string) => { errors.push(message); return undefined; },
             showInformationMessage: async () => undefined,
         },
         l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_m, i) => String(args[Number(i)])) },
@@ -36,6 +37,7 @@ describe('pasteOne into the folder the item came from', () => {
     let dir: string;
     beforeEach(() => {
         questions.length = 0;
+        errors.length = 0;
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paste-same-'));
         fs.writeFileSync(path.join(dir, 'Program.cs'), 'class Program { }');
     });
@@ -61,6 +63,20 @@ describe('pasteOne into the folder the item came from', () => {
         const result = await pasteOne(path.join(dir, 'Models'), dir, 'copy');
         expect(result).toBe(path.join(dir, 'Models - Copy'));
         expect(fs.existsSync(path.join(dir, 'Models - Copy', 'Order.cs'))).toBe(true);
+    });
+
+    it('a folder into itself or a folder inside it is refused, as in Visual Studio, and nothing is copied', async () => {
+        fs.mkdirSync(path.join(dir, 'Models', 'Inner'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'Models', 'Order.cs'), '');
+        for (const target of [path.join(dir, 'Models'), path.join(dir, 'Models', 'Inner')]) {
+            for (const operation of ['copy', 'cut'] as const) {
+                errors.length = 0;
+                expect(await pasteOne(path.join(dir, 'Models'), target, operation)).toBeUndefined();
+                expect(errors).toEqual(["Cannot paste 'Models': the destination folder is a subfolder of the source folder."]);
+            }
+        }
+        expect(fs.readdirSync(path.join(dir, 'Models')).sort()).toEqual(['Inner', 'Order.cs']);
+        expect(fs.readdirSync(path.join(dir, 'Models', 'Inner'))).toEqual([]);
     });
 
     it('a cut changes nothing and asks nothing', async () => {

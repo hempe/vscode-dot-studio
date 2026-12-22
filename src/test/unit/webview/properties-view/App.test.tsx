@@ -131,6 +131,38 @@ describe('Properties tab', () => {
         ]);
     });
 
+    it('a value typed while MSBuild evaluates again (the field locked meanwhile) is written once it can be (#119)', () => {
+        const editable = { tag: 'PackageLicenseExpression', origin: 'default' as const, value: '', editable: true, canOverride: false };
+        const sent = setup(state({ properties: [editable] }));
+        page('Package');
+        const field = screen.getByLabelText('License expression') as HTMLInputElement;
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'MIT' } });
+        // Another field's change made the extension ask MSBuild again: undeclared fields are not verified until it answers
+        send({ type: 'state', state: state({ evaluation: 'pending', properties: [{ tag: 'PackageLicenseExpression', origin: 'unknown', value: '', editable: false, canOverride: true }] }) });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(field.value).toBe('MIT');
+        expect(sent.filter(r => r.type === 'setProperty' || r.type === 'overrideProperty')).toEqual([]);
+        // MSBuild answers: the field is the SDK's default again, and the typed value is written
+        send({ type: 'state', state: state({ properties: [editable] }) });
+        expect(sent.filter(r => r.type === 'setProperty')).toEqual([{ type: 'setProperty', tag: 'PackageLicenseExpression', value: 'MIT' }]);
+        fireEvent.blur(field);
+        expect(sent.filter(r => r.type === 'setProperty')).toHaveLength(1);
+    });
+
+    it('a value typed while MSBuild evaluates is dropped when the answer locks the field (inherited)', () => {
+        const editable = { tag: 'PackageLicenseExpression', origin: 'default' as const, value: '', editable: true, canOverride: false };
+        const sent = setup(state({ properties: [editable] }));
+        page('Package');
+        const field = screen.getByLabelText('License expression') as HTMLInputElement;
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'MIT' } });
+        send({ type: 'state', state: state({ evaluation: 'pending', properties: [{ tag: 'PackageLicenseExpression', origin: 'unknown', value: '', editable: false, canOverride: true }] }) });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        send({ type: 'state', state: state({ properties: [{ tag: 'PackageLicenseExpression', origin: 'inherited', value: 'Apache-2.0', editable: false, canOverride: true, inheritedFrom: { file: '/repo/Directory.Build.props', line: 3 } }] }) });
+        expect(sent.filter(r => r.type === 'setProperty' || r.type === 'overrideProperty')).toEqual([]);
+    });
+
     it('a new state does not overwrite what is being typed', () => {
         setup();
         const field = screen.getByLabelText('Assembly name') as HTMLInputElement;
