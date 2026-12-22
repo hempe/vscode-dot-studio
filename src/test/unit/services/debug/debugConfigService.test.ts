@@ -16,6 +16,8 @@ const env = {
     installed: { microsoftCSharp: false, aspireExtension: false },
     /** The AppHosts the Aspire hints were shown for */
     hintsShown: [] as string[],
+    /** VS Code's view of launch.json (configuration `launch`); undefined: not readable, nothing to wait for */
+    launchConfigurations: undefined as unknown,
 };
 
 const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
@@ -23,7 +25,7 @@ const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.ski
 jest.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
-        getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : fallback }),
+        getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : key === 'configurations' ? env.launchConfigurations : fallback }),
     },
     window: {
         showWarningMessage: async (message: string) => { env.warnings.push(message); },
@@ -58,6 +60,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         env.pickItems = undefined;
         env.configuration = 'Debug';
         env.console = undefined;
+        env.launchConfigurations = undefined;
         fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
         fs.mkdirSync(path.join(env.workspacePath, 'App'));
         projectPath = path.join(env.workspacePath, 'App', 'App.csproj');
@@ -106,6 +109,22 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         expect(fs.existsSync(`${launchJsonPath}.backup`)).toBe(false);
         expect(DebugConfigService.getStartupProject()).toBe(projectPath);
         expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+    });
+
+    // #105: F5 right after Set as Startup Project, before VS Code had read the new launch.json, got the C# extension's "Required assets" question
+    it('resolves only once VS Code has read the Startup configuration, after launch.json and tasks.json are written', async () => {
+        env.launchConfigurations = [];
+        let done = false;
+        const update = DebugConfigService.updateStartupConfiguration(projectPath).then(result => { done = true; return result; });
+        const deadline = Date.now() + 10000;
+        while (!(fs.existsSync(launchJsonPath) && /"Startup"/.test(fs.readFileSync(launchJsonPath, 'utf8'))) && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        expect(fs.readFileSync(tasksJsonPath, 'utf8')).toContain('StartupPreBuild');
+        await new Promise(resolve => setTimeout(resolve, 300));
+        expect(done).toBe(false);
+        env.launchConfigurations = [{ name: 'Startup' }];
+        expect(await update).toBe(true);
     });
 
     it.each([

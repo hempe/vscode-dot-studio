@@ -23,6 +23,7 @@ import { findChromiumBrowser } from './blazor/chromiumBrowser';
 import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
 import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, isAspireAppHostFile } from './aspire/aspireAppHost';
 import { installedExtensions, showAppHostHints } from './aspire/aspireHints';
+import { waitForLaunchConfiguration } from './launch/launchReload';
 export type { LaunchProfile } from './launch/launchProfiles';
 
 const log = logger('DebugConfigService');
@@ -320,6 +321,8 @@ export class DebugConfigService {
                 log.info(`Writing the startup profile to ${launchJsonPath}: ${names.join(', ')}`);
                 fs.writeFileSync(launchJsonPath, text, 'utf8');
             }
+            // Done once VS Code has read the compound, so F5 right after the choice starts it (#105)
+            await this.setActiveDebugConfiguration(workspaceFolder, 'Startup');
         } catch (error) {
             log.error('Error updating the startup profile configuration:', error);
         }
@@ -584,10 +587,14 @@ export class DebugConfigService {
     /**
      * Sets the active debug configuration in VS Code
      */
-    private static async setActiveDebugConfiguration(_workspaceFolder: vscode.WorkspaceFolder, configName: string): Promise<void> {
-        // Since we place the "Startup" configuration first in the launch.json array,
-        // VS Code will automatically select it as the default. No additional action needed.
-        log.info(`"${configName}" configuration is first in launch.json and will be selected by default`);
+    private static async setActiveDebugConfiguration(workspaceFolder: vscode.WorkspaceFolder, configName: string): Promise<void> {
+        // Since we place the "Startup" configuration first in the launch.json array, VS Code selects it as the default. It reads
+        // launch.json again only a moment after the write: done once it has, so F5 right after Set as Startup Project starts it (#105)
+        if (await waitForLaunchConfiguration(workspaceFolder, configName)) {
+            log.debug(`VS Code has read "${configName}" from launch.json`);
+        } else {
+            log.warn(`VS Code did not show "${configName}" from launch.json in time`);
+        }
     }
 
     /**
