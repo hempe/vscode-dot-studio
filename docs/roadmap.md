@@ -75,7 +75,7 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 
 **The architecture review's quick wins** (report: `docs/superpowers/plans/2026-12-20-architecture-review.md` on branch `docs/architecture-review`; a day or less each; the larger steps stay in 1.9)
 
-- [ ] **CI that means something**: of 381 runs since 2026-11-20, 66 failed, almost all on three unstable tests (`findAspireCli` mixing the host's path delimiter with a simulated Linux on Windows, the `centralPackageFiles` EBUSY test, the macOS machine-wide NuGet config tests); fixed so a red run is a real failure
+- [ ] **CI that means something**: of 381 runs since 2026-11-20, 66 failed, almost all on three unstable tests (`findAspireCli` mixing the host's path delimiter with a simulated Linux on Windows, fixed in 1.5 on 2026-12-22; the `centralPackageFiles` EBUSY test, the macOS machine-wide NuGet config tests); fixed so a red run is a real failure
 - [ ] **Tests that need dotnet are named so**, so a fast run (`npm run test:fast`) can leave them out
 - [ ] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it), `merge=union` for `CHANGELOG.md`
 - [ ] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test
