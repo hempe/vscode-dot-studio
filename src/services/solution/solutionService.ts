@@ -4,7 +4,7 @@ import * as path from 'path';
 import { SolutionFileParser } from '../../parsers/solutionFileParser';
 import { SolutionFile } from '../../types/solution';
 import { t } from '../../core/i18n';
-import { Solution } from '../../core/Solution';
+import { Solution, StartupReader } from '../../core/Solution';
 import { SolutionDiscovery } from './solutionDiscovery';
 import { logger } from '../../core/logger';
 import { checkOmniSharpForSlnx } from '../shared/csharpExtensionCheck';
@@ -56,6 +56,14 @@ export class SolutionService {
     private static switchDepth = 0;
     /** The active solution was disposed by an opening that has not set the new one yet: see `switching` */
     private static replacing = false;
+
+    /** Where every solution reads its startup project and framework: set at activation (debug), so this service does not import debug */
+    private static startupReader: StartupReader | undefined;
+
+    /** Set at activation, before a solution opens */
+    static setStartupReader(reader: StartupReader): void {
+        this.startupReader = reader;
+    }
 
     /** Set at activation */
     static setTemporaryRoot(root: string): void {
@@ -259,7 +267,7 @@ export class SolutionService {
             }
 
             // Create and initialize the Solution instance
-            const solution = new Solution(solutionPath, options);
+            const solution = new Solution(solutionPath, { ...options, startupReader: this.startupReader });
             // Its file was deleted and stayed gone: no longer the active solution (nothing works on a disposed one); it opens again when the file is back
             solution.onDidClose(() => this.solutionClosed(solution, requested, !!options.temporary));
             if (options.temporary) {

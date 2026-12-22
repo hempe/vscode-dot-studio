@@ -13,6 +13,7 @@ import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, St
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { t } from '../../core/i18n';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
+import { setStartupProject } from '../../services/debug/startupProject';
 
 const log = logger('StartupProjectsPanel');
 
@@ -153,7 +154,7 @@ export class StartupProjectsPanel {
                 break;
             case 'setSingle':
                 // The same path as "Set as Startup Project"; it also ends an active profile
-                await solution.setStartupProject(path.resolve(path.dirname(solutionPath), request.project));
+                await setStartupProject(solution, path.resolve(path.dirname(solutionPath), request.project));
                 break;
             case 'applyProfile':
             case 'deleteProfile': {

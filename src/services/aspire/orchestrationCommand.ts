@@ -13,6 +13,7 @@ import { centralAppHostVersion, isAspireAppHost } from '../debug/aspire/aspireAp
 import { showAppHostHints } from '../debug/aspire/aspireHints';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { SolutionService } from '../solution/solutionService';
+import { setStartupProject } from '../debug/startupProject';
 import {
     addServiceDefaultsCalls, appHostRegistrationStyle, isServiceDefaultsProject, orchestrationProjectNames, orchestrationServiceKind,
     registerInAppHost, templateFramework,
@@ -51,7 +52,7 @@ const defaultDeps: OrchestrationDeps = {
             solutionPath: solution.solutionPath,
             projectPaths: () => [...solution.projects.keys()],
             addProject: projectPath => solution.addProject(projectPath),
-            setStartupProject: (projectPath, ask, profile) => solution.setStartupProject(projectPath, ask, profile),
+            setStartupProject: (projectPath, ask, profile) => setStartupProject(solution, projectPath, ask, profile),
         };
     },
     readTemplates: cwd => readTemplates(cwd, vscode.env.language),

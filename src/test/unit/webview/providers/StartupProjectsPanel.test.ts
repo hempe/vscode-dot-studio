@@ -109,6 +109,8 @@ jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
         chooseProfile: (...args: unknown[]) => (mockChooseProfile as any)(...args),
     },
 }));
+const mockSetStartupProject = jest.fn(async (_solution: unknown, _project: string) => undefined);
+jest.mock('../../../../services/debug/startupProject', () => ({ setStartupProject: (solution: unknown, project: string) => mockSetStartupProject(solution, project) }));
 const mockRefreshStartup = jest.fn(async () => undefined);
 jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({
     currentSingle: () => ({ projectPath: 'single' }),
@@ -126,7 +128,6 @@ function fakeSolution(name: string) {
         solutionPath,
         configurationProjects: [{ path: 'Web/Web.csproj' }, { path: 'Lib/Lib.csproj' }, { path: 'Worker/Worker.csproj' }],
         getProject: (absolute: string) => ({ isExecutable: !absolute.endsWith('Lib.csproj') }),
-        setStartupProject: jest.fn(async () => undefined),
         onDidChange: (listener: Listener) => mockOn(`solution:${name}`)(listener),
     };
 }
@@ -230,7 +231,7 @@ describe('Configure Startup Projects tab', () => {
     it('sets the single startup project like "Set as Startup Project"', async () => {
         StartupProjectsPanel.show();
         await panel().receive({ type: 'setSingle', project: 'Web/Web.csproj' });
-        expect(mockSolution.setStartupProject).toHaveBeenCalledWith(path.join(ROOT, 'Web', 'Web.csproj'));
+        expect(mockSetStartupProject).toHaveBeenCalledWith(mockSolution, path.join(ROOT, 'Web', 'Web.csproj'));
         expect(lastState()).toBeDefined();
     });
 
