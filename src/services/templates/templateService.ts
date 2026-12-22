@@ -13,7 +13,7 @@ import { BUILTIN_ITEMS, FSHARP_ITEMS, builtinItemContent, fsharpItemContent, ite
 import { PLAIN_FILES, plainFileName, solutionItemFile, solutionItemTemplates } from './solutionItemTemplates';
 import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommonFramework, solutionLayout } from './newProject';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
-import { keepSolutionTextStyle } from '../solution/keepSolutionTextStyle';
+import { keepSolutionTextStyle } from '../shared/keepSolutionTextStyle';
 import { t } from '../../core/i18n';
 import { itemNameProblem } from '../project/itemNames';
 import { projectFileKind } from '../../parsers/projectKind';
