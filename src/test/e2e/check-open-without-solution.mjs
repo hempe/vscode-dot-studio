@@ -6,11 +6,11 @@
 // state (Create New Project... / Open Solution...; since 2026-11-03 it is there in every folder). A solution created in the folder turns
 // the .NET features on: the Error List, Ctrl+F5 is the extension's, the tree shows the solution.
 // Not covered: a file opened without a folder (the window reloads; unit tests and manual-testing.md).
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, answerInput, answerFileDialog, modal, settle, check, part, runCommand, findFrame,
-    quickInput, waitForToast, clearToasts, sh, tempRoot,
+    quickInput, waitForToast, clearToasts, sh, tempRoot, waitForFileContent,
 } from './lib.mjs';
 
 await part('temporary solution', async () => {
@@ -50,9 +50,7 @@ try {
     const saved = join(ws.folder, 'Contoso.slnx');
     // On Windows the file cannot be read while dotnet sln add writes it (EBUSY: it opens the file without sharing, run 50408482202):
     // such a read counts as not written yet
-    const readSaved = () => { try { return readFileSync(saved, 'utf8'); } catch (error) { if (['EBUSY', 'EPERM', 'ENOENT'].includes(error.code)) return ''; throw error; } };
-    for (let i = 0; i < 60 && !/Libs/.test(readSaved()); i++) await win.waitForTimeout(500);
-    const xml = readSaved();
+    const { text: xml } = await waitForFileContent(saved, /Libs[\s\S]*<\/Solution>/);
     check('Save writes Contoso.slnx next to the projects, with the projects', /src\/Shop\.Core\/Shop\.Core\.csproj/.test(xml) && /Shop\.Web\.csproj/.test(xml), xml);
     check('and the new solution folder in it', /<Folder Name="\/Libs\/"/.test(xml), xml);
     await settle(win, tree);

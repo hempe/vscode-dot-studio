@@ -101,13 +101,13 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 ## CI
 
-- **CI** (every push and pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux, Windows and macOS, then a `.vsix`.
+- **CI** (every push and pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux and Windows, then a `.vsix`; macOS (slow to get a runner) only for pull requests, pushes to master, and by hand (Actions > CI > Run workflow, tick macos) while fixing a macOS problem.
 - **C# extension check** (every night): the refactorings in the language server of the newest Microsoft C# extension (stable and pre-release) and the Open VSX one.
 - **Playwright checks** (started by hand): every check above as its own job on Ubuntu and Windows.
 
 ## Screenshots
 
-`scripts/screenshots/capture.sh ["Theme"]` captures every image in `docs/images/` in a virtual display, so it doesn't disturb your desktop. Rerun it after UI or theme changes. It needs Linux with Xvfb, xdotool and ImageMagick (Arch: `pacman -S xorg-server-xvfb xdotool imagemagick`), `code-oss` or `code` (`CODE=code`), a C# extension and a built extension. `SCENES="nuget publish"` captures only some. The script describes each scene; it steers VS Code with clicks at fixed positions, so a layout change may need its coordinates adjusted.
+`scripts/screenshots/capture.sh ["Theme"]` captures every image in `docs/images/` in a virtual display, so it doesn't disturb your desktop. Rerun it after UI or theme changes. It needs Linux with Xvfb, xdotool and ImageMagick (Arch: `pacman -S xorg-server-xvfb xdotool imagemagick`), `code-oss` or `code` (`CODE=code`), a C# extension and a built extension. `SCENES="nuget publish"` captures only some. Each scene has a time budget (`scripts/screenshots/budgets.json`, minutes; `SCENE_BUDGET=<minutes>` or `SCENE_BUDGET="name=minutes ..."` overrides it for a run): a scene over it, or one whose command fails, gets a screenshot and its last steps in the log, is ended, and the run goes on with the next scene; at the end the log lists the failed scenes with the `SCENES=` to take only them again, and the run exits with 1. The log says after each scene how long it took (`(name: N s of B min)`), from which the budgets are set (about three times that). The script describes each scene; it steers VS Code with clicks at fixed positions, so a layout change may need its coordinates adjusted.
 
 ## Releasing
 
