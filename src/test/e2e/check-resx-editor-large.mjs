@@ -33,7 +33,7 @@ try {
             for (const frame of win.frames()) {
                 if (await frame.locator('.rx-header h1').innerText({ timeout: 200 }).catch(() => '') === 'Strings.resx') editor = frame;
             }
-            if (!editor) await win.waitForTimeout(500);
+            if (!editor) await win.waitForTimeout(500); // deliberate: the poll interval of the loop that looks for the editor frame (60 tries, 30 s)
         }
         check('Strings.resx opens in the resource editor', !!editor);
         const shown = await editor?.waitForFunction(count => document.querySelectorAll('tbody tr').length === count, COUNT, { timeout: 30000 }).then(() => true, () => false);
