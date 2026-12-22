@@ -14,6 +14,7 @@ import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
+import { watchFiles } from './services/shared/watchFiles';
 import { isExcludedProjectFile } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
@@ -627,25 +628,15 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Watch only solution and project files (any MSBuild project: `*.*proj`) to reduce load
     // App.SLN too (#101: Windows file systems ignore case, the glob does not everywhere)
-    const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.[sS][lL][nN]*');
-    const projectWatcher = vscode.workspace.createFileSystemWatcher(PROJECT_FILE_GLOB);
-
-    // Set up handlers for both watchers
-    solutionWatcher.onDidCreate((uri) => handleFileChange(uri, 'created'));
-    solutionWatcher.onDidChange((uri) => handleFileChange(uri, 'changed'));
-    solutionWatcher.onDidDelete((uri) => handleFileChange(uri, 'deleted'));
-
-    projectWatcher.onDidCreate((uri) => handleFileChange(uri, 'created'));
-    projectWatcher.onDidChange((uri) => handleFileChange(uri, 'changed'));
-    projectWatcher.onDidDelete((uri) => handleFileChange(uri, 'deleted'));
-
+    // The watchers and their listeners are released with the extension (watchFiles adds them to the subscriptions)
+    watchFiles('**/*.[sS][lL][nN]*', handleFileChange, context.subscriptions);
+    watchFiles(PROJECT_FILE_GLOB, handleFileChange, context.subscriptions);
 
     // Launch profiles: the startup configuration follows its launchSettings.json, and the tree shows
     // "Set Launch Profile..." only while the startup project has several profiles
     // The startup project (and launch profile) in the status bar, like Visual Studio's start button
     const startupStatusBar = registerStartupStatusBar();
     context.subscriptions.push(startupStatusBar);
-    const launchSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
         if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
@@ -658,12 +649,9 @@ export function activate(context: vscode.ExtensionContext) {
         solutionWebviewProvider.refresh();
         startupStatusBar.refresh();
     };
-    launchSettingsWatcher.onDidCreate(handleLaunchSettingsChange);
-    launchSettingsWatcher.onDidChange(handleLaunchSettingsChange);
-    launchSettingsWatcher.onDidDelete(handleLaunchSettingsChange);
+    watchFiles('**/Properties/launchSettings.json', handleLaunchSettingsChange, context.subscriptions);
 
     // Directory.Build.props/targets change what every project below contains, Directory.Packages.props its package versions
-    const buildPropsWatcher = vscode.workspace.createFileSystemWatcher('**/Directory.{Build.props,Build.targets,Packages.props}');
     const handleBuildPropsChange = async (uri: vscode.Uri) => {
         if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
@@ -677,15 +665,7 @@ export function activate(context: vscode.ExtensionContext) {
         // Directory.Packages.props: only the projects it applies to (#59); Directory.Build.props/targets: every project
         await (/^Directory\.Packages\.props$/i.test(path.basename(uri.fsPath)) ? reevaluateProjectsUsing([uri.fsPath]) : reevaluateAllProjects());
     };
-    buildPropsWatcher.onDidCreate(handleBuildPropsChange);
-    buildPropsWatcher.onDidChange(handleBuildPropsChange);
-    buildPropsWatcher.onDidDelete(handleBuildPropsChange);
-
-    // Add watchers to subscriptions
-    context.subscriptions.push(solutionWatcher);
-    context.subscriptions.push(projectWatcher);
-    context.subscriptions.push(launchSettingsWatcher);
-    context.subscriptions.push(buildPropsWatcher);
+    watchFiles('**/Directory.{Build.props,Build.targets,Packages.props}', handleBuildPropsChange, context.subscriptions);
 
     logger.info('.NET Extension activation complete!');
 }

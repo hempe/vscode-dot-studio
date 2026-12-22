@@ -64,7 +64,10 @@ const noStartup: StartupReader = { project: () => null, framework: () => null };
 export class Solution {
     private _disposables: vscode.Disposable[] = [];
     private _changeEmitter = new vscode.EventEmitter<void>();
-    private _fileWatcher?: vscode.FileSystemWatcher;
+    /** The solution file's watcher and its listeners: replaced together when the solution moves to another file (`retarget`) */
+    private _fileWatch: vscode.Disposable[] = [];
+    /** Per project: the forwarding of its events, released when the project is */
+    private _projectSubscriptions = new Map<string, vscode.Disposable[]>();
     private _launchJsonWatcher?: vscode.FileSystemWatcher;
     private _solutionFile?: SolutionFile;
     private _solutionText = '';
@@ -194,7 +197,6 @@ export class Solution {
         this._solutionPath = solutionPath;
         this._temporary = false;
         this._handler = createSolutionFileHandler(solutionPath);
-        this._fileWatcher?.dispose();
         this.setupFileWatcher();
         await this.parseSolutionFile();
         this._shownConfigurationKey = this.configurationKey();
@@ -256,18 +258,29 @@ export class Solution {
     }
 
     private setupFileWatcher(): void {
+        disposeAll(this._fileWatch);
         // Watch the solution file for changes: a pattern on its folder (its path as a string would be a glob, which a folder named
         // "App [old]" or "{copy}" never matches, and VS Code drops events outside the workspace for string patterns)
-        this._fileWatcher = vscode.workspace.createFileSystemWatcher(
+        const watcher = vscode.workspace.createFileSystemWatcher(
             new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), globLiteral(path.basename(this._solutionPath))));
 
         // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
         // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution
-        this._fileWatcher.onDidCreate(this.handleSolutionFileChanged, this, this._disposables);
-        this._fileWatcher.onDidChange(this.handleSolutionFileChanged, this, this._disposables);
-        this._fileWatcher.onDidDelete(this.handleSolutionFileDeleted, this, this._disposables);
+        watcher.onDidCreate(this.handleSolutionFileChanged, this, this._fileWatch);
+        watcher.onDidChange(this.handleSolutionFileChanged, this, this._fileWatch);
+        watcher.onDidDelete(this.handleSolutionFileDeleted, this, this._fileWatch);
 
-        this._disposables.push(this._fileWatcher);
+        this._fileWatch.push(watcher);
+    }
+
+    /** A project leaves the solution (or the solution closes): it and the forwarding of its events are released */
+    private disposeProject(projectPath: string, project: Project): void {
+        const subscriptions = this._projectSubscriptions.get(projectPath);
+        if (subscriptions) {
+            disposeAll(subscriptions);
+            this._projectSubscriptions.delete(projectPath);
+        }
+        project.dispose();
     }
 
     private setupLaunchJsonWatcher(): void {
@@ -578,7 +591,7 @@ export class Solution {
             if (keepExisting && wanted.get(projectPath) === project.name) {
                 continue;
             }
-            project.dispose();
+            this.disposeProject(projectPath, project);
             this._projects.delete(projectPath);
         }
 
@@ -597,11 +610,13 @@ export class Solution {
                         () => [...this._projects.keys()], () => this.getActiveFramework());
 
                     // Subscribe to project changes
-                    project.onDidChange(() => {
-                        log.debug(`Project ${project.name} changed, forwarding to solution`);
-                        this._changeEmitter.fire(); // Forward to solution listeners
-                    });
-                    project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath));
+                    this._projectSubscriptions.set(absolutePath, [
+                        project.onDidChange(() => {
+                            log.debug(`Project ${project.name} changed, forwarding to solution`);
+                            this._changeEmitter.fire(); // Forward to solution listeners
+                        }),
+                        project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath)),
+                    ]);
 
                     this._projects.set(absolutePath, project);
 
@@ -1026,8 +1041,8 @@ export class Solution {
         this._launchJsonDebouncer.dispose();
 
         // Dispose all projects
-        for (const project of this._projects.values()) {
-            project.dispose();
+        for (const [projectPath, project] of this._projects) {
+            this.disposeProject(projectPath, project);
         }
         this._projects.clear();
 
@@ -1039,10 +1054,8 @@ export class Solution {
         this._closeEmitter.dispose();
 
         // Dispose file watcher and other disposables
-        for (const disposable of this._disposables) {
-            disposable.dispose();
-        }
-        this._disposables = [];
+        disposeAll(this._fileWatch);
+        disposeAll(this._disposables);
 
         this._isInitialized = false;
     }
@@ -1097,5 +1110,12 @@ export class Solution {
 
         await Promise.all(refreshPromises);
         log.debug('All project file trees refreshed');
+    }
+}
+
+/** Disposes each and empties the list (it can be filled again) */
+function disposeAll(disposables: vscode.Disposable[]): void {
+    for (const disposable of disposables.splice(0)) {
+        disposable.dispose();
     }
 }
