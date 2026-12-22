@@ -1,0 +1,180 @@
+// The scenario: chapter modules (scenario/NN-*.mjs, side/*.mjs) loaded, checked against the module shape of the 1.9 plan (section 2)
+// and put in order; the run plan (CHAPTERS, START) on top of it. No Playwright here: src/test/unit/e2e/chainRunner.test.ts loads it.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'leaves', 'steps', 'launch', 'editors']);
+const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour']);
+const TOUR_KEYS = new Set(['do', 'expect', 'doc']);
+const EXPECT_KEYS = new Set(['id', 'check']);
+const CAPTURE_KEYS = new Set(['file', 'crop', 'gif']);
+const GIF_KEYS = new Set(['until']);
+/** The crop regions a capture can name (capture.mjs maps them to parts of the window); joined with + for their union */
+export const REGIONS = ['window', 'tree', 'sidebar', 'editor', 'panel', 'statusbar', 'activitybar', 'quickinput', 'dialog', 'notifications'];
+/** Where a chapter can start: a fixture (a fresh workspace) or the checkpoint an earlier chapter left */
+export const FIXTURES = ['empty', 'contoso'];
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SIDE_ID = /^S-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isMain = id => Number.isInteger(id) && id >= 0;
+
+const unknownKeys = (object, allowed) => Object.keys(object ?? {}).filter(key => !allowed.has(key));
+
+/**
+ * Checks the chapter modules (`parts`: [{ file, chapter }], the default exports) and joins the files of one chapter (02a-, 02b-) in file
+ * order. Returns { errors: [text], chapters: [{ id, title, from, leaves, launch, editors, steps, files }] } with the main chapters in id
+ * order, then the side tours by name.
+ */
+export function validateScenario(parts) {
+    const errors = [];
+    const byId = new Map();
+    const sorted = [...parts].sort((a, b) => a.file.localeCompare(b.file));
+    for (const { file, chapter } of sorted) {
+        const where = `${file}: chapter ${chapter?.id}`;
+        if (!chapter || typeof chapter !== 'object') { errors.push(`${file}: exports no chapter (export default { id, title, from, steps })`); continue; }
+        for (const key of unknownKeys(chapter, CHAPTER_KEYS)) errors.push(`${where}: unknown key "${key}"`);
+        if (!isMain(chapter.id) && !SIDE_ID.test(String(chapter.id))) errors.push(`${where}: id must be a chapter number or S-<name>`);
+        if (typeof chapter.title !== 'string' || !chapter.title) errors.push(`${where}: no title`);
+        if (!Array.isArray(chapter.steps)) { errors.push(`${where}: steps must be a list`); continue; }
+        if (chapter.editors !== undefined && !(Array.isArray(chapter.editors) && chapter.editors.every(e => typeof e === 'string'))) errors.push(`${where}: editors must be a list of paths in the workspace`);
+        if (chapter.launch !== undefined && (typeof chapter.launch !== 'object' || chapter.launch === null)) errors.push(`${where}: launch must be launch()'s options`);
+        const joined = byId.get(chapter.id);
+        if (joined) {
+            if (chapter.from !== joined.from) errors.push(`${where}: from ${JSON.stringify(chapter.from)} differs from ${JSON.stringify(joined.from)} of ${joined.files[0]}`);
+            joined.files.push(file);
+            joined.steps.push(...chapter.steps);
+            if (chapter.leaves) joined.leaves = chapter.leaves;
+            if (chapter.editors) joined.editors = chapter.editors;
+        } else {
+            byId.set(chapter.id, { id: chapter.id, title: chapter.title, from: chapter.from, leaves: chapter.leaves, launch: chapter.launch, editors: chapter.editors ?? [], steps: [...chapter.steps], files: [file] });
+        }
+    }
+    const chapters = [...byId.values()].sort((a, b) => isMain(a.id) && isMain(b.id) ? a.id - b.id : isMain(a.id) ? -1 : isMain(b.id) ? 1 : String(a.id).localeCompare(String(b.id)));
+
+    const stepIds = new Set();
+    const assertionIds = new Set();
+    for (const chapter of chapters) {
+        const where = `chapter ${chapter.id}`;
+        const from = String(chapter.from ?? '');
+        const checkpoint = /^checkpoint-(.+)$/.exec(from);
+        if (checkpoint) {
+            const earlier = chapters.find(c => String(c.id) === checkpoint[1]);
+            if (!earlier || !isMain(earlier.id) || (isMain(chapter.id) && earlier.id >= chapter.id)) errors.push(`${where}: from ${from}, but no earlier chapter ${checkpoint[1]}`);
+        } else if (!FIXTURES.includes(from)) {
+            errors.push(`${where}: from ${JSON.stringify(chapter.from)} is not ${FIXTURES.join(', ')} or checkpoint-<id>`);
+        }
+        chapter.steps.forEach((step, index) => {
+            const id = step?.id;
+            const at = `step ${id}`;
+            if (!new RegExp(`^${String(chapter.id).replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}\\.[1-9]\\d*$`).test(String(id))) errors.push(`${at}: step ID ${id} is not <chapter>.<n> of ${where}`);
+            if (stepIds.has(id)) errors.push(`duplicate step ID ${id}`);
+            stepIds.add(id);
+            for (const key of unknownKeys(step, STEP_KEYS)) errors.push(`${at}: unknown key "${key}"`);
+            if (typeof step.title !== 'string' || !step.title) errors.push(`${at}: no title`);
+            if (!(typeof step.budget === 'number' && step.budget > 0)) errors.push(`${at}: budget must be a positive number of seconds`);
+            if (step.run !== undefined && typeof step.run !== 'function') errors.push(`${at}: run must be a function`);
+            if (step.expect !== undefined && !Array.isArray(step.expect)) errors.push(`${at}: expect must be a list`);
+            if (!step.run && !(step.expect?.length)) errors.push(`${at}: has neither run nor expect`);
+            if (step.detour !== undefined && typeof step.detour !== 'boolean') errors.push(`${at}: detour must be true or false`);
+            if (step.tour !== undefined) {
+                for (const key of unknownKeys(step.tour, TOUR_KEYS)) errors.push(`${at}: tour: unknown key "${key}"`);
+                for (const key of ['do', 'expect']) if (typeof step.tour?.[key] !== 'string') errors.push(`${at}: tour: ${key} must be Markdown text`);
+            }
+            for (const assertion of Array.isArray(step.expect) ? step.expect : []) {
+                const aid = assertion?.id;
+                for (const key of unknownKeys(assertion, EXPECT_KEYS)) errors.push(`assertion ${aid}: unknown key "${key}"`);
+                const slash = String(aid).indexOf('/');
+                if (slash < 0 || String(aid).slice(0, slash) !== String(id) || !SLUG.test(String(aid).slice(slash + 1))) errors.push(`${at}: assertion ID ${aid} is not ${id}/<slug>`);
+                if (assertionIds.has(aid)) errors.push(`duplicate assertion ID ${aid}`);
+                assertionIds.add(aid);
+                if (typeof assertion?.check !== 'function') errors.push(`assertion ${aid}: check must be a function`);
+            }
+            if (step.capture !== undefined) {
+                const capture = step.capture;
+                for (const key of unknownKeys(capture, CAPTURE_KEYS)) errors.push(`${at}: capture: unknown key "${key}"`);
+                if (typeof capture?.file !== 'string' || !/\.(png|gif)$/.test(capture.file)) errors.push(`${at}: capture: file must be a .png or .gif path`);
+                for (const region of String(capture?.crop ?? 'window').split('+')) if (!REGIONS.includes(region)) errors.push(`${at}: capture: unknown region "${region}"`);
+                if (capture?.gif !== undefined) {
+                    for (const key of unknownKeys(capture.gif, GIF_KEYS)) errors.push(`${at}: capture: gif: unknown key "${key}"`);
+                    if (!String(capture.file).endsWith('.gif')) errors.push(`${at}: capture: gif only for a .gif file`);
+                    const until = capture.gif?.until;
+                    const later = chapter.steps.slice(index + 1).some(s => s?.id === until);
+                    if (until !== undefined && !later) errors.push(`${at}: capture: gif.until ${until} is no later step of ${where}`);
+                }
+            }
+        });
+    }
+    return { errors, chapters };
+}
+
+/** CHAPTERS: "2-4", "0,2,5-6", "S-chinese,3" -> the ids in that order */
+export function parseChapterList(spec) {
+    const ids = [];
+    for (const piece of String(spec ?? '').split(',').map(p => p.trim()).filter(Boolean)) {
+        const range = /^(\d+)\s*-\s*(\d+)$/.exec(piece);
+        if (range) for (let i = Number(range[1]); i <= Number(range[2]); i++) ids.push(i);
+        else ids.push(/^\d+$/.test(piece) ? Number(piece) : piece);
+    }
+    return ids;
+}
+
+/** The chapters from the start of the chain to `id`, following `from` back to a fixture: [1, 2] for checkpoint-2 */
+function chainTo(chapters, id) {
+    const path = [];
+    for (let current = chapters.find(c => c.id === id); current; ) {
+        path.unshift(current);
+        const checkpoint = /^checkpoint-(.+)$/.exec(String(current.from));
+        current = checkpoint ? chapters.find(c => String(c.id) === checkpoint[1]) : undefined;
+    }
+    return path;
+}
+
+const checkpointOf = chapter => { const m = /^checkpoint-(.+)$/.exec(String(chapter.from)); return m ? (/^\d+$/.test(m[1]) ? Number(m[1]) : m[1]) : null; };
+
+/**
+ * What a run does: { restore, prefix, run }. `run`: the chapters asked for (CHAPTERS, default every main chapter from 1, or chapter 0
+ * when it is the only one), from START on. Their first one needs the checkpoint of its `from`: `restore` is that chapter's id when
+ * `hasCheckpoint(id)` says a saved one fits, otherwise `prefix` lists the chapters that make it, run first. Each entry is { chapter }.
+ */
+export function planRun(chapters, { chapters: spec, start, hasCheckpoint = () => false } = {}) {
+    const asked = parseChapterList(spec);
+    const main = chapters.filter(c => isMain(c.id));
+    let selected = asked.length
+        ? asked.map(id => chapters.find(c => c.id === id)).filter(Boolean)
+        : (main.some(c => c.id >= 1) ? main.filter(c => c.id >= 1) : main);
+    if (start !== undefined && start !== '' && start !== null) selected = selected.filter(c => !isMain(c.id) || c.id >= Number(start));
+    const first = selected[0];
+    const needed = first ? checkpointOf(first) : null;
+    let restore = null;
+    let prefix = [];
+    if (needed !== null) {
+        if (hasCheckpoint(needed)) restore = needed;
+        else prefix = chainTo(chapters, needed);
+    }
+    return { restore, prefix: prefix.map(chapter => ({ chapter })), run: selected.map(chapter => ({ chapter })) };
+}
+
+/** The scenario's files: scenario/*.mjs and side/*.mjs below `dir`, by name */
+export function scenarioFiles(dir) {
+    const list = sub => existsSync(join(dir, sub)) ? readdirSync(join(dir, sub)).filter(n => n.endsWith('.mjs')).sort().map(n => `${sub}/${n}`) : [];
+    return [...list('scenario'), ...list('side')];
+}
+
+/** Imports and validates the scenario below `dir` (the chain folder, or CHAIN_SCENARIO_DIR); throws with every error */
+export async function loadScenario(dir) {
+    const parts = [];
+    for (const file of scenarioFiles(dir)) {
+        const module = await import(pathToFileURL(join(dir, file)).href);
+        parts.push({ file, chapter: module.default, text: readFileSync(join(dir, file), 'utf8') });
+    }
+    const { errors, chapters } = validateScenario(parts);
+    if (errors.length) throw new Error(`the scenario has errors:\n  ${errors.join('\n  ')}`);
+    for (const chapter of chapters) chapter.texts = chapter.files.map(file => ({ name: file, text: parts.find(p => p.file === file).text }));
+    return chapters;
+}
+
+/** The files (name, text) of the chapters that lead to checkpoint `id`: what its scenario key is made of */
+export function filesTo(chapters, id) {
+    return chainTo(chapters, id).flatMap(chapter => chapter.texts ?? []);
+}
