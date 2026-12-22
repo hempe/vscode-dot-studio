@@ -218,7 +218,7 @@ try {
             check(`${label}: the debugger stops at the breakpoint (line ${BREAKPOINT_LINE})`, stopped && line === BREAKPOINT_LINE, `stopped ${stopped}, line ${line}; ${(await outputText()).slice(-1500)}`);
             for (let i = 0; i < 20 && await toolbar.isVisible().catch(() => false); i++) {
                 if (await continueButton.isVisible().catch(() => false)) await continueButton.click().catch(() => {});
-                await win.waitForTimeout(1500);
+                await win.waitForTimeout(1500); // deliberate: the pause of the polling loop above (Continue until the debug toolbar goes)
             }
             const seen = await walk();
             check(`${label}: ${name} passed after Continue`, seen.get(name)?.state === 'passed', JSON.stringify(seen.get(name)));

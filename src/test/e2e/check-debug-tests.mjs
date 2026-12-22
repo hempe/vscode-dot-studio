@@ -280,7 +280,7 @@ try {
         for (let other = 0; other < 4 && await paused(240) && (await pausedState()).cursorLine !== 25; other++) {
             console.log(`      Solution Explorer: stopped at line ${(await pausedState()).cursorLine} first (${JSON.stringify((await pausedState()).selectedFrame)}), continued`);
             await continueButton.click();
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: the pause of the polling loop: lets the debugger leave this stop before paused() waits for the next
         }
         if (!await assertStopped('Solution Explorer', 'TenPercentFromTen', 25, 'quantity')) return;
         const { ended, stops } = await continueToEnd();
@@ -393,7 +393,7 @@ try {
         for (let other = 0; other < 20 && await paused(300) && !await atTarget(); other++) {
             passed.push(`${(await pausedState()).cursorLine} ${JSON.stringify((await pausedState()).selectedFrame).slice(0, 80)}`);
             await continueButton.click();
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: the pause of the polling loop: lets the debugger leave this stop before paused() waits for the next
         }
         console.log(`      Debug Tests on the solution: stopped first at ${JSON.stringify(passed)}`);
         if (!await assertStopped('Debug Tests on the solution', 'TenPercentFromTen', 25, 'quantity')) return;

@@ -6,6 +6,7 @@
 // Shop.Core.XUnit2Tests gives results to that project's tests only. Debugging tests: check-debug-tests.mjs.
 import { prepareWorkspace, launch, openSolutionExplorer, check, part, expandPath, contextMenu } from './lib.mjs';
 import { testingView, brief } from './lib-testing.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws, { args: ['--password-store=basic'] });
@@ -98,7 +99,7 @@ try {
         await win.waitForTimeout(30);
         if (i % 5 === 4) for (const row of await read()) seen.set(row.text, row);
     }
-    await win.waitForTimeout(1000);
+    await win.waitForTimeout(1000); // deliberate: lets the rows the walk's last keys opened render before the last read (the run itself was waited for above)
     for (const row of await read()) seen.set(row.text, row);
     const all = [...seen.values()];
     const states = name => all.filter(r => r.text.startsWith(name)).map(r => r.state);
@@ -113,11 +114,10 @@ try {
     // A click on a failed test opens its file at the line
     const failed = rows.filter({ hasText: /^FailsOnPurpose/ }).first();
     await failed.dblclick();
-    await win.waitForTimeout(2500);
-    check('a double-click on a failed test opens its file', await win.locator('.tab[aria-label*="OrderTests.cs"], .tab[aria-label*="BulkDiscountTests.cs"]').count() > 0);
-    const status = await win.locator('.statusbar').innerText().then(t => t.replace(/\s+/g, ' '));
-    const line = Number(status.match(/Ln (\d+)/)?.[1] ?? 0);
-    check('at the test\'s line', line >= 14 && line <= 25, status.slice(0, 160));
+    await checkEventually('a double-click on a failed test opens its file', () => win.locator('.tab[aria-label*="OrderTests.cs"], .tab[aria-label*="BulkDiscountTests.cs"]').count(), n => n > 0, { timeout: 10000 });
+    const lineOf = status => Number(status.match(/Ln (\d+)/)?.[1] ?? 0);
+    await checkEventually('at the test\'s line', () => win.locator('.statusbar').innerText().then(t => t.replace(/\s+/g, ' ')),
+        status => lineOf(status) >= 14 && lineOf(status) <= 25, { detail: status => status.slice(0, 160) });
 
     // The Testing view's filter shows the matching rows opened, whatever the walk above reached on a busy machine
     // (a small editor, not an input field: clicked, then typed into)
