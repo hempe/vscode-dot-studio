@@ -585,6 +585,17 @@
         "src/test/unit/features/featureEntries.test.ts"
       ],
       "checks": []
+    },
+    "chain-runner": {
+      "files": [
+        "src/test/e2e/chain/**"
+      ],
+      "jest": [
+        "src/test/unit/e2e/chainRunner.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/chain/run.mjs"
+      ]
     }
   }
 }
