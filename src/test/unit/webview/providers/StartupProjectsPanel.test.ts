@@ -135,7 +135,18 @@ const profile = (name: string, projects: Array<[string, string, string?]>) => ({
 
 const panel = () => mockPanels[mockPanels.length - 1];
 const lastState = () => [...panel().posted].reverse().find(message => message.type === 'state')?.state;
-const settle = () => new Promise(resolve => setTimeout(resolve, 150));
+/** Waits until the debounced refresh (100 ms) has posted: no new message for 300 ms, at most 3 s (a fixed 150 ms was too short on CI's macOS runner) */
+const settle = async () => {
+    const count = () => panel()?.posted.length ?? 0;
+    let last = -1, stableSince = Date.now();
+    const start = Date.now();
+    while (Date.now() - start < 3000) {
+        const now = count();
+        if (now !== last) { last = now; stableSince = Date.now(); }
+        else if (Date.now() - stableSince >= 300) return;
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
+};
 
 beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
