@@ -367,8 +367,8 @@ export type OptionsProblem = 'identifier' | 'namespace' | 'path';
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const isNamespace = (value: string) => value.split('.').every(part => IDENTIFIER.test(part));
-/** A folder in the project: relative, without `..` */
-const isProjectFolder = (value: string) => !!value.trim() && !/^([\\/]|[A-Za-z]:)/.test(value) && !value.split(/[\\/]/).includes('..');
+/** A folder in the project: relative, without `..`; checked as it is written (trimmed; Windows drops the spaces after `..`) */
+const isProjectFolder = (value: string) => !!value.trim() && !/^([\\/]|[A-Za-z]:)/.test(value.trim()) && !value.trim().split(/[\\/]/).some(segment => segment.trim() === '..');
 
 /** What is wrong with the options of the wizard, per field (nothing: they can be used) */
 export function optionsProblems(options: ReverseEngineerOptions): Partial<Record<keyof ReverseEngineerOptions, OptionsProblem>> {

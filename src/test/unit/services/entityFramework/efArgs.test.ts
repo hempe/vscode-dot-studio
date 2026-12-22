@@ -163,6 +163,10 @@ describe('Entity Framework: list, bundle, optimize', () => {
         expect(outputFolderProblem('../Other')).toBe('outside');
         expect(outputFolderProblem('/abs')).toBe('outside');
         expect(outputFolderProblem('C:\\abs')).toBe('outside');
+        // Checked as it is used: trimmed (a leading space hid the root or the ..), a segment with spaces after .. (Windows drops them)
+        expect(outputFolderProblem(' ../Other')).toBe('outside');
+        expect(outputFolderProblem(' /abs')).toBe('outside');
+        expect(outputFolderProblem('.. /Other')).toBe('outside');
     });
 
     it('names the bundle efbundle, with .exe for Windows', () => {
