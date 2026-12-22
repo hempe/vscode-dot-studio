@@ -224,7 +224,23 @@ export declare type ToolbarStateCmd = {
     readonly payload: ToolbarState
 }
 
-export declare type UICmd =
+/** What the Solution Explorer's webview is sent */
+export declare type SolutionUiCmd =
+    ErrorCmd |
+    HideLoadingCmd |
+    ActiveFileChangedCmd |
+    SolutionDataCmd |
+    AddTemporaryNodeCmd |
+    RemoveTemporaryNodesCmd |
+    RemoveTemporaryNodeCmd |
+    StartRenameCmd |
+    SelectNodeCmd |
+    DiagnosticsCmd |
+    IconThemeCmd |
+    ToolbarStateCmd;
+
+/** What the NuGet manager's webview is sent */
+export declare type NuGetUiCmd =
     ErrorCmd |
     SearchResultsCmd |
     NugetDataCmd |
@@ -236,18 +252,10 @@ export declare type UICmd =
     BulkConsolidateCompleteCmd |
     PackageIconCmd |
     PackageReadmeCmd |
-    HideLoadingCmd |
-    ActiveFileChangedCmd |
-    SolutionDataCmd |
-    AddTemporaryNodeCmd |
-    RemoveTemporaryNodesCmd |
-    RemoveTemporaryNodeCmd |
-    StartRenameCmd |
-    SelectNodeCmd |
-    DiagnosticsCmd |
     DependencyPathsCmd |
-    IconThemeCmd |
-    ToolbarStateCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
     PackageSourcesCmd;
+
+/** Both webviews' messages, for code not yet switched to its webview's union */
+export declare type UICmd = SolutionUiCmd | NuGetUiCmd;
