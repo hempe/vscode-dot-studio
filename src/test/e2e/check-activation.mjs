@@ -4,7 +4,7 @@
 // folder (`code App.slnx`) activates it through the file's language and the window reopens on the file's folder.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor } from './lib.mjs';
+import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor, waitForToast } from './lib.mjs';
 
 const until = async (fn, seconds) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -43,6 +43,23 @@ await part('a folder without .NET', async () => {
         }, 90);
         check('.NET: Create New Project... opens the wizard (its code from a chunk)', wizard);
         check('the extension is loaded now', await isActivated(win));
+        // The Error List's view is hidden in a folder without .NET: Show Error List says why instead of doing nothing
+        await runCommand(win, '.NET: Show Error List');
+        const toast = await waitForToast(win, /this folder has no solution or project file/, 20);
+        check('Show Error List says the folder has no solution or project', !!toast);
+        check('and offers Open Folder...', !!toast && await toast.getByRole('button', { name: 'Open Folder...' }).count() === 1);
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+});
+
+// The activation globs are case-sensitive on Linux: a folder whose only .NET file is App.SLN (made on Windows, which ignores case) starts it too
+await part('a folder with only App.SLN', async () => {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
+    const folder = join(work, 'upper');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'App.SLN'), '\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nGlobal\r\nEndGlobal\r\n');
+    const { app, win } = await launch({ work, folder });
+    try {
+        check('the extension starts by itself', await until(() => isActivated(win), 60));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 

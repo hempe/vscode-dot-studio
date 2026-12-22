@@ -1095,6 +1095,19 @@ describe('TestExplorer follows changes to test project files without a build', (
         expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
     });
 
+    // 1.5 review nit 20: the folder of a props file at a drive root (C:\) already ends with the separator; C:\\ matched nothing
+    it('a Directory.Build.props at the root of the drive re-evaluates every project', async () => {
+        const solution = changing();
+        solution.setProjects([projectPath, other]);
+        solution.setText(other, testPackage);
+        await solution.tests.refresh(false);
+        solution.evaluated.length = 0;
+
+        solution.tests.projectFilesChanged([path.join(path.parse(projectPath).root, 'Directory.Build.props')]);
+        await settle(solution.tests);
+        expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
+    });
+
     it('lists a project that got a test package, and drops one that lost it', async () => {
         const solution = changing();
         await solution.tests.refresh(false);
@@ -1144,12 +1157,12 @@ describe('TestExplorer follows changes to test project files without a build', (
     describe('a project file MSBuild cannot read (#77)', () => {
         const msbuildError = '/repo/X3/X3.csproj(3,3): error MSB4025: The project file could not be loaded. Line 3, position 3.\nsecond line';
         /** A test project whose file reads, then not (a saved typo), then again */
-        const breaking = (frameworks: string[] = []) => {
+        const breaking = (frameworks: string[] = [], cause?: 'timeout' | 'noDotnet') => {
             let broken = false;
             const solution = changing({
-                frameworks: async () => { if (broken) throw new ProjectReadError(msbuildError); return frameworks; },
+                frameworks: async () => { if (broken) throw new ProjectReadError(msbuildError, cause); return frameworks; },
                 evaluate: async (p: string, _configuration: string, framework?: string) => {
-                    if (broken) throw new ProjectReadError(msbuildError);
+                    if (broken) throw new ProjectReadError(msbuildError, cause);
                     return { projectPath: p, targetPath: `/repo/X3/bin/Debug/${framework ?? 'net10.0'}/X3.dll`, testingPlatform: true, ...(framework ? { targetFramework: framework } : {}) };
                 },
             });
@@ -1173,6 +1186,19 @@ describe('TestExplorer follows changes to test project files without a build', (
             expect(item.description).toBe(reason);
             expect(outline(item.children)).toEqual(tests);
             expect(solution.built).toEqual([]);
+        });
+
+        // 1.5 review nit 21: not "The project file cannot be read" when MSBuild timed out or dotnet is missing
+        it.each([
+            ['timeout', 'MSBuild did not answer within 60 seconds.'],
+            ['noDotnet', 'dotnet was not found: is the .NET SDK installed and on the PATH?'],
+        ] as const)('%s: says what happened', async (cause, reason) => {
+            const solution = breaking([], cause);
+            await solution.tests.refresh(false);
+            solution.setBroken(true);
+            solution.tests.projectFilesChanged([projectPath]);
+            await settle(solution.tests);
+            expect(mock.controller.items.get(projectPath).error).toBe(reason);
         });
 
         it('keeps every framework of a multi-targeted project', async () => {

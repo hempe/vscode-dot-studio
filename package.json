@@ -67,9 +67,9 @@
     "code cleanup"
   ],
   "activationEvents": [
-    "workspaceContains:**/*.sln",
-    "workspaceContains:**/*.slnx",
-    "workspaceContains:**/*.slnf",
+    "workspaceContains:**/*.[sS][lL][nN]",
+    "workspaceContains:**/*.[sS][lL][nN][xX]",
+    "workspaceContains:**/*.[sS][lL][nN][fF]",
     "workspaceContains:**/*.csproj",
     "workspaceContains:**/*.vbproj",
     "workspaceContains:**/*.fsproj",
