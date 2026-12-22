@@ -141,6 +141,11 @@
             "default": true,
             "markdownDescription": "%config.shinobi.solutionExplorer.previewSelectedItems.markdownDescription%"
           },
+          "shinobi.solution.openFolderOfFile": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.solution.openFolderOfFile.markdownDescription%"
+          },
           "shinobi.solution.offerSlnxConversion": {
             "type": "boolean",
             "default": true,

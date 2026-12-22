@@ -46,20 +46,17 @@ import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { t } from './core/i18n';
-import { sln } from './core/utils';
-import { PROJECT_FILE, staleTempFolders } from './services/solution/tempSolution';
-import { isSolutionFilter } from './services/solution/solutionFilter';
-import { recordPendingOpen } from './services/solution/pendingOpen';
+import { staleTempFolders } from './services/solution/tempSolution';
+import { explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
-import { solutionForProject } from './services/solution/solutionForProject';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { isPackageFile } from './services/nuget/projectFilePackages';
-import { folderToOpen, whatToOpen } from './services/solution/openInSolutionExplorer';
+import { whatToOpen } from './services/solution/openInSolutionExplorer';
 import type { Solution } from './core/Solution';
 import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { PROJECT_FILE_GLOB } from './parsers/projectKind';
@@ -140,7 +137,7 @@ export function activate(context: vscode.ExtensionContext) {
         const fileName = filePath.split('/').pop() || '';
         logger.debug(`File ${changeType}: ${fileName}`);
 
-        // The **/*.sln* watcher also sees the startup profiles (.slnLaunch, .slnLaunch.user)
+        // The solution watcher (**/*.sln*, any case) also sees the startup profiles (.slnLaunch, .slnLaunch.user)
         void startupProfilesChanged(filePath).then(changed => changed && solutionWebviewProvider.refresh());
 
         // A solution or project file that appears turns the .NET features on (a solution created into an open folder)
@@ -182,7 +179,8 @@ export function activate(context: vscode.ExtensionContext) {
     for (const stale of staleTempFolders(temporaryRoot, Date.now())) {
         fs.promises.rm(stale, { recursive: true, force: true }).catch(error => logger.warn(`Could not delete ${stale}:`, error));
     }
-    void openFileWithoutFolder(context.globalState);
+    // A solution or project file opened without a folder reopens the window on its folder (#103)
+    registerOpenWithoutFolder(context);
     UnloadedProjects.initialize(context.workspaceState);
     ShowAllFiles.initialize(context.workspaceState);
     initializeTemplates(context.globalState);
@@ -489,8 +487,11 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
-        vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', () => vscode.commands.executeCommand(
-            `${SolutionWebviewProvider.viewType}.focus`)),
+        vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', async () => {
+            await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
+            // Without a folder the view stays empty: say why (#103)
+            await explainNoFolder('solutionExplorer', context.globalState);
+        }),
         // Visual Studio's File > Open > Solution: another solution or solution filter of the workspace, or any solution file
         vscode.commands.registerCommand('shinobi.solution.open', async () => {
             const folders = vscode.workspace.workspaceFolders ?? [];
@@ -563,7 +564,9 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
         vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
         vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
-        vscode.commands.registerCommand('shinobi.errorList.show', () => vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`)),
+        // Without a folder the view is hidden and focusing it does nothing: say why instead (#103)
+        vscode.commands.registerCommand('shinobi.errorList.show', async () => await explainNoFolder('errorList', context.globalState)
+            || vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`)),
         vscode.commands.registerCommand('shinobi.internal.refreshSolution', () => {
             // Clear cache to force fresh data rebuild (needed for startup project changes)
             solutionWebviewProvider.refresh();
@@ -622,7 +625,8 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
 
     // Watch only solution and project files (any MSBuild project: `*.*proj`) to reduce load
-    const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.sln*');
+    // App.SLN too (#101: Windows file systems ignore case, the glob does not everywhere)
+    const solutionWatcher = vscode.workspace.createFileSystemWatcher('**/*.[sS][lL][nN]*');
     const projectWatcher = vscode.workspace.createFileSystemWatcher(PROJECT_FILE_GLOB);
 
     // Set up handlers for both watchers
@@ -700,25 +704,4 @@ function offerLanguageServer(opened: Solution | null): void {
     if (opened && UnloadedProjects.list(opened.solutionPath).length === 0) {
         void offerLanguageServerSolution(opened.solutionPath, [...opened.projects.keys()]);
     }
-}
-
-/**
- * A solution or project file opened with no folder (a double-click in the file manager, `code App.slnx`): the window reopens on the
- * file's folder, where the Solution Explorer opens that solution; a project opens with the solution in its folder or the one above that
- * lists it, else as a temporary solution (Visual Studio does the same)
- */
-async function openFileWithoutFolder(globalState: vscode.Memento): Promise<void> {
-    if (vscode.workspace.workspaceFolders?.length) {
-        return;
-    }
-    const file = vscode.window.activeTextEditor?.document.uri;
-    if (file?.scheme !== 'file' || !(sln(file.fsPath) || isSolutionFilter(file.fsPath) || PROJECT_FILE.test(file.fsPath))) {
-        return;
-    }
-    // A project of a solution in its folder or the one above opens with that solution, in the solution's folder (Visual Studio's search)
-    const target = (PROJECT_FILE.test(file.fsPath) ? await solutionForProject(file.fsPath) : undefined) ?? file.fsPath;
-    // A solution filter: the folder that also holds its solution
-    const folder = await folderToOpen(target);
-    await recordPendingOpen(globalState, folder, target);
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folder), { forceReuseWindow: true });
 }

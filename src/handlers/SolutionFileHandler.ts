@@ -4,6 +4,7 @@ import { ISolutionFileHandler } from './ISolutionFileHandler';
 import { SolutionFile } from '../types/solution';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
 import { logger } from '../core/logger';
+import { sln } from '../core/utils';
 
 const log = logger('SolutionFileHandler');
 
@@ -14,7 +15,7 @@ export class SolutionFileHandler implements ISolutionFileHandler {
     public readonly fileType = '.sln' as const;
 
     constructor(public readonly filePath: string) {
-        if (!filePath.endsWith('.sln')) {
+        if (sln(filePath) !== '.sln') {
             throw new Error(`Invalid file path for SolutionFileHandler: ${filePath}. Expected .sln file.`);
         }
     }

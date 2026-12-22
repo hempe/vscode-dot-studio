@@ -1602,5 +1602,12 @@
   "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)": "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)",
   "{0} uses the floating version {1} in {2}: choose a version before blocking its updates.": "{0} uses the floating version {1} in {2}: choose a version before blocking its updates.",
   "Restoring packages...": "Restoring packages...",
-  "Restoring {0} failed.": "Restoring {0} failed."
+  "Restoring {0} failed.": "Restoring {0} failed.",
+  "Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?": "Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?",
+  "Open Folder": "Open Folder",
+  "Open Folder...": "Open Folder...",
+  "Open {0}": "Open {0}",
+  "The Error List needs a folder: open the folder of your solution or project.": "The Error List needs a folder: open the folder of your solution or project.",
+  "The Solution Explorer needs a folder: open the folder of your solution or project.": "The Solution Explorer needs a folder: open the folder of your solution or project.",
+  "Open the folder of a solution file opened without one": "Open the folder of a solution file opened without one"
 }

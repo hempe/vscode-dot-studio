@@ -1602,5 +1602,12 @@
   "Use letters, digits and underscores, not starting with a digit (the name becomes a class name)": "请使用字母、数字和下划线，且不能以数字开头（该名称会成为类名）",
   "{0} uses the floating version {1} in {2}: choose a version before blocking its updates.": "{0} 在 {2} 中使用浮动版本 {1}：请先选择一个版本，再阻止其更新。",
   "Restoring packages...": "正在还原包...",
-  "Restoring {0} failed.": "还原 {0} 失败。"
+  "Restoring {0} failed.": "还原 {0} 失败。",
+  "Opening {0} reopens this window on its folder, which closes the files with unsaved changes. Open the folder?": "打开 {0} 会在其所在文件夹上重新打开此窗口，这会关闭有未保存更改的文件。是否打开该文件夹？",
+  "Open Folder": "打开文件夹",
+  "Open Folder...": "打开文件夹...",
+  "Open {0}": "打开 {0}",
+  "The Error List needs a folder: open the folder of your solution or project.": "错误列表需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
+  "The Solution Explorer needs a folder: open the folder of your solution or project.": "解决方案资源管理器需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
+  "Open the folder of a solution file opened without one": "为单独打开的解决方案文件打开其所在文件夹"
 }
