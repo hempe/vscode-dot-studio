@@ -3269,6 +3269,7 @@
         "shell-quoting:the project leaves the solution file",
         "shell-quoting:no terminal opened",
         "shell-quoting:and nothing ran: no PWNED file",
+        "shell-quoting:the empty solution folder stays (#130)",
         "shell-quoting:${name}: it ends with its result",
         "shell-quoting:${name}: no error in its terminal",
         "shell-quoting:nothing ran from the names: no PWNED file",
