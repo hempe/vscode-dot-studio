@@ -289,3 +289,51 @@ describe('resxRows', () => {
         expect(rows[2].readOnly).toBe(true);
     });
 });
+
+describe('odd but valid .resx text', () => {
+    const wrap = (data: string) => `<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <!DOCTYPE x>\n${data}\n</root>\n`;
+
+    it('character references and CDATA next to text are read as XML reads them; a CDATA that is not closed is an error', () => {
+        const file = parseResx(wrap('  <data name="A&#x26;B"><value>&#169;&#x41; &unknown; <![CDATA[<b>]]> tail</value></data>'));
+        expect(() => parseResx(wrap('  <data name="Open"><value><![CDATA[never closed'))).toThrow(ResxError);
+        expect(file.entries[0].name).toBe('A&B');
+        expect(file.entries[0].value).toBe('©A &unknown; <b> tail');
+    });
+
+    it('a character reference beyond Unicode is not well-formed: the file is refused (as .NET\'s XmlReader refuses it)', () => {
+        expect(() => parseResx(wrap('  <data name="Big"><value>&#x110000;</value></data>'))).toThrow();
+    });
+
+    it('an entry with a mimetype is read-only, its kind the mimetype', () => {
+        const [entry] = parseResx(wrap('  <data name="Blob" mimetype="application/x-microsoft.net.object.binary.base64"><value>AAEAAAD</value></data>')).entries;
+        expect(entry).toMatchObject({ readOnly: true, kind: 'application/x-microsoft.net.object.binary.base64' });
+    });
+
+    it('a <data> without <value> gets one when its value is set', () => {
+        const text = wrap('  <data name="Bare" xml:space="preserve"></data>');
+        const changed = applyEdits(text, setValueEdits(text, 'Bare', 'x'));
+        expect(parseResx(changed).entries[0].value).toBe('x');
+    });
+
+    it('comments: a self-closing <comment /> is filled; a self-closing <data /> gets a comment; one on the same line is removed with it', () => {
+        const selfClosingComment = wrap('  <data name="A" xml:space="preserve">\n    <value>a</value>\n    <comment />\n  </data>');
+        expect(applyEdits(selfClosingComment, setCommentEdits(selfClosingComment, 'A', 'note'))).toContain('<value>a</value>\n    <comment>note</comment>\n  </data>');
+
+        const selfClosingData = wrap('  <data name="B" />');
+        const withComment = applyEdits(selfClosingData, setCommentEdits(selfClosingData, 'B', 'note'));
+        expect(parseResx(withComment).entries[0]).toMatchObject({ name: 'B', value: '', comment: 'note' });
+
+        const sameLine = wrap('  <data name="C" xml:space="preserve"><value>c</value><comment>old</comment></data>');
+        const removed = applyEdits(sameLine, setCommentEdits(sameLine, 'C', ''));
+        expect(removed).toContain('<data name="C" xml:space="preserve"><value>c</value></data>');
+        expect(setCommentEdits(wrap('  <data name="D"><value>d</value></data>'), 'D', '')).toEqual([]);
+    });
+
+    it('a new entry in an empty <root>: on its own line, also when </root> follows <root> directly', () => {
+        const lines = '<?xml version="1.0" encoding="utf-8"?>\n<root>\n</root>\n';
+        expect(applyEdits(lines, addEntryEdits(lines, { name: 'N', value: 'v' })))
+            .toBe('<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <data name="N" xml:space="preserve">\n    <value>v</value>\n  </data>\n</root>\n');
+        const tight = '<root></root>';
+        expect(parseResx(applyEdits(tight, addEntryEdits(tight, { name: 'N', value: '' }))).entries[0]).toMatchObject({ name: 'N', value: '' });
+    });
+});
