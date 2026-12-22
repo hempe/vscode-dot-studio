@@ -15,7 +15,7 @@
 //   Shop.Generators: also through another project)
 // - Ctrl+C on the folder Pricing/Discounts and Ctrl+V on Catalog: a copy with both files, the originals stay; Ctrl+V on Discounts itself
 //   (a folder into itself) is refused with Visual Studio's message (#122) and makes no Discounts/Discounts
-// - Ctrl+C at once after a click acts on the row clicked: an expected failure (XFAIL) until #121 is fixed
+// - Ctrl+C at once after a click (on a folder, on a file) acts on the row clicked, not on the one focused before (#121)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -189,7 +189,6 @@ for (const kind of kinds) {
             await part('copy and paste a folder', async () => {
                 const core = join(ws.folder, 'src/Shop.Core');
                 await expandPath(win, tree, ['src', 'Shop.Core', 'Pricing']);
-                // A key right after a click acted on the row focused before (#121): the pauses let the tree report its focus
                 await rowByName(tree, 'Discounts').click();
                 await win.waitForTimeout(500);
                 await win.keyboard.press('Control+c');
@@ -215,7 +214,8 @@ for (const kind of kinds) {
                 check('and says why, as Visual Studio does (#122)', !!message, JSON.stringify(await win.locator('.notification-toast').allInnerTexts().catch(() => [])));
             });
 
-            // #121: Ctrl+C at once after a click on another row: the key acts on the row clicked, not on the one focused before
+            // #121: Ctrl+C at once after a click on another row acts on the row clicked, not on the one focused before (a click on a file
+            // waited 250 ms for a double click before it selected the row)
             await part('a key at once after a click', async () => {
                 const core = join(ws.folder, 'src/Shop.Core');
                 await settle(win, tree);
@@ -227,9 +227,20 @@ for (const kind of kinds) {
                 await rowByName(tree, 'Pricing').click();
                 await win.waitForTimeout(800);
                 await win.keyboard.press('Control+v');
-                const right = await until(() => existsSync(join(core, 'Pricing/Orders/Order.cs')) || existsSync(join(core, 'Pricing/Catalog')), 10);
-                const ok = existsSync(join(core, 'Pricing/Orders/Order.cs')) && !existsSync(join(core, 'Pricing/Catalog'));
-                console.log(`${ok ? 'XPASS' : 'XFAIL'}  Ctrl+C right after a click on Orders copies Orders (#121)${ok ? ' (fixed: make it a plain check)' : ` copied: ${existsSync(join(core, 'Pricing/Catalog')) ? 'Catalog (the row focused before)' : right ? '?' : 'nothing'}`}`);
+                check('Ctrl+C right after a click on the folder Orders copies Orders, not Catalog focused before (#121)',
+                    await until(() => existsSync(join(core, 'Pricing/Orders/Order.cs')), 10) && !existsSync(join(core, 'Pricing/Catalog')));
+
+                await expandPath(win, tree, ['Catalog']);
+                await rowByName(tree, 'Order.cs').click();
+                await win.waitForTimeout(800); // Order.cs (in Orders) is the focused row for sure
+                await rowByName(tree, 'Product.cs').click();
+                await win.keyboard.press('Control+c');
+                await win.waitForTimeout(800);
+                await rowByName(tree, 'Pricing').click();
+                await win.waitForTimeout(800);
+                await win.keyboard.press('Control+v');
+                check('Ctrl+C right after a click on the file Product.cs copies Product.cs, not Order.cs focused before (#121)',
+                    await until(() => existsSync(join(core, 'Pricing/Product.cs')), 10) && !existsSync(join(core, 'Pricing/Order.cs')));
             });
         }
     } finally {
