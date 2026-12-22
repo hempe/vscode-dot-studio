@@ -1,4 +1,4 @@
-import { advisoryKey, PackageAdvisories, PackageAdvisory } from '../../services/nuget/types';
+import { advisoryKey, PackageAdvisories, PackageAdvisory } from '../../types/nuget';
 import { t } from '../shared/i18n';
 
 const SEVERITIES = ['Critical', 'High', 'Moderate', 'Low'] as const;

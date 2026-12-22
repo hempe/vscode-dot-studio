@@ -4,7 +4,7 @@ import {
     ALL_TYPES, DEFAULT_SETTINGS, EditorFilters, ExceptionSettings, NO_TYPES, TypeSet,
     adjust, breaksOn, conditionOf, contains, editorFiltersOf, exceptionTypeOf, filterIdsOf, isDefault, isValidTypeName,
     mergeRequest, parseCondition, rootState, union, withAll, withChoice,
-} from '../../../../../services/debug/exceptionSettings/exceptionFilters';
+} from '../../../../../types/exceptionFilters';
 
 const IDS = { thrown: 'all', userUnhandled: 'user-unhandled' };
 const only = (...types: string[]): TypeSet => ({ kind: 'only', types });

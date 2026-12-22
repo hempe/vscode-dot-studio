@@ -12,6 +12,7 @@ jest.mock('vscode', () => ({
     CancellationTokenSource: class { token = {}; },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import { setLogSink } from '../../../../core/logger';
 import { CSharpServer, RefactoringRefusedError, SERVER_EXTENSION_PATHS, ServerExtensionIncompatibleError } from '../../../../services/refactoring/csharpServer';
 
@@ -107,7 +108,7 @@ describe('CSharpServer', () => {
         let registered = true;
         let lost = true; // the server dropped our handlers (a project reload) but still knows the registration
         send.mockImplementation(async (type: { method: string }) => {
-            await new Promise(resolve => setTimeout(resolve, 0)); // answers come later, so the two requests interleave
+            await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: answers come later, so the two requests interleave
             if (type.method.includes('deactivate')) { registered = false; return {}; }
             if (type.method.includes('activate')) {
                 if (registered) { throw new Error("Extension '/x.dll' is already registered."); }
@@ -142,7 +143,7 @@ describe('CSharpServer', () => {
         // Ctrl+. asks for several refactorings at once: each failed with the new name and switched the name, the second switching it back
         send.mockImplementation(async (type: { method: string }) => {
             if (type.method.includes('activate')) { return {}; }
-            await new Promise(resolve => setTimeout(resolve, 5));
+            await new Promise(resolve => setTimeout(resolve, 5)); // deliberate: the answers come later, so the requests overlap
             if (type.method === 'textDocument/_vs_dispatchExtensionMessage') {
                 throw new Error("No method by the name 'textDocument/_vs_dispatchExtensionMessage' is found.");
             }
@@ -220,7 +221,7 @@ describe('CSharpServer', () => {
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('cannot run in the language server of muhammad-sammy.csharp 2.200.0');
         expect(showWarningMessage.mock.calls[0][1]).toBe('Report Issue');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(openExternal).toHaveBeenCalled());
         expect(decodeURIComponent(String((openExternal.mock.calls[0][0] as { value: string }).value))).toContain("Could not find file '/x/Shinobi.Refactorings.dll'.");
         // not given up: a later request asks the server again
         expect(send.mock.calls.filter(call => call[0].method.includes('activate')).length).toBe(4);
@@ -279,7 +280,7 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.length).toBe(asked);
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('muhammad-sammy.csharp 2.200.0');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(openExternal).toHaveBeenCalled());
         expect(String((openExternal.mock.calls[0][0] as { value: string }).value)).toContain('issues/new?title=Refactorings%20do%20not%20load');
     });
 

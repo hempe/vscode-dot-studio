@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../../../core/i18n';
 import { CLR_EXCEPTIONS } from './exceptionCatalog';
-import { ExceptionColumn, withChoice } from './exceptionFilters';
+import { ExceptionColumn, withChoice } from '../../../types/exceptionFilters';
 import { ExceptionBreakpoints } from './exceptionBreakpointsTracker';
 import { ExceptionSettingsStore } from './exceptionSettingsStore';
 

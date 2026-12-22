@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ReverseEngineerInit, ReverseEngineerMessage, ReverseEngineerRequest } from '../../types/reverseEngineer';
 import {
     DbObject, DbObjectType, EF_PROVIDERS, EF_PROVIDER_NAMES, EfProvider, GenerateWhat, OptionsProblem, ReverseEngineerOptions, optionsProblems,
-} from '../../services/entityFramework/efptConfig';
+} from '../../types/efptConfig';
 import { Select } from '../shared/Select';
 import { ButtonBar } from '../shared/Wizard';
 import { t } from '../shared/i18n';

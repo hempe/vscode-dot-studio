@@ -90,13 +90,13 @@ import {
     configuredReference, openServiceReferenceConfig, reusableReferences, settingsProblem,
 } from '../../../../webview/providers/ServiceReferenceConfigPanel';
 import { readServiceReference } from '../../../../services/serviceReferences/connectedService';
-import { settingsFromOptions } from '../../../../services/serviceReferences/serviceReferenceOptions';
+import { settingsFromOptions } from '../../../../types/serviceReferenceOptions';
 
 const extensionUri = { fsPath: '/ext' } as any;
 let root: string;
 let folder: string;
 const vsJson = (extended: object) => JSON.stringify({ ProviderId: 'Microsoft.VisualStudio.ConnectedService.Wcf', Version: '15.0.40203.910', ExtendedData: extended }, null, 2) + '\n';
-const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const flush = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 beforeEach(() => {
     mockPanels.length = 0;

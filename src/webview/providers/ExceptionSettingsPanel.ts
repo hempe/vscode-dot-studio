@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { CLR_EXCEPTIONS } from '../../services/debug/exceptionSettings/exceptionCatalog';
-import { DEFAULT_SETTINGS, ExceptionSettings, isValidTypeName, withAll, withChoice } from '../../services/debug/exceptionSettings/exceptionFilters';
+import { DEFAULT_SETTINGS, ExceptionSettings, isValidTypeName, withAll, withChoice } from '../../types/exceptionFilters';
 import { ExceptionBreakpoints } from '../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { ExceptionSettingsStore } from '../../services/debug/exceptionSettings/exceptionSettingsStore';
 import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';

@@ -8,7 +8,7 @@ import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from './packageBrowseService';
 import { LookupCache } from './lookupCache';
-import { NuGetPackage } from './types';
+import { NuGetPackage } from '../../types/nuget';
 import {
     PackageEntry, Span, centralVersionOf, contextAt, findPackageEntries, hoverMarkdown, isPackageFile, latestStable, outdatedEntries,
     packageCodeActions, versionCompletions,

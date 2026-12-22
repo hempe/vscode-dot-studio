@@ -7,7 +7,7 @@ import { t } from '../../core/i18n';
 import { logger as loggerFn } from '../../core/logger';
 import { isWebProject } from '../../parsers/projectKind';
 import { SolutionService } from '../../services/solution/solutionService';
-import { scanEndpoints } from './endpointScanner';
+import { isBuildOutput, scanEndpoints } from './endpointScanner';
 import { addRequest, hostAddressOf, hostVariableName, requestText } from './generateRequest';
 import { allVariableNames, loadEnvironments } from '../httpClient/environments';
 
@@ -90,7 +90,11 @@ async function endpointsOf(project: ProjectNode): Promise<EndpointNode[]> {
 export function activateEndpoints(context: vscode.ExtensionContext, changed: vscode.EventEmitter<EndpointsTreeNode | undefined | void>): EndpointsFeature {
     const refresh = () => changed.fire();
     let timer: NodeJS.Timeout | undefined;
-    const refreshSoon = () => {
+    // Not for bin and obj: each build rewrites obj/*.cs
+    const refreshSoon = (changedFile?: vscode.Uri) => {
+        if (changedFile && isBuildOutput(changedFile.fsPath)) {
+            return;
+        }
         clearTimeout(timer);
         timer = setTimeout(refresh, 500);
     };
@@ -100,7 +104,7 @@ export function activateEndpoints(context: vscode.ExtensionContext, changed: vsc
         watcher.onDidChange(refreshSoon),
         watcher.onDidCreate(refreshSoon),
         watcher.onDidDelete(refreshSoon),
-        SolutionService.onDidChangeActiveSolution(refreshSoon),
+        SolutionService.onDidChangeActiveSolution(() => refreshSoon()),
         { dispose: () => clearTimeout(timer) },
     );
 

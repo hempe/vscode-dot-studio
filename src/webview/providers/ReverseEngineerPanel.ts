@@ -10,7 +10,7 @@ import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { ReverseEngineerInit, ReverseEngineerMessage, ReverseEngineerRequest } from '../../types/reverseEngineer';
 import {
     EF_PROVIDERS, EF_PROVIDER_NAMES, EFCPT_COMMAND, EFCPT_TOOL, EfProvider, defaultOptions, optionsFromConfig, selectionFromConfig, sqliteConnectionString, suggestContextName,
-} from '../../services/entityFramework/efptConfig';
+} from '../../types/efptConfig';
 import {
     EfcptToolDeps, RefreshDeps, StoredConnection, configReadProblem, ensureEfcpt, projectConfigs, providerOfPackages, readConfig, readDatabaseObjects, refreshFromDatabase, reverseEngineer,
 } from '../../services/entityFramework/reverseEngineer';

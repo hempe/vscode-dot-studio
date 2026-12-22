@@ -7,7 +7,7 @@ import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { isUrl, readServiceReference, ServiceReference } from '../../services/serviceReferences/connectedService';
 import {
     applySettings, isHttpUrl, isValidNamespace, packageIdentity, referenceLabel, ReusableReference, ServiceReferenceSettings, settingsFromOptions,
-} from '../../services/serviceReferences/serviceReferenceOptions';
+} from '../../types/serviceReferenceOptions';
 import { generate, projectFor } from '../../services/serviceReferences/serviceReferenceService';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 import { projectOutputDir } from '../../services/serviceReferences/projectOutput';

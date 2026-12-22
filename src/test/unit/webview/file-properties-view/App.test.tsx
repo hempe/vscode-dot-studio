@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { App } from '../../../../webview/file-properties-view/App';
 import { resetTranslations } from '../../../../webview/shared/i18n';
-import { FILE_METADATA } from '../../../../services/project/items/fileMetadataCatalog';
+import { FILE_METADATA } from '../../../../types/fileMetadataCatalog';
 import type { FileMetadataStatus, FilePropertiesRequest, FilePropertiesState } from '../../../../types/fileProperties';
 
 const root = path.join(__dirname, '../../../../..');

@@ -11,7 +11,7 @@ import { BACKGROUND_MSBUILD_ARGS } from '../../build/buildOptions';
 import { ITEM_TYPES, crossTargetingFramework, parseMsbuildJson, pathKey } from './projectItems';
 import { ProjectItemsService } from './projectItemsService';
 import { changeItemType, findFileItems, metadataOf, setItemMetadata } from './itemMetadataEdits';
-import { FILE_METADATA, buildActions, isDefaultValue } from './fileMetadataCatalog';
+import { FILE_METADATA, buildActions, isDefaultValue } from '../../../types/fileMetadataCatalog';
 import type { FileMetadataStatus, FilePropertiesState } from '../../../types/fileProperties';
 
 const execFileAsync = promisify(execFile);

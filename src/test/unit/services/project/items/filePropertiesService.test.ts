@@ -2,7 +2,7 @@ jest.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, comma
 
 import * as path from 'path';
 import { FilePropertiesService, evaluateFile, parseFileEvaluation, primaryItemType, type RunMsbuildArgs } from '../../../../../services/project/items/filePropertiesService';
-import { buildActions, isDefaultValue, FILE_METADATA } from '../../../../../services/project/items/fileMetadataCatalog';
+import { buildActions, isDefaultValue, FILE_METADATA } from '../../../../../types/fileMetadataCatalog';
 import { ChangedWhileSavingError, type PropertiesIo } from '../../../../../services/project/properties/projectPropertiesService';
 
 // The model of the file Properties tab: what MSBuild evaluates for the file, what the project file declares, and the
@@ -272,7 +272,7 @@ describe('FilePropertiesService states', () => {
         let answer!: (output: string) => void;
         const files = service(io, () => new Promise(resolve => { answer = resolve; }));
         const evaluating = files.evaluate();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: lets the mocked run start before the next step (no timer, no I/O); the assertion after it awaits its own promise
         files.invalidate();
         answer(msbuildJson({ Content: [item(data)] }));
         const state = await evaluating;

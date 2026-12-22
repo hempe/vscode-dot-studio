@@ -14,6 +14,7 @@ Visual Studio's Error List, in the panel next to Problems, Output and Terminal: 
 - **Sort** by any column (click its header), **search** all columns, and **filter** Code, Project and File by their values (the filter icon in the header), like Visual Studio's column filters.
 - **Resize** a column by dragging the right border of its header; a double click on the border sets the width back. The widths are kept while the panel is open, not across restarts.
 - The tab badge shows the number of errors the list shows: those of the node it is narrowed to (see below), and none while Errors is toggled off.
+- The Error List is there only in a folder with a solution or project file. **Show Error List** elsewhere (no folder, or a folder without `.sln`, `.slnx` or project files) says why, with a button to open a folder.
 
 ## In the status bar
 

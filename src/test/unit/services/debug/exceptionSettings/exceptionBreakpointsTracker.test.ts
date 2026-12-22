@@ -35,7 +35,7 @@ jest.mock('../../../../../core/logger', () => ({ logger: () => mockLog }));
 
 import type * as TrackerModule from '../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import type * as StoreModule from '../../../../../services/debug/exceptionSettings/exceptionSettingsStore';
-import type { ExceptionSettings } from '../../../../../services/debug/exceptionSettings/exceptionFilters';
+import type { ExceptionSettings } from '../../../../../types/exceptionFilters';
 
 const IOE = 'System.InvalidOperationException';
 
@@ -58,7 +58,7 @@ interface FakeSession {
 }
 
 /** Waits for the promises the tracker starts without awaiting them */
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 function startSession(id: string, answers: { setExceptionBreakpoints?: unknown; exceptionInfo?: unknown } = {}): FakeSession {
     const session: FakeSession = {

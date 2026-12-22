@@ -1,17 +1,23 @@
 // A trigger during a running callback is not lost (review A2-4)
 import { DebounceManager, SimpleDebounceManager } from '../../../../services/shared/debounceManager';
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+// Fake timers: the debounce and the callbacks' work are timers, so the test moves the clock instead of waiting for it
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms)); // deliberate: the callbacks' work, on the fake clock
+const advance = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 
 describe('debounce managers', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
     it('runs once more after the callback when a trigger came in while it ran', async () => {
         let runs = 0;
         const debouncer = new SimpleDebounceManager(async () => { runs++; await sleep(60); }, 10);
 
         debouncer.trigger();
-        await sleep(30); // the callback is running
+        await advance(30); // the callback is running
+        expect(runs).toBe(1);
         debouncer.trigger();
-        await sleep(250);
+        await advance(250);
 
         expect(runs).toBe(2);
         debouncer.dispose();
@@ -21,7 +27,7 @@ describe('debounce managers', () => {
         let runs = 0;
         const debouncer = new SimpleDebounceManager(async () => { runs++; await sleep(30); }, 10);
         debouncer.trigger();
-        await sleep(200);
+        await advance(200);
         expect(runs).toBe(1);
         debouncer.dispose();
     });
@@ -31,9 +37,9 @@ describe('debounce managers', () => {
         const debouncer = new DebounceManager<number>(async items => { batches.push(items); await sleep(60); }, 10);
 
         debouncer.trigger(1);
-        await sleep(30);
+        await advance(30);
         debouncer.trigger(2);
-        await sleep(250);
+        await advance(250);
 
         expect(batches).toEqual([[1], [2]]);
         debouncer.dispose();
@@ -42,18 +48,16 @@ describe('debounce managers', () => {
     it('cancel drops a pending rerun', async () => {
         let runs = 0;
         let release: () => void = () => { };
-        // The run ends when the test says so, not after a time that a slow machine can overshoot
+        // The run ends when the test says so
         const debouncer = new SimpleDebounceManager(async () => { runs++; await new Promise<void>(resolve => { release = resolve; }); }, 10);
         debouncer.trigger();
-        for (let waited = 0; runs < 1 && waited < 2000; waited += 5) {
-            await sleep(5);
-        }
+        await advance(10);
         expect(runs).toBe(1);
         debouncer.trigger();
-        await sleep(40); // the timer fires while the run goes on: a rerun is pending
+        await advance(40); // the timer fires while the run goes on: a rerun is pending
         debouncer.cancel();
         release();
-        await sleep(100);
+        await advance(100);
         expect(runs).toBe(1);
     });
 });

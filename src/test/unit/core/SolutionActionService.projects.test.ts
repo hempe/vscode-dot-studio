@@ -2,7 +2,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../testSupport/dotnet';
 
 const ui = {
     answer: undefined as string | undefined,
@@ -50,8 +50,6 @@ import { ProjectItemsService } from '../../../services/project/items/projectItem
 
 beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 afterEach(() => jest.restoreAllMocks());
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip;
 const projectXml = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>';
 
 const sln = `

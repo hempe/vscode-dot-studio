@@ -2,6 +2,7 @@ jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: 
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined } }));
 
+import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 
 const entry = (version: string, authors: string) => ({
@@ -176,10 +177,9 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         expect(first?.sourceNames).toEqual(['nuget.org']);
         expect(told).toEqual([]);
         releaseSlow();
-        await new Promise(resolve => setTimeout(resolve, 50));
-        stop();
         // The open managers are told, so the Package source of Installed gets the late feed's versions without a Refresh
-        expect(told).toEqual(['Serilog']);
+        await waitFor(() => expect(told).toEqual(['Serilog']));
+        stop();
 
         const second = await NuGetV3Service.getPackageDetails('Serilog', sources);
         expect(second?.sourceName).toBe('nuget.org');

@@ -1,13 +1,18 @@
 import * as vscode from 'vscode';
 import { logger } from '../../core/logger';
 import { RefactorChoice, RefactorForm } from '../../types/refactoring';
-import { RefactoringPanel } from '../../webview/providers/RefactoringPanel';
 import { CSharpServer } from './csharpServer';
 import { applyServerResult, ServerResult } from './applyResult';
 import { t } from '../../core/i18n';
 import { isRefactoringDisabled } from './disabled';
 
 const log = logger('TypeRefactoring');
+
+/**
+ * Shows a refactoring's form and resolves with the choice, undefined when cancelled: the refactoring panel, handed in by
+ * whoever creates the refactorings (features/loaders.ts), so the service does not import the panel
+ */
+export type PickChoice = (title: string, form: RefactorForm) => Promise<RefactorChoice | undefined>;
 
 /** A refactoring of the type under the cursor that asks for choices in a form and lets the server build the edits */
 export interface TypeRefactoringSpec<Form extends RefactorForm = RefactorForm> {
@@ -63,7 +68,7 @@ export class TypeRefactoring implements vscode.CodeActionProvider {
         }
     }
 
-    constructor(private readonly server: CSharpServer, readonly spec: TypeRefactoringSpec) {}
+    constructor(private readonly server: CSharpServer, readonly spec: TypeRefactoringSpec, private readonly pick: PickChoice) {}
 
     private info(uri: vscode.Uri, position: vscode.Position): Promise<(Omit<RefactorForm, 'kind'> & { typeName: string; refusal?: string }) | null | undefined> {
         return this.server.document(uri, `${this.spec.handler}InfoHandler`, { position });
@@ -114,7 +119,7 @@ export class TypeRefactoring implements vscode.CodeActionProvider {
             listed = details ?? info;
         }
         const { title, form } = this.spec.formOf(listed as never);
-        const choice = await RefactoringPanel.pick(title, form);
+        const choice = await this.pick(title, form);
         if (!choice || choice.kind !== this.spec.kind) {
             return;
         }

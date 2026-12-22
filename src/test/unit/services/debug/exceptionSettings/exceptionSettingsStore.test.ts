@@ -14,7 +14,7 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 import { ExceptionSettingsStore } from '../../../../../services/debug/exceptionSettings/exceptionSettingsStore';
-import { ALL_TYPES, NO_TYPES } from '../../../../../services/debug/exceptionSettings/exceptionFilters';
+import { ALL_TYPES, NO_TYPES } from '../../../../../types/exceptionFilters';
 
 class FakeMemento {
     readonly values = new Map<string, unknown>();

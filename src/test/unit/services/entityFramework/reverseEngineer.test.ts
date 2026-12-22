@@ -1,7 +1,7 @@
 jest.mock('vscode', () => ({}), { virtual: true });
 
 import * as path from 'path';
-import { defaultOptions, parseEfptConfig } from '../../../../services/entityFramework/efptConfig';
+import { defaultOptions, parseEfptConfig } from '../../../../types/efptConfig';
 import {
     EfcptToolDeps, RefreshDeps, efcptFailure, ensureEfcpt, providerOfPackages, readDatabaseObjects, refreshFromDatabase, reverseEngineer,
 } from '../../../../services/entityFramework/reverseEngineer';

@@ -267,6 +267,11 @@ function controllers(text: string): ScannedEndpoint[] {
     return endpoints;
 }
 
+/** A file in a project's build output (bin, obj): its changes are the build's, not the code's */
+export function isBuildOutput(fsPath: string): boolean {
+    return /[\\/](bin|obj)[\\/]/i.test(fsPath);
+}
+
 export function scanEndpoints(source: string): ScannedEndpoint[] {
     const text = maskComments(source);
     return [...minimalApis(text), ...controllers(text)];

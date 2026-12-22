@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ServiceReferenceConfigInit, ServiceReferenceConfigMessage, ServiceReferenceConfigRequest } from '../../types/serviceReferenceConfig';
 import {
     COLLECTION_TYPES, DICTIONARY_TYPES, isHttpUrl, isValidNamespace, ServiceReferenceSettings,
-} from '../../services/serviceReferences/serviceReferenceOptions';
+} from '../../types/serviceReferenceOptions';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
 

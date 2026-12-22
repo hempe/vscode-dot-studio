@@ -3,7 +3,8 @@ import type { PropertyOrigin, PropertyStatus, ProjectPropertiesRequest } from '.
 import { FRAMEWORKS_TAG, type PropertyDefinition } from '../../services/project/properties/propertyCatalog';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
-import { useDraft } from './useDraft';
+import { useDraft } from '../shared/useDraft';
+import { Rich } from '../shared/Rich';
 
 interface Props {
     readonly definition: PropertyDefinition;
@@ -26,11 +27,6 @@ const badges = (): Record<PropertyOrigin, string> => ({
 });
 
 export const fileName = (file: string) => file.split(/[\\/]/).pop() ?? file;
-
-/** Text with `backticked` parts shown as code */
-export const Rich: React.FC<{ text: string }> = ({ text }) => (
-    <>{text.split('`').map((part, index) => index % 2 === 1 ? <code key={index}>{part}</code> : part)}</>
-);
 
 /**
  * One property: label and MSBuild name on the left, the field with its origin, actions and notes on the right.

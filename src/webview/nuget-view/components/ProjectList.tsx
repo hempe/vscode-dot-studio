@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ensureArray, LocalNuGetPackage, sendToBackend } from "../shared";
+import { ensureArray } from "../shared";
+import { LocalNuGetPackage, advisoryKey, PackageAdvisories, ProjectInfo as BackendProjectInfo } from "../../../types/nuget";
+import { sendToBackend } from "../../shared/backend";
 import { UICmd } from "../../../types/commands/ui";
 import { Checkbox } from "vscrui";
 import { logger } from "../../shared/logger";
-import { advisoryKey, PackageAdvisories, ProjectInfo as BackendProjectInfo } from "../../../services/nuget/types";
 import { versionLabel } from "../versionLabels";
 import { t } from '../../shared/i18n';
 

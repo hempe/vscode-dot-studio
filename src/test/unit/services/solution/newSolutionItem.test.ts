@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 
 const ui = {
     replace: false,
@@ -58,8 +58,6 @@ ownDotnetCliHomePerFile();
 
 beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 afterEach(() => jest.restoreAllMocks());
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 const fixture = path.join(__dirname, '..', '..', '..', '..', '__fixtures__', 'solution-hierarchy');
 
 describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the solution (%s)', fileName => {

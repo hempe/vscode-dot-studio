@@ -229,11 +229,15 @@ function targetFrameworkProperty(msbuildJson: string): string | undefined {
 
 /** MSBuild could not evaluate the project (a typo in the XML, an SDK that global.json asks for and isn't installed, a missing import); the message is MSBuild's error output */
 export class ProjectReadError extends Error {
-    constructor(message: string) {
+    /** `timeout`: MSBuild did not answer in time; `noDotnet`: dotnet could not be started; else MSBuild's errors */
+    constructor(message: string, readonly kind: 'unreadable' | 'timeout' | 'noDotnet' = 'unreadable') {
         super(message);
         this.name = 'ProjectReadError';
     }
 }
+
+/** The seconds MSBuild gets to answer for a test project */
+export const MSBUILD_TIMEOUT_SECONDS = 60;
 
 /**
  * MSBuild's JSON answer to `-getProperty`; ProjectReadError with its error output when it failed without one
@@ -247,7 +251,9 @@ export function msbuildOutput(error: Error | null, stdout: string, stderr: strin
         JSON.parse(stdout);
         return stdout;
     } catch {
-        throw new ProjectReadError(stderr.trim() || stdout.trim() || error.message);
+        const failure = error as Error & { code?: unknown; killed?: boolean };
+        const kind = failure.code === 'ENOENT' ? 'noDotnet' : failure.killed ? 'timeout' : 'unreadable';
+        throw new ProjectReadError(stderr.trim() || stdout.trim() || error.message, kind);
     }
 }
 
@@ -258,11 +264,13 @@ function getTestProperties(projectPath: string, configuration: string, extra: st
             '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:TargetPath', '-getProperty:VSTestConsolePath', '-getProperty:RunSettingsFilePath',
             '-getProperty:ProjectAssetsFile',
             `-property:Configuration=${configuration}`, ...extra, ...BACKGROUND_MSBUILD_ARGS,
-        ], { cwd: path.dirname(projectPath), timeout: 60000 }, (error, stdout, stderr) => {
+        ], { cwd: path.dirname(projectPath), timeout: MSBUILD_TIMEOUT_SECONDS * 1000 }, (error, stdout, stderr) => {
             try {
                 resolve(msbuildOutput(error, stdout ?? '', stderr ?? ''));
             } catch (readError) {
-                reject(readError);
+                // ENOENT also when the project's folder is gone (a deleted project): the project's fault, not dotnet's
+                const folderGone = readError instanceof ProjectReadError && readError.kind === 'noDotnet' && !fs.existsSync(path.dirname(projectPath));
+                reject(folderGone ? new ProjectReadError(readError.message) : readError);
             }
         });
     });

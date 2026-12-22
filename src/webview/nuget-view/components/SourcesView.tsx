@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Checkbox, TextField } from 'vscrui';
 import { Select } from '../../shared/Select';
-import { ManagedSource } from '../../../services/nuget/types';
+import { ManagedSource } from '../../../types/nuget';
 import { t } from '../../shared/i18n';
 
 interface SourcesViewProps {

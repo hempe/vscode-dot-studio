@@ -13,7 +13,7 @@ import { logger } from '../../core/logger';
 import { SolutionWebView } from './views/SolutionWebview';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 import { NodeIdString } from '../../types/nodeId';
-import { sendToUi } from '../nuget-view/shared';
+import { sendToUi } from './post';
 import { BackendCmd } from '../../types/commands/backend';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';

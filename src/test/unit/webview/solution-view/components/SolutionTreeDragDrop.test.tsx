@@ -3,8 +3,8 @@ import * as path from 'path';
 import { act, createEvent, fireEvent, render } from '@testing-library/react';
 
 const sent: any[] = [];
-jest.mock('../../../../../webview/nuget-view/shared', () => ({
-    ...jest.requireActual('../../../../../webview/nuget-view/shared'),
+jest.mock('../../../../../webview/shared/backend', () => ({
+    ...jest.requireActual('../../../../../webview/shared/backend'),
     sendToBackend: (message: unknown) => sent.push(message),
 }));
 
