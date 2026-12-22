@@ -6,6 +6,8 @@ profile in `/tmp` and a copy of the sample solution, opens the Solution Explorer
 
 Setup once: `cd src/test/e2e && npm install` (only `playwright-core`; no browser is downloaded, Electron is VS Code's).
 
+netcoredbg (the Open VSX C# extension's debugger) cannot debug .NET 11 apps on Arch Linux's .NET packages (2026-12-22, `dotnet-runtime` 11.0.1): it crashes at the app's start, the app never runs a line and stays behind suspended; a check that writes its app for the SDK's own version (`check-exception-settings.mjs` and others: `net${major}.0`) then fails at its first F5 with "round.txt -1" or no stop (`coredumpctl list netcoredbg` shows the crashes). The cause is Arch's `libmscordaccore.so` in that runtime (docs/roadmap.md, "Upstream fixes we can contribute"). Until Arch fixes it, run those checks with a `dotnet` first in `PATH` whose `shared/Microsoft.NETCore.App/11.0.1` is a copy of Arch's with `libmscordaccore.so` from Microsoft's `dotnet-runtime-11.0.1-linux-x64.tar.gz` (the rest of the dotnet folder may be links to `/usr/share/dotnet`; copy the `dotnet` executable itself, the host finds its root from its real path) and `DOTNET_ROOT` set to it.
+
 What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with Electron 42 from Arch):
 
 - Playwright needs the Electron binary and VS Code's entry, not the `code-oss` wrapper script: `/usr/lib/electron42/electron /usr/lib/code/code.mjs`
