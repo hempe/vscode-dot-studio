@@ -34,6 +34,7 @@ jest.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import { explainNoFolder, openFileWithoutFolder, registerOpenWithoutFolder } from '../../../../services/solution/openWithoutFolder';
 import { takePendingOpen } from '../../../../services/solution/pendingOpen';
 
@@ -130,8 +131,7 @@ describe('a solution file opened without a folder', () => {
         expect(vs.editorListener).toBeDefined();
         const file = write('App.slnx', '<Solution />');
         vs.editorListener?.({ document: doc(file) });
-        await new Promise(resolve => setTimeout(resolve, 50));
-        expect(openedFolder()?.args[0]).toEqual({ scheme: 'file', fsPath: root });
+        await waitFor(() => expect(openedFolder()?.args[0]).toEqual({ scheme: 'file', fsPath: root }));
     });
 
     describe('Error List and Solution Explorer without a folder say why', () => {

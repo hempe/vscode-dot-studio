@@ -12,6 +12,7 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async () => undefined },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { recordPendingOpen } from '../../../../services/solution/pendingOpen';
 
@@ -96,9 +97,11 @@ describe('SolutionDiscovery.discover', () => {
             expect(await SolutionDiscovery.discover([root])).toBeNull();
             expect(shown).toHaveBeenCalledTimes(1);
             answer(undefined);
-            await new Promise(resolve => setTimeout(resolve, 0));
-            expect(await SolutionDiscovery.discover([root])).toBeNull();
-            expect(shown).toHaveBeenCalledTimes(2);
+            // once the answer is through, the next discovery offers again (until then it offers nothing)
+            await waitFor(async () => {
+                expect(await SolutionDiscovery.discover([root])).toBeNull();
+                expect(shown).toHaveBeenCalledTimes(2);
+            });
         } finally {
             answer(undefined);
             shown.mockRestore();
@@ -129,7 +132,7 @@ describe('SolutionDiscovery.discover', () => {
         const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockRejectedValueOnce(new Error('command failed'));
         try {
             expect(await SolutionDiscovery.discover([root])).toBeNull();
-            await new Promise(resolve => setTimeout(resolve, 10));
+            await new Promise(resolve => setTimeout(resolve, 10)); // deliberate: an unhandled rejection is reported a moment later; checks none comes
             expect(unhandled).toEqual([]);
             offer.mockResolvedValueOnce(null);
             await SolutionDiscovery.discover([root]);

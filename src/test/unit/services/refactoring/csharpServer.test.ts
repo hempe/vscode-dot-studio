@@ -12,6 +12,7 @@ jest.mock('vscode', () => ({
     CancellationTokenSource: class { token = {}; },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import { setLogSink } from '../../../../core/logger';
 import { CSharpServer, RefactoringRefusedError, SERVER_EXTENSION_PATHS, ServerExtensionIncompatibleError } from '../../../../services/refactoring/csharpServer';
 
@@ -220,7 +221,7 @@ describe('CSharpServer', () => {
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('cannot run in the language server of muhammad-sammy.csharp 2.200.0');
         expect(showWarningMessage.mock.calls[0][1]).toBe('Report Issue');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(openExternal).toHaveBeenCalled());
         expect(decodeURIComponent(String((openExternal.mock.calls[0][0] as { value: string }).value))).toContain("Could not find file '/x/Shinobi.Refactorings.dll'.");
         // not given up: a later request asks the server again
         expect(send.mock.calls.filter(call => call[0].method.includes('activate')).length).toBe(4);
@@ -279,7 +280,7 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.length).toBe(asked);
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('muhammad-sammy.csharp 2.200.0');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitFor(() => expect(openExternal).toHaveBeenCalled());
         expect(String((openExternal.mock.calls[0][0] as { value: string }).value)).toContain('issues/new?title=Refactorings%20do%20not%20load');
     });
 

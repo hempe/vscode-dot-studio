@@ -21,8 +21,8 @@ const mockOn = (name: string) => (listener: Listener) => {
 };
 const fire = async (name: string) => { await Promise.all([...(mockListeners[name] ?? [])].map(listener => listener(undefined))); };
 const listening = (name: string) => (mockListeners[name] ?? []).length;
-/** Lets the state that listeners send without waiting (`void this.postState()`) arrive */
-const settle = () => new Promise(resolve => setTimeout(resolve, 150));
+/** The types of the messages the panel sent */
+const types = () => panel().posted.map(message => message.type);
 
 jest.mock('vscode', () => ({
     window: {
@@ -69,6 +69,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
     },
 }));
 
+import { waitFor } from '@testing-library/react';
 import { ConfigurationManagerPanel } from '../../../../webview/providers/ConfigurationManagerPanel';
 import { readConfigurationModel } from '../../../../services/build/configurationManager/configurationManager';
 import { SaveCancelledError } from '../../../../core/saveCancelled';
@@ -191,8 +192,7 @@ describe('Configuration Manager tab', () => {
         mockSolution.editSolutionText = jest.fn(async () => { throw new SaveCancelledError(); });
         ConfigurationManagerPanel.show();
         await panel().receive({ type: 'addConfiguration', name: 'Staging' });
-        await settle();
-        expect(panel().posted.map(message => message.type)).toEqual(['state']);
+        await waitFor(() => expect(types()).toEqual(['state']));
     });
 
     it('reports that no solution is open when it was closed meanwhile', async () => {
@@ -206,16 +206,16 @@ describe('Configuration Manager tab', () => {
         ConfigurationManagerPanel.show();
         await fire('solution:Shop');
         await fire('configuration');
-        await settle();
-        expect(panel().posted.map(message => message.type)).toEqual(['state', 'state']);
+        await waitFor(() => expect(types()).toEqual(['state', 'state']));
 
         // Open Solution: the tab follows the new solution and no longer listens to the old one
         mockSolution = fakeSolution('Other');
         await fire('activeSolution');
-        await settle();
-        expect(listening('solution:Shop')).toBe(0);
-        expect(listening('solution:Other')).toBe(1);
-        expect(panel().posted).toHaveLength(3);
+        await waitFor(() => {
+            expect(listening('solution:Shop')).toBe(0);
+            expect(listening('solution:Other')).toBe(1);
+            expect(panel().posted).toHaveLength(3);
+        });
     });
 
     it('sends the grid once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
@@ -223,8 +223,9 @@ describe('Configuration Manager tab', () => {
         for (let i = 0; i < 500; i++) {
             void fire('solution:Shop');
         }
-        await settle();
-        expect(panel().posted.map(message => message.type)).toEqual(['state']);
+        await waitFor(() => expect(types()).toEqual(['state']));
+        await new Promise(resolve => setTimeout(resolve, 150)); // deliberate: longer than the 100 ms debounce; checks that no second state follows
+        expect(types()).toEqual(['state']);
     });
 
     it('stops listening when the tab is closed, and opens a new one afterwards', () => {

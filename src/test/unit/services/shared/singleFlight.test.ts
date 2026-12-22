@@ -1,6 +1,6 @@
 import { ConcurrencyLimit, SingleFlight } from '../../../../services/shared/singleFlight';
 
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chains of the controlled jobs (no timer, no I/O): one macrotask is enough
 
 /** A job whose runs finish when the test says so */
 const controlledJob = () => {

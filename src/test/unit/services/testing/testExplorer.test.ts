@@ -87,6 +87,7 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 import * as vscode from 'vscode';
+import { waitFor } from '@testing-library/react';
 import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplorer';
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
@@ -342,18 +343,21 @@ describe('TestExplorer', () => {
 
         it('waits for the refresh in progress, so every test project runs', async () => {
             const other = '/repo/Y3/Y3.csproj';
+            const evaluating: string[] = [];
             const tests = explorer({
                 projects: () => [projectPath, other],
                 readProject: () => '<Project><ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup></Project>',
                 evaluate: async (p: string) => {
+                    evaluating.push(p);
                     if (p === other) {
-                        await new Promise(resolve => setTimeout(resolve, 50));
+                        await new Promise(resolve => setTimeout(resolve, 50)); // deliberate: the slow evaluation the run has to wait for
                     }
                     return { projectPath: p, targetPath: p.replace('.csproj', '.dll'), testingPlatform: true };
                 },
             });
             void tests.refresh(false);
-            await new Promise(resolve => setTimeout(resolve, 10));
+            // the refresh is under way: it evaluates the slow project
+            await waitFor(() => expect(evaluating).toContain(other));
 
             const [run] = mock.controller.profiles;
             await run.handler({ include: undefined, exclude: [] }, token);
@@ -930,7 +934,7 @@ describe('TestExplorer', () => {
             const tests = explorer({
                 projects: () => ['/repo/A/A.csproj', '/repo/B/B.csproj', '/repo/C/C.csproj'],
                 readProject: () => '<Project><ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup></Project>',
-                build: async () => { most = Math.max(most, ++running); await new Promise(resolve => setTimeout(resolve, 20)); running--; return true; },
+                build: async () => { most = Math.max(most, ++running); await new Promise(resolve => setTimeout(resolve, 20)); running--; return true; }, // deliberate: a build that takes a moment
             });
             await tests.refresh(true);
             expect(most).toBe(1);
@@ -968,7 +972,7 @@ describe('TestExplorer follows changes to test project files without a build', (
     const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
     /** Waits for the debounce (10 ms here) and the refresh it starts */
     const settle = async (tests: TestExplorer) => {
-        await new Promise(resolve => setTimeout(resolve, 60));
+        await new Promise(resolve => setTimeout(resolve, 60)); // deliberate: timers fire in order, so the 10 ms debounce has started its refresh before this one ends
         await (tests as any).refreshing;
     };
     const labels = () => {

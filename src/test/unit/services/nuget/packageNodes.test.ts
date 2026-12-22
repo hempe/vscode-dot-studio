@@ -14,6 +14,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
     },
 }));
 
+import { waitFor } from '@testing-library/react';
 import { packageChildren, setPackageUpdateNotes } from '../../../../services/nuget/packageNodes';
 import { PackageUpdateNotes } from '../../../../services/nuget/packageUpdateNotes';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
@@ -70,8 +71,7 @@ describe('packageChildren (packages under Dependencies expand like Visual Studio
         try {
             const packages = () => packageChildren(NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'packages')))!;
             expect(packages().map(child => child.newerVersion)).toEqual([undefined, undefined]);
-            await new Promise(resolve => setTimeout(resolve, 0));
-            expect(packages().map(child => `${child.name}:${child.newerVersion ?? '-'}`)).toEqual(['Microsoft.EntityFrameworkCore.Sqlite:-', 'Riok.Mapperly:4.4.0']);
+            await waitFor(() => expect(packages().map(child => `${child.name}:${child.newerVersion ?? '-'}`)).toEqual(['Microsoft.EntityFrameworkCore.Sqlite:-', 'Riok.Mapperly:4.4.0']));
         } finally {
             setPackageUpdateNotes(undefined);
         }
