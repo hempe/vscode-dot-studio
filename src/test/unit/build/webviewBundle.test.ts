@@ -120,13 +120,16 @@ describe('extension bundle', () => {
         'services/nuget/convertToCentralCommand.ts',
         'services/debug/attach/attachToProcess.ts',
         'services/debug/hotReload/startWithHotReload.ts',
+        'webview/providers/ExceptionSettingsPanel.ts',
+        'services/debug/exceptionSettings/exceptionSettingsCommands.ts',
+        'services/debug/exceptionSettings/exceptionCatalog.ts',
     ])('loads %s when first used, not at activation', source => {
         expect(built.mainModules.length).toBeGreaterThan(0);
         expect(built.mainModules.filter(name => name.endsWith(source))).toEqual([]);
     });
 
     it('writes the features into chunks/ by name', () => {
-        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js', 'dotnet-tools.js', 'http-client.js', 'endpoints.js']));
+        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js', 'dotnet-tools.js', 'http-client.js', 'endpoints.js', 'exception-settings.js']));
     });
 });
 

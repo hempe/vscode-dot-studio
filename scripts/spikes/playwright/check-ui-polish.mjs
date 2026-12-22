@@ -12,7 +12,7 @@
 // rules the views agree on are checked (the primary button is the right-most of its row, the dialog buttons use the theme's button colours).
 // Sessions: Contoso (Solution Explorer, NuGet, .NET Tools, Error List, Project Properties, Configuration Manager, Startup Projects, Publish,
 // Options, Configure Service Reference, Add New Project, Add New Item, Add New Scaffolded Item and its pages, Reverse Engineer and its three pages
-// (a SQLite database made here; efcpt restored from the copy's tool manifest), the resx editor), src/__fixtures__/endpoints (Endpoints
+// (a SQLite database made here; efcpt restored from the copy's tool manifest), the resx editor, Exception Settings), src/__fixtures__/endpoints (Endpoints
 // Explorer and a .http response), src/__fixtures__/refactorings with the C# extension (the refactoring forms; UI_POLISH_CSHARP=0 skips it).
 // Screenshots of every view, page and theme go to UI_POLISH_RESULTS (default: a new folder under the temp folder), with report.json.
 // SESSIONS=contoso,endpoints,refactorings and VIEWS=a,b (substrings of the view names) narrow a run; THEMES=dark,light,... the themes.
@@ -325,6 +325,21 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
         await auditView('contoso', ws, win, 'Resource editor', async () => {
             await rowByName(tree, 'Strings.resx').dblclick();
             return remember(await newFrame(win, /Neutral value/, known, 30));
+        });
+        await closeEditors(win);
+
+        // Exception Settings (no debug session: the filters as the debugger sets them by default); a row selected, then the add row
+        await auditView('contoso', ws, win, 'Exception Settings', async () => {
+            await runCommand(win, '.NET: Exception Settings');
+            return remember(await newFrame(win, /Common Language Runtime Exceptions/, known, 30));
+        }, {
+            pages: [
+                ['main', async f => { await f.locator('tbody tr').nth(2).click().catch(() => {}); }],
+                ['add', async f => {
+                    if (!await f.getByLabel('Exception type to add', { exact: true }).count()) await f.getByRole('button', { name: 'Add', exact: true }).first().click();
+                    await f.getByLabel('Exception type to add', { exact: true }).fill('not a type');
+                }],
+            ],
         });
         await closeEditors(win);
     } catch (error) {
