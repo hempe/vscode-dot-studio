@@ -101,7 +101,7 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 ## CI
 
-- **CI** (every push and pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux, Windows and macOS, then a `.vsix`.
+- **CI** (every push and pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux and Windows, then a `.vsix`; macOS (slow to get a runner) only for pull requests, pushes to master, and by hand (Actions > CI > Run workflow, tick macos) while fixing a macOS problem.
 - **C# extension check** (every night): the refactorings in the language server of the newest Microsoft C# extension (stable and pre-release) and the Open VSX one.
 - **Playwright checks** (started by hand): every check above as its own job on Ubuntu and Windows.
 
