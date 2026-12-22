@@ -54,11 +54,11 @@ The extension bundle is split: activation loads only `out/extension.js` (tree, s
 ### Webview ⇄ extension messaging
 
 Messages are discriminated unions keyed by `type` with a `payload`:
-- `src/types/commands/backend.ts` — webview → extension (`BackendCmd`), e.g. `getSolutionData`, `projectAction`, `expandNode`, NuGet commands.
-- `src/types/commands/ui.ts` — extension → webview.
+- `src/types/commands/backend.ts` — webview → extension, one union per webview: `SolutionBackendCmd` (e.g. `getSolutionData`, `projectAction`, `expandNode`) and `NuGetBackendCmd`; the webviews send with `sendToSolutionBackend` / `sendToNuGetBackend` (`webview/shared/backend.ts`).
+- `src/types/commands/ui.ts` — extension → webview: `SolutionUiCmd` and `NuGetUiCmd`, posted with `sendToSolutionUi` / `sendToNuGetUi` (`providers/post.ts`) and received in the React apps with `useHostMessages` (`webview/shared/useHostMessages.ts`).
 - `src/types/commands/project-action.ts` — `projectAction` sub-actions.
 
-Providers in `src/webview/providers/` (`SolutionWebviewProvider`, `NuGetCustomEditorProvider`) switch on `message.type`; HTML shells are in `providers/views/`. When adding a message, add the type to these files and handle it on both sides.
+Providers in `src/webview/providers/` (`SolutionWebviewProvider`, `NuGetCustomEditorProvider`) switch on `message.type` with `default: assertNever(message, ...)`, so a message type without a case does not compile; HTML shells are in `providers/views/`. When adding a message, add the type to its webview's union and handle it on both sides; the contract tests (`src/test/unit/helpers/contractTest.ts`) send one message of every type.
 
 ### Solution Explorer context menus
 

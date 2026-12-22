@@ -213,5 +213,3 @@ export declare type NuGetBackendCmd =
     GetPackageAdvisoriesCmd |
     NuGetSourcesCmd;
 
-/** Both webviews' messages; each webview sends only its own (`sendToSolutionBackend`, `sendToNuGetBackend` in webview/shared/backend.ts) */
-export declare type BackendCmd = SolutionBackendCmd | NuGetBackendCmd;
