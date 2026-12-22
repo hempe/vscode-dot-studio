@@ -80,6 +80,7 @@
   "check-options-tab.mjs": 3,
   "check-port-tree-basics.mjs": 6,
   "check-project-menus.mjs": 9,
+  "check-project-properties-fields.mjs": 6,
   "check-project-properties-more.mjs": 3,
   "check-project-properties.mjs": 3,
   "check-project-rename.mjs": 7,

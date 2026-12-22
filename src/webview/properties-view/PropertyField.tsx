@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { PropertyOrigin, PropertyStatus, ProjectPropertiesRequest } from '../../types/projectProperties';
 import { FRAMEWORKS_TAG, type PropertyDefinition } from '../../services/project/properties/propertyCatalog';
 import { Select } from '../shared/Select';
@@ -46,13 +46,28 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
     // A fresh status supersedes Edit anyway: the field became editable, or the reason it was locked still stands
     useEffect(() => setUnlocked(was => was && !status.editable && status.canOverride), [status.editable, status.canOverride]);
 
+    // A value committed while the field is locked because MSBuild evaluates again (Not verified): written once its answer
+    // makes the field editable, dropped when the answer locks it for another reason (#119)
+    const held = useRef<string | undefined>(undefined);
     const write = (value: string) => {
         if (status.editable) {
             post({ type: 'setProperty', tag: definition.tag, value });
         } else if (unlocked) {
             post({ type: 'overrideProperty', tag: definition.tag, value });
+        } else if (status.origin === 'unknown') {
+            held.current = value;
         }
     };
+    useEffect(() => {
+        if (held.current === undefined || status.origin === 'unknown') {
+            return;
+        }
+        const value = held.current;
+        held.current = undefined;
+        if (status.editable && value !== status.value) {
+            post({ type: 'setProperty', tag: definition.tag, value });
+        }
+    }, [status.origin, status.editable, status.value, definition.tag, post]);
     // A choice compares with the value shown; a text field with the value it last sent (useDraft, #104)
     const commit = (value: string) => {
         if (value !== status.value) {

@@ -13,7 +13,8 @@ function fields(overrides: Partial<EditableProfileFields> = {}): EditableProfile
     return {
         commandName: 'Project',
         launchBrowser: false,
-        dotnetRunMessages: false,
+        // the default: a profile without the key shows its messages
+        dotnetRunMessages: true,
         environmentVariables: {},
         ...overrides,
     };
@@ -116,15 +117,24 @@ describe('applyLaunchSettingsEdit', () => {
         expect('launchBrowser' in off).toBe(false);
     });
 
-    it('preserves an explicit dotnetRunMessages, otherwise omits it when false', () => {
+    it('preserves an explicit dotnetRunMessages; without the key writes it only when false (the default is true)', () => {
         const explicit = JSON.stringify({ profiles: { p: { commandName: 'Project', dotnetRunMessages: false } } });
         const kept = JSON.parse(
             applyLaunchSettingsEdit(explicit, editOf('p', fields({ dotnetRunMessages: false }))),
         ).profiles.p;
         expect(kept.dotnetRunMessages).toBe(false);
 
-        const fresh = parseOut(applyLaunchSettingsEdit('', editOf('p', fields({ dotnetRunMessages: false })))).profiles.p;
+        const fresh = parseOut(applyLaunchSettingsEdit('', editOf('p', fields({ dotnetRunMessages: true })))).profiles.p;
         expect('dotnetRunMessages' in fresh).toBe(false);
+    });
+
+    it('writes dotnetRunMessages false when it is turned off on a profile without the key (the box would tick itself again)', () => {
+        const absent = JSON.stringify({ profiles: { p: { commandName: 'Project' } } }, null, 2);
+        const off = JSON.parse(applyLaunchSettingsEdit(absent, editOf('p', fields({ dotnetRunMessages: false })))).profiles.p;
+        expect(off.dotnetRunMessages).toBe(false);
+        // read back, the page shows it off
+        const read = parseLaunchSettings(applyLaunchSettingsEdit(absent, editOf('p', fields({ dotnetRunMessages: false }))));
+        expect(read.profiles[0].dotnetRunMessages).toBe(false);
     });
 
     it('adds environmentVariables and drops the key when empty', () => {

@@ -40,7 +40,8 @@ export function buildAddEdit(settings: ParsedLaunchSettings, name: string, comma
     profiles[name] = {
         commandName,
         launchBrowser: false,
-        dotnetRunMessages: false,
+        // the default (the key is not written)
+        dotnetRunMessages: true,
         environmentVariables: {},
     };
     return { order, profiles };
