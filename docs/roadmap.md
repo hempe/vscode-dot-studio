@@ -56,7 +56,7 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 - [ ] **Full-surface audits for every area not audited in 1.5**: Solution Explorer, NuGet manager, refactorings, project Properties, Publish, Configuration Manager, Error List, Test Explorer, templates: every menu entry, button, option, message and error path driven through the UI and its result asserted (the 1.5 audit rules)
 - [ ] **docs/manual-testing.md down to what really needs a person** (another account, real hardware, Visual Studio on Windows): every entry a check can do becomes one
 - [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
-- [ ] **GIFs without the dead time** (asked 2026-12-22): the scenes wait about 4 seconds before each action (e.g. central-packages.gif), which makes them slow to watch; wait for the UI to be ready instead of fixed pauses, then a pause of about 200 ms before the next action (at most half a second), enough to see what changed; longer only where the result itself takes a moment to read (a dialog with text), and then measured, not guessed
+- [x] **GIFs without the dead time** (asked 2026-12-22): the scenes wait about 4 seconds before each action (e.g. central-packages.gif), which makes them slow to watch; wait for the UI to be ready instead of fixed pauses, then a pause of about 200 ms before the next action (at most half a second), enough to see what changed; longer only where the result itself takes a moment to read (a dialog with text), and then measured, not guessed. Done 2026-12-22: `scripts/screenshots/pacing.sh` (the helpers wait for the screen to settle, then 0.2 s, while recording; `hold` for reading); tried on show-all-files (27 s to 19 s) and central-packages (81 s to 59 s), the GIFs themselves are retaken with the release's screenshots
 - [x] **A time budget per screenshot scene** (asked 2026-12-22): `scripts/screenshots/capture.sh` has only the queue's overall limit, so one hanging scene holds the whole 90-minute run; give each scene a budget (like the Playwright checks' `budgets.json`), and on expiry a screenshot of the window, the scene's last step, kill it and go on with the next scene, listing the failed ones at the end so only they are taken again
 - [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
 
@@ -76,8 +76,9 @@ Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes 
 **Small follow-ups found along the way**
 
 - [ ] **The website brought up to 1.6** (1.5 was a pre-release and left `site/` as it was): its own images in `site/assets/images` (the `site-*` scenes of `capture.sh`, whose click positions are from before 1.5's taller side bar), the numbers (tests, checks), the 1.5 and 1.6 features
-- [ ] **Error List in a folder without .NET files**: Show Error List still does nothing there (only the no-folder case got a message in #103); say why, as for the no-folder case
-- [ ] **Activation with an upper-case solution file**: the `workspaceContains:**/*.sln` activation globs are case-sensitive on Linux, so a folder with only `App.SLN` doesn't start the extension by itself (#101 made it load once running)
+- [x] **Error List in a folder without .NET files**: Show Error List still does nothing there (only the no-folder case got a message in #103); say why, as for the no-folder case
+- [x] **Activation with an upper-case solution file**: the `workspaceContains:**/*.sln` activation globs are case-sensitive on Linux, so a folder with only `App.SLN` doesn't start the extension by itself (#101 made it load once running)
+- [x] **Set as Startup Project, then F5 at once** (found by #105): F5 within a moment of Set as Startup Project found no Startup configuration (VS Code reads launch.json again a moment after it is written) and got the C# extension's "Required assets" question; Set as Startup Project (and a startup profile) now finishes only once VS Code has read it
 
 **Release**
 

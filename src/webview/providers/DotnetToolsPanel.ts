@@ -9,7 +9,7 @@ import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
 import { NuGetCredentialManager } from '../../services/nuget/nugetCredentialManager';
 import { installTool, isToolRestored, listGlobalTools, ProcessResult, uninstallTool, updateTool } from '../../services/tools/dotnetTools';
 import { restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
-import { readToolCommands, readToolsState, searchTools, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
+import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
 import { DotnetToolsMessage, DotnetToolsRequest } from '../../types/dotnetTools';
 import { NuGetWebview } from './views/NuGetWebview';
 
@@ -53,7 +53,9 @@ export class DotnetToolsPanel {
 
     private readonly panel: vscode.WebviewPanel;
     private readonly subscriptions: vscode.Disposable[] = [];
-    private readonly commandCache = new Map<string, Promise<string[]>>();
+    private readonly commandCache = new ToolCommandsCache();
+    /** The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false */
+    private readonly webview: vscode.Webview;
 
     private constructor(extensionUri: vscode.Uri) {
         this.panel = vscode.window.createWebviewPanel('shinobi.dotnetTools', t('.NET Tools'), vscode.ViewColumn.Active, {
@@ -61,9 +63,10 @@ export class DotnetToolsPanel {
             retainContextWhenHidden: true,
             localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
         });
-        this.panel.webview.html = NuGetWebview.getHtmlForWebview(extensionUri, this.panel.webview, false, 'tools');
+        this.webview = this.panel.webview;
+        this.webview.html = NuGetWebview.getHtmlForWebview(extensionUri, this.webview, false, 'tools');
         this.subscriptions.push(
-            this.panel.webview.onDidReceiveMessage((request: DotnetToolsRequest) => this.handle(request).catch(error => {
+            this.webview.onDidReceiveMessage((request: DotnetToolsRequest) => this.handle(request).catch(error => {
                 log.error(`${request.type} failed:`, error);
                 void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
             })),
@@ -90,7 +93,7 @@ export class DotnetToolsPanel {
     }
 
     private post(message: DotnetToolsMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.webview.postMessage(message);
     }
 
     private stateRequest = 0;
@@ -136,6 +139,7 @@ export class DotnetToolsPanel {
                 if (request.type === 'refresh') {
                     await NuGetV3Service.clearCaches();
                     PackageBrowseService.invalidateSources();
+                    this.commandCache.clear();
                 }
                 await this.postState();
                 break;
@@ -149,13 +153,9 @@ export class DotnetToolsPanel {
                 break;
             }
             case 'commands': {
-                const key = `${request.id.toLowerCase()}@${request.version.toLowerCase()}`;
-                let commands = this.commandCache.get(key);
-                if (!commands) {
-                    commands = readToolCommands(request.id, request.version, request.source, catalogDeps).catch(() => []);
-                    this.commandCache.set(key, commands);
-                }
-                await this.post({ type: 'commands', id: request.id, version: request.version, commands: await commands });
+                const commands = await this.commandCache.get(request.id, request.version,
+                    () => readToolCommands(request.id, request.version, request.source, catalogDeps));
+                await this.post({ type: 'commands', id: request.id, version: request.version, commands });
                 break;
             }
             case 'install':

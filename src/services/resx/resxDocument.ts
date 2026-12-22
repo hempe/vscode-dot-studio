@@ -229,7 +229,9 @@ function decodeContent(raw: string): string {
 }
 
 const encodeText = (value: string, eol: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r\n?|\n/g, eol);
-const encodeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** `quote`: the attribute's delimiter, the only quote escaped (Visual Studio writes `'` as it is inside double quotes) */
+const encodeAttribute = (value: string, quote: '"' | "'" = '"') => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(quote === '"' ? /"/g : /'/g, quote === '"' ? '&quot;' : '&apos;');
 
 const attribute = (element: XmlElement, name: string) => element.attributes.find(entry => entry.name === name);
 
@@ -399,7 +401,8 @@ export function addEntryEdits(text: string, entry: { name: string; value: string
 /** The name attribute of an entry (none when the file has no such entry) */
 export function renameEntryEdits(text: string, name: string, newName: string): ResxTextEdit[] {
     const entry = entryOf(parseResx(text), name);
-    return entry ? [{ start: entry.nameAttribute.valueStart, end: entry.nameAttribute.valueEnd, text: encodeAttribute(newName) }] : [];
+    const quote = entry && text[entry.nameAttribute.valueStart - 1] === "'" ? "'" : '"';
+    return entry ? [{ start: entry.nameAttribute.valueStart, end: entry.nameAttribute.valueEnd, text: encodeAttribute(newName, quote) }] : [];
 }
 
 /** The entry with its line (none when the file has no such entry) */

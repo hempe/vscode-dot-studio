@@ -49,6 +49,15 @@ describe('test projects', () => {
         expect(() => msbuildOutput(new Error('Command failed'), '\n', '')).toThrow('Command failed');
         expect(() => msbuildOutput(new Error('x'), 'X.csproj : error MSB4236: The SDK \'Microsoft.NET.Sdk\' specified could not be found.\n', '')).toThrow(/MSB4236/);
     });
+
+    // 1.5 review nit 21: a timeout or a missing dotnet said "The project file cannot be read"
+    it('tells a timeout and a missing dotnet from an unreadable project', () => {
+        const failure = (error: Error) => { try { msbuildOutput(error, '', ''); } catch (thrown) { return thrown as ProjectReadError; } throw new Error('no error'); };
+        expect(failure(Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGTERM' })).kind).toBe('timeout');
+        expect(failure(Object.assign(new Error('spawn dotnet ENOENT'), { code: 'ENOENT' })).kind).toBe('noDotnet');
+        expect(failure(new Error('Command failed')).kind).toBe('unreadable');
+        expect(failure(new Error('Command failed'))).toBeInstanceOf(ProjectReadError);
+    });
 });
 
 describe('the framework a multi-targeted test project runs on', () => {
