@@ -53,12 +53,13 @@ export class Session {
         return this.pid ? new Set(descendantsOf(processTable(), this.pid)) : new Set();
     }
 
-    /** Kills what was started below VS Code since `before` (dotnet run, watch, test hosts, terminals' shells); returns their pids */
+    /** Kills what was started below VS Code since `before` (dotnet run, watch, test hosts, terminals' shells); returns "pid command" of each */
     killStartedSince(before) {
         if (!this.pid) return [];
-        const pids = toKill(processTable(), this.pid, before);
+        const table = processTable();
+        const pids = toKill(table, this.pid, before);
         kill(pids);
-        return pids;
+        return pids.map(pid => `${pid} ${table.find(p => p.pid === pid)?.cmd.slice(0, 100) ?? ''}`);
     }
 
     /** Whether the window still answers within `ms` */
@@ -111,10 +112,11 @@ export class Session {
             say.push(`dialog "${dialog.text.slice(0, 80)}" answered ${cancel}`);
             if (cancel) await dialog.press(cancel).catch(() => {});
         }
-        for (let i = 0; i < 5 && await win.locator('.debug-toolbar').isVisible().catch(() => false); i++) {
+        const toolbar = win.locator('.debug-toolbar');
+        for (let i = 0; i < 5 && await toolbar.isVisible().catch(() => false); i++) {
             if (i === 0) say.push('debugging stopped');
             await L.runCommand(win, 'Debug: Stop').catch(() => {});
-            await win.waitForTimeout(1000);
+            await toolbar.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
         }
         if ((await win.locator('.tabs-container .tab, .modal-editor-part').count().catch(() => 0)) > 0) {
             await L.runCommand(win, 'View: Close All Editors').catch(() => {});

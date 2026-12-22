@@ -85,6 +85,7 @@ async function resetTo(chapter, name, before, step) {
     await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
     events.push({ type: 'reset', step: step.id, to: name, killed, said });
     console.log(`RESET to ${name}${killed.length ? `; killed ${killed.length} process(es) the step started` : ''}${said.length ? `; ${said.join(', ')}` : ''}`);
+    for (const line of killed) console.log(`      killed ${line}`);
 }
 
 /** The workspace and VS Code ready at the chapter's `from` */

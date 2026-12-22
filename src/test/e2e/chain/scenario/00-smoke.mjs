@@ -18,10 +18,16 @@ const failOnPurpose = {
         writeFileSync(readme(ctx), `${readFileSync(readme(ctx), 'utf8')}\nchanged by the self-test\n`);
         await ctx.L.runCommand(ctx.win, 'Terminal: Create New Terminal');
         await ctx.win.locator('.terminal-wrapper.active .xterm').waitFor({ timeout: 20000 });
-        await ctx.win.waitForTimeout(1500);
-        await ctx.win.keyboard.type(`node -e "setTimeout(() => {}, 600000)" ${SLEEPER}`);
-        await ctx.win.keyboard.press('Enter');
-        const started = await ctx.waitFor(() => processTable().some(p => p.cmd.includes(SLEEPER)), 20);
+        // the terminal's pty keeps what is typed before the shell's prompt; typed once more if the shell still lost it
+        // by its command line as run (node -e ... <name>): a shell that only mentions the name, e.g. a pgrep of it, is not the sleeper
+        const sleepers = () => processTable().filter(p => /^\S*node(\.exe)?\s+-e\s/.test(p.cmd) && p.cmd.includes(SLEEPER));
+        const sleeperRuns = () => { ctx.state.sleepers = sleepers().map(p => p.pid); return ctx.state.sleepers.length > 0; };
+        let started = false;
+        for (let attempt = 0; attempt < 2 && !started; attempt++) {
+            await ctx.win.keyboard.type(`node -e "setTimeout(() => {}, 600000)" ${SLEEPER}`);
+            await ctx.win.keyboard.press('Enter');
+            started = await ctx.waitFor(sleeperRuns, 15);
+        }
         if (!started) throw new Error('the self-test process did not start in the terminal');
         await ctx.win.keyboard.press('Control+p');
         await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
@@ -106,7 +112,15 @@ export default {
                     },
                 },
                 { id: '0.5/no-unsaved-editor', check: async ctx => ({ ok: await ctx.win.locator('.tabs-container .tab.dirty').count() === 0, detail: 'an editor still has unsaved changes' }) },
-                { id: '0.5/no-process-left', check: async ctx => ({ ok: await ctx.waitFor(() => !processTable().some(p => p.cmd.includes(SLEEPER)), 10), detail: 'the self-test process still runs' }) },
+                {
+                    id: '0.5/no-process-left',
+                    check: async ctx => {
+                        const started = new Set(ctx.state.sleepers ?? []);
+                        const left = () => processTable().filter(p => started.has(p.pid) && p.cmd.includes(SLEEPER));
+                        const ok = await ctx.waitFor(() => left().length === 0, 10);
+                        return { ok, detail: `the self-test process still runs: ${left().map(p => `${p.pid} (parent ${p.ppid}) ${p.cmd}`).join('; ')}` };
+                    },
+                },
                 {
                     id: '0.5/tree-still-there',
                     check: async ctx => {
