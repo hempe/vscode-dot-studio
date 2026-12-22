@@ -49,7 +49,13 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
 - Windows: `isolateHome` sets `USERPROFILE` and `APPDATA` too (NuGet ignores `HOME` there; `userNuGetConfig(home)` is the file), and the temp folder is used by its long name (`tempRoot`), not as `C:\Users\RUNNER~1`.
 - A part that opens its own window calls `screenshotFailure(win)` before closing it, so the failure has a screenshot.
 - Windows (run 50408482202): a file that `dotnet` is writing reads as empty (it truncates first) or fails with EBUSY (opened without
-  sharing): wait for the written content, not for a string to be gone. Every webview's frame is a `fake.html`: look for the one with
+  sharing): wait for the written content, not for a string to be gone. Never read a generated or saved file once after an action:
+  `await waitForFileContent(file, expected)` (lib.mjs, from `files.mjs`) waits up to 30 s (`{ seconds }`) until the file exists and its
+  text contains `expected` (a string), matches it (a RegExp) or makes it true (a function of the text; none: not empty), counting a
+  missing, empty or locked (EBUSY, EPERM) file as not written yet, and resolves to `{ ok, text }` (`check(name, ok, text)`).
+  `waitForJsonFile(file, condition)` waits until the JSON parses, `readText(file)` reads once with '' for a missing or locked file. A
+  condition that something is gone also asks for the end of the file (`text.includes('</root>') && !text.includes(...)`), or an empty
+  or half-written file passes it. Unit tests: `src/test/unit/e2e/files.test.ts`. Every webview's frame is a `fake.html`: look for the one with
   the content, not the first. Segoe UI is wider than Linux's fonts: panel tabs go into "Additional Views", one-word labels overflow
   sooner. The first PowerShell of a runner can take over 15 s to start.
 

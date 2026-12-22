@@ -11,7 +11,7 @@ import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, expandPath, rowByName, editorTabs,
-    closeActiveEditor, quickInput, answerInput, modal, sh,
+    closeActiveEditor, quickInput, answerInput, modal, sh, readText, waitForFileContent,
 } from './lib.mjs';
 
 const neutral = `<?xml version="1.0" encoding="utf-8"?>
@@ -72,7 +72,10 @@ const ws = prepareWorkspace({}, {
     [`${dir}/Messages.resx`]: messages, [`${dir}/Messages.fr.resx`]: messages.replace('Hello', 'Bonjour'), [`${dir}/Messages.Web.resx`]: messages,
 });
 const file = name => join(ws.folder, dir, name);
-const read = name => readFileSync(file(name), 'utf8').replace(/\r\n/g, '\n');
+// '' while the file is missing or locked (Windows, while it is written)
+const read = name => readText(file(name)).replace(/\r\n/g, '\n');
+/** Waits (30 s) until the saved file's text (LF line ends) satisfies `has`: Windows writes it empty first, locked while writing */
+const saved = async (name, has) => (await waitForFileContent(file(name), text => has(text.replace(/\r\n/g, '\n')))).ok;
 const { app, win } = await launch(ws);
 
 async function until(fn, seconds = 10) {
@@ -151,7 +154,7 @@ try {
         check('the editor is dirty', await until(async () => await dirty() > 0));
         await save();
         const expected = neutral.replace('<value>Hello &amp; welcome</value>', '<value>Hi &lt;there&gt;</value>');
-        check('Strings.resx has the new value and nothing else changed', read('Strings.resx') === expected, read('Strings.resx'));
+        check('Strings.resx has the new value and nothing else changed', await saved('Strings.resx', text => text === expected), read('Strings.resx'));
     });
 
     await part('an entry added', async () => {
@@ -162,14 +165,14 @@ try {
         check('the row shows', await until(async () => await editor.getByTestId('row-Welcome').count() === 1));
         check('missing in de and fr', (await editor.getByTestId('value-Welcome-de').getAttribute('class')).includes('rx-missing'));
         await save();
-        check('Strings.resx has it after Logo, formatted like the others', read('Strings.resx').includes(`  <data name="Logo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+        check('Strings.resx has it after Logo, formatted like the others', await saved('Strings.resx', text => text.includes(`  <data name="Logo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>logo.png;System.Drawing.Bitmap, System.Drawing</value>
   </data>
   <data name="Welcome" xml:space="preserve">
     <value>Welcome back</value>
     <comment>After login</comment>
   </data>
-</root>`), read('Strings.resx'));
+</root>`)), read('Strings.resx'));
     });
 
     await part('a translation added in a culture file', async () => {
@@ -180,7 +183,7 @@ try {
         check('the editor says Strings.fr.resx is saved with Strings.resx', await until(async () => (await editor.locator('.rx-unsaved').innerText().catch(() => '')).includes('Strings.fr.resx')));
         await save();
         // File: Save on Strings.resx (its text unchanged) saves the culture files changed here
-        check('Strings.fr.resx has Bye, saved with Strings.resx', await until(() => read('Strings.fr.resx').includes('  <data name="Bye" xml:space="preserve">\n    <value>Au revoir</value>\n  </data>\n</root>')), read('Strings.fr.resx'));
+        check('Strings.fr.resx has Bye, saved with Strings.resx', await saved('Strings.fr.resx', text => text.includes('  <data name="Bye" xml:space="preserve">\n    <value>Au revoir</value>\n  </data>\n</root>')), read('Strings.fr.resx'));
         check('the editor no longer says it is unsaved', await until(async () => await editor.locator('.rx-unsaved').count() === 0));
         check('no longer missing', await until(async () => !(await editor.getByTestId('value-Bye-fr').getAttribute('class') ?? '').includes('rx-missing')));
     });
@@ -194,8 +197,8 @@ try {
         await hello.press('Enter');
         check('the editor is dirty', await until(async () => await dirty() > 0));
         await save();
-        check('Bye gets a <comment> after its value', read('Strings.resx').includes('<data name="Bye" xml:space="preserve">\n    <value>Good bye</value>\n    <comment>At the end</comment>\n  </data>'), read('Strings.resx'));
-        check('Hello loses its <comment>', read('Strings.resx').includes('<data name="Hello" xml:space="preserve">\n    <value>Hi &lt;there&gt;</value>\n  </data>'), read('Strings.resx'));
+        check('Bye gets a <comment> after its value', await saved('Strings.resx', text => text.includes('<data name="Bye" xml:space="preserve">\n    <value>Good bye</value>\n    <comment>At the end</comment>\n  </data>')), read('Strings.resx'));
+        check('Hello loses its <comment>', await saved('Strings.resx', text => text.includes('<data name="Hello" xml:space="preserve">\n    <value>Hi &lt;there&gt;</value>\n  </data>')), read('Strings.resx'));
     });
 
     await part('a value on two lines (Shift+Enter); Escape goes back', async () => {
@@ -206,7 +209,7 @@ try {
         await cell.pressSequentially('Second line');
         await cell.press('Enter');
         await save();
-        check('the value has a line break', read('Strings.resx').includes('<value>Welcome back\nSecond line</value>'), read('Strings.resx'));
+        check('the value has a line break', await saved('Strings.resx', text => text.includes('<value>Welcome back\nSecond line</value>')), read('Strings.resx'));
         const before = read('Strings.resx');
         await cell.fill('Typed, then Escape');
         await cell.press('Escape');
@@ -221,14 +224,14 @@ try {
         await cell.press('Enter');
         check('the cell is marked missing', await until(async () => (await cell.getAttribute('class') ?? '').includes('rx-missing')));
         await save();
-        check('Strings.de.resx has no Bye', await until(() => !read('Strings.de.resx').includes('"Bye"')), read('Strings.de.resx'));
+        check('Strings.de.resx has no Bye', await saved('Strings.de.resx', text => text.includes('</root>') && !text.includes('"Bye"')), read('Strings.de.resx'));
         check('Strings.de.resx keeps Hello', read('Strings.de.resx').includes('<data name="Hello" xml:space="preserve">\n    <value>Hallo</value>'), read('Strings.de.resx'));
         // An emptied neutral value stays an empty string
         const neutralCell = editor.getByTestId('value-Bye-neutral');
         await neutralCell.fill('');
         await neutralCell.press('Enter');
         await save();
-        check('an emptied neutral value stays as an empty <value>', /<data name="Bye" xml:space="preserve">\n {4}<value( \/>|><\/value>)/.test(read('Strings.resx')), read('Strings.resx'));
+        check('an emptied neutral value stays as an empty <value>', await saved('Strings.resx', text => /<data name="Bye" xml:space="preserve">\n {4}<value( \/>|><\/value>)/.test(text)), read('Strings.resx'));
         await neutralCell.fill('Good bye');
         await neutralCell.press('Enter');
         await save();
@@ -240,9 +243,9 @@ try {
         await name.press('Enter');
         check('the row is renamed', await until(async () => await editor.getByTestId('row-Greeting').count() === 1));
         await save();
-        check('in Strings.resx', read('Strings.resx').includes('<data name="Greeting" xml:space="preserve">') && !read('Strings.resx').includes('name="Hello"'));
-        check('in Strings.de.resx', read('Strings.de.resx').includes('<data name="Greeting" xml:space="preserve">\n    <value>Hallo</value>'), read('Strings.de.resx'));
-        check('in Strings.fr.resx', read('Strings.fr.resx').includes('<data name="Greeting" xml:space="preserve">\n    <value>Bonjour</value>'), read('Strings.fr.resx'));
+        check('in Strings.resx', await saved('Strings.resx', text => text.includes('<data name="Greeting" xml:space="preserve">') && !text.includes('name="Hello"')));
+        check('in Strings.de.resx', await saved('Strings.de.resx', text => text.includes('<data name="Greeting" xml:space="preserve">\n    <value>Hallo</value>')), read('Strings.de.resx'));
+        check('in Strings.fr.resx', await saved('Strings.fr.resx', text => text.includes('<data name="Greeting" xml:space="preserve">\n    <value>Bonjour</value>')), read('Strings.fr.resx'));
         check('nothing left unsaved', await dirty() === 0);
     });
 
@@ -257,7 +260,7 @@ try {
         await save();
         const files = ['Strings.resx', 'Strings.de.resx', 'Strings.fr.resx'];
         // the culture files are saved after the opened one (with it, as one save): wait for them
-        check('after Undo and Save: Greeting in all three files, no Salute', await until(() => files.every(f => read(f).includes('name="Greeting"') && !read(f).includes('Salute'))),
+        check('after Undo and Save: Greeting in all three files, no Salute', (await Promise.all(files.map(f => saved(f, text => text.includes('name="Greeting"') && !text.includes('Salute'))))).every(Boolean),
             files.map(f => `${f}: ${[...read(f).matchAll(/<data name="([^"]+)"/g)].map(m => m[1]).join(' ')}`).join(', '));
         check('nothing dirty', await until(async () => await dirty() === 0));
     });
@@ -297,13 +300,13 @@ try {
         await closeActiveEditor(win);
         ask = await modal(win, 5);
         await ask?.press('Save');
-        check('Save in the close question saves Strings.de.resx', await until(() => read('Strings.de.resx').includes('<value>Servus</value>')), read('Strings.de.resx'));
+        check('Save in the close question saves Strings.de.resx', await saved('Strings.de.resx', text => text.includes('<value>Servus</value>')), read('Strings.de.resx'));
         await rowByName(tree, 'Strings.resx').dblclick();
         editor = await editorFor('Strings.resx');
         await cell().fill(shown);
         await cell().press('Enter');
         await save();
-        check('put back: Strings.de.resx as before', await until(() => read('Strings.de.resx') === deBefore), read('Strings.de.resx'));
+        check('put back: Strings.de.resx as before', await saved('Strings.de.resx', text => text === deBefore), read('Strings.de.resx'));
     });
 
     await part('a duplicate or empty name is refused', async () => {
@@ -354,7 +357,7 @@ try {
         await cell.fill('Orphan value');
         await cell.press('Enter');
         await save();
-        check('a neutral value typed adds Orphan to Strings.resx', read('Strings.resx').includes('<data name="Orphan" xml:space="preserve">\n    <value>Orphan value</value>\n  </data>'), read('Strings.resx'));
+        check('a neutral value typed adds Orphan to Strings.resx', await saved('Strings.resx', text => text.includes('<data name="Orphan" xml:space="preserve">\n    <value>Orphan value</value>\n  </data>')), read('Strings.resx'));
     });
 
     await part('Add Language...', async () => {
@@ -368,10 +371,9 @@ try {
         await input.fill('DE');
         check('"DE" is refused: Strings.DE.resx already exists', await until(async () => (await message()).includes('Strings.DE.resx already exists.')), await message());
         await answerInput(win, 'it');
-        check('Strings.it.resx is created', await until(() => existsSync(file('Strings.it.resx'))));
         // Its text, not only the file: on Windows (CI run 50831064791) it was read empty right after it appeared
-        await until(() => existsSync(file('Strings.it.resx')) && read('Strings.it.resx').includes('</root>'));
-        const it = existsSync(file('Strings.it.resx')) ? read('Strings.it.resx') : '';
+        check('Strings.it.resx is created', await saved('Strings.it.resx', text => text.includes('</root>')), read('Strings.it.resx'));
+        const it = read('Strings.it.resx');
         check('with the header of Strings.resx and no entries', it.includes('<resheader name="resmimetype">') && it.includes('<xsd:schema') && !it.replace(/<!--[\s\S]*?-->/g, '').includes('<data '), it);
         check('the column it shows', await until(async () => (await headersOf(editor)).includes('it')), JSON.stringify(await headersOf(editor)));
         check('every string is missing in it', ((await editor.getByTestId('value-Greeting-it').getAttribute('class').catch(() => '')) ?? '').includes('rx-missing'));
@@ -379,19 +381,19 @@ try {
         await cell.fill('Ciao');
         await cell.press('Enter');
         await save();
-        check('a translation typed into it goes into Strings.it.resx', await until(() => read('Strings.it.resx').includes('<data name="Greeting" xml:space="preserve">\n    <value>Ciao</value>\n  </data>')), read('Strings.it.resx'));
+        check('a translation typed into it goes into Strings.it.resx', await saved('Strings.it.resx', text => text.includes('<data name="Greeting" xml:space="preserve">\n    <value>Ciao</value>\n  </data>')), read('Strings.it.resx'));
     });
 
     await part('remove from all files', async () => {
         await editor.getByRole('button', { name: 'Remove Bye' }).click();
         check('the row is gone', await until(async () => await editor.getByTestId('row-Bye').count() === 0));
         await save();
-        check('from Strings.resx, de and fr', !read('Strings.resx').includes('"Bye"') && !read('Strings.de.resx').includes('"Bye"') && !read('Strings.fr.resx').includes('"Bye"'));
+        check('from Strings.resx, de and fr', (await Promise.all(['Strings.resx', 'Strings.de.resx', 'Strings.fr.resx'].map(f => saved(f, text => text.includes('</root>') && !text.includes('"Bye"'))))).every(Boolean));
         check('the header comment and the schema are still there', read('Strings.resx').includes('Microsoft ResX Schema (shortened)') && read('Strings.resx').includes('<xsd:element name="root" msdata:IsDataSet="true" />'));
         await editor.getByRole('button', { name: 'Remove Logo' }).click();
         check('the file resource Logo is removed', await until(async () => await editor.getByTestId('row-Logo').count() === 0));
         await save();
-        check('its entry is gone from Strings.resx, logo.png stays', !read('Strings.resx').includes('"Logo"') && existsSync(file('logo.png')), read('Strings.resx'));
+        check('its entry is gone from Strings.resx, logo.png stays', await saved('Strings.resx', text => text.includes('</root>') && !text.includes('"Logo"')) && existsSync(file('logo.png')), read('Strings.resx'));
     });
 
     await part('a culture file that is not well-formed: why, with line and column', async () => {

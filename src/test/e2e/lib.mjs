@@ -7,6 +7,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
+// Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs
+export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
+
 export const repo = resolve(import.meta.dirname, '../../..');
 
 /** Where screenshots of failures go (CI: a folder in the workspace, which the artifact upload takes) */

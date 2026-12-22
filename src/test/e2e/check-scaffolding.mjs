@@ -18,6 +18,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, relative } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, editorTabs, isolateHome, sh, settle, part, check,
+    readText, waitForFileContent,
 } from './lib.mjs';
 
 const ws = prepareFixture('entity-framework', {}, {
@@ -38,9 +39,11 @@ const restore = await sh(ws, 'dotnet restore Shop.slnx 2>&1');
 check('the fixture restores', /Restored|up-to-date/.test(restore) && !/error/i.test(restore), restore.slice(-800));
 
 const web = join(ws.folder, 'Shop.Web');
-const read = file => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+// '' while missing or locked (Windows, while the generator writes it)
+const read = file => readText(file);
 const list = dir => existsSync(dir) ? readdirSync(dir).sort() : [];
-const namespaceOf = file => /^\s*namespace\s+([\w.]+)/m.exec(read(file))?.[1];
+const NAMESPACE = /^\s*namespace\s+([\w.]+)/m;
+const namespaceOf = file => NAMESPACE.exec(read(file))?.[1];
 /** Every .cs and .cshtml of Shop.Web outside bin and obj */
 const sources = (dir = web) => readdirSync(dir).flatMap(entry => {
     const full = join(dir, entry);
@@ -79,7 +82,7 @@ try {
         const written = await until(() => files.every(f => existsSync(join(web, f))), seconds);
         // Windows: a file the generator is still writing reads as empty (truncated first) or fails with EBUSY (CI run 50830041918):
         // wait for its content, a namespace line in every C# file
-        await until(() => files.filter(f => f.endsWith('.cs')).every(f => namespaceOf(join(web, f))), 30);
+        await Promise.all(files.filter(f => f.endsWith('.cs')).map(f => waitForFileContent(join(web, f), NAMESPACE)));
         const namespaces = files.filter(f => f.endsWith('.cs')).map(f => [f, namespaceOf(join(web, f))]);
         const right = namespaces.every(([, ns]) => ns === namespace);
         check(`${scaffolder}: ${files.join(', ')} written`, written, files.map(f => `${f}: ${existsSync(join(web, f))}`).join('; '));
@@ -155,10 +158,11 @@ try {
         check('the controller opens', await until(async () => (await editorTabs(win)).includes('ProductsController.cs'), 30), JSON.stringify(await editorTabs(win)));
         check('the wizard tab closed', !(await editorTabs(win)).some(tab => /Scaffolded/.test(tab)), JSON.stringify(await editorTabs(win)));
         // `dotnet new tool-manifest` of the .NET 10 SDK writes dotnet-tools.json at the root, older ones .config/dotnet-tools.json
-        const manifest = read(join(ws.folder, '.config', 'dotnet-tools.json')) || read(join(ws.folder, 'dotnet-tools.json'));
-        check('the tool is in the repository\'s tool manifest', /"dotnet-aspnet-codegenerator"/.test(manifest), manifest);
-        const project = read(join(web, 'Shop.Web.csproj'));
-        check('the packages are in Shop.Web.csproj', /Microsoft\.VisualStudio\.Web\.CodeGeneration\.Design" Version="10\./.test(project) && /Microsoft\.EntityFrameworkCore\.Tools" Version="10\.0\.16"/.test(project), project);
+        const manifestText = () => read(join(ws.folder, '.config', 'dotnet-tools.json')) || read(join(ws.folder, 'dotnet-tools.json'));
+        check('the tool is in the repository\'s tool manifest', await until(() => /"dotnet-aspnet-codegenerator"/.test(manifestText()), 30), manifestText());
+        const project = await waitForFileContent(join(web, 'Shop.Web.csproj'),
+            text => /Microsoft\.VisualStudio\.Web\.CodeGeneration\.Design" Version="10\./.test(text) && /Microsoft\.EntityFrameworkCore\.Tools" Version="10\.0\.16"/.test(text));
+        check('the packages are in Shop.Web.csproj', project.ok, project.text);
     });
 
     await part('existing file', async () => {

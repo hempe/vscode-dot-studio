@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSyn
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts, isolateHome, sh, part,
-    settle, check,
+    settle, check, readText,
 } from './lib.mjs';
 
 const ws = prepareFixture('service-references', {}, {
@@ -49,7 +49,7 @@ mkdirSync(join(xsdDir, 'types'), { recursive: true });
 const read = p => readFileSync(join(ws.folder, p), 'utf8');
 // While `dotnet new tool-manifest` and `dotnet tool install` write the manifest, Windows refuses to open it (EBUSY, CI run 49654664755):
 // polled, a file that cannot be read yet counts as not written yet
-const readWhileWritten = p => { try { return existsSync(join(ws.folder, p)) ? read(p) : ''; } catch { return ''; } };
+const readWhileWritten = p => readText(join(ws.folder, p));
 const refDir = 'SoapClient/Connected Services/CardsApi';
 
 const { app, win } = await launch(ws);

@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from 'node:path';
 import { userInfo } from 'node:os';
 import { prepareWorkspace, isolateHome, sh, startFeed, startServer, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
-    waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath } from './lib.mjs';
+    waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath, readText, waitForFileContent, waitForJsonFile } from './lib.mjs';
 import { launch, until, openTab, search, selectPackage, packageRow, text, closeEditors, prepareCpm, FEED, button, projectVersions } from './cpm-lib.mjs';
 
 const basic = (user, password) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
@@ -107,8 +107,8 @@ await part('token', async () => {
         const where = await modal(win);
         check('a NuGet.Config in the workspace: asked where to save it', !!where && /part of your workspace/.test(where.text), where?.text);
         await where?.press('Save Here Anyway');
-        check('saved, escaped, in place of the expired one', await until(win, async () => /value="a&amp;b&lt;c"/.test(readFileSync(nugetConfig, 'utf8')), 10)
-            && !/value="expired"/.test(readFileSync(nugetConfig, 'utf8')) && /commented-token/.test(readFileSync(nugetConfig, 'utf8')), readFileSync(nugetConfig, 'utf8'));
+        const saved = await waitForFileContent(nugetConfig, /value="a&amp;b&lt;c"/);
+        check('saved, escaped, in place of the expired one', saved.ok && !/value="expired"/.test(saved.text) && /commented-token/.test(saved.text), saved.text);
         await clearToasts(win);
         await search(win, manager, 'Secret.Lib');
         check('Browse lists the feed\'s package with the new token', await until(win, () => listed(manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
@@ -405,11 +405,14 @@ await part('readme', async () => {
         // this copy's filter (the folder keeps the filters of earlier runs with the same TMPDIR); Windows (CI run 50925600110): the path can
         // have the drive letter in lower case (VS Code's fsPath) or forward slashes, and a filter can be read while it is still being written
         const norm = path => String(path ?? '').replace(/\\/g, '/').replace(/^[a-z]:/i, drive => drive.toUpperCase());
-        const solutionOf = file => { try { return JSON.parse(readFileSync(file, 'utf8')).solution?.path; } catch { return undefined; } };
+        const solutionOf = file => { try { return JSON.parse(readText(file)).solution?.path; } catch { return undefined; } };
         const filter = () => existsSync(slnfDir) ? readdirSync(slnfDir).map(id => join(slnfDir, id, 'Contoso.slnf'))
             .find(file => existsSync(file) && norm(solutionOf(file)).startsWith(norm(ws.folder))) : undefined;
         check('the build got a solution filter in the private temp folder', await until(win, async () => !!filter(), 60), `${privateRoot}: ${existsSync(slnfDir) ? readdirSync(slnfDir).map(id => solutionOf(join(slnfDir, id, 'Contoso.slnf'))).join(', ') : 'no slnf folder'} (copy ${ws.folder})`);
-        if (filter()) check('it leaves out Shop.Worker', !/Shop\.Worker/.test(readFileSync(filter(), 'utf8')) && /Shop\.Core/.test(readFileSync(filter(), 'utf8')), readFileSync(filter(), 'utf8'));
+        if (filter()) {
+            const written = await waitForJsonFile(filter(), json => (json.solution?.projects ?? []).length > 0);
+            check('it leaves out Shop.Worker', written.ok && !/Shop\.Worker/.test(written.text) && /Shop\.Core/.test(written.text), written.text);
+        }
         if (process.platform !== 'win32') check('the private temp folder is mode 700', (statSync(privateRoot).mode & 0o777) === 0o700, (statSync(privateRoot).mode & 0o777).toString(8));
     } finally {
         await screenshotFailure(win);
