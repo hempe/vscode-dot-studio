@@ -132,7 +132,7 @@ Stretch-stretch goal:
 
 5. [ ] **Packages per target framework** (L, hard and error prone, see "Per-framework packages" under On request): evaluate every framework of a multi-targeted project and show each framework's packages in the tree, the NuGet manager and the update confirmation; edits respect the conditions
 
-Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last).
+Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last). Screenshots and GIFs to add (none of the 1.7 features has one yet): Properties per file (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components), Entity Framework Reverse Engineer (the wizard's three pages)
 
 ## 1.9: architecture and tests (decided 2026-12-20)
 
