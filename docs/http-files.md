@@ -40,7 +40,7 @@ As in Visual Studio:
 | an empty line, then text | The body |
 | `###` | Separates requests |
 | `#` or `//` at the start of a line | A comment (also inside a body: Visual Studio's generated `//Todo` is not sent) |
-| `@name=value` | A variable, used as `{{name}}` in the requests below it; its value can use other variables |
+| `@name=value` | A variable, used as `{{name}}` in the requests below it; its value can use other variables, and the same name again: `@host={{host}}/api` builds on the `host` defined above it (or the environment's) |
 | `# @name login` | Names the next request, for request variables |
 | `{{login.response.body.$.token}}` | A request variable: a value from the last response (or request) of the request named `login`: `body.*` the whole body, `body.$.a.b[0]` a JSONPath, `body./a/b` an XPath, `headers.Location` a header (any case). Send `login` first |
 | `{{$randomInt [min max]}}` | A random whole number, max excluded |

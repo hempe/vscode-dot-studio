@@ -1,4 +1,10 @@
 const mockDebugState: { activeStackItem: unknown; activeDebugSession: unknown } = { activeStackItem: undefined, activeDebugSession: undefined };
+const mockSettings = {
+    enabled: undefined as boolean | undefined,
+    configurationChanged: undefined as ((event: { affectsConfiguration(section: string): boolean }) => void) | undefined,
+    registered: 0,
+    disposed: 0,
+};
 
 jest.mock('vscode', () => {
     class DebugStackFrame {
@@ -18,11 +24,26 @@ jest.mock('vscode', () => {
             get activeStackItem() { return mockDebugState.activeStackItem; },
             get activeDebugSession() { return mockDebugState.activeDebugSession; },
         },
+        workspace: {
+            getConfiguration: (section: string) => ({
+                get: (key: string, fallback: boolean) => section === 'shinobi.debug' && key === 'inlineValues' ? mockSettings.enabled ?? fallback : fallback,
+            }),
+            onDidChangeConfiguration: (listener: (event: { affectsConfiguration(section: string): boolean }) => void) => {
+                mockSettings.configurationChanged = listener;
+                return { dispose: () => undefined };
+            },
+        },
+        languages: {
+            registerInlineValuesProvider: () => {
+                mockSettings.registered++;
+                return { dispose: () => { mockSettings.disposed++; } };
+            },
+        },
     };
 }, { virtual: true });
 
 import * as vscode from 'vscode';
-import { CSharpInlineValuesProvider } from '../../../../../services/debug/inlineValues/inlineValuesProvider';
+import { CSharpInlineValuesProvider, registerInlineValues } from '../../../../../services/debug/inlineValues/inlineValuesProvider';
 
 /** A focused frame (the real class's constructor is private) */
 function frame(session: unknown, frameId: number): unknown {
@@ -65,5 +86,62 @@ describe('CSharpInlineValuesProvider session', () => {
         mockDebugState.activeStackItem = undefined;
         expect(await valuesFor(7)).toEqual([]);
         expect(other.customRequest).not.toHaveBeenCalled();
+    });
+});
+
+describe('CSharpInlineValuesProvider values', () => {
+    it('reads only the cheap scopes with variables, and names only the variables the debugger has', async () => {
+        const session = {
+            customRequest: jest.fn(async (command: string, args: { variablesReference?: number }) => command === 'scopes'
+                ? { scopes: [{ variablesReference: 1 }, { variablesReference: 2, expensive: true }, { variablesReference: 0 }] }
+                : { variables: args.variablesReference === 1 ? [{ name: 'other', value: '1' }] : [{ name: 'count', value: '5' }] }),
+        };
+        mockDebugState.activeStackItem = frame(session, 7);
+        expect(await valuesFor(7)).toEqual([]);
+        expect(session.customRequest.mock.calls.map(call => call[0])).toEqual(['scopes', 'variables']);
+    });
+
+    it('a debugger that fails the request gives no values instead of an error', async () => {
+        mockDebugState.activeStackItem = frame({ customRequest: async () => { throw new Error('not stopped'); } }, 7);
+        expect(await valuesFor(7)).toEqual([]);
+    });
+});
+
+describe('registerInlineValues', () => {
+    beforeEach(() => Object.assign(mockSettings, { enabled: undefined, configurationChanged: undefined, registered: 0, disposed: 0 }));
+
+    const change = (section: string) => mockSettings.configurationChanged!({ affectsConfiguration: changed => changed === section });
+
+    it('registers the provider while shinobi.debug.inlineValues is on (the default) and takes it back when it is turned off', () => {
+        const context = { subscriptions: [] as Array<{ dispose(): void }> };
+        registerInlineValues(context as unknown as vscode.ExtensionContext);
+        expect(mockSettings.registered).toBe(1);
+
+        // Another setting, or the same value again: nothing changes
+        change('editor.fontSize');
+        mockSettings.enabled = true;
+        change('shinobi.debug.inlineValues');
+        expect([mockSettings.registered, mockSettings.disposed]).toEqual([1, 0]);
+
+        mockSettings.enabled = false;
+        change('shinobi.debug.inlineValues');
+        change('shinobi.debug.inlineValues');
+        expect([mockSettings.registered, mockSettings.disposed]).toEqual([1, 1]);
+
+        mockSettings.enabled = true;
+        change('shinobi.debug.inlineValues');
+        expect(mockSettings.registered).toBe(2);
+
+        context.subscriptions.forEach(subscription => subscription.dispose());
+        expect(mockSettings.disposed).toBe(2);
+    });
+
+    it('off from the start registers nothing until it is turned on', () => {
+        mockSettings.enabled = false;
+        const context = { subscriptions: [] as Array<{ dispose(): void }> };
+        registerInlineValues(context as unknown as vscode.ExtensionContext);
+        expect(mockSettings.registered).toBe(0);
+        context.subscriptions.forEach(subscription => subscription.dispose());
+        expect(mockSettings.disposed).toBe(0);
     });
 });

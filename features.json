@@ -178,6 +178,7 @@
         "src/test/e2e/check-solution-file-replaced.mjs",
         "src/test/e2e/check-project-menus.mjs",
         "src/test/e2e/check-review-fixes-tree.mjs",
+        "src/test/e2e/check-tree-menus-audit.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
         "src/test/e2e/check-long-name.mjs",
         "src/test/e2e/check-explorer-location.mjs",
@@ -309,6 +310,7 @@
         "src/test/e2e/check-f5-web-profile.mjs",
         "src/test/e2e/check-inline-values.mjs",
         "src/test/e2e/check-startup-profiles.mjs",
+        "src/test/e2e/check-startup-projects-tab.mjs",
         "src/test/e2e/check-status-bar-startup.mjs",
         "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/check-framework-context.mjs",
@@ -428,7 +430,8 @@
       "jest": [
         "src/test/unit/services/tools/**",
         "src/test/unit/webview/nuget-view/Tools*.test.tsx",
-        "src/test/unit/webview/nuget-view/toolsView.test.ts"
+        "src/test/unit/webview/nuget-view/toolsView.test.ts",
+        "src/test/unit/webview/providers/DotnetToolsPanel.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-dotnet-tools.mjs"
@@ -479,7 +482,8 @@
       ],
       "jest": [
         "src/test/unit/services/scaffolding/**",
-        "src/test/unit/webview/scaffold-wizard/**"
+        "src/test/unit/webview/scaffold-wizard/**",
+        "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-scaffolding*.mjs"

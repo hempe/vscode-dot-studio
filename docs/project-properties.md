@@ -25,7 +25,7 @@ Pages are listed on the left, like Visual Studio's project designer. Arrow keys 
 
 Each field shows its MSBuild name under the label (`Nullable`, `NoWarn`), so you can find it in the project file.
 
-**Target framework** takes one framework (written as `<TargetFramework>`) or several separated by `;` (written as `<TargetFrameworks>`). A project that targets several frameworks has a **Target framework to show** list at the top: the values that depend on the framework are those of the one you pick.
+**Target framework** takes one framework (written as `<TargetFramework>`) or several separated by `;` (written as `<TargetFrameworks>`; switching between the two renames the element on its line). A project that targets several frameworks has a **Target framework to show** list at the top: the values that depend on the framework are those of the one you pick.
 
 The line at the top names the **configuration** the values are evaluated for: the active solution configuration (see [Configuration Manager](configuration-manager.md)), as Visual Studio does. Switching the configuration shows the values for it.
 
@@ -55,6 +55,7 @@ A declared value that uses properties (`$(Foo)`) shows what it evaluates to belo
 - When the file is not open, it is written to disk directly.
 - A change that cannot be made safely is refused with the reason next to the field, for example a value that spans several lines, a property declared under a condition, or a project file that cannot be read. When the refusal points at a line, **Show in project file** opens it. Edit the file by hand in that case: **Edit Project File** is always there.
 - A field writes when you leave it or press Enter; Escape puts the old value back. Writing the same value again after a refusal tries again.
+- After a change the tab asks MSBuild again; until it answers, the fields the project does not declare are read only (Not verified). A value you typed into one of them before it locked is written once MSBuild has answered, unless the answer shows that a props file sets it.
 
 ## Build events
 

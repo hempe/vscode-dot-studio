@@ -26,20 +26,19 @@ export const VARIABLE_REFERENCE = /\{\{\s*(.*?)\s*\}\}/g;
 const REQUEST_VARIABLE = /^([^.\s]+)\.(request|response)\.(body|headers)\.(.+)$/;
 
 /** `text` (on `line` of the file) with its {{…}} replaced; throws with a message for the user when one has no value */
-export function resolveText(text: string, line: number, ctx: ResolveContext, seen: string[] = []): string {
-    return text.replace(VARIABLE_REFERENCE, (_whole, inner: string) => resolveReference(inner, line, ctx, seen));
+export function resolveText(text: string, line: number, ctx: ResolveContext): string {
+    return text.replace(VARIABLE_REFERENCE, (_whole, inner: string) => resolveReference(inner, line, ctx));
 }
 
-function resolveReference(inner: string, line: number, ctx: ResolveContext, seen: string[]): string {
+function resolveReference(inner: string, line: number, ctx: ResolveContext): string {
     if (inner.startsWith('$')) {
         return ctx.dynamic(inner);
     }
     const defined = [...ctx.variables].reverse().find(variable => variable.name === inner && variable.line < line);
     if (defined) {
-        if (seen.includes(inner)) {
-            throw new Error(t('The variable {0} refers to itself', inner));
-        }
-        return resolveText(defined.value, defined.line, ctx, [...seen, inner]);
+        // A definition sees only the lines before it, so the lines go down and there is no cycle: `@host = {{host}}/api` builds on the
+        // earlier value of host (or the environment's)
+        return resolveText(defined.value, defined.line, ctx);
     }
     if (Object.prototype.hasOwnProperty.call(ctx.environment, inner)) {
         const value = ctx.environment[inner];
@@ -109,6 +108,17 @@ interface XmlElement {
     text: string;
 }
 
+const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+/** XML's five named entities and character references, in one pass (`&amp;lt;` stays `&lt;`) */
+const decodeEntities = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (whole, name: string) => {
+    if (name.startsWith('#')) {
+        const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+        return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return ENTITIES[name] ?? whole;
+});
+
 function parseXml(xml: string): XmlElement {
     const root: XmlElement = { name: '', attributes: {}, children: [], text: '' };
     const stack = [root];
@@ -116,13 +126,13 @@ function parseXml(xml: string): XmlElement {
     for (const [, closing, name, attributes, selfClosing, text] of tokens) {
         const current = stack[stack.length - 1];
         if (text !== undefined) {
-            current.text += text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+            current.text += decodeEntities(text);
         } else if (closing) {
             if (stack.length > 1) stack.pop();
         } else {
             const element: XmlElement = { name, attributes: {}, children: [], text: '' };
             for (const [, key, , value] of (attributes ?? '').matchAll(/([^\s=]+)\s*=\s*(["'])(.*?)\2/g)) {
-                element.attributes[key] = value;
+                element.attributes[key] = decodeEntities(value);
             }
             current.children.push(element);
             if (!selfClosing) stack.push(element);

@@ -60,4 +60,29 @@ const hasDotnet = (() => { try { execFileSync('dotnet', ['--version'], { stdio: 
             fs.rmSync(dir, { recursive: true, force: true });
         }
     }, 60000);
+    it('keeps the CRLF line ends of a .sln (and its lack of a BOM) when dotnet sln adds and removes a project', async () => {
+        const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-slneol-')));
+        try {
+            fs.mkdirSync(path.join(dir, 'Lib'));
+            fs.writeFileSync(path.join(dir, 'Lib', 'Lib.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+            const sln = path.join(dir, 'App.sln');
+            fs.writeFileSync(sln, ['', 'Microsoft Visual Studio Solution File, Format Version 12.00', '# Visual Studio Version 17', 'VisualStudioVersion = 17.0.31903.59',
+                'MinimumVisualStudioVersion = 10.0.40219.1', 'Global', '\tGlobalSection(SolutionConfigurationPlatforms) = preSolution', '\t\tDebug|Any CPU = Debug|Any CPU',
+                '\tEndGlobalSection', 'EndGlobal', ''].join('\r\n'));
+            const solution = new Solution(sln);
+            await solution.ready;
+            await solution.addProject(path.join(dir, 'Lib', 'Lib.csproj'));
+            const added = fs.readFileSync(sln, 'utf8');
+            expect(added).toContain('Lib.csproj');
+            expect(added).not.toMatch(/[^\r]\n/);
+            expect(added.startsWith('\uFEFF')).toBe(false);
+            await solution.removeProject(path.join(dir, 'Lib', 'Lib.csproj'));
+            const removed = fs.readFileSync(sln, 'utf8');
+            expect(removed).not.toContain('Lib.csproj');
+            expect(removed).not.toMatch(/[^\r]\n/);
+            solution.dispose();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 120000);
 });

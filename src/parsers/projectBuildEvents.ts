@@ -215,10 +215,12 @@ function insertTarget(scan: CsprojScan, kind: BuildEventKind, command: string): 
     const { name, hook, hookValue } = shape(kind);
     const closeLine = scan.projectCloseLine;
     const indent = scan.groups[0]?.indent ?? `${leadingIndent(lineText(model, closeLine))}  `;
+    // One level of the file deeper: a group sits one level below <Project>, so its indent is the file's unit (a tab, 4 spaces)
+    const unit = scan.groups[0]?.indent || '  ';
     const nl = model.newline;
     const target = [
         `${indent}<Target Name="${name}" ${hook}="${hookValue}">`,
-        `${indent}  <Exec Command="${encodeAttribute(command, '"')}" />`,
+        `${indent}${unit}<Exec Command="${encodeAttribute(command, '"')}" />`,
         `${indent}</Target>`,
     ].join(nl);
     const beforeClose = model.text.slice(model.lineStarts[closeLine], scan.projectCloseOffset);

@@ -1,5 +1,5 @@
 // import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TreeNode } from '../../../../../webview/solution-view/components/TreeNode/TreeNode';
 import { NodeIdString } from '../../../../../types/nodeId';
@@ -75,6 +75,33 @@ describe('TreeNode Focus and Selection States', () => {
       await waitFor(() => {
         expect(mockOnNodeClick).toHaveBeenCalledWith('file:/test/Program.cs');
       }, { timeout: 2000 }); // the click waits 250 ms for a double click; 300 ms was too tight on a busy CI runner
+    });
+
+    test('a click selects and focuses at once, not after the double-click wait: a key right after it acts on this row (#121)', () => {
+      render(<TreeNode {...defaultProps} />);
+      fireEvent.click(screen.getByText('Program.cs'));
+      expect(mockOnNodeClick).toHaveBeenCalledWith('file:/test/Program.cs');
+    });
+
+    test('a click on a project selects it at once; its expansion still waits for a possible double click', () => {
+      jest.useFakeTimers();
+      try {
+        const project = { ...fileNode, type: 'project' as const, name: 'Api', nodeId: 'project:/test/Api.csproj' as NodeIdString, hasChildren: true };
+        render(<TreeNode {...defaultProps} node={project} />);
+        fireEvent.click(screen.getByText('Api'));
+        expect(mockOnNodeClick).toHaveBeenCalledWith('project:/test/Api.csproj');
+        expect(mockOnToggleExpand).not.toHaveBeenCalled();
+        act(() => { jest.advanceTimersByTime(300); });
+        expect(mockOnToggleExpand).toHaveBeenCalledTimes(1);
+        // A double click opens the project file and does not toggle
+        mockOnToggleExpand.mockClear();
+        fireEvent.click(screen.getByText('Api'));
+        fireEvent.doubleClick(screen.getByText('Api'));
+        act(() => { jest.advanceTimersByTime(300); });
+        expect(mockOnToggleExpand).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     test('should focus the node and leave the right-click to the native menu', async () => {

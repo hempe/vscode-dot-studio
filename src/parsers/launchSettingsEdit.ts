@@ -15,8 +15,8 @@
  *  - optional string fields are written when non-empty and the key is *deleted* when cleared;
  *  - `environmentVariables` is written as an object, and the key is dropped when empty;
  *  - `launchBrowser` is written only when `true` (VS omits it when false);
- *  - `dotnetRunMessages` is preserved with its value when the original profile had the key, and
- *    otherwise omitted, never injected (its default is `true` anyway);
+ *  - `dotnetRunMessages` is preserved with its value when the original profile had the key; without the key
+ *    it is written only when false (its default is `true`, so turning it off must be written to stick);
  *  - the order of existing profiles is kept; profiles that are new are appended in `edit.order`;
  *  - a new or empty file is two-space indented with a trailing newline and carries a UTF-8 BOM
  *    (`dotnet new` writes one); an existing file keeps its BOM, indentation and line endings;
@@ -242,8 +242,8 @@ function desiredProfile(oldRaw: Record<string, unknown>, fields: EditableProfile
         delete base.launchBrowser;
     }
 
-    // Preserve an author's explicit value; never inject the key where it was absent (default is true).
-    if (hadDotnetRunMessages) {
+    // Preserve an author's explicit value; where the key was absent only `false` is written (the default is true)
+    if (hadDotnetRunMessages || !fields.dotnetRunMessages) {
         base.dotnetRunMessages = fields.dotnetRunMessages;
     } else {
         delete base.dotnetRunMessages;

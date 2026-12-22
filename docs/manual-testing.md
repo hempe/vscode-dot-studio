@@ -30,7 +30,7 @@ What the Playwright checks cannot do or that makes no sense to automate.
 
 ### Project Properties
 
-What `check-project-properties.mjs` and `check-project-properties-more.mjs` leave out (they open the tab from the in-page context menu, with Alt+Enter and from the palette):
+What `check-project-properties.mjs`, `check-project-properties-more.mjs` and `check-project-properties-fields.mjs` leave out (they open the tab from the in-page context menu, with Alt+Enter and from the palette):
 
 - [ ] The pages in a light and a high-contrast theme
 - [ ] The file names of inherited values (`Directory.Build.props`, `Directory.Build.targets`) and their tooltips show the right paths on macOS and Windows, and a click opens the file at the line
