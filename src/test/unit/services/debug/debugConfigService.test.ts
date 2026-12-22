@@ -120,7 +120,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
             await new Promise(resolve => setTimeout(resolve, 20));
         }
         expect(fs.readFileSync(tasksJsonPath, 'utf8')).toContain('StartupPreBuild');
-        await new Promise(resolve => setTimeout(resolve, 300));
+        await new Promise(resolve => setTimeout(resolve, 300)); // deliberate: checks that the update keeps waiting while VS Code has not read the Startup configuration
         expect(done).toBe(false);
         env.launchConfigurations = [{ name: 'Startup' }];
         expect(await update).toBe(true);

@@ -416,7 +416,8 @@
       "jest": [
         "src/test/unit/services/tools/**",
         "src/test/unit/webview/nuget-view/Tools*.test.tsx",
-        "src/test/unit/webview/nuget-view/toolsView.test.ts"
+        "src/test/unit/webview/nuget-view/toolsView.test.ts",
+        "src/test/unit/webview/providers/DotnetToolsPanel.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-dotnet-tools.mjs"
@@ -467,7 +468,8 @@
       ],
       "jest": [
         "src/test/unit/services/scaffolding/**",
-        "src/test/unit/webview/scaffold-wizard/**"
+        "src/test/unit/webview/scaffold-wizard/**",
+        "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-scaffolding.mjs"

@@ -3,9 +3,13 @@
 // The column filters (the filter icon of Code, Project, File): each opens its list of values, unticking a value hides its rows and fills the
 // icon, (Select all) brings them back. A click on a code opens its documentation in the browser: the URL is recorded in VS Code's main process
 // (Electron's shell.openExternal replaced) instead of a browser starting, on every system.
-import { existsSync } from 'node:fs';
+// Test audit 1.6: the Project column; Enter on a selected row opens the file at the line; Problems of one node (docs/error-list.md): the hint on
+// Orders' name says "1 warning", a click on it narrows the list to CS0168 with the chip Orders and the toggles' count 1 Warning, the chip
+// shows the whole solution again; an error from a build (CS0029): the toolbar's 1 Error, the panel tab's badge 1, the Errors toggle hides it
+// and the badge, and brings it back.
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check, modal } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal } from './lib.mjs';
 import { recordOpenedUrls, openedUrls } from './lib-refactor.mjs';
 
 const ws = prepareWorkspace({});
@@ -24,10 +28,8 @@ try {
     await win.keyboard.press('Control+Shift+b');
     const dll = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
     for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
-    await win.keyboard.press('Control+Shift+p');
-    await win.keyboard.type('Show Error List');
-    await win.waitForTimeout(1000);
-    await win.keyboard.press('Enter');
+    // runCommand waits for the palette and its row (typed at once, the text once went nowhere and the Error List never opened)
+    await runCommand(win, 'Show Error List');
     const el = await frameWith('table tbody tr.row');
     const codes = async () => el.locator('tbody tr.row td:nth-child(2)').allInnerTexts();
     const marked = () => tree.locator('.node-name.diagnostic-warning').count();
@@ -112,4 +114,55 @@ try {
     await el.locator('.toolbar .toggle', { hasText: 'Warnings' }).click();
     await win.waitForTimeout(1500);
     check('Warnings on again: both are back', (await codes()).length === 2 && await marked() > 0);
+
+    const waitFor = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+    const toggles = async () => (await el.locator('.toolbar .toggle').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+
+    // The Project column names the project of the file
+    const projects = await el.locator('tbody tr.row td:nth-child(4)').allInnerTexts();
+    check('the Project column says Shop.Core for both', projects.length === 2 && projects.every(text => text.trim() === 'Shop.Core'), JSON.stringify(projects));
+
+    // Enter on a selected row opens its file at the line, as a double-click does
+    await el.locator('tbody tr.row', { hasText: 'CS8602' }).click();
+    await win.keyboard.press('Enter');
+    check('Enter on the CS8602 row opens PriceCalculator.cs', await waitFor(async () => await win.locator('.tab[aria-label*="PriceCalculator.cs"]').count() > 0, 15),
+        JSON.stringify(await win.locator('.tab').allInnerTexts()));
+    check('at line 9', await waitFor(async () => await win.locator('.statusbar').getByText(/Ln 9,/).count() > 0, 10), await win.locator('.statusbar').innerText().then(t => t.replace(/\s+/g, ' ').slice(0, 200)));
+
+    // Problems of one node: the hint on a marked node's name narrows the list to that node, the chip shows the whole solution again
+    await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
+    // lib.mjs makes the hint let clicks through (so it does not cover rows other checks click): here the hint is what is clicked
+    const PASS_THROUGH = '.diagnostics-hint { pointer-events: none !important; }';
+    await tree.evaluate(css => { for (const style of document.querySelectorAll('style')) if (style.textContent === css) style.remove(); }, PASS_THROUGH);
+    const orders = rowByName(tree, 'Orders').locator('.node-name').first();
+    const hintLink = tree.locator('.diagnostics-hint-link');
+    check('the hint on Orders says "1 warning"', await waitFor(async () => {
+        await orders.hover();
+        return /^1 warning$/.test((await hintLink.innerText({ timeout: 2000 }).catch(() => '')).trim());
+    }, 20), await hintLink.innerText().catch(() => '(no hint)'));
+    await hintLink.click();
+    await tree.addStyleTag({ content: PASS_THROUGH });
+    const chip = el.locator('.toolbar .toggle.scope');
+    check('a click on it narrows the Error List to Orders: CS0168 only', await waitFor(async () => JSON.stringify(await codes()) === '["CS0168"]', 15), JSON.stringify(await codes()));
+    check('the chip names Orders', (await chip.innerText().catch(() => '')).trim() === 'Orders', await chip.innerText().catch(() => '(no chip)'));
+    check('the toggles count the node: 1 Warning', (await toggles()).some(text => /^1 Warning$/.test(text)), JSON.stringify(await toggles()));
+    await chip.click();
+    check('a click on the chip shows the whole solution again', await waitFor(async () => (await codes()).length === 2 && await chip.count() === 0, 15), JSON.stringify(await codes()));
+
+    // An error: the toolbar counts it, the panel's tab shows the number, the Errors toggle hides it
+    writeFileSync(join(ws.folder, 'src/Shop.Core/Broken.cs'), 'namespace Shop.Core;\n\npublic static class Broken\n{\n    public static int Value() => "not a number";\n}\n');
+    await win.locator('.part.editor').first().click();
+    await win.keyboard.press('Control+Shift+b');
+    check('after a build the error CS0029 is listed', await waitFor(async () => (await codes()).includes('CS0029'), 240), JSON.stringify(await codes()));
+    check('the toolbar counts 1 Error', (await toggles()).some(text => /^1 Error$/.test(text)), JSON.stringify(await toggles()));
+    const badge = win.locator('.part.panel .composite-bar .action-item').filter({ has: win.locator('[aria-label^="Error List"]') }).locator('.badge-content');
+    check('the Error List\'s tab shows 1', await waitFor(async () => (await badge.innerText().catch(() => '')).trim() === '1', 15),
+        JSON.stringify(await win.locator('.part.panel .composite-bar .action-item').evaluateAll(items => items.map(i => `${i.querySelector('.action-label')?.getAttribute('aria-label')}:${i.querySelector('.badge-content')?.textContent ?? ''}`))));
+    // the build showed its terminal in the panel: the Error List again
+    await runCommand(win, 'Show Error List');
+    await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
+    check('Errors off: CS0029 is hidden, the warnings stay', await waitFor(async () => !(await codes()).includes('CS0029') && (await codes()).length === 2, 10), JSON.stringify(await codes()));
+    check('and the tab shows no number', await waitFor(async () => !(await badge.innerText({ timeout: 500 }).catch(() => '')).trim(), 10));
+    await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
+    check('Errors on again: CS0029 is back', await waitFor(async () => (await codes()).includes('CS0029'), 10), JSON.stringify(await codes()));
 } finally { await app.close(); }

@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
     findToolManifests, globalToolsFromList, isToolRestored, localToolsFromManifests, parseToolSettingsCommands, toolCommandLine,
-    findTool, installTool, uninstallTool, updateTool, ToolRunner,
+    findTool, installTool, uninstallTool, updateTool, ToolRunner, runProcess, restoreTools,
 } from '../../../../services/tools/dotnetTools';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tools-'));
@@ -178,6 +178,19 @@ describe('dotnet tools', () => {
             ]);
         });
 
+        it('a failed uninstall before a downgrade stops there: nothing is installed', async () => {
+            const { calls, run } = runner(['tool uninstall dotnet-ef']);
+            const result = await updateTool('dotnet-ef', 'global', { cwd: '/r', run, from: '9.0.0', version: '8.0.0' });
+            expect(result.code).not.toBe(0);
+            expect(calls).toEqual(['tool uninstall dotnet-ef --global @ /r']);
+        });
+
+        it('restores the tools of the manifest', async () => {
+            const { calls, run } = runner();
+            await restoreTools('/r', run);
+            expect(calls).toEqual(['tool restore @ /r']);
+        });
+
         it('uninstalls from the manifest or globally', async () => {
             const { calls, run } = runner();
             await uninstallTool('dotnet-ef', 'local', { cwd: '/r', run });
@@ -195,6 +208,21 @@ describe('dotnet tools', () => {
             expect(await findTool('Dotnet-Svcutil', repo, { run, restored })).toMatchObject({ scope: 'local', version: '8.0.0', restored: false });
             expect(await findTool('dotnet-ef', repo, { run, restored })).toMatchObject({ scope: 'global', version: '10.0.1', restored: true });
             expect(await findTool('csharpier', repo, { run, restored })).toBeUndefined();
+        });
+    });
+
+    describe('runProcess', () => {
+        const node = process.execPath;
+
+        it('collects stdout and stderr, with the exit code and the extra environment', async () => {
+            const result = await runProcess(node, ['-e', 'process.stdout.write(process.env.X_TOOL); process.stderr.write("!"); process.exit(3)'], os.tmpdir(), { X_TOOL: 'out' });
+            expect(result).toEqual({ code: 3, output: 'out!' });
+        });
+
+        it('a program that is not there never rejects: code 1 and the error as output', async () => {
+            const result = await runProcess(path.join(os.tmpdir(), 'no-such-program-xyz'), [], os.tmpdir());
+            expect(result.code).not.toBe(0);
+            expect(result.output).toMatch(/ENOENT/);
         });
     });
 });
