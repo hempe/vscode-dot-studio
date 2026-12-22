@@ -38,8 +38,18 @@ describe('resolveText', () => {
         expect(resolveText('{{ $randomInt 1 5 }}', 0, context(''))).toBe('<$randomInt 1 5>');
     });
 
-    it('a variable that refers to itself is an error, not a hang', () => {
-        expect(() => resolveText('{{a}}', 5, context('@a={{a}}'))).toThrow(/a/);
+    it('a variable that refers to itself with no earlier value is not defined, not a hang', () => {
+        expect(() => resolveText('{{a}}', 5, context('@a={{a}}'))).toThrow('The variable a is not defined');
+    });
+
+    it('a variable redefined from its earlier value builds on it (each definition sees only the lines before it)', () => {
+        const ctx = context('@host=https://localhost\n@host={{host}}/api\n@host={{host}}/v2\nGET {{host}}/todos');
+        expect(resolveText('{{host}}/todos', 3, ctx)).toBe('https://localhost/api/v2/todos');
+    });
+
+    it('a variable redefined from the environment value of the same name builds on it', () => {
+        const ctx = context('@HostAddress={{HostAddress}}/api\nGET {{HostAddress}}', { environment: { HostAddress: 'https://localhost:7128' } });
+        expect(resolveText('{{HostAddress}}', 1, ctx)).toBe('https://localhost:7128/api');
     });
 
     it('request variables: body by JSONPath or *, headers by name, case-insensitive', () => {

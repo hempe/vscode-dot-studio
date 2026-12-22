@@ -26,20 +26,19 @@ export const VARIABLE_REFERENCE = /\{\{\s*(.*?)\s*\}\}/g;
 const REQUEST_VARIABLE = /^([^.\s]+)\.(request|response)\.(body|headers)\.(.+)$/;
 
 /** `text` (on `line` of the file) with its {{…}} replaced; throws with a message for the user when one has no value */
-export function resolveText(text: string, line: number, ctx: ResolveContext, seen: string[] = []): string {
-    return text.replace(VARIABLE_REFERENCE, (_whole, inner: string) => resolveReference(inner, line, ctx, seen));
+export function resolveText(text: string, line: number, ctx: ResolveContext): string {
+    return text.replace(VARIABLE_REFERENCE, (_whole, inner: string) => resolveReference(inner, line, ctx));
 }
 
-function resolveReference(inner: string, line: number, ctx: ResolveContext, seen: string[]): string {
+function resolveReference(inner: string, line: number, ctx: ResolveContext): string {
     if (inner.startsWith('$')) {
         return ctx.dynamic(inner);
     }
     const defined = [...ctx.variables].reverse().find(variable => variable.name === inner && variable.line < line);
     if (defined) {
-        if (seen.includes(inner)) {
-            throw new Error(t('The variable {0} refers to itself', inner));
-        }
-        return resolveText(defined.value, defined.line, ctx, [...seen, inner]);
+        // A definition sees only the lines before it, so the lines go down and there is no cycle: `@host = {{host}}/api` builds on the
+        // earlier value of host (or the environment's)
+        return resolveText(defined.value, defined.line, ctx);
     }
     if (Object.prototype.hasOwnProperty.call(ctx.environment, inner)) {
         const value = ctx.environment[inner];

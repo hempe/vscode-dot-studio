@@ -1216,7 +1216,6 @@
   "The value spans several lines. Edit the project file.": "The value spans several lines. Edit the project file.",
   "The variable {0} is not defined": "The variable {0} is not defined",
   "The variable {0} is not defined in the .http file or in an environment": "The variable {0} is not defined in the .http file or in an environment",
-  "The variable {0} refers to itself": "The variable {0} refers to itself",
   "The version is set centrally in {0}, for {1}.": "The version is set centrally in {0}, for {1}.",
   "The version is set centrally in {0}, so it also changes for {1}.": "The version is set centrally in {0}, so it also changes for {1}.",
   "The version of Microsoft.Testing.Platform of {0} is not known (restore the project).": "The version of Microsoft.Testing.Platform of {0} is not known (restore the project).",
