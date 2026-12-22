@@ -2,6 +2,7 @@ import { SolutionProject } from '../../types/solution';
 import { DebugConfigService } from './debugConfigService';
 import { StartupChoice } from './startupProfiles/startupChoice';
 import { logger } from '../../core/logger';
+import { t } from '../../core/i18n';
 
 const log = logger('StartupProject');
 
@@ -22,7 +23,7 @@ export async function setStartupProject(solution: StartupSolution, projectPath: 
         const project = solution.findSolutionProject(projectPath);
         if (!project) {
             log.error(`Project not found. Looking for: ${projectPath}`);
-            throw new Error(`Project not found: ${projectPath}`);
+            throw new Error(t('Project not found: {0}', projectPath));
         }
 
         if (await DebugConfigService.updateStartupConfiguration(projectPath, undefined, askForProfile, launchProfile)) {

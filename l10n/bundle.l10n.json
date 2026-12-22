@@ -931,6 +931,7 @@
   "Project URL": "Project URL",
   "Project contexts": "Project contexts",
   "Project name": "Project name",
+  "Project not found: {0}": "Project not found: {0}",
   "Project to start with dotnet watch": "Project to start with dotnet watch",
   "Project: {0}": "Project: {0}",
   "Projects and Solutions": "Projects and Solutions",

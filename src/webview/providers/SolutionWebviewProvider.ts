@@ -125,7 +125,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                     sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false } });
                 }
                 if (created) {
-                    sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });
+                    sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });
                 }
                 // Note: hideLoading is not needed here - the solutionData message handler
                 // will automatically set loading=false in useVsCodeApi.ts (line 388-389)

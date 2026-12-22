@@ -931,6 +931,7 @@
   "Project URL": "项目 URL",
   "Project contexts": "项目上下文",
   "Project name": "项目名称",
+  "Project not found: {0}": "找不到项目：{0}",
   "Project to start with dotnet watch": "使用 dotnet watch 启动的项目",
   "Project: {0}": "项目：{0}",
   "Projects and Solutions": "项目和解决方案",
