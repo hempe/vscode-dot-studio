@@ -32,6 +32,7 @@ import { BuildConfiguration, solutionConfigurations, solutionPlatforms } from '.
 import { StartupChoice } from '../../services/debug/startupProfiles/startupChoice';
 import { refreshStartup } from '../../services/debug/startupProfiles/startProfile';
 import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { hasStartupProfileConfiguration } from '../../services/debug/launch/launchFiles';
 import { FrameworkChoice } from '../../services/project/frameworkChoice';
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
@@ -551,7 +552,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             // a refresh does not touch the solution file, so this does not loop)
             this._solutionParseListener = solution.onDidParse(() => void refreshStartup());
             // TargetFrameworks of the startup project edited: F5 follows without a reload (GitHub issue #57)
-            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (DebugConfigService.hasStartupProfileConfiguration()
+            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (hasStartupProfileConfiguration()
                 ? refreshStartup()
                 : DebugConfigService.startupFrameworksChanged(projectPath, FrameworkChoice.get(solution.solutionPath))));
             this._solutionChangeListener = solution.onDidChange(() => {

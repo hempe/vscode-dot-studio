@@ -12,7 +12,7 @@ import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
 
-import { compoundConfigurationNames, hasStartupProfileConfiguration, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
+import { compoundConfigurationNames, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
 import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } from './launch/targetFramework';
 import { Settings } from '../shared/settings';
 import { browserAction, LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
@@ -43,11 +43,6 @@ export interface ProfileProjectLaunch {
 
 export class DebugConfigService {
 
-    /**
-     * @deprecated import `hasStartupProfileConfiguration` from `./launch/launchFiles`. Left only for extension.ts and
-     * SolutionWebviewProvider.ts, which other 1.9 tasks hold; delete it once they import it directly (architecture finding 23).
-     */
-    static readonly hasStartupProfileConfiguration = hasStartupProfileConfiguration;
     /**
      * The startup project: the project the "StartupPreBuild" task builds, as long as launch.json still
      * has the "Startup" configuration. The program path can't tell, MSBuild decides where the output goes.

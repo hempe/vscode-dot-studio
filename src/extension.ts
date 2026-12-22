@@ -31,6 +31,7 @@ import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { ShowAllFiles } from './services/solution/showAllFiles';
 import { DebugConfigService } from './services/debug/debugConfigService';
+import { hasStartupProfileConfiguration } from './services/debug/launch/launchFiles';
 import { initializeTemplates } from './services/templates/templateService';
 import { offerToolRestore, restoreToolsCommand } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
@@ -651,7 +652,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
         const startupProject = DebugConfigService.getStartupProject();
         if ((startupProject && path.dirname(path.dirname(uri.fsPath)) === path.dirname(startupProject))
-            || DebugConfigService.hasStartupProfileConfiguration()) {
+            || hasStartupProfileConfiguration()) {
             await refreshStartup();
         }
         solutionWebviewProvider.refresh();
