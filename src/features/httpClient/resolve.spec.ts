@@ -68,6 +68,30 @@ describe('resolveText', () => {
         expect(resolveText('{{login.request.body.$.user}}', 0, ctx)).toBe('u');
     });
 
+    it('request variables: XPath into an XML body, and what finds nothing says so', () => {
+        const ctx = context('', {
+            named: name => name === 'soap' ? {
+                request: { headers: [] },
+                response: { headers: [], body: '<?xml version="1.0"?><!-- c --><r><token kind="a &amp; b">x &lt;1&gt;</token><empty/></r>' },
+            } : name === 'text' ? {
+                request: { headers: [] },
+                response: { headers: [], body: 'not json' },
+            } : undefined,
+        });
+        expect(resolveText('{{soap.response.body./r/token}}', 0, ctx)).toBe('x <1>');
+        expect(resolveText('{{soap.response.body./r/token/text()}}', 0, ctx)).toBe('x <1>');
+        // An attribute's entities are decoded as an element's text is
+        expect(resolveText('{{soap.response.body./r/token/@kind}}', 0, ctx)).toBe('a & b');
+        expect(resolveText('{{soap.response.body./r/empty}}', 0, ctx)).toBe('');
+        expect(() => resolveText('{{soap.response.body./r/missing/deeper}}', 0, ctx)).toThrow('/r/missing/deeper finds nothing in the response of soap');
+        // A request without a body: * is empty
+        expect(resolveText('[{{soap.request.body.*}}]', 0, ctx)).toBe('[]');
+        // Neither JSONPath nor XPath, and JSONPath into a body that is not JSON
+        expect(() => resolveText('{{soap.response.body.token}}', 0, ctx)).toThrow('token finds nothing in the response of soap');
+        expect(() => resolveText('{{text.response.body.$.a}}', 0, ctx)).toThrow('$.a finds nothing in the response of text');
+        expect(() => resolveText('{{soap.response.headers.Location}}', 0, ctx)).toThrow('The response of soap has no header Location');
+    });
+
     it('a request variable of a request not sent yet says to send it first', () => {
         expect(() => resolveText('{{login.response.body.$.token}}', 0, context('')))
             .toThrow(/login/);
@@ -79,6 +103,12 @@ describe('jsonPath and xPath', () => {
         const value = { a: { 'b c': [10, { d: 'x' }] } };
         expect(jsonPath(value, "$.a['b c'][1].d")).toBe('x');
         expect(jsonPath(value, '$.a.missing')).toBeUndefined();
+    });
+
+    it('xPath: entities and character references are decoded once, in text and attributes', () => {
+        const xml = '<r a="&#x41;&amp;lt;"><v>&#169; &amp;amp; &#38; &unknown; &#x110000;</v></r>';
+        expect(xPath(xml, '/r/v')).toBe('\u00a9 &amp; & &unknown; &#x110000;');
+        expect(xPath(xml, '/r/@a')).toBe('A&lt;');
     });
 
     it('xPath: element paths, an index and an attribute', () => {

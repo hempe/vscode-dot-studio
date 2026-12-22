@@ -108,6 +108,17 @@ interface XmlElement {
     text: string;
 }
 
+const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+/** XML's five named entities and character references, in one pass (`&amp;lt;` stays `&lt;`) */
+const decodeEntities = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (whole, name: string) => {
+    if (name.startsWith('#')) {
+        const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+        return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return ENTITIES[name] ?? whole;
+});
+
 function parseXml(xml: string): XmlElement {
     const root: XmlElement = { name: '', attributes: {}, children: [], text: '' };
     const stack = [root];
@@ -115,13 +126,13 @@ function parseXml(xml: string): XmlElement {
     for (const [, closing, name, attributes, selfClosing, text] of tokens) {
         const current = stack[stack.length - 1];
         if (text !== undefined) {
-            current.text += text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+            current.text += decodeEntities(text);
         } else if (closing) {
             if (stack.length > 1) stack.pop();
         } else {
             const element: XmlElement = { name, attributes: {}, children: [], text: '' };
             for (const [, key, , value] of (attributes ?? '').matchAll(/([^\s=]+)\s*=\s*(["'])(.*?)\2/g)) {
-                element.attributes[key] = value;
+                element.attributes[key] = decodeEntities(value);
             }
             current.children.push(element);
             if (!selfClosing) stack.push(element);
