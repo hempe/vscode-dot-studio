@@ -80,7 +80,7 @@ try {
 
     await part('with the setting (written while the editor runs)', async () => {
         writeFileSync(join(ws.folder, '.vscode/settings.json'), JSON.stringify({ 'dotnet.codeActions.exclude': EXCLUDE }, null, 2));
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: nothing in the window shows that the setting was read; a pause before Ctrl+. (the probe looks at what it lists then)
         const { onClass, onSelection } = await entries();
         console.log(`      class: ${JSON.stringify(onClass)}`);
         console.log(`      selection: ${JSON.stringify(onSelection)}`);

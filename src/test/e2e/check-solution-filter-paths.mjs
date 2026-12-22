@@ -83,7 +83,7 @@ for (const format of ['sln', 'slnx']) {
             check(`${format}: its projects are written with backslashes, as Visual Studio writes them`, /"src\\\\Shop\.Web\\\\Shop\.Web\.csproj"/.test(text), text);
             check(`${format}: it lists Shop.Web and Shop.Core, not Shop.Worker`, /Shop\.Web\.csproj/.test(text) && /Shop\.Core\.csproj/.test(text) && !/Shop\.Worker/.test(text), text);
             // Let the build in the terminal get ahead (it restores too); the restore below reads the same filter
-            await win.waitForTimeout(5000);
+            await win.waitForTimeout(5000); // deliberate: a head start for the build before the restore runs on the same filter; the check is on the restore's own result
             const restore = await dotnet(['restore', file], ws.folder);
             check(`${format}: MSBuild accepts the build filter (dotnet restore, no MSB5028)`, restore.ok && !/MSB5028/.test(restore.output), restore.output.slice(-1500));
         });

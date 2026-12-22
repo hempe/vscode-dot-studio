@@ -122,7 +122,7 @@ await part('Contoso: Use Base Type', async () => {
         const started = Date.now();
         await win.keyboard.press('Control+Shift+p');
         await win.keyboard.type('Show Error List');
-        await win.waitForTimeout(600);
+        await win.locator('.quick-input-list .monaco-list-row', { hasText: 'Show Error List' }).first().waitFor({ timeout: 5000 }).catch(() => {});
         await win.keyboard.press('Enter');
         const list = await findFrame(win, /\d+ Errors?/, 30);
         const answered = (Date.now() - started) / 1000;

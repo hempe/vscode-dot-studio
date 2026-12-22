@@ -61,7 +61,7 @@ try {
         const ask = await modal(win, 3);
         if (ask) await ask.press('Remove');
         check('the project leaves the solution file', await until(() => !/Evil/.test(slnx())), slnx());
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: no terminal may open within 1.5 s (nothing to wait for)
         check('no terminal opened', await terminals() === before, `${before} -> ${await terminals()}`);
         check('and nothing ran: no PWNED file', !pwned());
         rmSync(join(folder, evil), { recursive: true, force: true });
@@ -176,7 +176,7 @@ try {
         const removed = await waitForToast(win, /Successfully uninstalled Quoting\.Pkg|Failed to uninstall/, 120);
         const uninstalled = !!removed && /Successfully uninstalled/.test(await removed.innerText());
         // "Check logs for details": the extension's log says why (dotnet remove package's output)
-        if (!uninstalled) await win.waitForTimeout(1500);
+        if (!uninstalled) await win.waitForTimeout(1500); // deliberate: only on a failure, lets the log be written before it is quoted in the failure's detail
         const log = uninstalled ? [] : logText(ws, 'Shinobi .NET Studio').split('\n');
         const why = log.slice(Math.max(0, log.findLastIndex(line => /Uninstalling package/.test(line)))).slice(0, 80).join('\n');
         check('Uninstall: "Successfully uninstalled"', uninstalled, `${JSON.stringify(await win.locator('.notification-toast').allInnerTexts())}\n${why}`);
