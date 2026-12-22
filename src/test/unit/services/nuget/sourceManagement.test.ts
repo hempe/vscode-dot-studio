@@ -4,12 +4,10 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { hasDotnet, withDotnet } from '../../testSupport/dotnet';
 import { addSource, addSourceArgs, definingFile, enableSourceArgs, listManagedSources, removeSource, removeSourceArgs, sourceProblem } from '../../../../services/nuget/sourceManagement';
 import { machineWideConfigDir, machineWideConfigFiles } from '../../../../services/nuget/nugetCredentials';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
 describe('definingFile', () => {
     const solution = { path: '/repo/nuget.config', content: '<configuration><packageSources><add key="Company Feed" value="https://c/index.json" /></packageSources></configuration>' };
@@ -85,7 +83,7 @@ describe('machine-wide NuGet config (#41)', () => {
 
     // These need a machine-wide folder the test can own, which dotnet takes from NUGET_COMMON_APPLICATION_DATA on Linux only
     // (Windows: Program Files; macOS: always /Library/Application Support, which needs root). A read-only file means nothing to root.
-    const linux = process.platform === 'linux' && typeof process.getuid === 'function' && process.getuid() !== 0 && spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
+    const linux = process.platform === 'linux' && typeof process.getuid === 'function' && process.getuid() !== 0 && hasDotnet ? it : it.skip;
 
     describe('Remove', () => {
         let dir: string;

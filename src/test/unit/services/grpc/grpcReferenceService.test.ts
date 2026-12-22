@@ -7,6 +7,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import { spawnSync } from 'child_process';
+import { describeWithDotnet, hasDotnet, withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -22,7 +23,6 @@ import { parseMsbuildItems } from '../../../../services/project/items/projectIte
 
 const fixture = path.resolve(__dirname, '../../../../__fixtures__/grpc');
 const GREET_URL = 'https://example.com/protos/greet.proto';
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip;
 
 describe('addGrpcReference', () => {
     let root: string;
@@ -451,7 +451,7 @@ describe('addGrpcReference under Central Package Management (the packages go thr
  * The NU1605 a pinned older Google.Protobuf gives, with the real `dotnet add package` and `dotnet restore` (packages
  * from nuget.org or the NuGet cache). Pinned versions: Grpc.AspNetCore 2.71.0 needs Google.Protobuf 3.30.2 or newer.
  */
-describe('addGrpcReference to a project with an older Google.Protobuf, with real dotnet add package and restore', () => {
+describeWithDotnet('addGrpcReference to a project with an older Google.Protobuf, with real dotnet add package and restore', () => {
     const PINNED = '3.20.0';
     const NEEDED = '3.30.2';
     let root: string;
@@ -478,7 +478,7 @@ describe('addGrpcReference to a project with an older Google.Protobuf, with real
 
     /** False (with a warning) when dotnet cannot restore the pinned project: no network and not in the NuGet cache */
     const canRestore = () => {
-        if (spawnSync('dotnet', ['--version']).status !== 0) {
+        if (!hasDotnet) {
             console.warn('Skipped: dotnet is not available');
             return false;
         }

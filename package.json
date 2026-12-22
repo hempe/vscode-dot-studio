@@ -2768,6 +2768,7 @@
     "typecheck": "tsc --noEmit",
     "typecheck:watch": "tsc --noEmit --watch",
     "test": "jest",
+    "test:fast": "jest -c jest.fast.config.js",
     "check:server-extension": "node scripts/check-server-extension.mjs",
     "test:server-extension": "dotnet test server-extension/Shinobi.Refactorings.Tests --nologo -v q",
     "test:watch": "jest --watch",

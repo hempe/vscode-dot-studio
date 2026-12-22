@@ -2,7 +2,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../testSupport/dotnet';
 
 const ui = {
     inputBox: undefined as string | undefined,
@@ -95,7 +95,6 @@ const slnxContent = `<Solution>
 `;
 
 // Adding projects runs `dotnet sln add`
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip;
 
 const variants: [string, string, string][] = [
     ['.sln', 'App.sln', slnContent],

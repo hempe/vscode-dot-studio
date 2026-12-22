@@ -17,6 +17,7 @@ npm run compile:webview    # build only the React webview bundles
 npm run typecheck        # tsc --noEmit
 npm run lint             # ESLint: no floating promises (write `void` when meant), hooks rules
 npm test                 # jest (all tests)
+npm run test:fast        # jest without the tests that run dotnet/MSBuild (*.dotnet.test.ts, *.msbuild.test.ts, withDotnet)
 npx jest path/to/file.test.ts          # single test file
 npx jest -t "test name substring"      # single test by name
 ```
