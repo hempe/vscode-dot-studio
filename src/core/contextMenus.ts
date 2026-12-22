@@ -57,6 +57,12 @@ export const MISSING_ITEM = 'missing';
 export const GRPC_URL_REFERENCE = 'url';
 /** Key of project rows that reference Entity Framework Core, set in their `data-vscode-context` */
 export const ENTITY_FRAMEWORK_PROJECT = 'usesEntityFramework';
+/** Key of loaded C# project rows: Reverse Engineer (database-first) can generate code into them */
+export const CAN_REVERSE_ENGINEER = 'canReverseEngineer';
+/** Key of project rows with an EF Core Power Tools configuration (`efpt.config.json`): Refresh from Database */
+export const HAS_EFPT_CONFIG = 'hasEfptConfig';
+/** Key of project rows with the Entity Framework submenu: they reference Entity Framework Core or can be reverse engineered */
+export const ENTITY_FRAMEWORK_MENU = 'hasEntityFrameworkMenu';
 /** Key of tree rows in test projects (the project and everything in it), set in their `data-vscode-context` */
 export const IN_TEST_PROJECT = 'inTestProject';
 /** Key of web and worker project rows that can get Aspire orchestration (not an AppHost or ServiceDefaults themselves) */
@@ -138,7 +144,10 @@ export const menuCommands = {
     generateScript: { title: 'Generate SQL Script...', description: 'Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it.' },
     listMigrations: { title: 'List Migrations', description: 'Runs `dotnet ef migrations list` in a task: the migrations of the project, oldest first, "(Pending)" after those the database does not have yet (when the database cannot be reached, without that).' },
     bundleMigrations: { title: 'Bundle Migrations...', description: 'Builds a migrations bundle with `dotnet ef migrations bundle`: an executable (`efbundle`) that updates a database without the SDK or the source, for deployments. Asks for the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and where to save it.' },
-    optimizeDbContext: { title: 'Optimize DbContext', description: 'Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into `CompiledModels/` of the project, for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes.' },
+    optimizeDbContext: { title: 'Optimize DbContext...', description: 'Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into a folder of the project (asked, `CompiledModels` to start with) and a namespace (asked, empty: from the folder), for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes.' },
+    dropDatabase: { title: 'Drop Database...', description: 'Deletes the database the DbContext uses with `dotnet ef database drop`, after a question that names the database (the SQLite file, or the database and its server).' },
+    reverseEngineer: { title: 'Reverse Engineer...', description: 'Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses.' },
+    refreshFromDatabase: { title: 'Refresh from Database', description: "Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none)." },
     removeMigration: { title: 'Remove Last Migration', description: 'Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking.' },
     pack: { title: 'Pack', description: "Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went." },
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
@@ -194,7 +203,13 @@ export const submenus = {
     addToMsbuildProject: { label: 'Add', description: 'The Add submenu of MSBuild projects that are not .NET projects: files and folders.', groups: [['addExistingItem', 'addFolder', 'addFile']] },
     addToFolder: { label: 'Add', description: "Visual Studio's Add submenu of folders.", groups: [['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile']] },
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", groups: [['startNewInstance', 'startWithoutDebugging', 'startWithHotReload']] },
-    entityFramework: { label: 'Entity Framework', description: 'Migrations and the compiled model of projects that reference Entity Framework Core, with the `dotnet ef` tool.', groups: [['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration', 'optimizeDbContext']] },
+    entityFramework: {
+        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations, the compiled model and Drop Database on projects that reference Entity Framework Core, with the `dotnet ef` tool.', groups: [
+            [{ action: 'reverseEngineer', flags: [CAN_REVERSE_ENGINEER] }, { action: 'refreshFromDatabase', flags: [CAN_REVERSE_ENGINEER, HAS_EFPT_CONFIG] }],
+            (['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            (['optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+        ],
+    },
     addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", groups: [['addNewItemAbove', 'addExistingItemAbove']] },
     addBelow: { label: 'Add Below', description: "F# projects: Visual Studio's Add Below, new or existing files right below the clicked file in the compile order.", groups: [['addNewItemBelow', 'addExistingItemBelow']] },
 } as const satisfies Record<string, { readonly label: string; readonly description: string; readonly groups: readonly (readonly SubmenuItem[])[] }>;
@@ -256,7 +271,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['cut', 'paste'],
         [], // setStartupProject or chooseLaunchProfile, openLaunchSettings and the Debug submenu, see below
         ['manageNuGetPackages', 'manageUserSecrets'],
-        [], // entityFramework in projects that reference Entity Framework Core
+        [], // entityFramework in projects that reference Entity Framework Core or can be reverse engineered
         ['rename', 'removeProject', 'deleteProject'],
         ['build', 'rebuild', 'clean', 'publish'],
         [], // pack in libraries
@@ -404,7 +419,7 @@ export const testProjectMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
     file: [[], [], [], [], [], ['runTests', 'debugTests']],
 };
 
-/** Items added to the menus of projects that reference Entity Framework Core */
+/** Items added to the menus of projects that reference Entity Framework Core or can be reverse engineered (C#) */
 export const entityFrameworkMenus: Readonly<Partial<Record<NodeType, Menu>>> = {
     project: [[], [], [], [], [], ['entityFramework']],
 };
@@ -512,7 +527,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     'dependencyCategory.projects': 'On Projects',
     'dependencyCategory.assemblies': 'On Assemblies',
     test: 'In test projects',
-    entityFramework: 'On projects that reference Entity Framework Core',
+    entityFramework: 'On projects that reference Entity Framework Core, and on C# projects (Reverse Engineer)',
 };
 
 const keyName = (key: string) => key.split('+').map(part =>
@@ -644,7 +659,7 @@ function menuEntries(): { nodeType: NodeType; condition: string; menu: Menu; aft
         ...Object.entries(testProjectMenus).map(([nodeType, menu]) =>
             ({ nodeType: nodeType as NodeType, condition: ` && ${IN_TEST_PROJECT}`, menu: menu as Menu })),
         ...Object.entries(entityFrameworkMenus).map(([nodeType, menu]) =>
-            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_PROJECT}${LOADED_PROJECT}`, menu: menu as Menu })),
+            ({ nodeType: nodeType as NodeType, condition: ` && ${ENTITY_FRAMEWORK_MENU}${LOADED_PROJECT}`, menu: menu as Menu })),
         ...flagMenus.flatMap(({ flags, menus, after }) => Object.entries(menus).map(([nodeType, menu]) => ({
             nodeType: nodeType as NodeType,
             condition: flags.map(flag => ` && ${flag}`).join('') + (nodeType === 'project' ? LOADED_PROJECT : ''),

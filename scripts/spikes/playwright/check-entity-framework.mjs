@@ -19,13 +19,16 @@
 // - List Migrations: `dotnet ef migrations list` in the terminal, "(Pending)" after the migrations the database does not have
 // - Bundle Migrations...: runtime (This machine first), self-contained No/Yes, the save dialog; the efbundle file runs and applies the
 //   migrations to a new database
-// - Optimize DbContext: `dotnet ef dbcontext optimize` writes CompiledModels/ShopContextModel.cs
+// - Optimize DbContext...: asks the folder (CompiledModels to start with) and the namespace; `dotnet ef dbcontext optimize --output-dir Compiled
+//   --namespace Shop.Web.Compiled` writes Compiled/ShopContextModel.cs in that namespace, and Shop.Web builds with it
+// - Drop Database...: the question names the database (shop.db of Shop.Web); Cancel keeps it, Drop Database deletes it (`dotnet ef database drop`)
+// - Shop.Plain (C#, no Entity Framework) has the submenu with Reverse Engineer... only (check-ef-reverse-engineer.mjs runs it)
 // Needs the .NET 10 SDK; restores from nuget.org.
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt, answerFileDialog,
+    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInput, answerInputBox, waitForInputPrompt, answerFileDialog,
     modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 
@@ -123,11 +126,11 @@ try {
         await rowByName(tree, 'Shop.Web').click();
         await win.waitForTimeout(800);
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
-        check('Shop.Web has the Entity Framework submenu with its eight items',
-            ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
-                .every(l => webMenu.includes(l)), JSON.stringify(webMenu));
-        const plain = await menuLabels(win, tree, 'Shop.Plain');
-        check('Shop.Plain (no Entity Framework package) has no such submenu', plain.length > 0 && !plain.includes('Entity Framework'), JSON.stringify(plain));
+        check('Shop.Web has the Entity Framework submenu with Reverse Engineer... and its ten dotnet ef items, no Refresh from Database (no efpt.config.json)',
+            ['Reverse Engineer...', 'Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext...', 'Drop Database...']
+                .every(l => webMenu.includes(l)) && !webMenu.includes('Refresh from Database'), JSON.stringify(webMenu));
+        const plain = await menuLabels(win, tree, 'Shop.Plain', 'Entity Framework');
+        check('Shop.Plain (C#, no Entity Framework package) has the submenu with Reverse Engineer... only', JSON.stringify(plain) === JSON.stringify(['Reverse Engineer...']), JSON.stringify(plain));
         const data = await menuLabels(win, tree, 'Shop.Data');
         check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
     });
@@ -378,15 +381,54 @@ try {
     });
 
     await part('optimize dbcontext', async () => {
-        const model = join(web, 'CompiledModels', 'ShopContextModel.cs');
-        await contextMenu(win, tree, 'Shop.Web', ef(['Optimize DbContext']));
+        const folder = join(web, 'Compiled');
+        const model = join(folder, 'ShopContextModel.cs');
+        await contextMenu(win, tree, 'Shop.Web', ef(['Optimize DbContext...']));
         const recorded = recordTerminal();
         await pickQuick(win, /ShopContext/, 180);
-        check('the compiled model is written to CompiledModels/', await until(() => existsSync(model), 240), existsSync(join(web, 'CompiledModels')) ? readdirSync(join(web, 'CompiledModels')).join(', ') : 'no CompiledModels');
+        check('asks the folder, CompiledModels to start with', await waitForInputPrompt(win, /Folder of the compiled model/, 30)
+            && await win.locator('.quick-input-box input').inputValue() === 'CompiledModels', await win.locator('.quick-input-widget').innerText().catch(() => ''));
+        await answerInput(win, '../Outside');
+        await win.waitForTimeout(800);
+        check('a folder outside the project is refused', /Enter a folder inside the project/.test(await win.locator('.quick-input-widget').innerText().catch(() => '')),
+            await win.locator('.quick-input-widget').innerText().catch(() => ''));
+        await answerInput(win, 'Compiled');
+        check('then the namespace', await waitForInputPrompt(win, /Namespace of the compiled model/, 15), await win.locator('.quick-input-widget').innerText().catch(() => ''));
+        await answerInput(win, 'Shop.Web.Compiled');
+        // Windows writes a file empty first: wait for its namespace line
+        const namespaceOf = () => { try { return /^\s*namespace\s+([\w.]+)/m.exec(readFileSync(model, 'utf8'))?.[1]; } catch { return undefined; } };
+        check('the compiled model is written to Compiled/ in the namespace Shop.Web.Compiled', await until(() => namespaceOf() === 'Shop.Web.Compiled', 240),
+            existsSync(folder) ? `${readdirSync(folder).join(', ')}: ${namespaceOf()}` : 'no Compiled folder');
         await until(taskEnded, 60);
         const text = await recorded();
-        check('the terminal ran dotnet ef dbcontext optimize with the project and the context',
-            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
+        check('the terminal ran dotnet ef dbcontext optimize with the folder, the namespace, the project and the context',
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--output-dirCompiled--namespaceShop\.Web\.Compiled--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
+        const build = await sh(ws, `dotnet build "${join(web, 'Shop.Web.csproj')}" 2>&1`);
+        check('Shop.Web builds with the compiled model', /Build succeeded/.test(build) && !/\berror\b/i.test(build.replace(/0 Error\(s\)/, '')), build.slice(-1200));
+    });
+
+    await part('drop database', async () => {
+        const db = join(web, 'shop.db');
+        check('the database is there before', existsSync(db), readdirSync(web).join(', '));
+        await contextMenu(win, tree, 'Shop.Web', ef(['Drop Database...']));
+        await pickQuick(win, /ShopContext/, 180);
+        const ask = await modal(win, 180);
+        check('asks, naming the database: Drop the database shop.db of Shop.Web?', !!ask && /Drop the database \S*shop\.db of Shop\.Web\? All its data is lost\./.test(ask.text)
+            && ask.buttons.includes('Drop Database'), JSON.stringify(ask));
+        await ask?.press('Cancel');
+        await win.waitForTimeout(3000);
+        check('Cancel keeps it', existsSync(db));
+
+        await contextMenu(win, tree, 'Shop.Web', ef(['Drop Database...']));
+        await pickQuick(win, /ShopContext/, 180);
+        const again = await modal(win, 180);
+        const recorded = recordTerminal();
+        await again?.press('Drop Database');
+        check('Drop Database deletes it', await until(() => !existsSync(db), 180), readdirSync(web).join(', '));
+        await until(taskEnded, 60);
+        const text = await recorded();
+        check('the terminal ran dotnet ef database drop --force with the project and the context',
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdatabasedrop--force--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
     });
 
     await part('unloaded project', async () => {

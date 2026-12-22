@@ -62,4 +62,12 @@ describe('TreeNode context menu context', () => {
         expect(contexts(render(<TreeNode {...props} node={project(false)} />).container).map(context => context.inWebProject)).toEqual([undefined, undefined, undefined]);
         expect(contexts(render(<TreeNode {...props} node={{ ...web(true), expanded: false }} />).container).map(context => context.inWebProject)).toEqual([undefined]);
     });
+
+    it('marks the project rows that get the Entity Framework submenu: EF Core (migrations) or C# (Reverse Engineer), and those with efpt.config.json', () => {
+        const keys = (node: ProjectNode) => contexts(render(<TreeNode {...props} node={node} />).container)
+            .map(c => [c.hasEntityFrameworkMenu, c.usesEntityFramework, c.canReverseEngineer, c.hasEfptConfig]);
+        expect(keys({ ...project(false), canReverseEngineer: true, hasEfptConfig: true })).toEqual([[true, undefined, true, true], [undefined, undefined, undefined, undefined], [undefined, undefined, undefined, undefined]]);
+        expect(keys({ ...project(false), usesEntityFramework: true, expanded: false })).toEqual([[true, true, undefined, undefined]]);
+        expect(keys({ ...project(false), expanded: false })).toEqual([[undefined, undefined, undefined, undefined]]);
+    });
 });

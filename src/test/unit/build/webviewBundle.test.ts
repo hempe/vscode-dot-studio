@@ -112,6 +112,8 @@ describe('extension bundle', () => {
         'services/code/codeCleanup/codeCleanup.ts',
         'services/code/namespaceSync/runSyncNamespaces.ts',
         'services/entityFramework/efCommands.ts',
+        'webview/providers/ReverseEngineerPanel.ts',
+        'services/entityFramework/reverseEngineer.ts',
         'services/serviceReferences/serviceReferenceService.ts',
         'services/grpc/grpcReferenceService.ts',
         'webview/providers/ServiceReferenceConfigPanel.ts',

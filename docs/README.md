@@ -24,7 +24,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |
 | [Publish](publish.md) | The Publish tab: Folder and container registry profiles |
 | [Scaffolding](scaffolding.md) | Add New Scaffolded Item: MVC and API controllers, Razor views, minimal API endpoints, Razor pages and Razor components with Entity Framework (create, read, update, delete) and Identity, with `dotnet aspnet-codegenerator` |
-| [Entity Framework](entity-framework.md) | Add Migration, Update Database (also to a picked migration), Generate SQL Script and Remove Last Migration from a project's context menu |
+| [Entity Framework](entity-framework.md) | Migrations (Add, List, Update Database also to a picked migration, Generate SQL Script, Bundle, Remove), Optimize DbContext and Drop Database from a project's context menu; Reverse Engineer (database-first) and Refresh from Database like EF Core Power Tools, with its `efpt.config.json` |
 | [Resource editor (.resx)](resx-editor.md) | `.resx` files as a table of name, neutral value, a column per culture file and comment: add, rename (in all culture files), remove, missing translations, the generated `Designer.cs` |
 | [.http files and Endpoints Explorer](http-files.md) | Send the requests of `.http` files in Visual Studio's format (variables, environments in `http-client.env.json`, request variables, `{{$…}}` functions), the response beside the editor; the endpoints of web projects and Generate Request |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |

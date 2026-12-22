@@ -1039,6 +1039,21 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.dropDatabase",
+        "title": "%command.shinobi.solutionExplorer.dropDatabase.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.reverseEngineer",
+        "title": "%command.shinobi.solutionExplorer.reverseEngineer.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.refreshFromDatabase",
+        "title": "%command.shinobi.solutionExplorer.refreshFromDatabase.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.removeMigration",
         "title": "%command.shinobi.solutionExplorer.removeMigration.title%",
         "category": ".NET"
@@ -1882,7 +1897,7 @@
         },
         {
           "submenu": "shinobi.solutionExplorer.entityFramework",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded' && contextValue != 'unavailable'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && hasEntityFrameworkMenu && contextValue != 'unloaded' && contextValue != 'unavailable'",
           "group": "06_group@1"
         },
         {
@@ -2311,6 +2326,18 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.dropDatabase",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.reverseEngineer",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.refreshFromDatabase",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.removeMigration",
           "when": "false"
         },
@@ -2557,36 +2584,59 @@
       ],
       "shinobi.solutionExplorer.entityFramework": [
         {
-          "command": "shinobi.solutionExplorer.addMigration",
+          "command": "shinobi.solutionExplorer.reverseEngineer",
+          "when": "canReverseEngineer",
           "group": "01_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.listMigrations",
+          "command": "shinobi.solutionExplorer.refreshFromDatabase",
+          "when": "canReverseEngineer && hasEfptConfig",
           "group": "01_group@2"
         },
         {
+          "command": "shinobi.solutionExplorer.addMigration",
+          "when": "usesEntityFramework",
+          "group": "02_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.listMigrations",
+          "when": "usesEntityFramework",
+          "group": "02_group@4"
+        },
+        {
           "command": "shinobi.solutionExplorer.updateDatabase",
-          "group": "01_group@3"
+          "when": "usesEntityFramework",
+          "group": "02_group@5"
         },
         {
           "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
-          "group": "01_group@4"
+          "when": "usesEntityFramework",
+          "group": "02_group@6"
         },
         {
           "command": "shinobi.solutionExplorer.generateScript",
-          "group": "01_group@5"
+          "when": "usesEntityFramework",
+          "group": "02_group@7"
         },
         {
           "command": "shinobi.solutionExplorer.bundleMigrations",
-          "group": "01_group@6"
+          "when": "usesEntityFramework",
+          "group": "02_group@8"
         },
         {
           "command": "shinobi.solutionExplorer.removeMigration",
-          "group": "01_group@7"
+          "when": "usesEntityFramework",
+          "group": "02_group@9"
         },
         {
           "command": "shinobi.solutionExplorer.optimizeDbContext",
-          "group": "01_group@8"
+          "when": "usesEntityFramework",
+          "group": "03_group@10"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dropDatabase",
+          "when": "usesEntityFramework",
+          "group": "03_group@11"
         }
       ],
       "shinobi.solutionExplorer.addAbove": [

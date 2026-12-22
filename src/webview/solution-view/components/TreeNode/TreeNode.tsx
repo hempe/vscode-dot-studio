@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, CAN_REVERSE_ENGINEER, ENTITY_FRAMEWORK_MENU, ENTITY_FRAMEWORK_PROJECT, HAS_EFPT_CONFIG, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -348,7 +348,10 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     contextValue: node.contextValue,
                     ...(isInTestProject && { [IN_TEST_PROJECT]: true }),
                     ...(isInWebProject && { [IN_WEB_PROJECT]: true }),
+                    ...((node.usesEntityFramework || node.canReverseEngineer) && { [ENTITY_FRAMEWORK_MENU]: true }),
                     ...(node.usesEntityFramework && { [ENTITY_FRAMEWORK_PROJECT]: true }),
+                    ...(node.canReverseEngineer && { [CAN_REVERSE_ENGINEER]: true }),
+                    ...(node.hasEfptConfig && { [HAS_EFPT_CONFIG]: true }),
                     ...(node.canAddAspireOrchestration && { [ASPIRE_ORCHESTRATION_CANDIDATE]: true }),
                     ...(node.filterName && { [FILTER_OPEN]: true }),
                     ...(node.hasUnloadedProjects && { [HAS_UNLOADED_PROJECTS]: true }),

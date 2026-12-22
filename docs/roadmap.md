@@ -126,7 +126,7 @@ Goal:
 
 Stretch goal:
 
-4b. [ ] **Entity Framework like EF Core Power Tools** (M-L; decided 2026-12-20): Visual Studio itself has only the Package Manager Console for these; ErikEJ's free EF Core Power Tools extension gives them a UI, and we do the same. Reverse Engineer (database-first): a wizard for the connection and provider, the tables and views, and the options (namespace, folder, data annotations, pluralisation), saved in a `efpt.config.json` compatible with Power Tools so a team mixing Visual Studio and VS Code shares one configuration, re-run from the project menu; plus Drop Database, Bundle Migrations (`efbundle`) and Optimize DbContext (compiled model) as entries of the Entity Framework submenu. Check whether Power Tools' cross-platform CLI (`efcpt`) can do the generation
+4b. [x] **Entity Framework like EF Core Power Tools** (M-L; decided 2026-12-20): Visual Studio itself has only the Package Manager Console for these; ErikEJ's free EF Core Power Tools extension gives them a UI, and we do the same. Reverse Engineer (database-first): a wizard for the connection and provider, the tables and views, and the options (namespace, folder, data annotations, pluralisation), saved in a `efpt.config.json` compatible with Power Tools so a team mixing Visual Studio and VS Code shares one configuration, re-run from the project menu; plus Drop Database, Bundle Migrations (`efbundle`) and Optimize DbContext (compiled model) as entries of the Entity Framework submenu. Check whether Power Tools' cross-platform CLI (`efcpt`) can do the generation. Done 2026-12-22: it can and does (same engine and files as Power Tools, stored procedures and functions), see [Entity Framework](entity-framework.md#reverse-engineer-database-first)
 
 Stretch-stretch goal:
 

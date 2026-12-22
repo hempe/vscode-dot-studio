@@ -1,5 +1,5 @@
 import {
-    bundleFileName, currentRuntime, efArgs, efBundleArgs, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+    bundleFileName, currentRuntime, databaseLabel, efArgs, efBundleArgs, efContextInfoArgs, efOptimizeArgs, outputFolderProblem, parseContextInfo, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from '../../../../services/entityFramework/efArgs';
 
 describe('Entity Framework tool arguments', () => {
@@ -109,7 +109,7 @@ describe('Entity Framework: list, bundle, optimize', () => {
 
     it('lists the migrations (Get-Migration) and optimizes the DbContext (Optimize-DbContext) with the target options', () => {
         expect(efArgs('listMigrations', target)).toEqual(['ef', 'migrations', 'list', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
-        expect(efArgs('optimizeDbContext', { project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' })).toEqual(['ef', 'dbcontext', 'optimize', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
+
     });
 
     it('bundles into the chosen file, overwriting it (the save dialog asked), for this machine or a runtime, self-contained when asked', () => {
@@ -119,6 +119,50 @@ describe('Entity Framework: list, bundle, optimize', () => {
             'ef', 'migrations', 'bundle', '--output', '/w/efbundle', '--force', '--self-contained', '--target-runtime', 'linux-x64', '--project', '/w/Web/Web.csproj']);
         expect(efBundleArgs({ project: 'c:\\w\\Web.csproj' }, { output: 'c:\\w\\efbundle.exe', runtime: 'win-x64' })).toEqual([
             'ef', 'migrations', 'bundle', '--output', 'C:\\w\\efbundle.exe', '--force', '--target-runtime', 'win-x64', '--project', 'C:\\w\\Web.csproj']);
+    });
+
+    it('optimizes into the chosen folder, with the namespace when one is given (Optimize-DbContext -OutputDir -Namespace)', () => {
+        expect(efOptimizeArgs({ project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' }, { outputDir: 'CompiledModels' })).toEqual(
+            ['ef', 'dbcontext', 'optimize', '--output-dir', 'CompiledModels', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
+        expect(efOptimizeArgs({ project: '/w/Web/Web.csproj', framework: 'net10.0' }, { outputDir: 'Data/Compiled', namespace: 'Shop.Compiled' })).toEqual(
+            ['ef', 'dbcontext', 'optimize', '--output-dir', 'Data/Compiled', '--namespace', 'Shop.Compiled', '--project', '/w/Web/Web.csproj', '--framework', 'net10.0']);
+    });
+
+    it('drops the database without its own question (the extension asked, naming the database)', () => {
+        expect(efArgs('dropDatabase', target)).toEqual(['ef', 'database', 'drop', '--force', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
+    });
+
+    it('reads which database a DbContext uses (dbcontext info), without building again when the project was just built', () => {
+        expect(efContextInfoArgs({ project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' }, false)).toEqual(
+            ['ef', 'dbcontext', 'info', '--json', '--prefix-output', '--no-build', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
+        expect(efContextInfoArgs({ project: '/w/Web/Web.csproj' }, true)).not.toContain('--no-build');
+    });
+
+    it('names the database: the file of SQLite, else the database and its server', () => {
+        const sqlite = parseContextInfo([
+            'info:    Build started...',
+            'data:    {',
+            'data:      "type": "Shop.Web.ShopContext",',
+            'data:      "providerName": "Microsoft.EntityFrameworkCore.Sqlite",',
+            'data:      "databaseName": "main",',
+            'data:      "dataSource": "/w/Web/shop.db",',
+            'data:      "options": "None"',
+            'data:    }',
+        ].join('\n'));
+        expect(sqlite).toEqual({ providerName: 'Microsoft.EntityFrameworkCore.Sqlite', databaseName: 'main', dataSource: '/w/Web/shop.db' });
+        expect(databaseLabel(sqlite!)).toEqual({ name: '/w/Web/shop.db' });
+        expect(databaseLabel({ providerName: 'Microsoft.EntityFrameworkCore.SqlServer', databaseName: 'Shop', dataSource: '(localdb)\\mssqllocaldb' })).toEqual({ name: 'Shop', server: '(localdb)\\mssqllocaldb' });
+        expect(databaseLabel({ providerName: 'Npgsql.EntityFrameworkCore.PostgreSQL', databaseName: 'shop', dataSource: '' })).toEqual({ name: 'shop' });
+        expect(parseContextInfo('error: No DbContext was found')).toBeUndefined();
+    });
+
+    it('takes an output folder inside the project', () => {
+        expect(outputFolderProblem('CompiledModels')).toBeUndefined();
+        expect(outputFolderProblem('Data\\Compiled')).toBeUndefined();
+        expect(outputFolderProblem('')).toBe('empty');
+        expect(outputFolderProblem('../Other')).toBe('outside');
+        expect(outputFolderProblem('/abs')).toBe('outside');
+        expect(outputFolderProblem('C:\\abs')).toBe('outside');
     });
 
     it('names the bundle efbundle, with .exe for Windows', () => {
