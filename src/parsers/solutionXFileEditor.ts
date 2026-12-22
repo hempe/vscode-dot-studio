@@ -14,6 +14,7 @@ import { t } from '../core/i18n';
 const ATTRS = `((?:\\s+[\\w:.-]+\\s*=\\s*(?:"[^"]*"|'[^']*'))*)`;
 const FOLDER_RE = () => new RegExp(`<Folder\\b${ATTRS}\\s*(?:\\/>|>([\\s\\S]*?)<\\/Folder\\s*>)`, 'g');
 const FILE_RE = () => new RegExp(`<File\\b${ATTRS}\\s*(?:\\/>|>\\s*<\\/File\\s*>)`, 'g');
+const BUILD_DEPENDENCY_RE = () => new RegExp(`<BuildDependency\\b${ATTRS}\\s*(?:\\/>|>\\s*<\\/BuildDependency\\s*>)`, 'g');
 const PROJECT_RE = () => new RegExp(`<Project\\b${ATTRS}\\s*(?:\\/>|>[\\s\\S]*?<\\/Project\\s*>)`, 'g');
 
 interface FolderElement {
@@ -135,6 +136,51 @@ export class SolutionXFileEditor {
             throw new Error(`Solution item "${filePath}" not found in solution`);
         }
         return content;
+    }
+
+    /**
+     * Takes a project out of the solution as Visual Studio does: its element and the other projects' `<BuildDependency>`
+     * on it (a `<Project>` left without children becomes self-closing). Folders stay, also one the project leaves empty
+     * (it becomes self-closing); `dotnet sln remove` drops every empty folder (#130).
+     */
+    static removeProject(content: string, projectPath: string): string {
+        const normalized = this.normalizePath(projectPath).toLowerCase();
+        const same = (p: string) => this.normalizePath(p).toLowerCase() === normalized;
+        const project = this.findProjects(content).find(p => same(p.path));
+        if (!project) {
+            throw new Error(`Project "${projectPath}" not found in solution`);
+        }
+        const folderStart = project.folder?.start;
+        content = this.removeLines(content, project.start, project.end);
+        if (folderStart !== undefined) {
+            content = this.collapseIfEmpty(content, folderStart);
+        }
+        // Dependencies on it, last first so that the earlier offsets stay valid
+        const dependencies: { start: number; end: number; owner: number }[] = [];
+        const masked = this.mask(content);
+        for (const owner of this.findProjects(content)) {
+            const re = BUILD_DEPENDENCY_RE();
+            re.lastIndex = owner.start;
+            const text = masked.slice(0, owner.end);
+            let match: RegExpExecArray | null;
+            while ((match = re.exec(text)) !== null) {
+                const dependency = this.getAttribute(match[1], 'Project');
+                if (dependency && same(dependency)) {
+                    dependencies.push({ start: match.index, end: match.index + match[0].length, owner: owner.start });
+                }
+            }
+        }
+        for (const dependency of dependencies.reverse()) {
+            content = this.removeLines(content, dependency.start, dependency.end);
+            content = this.collapseProjectIfEmpty(content, dependency.owner);
+        }
+        return content;
+    }
+
+    /** `<Project ...>` with only whitespace inside becomes `<Project ... />` */
+    private static collapseProjectIfEmpty(content: string, projectStart: number): string {
+        const match = new RegExp(`^<Project\\b${ATTRS}\\s*>(\\s*)<\\/Project\\s*>`).exec(content.slice(projectStart));
+        return match ? content.slice(0, projectStart) + `<Project${match[1]} />` + content.slice(projectStart + match[0].length) : content;
     }
 
     /**
