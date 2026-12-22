@@ -4,6 +4,7 @@
 // Remove, saved with File: Save; the files keep everything else (header comment, schema, a file resource) as it was; a broken culture file written from outside says why (file, line, column) until it is fixed; Open XML.
 // Also: culture detection (Messages.Web.resx is a file of its own, Messages.fr.resx a culture), a culture file opens the whole table,
 // a comment edited and cleared, Shift+Enter and Escape, an emptied translation leaves the culture file, Undo of a rename in every file,
+// a culture cell changed alone marks the tab dirty, Undo and Revert File undo it, closing asks (Don't Save leaves the file as it was, Save saves it) (#106),
 // a change from outside and an entry only in a culture file, Add Language... (refusals, the new file, its column), Remove of a file
 // resource (the file stays), a read-only file, the link of the Designer.cs note, and dotnet build: the satellite assemblies.
 import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -175,9 +176,10 @@ try {
         const cell = editor.getByTestId('value-Bye-fr');
         await cell.fill('Au revoir');
         await cell.press('Enter');
+        check('a culture cell alone marks the tab dirty (#106)', await until(async () => await dirty() > 0));
         check('the editor says Strings.fr.resx is saved with Strings.resx', await until(async () => (await editor.locator('.rx-unsaved').innerText().catch(() => '')).includes('Strings.fr.resx')));
         await save();
-        // Strings.resx itself is not dirty: File: Save on it saves the culture files changed here
+        // File: Save on Strings.resx (its text unchanged) saves the culture files changed here
         check('Strings.fr.resx has Bye, saved with Strings.resx', await until(() => read('Strings.fr.resx').includes('  <data name="Bye" xml:space="preserve">\n    <value>Au revoir</value>\n  </data>\n</root>')), read('Strings.fr.resx'));
         check('the editor no longer says it is unsaved', await until(async () => await editor.locator('.rx-unsaved').count() === 0));
         check('no longer missing', await until(async () => !(await editor.getByTestId('value-Bye-fr').getAttribute('class') ?? '').includes('rx-missing')));
@@ -258,6 +260,50 @@ try {
         check('after Undo and Save: Greeting in all three files, no Salute', await until(() => files.every(f => read(f).includes('name="Greeting"') && !read(f).includes('Salute'))),
             files.map(f => `${f}: ${[...read(f).matchAll(/<data name="([^"]+)"/g)].map(m => m[1]).join(' ')}`).join(', '));
         check('nothing dirty', await until(async () => await dirty() === 0));
+    });
+
+    await part('a culture cell alone: dirty tab, Undo, Revert File, the close question (#106)', async () => {
+        await until(async () => await dirty() === 0);
+        const deBefore = read('Strings.de.resx');
+        const cell = () => editor.getByTestId('value-Greeting-de');
+        const shown = await cell().inputValue();
+        const change = async () => {
+            await cell().fill('Servus');
+            await cell().press('Enter');
+            return until(async () => await dirty() > 0);
+        };
+        check('changing only the de cell marks the tab dirty', await change());
+        await runCommand(win, 'Undo');
+        check('Undo in the tab undoes the de change', await until(async () => await cell().inputValue() === shown), await cell().inputValue());
+        check('and the tab is clean again', await until(async () => await dirty() === 0));
+
+        check('changed again: dirty', await change());
+        await runCommand(win, 'File: Revert File');
+        check('Revert File: the de cell shows the saved value again', await until(async () => await cell().inputValue() === shown), await cell().inputValue());
+        check('the tab is clean, Strings.de.resx on disk as it was', await until(async () => await dirty() === 0 && read('Strings.de.resx') === deBefore), read('Strings.de.resx'));
+
+        check('changed again: dirty', await change());
+        await closeActiveEditor(win);
+        let ask = await modal(win, 5);
+        check('closing the tab asks to save', !!ask && ask.buttons.some(label => /Don.t Save/.test(label)), ask ? `${ask.text} ${JSON.stringify(ask.buttons)}` : 'no question');
+        await ask?.press(ask.buttons.find(label => /Don.t Save/.test(label)));
+        await win.waitForTimeout(1500);
+        check("Don't Save: Strings.de.resx on disk as it was", read('Strings.de.resx') === deBefore, read('Strings.de.resx'));
+        await rowByName(tree, 'Strings.resx').dblclick();
+        editor = await editorFor('Strings.resx');
+        check("reopened after Don't Save: the de cell shows the saved value (no unsaved change left behind)", await until(async () => await cell().inputValue() === shown), await cell().inputValue());
+
+        check('changed again: dirty', await change());
+        await closeActiveEditor(win);
+        ask = await modal(win, 5);
+        await ask?.press('Save');
+        check('Save in the close question saves Strings.de.resx', await until(() => read('Strings.de.resx').includes('<value>Servus</value>')), read('Strings.de.resx'));
+        await rowByName(tree, 'Strings.resx').dblclick();
+        editor = await editorFor('Strings.resx');
+        await cell().fill(shown);
+        await cell().press('Enter');
+        await save();
+        check('put back: Strings.de.resx as before', await until(() => read('Strings.de.resx') === deBefore), read('Strings.de.resx'));
     });
 
     await part('a duplicate or empty name is refused', async () => {

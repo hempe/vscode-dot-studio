@@ -116,6 +116,21 @@ describe('Properties tab', () => {
         expect(sent.filter(r => r.type === 'setProperty')).toEqual([{ type: 'setProperty', tag: 'AssemblyName', value: 'Other' }]);
     });
 
+    it('a value written and cleared before the new state comes is written as cleared (#104)', () => {
+        const sent = setup(state({ properties: [{ tag: 'AssemblyName', origin: 'default', value: '', editable: true, canOverride: false }] }));
+        const field = screen.getByLabelText('Assembly name');
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Typed' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        // The extension's new state (AssemblyName = Typed) has not come yet
+        fireEvent.change(field, { target: { value: '' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(sent.filter(r => r.type === 'setProperty')).toEqual([
+            { type: 'setProperty', tag: 'AssemblyName', value: 'Typed' },
+            { type: 'setProperty', tag: 'AssemblyName', value: '' },
+        ]);
+    });
+
     it('a new state does not overwrite what is being typed', () => {
         setup();
         const field = screen.getByLabelText('Assembly name') as HTMLInputElement;
@@ -260,6 +275,22 @@ describe('Properties tab', () => {
             fireEvent.change(field, { target: { value: '' } });
             fireEvent.blur(field);
             expect(sent).toContainEqual({ type: 'setBuildEvent', event: 'post', command: '' });
+        });
+
+        it('an event written and emptied before the new state comes is written as empty (#104)', () => {
+            const sent = setup();
+            page('Build');
+            const field = screen.getByLabelText('Pre-build event');
+            fireEvent.focus(field);
+            fireEvent.change(field, { target: { value: 'echo one' } });
+            fireEvent.blur(field);
+            fireEvent.focus(field);
+            fireEvent.change(field, { target: { value: '' } });
+            fireEvent.blur(field);
+            expect(sent.filter(r => r.type === 'setBuildEvent')).toEqual([
+                { type: 'setBuildEvent', event: 'pre', command: 'echo one' },
+                { type: 'setBuildEvent', event: 'pre', command: '' },
+            ]);
         });
 
         it('a conditioned event is read only, with its condition and the line in the project file', () => {

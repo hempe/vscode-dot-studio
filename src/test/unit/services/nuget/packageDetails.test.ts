@@ -240,7 +240,59 @@ describe('NuGetV3Service.getPackageDetails: no package sources (nuget.config wit
 
         expect(details).toBeNull();
         expect(spy).not.toHaveBeenCalled();
-        expect((NuGetV3Service as any).packageCache.has('Serilog')).toBe(false);
+        expect((NuGetV3Service as any).packageCache.size).toBe(0);
+    });
+});
+
+describe('NuGetV3Service.getPackageDetails: the cache knows which sources were asked (#100)', () => {
+    beforeEach(() => { (NuGetV3Service as any).packageCache.clear(); });
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    const feed = (name: string) => ({ name, url: `https://${name}/index.json`, enabled: true, isLocal: false } as any);
+    // Both feeds have Pkg; each answers with its own latest version
+    const serveBoth = () => jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+        const host = /^https:\/\/([^/]+)\//.exec(url)?.[1];
+        if (url === `https://${host}/index.json`) {
+            return { body: JSON.stringify({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': `https://${host}/reg/` }] }), statusCode: 200 };
+        }
+        if (url === `https://${host}/reg/pkg/index.json`) {
+            const version = host === 'private' ? '9.0.0' : '1.0.0';
+            return { body: JSON.stringify({ items: [{ '@id': 'x', lower: version, upper: version, items: [entry(version, 'Ann')] }] }), statusCode: 200 };
+        }
+        return { body: '', statusCode: 404 };
+    });
+
+    it('a lookup with more sources does not get the answer of one with fewer', async () => {
+        serveBoth();
+
+        const one = await NuGetV3Service.getPackageDetails('Pkg', [feed('nuget')]);
+        const all = await NuGetV3Service.getPackageDetails('Pkg', [feed('nuget'), feed('private')]);
+
+        expect(one?.sourceNames).toEqual(['nuget']);
+        expect(all?.sourceNames).toEqual(['nuget', 'private']);
+        expect(all?.sourceVersions?.private).toEqual(['9.0.0']);
+    });
+
+    it("another solution with other sources (nuget.config) gets its own feed's answer", async () => {
+        serveBoth();
+
+        const first = await NuGetV3Service.getPackageDetails('Pkg', [feed('nuget')]);
+        const second = await NuGetV3Service.getPackageDetails('Pkg', [feed('private')]);
+
+        expect(first?.sourceName).toBe('nuget');
+        expect(second?.sourceName).toBe('private');
+        expect(second?.currentVersion).toBe('9.0.0');
+    });
+
+    it('the same sources share the answer, whatever the casing of the id', async () => {
+        const spy = serveBoth();
+
+        await NuGetV3Service.getPackageDetails('Pkg', [feed('nuget')]);
+        const asked = spy.mock.calls.length;
+        const again = await NuGetV3Service.getPackageDetails('PKG', [feed('nuget')]);
+
+        expect(spy.mock.calls.length).toBe(asked);
+        expect(again?.sourceName).toBe('nuget');
     });
 });
 

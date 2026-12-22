@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+Unreleased.
+### Fixed
+- **NuGet package details per set of sources** ([#100](https://github.com/hempe/vscode-dot-studio/issues/100)): the package details were remembered for ten minutes by package id alone (and with its exact casing), whatever sources were asked; a lookup with other sources could get that answer, with the wrong feeds in the Package source filter of Updates and Consolidate. They are now remembered per package id (in any casing) and the sources asked.
+- **Properties tabs: a value typed, confirmed and cleared at once is written as cleared** ([#104](https://github.com/hempe/vscode-dot-studio/issues/104)): a field compared what you typed with the value it last showed, so clearing a just-confirmed value before the project's new state arrived sent nothing; the field showed it empty while the project file kept the value. A field now compares with the value it last sent (project Properties: text fields, build events, launch profile fields).
+- **Resource editor: a change of a culture column alone is a change of the tab** ([#106](https://github.com/hempe/vscode-dot-studio/issues/106)): editing only a culture cell (`Strings.de.resx`) left the tab clean, so closing it asked nothing and the culture file stayed changed and unsaved without a tab, and Undo in the tab could not undo it. Now the tab is marked unsaved, Ctrl+Z undoes the change, File: Revert File reverts the culture files too, and closing asks: Save saves them with the opened file, Don't Save leaves them as they are on disk ([Resource editor](docs/resx-editor.md#saving-undo-and-the-xml)).
+
 ## 1.5.0
 Unreleased.
 ### Added
