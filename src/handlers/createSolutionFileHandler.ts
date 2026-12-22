@@ -1,3 +1,4 @@
+import { sln } from '../core/utils';
 import { ISolutionFileHandler } from './ISolutionFileHandler';
 import { SolutionFileHandler } from './SolutionFileHandler';
 import { SolutionXFileHandler } from './SolutionXFileHandler';
@@ -10,9 +11,10 @@ import { SolutionXFileHandler } from './SolutionXFileHandler';
  * @throws Error if the file extension is not supported
  */
 export function createSolutionFileHandler(filePath: string): ISolutionFileHandler {
-    if (filePath.endsWith('.sln')) {
+    const type = sln(filePath);
+    if (type === '.sln') {
         return new SolutionFileHandler(filePath);
-    } else if (filePath.endsWith('.slnx')) {
+    } else if (type === '.slnx') {
         return new SolutionXFileHandler(filePath);
     } else {
         throw new Error(`Unsupported solution file type: ${filePath}. Expected .sln or .slnx file.`);

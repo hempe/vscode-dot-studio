@@ -1,6 +1,6 @@
 # Manual Testing in VS Code
 
-What still needs a person in VS Code itself: everything else is run by the unit tests and by the Playwright checks in `scripts/spikes/playwright` (its README lists what each covers). An entry a check takes over, or that a person has confirmed, is deleted from this list, not ticked. Start the extension with F5 from this repository; `.vscode/launch.json` (not committed) opens a test solution.
+What still needs a person in VS Code itself: everything else is run by the unit tests and by the Playwright checks in `src/test/e2e` (its README lists what each covers). An entry a check takes over, or that a person has confirmed, is deleted from this list, not ticked. Start the extension with F5 from this repository; `.vscode/launch.json` (not committed) opens a test solution.
 
 `BasicsTestProject` (Solution Explorer basics, see its README) is opened by "Run Extension"; `ApiDotNetTestProject`, opened by "Run Extension (ApiDotNetTestProject)", has an ASP.NET Core API with launch profiles (`Api`), a library (`Shared`), an xUnit v3 test project (`Shared.Tests`) and a console app with a WSDL for service references (`SoapClient`, `wsdl/CardOperations.wsdl`).
 

@@ -57,5 +57,5 @@ docs/superpowers/
 .claude/worktrees/
 
 # Throwaway Playwright probes (kept locally to rerun an investigation)
-scripts/spikes/playwright/*.tmp.mjs
+src/test/e2e/*.tmp.mjs
 

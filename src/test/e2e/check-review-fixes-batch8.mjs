@@ -22,7 +22,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
 
 // --- (1), (3), (4), (5), (6) on one copy ---
 {
-    const sample = join(import.meta.dirname, '../../screenshots/sample');
+    const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
     const slnx = readFileSync(join(sample, 'Contoso.slnx'), 'utf8').replace('  <Folder Name="/tests/">',
         '  <Folder Name="/odd/">\n    <Project Path="R&amp;D/Amp/Amp.csproj" />\n    <Project Path="C++Interop/Plus/Plus.csproj" />\n    <Project Path="100%/Pct/Pct.csproj" />\n  </Folder>\n  <Folder Name="/tests/">');
     const ws = prepareWorkspace({}, {

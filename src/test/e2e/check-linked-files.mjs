@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenu, contextMenuOn, menuLabels, modal, quickItems, isolateHome, part, settle, check } from './lib.mjs';
 
-const sample = join(import.meta.dirname, '../../screenshots/sample');
+const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
 const link = '    <Compile Include="..\\Shared\\Shared.cs" Link="Linked\\Shared.cs" />\n';
 const withLink = text => text.replace('</Project>', `  <ItemGroup>\n${link}  </ItemGroup>\n\n</Project>`);
 const core = withLink(readFileSync(join(sample, 'src/Shop.Core/Shop.Core.csproj'), 'utf8'));

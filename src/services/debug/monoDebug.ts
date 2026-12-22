@@ -19,7 +19,7 @@ export const MONO_DEBUG_EXTENSION = 'ms-vscode.mono-debug';
  * Microsoft unpublished Mono Debug from the VS Code Marketplace on 2026-11-16 (its repository is archived), so installing it
  * by ID fails in Microsoft's VS Code. Open VSX still has its last version, built from Microsoft's repository: we download
  * that exact file and check it against the SHA-256 below before installing it. The same pin is in
- * `scripts/spikes/playwright/ci-install-csharp.mjs`.
+ * `src/test/e2e/ci-install-csharp.mjs`.
  */
 export const MONO_DEBUG_VERSION = '0.16.3';
 export const MONO_DEBUG_OPEN_VSX_PAGE = 'https://open-vsx.org/extension/ms-vscode/mono-debug';

@@ -5,6 +5,7 @@ import { SolutionFile } from '../types/solution';
 import { SolutionXFileParser } from '../parsers/solutionXFileParser';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
 import { logger } from '../core/logger';
+import { sln } from '../core/utils';
 
 const log = logger('SolutionXFileHandler');
 
@@ -18,7 +19,7 @@ export class SolutionXFileHandler implements ISolutionFileHandler {
     public readonly fileType = '.slnx' as const;
 
     constructor(public readonly filePath: string) {
-        if (!filePath.endsWith('.slnx')) {
+        if (sln(filePath) !== '.slnx') {
             throw new Error(`Invalid file path for SolutionXFileHandler: ${filePath}. Expected .slnx file.`);
         }
     }

@@ -68,7 +68,7 @@ export function createDotnetTask(
     const projectBuild = sln(target) ? undefined : activeProjectBuild(target);
     const configuration = definition.configuration ?? projectBuild?.configuration ?? BuildConfiguration.active;
     const platform = projectBuild ? projectBuild.platform : BuildConfiguration.activePlatform;
-    const targetName = path.basename(target, sln(target) ?? path.extname(target));
+    const targetName = path.basename(target, path.extname(target));
     // Unloaded projects are left out of solution builds through a solution filter
     const buildTarget = sln(target) ? UnloadedProjects.buildTarget(target, SolutionService.getActiveSolution()?.projects.keys() ?? []) : target;
     const task = new vscode.Task(

@@ -181,7 +181,7 @@ A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens l
 
 ### Opening a solution or project file
 
-A `.sln`, `.slnx` or project file opened in VS Code without a folder (a double-click in your file manager, or `code App.slnx`) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project.
+A `.sln`, `.slnx`, `.slnf` or project file opened in VS Code without a folder (a double-click in your file manager, `code App.slnx`, or File > Open File... in an empty window) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project. Reopening the window closes its editors: when one has unsaved changes, you are asked first. The setting `shinobi.solution.openFolderOfFile` turns this off (the file then opens as text); without a folder, **Show Error List** and **Focus Solution Explorer** then say they need one, with a button that opens the file's folder.
 
 In a window that is already open, right-click a `.sln`, `.slnx` or project file in VS Code's Explorer > **Open in Solution Explorer**: the Solution Explorer switches to it the same way (a project with the solution that lists it, else as a temporary solution), without reloading the window.
 

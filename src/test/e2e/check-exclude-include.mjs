@@ -18,7 +18,7 @@ import {
     runAndFetch,
 } from './lib.mjs';
 
-const sample = join(import.meta.dirname, '../../screenshots/sample');
+const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
 const core = readFileSync(join(sample, 'src/Shop.Core/Shop.Core.csproj'), 'utf8').replace('</Project>', `  <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);Skipped\\**;Big\\**</DefaultItemExcludes>
   </PropertyGroup>
