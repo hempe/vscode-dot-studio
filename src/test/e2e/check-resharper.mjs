@@ -13,7 +13,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure, readText } from './lib.mjs';
+import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure, waitForFileContent } from './lib.mjs';
 
 /** A copy of the Hello console solution (restored) in a work folder of its own, so each copy has its own profile */
 function helloWorkspace() {
@@ -57,7 +57,7 @@ async function waitForNotification(win, pattern, seconds) {
 }
 
 await part('side by side', async () => {
-    const { app, win } = await launch(ws, { csharp: true, microsoftOnly: true });
+    const { app, win } = await launch(ws, { csharp: true, microsoftOnly: true, userSettings: { 'debug.showInStatusBar': 'always' } });
     try {
         check('ReSharper is running (its setup tab opens)', !!await findFrame(win, /Select your region|JETBRAINS USER AGREEMENT|ReSharper/, 90));
         const tree = await openSolutionExplorer(win);
@@ -68,9 +68,20 @@ await part('side by side', async () => {
         if (labels.includes('Set as Startup Project')) await contextMenu(win, tree, 'Hello', ['Set as Startup Project']);
         check('Hello can be made the startup project', labels.includes('Set as Startup Project'), JSON.stringify(labels));
         rmSync(join(project, 'started.json'), { force: true });
-        // #105 (diagnostic): what VS Code's F5 finds in launch.json at that moment
+        // #105: F5 right after Set as Startup Project found no launch.json (CI run 51122172959: "missing" when F5 was pressed). VS Code
+        // then has no configuration and asks the debuggers for one: the C# extension's "Required assets to build and debug are missing
+        // from 'Hello'. Add them?", and nothing starts. A person is slower than that; the check waits for the Startup configuration in
+        // the file and for VS Code to have read it (the debug item of the status bar names it: debug.showInStatusBar "always")
         const launchJson = join(ws.folder, '.vscode', 'launch.json');
-        console.log(`      launch.json at F5: ${existsSync(launchJson) ? (/"name":\s*"Startup"/.test(readText(launchJson)) ? 'has Startup' : `no Startup: ${readText(launchJson).slice(0, 200)}`) : 'missing'}`);
+        const written = await waitForFileContent(launchJson, /"name":\s*"Startup"/);
+        check('Set as Startup Project writes the Startup configuration into launch.json', written.ok, written.text.slice(0, 300));
+        const debugItem = win.locator('.statusbar-item[id="status.debug"], .statusbar-item[id$=".debug"]').first();
+        let known = '';
+        for (let i = 0; i < 40 && !/Startup/.test(known); i++) {
+            known = (await debugItem.innerText({ timeout: 1000 }).catch(() => '')).trim();
+            if (!/Startup/.test(known)) await win.waitForTimeout(500);
+        }
+        console.log(`      the status bar's launch configuration before F5: ${known || '(none shown)'}`);
         await runCommand(win, 'Debug: Start Debugging');
         let ran = false;
         for (let i = 0; i < 240 && !ran; i++) {
@@ -108,7 +119,9 @@ async function turnOffCSharp(workspace) {
         try {
             // from the Solution Explorer (the keys would go to ReSharper's setup tab, which has the focus at the start)
             await settle(win, await openSolutionExplorer(win));
-            await win.keyboard.press('Control+Shift+x');
+            // the activity bar's item, not Ctrl+Shift+X: that key press once did not return for 5 minutes although the view opened
+            // (CI run 51122172959, Linux)
+            await win.locator('.activitybar [role=tab]:has(a[aria-label^="Extensions"])').first().click({ timeout: 15000 });
             // the view puts the focus into its search box
             await win.locator('.extensions-viewlet .suggest-input-container').first().waitFor({ timeout: 15000 });
             await win.waitForTimeout(1000);
