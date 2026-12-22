@@ -117,10 +117,12 @@ export function findAspireCli(env: NodeJS.ProcessEnv, platform: NodeJS.Platform,
     }
     // Windows spells it Path; the environment of a Node process on Windows is case-insensitive, a plain object is not
     const pathVariable = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1] ?? '';
+    // The path functions and PATH's delimiter of the given platform, not of the host (tests simulate another one)
+    const paths = platform === 'win32' ? path.win32 : path.posix;
     const names = platform === 'win32' ? windowsCommandNames(env) : ['aspire'];
-    for (const dir of pathVariable.split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
+    for (const dir of pathVariable.split(paths.delimiter).filter(Boolean)) {
         for (const name of names) {
-            const file = path.join(dir, name);
+            const file = paths.join(dir, name);
             if (exists(file)) {
                 return file;
             }
