@@ -1,12 +1,12 @@
 // manual-testing.md, Central Package Management, install and update, on a copy of src/__fixtures__/central-packages/cpm whose packages come from a
 // local feed (cpm-lib.mjs), Directory.Packages.props with a comment and a blank line added:
-// - App's manager > Installed > Serilog > 4.0.0 > Install: the confirmation names OptOut; Update All Projects changes the PackageVersion in
+// - App's manager > Installed > Serilog > 4.0.0 > Update: the confirmation names OptOut; Update All Projects changes the PackageVersion in
 //   Directory.Packages.props and nothing else (comment, blank line, indentation kept); App's and OptOut's trees show Serilog (4.0.0) after the restore
 // - again (3.1.1) with Set for This Project Only: App.csproj gets VersionOverride="3.1.1", the central version and OptOut stay at 4.0.0
 // - Polly (from the imported Packages.Extra.props) to 8.2.0: changed in that file, not in Directory.Packages.props
 // - Browse > Humanizer.Core > Install on GlobalOnly: a PackageReference without Version and a PackageVersion in Directory.Packages.props
 // - the same on Legacy (CPM off): a PackageReference with a Version attribute
-// - Legacy (CPM off), test audit 1.6: Updates > Polly > 8.1.0 (not the newest) > Install writes Version="8.1.0" and Updates still offers 8.2.0;
+// - Legacy (CPM off), test audit 1.6: Updates > Polly > 8.1.0 (not the newest) > Update writes Version="8.1.0" and Updates still offers 8.2.0;
 //   Installed > Humanizer.Core > Uninstall takes its PackageReference out; the solution builds afterwards
 import { openSolutionExplorer, settle, modal, part, check, clearToasts, sh } from './lib.mjs';
 import {
@@ -100,7 +100,7 @@ try {
         const manager = await openProjectManager(win, tree, project);
         await search(win, manager, 'Humanizer');
         await selectPackage(win, manager, 'Humanizer.Core');
-        await button(manager, 'Update').click();
+        await button(manager, 'Install').click();
     };
 
     await part('Install on GlobalOnly from Browse', async () => {
@@ -125,7 +125,7 @@ try {
         await openTab(win, manager, 'Updates');
         await selectPackage(win, manager, 'Polly');
         await chooseVersion(win, manager, '8.1.0');
-        await button(manager, 'Install').click();
+        await button(manager, 'Update').click();
         const asked = await modal(win, 3);
         check('one project, no CPM: no question', !asked, asked?.text);
         check('Updates > Polly > 8.1.0: Legacy.csproj gets Version="8.1.0"', await until(win, async () => /<PackageReference Include="Polly" Version="8\.1\.0" \/>/.test(legacy()), 120), legacy());
