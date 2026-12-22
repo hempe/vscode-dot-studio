@@ -113,6 +113,7 @@
   "check-solution-filters.mjs": 12,
   "check-solution-platform.mjs": 3,
   "check-startup-profiles.mjs": 22,
+  "check-startup-projects-tab.mjs": 3,
   "check-status-bar-startup.mjs": 3,
   "check-sync-namespaces.mjs": 5,
   "check-tabs-follow-solution.mjs": 3,
