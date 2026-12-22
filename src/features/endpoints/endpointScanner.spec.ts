@@ -1,6 +1,16 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { maskComments, scanEndpoints } from './endpointScanner';
+import { isBuildOutput, maskComments, scanEndpoints } from './endpointScanner';
+
+// 1.5 review nit 18: every build rewrote obj/*.cs and so refreshed the Endpoints tree
+describe('isBuildOutput', () => {
+    it.each(['/s/Api/obj/Debug/net10.0/Api.AssemblyInfo.cs', '/s/Api/bin/Debug/x.cs', 'C:\\s\\Api\\OBJ\\Api.GlobalUsings.g.cs'])('%s: yes', file => {
+        expect(isBuildOutput(file)).toBe(true);
+    });
+    it.each(['/s/Api/Controllers/TodoController.cs', '/s/Api/Api.csproj', '/s/objects/Item.cs', '/s/Api/Binders/X.cs'])('%s: no', file => {
+        expect(isBuildOutput(file)).toBe(false);
+    });
+});
 
 const fixture = path.join(__dirname, '../../__fixtures__/endpoints/TodoApi');
 const read = (file: string) => fs.readFileSync(path.join(fixture, file), 'utf8');
