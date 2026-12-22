@@ -39,6 +39,7 @@ jest.mock('../../../core/constants', () => ({
     isSystemPath: () => false,
 }));
 
+import { waitFor } from '@testing-library/react';
 import { Solution } from '../../../core/Solution';
 import { UnloadedProjects } from '../../../services/solution/unloadedProjects';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
@@ -68,26 +69,23 @@ describe('Solution with unloaded projects', () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 
     it('does not evaluate an unloaded project, and evaluates it when it is reloaded', async () => {
         const api = path.join(dir, 'Api', 'Api.csproj');
         await UnloadedProjects.setUnloadedMany(file, [api], true);
         solution = new Solution(file);
         await solution.ready;
-        await settle();
+        await new Promise(resolve => setTimeout(resolve, 20)); // deliberate: checks that nothing is evaluated
         expect(evaluate).not.toHaveBeenCalled();
 
         await UnloadedProjects.setUnloadedMany(file, [api], false);
-        await settle();
-        expect(evaluate).toHaveBeenCalledWith(api);
+        await waitFor(() => expect(evaluate).toHaveBeenCalledWith(api));
     });
 
     it('evaluates a loaded project', async () => {
         solution = new Solution(file);
         await solution.ready;
-        await settle();
-        expect(evaluate).toHaveBeenCalledWith(path.join(dir, 'Api', 'Api.csproj'));
+        await waitFor(() => expect(evaluate).toHaveBeenCalledWith(path.join(dir, 'Api', 'Api.csproj')));
     });
 
     const changeSolutionFile = async (content: string) => {
@@ -95,7 +93,6 @@ describe('Solution with unloaded projects', () => {
         for (const handler of watchers.find(entry => watchesFile(entry.pattern, file))!.change) {
             await handler();
         }
-        await settle();
     };
 
     it('a project added while a filter is open stays loaded when the filter is opened again', async () => {
@@ -110,6 +107,7 @@ describe('Solution with unloaded projects', () => {
         fs.mkdirSync(path.join(dir, 'Web'));
         fs.writeFileSync(web, '<Project Sdk="Microsoft.NET.Sdk"></Project>');
         await changeSolutionFile('<Solution>\n  <Project Path="Api/Api.csproj" />\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
+        await waitFor(() => expect(solution!.getDotNetProjects().map(project => project.name)).toContain('Web'));
         expect(UnloadedProjects.isUnloaded(file, web)).toBe(false);
 
         solution.dispose();
@@ -132,7 +130,7 @@ describe('Solution with unloaded projects', () => {
         // Web stays: a file without any project is taken a moment later (a half-written file looks like that, #32)
         await changeSolutionFile('<Solution>\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
 
-        expect(UnloadedProjects.list(file)).toEqual([]);
+        await waitFor(() => expect(UnloadedProjects.list(file)).toEqual([]));
     });
 });
 

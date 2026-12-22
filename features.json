@@ -1,0 +1,559 @@
+{
+  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features. `hubs`: files nearly everything depends on; a change there adds `smoke`.",
+  "hubs": {
+    "files": [
+      "src/core/Solution.ts",
+      "src/core/Project.ts",
+      "src/extension.ts",
+      "src/services/solution/solutionService.ts",
+      "src/services/solution/solutionTreeService.ts",
+      "src/services/debug/debugConfigService.ts",
+      "src/webview/providers/SolutionWebviewProvider.ts",
+      "src/types/commands/*.ts",
+      "src/types/index.ts",
+      "src/features/loaders.ts",
+      "package.json",
+      "webpack.config.js",
+      "tsconfig.json",
+      "jest.config.js",
+      "src/test/e2e/lib.mjs",
+      "src/test/e2e/run-check.mjs",
+      "src/test/e2e/run.sh",
+      "src/test/e2e/files.mjs"
+    ],
+    "smoke": {
+      "jest": [
+        "src/test/unit/core/Solution.*.test.ts",
+        "src/test/unit/core/Project.*.test.ts",
+        "src/test/unit/build/webviewBundle.test.ts",
+        "src/test/unit/build/dependencyRules.test.ts",
+        "src/test/unit/core/activationEvents.test.ts",
+        "src/test/unit/features/*.test.ts",
+        "src/test/unit/webview/providers/SolutionWebviewProvider.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-activation.mjs",
+        "src/test/e2e/check-port-tree-basics.mjs",
+        "src/test/e2e/check-vs-basics.mjs"
+      ]
+    }
+  },
+  "features": {
+    "core": {
+      "files": [
+        "src/core/**",
+        "src/extension.ts",
+        "src/features/loaders.ts",
+        "src/handlers/**",
+        "src/parsers/**",
+        "src/types/**",
+        "src/services/shared/**",
+        "src/webview/shared/**",
+        "src/webview/providers/views/**",
+        "src/webview/tsconfig.json",
+        "src/test/unit/testSupport/**",
+        "src/__fixtures__/**"
+      ],
+      "jest": [
+        "src/test/unit/core/**",
+        "src/test/unit/handlers/**",
+        "src/test/unit/parsers/**",
+        "src/test/unit/services/shared/**",
+        "src/test/unit/webview/shared/**",
+        "src/test/unit/webview/providers/views/**",
+        "src/test/unit/webview/*.test.ts",
+        "src/test/unit/features/loaders.test.ts",
+        "src/test/unit/features/featureEntries.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-activation.mjs",
+        "src/test/e2e/check-restricted-mode.mjs",
+        "src/test/e2e/check-vscodium.mjs",
+        "src/test/e2e/check-ui-polish.mjs",
+        "src/test/e2e/lib-ui-polish.mjs",
+        "src/test/e2e/check-review-fixes-webviews.mjs",
+        "src/test/e2e/probe-activation.mjs",
+        "src/test/e2e/spike.mjs"
+      ]
+    },
+    "build-and-tests-infrastructure": {
+      "files": [
+        "package.json",
+        "package-lock.json",
+        "webpack.config.js",
+        "webpack.config.notices.js",
+        "tsconfig.json",
+        "jest.config.js",
+        "jest.fast.config.js",
+        "jest.setup.js",
+        "eslint.config.mjs",
+        ".vscodeignore",
+        ".gitattributes",
+        "features.json",
+        "scripts/**",
+        "src/test/unit/build/**",
+        "src/test/e2e/*.sh",
+        "src/test/e2e/run-check.mjs",
+        "src/test/e2e/budgets.json",
+        "src/test/e2e/README.md",
+        "src/test/e2e/package*.json",
+        "src/test/e2e/ci-*.mjs",
+        "src/test/e2e/files.mjs"
+      ],
+      "jest": [
+        "src/test/unit/build/**",
+        "src/test/unit/e2e/**"
+      ],
+      "checks": []
+    },
+    "translations-and-docs": {
+      "files": [
+        "l10n/**",
+        "package.nls*.json",
+        "docs/**",
+        "README.md",
+        "CHANGELOG.md",
+        "DEVELOPER.md",
+        "CLAUDE.md",
+        "src/core/i18n.ts",
+        "src/webview/shared/i18n.ts"
+      ],
+      "jest": [
+        "src/test/unit/core/**",
+        "src/test/unit/webview/i18n.test.ts",
+        "src/test/unit/build/releaseNotes.test.ts",
+        "src/test/unit/build/captureScenes.test.ts",
+        "src/test/unit/build/thirdPartyNotices.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-chinese.mjs",
+        "src/test/e2e/check-refactorings-chinese.mjs"
+      ]
+    },
+    "solution-explorer": {
+      "files": [
+        "src/services/solution/**",
+        "src/webview/solution-view/**",
+        "src/webview/providers/SolutionWebviewProvider.ts",
+        "src/webview/providers/solution/**",
+        "src/webview/providers/nativeContextMenu.ts",
+        "src/webview/providers/views/SolutionWebview.ts",
+        "src/core/contextMenus.ts",
+        "src/core/dropRules.ts",
+        "src/core/solutionFolderEditor.ts",
+        "src/core/dependencyNodes.ts",
+        "src/handlers/**",
+        "src/parsers/solution*.ts",
+        "src/types/commands/**",
+        "src/types/nodeId.ts",
+        "src/types/toolbar.ts",
+        "src/types/iconTheme.ts",
+        "src/services/shared/iconThemeService.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/solution/**",
+        "src/test/unit/webview/solution-view/**",
+        "src/test/unit/webview/providers/SolutionWebviewProvider.test.ts",
+        "src/test/unit/webview/providers/SolutionToolbarActions.test.ts",
+        "src/test/unit/webview/providers/nativeContextMenu.test.ts",
+        "src/test/unit/webview/providers/newItemHandlers.test.ts",
+        "src/test/unit/webview/providers/scrollbar.test.ts",
+        "src/test/unit/core/Solution.*.test.ts",
+        "src/test/unit/core/contextMenus.test.ts",
+        "src/test/unit/core/dropRules.test.ts",
+        "src/test/unit/core/dependencyNodes.test.ts",
+        "src/test/unit/core/SolutionActionService.projects.test.ts",
+        "src/test/unit/handlers/**",
+        "src/test/unit/parsers/solution*.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-port-tree-basics.mjs",
+        "src/test/e2e/check-vs-basics.mjs",
+        "src/test/e2e/check-drag-drop*.mjs",
+        "src/test/e2e/check-drag-opens-target.mjs",
+        "src/test/e2e/check-tree-icons.mjs",
+        "src/test/e2e/check-file-nesting.mjs",
+        "src/test/e2e/check-nested-projects.mjs",
+        "src/test/e2e/check-solution-filter*.mjs",
+        "src/test/e2e/check-solution-file-replaced.mjs",
+        "src/test/e2e/check-project-menus.mjs",
+        "src/test/e2e/check-review-fixes-tree.mjs",
+        "src/test/e2e/check-review-fixes-batch8.mjs",
+        "src/test/e2e/check-long-name.mjs",
+        "src/test/e2e/check-explorer-location.mjs",
+        "src/test/e2e/check-sln-grammar.mjs",
+        "src/test/e2e/check-open-solution-file.mjs",
+        "src/test/e2e/check-open-without-solution.mjs",
+        "src/test/e2e/check-finding-solutions.mjs",
+        "src/test/e2e/check-tabs-follow-solution.mjs",
+        "src/test/e2e/check-watchers-paths.mjs",
+        "src/test/e2e/check-unload-language-server.mjs",
+        "src/test/e2e/check-language-server-follows.mjs",
+        "src/test/e2e/check-show-all-files.mjs",
+        "src/test/e2e/check-tracking.mjs",
+        "src/test/e2e/check-add-new-item-solution.mjs",
+        "src/test/e2e/check-any-project-types.mjs",
+        "src/test/e2e/check-project-rename.mjs",
+        "src/test/e2e/check-hover.mjs",
+        "src/test/e2e/check-dependencies.mjs",
+        "src/test/e2e/check-dependencies-fresh.mjs"
+      ]
+    },
+    "project": {
+      "files": [
+        "src/services/project/**",
+        "src/parsers/project*.ts",
+        "src/parsers/targetFrameworks*.ts",
+        "src/core/Project.ts",
+        "src/webview/properties-view/**",
+        "src/webview/providers/ProjectPropertiesPanel.ts",
+        "src/types/projectProperties.ts",
+        "src/types/propertyStatus.ts",
+        "src/types/launchSettings.ts",
+        "src/types/framework.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/project/**",
+        "src/test/unit/webview/properties-view/**",
+        "src/test/unit/webview/providers/ProjectPropertiesPanel.test.ts",
+        "src/test/unit/core/Project.*.test.ts",
+        "src/test/unit/core/addOtherProjectTypes.test.ts",
+        "src/test/unit/parsers/project*.test.ts",
+        "src/test/unit/parsers/anyProjectTypes.test.ts",
+        "src/test/unit/parsers/targetFrameworks.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-project-properties*.mjs",
+        "src/test/e2e/check-linked-files.mjs",
+        "src/test/e2e/check-exclude-include.mjs",
+        "src/test/e2e/check-fsharp-order.mjs",
+        "src/test/e2e/check-failed-evaluation.mjs",
+        "src/test/e2e/check-framework-context.mjs",
+        "src/test/e2e/check-any-project-types.mjs",
+        "src/test/e2e/check-project-rename.mjs"
+      ]
+    },
+    "build": {
+      "files": [
+        "src/services/build/**",
+        "src/webview/configuration-view/**",
+        "src/webview/providers/ConfigurationManagerPanel.ts",
+        "src/types/configurationManager.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/build/**",
+        "src/test/unit/webview/configuration-view/**",
+        "src/test/unit/webview/providers/ConfigurationManagerPanel.test.ts",
+        "src/test/unit/core/Solution.configuration.test.ts",
+        "src/test/unit/core/Solution.reloadConfiguration.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-configuration-*.mjs",
+        "src/test/e2e/check-broken-build.mjs",
+        "src/test/e2e/check-solution-platform.mjs",
+        "src/test/e2e/check-tree-configuration.mjs",
+        "src/test/e2e/check-global-json.mjs",
+        "src/test/e2e/check-watch-build-folder.mjs",
+        "src/test/e2e/check-shell-quoting.mjs"
+      ]
+    },
+    "publish": {
+      "files": [
+        "src/services/build/publish/**",
+        "src/webview/publish-view/**",
+        "src/webview/providers/PublishPanel.ts",
+        "src/types/publish.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/build/publish/**",
+        "src/test/unit/webview/publish-view/**",
+        "src/test/unit/webview/providers/PublishPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-publish.mjs",
+        "src/test/e2e/check-container-publish.mjs"
+      ]
+    },
+    "debug": {
+      "files": [
+        "src/services/debug/**",
+        "src/webview/startup-view/**",
+        "src/webview/providers/StartupProjectsPanel.ts",
+        "src/types/startupProjects.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/debug/**",
+        "src/test/unit/webview/startup-view/**",
+        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-attach*.mjs",
+        "src/test/e2e/check-blazor-wasm-debug.mjs",
+        "src/test/e2e/check-debug-console*.mjs",
+        "src/test/e2e/lib-debug-console.mjs",
+        "src/test/e2e/check-dev-cert.mjs",
+        "src/test/e2e/check-dotnet-watch.mjs",
+        "src/test/e2e/check-f5-web-profile.mjs",
+        "src/test/e2e/check-inline-values.mjs",
+        "src/test/e2e/check-startup-profiles.mjs",
+        "src/test/e2e/check-status-bar-startup.mjs",
+        "src/test/e2e/check-net-framework*.mjs",
+        "src/test/e2e/check-framework-context.mjs",
+        "src/test/e2e/probe-blazor-wasm.mjs",
+        "src/test/e2e/probe-severity-inline-values.mjs"
+      ]
+    },
+    "aspire": {
+      "files": [
+        "src/services/aspire/**",
+        "src/services/debug/aspire/**"
+      ],
+      "jest": [
+        "src/test/unit/services/aspire/**",
+        "src/test/unit/services/debug/aspire/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-aspire*.mjs"
+      ]
+    },
+    "diagnostics": {
+      "files": [
+        "src/services/diagnostics/**",
+        "src/webview/error-list/**",
+        "src/webview/providers/ErrorListViewProvider.ts",
+        "src/webview/providers/views/ErrorListWebview.ts",
+        "src/types/errorList.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/diagnostics/**",
+        "src/test/unit/webview/error-list/**",
+        "src/test/unit/webview/providers/ErrorListViewProvider.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-error-list*.mjs",
+        "src/test/e2e/lib-error-list-live.mjs",
+        "src/test/e2e/check-emit-generated.mjs"
+      ]
+    },
+    "code": {
+      "files": [
+        "src/services/code/**"
+      ],
+      "jest": [
+        "src/test/unit/services/code/**",
+        "src/test/fixtures/namespace/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-code-cleanup.mjs",
+        "src/test/e2e/check-sync-namespaces.mjs",
+        "src/test/e2e/check-namespace-after-move.mjs",
+        "src/test/e2e/check-drag-drop-namespaces.mjs",
+        "src/test/e2e/check-rename-symbol-file.mjs"
+      ]
+    },
+    "refactoring": {
+      "files": [
+        "src/services/refactoring/**",
+        "src/webview/refactor-view/**",
+        "src/webview/providers/RefactoringPanel.ts",
+        "src/types/refactoring.ts",
+        "server-extension/**"
+      ],
+      "jest": [
+        "src/test/unit/services/refactoring/**",
+        "src/test/unit/webview/refactor-view/**",
+        "src/test/unit/webview/providers/RefactoringPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-refactor*.mjs",
+        "src/test/e2e/lib-refactor.mjs",
+        "src/test/e2e/check-resharper.mjs",
+        "src/test/e2e/probe-codeactions-exclude.mjs"
+      ]
+    },
+    "nuget": {
+      "files": [
+        "src/services/nuget/**",
+        "src/webview/nuget-view/**",
+        "src/webview/providers/NuGetCustomEditorProvider.ts",
+        "src/webview/providers/nugetEditorUri.ts",
+        "src/webview/providers/nuget/**",
+        "src/webview/providers/post.ts",
+        "src/webview/providers/views/NuGetWebview.ts",
+        "src/webview/shared/backend.ts",
+        "src/types/nuget.ts",
+        "src/core/dependencyNodes.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/nuget/**",
+        "src/test/unit/webview/nuget-view/**",
+        "src/test/unit/webview/providers/NuGet*.test.ts",
+        "src/test/unit/webview/providers/nuget*.test.ts",
+        "src/test/unit/core/Project.packages.test.ts",
+        "src/test/unit/core/dependencyNodes.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-nuget-*.mjs",
+        "src/test/e2e/lib-nuget-advisories.mjs",
+        "src/test/e2e/check-cpm-*.mjs",
+        "src/test/e2e/cpm-lib.mjs",
+        "src/test/e2e/check-convert-cpm.mjs",
+        "src/test/e2e/check-transitive-packages.mjs",
+        "src/test/e2e/check-include-prerelease.mjs",
+        "src/test/e2e/check-dependencies*.mjs"
+      ]
+    },
+    "dotnet-tools": {
+      "files": [
+        "src/services/tools/**",
+        "src/webview/providers/DotnetToolsPanel.ts",
+        "src/webview/nuget-view/ToolsApp.tsx",
+        "src/webview/nuget-view/toolsView.ts",
+        "src/types/dotnetTools.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/tools/**",
+        "src/test/unit/webview/nuget-view/Tools*.test.tsx",
+        "src/test/unit/webview/nuget-view/toolsView.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-dotnet-tools.mjs"
+      ]
+    },
+    "testing": {
+      "files": [
+        "src/services/testing/**"
+      ],
+      "jest": [
+        "src/test/unit/services/testing/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-test-*.mjs",
+        "src/test/e2e/lib-testing.mjs",
+        "src/test/e2e/check-debug-tests.mjs",
+        "src/test/e2e/check-code-coverage.mjs",
+        "src/test/e2e/check-run-settings.mjs",
+        "src/test/e2e/check-multi-target-tests.mjs",
+        "src/test/e2e/check-net472-tests.mjs",
+        "src/test/e2e/check-discover-after-build.mjs"
+      ]
+    },
+    "templates": {
+      "files": [
+        "src/services/templates/**",
+        "src/webview/template-wizard/**",
+        "src/webview/providers/TemplateWizardPanel.ts",
+        "src/webview/providers/views/TemplateWizardWebview.ts",
+        "src/types/templateWizard.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/templates/**",
+        "src/test/unit/webview/template-wizard/**",
+        "src/test/unit/webview/providers/TemplateWizardPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-template-wizards.mjs",
+        "src/test/e2e/check-add-new-item-solution.mjs"
+      ]
+    },
+    "scaffolding": {
+      "files": [
+        "src/services/scaffolding/**",
+        "src/webview/scaffold-wizard/**",
+        "src/webview/providers/ScaffoldWizardPanel.ts",
+        "src/types/scaffolding.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/scaffolding/**",
+        "src/test/unit/webview/scaffold-wizard/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-scaffolding.mjs"
+      ]
+    },
+    "options": {
+      "files": [
+        "src/services/options/**",
+        "src/webview/options-view/**",
+        "src/webview/providers/OptionsPanel.ts",
+        "src/types/options.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/options/**",
+        "src/test/unit/webview/options-view/**",
+        "src/test/unit/webview/providers/OptionsPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-options-tab.mjs"
+      ]
+    },
+    "resx": {
+      "files": [
+        "src/services/resx/**",
+        "src/webview/resx-view/**",
+        "src/webview/providers/ResxEditorProvider.ts",
+        "src/types/resx.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/resx/**",
+        "src/test/unit/webview/resx-view/**",
+        "src/test/unit/webview/providers/ResxEditorProvider.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-resx-editor.mjs"
+      ]
+    },
+    "entity-framework": {
+      "files": [
+        "src/services/entityFramework/**"
+      ],
+      "jest": [
+        "src/test/unit/services/entityFramework/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-entity-framework.mjs"
+      ]
+    },
+    "grpc": {
+      "files": [
+        "src/services/grpc/**"
+      ],
+      "jest": [
+        "src/test/unit/services/grpc/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-grpc.mjs"
+      ]
+    },
+    "service-references": {
+      "files": [
+        "src/services/serviceReferences/**"
+      ],
+      "jest": [
+        "src/test/unit/services/serviceReferences/**",
+        "src/test/unit/parsers/projectFileEditor.wcf.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-service-references.mjs"
+      ]
+    },
+    "http-client": {
+      "files": [
+        "src/features/httpClient/**"
+      ],
+      "jest": [],
+      "checks": [
+        "src/test/e2e/check-http-client.mjs"
+      ]
+    },
+    "endpoints": {
+      "files": [
+        "src/features/endpoints/**"
+      ],
+      "jest": [
+        "src/test/unit/features/featureEntries.test.ts"
+      ],
+      "checks": []
+    }
+  }
+}

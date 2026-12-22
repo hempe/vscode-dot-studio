@@ -1,6 +1,6 @@
 import { NodeId, NodeIdService } from '../services/solution/nodeIdService';
 import type { ProjectChild } from '../types';
-import type { PackageVersionSource } from '../services/nuget/types';
+import type { PackageVersionSource } from '../types/nuget';
 
 export interface ProjectDependency {
     name: string;

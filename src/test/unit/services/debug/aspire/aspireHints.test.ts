@@ -40,7 +40,7 @@ jest.mock('vscode', () => ({
     Uri: { parse: (text: string) => ({ toString: () => text }) },
 }), { virtual: true });
 
-const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 function load() {
     jest.resetModules();

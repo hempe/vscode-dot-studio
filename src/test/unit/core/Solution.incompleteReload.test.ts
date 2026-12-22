@@ -67,7 +67,7 @@ describe.each([
     const projects = () => solution.getDotNetProjects().map(project => project.name).sort();
     const nextChange = () => new Promise<void>(resolve => solution.onDidChange(() => resolve()));
     /** Lets a retry started by a fake timer finish its real I/O */
-    const settle = async () => { jest.useRealTimers(); await new Promise(resolve => setTimeout(resolve, 50)); };
+    const settle = async () => { jest.useRealTimers(); await new Promise(resolve => setTimeout(resolve, 50)); }; // deliberate: before a check that the retry changed nothing (no event to wait for)
 
     beforeEach(async () => {
         watchers.length = 0;

@@ -6,7 +6,7 @@ jest.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
 
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,7 +16,6 @@ import { ProjectItemsService } from '../../../../services/project/items/projectI
 
 const fixture = path.resolve(__dirname, '../../../../__fixtures__/grpc');
 const REMOTE_URL = 'https://raw.githubusercontent.com/grpc/grpc-dotnet/master/examples/Greeter/Proto/greet.proto';
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip;
 
 /** Update and Remove on the Consumer project of src/__fixtures__/grpc (a linked, a URL and a wildcard reference) */
 describe('updateGrpcReference and removeGrpcReference', () => {

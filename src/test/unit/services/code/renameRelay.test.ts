@@ -41,6 +41,7 @@ jest.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import { executeRename, registerRenameRelay, renameRelay, takeRename } from '../../../../services/code/renameRelay';
 
 /** The relay as VS Code knows it: registered, so the commands it runs reach it too */
@@ -110,10 +111,9 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
 
         env.extensions.set('ms-dotnettools.csharp', { activate: async () => ({ initializationFinished: async () => undefined }) });
         registerRenameRelay({ subscriptions } as any);
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(env.registrations[0].selector).toEqual({ language: 'csharp', scheme: 'file' });
         // once more after the C# extension's server is up: its own provider is registered then
-        expect(env.registrations.length).toBe(2);
+        await waitFor(() => expect(env.registrations.length).toBe(2));
+        expect(env.registrations[0].selector).toEqual({ language: 'csharp', scheme: 'file' });
         expect(env.registrations[0].disposed).toBe(true);
 
         env.editorListeners.forEach(listener => listener({ document: { languageId: 'csharp' } }));

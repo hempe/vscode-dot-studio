@@ -1,5 +1,5 @@
 import { NodeType } from "..";
-import { LocalNuGetPackage } from "../../webview/nuget-view/shared";
+import { LocalNuGetPackage } from "../nuget";
 import { NodeIdString } from "../nodeId";
 import { ProjectActionCmd } from "./project-action";
 import { ToolbarAction, ToolbarChoice } from "../toolbar";

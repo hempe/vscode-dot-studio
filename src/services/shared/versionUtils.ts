@@ -41,7 +41,8 @@ export class VersionUtils {
      * its lower bound.
      */
     static isOutdated(current: string, latest: string | undefined): boolean {
-        const installed = (current ?? '').trim().replace(/^\[\s*/, '').split(/[\s,\]]/)[0];
+        // A range counts as its lower bound, inclusive `[1.0,` or exclusive `(1.0,`
+        const installed = (current ?? '').trim().replace(/^[[(]\s*/, '').split(/[\s,\])]/)[0];
         if (!latest || !/^\d/.test(installed)) {
             return false;
         }

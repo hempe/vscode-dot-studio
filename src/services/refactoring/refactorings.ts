@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { CSharpServer, SERVER_EXTENSION_PATHS } from './csharpServer';
 import { showRefactoringFailure } from './applyResult';
 import { ExtractMethodChecked, EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED } from './extractMethodChecked';
-import { TypeRefactoring } from './typeRefactoring';
+import { PickChoice, TypeRefactoring } from './typeRefactoring';
 import { EXTRACT_INTERFACE } from './extractInterface';
 import { EXTRACT_PARTIAL } from './extractPartial';
 import { EXTRACT_SUPERCLASS } from './extractSuperclass';
@@ -34,11 +34,12 @@ export class Refactorings implements vscode.CodeActionProvider {
     readonly server: CSharpServer;
     private readonly all: Refactoring[];
 
-    constructor(extensionUri: vscode.Uri | undefined) {
+    /** `pick` shows the form of a refactoring that asks for choices (the refactoring panel) */
+    constructor(extensionUri: vscode.Uri | undefined, pick: PickChoice) {
         this.server = new CSharpServer(extensionUri ? SERVER_EXTENSION_PATHS.map(dll => vscode.Uri.joinPath(extensionUri, dll).fsPath) : []);
         const checked = [EXTRACT_METHOD_CHECKED, EXTRACT_LOCAL_FUNCTION_CHECKED].map(extraction => new ExtractMethodChecked(this.server, extraction));
         const typed = [EXTRACT_INTERFACE, EXTRACT_PARTIAL, EXTRACT_SUPERCLASS, PULL_UP, USE_BASE_TYPE, PUSH_DOWN, CONVERT_TYPE, EXTRACT_CLASS, MOVE_TYPE_NAMESPACE, CHANGE_SIGNATURE]
-            .map(spec => new TypeRefactoring(this.server, spec));
+            .map(spec => new TypeRefactoring(this.server, spec, pick));
         this.all = [
             ...checked.map(extraction => ({ command: extraction.extraction.command, title: extraction.extraction.title, provider: extraction, run: extraction.run.bind(extraction) })),
             ...typed.map(refactoring => ({ command: refactoring.spec.command, title: refactoring.spec.actionTitle, provider: refactoring, run: refactoring.run.bind(refactoring) })),

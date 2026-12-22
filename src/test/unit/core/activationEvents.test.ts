@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { minimatch } from 'minimatch';
 
 const manifest = require(path.join(__dirname, '../../../../package.json')) as {
     activationEvents: string[];
@@ -22,8 +23,15 @@ describe('activation events', () => {
         expect(manifest.activationEvents).toContain(`onLanguage:${language}`);
     });
 
-    it.each(['sln', 'slnx', 'slnf', 'csproj', 'vbproj', 'fsproj'])('activate for a folder with a .%s file', extension => {
-        expect(manifest.activationEvents).toContain(`workspaceContains:**/*.${extension}`);
+    // The globs are case-sensitive on Linux: App.SLN (Windows file systems ignore case, so such names occur, #101) needs its own match
+    const folderGlobs = manifest.activationEvents.filter(event => event.startsWith('workspaceContains:')).map(event => event.slice('workspaceContains:'.length));
+    it.each(['App.sln', 'src/App.slnx', 'App.slnf', 'App.SLN', 'App.SLNX', 'App.SLNF', 'App.Sln', 'src/App.Slnx',
+        'Web/Web.csproj', 'Web.vbproj', 'Web.fsproj'])('activate for a folder with %s', file => {
+        expect(folderGlobs.some(glob => minimatch(file, glob))).toBe(true);
+    });
+
+    it.each(['App.sln.bak', 'App.txt', 'package.json'])('not for a folder with only %s', file => {
+        expect(folderGlobs.some(glob => minimatch(file, glob))).toBe(false);
     });
 
     // F5 on a launch.json of a folder without project files: our coreclr providers (Start Without Debugging, the HTTPS certificate check)

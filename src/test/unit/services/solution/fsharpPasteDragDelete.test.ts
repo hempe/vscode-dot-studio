@@ -2,6 +2,7 @@
 // (F# lists every compiled file, in compile order): on a copy of src/__fixtures__/fsharp-order with a second F# project (FsOther,
 // referencing FsOrder) and a C# project (CsLib, whose .csproj must stay as it is). With dotnet installed, each case builds too.
 import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -62,7 +63,6 @@ import { handleMultiAction } from '../../../../services/solution/actions/multiSe
 import { NodeIdString } from '../../../../types/nodeId';
 
 const fixture = path.join(__dirname, '../../../../__fixtures__/fsharp-order');
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip;
 const TIMEOUT = 300000;
 
 describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fsproj (#26)', () => {

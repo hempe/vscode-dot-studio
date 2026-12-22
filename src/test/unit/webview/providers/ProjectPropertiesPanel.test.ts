@@ -93,6 +93,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
 
 import * as vscode from 'vscode';
+import { waitFor } from '@testing-library/react';
 import { ProjectPropertiesPanel } from '../../../../webview/providers/ProjectPropertiesPanel';
 import type { ProjectPropertiesState } from '../../../../types/projectProperties';
 
@@ -121,7 +122,6 @@ function fakeService(projectPath: string) {
     };
 }
 
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const states = (panel: FakePanel) => panel.posted.filter(message => message.type === 'state').map(message => message.state.evaluation);
 
 describe('ProjectPropertiesPanel', () => {
@@ -165,40 +165,37 @@ describe('ProjectPropertiesPanel', () => {
     it('answers ready with the state from the files, then with the evaluated one', async () => {
         ProjectPropertiesPanel.show(project);
         panels[0].receive({ type: 'ready' });
-        await settle();
-        expect(states(panels[0])).toEqual(['pending', 'done']);
+        await waitFor(() => expect(states(panels[0])).toEqual(['pending', 'done']));
     });
 
     it('posts a new state when the project file changes on disk, not when the change is its own write', async () => {
         ProjectPropertiesPanel.show(project);
         const service = services.get(project)!;
         fire(`change:${project}`);
-        await settle();
-        expect(service.invalidate).toHaveBeenCalledTimes(1);
-        expect(states(panels[0])).toEqual(['pending', 'done']);
+        await waitFor(() => {
+            expect(service.invalidate).toHaveBeenCalledTimes(1);
+            expect(states(panels[0])).toEqual(['pending', 'done']);
+        });
 
         ownFiles.add(project);
         fire(`change:${project}`);
-        await settle();
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: checks that its own write invalidates nothing
         expect(service.invalidate).toHaveBeenCalledTimes(1);
     });
 
     it('watches launchSettings.json and the files the values come from', async () => {
         ProjectPropertiesPanel.show(project);
         panels[0].receive({ type: 'ready' });
-        await settle();
-        expect(watched).toEqual(expect.arrayContaining([project, '/repo/App/Properties/launchSettings.json', '/repo/Directory.Build.props']));
+        await waitFor(() => expect(watched).toEqual(expect.arrayContaining([project, '/repo/App/Properties/launchSettings.json', '/repo/Directory.Build.props'])));
 
         fire('change:/repo/Directory.Build.props');
-        await settle();
-        expect(services.get(project)!.invalidate).toHaveBeenCalled();
+        await waitFor(() => expect(services.get(project)!.invalidate).toHaveBeenCalled());
     });
 
     it('evaluates again when the configuration changes', async () => {
         ProjectPropertiesPanel.show(project);
         fire('configuration', 'Release');
-        await settle();
-        expect(states(panels[0])).toEqual(['pending', 'done']);
+        await waitFor(() => expect(states(panels[0])).toEqual(['pending', 'done']));
     });
 
     it('shows the unsaved state while the project file is edited and evaluates again on save', async () => {
@@ -206,45 +203,46 @@ describe('ProjectPropertiesPanel', () => {
         const service = services.get(project)!;
         fire('edit', { document: { uri: { fsPath: '/repo/Other.cs' } } });
         fire('edit', { document: { uri: { fsPath: project } } });
-        await settle();
-        expect(service.read).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(service.read).toHaveBeenCalledTimes(1));
 
         fire('save', { uri: { fsPath: project } });
-        await settle();
-        expect(service.invalidate).toHaveBeenCalledTimes(1);
-        expect(service.evaluate).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+            expect(service.invalidate).toHaveBeenCalledTimes(1);
+            expect(service.evaluate).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('writes a property, answers with writeResult under its tag and posts the new state', async () => {
         ProjectPropertiesPanel.show(project);
         panels[0].receive({ type: 'setProperty', tag: 'Nullable', value: 'enable' });
-        await settle();
-        expect(services.get(project)!.setProperty).toHaveBeenCalledWith('Nullable', 'enable');
-        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: true });
-        expect(states(panels[0])).toContain('done');
+        await waitFor(() => {
+            expect(services.get(project)!.setProperty).toHaveBeenCalledWith('Nullable', 'enable');
+            expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: true });
+            expect(states(panels[0])).toContain('done');
+        });
     });
 
     it('answers a refused write with its message, and a profile request under profile:<name>', async () => {
         ProjectPropertiesPanel.show(project);
         panels[0].receive({ type: 'clearProperty', tag: 'TargetFramework' });
         panels[0].receive({ type: 'renameProfile', name: 'https', newName: 'web' });
-        await settle();
-        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'TargetFramework', ok: false, message: 'A project needs a target framework.' });
-        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'profile:https', ok: true });
+        await waitFor(() => {
+            expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'TargetFramework', ok: false, message: 'A project needs a target framework.' });
+            expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'profile:https', ok: true });
+        });
     });
 
     it('answers an error thrown by the service instead of letting it escape', async () => {
         ProjectPropertiesPanel.show(project);
         services.get(project)!.setProperty.mockRejectedValueOnce(new Error('disk full'));
         panels[0].receive({ type: 'setProperty', tag: 'Nullable', value: 'enable' });
-        await settle();
-        expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: false, message: 'disk full' });
+        await waitFor(() => expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: false, message: 'disk full' }));
     });
 
     it('opens a file at the 0-based line', async () => {
         ProjectPropertiesPanel.show(project);
         panels[0].receive({ type: 'openFile', file: '/repo/Directory.Build.props', line: 4 });
-        await settle();
+        await waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalled());
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith('/repo/Directory.Build.props');
         const calls = (vscode.window.showTextDocument as jest.Mock).mock.calls;
         const options = calls[calls.length - 1][1];
@@ -255,7 +253,7 @@ describe('ProjectPropertiesPanel', () => {
         ProjectPropertiesPanel.show(project);
         panels[0].dispose();
         fire('configuration', 'Release');
-        await settle();
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: checks that a closed tab gets nothing
         expect(states(panels[0])).toEqual([]);
         expect(watched).toEqual([]);
     });
@@ -265,28 +263,31 @@ describe('ProjectPropertiesPanel', () => {
         const service = services.get(project)!;
         fire('save', { uri: { fsPath: project } });
         fire(`change:${project}`);
-        await settle();
-        expect(service.evaluate).toHaveBeenCalledTimes(1);
-        expect(states(panels[0])).toContain('done');
+        await waitFor(() => {
+            expect(service.evaluate).toHaveBeenCalledTimes(1);
+            expect(states(panels[0])).toContain('done');
+        });
     });
 
     it('shows unsaved edits of launchSettings.json at once (the profiles are read from the editor)', async () => {
         ProjectPropertiesPanel.show(project);
         const service = services.get(project)!;
         fire('edit', { document: { uri: { fsPath: '/repo/App/Properties/launchSettings.json' } } });
-        await settle();
-        expect(service.read).toHaveBeenCalledTimes(1);
-        expect(service.invalidate).not.toHaveBeenCalled();
-        expect(service.evaluate).not.toHaveBeenCalled();
+        await waitFor(() => {
+            expect(service.read).toHaveBeenCalledTimes(1);
+            expect(service.invalidate).not.toHaveBeenCalled();
+            expect(service.evaluate).not.toHaveBeenCalled();
+        });
     });
 
     it('shows another framework at once from the files (values locked), then as MSBuild evaluated it', async () => {
         ProjectPropertiesPanel.show(project);
         const service = services.get(project)!;
         panels[0].receive({ type: 'selectFramework', framework: 'net10.0' });
-        await settle();
-        expect(service.selectFramework).toHaveBeenCalledWith('net10.0');
-        expect(states(panels[0])).toEqual(['pending', 'done']);
+        await waitFor(() => {
+            expect(service.selectFramework).toHaveBeenCalledWith('net10.0');
+            expect(states(panels[0])).toEqual(['pending', 'done']);
+        });
     });
 
     describe('follows the solution', () => {
