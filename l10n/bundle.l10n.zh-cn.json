@@ -1777,5 +1777,6 @@
   "Open {0}": "打开 {0}",
   "The Error List needs a folder: open the folder of your solution or project.": "错误列表需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
   "The Solution Explorer needs a folder: open the folder of your solution or project.": "解决方案资源管理器需要一个文件夹：请打开你的解决方案或项目所在的文件夹。",
-  "Open the folder of a solution file opened without one": "为单独打开的解决方案文件打开其所在文件夹"
+  "Open the folder of a solution file opened without one": "为单独打开的解决方案文件打开其所在文件夹",
+  "Show the errors and warnings in the status bar": "在状态栏中显示错误和警告"
 }
