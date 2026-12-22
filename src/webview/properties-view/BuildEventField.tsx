@@ -37,12 +37,11 @@ export const BuildEventField: React.FC<Props> = ({ event, status, projectPath, e
     const id = `build-event-${event}`;
     const label = event === 'pre' ? t('Pre-build event') : t('Post-build event');
     const editable = !status.readOnly;
-    const text = useDraft(status.command, draft => {
-        const command = draft.replace(/\s+$/, '').replace(/^\s*\n/, '');
-        if (editable && command !== status.command) {
+    const text = useDraft(status.command, command => {
+        if (editable) {
             post({ type: 'setBuildEvent', event, command });
         }
-    }, true, error);
+    }, true, error, draft => draft.replace(/\s+$/, '').replace(/^\s*\n/, ''));
     const open = (line: number) => post({ type: 'openFile', file: projectPath, line });
     const shape = event === 'pre' ? { target: 'PreBuild', property: 'PreBuildEvent' } : { target: 'PostBuild', property: 'PostBuildEvent' };
     const note = readOnlyNote(status);
