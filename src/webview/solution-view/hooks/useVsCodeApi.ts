@@ -4,7 +4,7 @@ import { logger } from '../../shared/logger';
 import { sendToBackend } from '../../shared/backend';
 import { NodeIdString } from '../../../types/nodeId';
 import { DiagnosticMarkers, NodeType, ProjectNode, SolutionData } from '../../../types';
-import { UICmd } from '../../../types/commands/ui';
+import { SolutionUiCmd } from '../../../types/commands/ui';
 import { IconThemePayload } from '../../../types/iconTheme';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
 
@@ -202,7 +202,7 @@ export const useVsCodeApi = () => {
 
         // Listen for messages from the extension
         const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
+            const message = event.data as SolutionUiCmd;
             switch (message.type) {
                 case 'toolbarState':
                     setToolbar(message.payload);

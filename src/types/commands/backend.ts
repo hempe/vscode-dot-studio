@@ -179,7 +179,26 @@ export declare type ToolbarActionCmd = {
     }
 }
 
-export declare type BackendCmd =
+/** The NuGet manager's Sources tab (one handler takes them all) */
+export declare type NuGetSourcesCmd =
+    GetSourcesCmd |
+    AddSourceCmd |
+    RemoveSourceCmd |
+    SetSourceEnabledCmd;
+
+/** What the Solution Explorer's webview sends (`SolutionWebviewProvider` handles every type) */
+export declare type SolutionBackendCmd =
+    GetSolutionDataCmd |
+    ProjectActionBackendCmd |
+    ExpandNodeCmd |
+    CollapseNodeCmd |
+    TreeFocusChangedCmd |
+    TreeSelectionChangedCmd |
+    MoveNodesCmd |
+    ToolbarActionCmd;
+
+/** What the NuGet manager's webview sends (`NuGetCustomEditorProvider` handles every type) */
+export declare type NuGetBackendCmd =
     GetPackageReadmeCmd |
     GetPackageIconCmd |
     GetNuGetDataCmd |
@@ -189,18 +208,10 @@ export declare type BackendCmd =
     BulkUpdatePackagesCmd |
     BulkConsolidatePackagesCmd |
     GetConsolidatePackagesCmd |
-    GetSolutionDataCmd |
-    ProjectActionBackendCmd |
-    ExpandNodeCmd |
-    CollapseNodeCmd |
-    TreeFocusChangedCmd |
     GetDependencyPathsCmd |
-    TreeSelectionChangedCmd |
-    MoveNodesCmd |
-    ToolbarActionCmd |
     RefreshNuGetCmd |
     GetPackageAdvisoriesCmd |
-    GetSourcesCmd |
-    AddSourceCmd |
-    RemoveSourceCmd |
-    SetSourceEnabledCmd;
+    NuGetSourcesCmd;
+
+/** Both webviews' messages, for code that serves both (`sendToBackend`) */
+export declare type BackendCmd = SolutionBackendCmd | NuGetBackendCmd;

@@ -18,7 +18,7 @@ import { LateSources, LocalNuGetPackage, ManagedSource, PackageAdvisories, Packa
 import { advisoryAcrossVersions, passesAdvisoryFilter } from './advisoryView';
 import { mappedSources } from '../../services/nuget/packageSourceMapping';
 import { VersionUtils } from '../../services/shared/versionUtils';
-import { NuGetViewData, UICmd } from '../../types/commands/ui';
+import { NuGetUiCmd, NuGetViewData } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
 import { withLateSources, withSourceVersions } from './sourceVersions';
@@ -165,7 +165,7 @@ export const App: React.FC = () => {
     // Set up message listener (only once)
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
+            const message = event.data as NuGetUiCmd;
             log.debug('NuGet React: Received message:', message);
 
             switch (message.type) {

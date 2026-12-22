@@ -9,9 +9,10 @@ import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { logger } from '../../core/logger';
 import { NuGetWebview } from './views/NuGetWebview';
-import { sendToUi } from './post';
+import { sendToNuGetUi } from './post';
 import { dependencyPaths, readPackageGraphs } from '../../services/nuget/packageGraph';
-import { BackendCmd } from '../../types/commands/backend';
+import { NuGetBackendCmd } from '../../types/commands/backend';
+import { assertNever } from '../../core/assertNever';
 import type { NuGetViewData } from '../../types/commands/ui';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
@@ -89,7 +90,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     return;
                 }
                 for (const { panel } of this._webviewPanels.values()) {
-                    sendToUi(panel.webview, { type: 'packageSourceVersions', payload: { packages } });
+                    sendToNuGetUi(panel.webview, { type: 'packageSourceVersions', payload: { packages } });
                 }
             })();
         }, 300);
@@ -131,17 +132,19 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         const entry = { panel: webviewPanel, context, includePrerelease: Settings.nugetIncludePrerelease() };
         this._webviewPanels.set(document.uri.toString(), entry);
 
-        // Clean up on dispose
-        webviewPanel.onDidDispose(() => {
+        // The listeners of this editor go with it
+        const listeners: vscode.Disposable[] = [];
+        listeners.push(webviewPanel.onDidDispose(() => {
             this._webviewPanels.delete(document.uri.toString());
-        });
+            listeners.forEach(listener => listener.dispose());
+        }));
 
         // Props files outside the workspace have no watcher: look at them when the editor comes to the front
-        webviewPanel.onDidChangeViewState(event => {
+        listeners.push(webviewPanel.onDidChangeViewState(event => {
             if (event.webviewPanel.active) {
                 void this._onFocus();
             }
-        });
+        }));
 
         // Setup initial content for the webview
         webviewPanel.webview.options = {
@@ -155,8 +158,8 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         webviewPanel.webview.html = NuGetWebview.getHtmlForWebview(this._extensionUri, webviewPanel.webview, Settings.nugetIncludePrerelease());
 
         // Handle messages from the webview
-        webviewPanel.webview.onDidReceiveMessage(
-            message => {
+        listeners.push(webviewPanel.webview.onDidReceiveMessage(
+            (message: NuGetBackendCmd) => {
                 if (message.type === 'getNuGetData') {
                     entry.includePrerelease = message.payload.includePrerelease;
                     // The webview listens now (a message sent before its script ran would be lost): Update... can be told,
@@ -166,25 +169,20 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     this.deliverOpenAt(document.uri.toString());
                 }
                 return this._handleMessage(message, context, webviewPanel.webview);
-            },
-            undefined,
-            []
-        );
+            }
+        ));
 
         // Send initial data when webview is ready
         void this._updateWebview(webviewPanel.webview, context, false);
     }
 
-    private async _handleMessage(message: BackendCmd, context: { type: 'project' | 'solution', target: string }, webview: vscode.Webview) {
+    private async _handleMessage(message: NuGetBackendCmd, context: { type: 'project' | 'solution', target: string }, webview: vscode.Webview) {
 
         try {
             // Add debug logging to see if messages are reaching the provider
             log.debug('NuGetCustomEditorProvider received message:', message);
 
-            // Handle both old (command) and new (type) message formats
-            const messageType = message.type;
-
-            switch (messageType) {
+            switch (message.type) {
                 case 'getNuGetData':
                     await this._updateWebview(webview, context, message.payload.includePrerelease);
                     break;
@@ -203,14 +201,14 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     // What was read last time goes out at once; the new read follows and replaces it
                     const known = context ? NuGetManagerService.getCachedAdvisories(context) : undefined;
                     if (known) {
-                        sendToUi(webview, { type: 'packageAdvisories', payload: { advisories: known } });
+                        sendToNuGetUi(webview, { type: 'packageAdvisories', payload: { advisories: known } });
                     }
                     const advisories = context ? await NuGetManagerService.getAdvisories(context).catch(error => {
                         log.warn('Could not read the vulnerabilities and deprecations:', error);
                         return known ?? {};
                     }) : {};
                     if (advisories !== known) {
-                        sendToUi(webview, { type: 'packageAdvisories', payload: { advisories } });
+                        sendToNuGetUi(webview, { type: 'packageAdvisories', payload: { advisories } });
                     }
                     break;
                 }
@@ -218,7 +216,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                 case 'getDependencyPaths': {
                     const { projectPath, packageId } = message.payload;
                     const paths = readPackageGraphs(projectPath).flatMap(graph => dependencyPaths(graph, packageId));
-                    sendToUi(webview, { type: 'dependencyPaths', payload: { projectPath, packageId, paths } });
+                    sendToNuGetUi(webview, { type: 'dependencyPaths', payload: { projectPath, packageId, paths } });
                     break;
                 }
 
@@ -264,11 +262,12 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     break;
 
                 default:
-                    log.warn('Unknown message command:', messageType);
+                    // A message of an older webview (or of the Solution Explorer's): the type says it cannot come
+                    assertNever(message, unknown => log.warn('Unknown message command:', (unknown as { type?: unknown })?.type));
             }
         } catch (error) {
             log.error('Error handling message:', error);
-            sendToUi(webview, {
+            sendToNuGetUi(webview, {
                 type: 'error',
                 payload: {
                     message: error instanceof Error ? error.message : t('Unknown error')
@@ -330,7 +329,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     private _showLastData(webview: vscode.Webview, context: { type: 'project' | 'solution', target: string }, includePrerelease: boolean) {
         const previous = this._lastData.get(`${context.type}|${context.target}|${includePrerelease}`);
         if (previous && this._listening.has(webview) && !this._showedData.has(webview)) {
-            sendToUi(webview, { type: 'nugetData', payload: { ...previous, stale: true } });
+            sendToNuGetUi(webview, { type: 'nugetData', payload: { ...previous, stale: true } });
             this._showedData.add(webview);
         }
     }
@@ -361,7 +360,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             while (cache.size > 6) {
                 cache.delete(cache.keys().next().value!);
             }
-            sendToUi(webview, { type: 'nugetData', payload: fresh });
+            sendToNuGetUi(webview, { type: 'nugetData', payload: fresh });
             // New lists went out (perhaps before the script listened: then its own request brings them again): no old ones after them
             this._showedData.add(webview);
 
@@ -384,7 +383,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         const entry = this._webviewPanels.get(uri);
         if (openAt && entry) {
             NuGetCustomEditorProvider.pendingOpenAt.delete(uri);
-            sendToUi(entry.panel.webview, { type: 'nugetOpenAt', payload: openAt });
+            sendToNuGetUi(entry.panel.webview, { type: 'nugetOpenAt', payload: openAt });
         }
     }
 

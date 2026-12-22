@@ -157,6 +157,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
 import { filterHash } from '../../../../services/solution/solutionFilter';
+import { SolutionBackendCmd } from '../../../../types/commands/backend';
+import { setLogSink } from '../../../../core/logger';
 
 const fileA = NodeIdService.generateFileId('/repo/App/A.cs', '/repo/App/App.csproj');
 const fileB = NodeIdService.generateFileId('/repo/App/B.cs', '/repo/App/App.csproj');
@@ -832,5 +834,76 @@ describe('title bar commands and file changes', () => {
         expect(listening('activeEditor')).toBe(0);
         expect(listening('solutionChange:/repo/Shop.sln')).toBe(0);
         expect(listening('solutionParse:/repo/Shop.sln')).toBe(0);
+    });
+});
+
+/** The log lines while `run` runs (the provider reports a message it does not know there) */
+async function logged(run: () => Promise<unknown>): Promise<string[]> {
+    const lines: string[] = [];
+    const push = (line: string) => { lines.push(line); };
+    setLogSink({ trace: push, debug: push, info: push, warn: push, error: push });
+    try {
+        await run();
+    } finally {
+        setLogSink(undefined);
+    }
+    return lines;
+}
+
+describe('the contract with the tree (every message of SolutionBackendCmd has a handler)', () => {
+    // One message per type: a type missing here is a compile error, so a new message needs its handler and this line
+    type Contract = { [K in SolutionBackendCmd['type']]: { message: Extract<SolutionBackendCmd, { type: K }>; reached(provider: SolutionWebviewProvider, view: ReturnType<typeof fakeView>): boolean } };
+    const contract: Contract = {
+        getSolutionData: { message: { type: 'getSolutionData' }, reached: (_provider, view) => view.ofType('solutionData').length === 1 },
+        projectAction: { message: { type: 'projectAction', payload: { action: 'build', nodeId: projectId } }, reached: () => mockActions.handleProjectAction.mock.calls.length === 1 },
+        expandNode: { message: { type: 'expandNode', payload: { nodeId: projectId } }, reached: () => mockExpansion.handleExpandNode.mock.calls.length === 1 },
+        collapseNode: { message: { type: 'collapseNode', payload: { nodeId: projectId } }, reached: () => mockExpansion.handleCollapseNode.mock.calls.length === 1 },
+        treeFocusChanged: { message: { type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } }, reached: provider => provider.focusedNodeId === fileA },
+        treeSelectionChanged: {
+            message: { type: 'treeSelectionChanged', payload: { nodeIds: [fileA, fileB] } },
+            reached: provider => (provider as unknown as { _selectedNodeIds: NodeIdString[] })._selectedNodeIds.length === 2,
+        },
+        moveNodes: { message: { type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId, copy: false } }, reached: () => mockActions.moveNodes.mock.calls.length === 1 },
+        toolbarAction: { message: { type: 'toolbarAction', payload: { action: 'refresh' } }, reached: () => mockExecuted.some(args => args[0] === 'shinobi.solution.refresh') },
+    };
+
+    it.each(Object.keys(contract) as SolutionBackendCmd['type'][])('%s reaches its handler', async type => {
+        const { provider, view } = await loaded();
+        const lines = await logged(() => view.send(contract[type].message));
+        expect(lines.filter(line => line.includes('Unknown message'))).toEqual([]);
+        expect(contract[type].reached(provider, view)).toBe(true);
+    });
+
+    it('a message of another webview (or an older tree) is logged and ignored', async () => {
+        const { view } = await loaded();
+        const lines = await logged(() => view.send({ type: 'installPackage', payload: {} }));
+        expect(lines.some(line => line.includes('Unknown message') && line.includes('installPackage'))).toBe(true);
+        expect(view.posted).toEqual([]);
+    });
+});
+
+describe('listeners of a view', () => {
+    /** A view whose listeners are counted on their own channels, apart from the other views */
+    function countedView(name: string) {
+        const view = fakeView();
+        Object.assign(view.webview, { onDidReceiveMessage: mockOn(`${name}:message`) });
+        return Object.assign(view, { onDidChangeVisibility: mockOn(`${name}:visibility`), onDidDispose: mockOn(`${name}:disposed`) });
+    }
+
+    it('resolving the view again and disposing the first leaves no listener of the first, and the second one\'s', () => {
+        const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
+        provider.resolveWebviewView(countedView('first') as any, {} as any, {} as any);
+        provider.resolveWebviewView(countedView('second') as any, {} as any, {} as any);
+        fire('first:disposed');
+        expect(listening('first:message')).toBe(0);
+        expect(listening('first:visibility')).toBe(0);
+        expect(listening('first:disposed')).toBe(0);
+        expect(listening('second:message')).toBe(1);
+        expect(listening('second:visibility')).toBe(1);
+        expect(listening('activeEditor')).toBe(1);
+        fire('second:disposed');
+        expect(listening('second:message')).toBe(0);
+        expect(listening('second:visibility')).toBe(0);
+        expect(listening('activeEditor')).toBe(0);
     });
 });

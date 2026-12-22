@@ -5,9 +5,9 @@ import { NuGetManagerService } from '../../../services/nuget/nugetManagerService
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
 import { LocalNuGetPackage } from '../../../types/nuget';
-import { sendToUi } from '../post';
+import { sendToNuGetUi } from '../post';
 import { changePackageVersions, consolidatePackages, uninstallPackages } from '../../../services/nuget/centralPackageOperations';
-import { BackendCmd, BulkConsolidatePackagesCmd, BulkUpdatePackagesCmd, InstallPackageCmd, SearchPackagesCmd, UnInstallPackageCmd } from '../../../types/commands/backend';
+import { NuGetSourcesCmd, BulkConsolidatePackagesCmd, BulkUpdatePackagesCmd, InstallPackageCmd, SearchPackagesCmd, UnInstallPackageCmd } from '../../../types/commands/backend';
 import { NuGetViewData } from '../../../types/commands/ui';
 import { VersionUtils } from '../../../services/shared/versionUtils';
 import { isBlockedVersion, newestAllowed } from '../../../services/nuget/versionRange';
@@ -37,7 +37,7 @@ export interface NuGetHost {
 }
 
 /** The Sources tab: only with the setting on, whatever the webview asks */
-export async function handleSources(message: BackendCmd, webview: vscode.Webview): Promise<void> {
+export async function handleSources(message: NuGetSourcesCmd, webview: vscode.Webview): Promise<void> {
     if (!Settings.nugetPackageSources()) {
         return;
     }
@@ -70,7 +70,7 @@ export async function handleSources(message: BackendCmd, webview: vscode.Webview
         error = caught instanceof Error ? caught.message : String(caught);
         log.warn('Package source change failed:', caught);
     }
-    sendToUi(webview, { type: 'packageSources', payload: { sources: await listManagedSources().catch(() => []), error } });
+    sendToNuGetUi(webview, { type: 'packageSources', payload: { sources: await listManagedSources().catch(() => []), error } });
 }
 
 /**
@@ -134,7 +134,7 @@ export async function handleSearchPackages(message: SearchPackagesCmd, webview: 
 
         const results = await NuGetManagerService.searchPackages(query, { source: message.payload.source });
 
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'searchResults',
             payload: {
                 searchResults: results,
@@ -143,7 +143,7 @@ export async function handleSearchPackages(message: SearchPackagesCmd, webview: 
         });
     } catch (error) {
         log.error('Error searching packages:', error);
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'searchResults',
             payload: {
                 searchResults: [],
@@ -162,14 +162,14 @@ export async function handleGetConsolidatePackages(
         if (context.type === 'solution') {
             // Lazy load consolidation data
             const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
-            sendToUi(webview, {
+            sendToNuGetUi(webview, {
                 type: 'consolidatePackages',
                 payload: {
                     consolidatePackages: consolidationData.consolidatePackages
                 }
             });
         } else {
-            sendToUi(webview, {
+            sendToNuGetUi(webview, {
                 type: 'consolidatePackages',
                 payload: {
                     consolidatePackages: []
@@ -178,7 +178,7 @@ export async function handleGetConsolidatePackages(
         }
     } catch (error) {
         log.error('Error getting consolidate packages:', error);
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'consolidatePackages',
             payload: {
                 consolidatePackages: []
@@ -208,7 +208,7 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
             installData.versionScope ?? 'shared'
         );
         if (cancelled) {
-            sendToUi(webview, { type: 'installComplete', payload: { success: false, packageId: installPackage.id } });
+            sendToNuGetUi(webview, { type: 'installComplete', payload: { success: false, packageId: installPackage.id } });
             return;
         }
 
@@ -234,7 +234,7 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
         await host.update(webview, context, message.payload.includePrerelease);
 
         // Send completion message to clear loading state
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'installComplete',
             payload: {
                 success: successful.length > 0,
@@ -244,7 +244,7 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
     } catch (error) {
         log.error('Error installing package:', error);
         vscode.window.showErrorMessage(t('Failed to install package: {0}', errorReason(error)));
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'installComplete',
             payload: {
                 success: false,
@@ -271,7 +271,7 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
         // dotnet remove package per project; a global package is removed or opted out in the props/project files
         const { cancelled, results } = await uninstallPackages(uninstallPackage.id, uninstallProjects);
         if (cancelled) {
-            sendToUi(webview, { type: 'uninstallComplete', payload: { success: false, packageId: uninstallPackage.id } });
+            sendToNuGetUi(webview, { type: 'uninstallComplete', payload: { success: false, packageId: uninstallPackage.id } });
             return;
         }
 
@@ -296,7 +296,7 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
         await host.update(webview, context, message.payload.includePrerelease);
 
         // Send completion message to clear loading state
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'uninstallComplete',
             payload: {
                 success: successful.length > 0,
@@ -307,7 +307,7 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
         log.error('Error uninstalling package:', error);
         vscode.window.showErrorMessage(t('Failed to uninstall package: {0}', errorReason(error)));
         // Send completion message even on error
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'uninstallComplete',
             payload: {
                 success: false,
@@ -380,7 +380,7 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
         }
 
         // Send completion message to frontend
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'bulkUpdateComplete',
             payload: {
                 success: !cancelled
@@ -392,7 +392,7 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
         vscode.window.showErrorMessage(t('Error updating packages: {0}', error instanceof Error ? error.message : t('Unknown error')));
 
         // Send failure completion message
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'bulkUpdateComplete',
             payload: {
                 success: false,
@@ -416,7 +416,7 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 
         if (context.type !== 'solution') {
             vscode.window.showWarningMessage(t('Consolidation needs the solution, not a single project'));
-            sendToUi(webview, { type: 'bulkConsolidateComplete', payload: { success: false } });
+            sendToNuGetUi(webview, { type: 'bulkConsolidateComplete', payload: { success: false } });
             return;
         }
         // The target of each package: its newest version (prerelease as chosen), else the one it has
@@ -458,7 +458,7 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
         }
 
         // Send completion message to frontend
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'bulkConsolidateComplete',
             payload: {
                 success: !cancelled
@@ -470,7 +470,7 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
         vscode.window.showErrorMessage(t('Error consolidating packages: {0}', error instanceof Error ? error.message : t('Unknown error')));
 
         // Send failure completion message
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'bulkConsolidateComplete',
             payload: {
                 success: false,
@@ -487,7 +487,7 @@ export async function getPackageIcon(packageId: string, version: string, webview
     try {
         // Use direct NuGet icon URL instead of caching, when nuget.org is a source at all
         const iconUri = !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/icon`;
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'packageIcon',
             payload: {
                 packageId,
@@ -498,7 +498,7 @@ export async function getPackageIcon(packageId: string, version: string, webview
     } catch (error) {
         log.error(`Error getting icon for ${packageId}@${version}:`, error);
 
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'packageIcon',
             payload: {
                 packageId,
@@ -517,7 +517,7 @@ export async function getPackageReadme(packageId: string, version: string, webvi
         // Use direct NuGet README URL, when nuget.org is a source at all
         const readmeUrl = !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/readme`;
 
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'packageReadme',
             payload: {
                 packageId,
@@ -528,7 +528,7 @@ export async function getPackageReadme(packageId: string, version: string, webvi
     } catch (error) {
         log.error(`Error getting README for ${packageId}@${version}:`, error);
 
-        sendToUi(webview, {
+        sendToNuGetUi(webview, {
             type: 'packageReadme',
             payload: {
                 packageId,
