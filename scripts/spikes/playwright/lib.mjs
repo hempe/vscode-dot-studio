@@ -594,10 +594,28 @@ async function pickMenuItems(win, path) {
     }
 }
 
+/**
+ * Right-clicks the row until its context menu shows. On the Linux CI runner a right-click now and then selected the row and opened
+ * no menu (runs 51129189356: Shop.Data in check-ef-reverse-engineer, Catalog in check-service-reference-config): the right-click
+ * again, not a longer wait
+ */
+export async function openContextMenu(win, row) {
+    const menu = win.locator('.context-view .monaco-menu:visible').first();
+    for (let attempt = 1; ; attempt++) {
+        await row.click({ button: 'right' });
+        try {
+            await menu.waitFor({ timeout: 5000 });
+            return;
+        } catch (e) {
+            if (attempt >= 3) throw e;
+            await win.keyboard.press('Escape');
+        }
+    }
+}
+
 /** The labels of the row's context menu (separators left out); the menu is closed again */
 export async function menuLabels(win, frame, name, submenu) {
-    await rowByName(frame, name).click({ button: 'right' });
-    await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
+    await openContextMenu(win, rowByName(frame, name));
     const menus = win.locator('.context-view .monaco-menu:visible');
     if (submenu) {
         // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
@@ -870,7 +888,7 @@ export async function rowsNamed(frame, name) {
 export async function contextMenuOn(win, row, path) {
     // A menu that closed or moved between opening and the click (an editor taking the focus, a slow machine) is opened once more
     for (let attempt = 1; ; attempt++) {
-        await row.click({ button: 'right' });
+        await openContextMenu(win, row);
         try {
             await pickMenu(win, path);
             return;

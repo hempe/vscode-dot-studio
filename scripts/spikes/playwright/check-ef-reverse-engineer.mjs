@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { platform } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName,
+    prepareFixture, launch, openSolutionExplorer, expandPath, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName, openContextMenu,
 } from './lib.mjs';
 
 const ws = prepareFixture('reverse-engineer');
@@ -54,8 +54,7 @@ try {
     const efMenu = async ([label]) => {
         const menus = win.locator('.context-view .monaco-menu:visible');
         const itemIn = (menu, text) => menu.locator('.action-item').filter({ has: win.locator('.action-label', { hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).last();
-        await rowByName(tree, 'Shop.Data').click({ button: 'right' });
-        await menus.first().waitFor({ timeout: 8000 });
+        await openContextMenu(win, rowByName(tree, 'Shop.Data'));
         await win.waitForTimeout(600);
         const sub = itemIn(menus.first(), 'Entity Framework');
         for (let i = 0; i < 4 && await menus.count() < 2; i++) {
