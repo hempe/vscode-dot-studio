@@ -37,6 +37,12 @@ interface PackageListProps {
     onToggleCollapsed?: () => void;
     /** Position of the first package in the keyboard navigation of the whole tab */
     indexOffset?: number;
+    /** The row's React key, when id and version are not unique (a .NET tool installed for the repository and globally) */
+    getKey?: (pkg: LocalNuGetPackage) => string;
+    /** `data-vscode-context` of a row: its native context menu (Block Updates / Allow Updates) */
+    getRowContext?: (pkg: LocalNuGetPackage) => string | undefined;
+    /** The package's updates are blocked (an exact version): a lock after the name */
+    isBlocked?: (pkg: LocalNuGetPackage) => boolean;
 }
 
 export const PackageList: React.FC<PackageListProps> = ({
@@ -61,7 +67,10 @@ export const PackageList: React.FC<PackageListProps> = ({
     getAdvisory,
     collapsed,
     onToggleCollapsed,
-    indexOffset = 0
+    indexOffset = 0,
+    getKey = pkg => `${pkg.id}-${pkg.currentVersion}`,
+    getRowContext,
+    isBlocked
 }) => {
     // Icons that did not load show the package emoji instead (React owns the element, so no innerHTML)
     const [brokenIcons, setBrokenIcons] = React.useState<ReadonlySet<string>>(new Set());
@@ -100,10 +109,11 @@ export const PackageList: React.FC<PackageListProps> = ({
             ) : (
                 uniquePackages.map((pkg, index) => (
                     <div
-                        key={`${pkg.id}-${pkg.currentVersion}`}
+                        key={getKey(pkg)}
                         ref={selectedIndex === index + indexOffset ? selectedItemRef : null}
                         role="option"
                         aria-selected={selectedIndex === index + indexOffset}
+                        data-vscode-context={getRowContext?.(pkg)}
                         style={{
                             padding: '12px',
                             borderBottom: '1px solid var(--vscode-panel-border)',
@@ -112,7 +122,9 @@ export const PackageList: React.FC<PackageListProps> = ({
                                 ? 'var(--vscode-list-activeSelectionBackground)'
                                 : selectedPackage?.id === pkg.id
                                     ? 'var(--vscode-list-hoverBackground)'
-                                    : 'transparent'
+                                    : 'transparent',
+                            // all text of the selected row in the selection's text colour, as VS Code's lists have it
+                            color: selectedIndex === index + indexOffset ? 'var(--vscode-list-activeSelectionForeground)' : undefined
                         }}
                         onClick={() => onPackageSelect(pkg, index + indexOffset)}
                     >
@@ -162,9 +174,11 @@ export const PackageList: React.FC<PackageListProps> = ({
                             </div>
 
                             {/* Package Details */}
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'row' }}>
+                            {/* In a narrow list the version moves below the text (it kept its width and left the text a column of
+                                13 px, out of which the description ran) */}
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
                                 {/* Top row: Package name with authors and version */}
-                                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                                <div style={{ flexGrow: 1, flexShrink: 1, flexBasis: '6em', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                                     <div style={{
                                         display: 'flex',
                                         justifyContent: 'space-between',
@@ -175,10 +189,19 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             <span style={{
                                                 fontWeight: 500,
                                                 fontSize: '13px',
-                                                color: 'var(--vscode-foreground)'
+                                                overflowWrap: 'anywhere',
+                                                color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-foreground)'
                                             }}>
                                                 {pkg.id}
                                             </span>
+                                            {isBlocked?.(pkg) && (
+                                                <span
+                                                    className="codicon codicon-lock"
+                                                    title={t('Updates blocked: the project writes the exact version {0}', pkg.currentVersion)}
+                                                    aria-label={t('Updates blocked')}
+                                                    style={{ marginLeft: '6px', fontSize: '12px', verticalAlign: 'middle', color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)' }}
+                                                />
+                                            )}
                                             {isGlobal(pkg, pkg.projects) && (
                                                 <span
                                                     title={t('GlobalPackageReference: every project gets it')}
@@ -204,7 +227,9 @@ export const PackageList: React.FC<PackageListProps> = ({
                                                         borderRadius: '2px',
                                                         fontSize: '10px',
                                                         background: badge.kind === 'vulnerable' ? 'var(--vscode-errorForeground)' : 'var(--vscode-editorWarning-foreground)',
-                                                        color: 'var(--vscode-editor-background)'
+                                                        // black on the warning's yellow in every theme (the editor's background, white in a
+                                                        // light theme, was too faint on it)
+                                                        color: badge.kind === 'vulnerable' ? 'var(--vscode-editor-background)' : '#000'
                                                     }}
                                                 >
                                                     {badge.text}
@@ -214,8 +239,9 @@ export const PackageList: React.FC<PackageListProps> = ({
                                                 <span style={{
                                                     fontWeight: 'normal',
                                                     fontSize: '12px',
-                                                    color: 'var(--vscode-descriptionForeground)',
-                                                    marginLeft: '8px'
+                                                    color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)',
+                                                    marginLeft: '8px',
+                                                    overflowWrap: 'anywhere'
                                                 }}>
                                                     {t('by {0}', formatAuthors(pkg.authors))}
                                                 </span>
@@ -238,7 +264,7 @@ export const PackageList: React.FC<PackageListProps> = ({
                                     {getNote?.(pkg) && (
                                         <div style={{
                                             fontSize: '11px',
-                                            color: 'var(--vscode-descriptionForeground)',
+                                            color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)',
                                             fontStyle: 'italic',
                                             marginBottom: '2px'
                                         }}>
@@ -250,7 +276,7 @@ export const PackageList: React.FC<PackageListProps> = ({
                                     {pkg.description && (
                                         <div style={{
                                             fontSize: '11px',
-                                            color: 'var(--vscode-descriptionForeground)',
+                                            color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)',
                                             lineHeight: '1.3',
                                             display: '-webkit-box',
                                             WebkitLineClamp: 2,
@@ -265,13 +291,15 @@ export const PackageList: React.FC<PackageListProps> = ({
                                 {/* Version in top right */}
                                 <div style={{
                                     flexShrink: 0,
-                                    marginLeft: '8px',
+                                    // right-aligned also on a line of its own
+                                    marginLeft: 'auto',
+                                    paddingLeft: '8px',
                                     textAlign: 'right'
                                 }}>
                                     <div style={{
                                         fontSize: '13px',
                                         fontWeight: 500,
-                                        color: 'var(--vscode-foreground)'
+                                        color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-foreground)'
                                     }}>
                                         v{pkg.versions?.filter(includePrereleaseFn(includePrerelease))
                                             .sort(compare)[0] || pkg.currentVersion}
@@ -290,7 +318,7 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             return (
                                                 <div style={{
                                                     fontSize: '11px',
-                                                    color: 'var(--vscode-descriptionForeground)',
+                                                    color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)',
                                                     marginTop: '1px'
                                                 }}>
                                                     {versionLabel(maxInstalled)}

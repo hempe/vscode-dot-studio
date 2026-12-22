@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { setExtensionStoragePath } from '../../../../core/extensionStorage';
 
 const service = NuGetV3Service as any;
 
@@ -90,5 +91,17 @@ describe('the request cache without the extension storage folder', () => {
         service.initializeCache();
         const root = path.join(os.tmpdir(), `shinobi-dotnet-${os.userInfo().username}`);
         expect(service.persistentCache.cacheDir).toBe(path.join(root, 'cache', 'nuget-requests'));
+    });
+});
+
+// The NuGet client loads with the first feature that needs it (src/features/loaders.ts): the storage folder activate() set is where it goes then
+describe('the request cache in the extension storage folder', () => {
+    afterEach(() => { service.persistentCache = null; setExtensionStoragePath(undefined); });
+
+    it('is in the folder activate() set, without being told', () => {
+        service.persistentCache = null;
+        setExtensionStoragePath('/storage');
+        service.initializeCache();
+        expect(service.persistentCache.cacheDir).toBe(path.join('/storage', 'nuget-requests'));
     });
 });

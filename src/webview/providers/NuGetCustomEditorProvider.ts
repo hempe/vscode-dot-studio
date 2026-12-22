@@ -19,6 +19,7 @@ import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/commands/ui';
+import { setUpdatesBlocked, solutionProjectStates } from '../../services/nuget/centralPackageOperations';
 
 type OpenAt = NugetOpenAtCmd['payload'];
 
@@ -35,6 +36,9 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     private readonly _packageVersions = new Map<string, number>();
     private _refreshTimer?: ReturnType<typeof setTimeout>;
     private readonly _evaluations: { dispose(): void };
+    private readonly _lateSources: () => void;
+    private readonly _latePackages = new Set<string>();
+    private _lateTimer?: ReturnType<typeof setTimeout>;
 
     /** @param _onFocus re-checks props files no watcher sees (outside the workspace) when an editor gets focus */
     constructor(
@@ -43,15 +47,52 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         private readonly _onFocus: () => Promise<void> = async () => { }
     ) {
         this._evaluations = ProjectItemsService.instance.onDidEvaluate(projectPath => this._packagesEvaluated(projectPath));
+        this._lateSources = NuGetV3Service.onLateSources(packageId => this._sourcesAnsweredLate(packageId));
         NuGetCustomEditorProvider.instance = this;
     }
 
     dispose(): void {
         this._evaluations.dispose();
+        this._lateSources();
+        if (this._lateTimer) {
+            clearTimeout(this._lateTimer);
+            this._lateTimer = undefined;
+        }
         if (this._refreshTimer) {
             clearTimeout(this._refreshTimer);
             this._refreshTimer = undefined;
         }
+    }
+
+    /**
+     * A feed that answered after the lists were read has the package too: the open editors get its versions (the Package source of
+     * Installed, Updates and Consolidate shows them) without reading the lists again; once per burst of late answers
+     */
+    private _sourcesAnsweredLate(packageId: string): void {
+        if (this._webviewPanels.size === 0) {
+            return;
+        }
+        this._latePackages.add(packageId);
+        if (this._lateTimer) {
+            return;
+        }
+        this._lateTimer = setTimeout(() => {
+            this._lateTimer = undefined;
+            const ids = [...this._latePackages];
+            this._latePackages.clear();
+            void (async () => {
+                // From the cache, which has the late feeds now, with Package Source Mapping applied as for the lists
+                const found = await Promise.all(ids.map(id => PackageBrowseService.getPackageDetails(id).catch(() => null)));
+                const packages = found.flatMap((details, i) => details?.sourceNames && details.sourceVersions
+                    ? [{ id: ids[i], sourceNames: details.sourceNames, sourceVersions: details.sourceVersions }] : []);
+                if (packages.length === 0) {
+                    return;
+                }
+                for (const { panel } of this._webviewPanels.values()) {
+                    sendToUi(panel.webview, { type: 'packageSourceVersions', payload: { packages } });
+                }
+            })();
+        }, 300);
     }
 
     /** New package versions of a project: the open editors show them (once per burst of evaluations) */
@@ -345,6 +386,36 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             NuGetCustomEditorProvider.pendingOpenAt.delete(uri);
             sendToUi(entry.panel.webview, { type: 'nugetOpenAt', payload: openAt });
         }
+    }
+
+    /**
+     * Block Updates / Allow Updates on a package row (its native context menu passes the row's `data-vscode-context`): in the
+     * manager in front, for its project or every project of the solution that references the package; then its lists again
+     */
+    public static async setUpdatesBlocked(row: { nugetPackageId?: string } | undefined, block: boolean): Promise<void> {
+        const provider = NuGetCustomEditorProvider.instance;
+        const entries = provider ? [...provider._webviewPanels.values()] : [];
+        const entry = entries.find(candidate => candidate.panel.active) ?? (entries.length === 1 ? entries[0] : undefined);
+        const id = row?.nugetPackageId;
+        if (!provider || !entry || !id) {
+            return;
+        }
+        try {
+            const projects = entry.context.type === 'project' ? [entry.context.target] : (await solutionProjectStates()).map(state => state.path);
+            const outcome = await vscode.window.withProgress(
+                { location: vscode.ProgressLocation.Notification, title: block ? t('Blocking updates of {0}...', id) : t('Allowing updates of {0}...', id) },
+                () => setUpdatesBlocked(id, projects, block));
+            if (outcome.cancelled) {
+                return;
+            }
+            const failed = outcome.results.filter(result => !result.success);
+            if (failed.length > 0) {
+                vscode.window.showErrorMessage(t('Could not change the updates of {0}: {1}', id, failed.map(result => result.message).join('; ')));
+            }
+        } catch (error) {
+            vscode.window.showErrorMessage(t('Could not change the updates of {0}: {1}', id, errorReason(error)));
+        }
+        await provider._updateWebview(entry.panel.webview, entry.context, entry.includePrerelease);
     }
 
     /**

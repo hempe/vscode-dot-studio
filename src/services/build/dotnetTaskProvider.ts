@@ -23,12 +23,14 @@ export interface DotnetTaskDefinition extends vscode.TaskDefinition {
     readonly action: DotnetTaskAction;
     /** Absolute path of the solution or project file */
     readonly target: string;
-    /** Debug, Release, ...; the active solution configuration when not set */
+    /** Debug, Release, ...; the active solution configuration when not set (publish: the profile's) */
     readonly configuration?: string;
     /** Publish profile (Properties/PublishProfiles/<profile>.pubxml), for publish */
     readonly profile?: string;
     /** For publish: the folder when the profile names it only as PublishUrl (an older Visual Studio's), which dotnet publish ignores */
     readonly publishDir?: string;
+    /** For publish: a container profile, which runs the SDK's PublishContainer target (a console app's publish ignores WebPublishMethod=Container) */
+    readonly container?: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ const QUIET = ['-nologo', '-consoleLoggerParameters:NoSummary;ForceNoAlign'];
  * `dotnet` arguments for an action; build output uses full paths so `$msCompile` links resolve, and
  * builds write the source generators' output for Dependencies > Analyzers
  */
-export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configuration: string, profile?: string, emitGeneratedFiles = true, platform?: string, publishDir?: string, buildOptions: readonly string[] = []): string[] {
+export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configuration: string, profile?: string, emitGeneratedFiles = true, platform?: string, publishDir?: string, buildOptions: readonly string[] = [], container = false): string[] {
     const config = ['--configuration', configuration, ...platformProperty(platform), ...buildOptions];
     const generated = emitGeneratedFiles ? [EMIT_GENERATED_FILES] : [];
     switch (action) {
@@ -51,7 +53,8 @@ export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configu
         case 'clean': return ['clean', target, ...config, ...QUIET];
         case 'restore': return ['restore', target];
         case 'pack': return ['pack', target, ...config, ...QUIET, '-property:GenerateFullPaths=true'];
-        case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...buildOptions, ...(publishDir ? [`-property:PublishDir=${publishDir}${publishDir.endsWith(path.sep) ? '' : path.sep}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
+        // The configuration only when the profile names it as Visual Studio's LastUsedBuildConfiguration (else the profile's own)
+        case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...(container ? ['-target:PublishContainer'] : []), ...(configuration ? ['--configuration', configuration] : []), ...buildOptions, ...(publishDir ? [`-property:PublishDir=${publishDir}${publishDir.endsWith(path.sep) ? '' : path.sep}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
     }
 }
 
@@ -73,7 +76,7 @@ export function createDotnetTask(
         scope,
         definition.profile ? `${action} ${targetName} (${definition.profile})` : `${action} ${targetName}`,
         DOTNET_TASK_TYPE,
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, buildOptionArgs(Settings.buildOptions())), { cwd: path.dirname(target), env: BUILD_ENV }),
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, buildOptionArgs(Settings.buildOptions()), definition.container === true), { cwd: path.dirname(target), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {

@@ -19,7 +19,10 @@ const root = path.join(__dirname, '../../../..');
 const ALLOWED = new Set<string>([
     // Code words and names, the same in every language
     'src/services/debug/monoDebug.ts: ms-vscode.mono-debug', // an extension id
+    'src/services/debug/aspire/aspireHints.ts: irm https://aspire.dev/install.ps1 | iex', // shell commands, put into the CLI warning
+    'src/services/debug/aspire/aspireHints.ts: curl -sSL https://aspire.dev/install.sh | bash',
     'src/services/grpc/grpcReferenceService.ts: Google.Protobuf', // a package id
+    'src/services/entityFramework/efCommands.ts: dotnet-ef', // a tool's package id, put into "Updating {0}..."
     'src/services/grpc/grpcReferenceService.ts: Client', // the GrpcServices values written to the project file
     'src/services/grpc/grpcReferenceService.ts: Server',
     'src/services/grpc/grpcReferenceService.ts: Both',
@@ -30,6 +33,7 @@ const ALLOWED = new Set<string>([
     'src/services/shared/ratingPromptVsCode.ts: Visual Studio Marketplace', // store names (product names)
     'src/services/shared/ratingPromptVsCode.ts: Open VSX',
     'src/services/templates/templateService.ts: `${name}.cs`', // a file name (the C# extension), put into "{0} already exists."
+    'src/webview/providers/ResxEditorProvider.ts: `${base}.${name}.resx`', // a file name (a new culture file), put into "{0} already exists."
     'src/services/debug/hotReload/hotReloadCommand.ts: `${path.basename(projectPath, path.extname(projectPath))} (watch)`', // terminal name: the project and the `dotnet watch` command
     // Thrown errors that only a bug shows: what the tree or a check before asks for is missing (a node of the tree not in the
     // solution file, an id the extension made). English, for the bug report; the messages around them are translated (issue #49)

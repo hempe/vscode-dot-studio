@@ -1,8 +1,9 @@
 // docs/manual-testing.md, "Needs other editors": the extension in VSCodium, installed from its .vsix as a user installs it (not as a development
 // extension), with the open-source C# extension muhammad-sammy.csharp from Open VSX (Roslyn and the netcoredbg debugger):
 // - both install with VSCodium's CLI and are listed;
-// - without a C# extension (muhammad-sammy.csharp disabled) the Solution Explorer opens the sample and the warning offers to install
-//   muhammad-sammy.csharp, the one VSCodium can get (not Microsoft's);
+// - without a C# extension (before muhammad-sammy.csharp is installed) the Solution Explorer opens the sample and the warning offers to
+//   install muhammad-sammy.csharp, the one VSCodium can get (not Microsoft's); with it installed and turned off (--disable-extension) the
+//   warning says so and offers Show muhammad-sammy.csharp instead (#81);
 // - with it: the Solution Explorer opens the sample, no warning about a missing C# extension and none about OmniSharp and .slnx (the
 //   fork's own default server is OmniSharp, the manifest makes Roslyn the default), the NuGet manager opens with the solution's packages,
 //   F5 starts Shop.Web under netcoredbg, stops at a breakpoint in Index.cshtml.cs when the page is asked for, continues and Shift+F5 stops it.
@@ -15,7 +16,7 @@ import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor } from './lib.mjs';
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -98,14 +99,12 @@ const csharpPattern = /A C# extension is needed/;
 
 await part('install', async () => {
     codium('--install-extension', vsix);
-    codium('--install-extension', 'muhammad-sammy.csharp');
     const list = codium('--list-extensions', '--show-versions');
-    console.log(list.trim().split('\n').map(l => `  ${l}`).join('\n'));
     check('the .vsix installs and is listed', /^shinobi\.dotnet-studio@/m.test(list), list);
-    check('muhammad-sammy.csharp installs from Open VSX', /^muhammad-sammy\.csharp@/m.test(list), list);
 });
 
-await inWindow('without a C# extension', prepareWorkspace({}).folder, { disable: ['muhammad-sammy.csharp'] }, async win => {
+// Before the C# extension is installed: none in the extensions folder (with one installed and turned off the warning offers Show, #81)
+await inWindow('without a C# extension', prepareWorkspace({}).folder, {}, async win => {
     const tree = await openSolutionExplorer(win);
     const names = await tree.locator('[data-vscode-context]').allInnerTexts();
     check('the extension activates and the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
@@ -113,6 +112,23 @@ await inWindow('without a C# extension', prepareWorkspace({}).folder, { disable:
     check('a warning says a C# extension is needed', !!toast, JSON.stringify(await toasts(win)));
     const buttons = toast ? await toast.locator('.monaco-button').allInnerTexts() : [];
     check('it offers to install muhammad-sammy.csharp (Open VSX), not Microsoft\'s', buttons.some(b => b.trim() === 'Install muhammad-sammy.csharp'), JSON.stringify(buttons));
+});
+
+await part('install the C# extension', async () => {
+    codium('--install-extension', 'muhammad-sammy.csharp');
+    const list = codium('--list-extensions', '--show-versions');
+    console.log(list.trim().split('\n').map(l => `  ${l}`).join('\n'));
+    check('muhammad-sammy.csharp installs from Open VSX', /^muhammad-sammy\.csharp@/m.test(list), list);
+});
+
+// Installed and turned off (here --disable-extension; the Extensions view's Disable is in check-resharper.mjs): not Install, which
+// would do nothing (#81), but Show, which opens its page
+await inWindow('C# extension turned off', prepareWorkspace({}).folder, { disable: ['muhammad-sammy.csharp'] }, async win => {
+    const toast = await waitForToast(win, csharpPattern, 60);
+    const text = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
+    check('the warning says muhammad-sammy.csharp is installed but turned off', /muhammad-sammy\.csharp is installed but turned off/.test(text), JSON.stringify(await toasts(win)));
+    const buttons = toast ? await toast.locator('.monaco-button').allInnerTexts() : [];
+    check('it offers Show muhammad-sammy.csharp, not Install', buttons.some(b => b.trim() === 'Show muhammad-sammy.csharp') && !buttons.some(b => /^Install/.test(b.trim())), JSON.stringify(buttons));
 });
 
 const ws = prepareWorkspace({});
@@ -163,7 +179,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         let text = '';
         for (let i = 0; i < 60 && !/Microsoft\.Extensions\.Hosting/.test(text); i++) { await win.waitForTimeout(1000); text = await manager.locator('body').innerText(); }
         check('its Installed tab lists the solution\'s packages', /Microsoft\.Extensions\.Hosting/.test(text) && /NUnit/.test(text), text.slice(0, 600));
-        await win.keyboard.press('Control+w');
+        await closeActiveEditor(win);
     });
 
     await step(win, 'Error List live', async () => {

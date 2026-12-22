@@ -1,0 +1,34 @@
+@page
+@model ProductsModel
+@{
+    ViewData["Title"] = Texts.Get("ProductsTitle");
+}
+<h1>@ViewData["Title"]</h1>
+
+@if (Model.Error is not null)
+{
+    <p>@Texts.Get("ApiNotRunning")</p>
+    <p class="text-muted">@Model.Error</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>@Texts.Get("Product")</th>
+                <th>@Texts.Get("Price")</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var product in Model.Products)
+            {
+                <tr>
+                    <td>@product.Name</td>
+                    <td>@product.Price.ToString("0.00")</td>
+                    <td>@(product.InStock ? "" : Texts.Get("SoldOut"))</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

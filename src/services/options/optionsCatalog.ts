@@ -48,6 +48,7 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.nuget.packageSources': 'Manage package sources in the NuGet Package Manager',
     'shinobi.diagnostics.showInfos': 'Show messages',
     'shinobi.debug.checkDevCertificate': 'Check the HTTPS development certificate',
+    'shinobi.debug.inlineValues': 'Show variable values in the editor',
     'shinobi.build.emitGeneratedFiles': 'Write source generator output',
     'shinobi.build.maxCpuCount': 'Maximum number of parallel project builds',
     'shinobi.build.reuseNodes': 'Reuse MSBuild nodes',

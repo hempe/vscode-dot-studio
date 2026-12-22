@@ -35,6 +35,11 @@ export async function handleOpenFile(nodeId: NodeId): Promise<void> {
         }
 
         const uri = vscode.Uri.file(filePath);
+        if (/\.resx$/i.test(filePath)) {
+            // The editor VS Code associates with it (the resource editor, or the text editor the user chose)
+            await vscode.commands.executeCommand('vscode.open', uri);
+            return;
+        }
         await vscode.window.showTextDocument(uri);
         if (nodeId.type === 'generatedFile') {
             // Like Visual Studio's generated documents: the next build overwrites them

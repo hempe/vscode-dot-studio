@@ -1,7 +1,8 @@
 import { upperCaseDrive } from '../../core/windowsPath';
 
 /** The `dotnet ef` actions of the Entity Framework menu */
-export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration' | 'generateScript' | 'updateDatabaseToMigration';
+export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration' | 'generateScript' | 'updateDatabaseToMigration'
+    | 'listMigrations' | 'bundleMigrations' | 'optimizeDbContext';
 
 export interface EfTarget {
     /** The project with the DbContext and the migrations */
@@ -10,6 +11,8 @@ export interface EfTarget {
     readonly startupProject?: string;
     /** The DbContext, when the project has several */
     readonly context?: string;
+    /** The target framework (`--framework`), for a multi-targeted project: EF Core 10's tools refuse one without it */
+    readonly framework?: string;
 }
 
 /** The options that say which project, startup project and DbContext */
@@ -18,18 +21,68 @@ function targetOptions(target: EfTarget): string[] {
         '--project', upperCaseDrive(target.project),
         ...(target.startupProject ? ['--startup-project', upperCaseDrive(target.startupProject)] : []),
         ...(target.context ? ['--context', target.context] : []),
+        ...(target.framework ? ['--framework', target.framework] : []),
     ];
 }
 
+/** `dotnet ef dbcontext list` (it builds the project) */
+export function efDbContextListArgs(target: EfTarget): string[] {
+    return ['ef', 'dbcontext', 'list', ...targetOptions(target)];
+}
+
+/**
+ * The `--framework` of the commands: undefined unless the project or its startup project targets several frameworks; then the
+ * startup project's (EF builds and runs it), the active one (Select Framework) when it targets that, else its first
+ */
+export function efFramework(projectFrameworks: readonly string[], startupFrameworks: readonly string[] | undefined, active: string | null | undefined): string | undefined {
+    const startup = startupFrameworks ?? projectFrameworks;
+    if (projectFrameworks.length <= 1 && startup.length <= 1) {
+        return undefined;
+    }
+    return active && startup.includes(active) ? active : startup[0];
+}
+
 /** `dotnet` arguments of an action (run in the project's folder); `migrationName`: the new migration, or the one to update to */
-export function efArgs(action: Exclude<EfAction, 'generateScript'>, target: EfTarget, migrationName?: string): string[] {
+export function efArgs(action: Exclude<EfAction, 'generateScript' | 'bundleMigrations'>, target: EfTarget, migrationName?: string): string[] {
     const options = targetOptions(target);
     switch (action) {
         case 'addMigration': return ['ef', 'migrations', 'add', migrationName ?? '', ...options];
         case 'updateDatabase': return ['ef', 'database', 'update', ...options];
         case 'updateDatabaseToMigration': return ['ef', 'database', 'update', migrationName ?? '', ...options];
         case 'removeMigration': return ['ef', 'migrations', 'remove', ...options];
+        // Get-Migration: the migrations, "(Pending)" after those the database does not have yet
+        case 'listMigrations': return ['ef', 'migrations', 'list', ...options];
+        // Optimize-DbContext: the compiled model, into CompiledModels/ of the project. Named: without --output-dir, dotnet-ef 10 put the
+        // model of a DbContext in a sub-namespace (Shop.Web.Data) into /Data, at the root of the file system, and failed
+        case 'optimizeDbContext': return ['ef', 'dbcontext', 'optimize', '--output-dir', 'CompiledModels', ...options];
     }
+}
+
+/** How Bundle Migrations... builds: the file, the runtime (undefined: this machine's) and whether the .NET runtime goes in */
+export interface EfBundle {
+    readonly output: string;
+    readonly runtime?: string;
+    readonly selfContained?: boolean;
+}
+
+/** `dotnet ef migrations bundle` (Bundle-Migration): `--force` because the save dialog asked before replacing the file */
+export function efBundleArgs(target: EfTarget, bundle: EfBundle): string[] {
+    return ['ef', 'migrations', 'bundle', '--output', upperCaseDrive(bundle.output), '--force',
+        ...(bundle.selfContained ? ['--self-contained'] : []), ...(bundle.runtime ? ['--target-runtime', bundle.runtime] : []), ...targetOptions(target)];
+}
+
+/** The runtimes a bundle is usually built for (servers and the developers' machines) */
+export const BUNDLE_RUNTIMES = ['linux-x64', 'linux-arm64', 'linux-musl-x64', 'win-x64', 'win-arm64', 'osx-arm64', 'osx-x64'] as const;
+
+/** The file name of a bundle: EF's default `efbundle`, an `.exe` for Windows */
+export function bundleFileName(runtime: string): string {
+    return runtime.startsWith('win') ? 'efbundle.exe' : 'efbundle';
+}
+
+/** The .NET runtime identifier of this machine (`process.platform`, `process.arch`) */
+export function currentRuntime(platform: string, arch: string): string {
+    const os = platform === 'win32' ? 'win' : platform === 'darwin' ? 'osx' : 'linux';
+    return `${os}-${arch === 'ia32' ? 'x86' : arch}`;
 }
 
 /** The "migration" that stands for the empty database, before the first migration */
@@ -98,13 +151,11 @@ export function scriptFileName(project: string, from: string, to: string): strin
 }
 
 /** Why a migration name cannot be used (it becomes a C# class name), or undefined */
-export function migrationNameProblem(name: string): string | undefined {
+export function migrationNameProblem(name: string): 'empty' | 'notClassName' | undefined {
     if (!name.trim()) {
-        return 'Enter a name';
+        return 'empty';
     }
-    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
-        ? undefined
-        : 'Use letters, digits and underscores, not starting with a digit (the name becomes a class name)';
+    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? undefined : 'notClassName';
 }
 
 /** The DbContext class names in the output of `dotnet ef dbcontext list` (build messages and the like are left out) */

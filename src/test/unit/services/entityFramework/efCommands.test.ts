@@ -15,10 +15,10 @@ const migrationsJson = [
     'data:    ]',
 ].join('\n');
 const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
-    hasTool: async () => true,
-    offerToolInstall: async () => { calls.push('offerInstall'); },
+    ensureTool: async () => true,
     isExecutable: project => project.endsWith('Web.csproj'),
     solutionStartup: () => '/w/Web/Web.csproj',
+    framework: () => undefined,
     listContexts: async () => 'Build succeeded.\nShop.ShopContext\n',
     askName: async () => 'AddOrders',
     pick: async items => items[1],
@@ -30,14 +30,36 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     scriptPath: fileName => `/tmp/ef/${fileName}`,
     script: async (args, cwd, file) => { calls.push(`script ${file} in ${cwd}: ${args.join(' ')}`); },
     fail: (message, error) => { calls.push(`fail ${message} ${String(error)}`); },
+    runtime: () => 'linux-x64',
+    askBundlePath: async fileName => { calls.push(`save ${fileName}`); return `/w/${fileName}`; },
+    isRestored: () => true,
+    restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return true; },
     ...overrides,
 });
 beforeEach(() => { calls.length = 0; });
 
 describe('runEfAction', () => {
-    it('offers to install dotnet-ef when the tool is missing and runs nothing', async () => {
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ hasTool: async () => false }));
-        expect(calls).toEqual(['offerInstall']);
+    it('runs nothing when dotnet-ef is missing and was not installed', async () => {
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ ensureTool: async (cwd, project) => { calls.push(`ensure in ${cwd} for ${project}`); return false; } }));
+        expect(calls).toEqual(['ensure in /w/Data for /w/Data/Data.csproj']);
+    });
+
+    it('goes on once dotnet-ef is there (found, restored or just installed)', async () => {
+        await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps({ ensureTool: async cwd => { calls.push(`ensure in ${cwd}`); return true; } }));
+        expect(calls).toEqual(['ensure in /w/Web', 'run Update Database (Web) in /w/Web: ef database update --project /w/Web/Web.csproj']);
+    });
+
+    it('restores the project and its startup project first when they were never restored (a fresh clone: dotnet ef needs project.assets.json)', async () => {
+        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps({ isRestored: () => false }));
+        expect(calls).toEqual([
+            'restore /w/Data/Data.csproj /w/Web/Web.csproj',
+            'run List Migrations (Data) in /w/Data: ef migrations list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('restores only what was never restored, and runs nothing when the restore fails', async () => {
+        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps({ isRestored: project => project.endsWith('Web.csproj'), restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return false; } }));
+        expect(calls).toEqual(['restore /w/Data/Data.csproj']);
     });
 
     it('adds a migration in a library with the solution startup project', async () => {
@@ -84,6 +106,19 @@ describe('runEfAction', () => {
     it('stops when no name is entered', async () => {
         await runEfAction('addMigration', '/w/Web/Web.csproj', deps({ askName: async () => undefined }));
         expect(calls).toEqual([]);
+    });
+
+    it('passes the framework of a multi-targeted project to dbcontext list and the command (EF Core 10 needs --framework)', async () => {
+        const asked: string[] = [];
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({
+            framework: (project, startupProject) => { asked.push(`${project} ${startupProject}`); return 'net10.0'; },
+            listContexts: async args => { calls.push(`contexts ${args.join(' ')}`); return 'Shop.ShopContext\n'; },
+        }));
+        expect(asked).toEqual(['/w/Data/Data.csproj /w/Web/Web.csproj']);
+        expect(calls).toEqual([
+            'contexts ef dbcontext list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0',
+            'run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0',
+        ]);
     });
 });
 
@@ -157,5 +192,62 @@ describe('Update Database to Migration...', () => {
         calls.length = 0;
         await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({ pickItem: async () => '0' }));
         expect(calls[calls.length - 1]).toBe('run Update Database to (initial) (Web) in /w/Web: ef database update 0 --project /w/Web/Web.csproj');
+    });
+});
+
+describe('List Migrations and Optimize DbContext', () => {
+    it('lists the migrations in a task, with the startup project of a library', async () => {
+        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps());
+        expect(calls).toEqual(['run List Migrations (Data) in /w/Data: ef migrations list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
+    });
+
+    it('generates the compiled model of the picked DbContext in a task', async () => {
+        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ listContexts: async () => 'Shop.ShopContext\nShop.AuditContext\n', pick: async items => items[0] }));
+        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --output-dir CompiledModels --project /w/Web/Web.csproj --context Shop.ShopContext']);
+    });
+
+    it('makes sure dotnet-ef is there first, and runs nothing when it is not installed', async () => {
+        const ensureTool = async (cwd: string) => { calls.push(`ensure in ${cwd}`); return false; };
+        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ ensureTool }));
+        await runEfAction('listMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
+        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
+        expect(calls).toEqual(['ensure in /w/Web', 'ensure in /w/Web', 'ensure in /w/Web']);
+    });
+});
+
+describe('Bundle Migrations...', () => {
+    const picking = (...answers: string[]) => deps({
+        pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => i.label).join(', ')}`); return answers.shift(); },
+    });
+
+    it('asks the runtime (this machine first), self-contained or not, and where; then bundles in a task', async () => {
+        await runEfAction('bundleMigrations', '/w/Data/Data.csproj', picking('', 'no'));
+        expect(calls).toEqual([
+            'pick For which runtime?: This machine (linux-x64), linux-x64, linux-arm64, linux-musl-x64, win-x64, win-arm64, osx-arm64, osx-x64',
+            'pick Include the .NET runtime (self-contained)?: No, Yes',
+            'save efbundle',
+            'run Bundle Migrations (Data) in /w/Data: ef migrations bundle --output /w/efbundle --force --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('bundles for another runtime, self-contained, with .exe for Windows', async () => {
+        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', picking('win-x64', 'yes'));
+        expect(calls.slice(-2)).toEqual([
+            'save efbundle.exe',
+            'run Bundle Migrations (Web) in /w/Web: ef migrations bundle --output /w/efbundle.exe --force --self-contained --target-runtime win-x64 --project /w/Web/Web.csproj',
+        ]);
+    });
+
+    it('names this machine\'s runtime when the bundle is self-contained (the SDK needs one)', async () => {
+        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', picking('', 'yes'));
+        expect(calls[calls.length - 1]).toContain('--self-contained --target-runtime linux-x64 ');
+    });
+
+    it('stops when a question is cancelled', async () => {
+        for (const answers of [[], [''], ['', 'no']]) {
+            calls.length = 0;
+            await runEfAction('bundleMigrations', '/w/Web/Web.csproj', { ...picking(...answers), askBundlePath: async () => undefined });
+            expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
+        }
     });
 });

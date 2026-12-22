@@ -24,23 +24,27 @@ const containers = new Map([
     ['explorer', 'workbench.view.explorer'],
 ]);
 
-const moveViews = (viewId: string, destinationId: string, mayFail = false): LocationCommand =>
-    ({ command: 'vscode.moveViews', args: [{ viewIds: [viewId], destinationId }], ...(mayFail ? { mayFail } : {}) });
+const moveViews = (viewIds: string[], destinationId: string, mayFail = false): LocationCommand =>
+    ({ command: 'vscode.moveViews', args: [{ viewIds, destinationId }], ...(mayFail ? { mayFail } : {}) });
 const focusEditor: LocationCommand = { command: 'workbench.action.focusActiveEditorGroup', args: [] };
 
-/** The commands that put the view where the setting says; manual: none (the view stays where it was dragged) */
-export function solutionExplorerLocationPlan(location: string | undefined, viewId: string): LocationPlan {
+/**
+ * The commands that put the view where the setting says; manual: none (the view stays where it was dragged). `alsoMoved`: views of our
+ * container that go with it, below it (Endpoints Explorer), so the container is left empty and its activity bar icon goes away
+ */
+export function solutionExplorerLocationPlan(location: string | undefined, viewId: string, alsoMoved: string[] = []): LocationPlan {
     if (location === 'manual') {
         return { commands: [] };
     }
+    const viewIds = [viewId, ...alsoMoved];
     const sidebar: LocationCommand[] = [
-        moveViews(viewId, ownContainer, true),
+        moveViews(viewIds, ownContainer, true),
         { command: `${ownContainer}.resetViewContainerLocation`, args: [] },
         focusEditor,
     ];
     const destination = location ? containers.get(location) : undefined;
     return destination
-        ? { commands: [moveViews(viewId, destination), focusEditor], otherwise: sidebar }
+        ? { commands: [moveViews(viewIds, destination), focusEditor], otherwise: sidebar }
         : { commands: sidebar };
 }
 
@@ -66,14 +70,28 @@ export function locationToApplyAtStartup(location: string | undefined, lastAppli
  * Explorer to the front, and only that showed it in a folder opened for the first time, where VS Code shows its Explorer: the solution
  * was then not looked for at all (no pick of several solutions, no "Could not load"). manual: nothing.
  */
-export function solutionExplorerStartupPlan(location: string | undefined, lastApplied: string | undefined, viewId: string): LocationPlan {
+export function solutionExplorerStartupPlan(location: string | undefined, lastApplied: string | undefined, viewId: string, alsoMoved: string[] = []): LocationPlan {
     if (normalized(location) === 'manual') {
         return { commands: [] };
     }
     const apply = locationToApplyAtStartup(location, lastApplied);
     return apply !== undefined
-        ? solutionExplorerLocationPlan(apply, viewId)
+        ? solutionExplorerLocationPlan(apply, viewId, alsoMoved)
         : { commands: [{ command: `${viewId}.focus`, args: [{ preserveFocus: true }] }] };
+}
+
+/**
+ * The location applied last, for the startup plan: the stored one (`stored`), unless it was applied with other views than `views` (stored
+ * as `storedViews`, joined by commas; undefined before views were stored). A location applied before a view joined (Endpoints Explorer,
+ * 1.5) is applied again once, so the new view follows the Solution Explorer. Not for sidebar and manual: the new view is contributed to
+ * the own container, and manual moves nothing
+ */
+export function lastAppliedLocation(stored: string | undefined, storedViews: string | undefined, views: string[]): string | undefined {
+    if (stored === undefined || storedViews === views.join(',')) {
+        return stored;
+    }
+    const location = normalized(stored);
+    return location === 'sidebar' || location === 'manual' ? stored : undefined;
 }
 
 type Execute = (command: string, ...args: unknown[]) => PromiseLike<unknown>;

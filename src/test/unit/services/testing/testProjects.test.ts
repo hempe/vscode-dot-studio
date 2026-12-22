@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { chooseTestFramework, isTestProjectCandidate, multiTargetFrameworks, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { chooseTestFramework, isTestProjectCandidate, msbuildOutput, multiTargetFrameworks, ProjectReadError, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
 
 const project = (items: string, properties = '') =>
     `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${properties}</PropertyGroup><ItemGroup>${items}</ItemGroup></Project>`;
@@ -30,6 +30,24 @@ describe('test projects', () => {
         expect(parseTestProperties('{"Properties":{"IsTestingPlatformApplication":"false","TargetPath":"/r/N.dll","VSTestConsolePath":"/sdk/vstest.console.dll"}}'))
             .toEqual({ testingPlatform: false, targetPath: '/r/N.dll', vstestConsolePath: '/sdk/vstest.console.dll' });
         expect(parseTestProperties('error MSB1009')).toEqual({ testingPlatform: false });
+    });
+
+    it('says why MSBuild could not read the project (its error output) instead of an empty answer (#77)', () => {
+        const json = '{"Properties":{"TargetPath":"/r/X3.dll"}}';
+        expect(msbuildOutput(null, json, '')).toBe(json);
+        // An exit code with the JSON there (a warning treated as an error): the answer counts
+        expect(msbuildOutput(new Error('exit 1'), json, '')).toBe(json);
+        const stderr = '/r/X3.csproj(3,3): error MSB4025: The project file could not be loaded. The \'PropertyGroup\' start tag on line 2 position 2 does not match the end tag of \'PropertyGrup\'. Line 3, position 3.\n';
+        let thrown: unknown;
+        try {
+            msbuildOutput(new Error('Command failed'), '', stderr);
+        } catch (error) {
+            thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(ProjectReadError);
+        expect((thrown as Error).message).toBe(stderr.trim());
+        expect(() => msbuildOutput(new Error('Command failed'), '\n', '')).toThrow('Command failed');
+        expect(() => msbuildOutput(new Error('x'), 'X.csproj : error MSB4236: The SDK \'Microsoft.NET.Sdk\' specified could not be found.\n', '')).toThrow(/MSB4236/);
     });
 });
 
@@ -129,6 +147,12 @@ describe('projects MSBuild says are no test project', () => {
         expect(testProjectFrom('/r/Lib/Lib.csproj', unrestored, undefined, undefined, () => true)).toBeUndefined();
     });
 
+    it('keeps a project whose new test package is not restored yet (a package added from outside): it is a test project once built', () => {
+        const restored = JSON.stringify({ Properties: { IsTestProject: '', IsTestingPlatformApplication: '', TargetPath: '/r/A.dll', VSTestConsolePath: '/sdk/vstest.console.dll', ProjectAssetsFile: '/r/T/obj/project.assets.json' } });
+        expect(testProjectFrom('/r/T/T.csproj', restored, undefined, undefined, () => true, () => true)).toMatchObject({ targetPath: '/r/A.dll', notRestored: true });
+        expect(testProjectFrom('/r/Lib/Lib.csproj', restored, undefined, undefined, () => true, () => false)).toBeUndefined();
+    });
+
     it('keeps projects MSBuild calls test projects, or Microsoft.Testing.Platform apps', () => {
         expect(testProjectFrom('/r/T/T.csproj', json('true'))).toBeDefined();
         expect(testProjectFrom('/r/T/T.csproj', json('', 'true'))).toBeDefined();
@@ -174,5 +198,35 @@ describe('testAppCommand', () => {
 
     it('starts a .NET app with dotnet', () => {
         expect(testAppCommand(dll, ['--server'], 'win32')).toEqual({ command: 'dotnet', args: ['/r/bin/net10.0/T.dll', '--server'] });
+    });
+});
+
+describe('test packages a project references that its restore does not have yet', () => {
+    const assets = (...packages: string[]) => JSON.stringify({ project: { frameworks: {
+        'net8.0': { dependencies: Object.fromEntries(packages.map(id => [id, { target: 'Package', version: '[1.0.0, )' }])) },
+    } } });
+    const project = (...packages: string[]) => `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>${packages.map(id => `<PackageReference Include="${id}" Version="1.0.0" />`).join('')}</ItemGroup></Project>`;
+
+    it('finds a test package in the project file that the assets file does not list', () => {
+        expect(testPackagesNotRestored(project('Newtonsoft.Json', 'MSTest'), assets('Newtonsoft.Json'))).toBe(true);
+        expect(testPackagesNotRestored(project('xunit.v3'), assets())).toBe(true);
+    });
+
+    it('finds none when the restore has them, or the project names no test package', () => {
+        expect(testPackagesNotRestored(project('MSTest'), assets('mstest'))).toBe(false);
+        expect(testPackagesNotRestored(project('Newtonsoft.Json'), assets())).toBe(false);
+    });
+
+    it('leaves out conditional references, which a restore leaves out when the condition is false (a library is no test project forever)', () => {
+        const conditional = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="xunit" Version="2.9.3" Condition="\'$(Configuration)\' == \'Test\'" /></ItemGroup></Project>';
+        expect(testPackagesNotRestored(conditional, assets())).toBe(false);
+        const conditionalGroup = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup Condition="\'$(IsTestProject)\' == \'true\'"><PackageReference Include="xunit" Version="2.9.3" /></ItemGroup><ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup></Project>';
+        expect(testPackagesNotRestored(conditionalGroup, assets('Newtonsoft.Json'))).toBe(false);
+        // An unconditional one next to them still counts
+        expect(testPackagesNotRestored(conditional.replace('</ItemGroup>', '<PackageReference Include="MSTest" Version="4.0.1" /></ItemGroup>'), assets())).toBe(true);
+    });
+
+    it('takes an unreadable assets file as no answer', () => {
+        expect(testPackagesNotRestored(project('MSTest'), 'not json')).toBe(false);
     });
 });

@@ -7,13 +7,13 @@ const STYLE = `
 .rf .sig-row { display: grid; grid-template-columns: auto minmax(90px, 1fr) minmax(110px, 1.4fr) minmax(70px, 1fr) minmax(70px, 1fr) auto; gap: 6px; align-items: center; padding: 4px 0; }
 .rf .sig-row.removed input { text-decoration: line-through; opacity: 0.5; }
 .rf .sig-row input[type=text] { font-size: 1em; padding: 3px 6px; min-width: 0; }
-.rf .sig-head { font-size: 0.75em; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
+.rf .sig-head { font-size: 0.75em; color: var(--vscode-descriptionForeground); text-transform: uppercase; letter-spacing: 0.05em; }
 .rf .sig-move { display: flex; flex-direction: column; }
 .rf .sig-move button { padding: 0 6px; line-height: 1.1; border: none; border-radius: 2px; cursor: pointer;
     background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
 .rf .sig-move button:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
 .rf .sig-move button:disabled { opacity: 0.35; cursor: default; }
-.rf .sig-fixed { opacity: 0.7; font-family: var(--vscode-editor-font-family); }
+.rf .sig-fixed { color: var(--vscode-descriptionForeground); font-family: var(--vscode-editor-font-family); }
 `;
 
 interface Row {
@@ -142,7 +142,7 @@ export const ChangeSignatureFormView: React.FC<{
                 <h2>{t('Preview')}</h2>
                 <pre aria-label={t('Preview')}>{preview}</pre>
             </section>
-            <p style={{ opacity: 0.7 }}>
+            <p style={{ color: 'var(--vscode-descriptionForeground)' }}>
                 {t('The arguments of every call follow: reordered, removed, new ones get the value the calls pass, and are named where a parameter is left out. The parameter tags of the documentation follow as well.')}{' '}
                 {t('The result is compiled before it is applied; if it would not compile nothing is changed and the errors are listed.')}
             </p>

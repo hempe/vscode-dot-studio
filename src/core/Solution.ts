@@ -1027,7 +1027,8 @@ export class Solution {
     /**
      * Sets the startup project for the solution
      */
-    async setStartupProject(projectPath: string): Promise<void> {
+    /** `askForProfile`: pick the launch profile when the project has several (Set as Startup Project); otherwise `launchProfile` or the configured one */
+    async setStartupProject(projectPath: string, askForProfile = true, launchProfile?: string): Promise<void> {
         try {
             // Normalize the path for comparison (handle both absolute and relative paths)
             const solutionDir = path.dirname(this._solutionPath);
@@ -1051,7 +1052,7 @@ export class Solution {
 
             // Update launch.json with the new startup project (this is now the source of truth)
             log.debug(`About to update launch.json with startup project: ${projectPath}`);
-            if (await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true)) {
+            if (await DebugConfigService.updateStartupConfiguration(projectPath, undefined, askForProfile, launchProfile)) {
                 // Like Visual Studio, a single startup project replaces a multi-project startup profile
                 await StartupChoice.chooseSingle(this.solutionPath);
             }

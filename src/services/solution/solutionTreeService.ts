@@ -204,6 +204,7 @@ export class SolutionTreeService {
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        itemNode.canAddAspireOrchestration = projectInstance.canAddAspireOrchestration;
                         if (projectInstance.kind !== 'dotnet') {
                             // An MSBuild project that is not a .NET project: its files and Build, nothing per type (their #327)
                             itemNode.projectKind = projectInstance.kind;
@@ -212,6 +213,7 @@ export class SolutionTreeService {
                             itemNode.isTestProject = false;
                             itemNode.isWebProject = false;
                             itemNode.usesEntityFramework = false;
+                            itemNode.canAddAspireOrchestration = false;
                             if (projectInstance.filesFromDisk) {
                                 itemNode.filesFromDisk = true;
                             }

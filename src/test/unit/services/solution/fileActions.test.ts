@@ -124,6 +124,13 @@ describe('Open', () => {
         expect(ui.commands).toEqual([['workbench.action.files.setActiveEditorReadonlyInSession']]);
     });
 
+    it('opens a .resx with the editor VS Code associates with it (the resource editor)', async () => {
+        fs.writeFileSync(at('Strings.resx'), '');
+        await handleOpenFile(file(at('Strings.resx')));
+        expect(ui.shown).toEqual([]);
+        expect(ui.commands.map(([command, uri]) => [command, (uri as { fsPath: string }).fsPath])).toEqual([['vscode.open', at('Strings.resx')]]);
+    });
+
     it('shows an error when the file cannot be opened', async () => {
         await handleOpenFile(file(at('Missing.cs')));
         expect(ui.errors).toHaveLength(1);

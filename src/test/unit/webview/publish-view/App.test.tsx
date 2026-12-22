@@ -18,6 +18,9 @@ const init = (overrides: Partial<PublishInit> = {}): PublishInit => ({
     runtimes: ['win-x64', 'linux-x64'],
     hostRuntime: 'linux-x64',
     newProfile: settings,
+    containerRuntimes: ['linux-x64', 'linux-arm64', 'linux-musl-x64', 'linux-musl-arm64'],
+    newContainer: { registry: '', tag: 'latest', runtimeIdentifier: 'linux-x64', configuration: 'Release' },
+    defaultRepository: 'shop-web',
     ...overrides,
 });
 
@@ -66,6 +69,134 @@ describe('Publish tab', () => {
 
         expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
         expect(screen.getByText(/ZipDeploy/).textContent).toMatch(/not supported yet/);
+    });
+
+    describe('container registry profiles', () => {
+        const container = { registry: 'localhost:5000', tag: 'latest', runtimeIdentifier: 'linux-x64', configuration: 'Release' };
+        const containerProfile = (overrides: object = {}) => ({
+            name: 'localhost_5000', target: 'Container', settings, publishFolder: '/repo/Web', container, image: 'localhost:5000/shop-web:latest', ...overrides,
+        });
+        const withContainer = (overrides: object = {}) => init({ profiles: [containerProfile(overrides)], selected: 'localhost_5000' });
+
+        it('shows the registry, image and runtime, and publishes', () => {
+            const sent = setup(withContainer());
+
+            expect(summary()).toEqual({
+                'Target': 'Container registry',
+                'Registry': 'localhost:5000',
+                'Image': 'localhost:5000/shop-web:latest',
+                'Base image': 'Default (inferred from the project)',
+                'Target runtime': 'linux-x64',
+                'Configuration': 'Release',
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+            expect(last(sent)).toEqual({ type: 'publish', profile: 'localhost_5000' });
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'published', profile: 'localhost_5000', succeeded: true } })); });
+            expect(screen.getByText(/Pushed localhost:5000\/shop-web:latest\./)).toBeTruthy();
+            fireEvent.click(screen.getByText('Copy image name'));
+            expect(last(sent)).toEqual({ type: 'copyImageName', profile: 'localhost_5000' });
+        });
+
+        it('the result of a publish is for the settings it ran with: changed settings drop it', () => {
+            setup(withContainer({ container: { ...container, registry: '', archiveOutputPath: 'bin/container/' }, archiveFile: '/repo/Web/bin/container/shop-web.tar.gz', image: 'shop-web:latest' }));
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'published', profile: 'localhost_5000', succeeded: true } })); });
+            expect(screen.getByText(/Saved \/repo\/Web\/bin\/container\/shop-web\.tar\.gz/)).toBeTruthy();
+            // Saved with a registry instead of the file: the tab gets the new settings; nothing was pushed
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'init', payload: withContainer() } })); });
+            expect(screen.queryByText(/Pushed/)).toBeNull();
+            expect(screen.getByText('Ready to publish.')).toBeTruthy();
+        });
+
+        it('a failed push says how to sign in (docker, podman, and az acr for Azure)', () => {
+            setup(withContainer({ container: { ...container, registry: 'shopacr.azurecr.io' } }));
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'published', profile: 'localhost_5000', succeeded: false } })); });
+            const text = document.querySelector('.status.failed')!.textContent;
+            expect(text).toMatch(/docker login shopacr\.azurecr\.io or podman login shopacr\.azurecr\.io/);
+            expect(text).toMatch(/az acr login -n shopacr/);
+        });
+
+        it('the local Docker or Podman and the .tar.gz file', () => {
+            setup(init({
+                profiles: [
+                    containerProfile({ name: 'ContainerProfile', container: { ...container, registry: '' }, image: 'shop-web:latest' }),
+                    containerProfile({ name: 'ContainerProfile1', container: { ...container, archiveOutputPath: 'bin/container/' }, archiveFile: '/repo/Web/bin/container/shop-web.tar.gz' }),
+                ],
+                selected: 'ContainerProfile',
+            }));
+            expect(summary()).toMatchObject({ 'Target': 'Local Docker or Podman', 'Registry': 'Local Docker or Podman' });
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'published', profile: 'ContainerProfile', succeeded: true } })); });
+            expect(screen.getByText(/Loaded shop-web:latest into the local Docker or Podman\./)).toBeTruthy();
+
+            choose('Publish profile', 'ContainerProfile1');
+            expect(summary()).toMatchObject({ 'Target': 'Container image file (.tar.gz)', 'Image file': '/repo/Web/bin/container/shop-web.tar.gz' });
+            expect(summary()).not.toHaveProperty('Registry');
+        });
+
+        it('refuses a Dockerfile profile with its own text', () => {
+            setup(init({ profiles: [{ name: 'Hub', target: 'Dockerfile', settings, publishFolder: '/x' }], selected: 'Hub' }));
+            expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
+            expect(screen.getByText(/from a Dockerfile/).textContent).toMatch(/docker build or podman build/);
+            expect(screen.queryByRole('button', { name: 'Show all settings' })).toBeNull();
+        });
+
+        it('edits the settings; the image name stays empty for the default', () => {
+            const sent = setup(withContainer());
+            fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+
+            expect(screen.getByLabelText('Image name').getAttribute('placeholder')).toBe('shop-web');
+            fireEvent.change(screen.getByLabelText('Registry'), { target: { value: 'registry.example.com' } });
+            fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '1.0;latest' } });
+            fireEvent.change(screen.getByLabelText('Base image'), { target: { value: 'mcr.microsoft.com/dotnet/aspnet:10.0-alpine' } });
+            choose('Target runtime', 'linux-musl-x64');
+            choose('Configuration', 'Debug');
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+            expect(last(sent)).toEqual({
+                type: 'saveContainerSettings',
+                profile: 'localhost_5000',
+                settings: { registry: 'registry.example.com', tag: '1.0;latest', baseImage: 'mcr.microsoft.com/dotnet/aspnet:10.0-alpine', runtimeIdentifier: 'linux-musl-x64', configuration: 'Debug' },
+            });
+        });
+
+        it('checks registry, image name and tag before saving', () => {
+            setup(withContainer());
+            fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+            const save = () => screen.getByRole('button', { name: 'Save' });
+
+            fireEvent.change(screen.getByLabelText('Registry'), { target: { value: 'https://registry.example.com/' } });
+            expect(screen.getByRole('alert').textContent).toMatch(/without https:\/\//);
+            expect(save()).toHaveProperty('disabled', true);
+            fireEvent.change(screen.getByLabelText('Registry'), { target: { value: 'registry.example.com:5000' } });
+            expect(save()).toHaveProperty('disabled', false);
+
+            fireEvent.change(screen.getByLabelText('Image name'), { target: { value: 'Shop.Web' } });
+            expect(screen.getByRole('alert').textContent).toMatch(/Lowercase/);
+            fireEvent.change(screen.getByLabelText('Image name'), { target: { value: 'team/shop-web' } });
+            expect(screen.queryByRole('alert')).toBeNull();
+
+            fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '' } });
+            expect(save()).toHaveProperty('disabled', true);
+            fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '-v1' } });
+            expect(screen.getByRole('alert').textContent).toMatch(/128 characters/);
+            fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'v1.2_rc-1' } });
+            expect(save()).toHaveProperty('disabled', false);
+        });
+
+        it('creates a new profile for a registry, or one that saves a .tar.gz file', () => {
+            const sent = setup(init());
+            fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+            choose('Target', 'container');
+            expect(screen.getByRole('heading', { name: 'Publish to a container registry' })).toBeTruthy();
+            fireEvent.click(screen.getByLabelText('Save as a .tar.gz file instead (no Docker or registry needed)'));
+            expect(screen.getByLabelText('Registry')).toHaveProperty('disabled', true);
+            expect(screen.getByLabelText('File or folder')).toHaveProperty('value', 'bin/container/');
+            fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+
+            expect(last(sent)).toEqual({
+                type: 'createContainerProfile',
+                settings: { registry: '', tag: 'latest', runtimeIdentifier: 'linux-x64', configuration: 'Release', archiveOutputPath: 'bin/container/' },
+            });
+        });
     });
 
     it('starts with a new Folder profile when the project has none', () => {

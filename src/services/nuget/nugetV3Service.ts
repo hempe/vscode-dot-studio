@@ -8,6 +8,7 @@ import { PersistentCache } from '../../core/persistentCache';
 import { BackgroundRefreshQueue } from '../../core/backgroundRefreshQueue';
 import * as path from 'path';
 import { privateTempDir } from '../../core/privateTemp';
+import { extensionStoragePath } from '../../core/extensionStorage';
 import { reportRejectedCredentials } from './feedAuth';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 
@@ -65,10 +66,10 @@ export class NuGetV3Service {
     /**
      * Initialize the caching system
      */
-    static initializeCache(storagePath?: string): void {
+    static initializeCache(storagePath = extensionStoragePath()): void {
         if (this.persistentCache) return; // Already initialized
 
-        // The extension's own storage folder (activate passes it); the shared temp folder only when nothing was passed
+        // The extension's own storage folder (activate() sets it, core/extensionStorage.ts); the shared temp folder only without one
         // (tests), and there this user's private folder: the cache holds responses of private feeds and must not be readable
         // or writable by other users
         const cacheDir = storagePath ? path.join(storagePath, 'nuget-requests') : privateTempDir('cache', 'nuget-requests');
@@ -88,6 +89,7 @@ export class NuGetV3Service {
         // The details of a package (its versions) and the feeds' service indexes are kept for minutes: Refresh must not keep serving them
         this.packageCache.clear();
         this.serviceIndexCache.clear();
+        this.initializeCache();
         await this.persistentCache?.clear();
     }
 
@@ -146,9 +148,40 @@ export class NuGetV3Service {
         }
     }
 
+    /**
+     * The `.nupkg` of a package version from a source's package content resource (`PackageBaseAddress/3.0.0`), or undefined
+     * when the source has none or does not have the version. Not cached: read once for what is shown (a tool's commands).
+     */
+    static async downloadPackage(sourceUrl: string, packageId: string, version: string, accessToken?: string): Promise<Buffer | undefined> {
+        const serviceIndex = await this.fetchServiceIndex(upgradeNuGetOrgUrl(sourceUrl), accessToken);
+        const base: string | undefined = (serviceIndex?.resources ?? []).find((resource: { '@type'?: string }) => resource['@type'] === 'PackageBaseAddress/3.0.0')?.['@id'];
+        if (!base) {
+            return undefined;
+        }
+        const id = packageId.toLowerCase();
+        const lowerVersion = version.toLowerCase();
+        const result = await this.getBytes(`${base.replace(/\/?$/, '/')}${id}/${lowerVersion}/${id}.${lowerVersion}.nupkg`, accessToken);
+        return result.statusCode === 200 ? result.bytes : undefined;
+    }
+
+    private static getBytes(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
+        const headers: Record<string, string> = { 'User-Agent': 'DotNet-Extension-VSCode/1.0' };
+        if (accessToken) {
+            headers['Authorization'] = `Basic ${accessToken}`;
+        }
+        return httpGet(url, { headers, raw: true, maxBytes: 100 * 1024 * 1024 });
+    }
+
     private static packageCache: Map<string, { timestamp: number, request: Promise<NuGetPackage | null> }> = new Map();
     /** How long the details wait for the sources before the first that has the package, before they come without them */
     private static readonly SOURCE_GRACE_MS = 500;
+    private static readonly lateSourceListeners = new Set<(packageId: string) => void>();
+
+    /** Called with the package id when a source that answered after the details were given has the package too; returns the unsubscribe */
+    static onLateSources(listener: (packageId: string) => void): () => void {
+        this.lateSourceListeners.add(listener);
+        return () => { this.lateSourceListeners.delete(listener); };
+    }
 
     /**
      * Get package details including all versions
@@ -165,10 +198,14 @@ export class NuGetV3Service {
             return cached.request;
         }
 
-        // A source that answers after the details came adds its name to the cached details (while the cache still holds this lookup)
+        // A source that answers after the details came adds its name to the cached details (while the cache still holds this lookup),
+        // and the open managers are told: the Package source of Installed shows that feed's versions without a Refresh
         const request: Promise<NuGetPackage | null> = this._getPackageDetails(packageId, packageSource, complete => {
             const entry = this.packageCache.get(cacheKey);
-            if (entry?.request === request) entry.request = Promise.resolve(complete);
+            if (entry?.request === request) {
+                entry.request = Promise.resolve(complete);
+                for (const listener of [...this.lateSourceListeners]) listener(packageId);
+            }
         });
         try {
             this.packageCache.set(cacheKey, { timestamp: now, request });
@@ -208,7 +245,11 @@ export class NuGetV3Service {
         const withNames = (): NuGetPackage | null => {
             const found = packageSources.map((packageSource, i) => ({ packageSource, details: answers[i] })).filter(answer => !!answer.details);
             return found.length === 0 ? null
-                : { ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name) };
+                : {
+                    ...found[0].details!, sourceName: found[0].packageSource.name, sourceNames: found.map(answer => answer.packageSource.name),
+                    // The Package source of Installed shows the versions of the chosen feed
+                    sourceVersions: Object.fromEntries(found.map(answer => [answer.packageSource.name, answer.details!.versions ?? []])),
+                };
         };
         // The first source with the package, when every source before it has answered
         const settled = () => {
@@ -231,7 +272,11 @@ export class NuGetV3Service {
         const early = withNames();
         if (early) {
             if (answers.some(answer => answer === undefined)) {
-                void all.then(() => onLateSources(withNames()));
+                void all.then(() => {
+                    const complete = withNames();
+                    // Only a source that has the package changes anything
+                    if ((complete?.sourceNames?.length ?? 0) > (early.sourceNames?.length ?? 0)) onLateSources(complete);
+                });
             }
             return early;
         }
@@ -398,6 +443,9 @@ export class NuGetV3Service {
 
         if (options.skip) {
             url.searchParams.set('skip', options.skip.toString());
+        }
+        if (options.packageType) {
+            url.searchParams.set('packageType', options.packageType);
         }
 
         return url.toString();

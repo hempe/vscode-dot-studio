@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import { namespaceSegment } from '../templates/itemTemplates';
 import { logger } from '../../core/logger';
 import { SolutionService } from '../solution/solutionService';
+import { syncNamespaces } from '../../features/loaders';
 
 const log = logger('NamespaceService');
 
@@ -264,7 +265,7 @@ export class NamespaceService {
     private static async _tryOmnisharpRename(filePath: string, oldNamespace: string, newNamespace: string, waitUntil: number): Promise<boolean> {
         try {
             log.debug(`Changing the namespace of ${filePath} through the language server: ${oldNamespace} -> ${newNamespace}`);
-            const { syncFileNamespace } = await import('./namespaceSync/runSyncNamespaces');
+            const { syncFileNamespace } = await syncNamespaces();
             return await syncFileNamespace(filePath, waitUntil);
         } catch (error) {
             log.warn(`Changing the namespace through the language server failed for ${filePath}:`, error);

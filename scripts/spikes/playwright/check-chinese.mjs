@@ -13,8 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     repo, tempRoot, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
-    closeHint, mouseOffTree, part, check, screenshotFailure,
-} from './lib.mjs';
+    closeHint, mouseOffTree, part, check, screenshotFailure } from './lib.mjs';
 
 const json = file => JSON.parse(readFileSync(join(repo, file), 'utf8'));
 const nlsEn = json('package.nls.json');
@@ -145,7 +144,7 @@ try {
         const start = wanted.replace(/[`*]/g, '').slice(0, 12);
         check(`the Settings editor describes previewSelectedItems in Chinese ("${start}...")`, await until(async () => (await text(description)).includes(start)), await text(description));
         await win.keyboard.press('Escape'); await win.keyboard.press('Escape');
-        if (await win.locator('.settings-editor').first().isVisible().catch(() => false)) await win.keyboard.press('Control+w');
+        if (await win.locator('.settings-editor').first().isVisible().catch(() => false)) await closeActiveEditor(win);
     });
 
     await part('webview: tree toolbar', async () => {
@@ -213,7 +212,7 @@ try {
 
     await part('webview: Add New Item wizard', async () => {
         await expandPath(win, tree, ['Shop.Web']);
-        await contextMenu(win, tree, 'Pages', [nls('command.shinobi.solutionExplorer.addNewItem.title')]);
+        await contextMenu(win, tree, 'Pages', [nls('submenu.shinobi.solutionExplorer.addToFolder.label'), nls('command.shinobi.solutionExplorer.addNewItem.title')]);
         const wizard = await findFrame(win, new RegExp(zh('Add New Item to {0}', 'XX').split('XX')[0]), 60);
         check(`the wizard's title is "${zh('Add New Item to {0}', '...')}"`, !!wizard, 'no frame with the Chinese title');
         if (wizard) {
@@ -244,7 +243,7 @@ try {
     });
 
     await part('extension host: input box and error message', async () => {
-        await contextMenu(win, tree, 'Contoso', [nls('command.shinobi.solutionExplorer.addSolutionFolder.title')]);
+        await contextMenu(win, tree, 'Contoso', [nls('submenu.shinobi.solutionExplorer.addToSolution.label'), nls('command.shinobi.solutionExplorer.addSolutionFolder.title')]);
         const widget = await quickInput(win, 10);
         const prompt = widget ? await text(widget) : '';
         const placeholder = widget ? await widget.locator('.quick-input-box input').getAttribute('placeholder') : '';

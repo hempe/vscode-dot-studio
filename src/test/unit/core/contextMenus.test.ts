@@ -10,12 +10,20 @@ describe('contextMenus', () => {
         expect(applyMenuContributions(packageJson)).toEqual(packageJson);
     });
 
+    test('webview/context entries of other webviews (the NuGet manager\'s package rows) are kept', () => {
+        const nuget = { command: 'shinobi.nuget.blockUpdates', when: "webviewId == 'shinobi.nugetPackageManager'", group: '01_updates@1' };
+        const generated = applyMenuContributions({ contributes: { menus: { 'webview/context': [nuget] } } });
+        expect(generated.contributes.menus['webview/context']).toContainEqual(nuget);
+        expect(packageJson.contributes.menus['webview/context'].filter((entry: { command?: string }) => entry.command?.startsWith('shinobi.nuget.')).map((entry: { command: string }) => entry.command))
+            .toEqual(['shinobi.nuget.blockUpdates', 'shinobi.nuget.allowUpdates']);
+    });
+
     test('every command is used by at least one menu', () => {
         const used = new Set([
             ...Object.values(contextMenus).flat(2),
             ...Object.values(testProjectMenus).flat(2),
             ...flagMenus.flatMap(({ menus }) => Object.values(menus).flat(2)),
-            ...Object.values(submenus).flatMap(submenu => submenu.items),
+            ...Object.values(submenus).flatMap(submenu => submenu.groups.flat().map(item => typeof item === 'string' ? item : item.action)),
         ]);
         expect((Object.keys(menuCommands) as MenuCommandAction[]).filter(action => !used.has(action))).toEqual([]);
     });
@@ -43,13 +51,11 @@ describe('contextMenus', () => {
         const projectEntries = buildMenuContributions().webviewContext
             .filter(entry => entry.when.endsWith(`nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'`));
 
-        expect(projectEntries.slice(0, 6)).toEqual([
+        expect(projectEntries.slice(0, 4)).toEqual([
             expect.objectContaining({ command: 'shinobi.solutionExplorer.editProjectFile', group: '01_group@1' }),
             expect.objectContaining({ command: 'shinobi.solutionExplorer.unloadProject', group: '01_group@2' }),
-            expect.objectContaining({ command: 'shinobi.solutionExplorer.addNewItem', group: '02_group@1' }),
-            expect.objectContaining({ command: 'shinobi.solutionExplorer.addExistingItem', group: '02_group@2' }),
-            expect.objectContaining({ command: 'shinobi.solutionExplorer.addExistingItemAsLink', group: '02_group@3' }),
-            expect.objectContaining({ command: 'shinobi.solutionExplorer.addFile', group: '02_group@4' }),
+            expect.objectContaining({ submenu: 'shinobi.solutionExplorer.addToProject', group: '02_group@1' }),
+            expect.objectContaining({ command: 'shinobi.solutionExplorer.cut', group: '03_group@1' }),
         ]);
     });
 
@@ -134,9 +140,10 @@ describe('contextMenus', () => {
         const { webviewContext } = buildMenuContributions();
         const when = (command: string) => webviewContext.filter(e => e.command === `shinobi.solutionExplorer.${command}`).map(e => e.when);
         expect(when('addServiceReference')).toEqual(expect.arrayContaining([
-            expect.stringContaining("nodeType == 'project'"),
             expect.stringContaining("contextValue == 'connectedServices'"),
         ]));
+        expect(buildMenuContributions().submenuItems['shinobi.solutionExplorer.addToProject'].map(item => item.command))
+            .toContain('shinobi.solutionExplorer.addToProject.addServiceReference');
         expect(when('updateServiceReference')).toEqual([expect.stringContaining("nodeType == 'folder' && contextValue == 'serviceReference'")]);
         expect(when('removeServiceReference')).toEqual([expect.stringContaining("contextValue == 'serviceReference'")]);
     });
@@ -156,12 +163,12 @@ describe('contextMenus', () => {
         const debugMenu = webviewContext.filter(entry => entry.submenu === 'shinobi.solutionExplorer.debug');
         expect(debugMenu).toHaveLength(1);
         expect(debugMenu[0].when).toContain("nodeType == 'project' && contextValue =~ /^(executable|startup|startupWithProfiles)$/");
-        expect(generated).toEqual([
+        expect(generated).toEqual(expect.arrayContaining([
             { id: 'shinobi.solutionExplorer.debug', label: '%submenu.shinobi.solutionExplorer.debug.label%' },
             { id: 'shinobi.solutionExplorer.entityFramework', label: '%submenu.shinobi.solutionExplorer.entityFramework.label%' },
             { id: 'shinobi.solutionExplorer.addAbove', label: '%submenu.shinobi.solutionExplorer.addAbove.label%' },
             { id: 'shinobi.solutionExplorer.addBelow', label: '%submenu.shinobi.solutionExplorer.addBelow.label%' },
-        ]);
+        ]));
         expect(submenuItems['shinobi.solutionExplorer.debug'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.startNewInstance',
             'shinobi.solutionExplorer.startWithoutDebugging',
@@ -178,11 +185,118 @@ describe('contextMenus', () => {
         expect(entries[0].when).toContain("nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded'");
         expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
             'shinobi.solutionExplorer.addMigration',
+            'shinobi.solutionExplorer.listMigrations',
             'shinobi.solutionExplorer.updateDatabase',
             'shinobi.solutionExplorer.updateDatabaseToMigration',
             'shinobi.solutionExplorer.generateScript',
+            'shinobi.solutionExplorer.bundleMigrations',
             'shinobi.solutionExplorer.removeMigration',
+            'shinobi.solutionExplorer.optimizeDbContext',
         ]);
+    });
+
+    describe("Visual Studio's Add submenu", () => {
+        const titleOf = (command: string) => {
+            const { commands } = buildMenuContributions();
+            const nlsKey = commands.find(c => c.command === command)!.title.slice(1, -1);
+            return require('../../../../package.nls.json')[nlsKey];
+        };
+        const itemsOf = (submenu: string) => buildMenuContributions().submenuItems[`shinobi.solutionExplorer.${submenu}`]
+            .map(item => ({ title: titleOf(item.command), group: item.group.split('@')[0], ...(item.when ? { when: item.when } : {}) }));
+        const addEntries = ['addNewItem', 'addExistingItem', 'addExistingItemAsLink', 'addFile', 'addFolder', 'addScaffoldedItem', 'addAspireOrchestratorSupport',
+            'addNewProject', 'addExistingProject', 'addSolutionFolder', 'addSolutionItem'];
+
+        it('holds the Add entries of projects, folders, the solution and solution folders: none are left at the top level there', () => {
+            const { webviewContext } = buildMenuContributions();
+            for (const nodeType of ['solution', 'solutionFolder', 'project', 'folder']) {
+                const entries = webviewContext.filter(entry => entry.when.includes(`nodeType == '${nodeType}'`));
+                expect(entries.filter(entry => addEntries.includes(entry.command?.replace('shinobi.solutionExplorer.', '') ?? ''))).toEqual([]);
+                expect(entries.filter(entry => entry.command === 'shinobi.solutionExplorer.addServiceReference' && !entry.when.includes("contextValue == 'connectedServices'"))).toEqual([]);
+            }
+            const submenuOf = (nodeType: string) => webviewContext
+                .filter(entry => entry.submenu?.startsWith('shinobi.solutionExplorer.addTo') && entry.when.includes(`nodeType == '${nodeType}'`))
+                .map(entry => [entry.submenu!.replace('shinobi.solutionExplorer.', ''), entry.group]);
+            expect(submenuOf('solution')).toEqual([['addToSolution', '01_group@1']]);
+            expect(submenuOf('solutionFolder')).toEqual([['addToSolution', '01_group@1']]);
+            expect(submenuOf('project')).toEqual([['addToProject', '02_group@1'], ['addToMsbuildProject', '02_group@1']]);
+            expect(submenuOf('folder')).toEqual([['addToFolder', '01_group@1']]);
+        });
+
+        it('is contributed once for the solution and solution folders: VS Code drops a submenu contributed twice to the same menu', () => {
+            const entries = buildMenuContributions().webviewContext.filter(entry => entry.submenu === 'shinobi.solutionExplorer.addToSolution');
+            expect(entries).toHaveLength(1);
+            expect(entries[0].when).toBe("webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'"
+                + " || webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solutionFolder'");
+        });
+
+        it('no submenu is contributed twice to the webview context menu', () => {
+            const submenuIds = buildMenuContributions().webviewContext.flatMap(entry => entry.submenu ? [entry.submenu] : []);
+            expect(submenuIds).toEqual([...new Set(submenuIds)]);
+        });
+
+        it('is labelled Add, in English and Chinese', () => {
+            const nls = require('../../../../package.nls.json');
+            const zh = require('../../../../package.nls.zh-cn.json');
+            for (const id of ['addToSolution', 'addToProject', 'addToMsbuildProject', 'addToFolder']) {
+                expect(nls[`submenu.shinobi.solutionExplorer.${id}.label`]).toBe('Add');
+                expect(zh[`submenu.shinobi.solutionExplorer.${id}.label`]).toBe('添加');
+            }
+        });
+
+        it("on projects: Visual Studio's labels and order, Scaffolded Item in web projects, Aspire on web and worker projects", () => {
+            expect(itemsOf('addToProject')).toEqual([
+                { title: 'New Item...', group: '01_group' },
+                { title: 'Existing Item...', group: '01_group' },
+                { title: 'Existing Item As Link...', group: '01_group' },
+                { title: 'New Scaffolded Item...', group: '01_group', when: 'inWebProject' },
+                { title: 'New Folder', group: '01_group' },
+                { title: 'New File', group: '01_group' },
+                { title: 'Service Reference...', group: '02_group' },
+                { title: '.NET Aspire Orchestrator Support...', group: '03_group', when: 'canAddAspireOrchestration' },
+            ]);
+        });
+
+        it('on folders: the item entries, Scaffolded Item in web projects', () => {
+            expect(itemsOf('addToFolder')).toEqual([
+                { title: 'New Item...', group: '01_group' },
+                { title: 'Existing Item...', group: '01_group' },
+                { title: 'Existing Item As Link...', group: '01_group' },
+                { title: 'New Scaffolded Item...', group: '01_group', when: 'inWebProject' },
+                { title: 'New Folder', group: '01_group' },
+                { title: 'New File', group: '01_group' },
+            ]);
+        });
+
+        it('on the solution and solution folders: projects, items, solution folder', () => {
+            expect(itemsOf('addToSolution')).toEqual([
+                { title: 'New Project...', group: '01_group' },
+                { title: 'Existing Project...', group: '01_group' },
+                { title: 'New Item...', group: '02_group' },
+                { title: 'Existing Item...', group: '02_group' },
+                { title: 'New Solution Folder', group: '03_group' },
+            ]);
+        });
+
+        it('on MSBuild projects that are not .NET projects: files and folders only', () => {
+            expect(itemsOf('addToMsbuildProject')).toEqual([
+                { title: 'Existing Item...', group: '01_group' },
+                { title: 'New Folder', group: '01_group' },
+                { title: 'New File', group: '01_group' },
+            ]);
+        });
+
+        it('keeps the full title Add Service Reference... where it stays at the top level (Dependencies, Connected Services)', () => {
+            expect(titleOf('shinobi.solutionExplorer.addServiceReference')).toBe('Add Service Reference...');
+            expect(titleOf('shinobi.solutionExplorer.addToProject.addServiceReference')).toBe('Service Reference...');
+        });
+
+        it('is shown as Add > ... in the menu reference', () => {
+            const reference = buildMenuReference();
+            const project = reference.slice(reference.indexOf('## Project\n'), reference.indexOf('## Folder\n'));
+            expect(project).toContain('| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) |');
+            expect(project).toContain('| Add > Service Reference... |  |');
+            expect(project).toContain('| Add > New Scaffolded Item... |  | Web projects');
+        });
     });
 
     it('offers Run Tests and Debug Tests on the solution and on everything in test projects', () => {
@@ -208,7 +322,6 @@ describe('contextMenus', () => {
         expect(nodeTypes('openInTerminal')).toEqual(['solution', 'project', 'folder']);
         expect([...nodeTypes('copyFullPath')].sort()).toEqual(['file', 'folder', 'generatedFile', 'project', 'solution', 'solutionItem']);
         expect(nodeTypes('editProjectFile')).toEqual(['project']);
-        expect(nodeTypes('addExistingItem')).toEqual(['project', 'folder']);
         expect(nodeTypes('manageUserSecrets')).toEqual(['project']);
         expect(nodeTypes('publish')).toEqual(['project']);
         expect(nodeTypes('configurationManager')).toEqual(['solution']);

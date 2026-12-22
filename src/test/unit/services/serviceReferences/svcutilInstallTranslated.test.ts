@@ -19,16 +19,17 @@ jest.mock('vscode', () => ({
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
 jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: jest.fn() } }));
 jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: jest.fn() } }));
-jest.mock('../../../../services/serviceReferences/svcutil', () => ({ findSvcutil: jest.fn(), installSvcutil: jest.fn(), runSvcutil: jest.fn() }));
+jest.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: jest.fn() }));
+jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
 
-import { findSvcutil, installSvcutil } from '../../../../services/serviceReferences/svcutil';
+import { findTool, installTool } from '../../../../services/tools/dotnetTools';
 import { ensureSvcutil } from '../../../../services/serviceReferences/serviceReferenceService';
 
 describe('installing dotnet-svcutil, in the language of VS Code', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        (findSvcutil as jest.Mock).mockResolvedValue(undefined);
-        (installSvcutil as jest.Mock).mockResolvedValue({ code: 0, output: '' });
+        (findTool as jest.Mock).mockResolvedValue(undefined);
+        (installTool as jest.Mock).mockResolvedValue({ code: 0, output: '' });
     });
 
     it('offers translated buttons', async () => {
@@ -41,6 +42,6 @@ describe('installing dotnet-svcutil, in the language of VS Code', () => {
     it('installs globally when the translated Install Globally is chosen', async () => {
         mockWindow.showWarningMessage.mockResolvedValueOnce('«Install Globally»');
         await ensureSvcutil('/repo/App');
-        expect(installSvcutil).toHaveBeenCalledWith('global', '/repo/App');
+        expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: '/repo/App', manifestDir: '/repo/App' });
     });
 });

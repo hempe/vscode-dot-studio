@@ -146,7 +146,7 @@ try {
                 return {
                     row: e.scrollWidth, rowBox: e.getBoundingClientRect().width, list: listWidth, listRight: list.getBoundingClientRect().right, idOverflow,
                     description: description?.textContent.slice(0, 160), right: box?.right, overflow: description && description.scrollWidth - description.clientWidth,
-                    height: box?.height, line: style && parseFloat(style.lineHeight),
+                    height: box?.height, line: style && parseFloat(style.lineHeight), column: description?.clientWidth,
                 };
             }, list.width);
         };
@@ -163,15 +163,15 @@ try {
             check(`${tab}: Microsoft.AspNetCore.TestHost's row is not wider than the list (but for the id), its description at most two lines`, fits(m), JSON.stringify(m));
             if (m.idOverflow > 0) console.log(`NOTE  ${tab} at ${m.list} px: the package id goes ${Math.round(m.idOverflow)} px past its column`);
         }
-        // A narrow editor: the window made narrow. The description wraps within the list there too (the package id, one word, may be wider
-        // than such a list: that is not the description's doing)
+        // A narrow editor: the window made narrow. The version moves below the text, so the id and the description wrap within the row
+        // (the version kept its width and left the text a column of 13 px, out of which the description and the id ran: run 50849233668)
         await setWindowSize(760, 900);
         await win.waitForTimeout(1500);
         for (const tab of ['Installed', 'Updates']) {
             await openTab(win, manager, tab);
             const m = await measure();
-            check(`${tab} in a narrow window (list ${m.list} px): the description wraps within the list, two lines at most`, descriptionFits(m), JSON.stringify(m));
-            if (m.row > m.list + 1) console.log(`NOTE  ${tab} at ${m.list} px: the row's content is ${m.row} px wide (the package id does not fit)`);
+            check(`${tab} in a narrow window (list ${m.list} px): the id and the description wrap within the row, the description two lines at most`,
+                descriptionFits(m) && m.idOverflow <= 1 && m.rowBox <= m.list + 1 && m.row <= m.list + 1, JSON.stringify(m));
         }
     });
 

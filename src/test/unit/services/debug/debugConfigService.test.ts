@@ -12,6 +12,10 @@ const env = {
     configuration: 'Debug',
     /** The setting shinobi.debug.console; undefined: its default */
     console: undefined as string | undefined,
+    /** The C# and Aspire extensions installed */
+    installed: { microsoftCSharp: false, aspireExtension: false },
+    /** The AppHosts the Aspire hints were shown for */
+    hintsShown: [] as string[],
 };
 
 const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
@@ -32,6 +36,11 @@ jest.mock('vscode', () => ({
 
 jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; } },
+}));
+
+jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
+    installedExtensions: () => env.installed,
+    showAppHostHints: (projectPath: string) => { env.hintsShown.push(projectPath); },
 }));
 
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
@@ -427,6 +436,18 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
             expect(startup().serverReadyAction.uriFormat).toBe('%s');
         });
 
+        it("turns the C# extension's own blocking certificate dialog off where it would show it (serverReadyAction), ours tells instead", async () => {
+            env.pick = 'https';
+            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+            expect(startup().checkForDevCert).toBe(false);
+        });
+
+        it('writes no checkForDevCert for a profile without a browser, where the C# extension does not check', async () => {
+            env.pick = 'Staging (no browser)';
+            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+            expect(startup()).not.toHaveProperty('checkForDevCert');
+        });
+
         it('cancelling the profile choice changes nothing', async () => {
             await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
             expect(fs.existsSync(launchJsonPath)).toBe(false);
@@ -536,5 +557,120 @@ describe('DebugConfigService: launch.json that is not ours (review A5-5, A5-6)',
         expect(result).toBe(false);
         expect(fs.readFileSync(tasksJsonPath, 'utf8')).toBe(tasksBefore);
         expect(env.warnings).toEqual([expect.stringContaining('launch.json has syntax errors')]);
+    });
+});
+
+describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
+    let launchJsonPath: string;
+    let projectPath: string;
+    const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0];
+
+    beforeEach(() => {
+        env.workspacePath = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'debugconfig-')));
+        env.warnings = [];
+        env.pick = undefined;
+        env.pickItems = undefined;
+        env.configuration = 'Debug';
+        env.installed = { microsoftCSharp: false, aspireExtension: false };
+        env.hintsShown = [];
+        fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
+        fs.mkdirSync(path.join(env.workspacePath, 'Shop.AppHost', 'Properties'), { recursive: true });
+        projectPath = path.join(env.workspacePath, 'Shop.AppHost', 'Shop.AppHost.csproj');
+        // dotnet new aspire-starter (Aspire 17.0.2)
+        fs.writeFileSync(projectPath, `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" /></ItemGroup>
+</Project>`);
+        fs.writeFileSync(path.join(env.workspacePath, 'Shop.AppHost', 'Properties', 'launchSettings.json'), JSON.stringify({
+            profiles: {
+                https: { commandName: 'Project', launchBrowser: true, applicationUrl: 'https://localhost:17245;http://localhost:15287' },
+                http: { commandName: 'Project', launchBrowser: true, applicationUrl: 'http://localhost:15287' },
+            },
+        }));
+        launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
+    });
+    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+
+    it('as a coreclr program the browser opens the dashboard logged in: its login URL with the token, not the first "Now listening on"', async () => {
+        env.pick = 'https';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+
+        expect(startup()).toMatchObject({ type: 'coreclr', launchSettingsProfile: 'https', program: '${workspaceFolder}/Shop.AppHost/bin/Debug/net10.0/Shop.AppHost.dll' });
+        expect(startup().serverReadyAction).toEqual({ action: 'openExternally', pattern: '\\bLogin to the dashboard at\\s+(https?://\\S+)', uriFormat: '%s' });
+        expect(startup().checkForDevCert).toBe(false);
+    });
+
+    it("with Microsoft's C# and Aspire extensions it is the Aspire extension's configuration, which debugs the services too", async () => {
+        env.installed = { microsoftCSharp: true, aspireExtension: true };
+        env.pick = 'https';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+
+        expect(startup()).toEqual({
+            name: 'Startup', type: 'aspire', request: 'launch', program: '${workspaceFolder}/Shop.AppHost/Shop.AppHost.csproj',
+            launchProfile: 'https', dashboardBrowser: 'openExternalBrowser', preLaunchTask: 'StartupPreBuild',
+        });
+        // The rest of the extension still sees the startup project, its framework and its profile
+        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        expect(DebugConfigService.getStartupLaunchProfile()).toBe('https');
+        expect(DebugConfigService.startLaunchProfile(projectPath)?.name).toBe('https');
+    });
+
+    it('keeps the chosen profile of an aspire configuration when it is rewritten, and marks it as the current one', async () => {
+        env.installed = { microsoftCSharp: true, aspireExtension: true };
+        env.pick = 'http';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+        await DebugConfigService.refreshStartupConfiguration();
+        expect(startup().launchProfile).toBe('http');
+
+        env.pick = 'https';
+        await DebugConfigService.chooseLaunchProfile(projectPath);
+        expect(env.pickItems?.map(item => item.description)).toEqual(['https://localhost:17245;http://localhost:15287', 'http://localhost:15287 (current)']);
+        expect(startup().launchProfile).toBe('https');
+    });
+
+    it('a refresh switches the configuration when the Aspire extension is installed or removed, keeping the profile', async () => {
+        env.pick = 'http';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+        expect(startup().type).toBe('coreclr');
+
+        env.installed = { microsoftCSharp: true, aspireExtension: true };
+        await DebugConfigService.refreshStartupConfiguration();
+        expect(startup()).toMatchObject({ type: 'aspire', launchProfile: 'http' });
+
+        env.installed = { microsoftCSharp: false, aspireExtension: true };
+        await DebugConfigService.refreshStartupConfiguration();
+        expect(startup()).toMatchObject({ type: 'coreclr', launchSettingsProfile: 'http' });
+    });
+
+    it('a profile given without asking wins over the one the previous startup project used (Add Aspire Orchestrator Support)', async () => {
+        env.pick = 'http';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+        env.pickItems = undefined;
+
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, false, 'https');
+
+        expect(env.pickItems).toBeUndefined();
+        expect(startup().launchSettingsProfile).toBe('https');
+    });
+
+    it('Set as Startup Project shows the Aspire hints (missing CLI, the Aspire extension); a refresh does not', async () => {
+        env.pick = 'https';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+        expect(env.hintsShown).toEqual([projectPath]);
+
+        await DebugConfigService.updateStartupConfiguration(projectPath, 'net10.0');
+        expect(env.hintsShown).toEqual([projectPath]);
+    });
+
+    it('a project that is no AppHost gets neither the aspire configuration nor the hints', async () => {
+        env.installed = { microsoftCSharp: true, aspireExtension: true };
+        fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>');
+        env.pick = 'https';
+        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
+
+        expect(startup().type).toBe('coreclr');
+        expect(startup().serverReadyAction.pattern).toContain('Now listening on');
+        expect(env.hintsShown).toEqual([]);
     });
 });

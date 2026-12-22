@@ -97,7 +97,7 @@ try {
             if (row.depth <= all[at].depth) break;
             if (row.depth === all.slice(at + 1)[0].depth) children.push(row.name);
         }
-        check('Shop.Web starts with Dependencies, Properties, wwwroot, then Pages', children.slice(0, 4).join(',') === 'Dependencies,Properties,wwwroot,Pages', JSON.stringify(children));
+        check('Shop.Web starts with Dependencies, Properties, wwwroot, then its folders A-Z (Data, Migrations, Models, Pages)', children.slice(0, 7).join(',') === 'Dependencies,Properties,wwwroot,Data,Migrations,Models,Pages', JSON.stringify(children));
         check('wwwroot shows a globe', /codicon-globe/.test(await iconOf('wwwroot')), await iconOf('wwwroot'));
     });
 
@@ -165,7 +165,7 @@ try {
         const shared = join(ws.folder, 'shared', 'Version.cs');
         mkdirSync(join(ws.folder, 'shared'), { recursive: true });
         writeFileSync(shared, 'namespace Shop;\npublic static class Version { public const string Value = "1.0"; }\n');
-        await contextMenu(win, tree, 'Shop.Core', ['Add Existing Item As Link...']);
+        await contextMenu(win, tree, 'Shop.Core', ['Add', 'Existing Item As Link...']);
         await answerFileDialog(win, shared);
         const csproj = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
         let xml = '';

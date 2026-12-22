@@ -2,7 +2,7 @@
 
 ## Startup project
 
-Right-click a project > **Set as Startup Project**. It is offered on projects that can be started: console, desktop, web, worker and Aspire host projects, not class libraries or test projects. The startup project is shown in **bold**.
+Right-click a project > **Set as Startup Project**. It is offered on projects that can be started: console, desktop, web, worker, Blazor WebAssembly and Aspire host projects, not class libraries or test projects. The startup project is shown in **bold**.
 
 The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started. To hide it, right-click the status bar and untick **Startup Project**.
 
@@ -12,7 +12,7 @@ Setting it writes two entries, keeping your other configurations and comments:
 - a `Startup` configuration in `.vscode/launch.json` (the program, its working folder, the launch profile, the browser), and
 - a `StartupPreBuild` task in `.vscode/tasks.json` that builds the project before each start.
 
-The extension writes both again when the startup project, its launch profile or framework, the active configuration or a setting they use changes. It rewrites only the properties it writes itself (in `Startup`: `name`, `type`, `request`, `program`, `args`, `launchSettingsProfile`, `cwd`, `console`, `stopAtEntry`, `preLaunchTask`, `serverReadyAction`, and `env` for the `mono` debugger; in `StartupPreBuild`: `label`, `command`, `type`, `args`, `options`, `presentation`, `problemMatcher`), and removes one of them the new entry doesn't need (`args` once a launch profile is chosen). Properties you add yourself, such as `"justMyCode": false`, `symbolOptions`, `requireExactSource`, `env`, `logging`, `sourceFileMap` or a task's `dependsOn`, stay, comments included, as Visual Studio keeps its debugging options (since version 1.4.0; earlier versions wrote the whole entry again and dropped them). A change to one of the extension's own properties is undone by the next rewrite. The `Startup` configuration is removed while a [startup profile](#startup-profiles-several-startup-projects) is active and written anew when you go back to a single startup project, so what you added to it is gone then.
+The extension writes both again when the startup project, its launch profile or framework, the active configuration or a setting they use changes. It rewrites only the properties it writes itself (in `Startup`: `name`, `type`, `request`, `program`, `args`, `launchSettingsProfile`, `cwd`, `console`, `stopAtEntry`, `preLaunchTask`, `serverReadyAction`, `checkForDevCert`, and `env` for the `mono` debugger; in `StartupPreBuild`: `label`, `command`, `type`, `args`, `options`, `presentation`, `problemMatcher`), and removes one of them the new entry doesn't need (`args` once a launch profile is chosen). Properties you add yourself, such as `"justMyCode": false`, `symbolOptions`, `requireExactSource`, `env`, `logging`, `sourceFileMap` or a task's `dependsOn`, stay, comments included, as Visual Studio keeps its debugging options (since version 1.4.0; earlier versions wrote the whole entry again and dropped them). A change to one of the extension's own properties is undone by the next rewrite. The `Startup` configuration is removed while a [startup profile](#startup-profiles-several-startup-projects) is active and written anew when you go back to a single startup project, so what you added to it is gone then.
 
 Commit them to give the team a default startup project, or add them to `.gitignore` to keep the choice personal (Visual Studio keeps it in `.vs/`, per user).
 
@@ -41,6 +41,44 @@ IIS Express, Docker and similar profiles don't apply.
 **Where the console goes.** The program's input and output are in a VS Code terminal. The setting `shinobi.debug.console` (see [Settings](settings.md#run--debug)) switches that to `externalTerminal`, a console window of its own as in Visual Studio's console applications, or to `internalConsole`, the Debug Console (which has no input). It applies to the next start: the `Startup` configuration in `launch.json` is rewritten when you change it, and the startup profiles use it when they start; a configuration you wrote yourself keeps its own `console`. With Microsoft's C# extension, `externalTerminal` on Windows gives the program a console window of its own, and breakpoints and Stop work as usual. The Open VSX C# extension (`muhammad-sammy.csharp`, VSCodium and other editors) ignores `console`: its debugger, netcoredbg, always shows the output in the Debug Console, without input, whatever the setting says.
 
 Start New Instance uses the project's first launch profile and newest framework; on the startup project, its chosen profile and framework. If the build fails, nothing starts.
+
+## Blazor WebAssembly
+
+As in Visual Studio, F5 on a Blazor WebAssembly app starts the app, opens a browser and debugs the app's code that runs in the browser: breakpoints in the `@code` of `.razor` components and in the client's `.cs` files hit, with the call stack and variables, next to the server's.
+
+- **A standalone app** (`dotnet new blazorwasm`, SDK `Microsoft.NET.Sdk.BlazorWebAssembly`) can be the startup project. F5 runs its development server with the chosen launch profile and opens the profile's page (`applicationUrl` with `launchUrl`).
+- **A Blazor Web App** with WebAssembly or Auto interactivity (`dotnet new blazor -int WebAssembly`): make the server project the startup project (the one that references `Microsoft.AspNetCore.Components.WebAssembly.Server`; its `.Client` project cannot be one, the server serves it). F5 debugs the server and its client in the browser at once. Components that are prerendered run on the server first, so a breakpoint in one can hit in the server too.
+
+The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug type (`"hosted": true` for a Blazor Web App's server). Both C# extensions have it.
+
+**The browser** must be based on Chromium, because the debugger reaches the app's .NET code through the Chrome DevTools protocol. The first one installed is used, in this order: Edge, Chrome, Chromium, Brave, Vivaldi, Opera. Edge and Chrome the C# extension starts itself; any other goes in as the JavaScript debugger's `runtimeExecutable` (in `browserConfig`). The browser starts with a profile of its own, without your bookmarks and extensions, and closes when debugging stops. Firefox and Safari cannot be used. Without any of these browsers, F5 starts only the app (a Blazor Web App's server in the debugger) and a message says that the browser's code is not debugged.
+
+**Ctrl+F5** and Start Without Debugging run the app without the debugger and open its page in your default browser, as for other web projects.
+
+**Stop** ends the app, as in Visual Studio. On Linux and macOS, a standalone .NET 11 app's development server (the Gateway) outlives the debugging that Microsoft's C# extension stops; the extension stops it then, so the next F5 gets the port.
+
+**With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs: with the default, the app did not start. With `false` it uses the app's debugging proxy (`/_framework/debug/ws-proxy`), and breakpoints hit.
+
+The .NET 11 templates no longer add that proxy: a standalone app is served by `Microsoft.AspNetCore.Components.Gateway` instead of `Microsoft.AspNetCore.Components.WebAssembly.DevServer`, and a Blazor Web App's server no longer calls `app.UseWebAssemblyDebugging()` (obsolete in .NET 11; Microsoft's C# extension debugs the browser's code through its own debugger instead). With the Open VSX C# extension and such an app, F5 starts the app without debugging its WebAssembly code (a Blazor Web App's server still in the debugger) and a message says so. Apps that still reference the DevServer package or call `UseWebAssemblyDebugging` keep debugging in the browser. With Microsoft's C# extension, both kinds of app are debugged.
+
+**What it needs:** a C# extension (either one; its `blazorwasm` debug type and VS Code's built-in JavaScript debugger do the work), the .NET SDK of the app, and a Chromium-based browser installed where the extension looks for it:
+
+| | Where the browser is looked for |
+|---|---|
+| Windows | `Program Files`, `Program Files (x86)` and your `AppData\Local` (Edge is always there, so Edge is used) |
+| macOS | `/Applications/<name>.app` (not `~/Applications`) |
+| Linux | `PATH`, by the names `microsoft-edge`, `google-chrome`, `chromium`, `chromium-browser`, `brave`, `brave-browser`, `vivaldi`, `opera` (with `-stable` for Edge, Chrome and Vivaldi). A Flatpak browser is not found under those names |
+
+The `Startup` configuration is written with the browser found when you set the startup project (and at each later rewrite, see [Startup project](#startup-project)); a browser installed later is used after Set as Startup Project again. The same applies to Start New Instance and to Blazor projects in a [startup profile](#startup-profiles-several-startup-projects).
+
+**Differences from Visual Studio:** there is no browser dropdown in the toolbar; the order above decides. To use another installed Chromium-based browser, edit `browser` / `browserConfig.runtimeExecutable` in the `Startup` entry (a later rewrite puts the found one back). Hot Reload of the browser's code while debugging is not available (see [Hot Reload](#hot-reload)).
+
+**When it doesn't work:**
+
+- *No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts ... without debugging its WebAssembly code*: install one of them (on Linux, on `PATH` under one of the names above), then Set as Startup Project again. The message comes once per project and session.
+- **Breakpoints in the client stay hollow (unbound):** with the Open VSX C# extension, check that `csharp.wasm.debug.useVSDbg` is `false` (the extension sets it only when you had not set it yourself, in the user or workspace settings).
+- **The browser opens but stays blank, or on the wrong page:** the page is the launch profile's `applicationUrl` with its `launchUrl`; check the profile (Properties > Debug) and that no other program uses its port.
+- **A Blazor Web App's server is debugged but not its client:** the server must reference `Microsoft.AspNetCore.Components.WebAssembly.Server` in its own project file (a reference that comes only from `Directory.Build.props` is not seen), and the client project must use the `Microsoft.NET.Sdk.BlazorWebAssembly` SDK.
 
 ## Startup profiles (several startup projects)
 
@@ -162,12 +200,55 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 - **Changes it cannot apply restart the app** ("rude edits", e.g. a new field in a struct, a changed method signature in some cases): the terminal says "Restart is needed to apply the changes", the app stops and starts again with a new process.
 - **Start it again** for the same project to restart it: the old terminal is closed first.
 - **Stop it by closing the terminal** (the trash icon of the terminal, or Ctrl+C in it). That stops `dotnet watch` and the app.
+- **When `dotnet watch` fails** (it exits with an error, e.g. a `global.json` asking for an SDK that is not installed, or a project it cannot load), its terminal stays open with the output and says "dotnet watch exited with code N. Press any key to close the terminal." (on Windows a negative code is also shown in hex, e.g. `-2147450725 (0x8000809B)`: dotnet found no SDK matching `global.json`). The terminal runs `dotnet watch` through `/bin/sh` on Linux and macOS and through Windows PowerShell (`powershell.exe`, no profile) on Windows; `dotnet watch` keeps the terminal as its console, so its keys (Ctrl+R) work.
 - **In a configuration other than Debug** the command line also has `-property:EnableHotReloadInRuntimeConfigDevFile=true` ([#72](https://github.com/hempe/vscode-dot-studio/issues/72)). Without it `dotnet watch` of SDK 11.0.101 ends at once with "An unexpected error occurred: System.Collections.Generic.KeyNotFoundException: The given key '1021' was not present in the dictionary" (a bug in `dotnet watch`, [dotnet/sdk#57358](https://github.com/dotnet/sdk/issues/57358)), and VS Code closes the terminal with only "terminated with exit code: 1". The property is what Debug builds get by default; it leaves `<App>.runtimeconfig.dev.json` in `bin/<Configuration>`, which the next normal build removes and `dotnet publish` never takes. SDK 10 does not know it. Pinning an SDK 10 with a `global.json` avoids the bug as well.
 - **No debugger.** Breakpoints do not hit in an app started this way.
 - .NET Framework projects (`net48`, also with Mono) are not supported by `dotnet watch`: a message says so; use Start Without Debugging.
 - The HTTPS development certificate is checked as with the other ways of starting (see below).
 
 **The difference from Visual Studio:** Visual Studio applies code changes inside an F5 debug session (its debugger applies them: Edit and Continue). Here neither C# extension's debugger can, which is why the command names `dotnet watch`: the .NET runtime refuses changes while a debugger is attached. Use F5 to debug and **Start with dotnet watch (Hot Reload)** to change a running app; while you debug, restart with Ctrl+Shift+F5 to run changed code. What was tried (2026-12-15, SDK 10.0.114): with Microsoft's C# extension (`ms-dotnettools.csharp` 11.10.7, debugger vsdbg) or the Open VSX one (`muhammad-sammy.csharp`, debugger netcoredbg 3.2.0-1) attached to the app `dotnet watch` runs, the next edit fails with "Assembly updates cannot be applied while a debugger is attached." and "Further changes won't be applied to this process."; the app keeps the old code until it restarts. Breakpoints in the changed lines are not bound with vsdbg and stop in the old code with netcoredbg. Once `dotnet watch` has applied an edit, neither debugger can attach to that process until it restarts. Only Visual Studio and Microsoft's C# Dev Kit, which this extension does not use, make the debugger apply changes.
+
+## .NET Aspire
+
+An Aspire solution (for example `dotnet new aspire-starter`) shows like any other: the AppHost, ServiceDefaults and the services. Right-click the AppHost > **Set as Startup Project** and pick its launch profile; F5 and Ctrl+F5 build and start the AppHost, which starts the dashboard and the services. Visual Studio's Aspire template makes the AppHost the startup project; here you choose it once, as for any solution. Stop ends the AppHost, the orchestrator (DCP) and every service.
+
+**The dashboard opens logged in.** With a launch profile that has `launchBrowser` (the templates' `https` and `http` do), the browser opens the dashboard with its login token once the AppHost logs "Login to the dashboard at ...". The first "Now listening on" an AppHost logs is the dashboard's own address, whose page asks for the token. The URL is also in the Debug Console or the terminal.
+
+**The Aspire CLI.** An AppHost of Aspire 17 or later builds only with the Aspire CLI (`aspire`) on PATH: without it the build fails with error ASPIRE009. The CLI is a .NET tool (package `Aspire.Cli`). When it is missing, Set as Startup Project, Add .NET Aspire Orchestrator Support... and a failed F5 build of such an AppHost ask to install it with **Install Globally**: `dotnet tool install -g Aspire.Cli --version <the AppHost's Aspire version>` (the newest one when the AppHost names no exact version), the same install as for the other tools the extension needs ([.NET tools](dotnet-tools.md)). Its folder (`~/.dotnet/tools`, `%USERPROFILE%\.dotnet\tools` on Windows) then goes onto PATH for this VS Code window, its terminals and its tasks, so the next build finds it without a restart; when VS Code was started before the folder was on PATH, the extension adds it at every start.
+
+Only a global install works: the build looks for `aspire` on PATH, and a tool installed for the repository (`dotnet-tools.json`) is not on PATH (it runs as `dotnet aspire`), so the build still fails with ASPIRE009 (checked with Aspire 17.0.2). Microsoft's install scripts work as well, see [get.aspire.dev](https://get.aspire.dev). AppHosts of Aspire 8, 9 and 13 build without the CLI. A project that sets `AspireCliPath` or `AspireCliBundlePath` is not checked.
+
+**The `http` profile.** The templates' `http` profile does not start as it is: the AppHost refuses an `http://` `applicationUrl` unless the profile's `environmentVariables` have `"ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true"`. Visual Studio shows the same error. Use `https`, or add the variable.
+
+**Breakpoints in the services.** The AppHost starts the services as processes of its own. Which of them the debugger stops in depends on the C# extension:
+
+| Installed | F5 on the AppHost | Breakpoints |
+|---|---|---|
+| Microsoft's C# extension and Microsoft's [Aspire extension](https://marketplace.visualstudio.com/items?itemName=microsoft-aspire.aspire-vscode) (`microsoft-aspire.aspire-vscode`) | the `Startup` configuration is the Aspire extension's (`"type": "aspire"`): it runs the AppHost through the Aspire CLI and starts every service in a debug session of its own | AppHost and services |
+| Microsoft's C# extension only | `coreclr`: the AppHost in the debugger, the services without it. A notification suggests the Aspire extension (**Install**, **Not Now**, **Don't Ask Again**) | AppHost only |
+| The Open VSX C# extension (`muhammad-sammy.csharp`) | `coreclr`, as above. The Aspire extension does not help here: it debugs .NET only with Microsoft's C# extension (it looks for the ID `ms-dotnettools.csharp`), and with the Open VSX one it runs everything without a debugger | AppHost only |
+
+C# Dev Kit is not needed for any of it. Installing or removing the Aspire extension rewrites the `Startup` configuration with the same launch profile; the profile picker, the status bar and the `StartupPreBuild` build stay as they are. With the Aspire extension the dashboard opens in the default browser when the profile has `launchBrowser`; otherwise its setting `aspire.dashboardBrowser` decides. Its own view (resources, logs, restart) is there too.
+
+**Project templates.** The Aspire templates are not part of the .NET SDK. After `dotnet new install Aspire.ProjectTemplates`, **Add > New Project...** lists them (Aspire Starter App, AppHost, ServiceDefaults, test projects).
+
+### Add .NET Aspire Orchestrator Support
+
+Visual Studio's **Add > .NET Aspire Orchestrator Support...**: right-click a web project (`Microsoft.NET.Sdk.Web`) or a worker (`Microsoft.NET.Sdk.Worker`) > **Add** > **.NET Aspire Orchestrator Support...**. It is not on the AppHost, on ServiceDefaults (`IsAspireSharedProject`), on libraries or on test projects.
+
+The first time, when the solution has no AppHost or no ServiceDefaults, it asks once and then:
+
+1. creates `<Solution>.ServiceDefaults` and `<Solution>.AppHost` next to the solution file with `dotnet new aspire-servicedefaults` and `dotnet new aspire-apphost` (a number is added when the name or the folder is taken), and adds them to the solution. ServiceDefaults gets the project's target framework, so the project can reference it; a project on an older framework than the installed templates make (Aspire 17's: .NET 10 and later) is refused before anything is created, with a message;
+2. registers the project in the AppHost's `AppHost.cs` (`Program.cs` in older AppHosts), before `builder.Build().Run();`. The resource name is the project name in lower case, with hyphens for dots (`Shop.Web` becomes `shop-web`), and a number when the AppHost uses it already. How it is registered follows the AppHost's Aspire version:
+   - Aspire 17 (the `Aspire.Hosting.Dotnet` package): by path, `builder.AddDotnetProject("shop-web", "../Shop.Web/Shop.Web.csproj");`
+   - Aspire 8 to 13 (the `Aspire.AppHost.Sdk` SDK): a project reference from the AppHost and `builder.AddProject<Projects.Shop_Web>("shop-web");`
+3. adds a reference from the project to ServiceDefaults;
+4. adds `builder.AddServiceDefaults();` after `WebApplication.CreateBuilder(...)` and, in a web project, `app.MapDefaultEndpoints();` before `app.Run();` in the project's `Program.cs`. A worker gets `AddServiceDefaults()` after `Host.CreateApplicationBuilder(...)` only. This works for the top-level `Program.cs` the templates write; anything else (a `Startup` class, `Host.CreateDefaultBuilder`) keeps its code, and a message names the lines to add by hand. The same message names the lines for an `AppHost.cs` or `Program.cs` that can't be written (read-only: a lock, file permissions);
+5. makes the new AppHost the startup project, with its first launch profile (`https` in the templates), and shows the Aspire hints of Set as Startup Project (the missing Aspire CLI, the Aspire extension).
+
+Run on a second project, it only registers it in the AppHost and does steps 3 and 4: no second AppHost, and the startup project stays. A project already registered is not added again. With several AppHosts or ServiceDefaults in the solution it asks which one.
+
+When the Aspire templates are missing it offers `dotnet new install Aspire.ProjectTemplates` (in Visual Studio they come with the Aspire workload). Creating the projects restores their packages, so it needs the NuGet feed.
 
 ## HTTPS development certificate
 
@@ -181,8 +262,84 @@ ASP.NET Core's `https://localhost` needs the HTTPS development certificate, and 
 - **.NET: Trust HTTPS Development Certificate** in the command palette does the same on demand: it says "The HTTPS development certificate is trusted." when it is, and trusts otherwise.
 - The setting `shinobi.debug.checkDevCertificate` (default on) switches the check on starts off.
 
-On Windows and macOS `dotnet dev-certs https --trust` opens the system's own confirmation. On Linux trusting is only partial: .NET's documentation says it sets up trust for the .NET tools (OpenSSL), not for browsers, which keep their own certificate stores and need manual steps that differ by distribution. After Trust Certificate the browser may keep warning on Linux; see [dotnet dev-certs](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs) and [Enforce HTTPS in ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl).
+On Windows and macOS `dotnet dev-certs https --trust` opens the system's own confirmation. On Windows and macOS the C# extension checks the certificate too, before a `coreclr` launch that opens the browser (`serverReadyAction`): with none trusted it shows a modal dialog of its own ("Create a trusted self-signed certificate?", Yes / More Information / Cancel), and the launch waits until it is answered. The configurations the extension writes (`Startup`, a startup profile's projects, Start New Instance) turn that check off with `"checkForDevCert": false` wherever they write a `serverReadyAction` (since 1.5.0), so the notification above is the only one and the start never waits; a launch configuration you wrote yourself is not changed, and it gets the C# extension's dialog unless you add `"checkForDevCert": false` to it. On Linux trusting is only partial: .NET's documentation says it sets up trust for the .NET tools (OpenSSL), not for browsers, which keep their own certificate stores and need manual steps that differ by distribution. After Trust Certificate the browser may keep warning on Linux; see [dotnet dev-certs](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs) and [Enforce HTTPS in ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl).
 
 ## While debugging
 
-Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section. Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+
+### Break on specific exceptions
+
+Visual Studio's Exception Settings window has no copy in VS Code. Its main uses, stopping when one type of exception is thrown and ignoring one that is thrown all the time, are a condition on the **All Exceptions** filter in the Breakpoints section:
+
+1. Open the Run and Debug view (Ctrl+Shift+D) and its **Breakpoints** section. The exception filters are the rows above your breakpoints, with a checkbox each.
+2. Right-click **All Exceptions** > **Edit Condition...**.
+3. Type the condition (forms below) and press Enter. VS Code keeps the condition per workspace and sends it with every debug session.
+4. Make sure **All Exceptions** is ticked.
+
+The condition takes full type names, namespace included:
+
+| Condition | Stops when |
+|---|---|
+| `System.InvalidOperationException` | an `InvalidOperationException` is thrown, nothing else |
+| `MyApp.OrderNotFoundException, System.InvalidOperationException` | one of the listed types is thrown. Separate the names with commas: with Microsoft's debugger a list separated by spaces only (`A B`) is refused ("Syntax error in condition") and it then stops on every exception |
+| `!System.Threading.Tasks.TaskCanceledException` | any exception is thrown except the listed types (a list may follow the `!`, comma-separated) |
+
+The program also stops on an unhandled exception, whatever the condition says.
+
+What the filters do depends on the C# extension's debugger:
+
+| | Microsoft's C# extension (`ms-dotnettools.csharp`, debugger vsdbg) | Open VSX C# extension (`muhammad-sammy.csharp`, debugger netcoredbg) |
+|---|---|---|
+| Filters in the Breakpoints section | **All Exceptions**, **User-Unhandled Exceptions** | **all**, **user-unhandled** |
+| On by default | User-Unhandled Exceptions (as in Visual Studio) | neither: an exception caught by library code (thrown from your lambda, swallowed by the library) does not stop |
+| Edit Condition... | works on both filters | greyed out (see below) |
+| `justMyCode` on (the default) | All Exceptions skips exceptions thrown inside libraries and the framework (code without symbols, or optimized) | no effect on **all**: exceptions thrown inside libraries and the runtime stop too |
+| `"justMyCode": false` | All Exceptions stops on those too; User-Unhandled Exceptions no longer stops at all | **all** the same as with it on; **user-unhandled** no longer stops at all |
+
+So to stop on a `FormatException` thrown inside a library (for example inside `int.Parse` called by a NuGet package), Microsoft's debugger needs `"justMyCode": false` as well as the condition.
+
+**netcoredbg:** the debugger applies a condition it is sent (types or `!` types, separated by commas or spaces), but its filters don't tell VS Code that they take one, so VS Code greys out **Edit Condition...** and there is no way to type it. Until netcoredbg announces it (listed under the roadmap's [upstream fixes](roadmap.md#upstream-fixes-we-can-contribute)), ticking **all** stops on every exception, including the ones thrown inside the runtime at start; tick **user-unhandled** for Visual Studio's default behaviour.
+
+**Setting `justMyCode`:** the extension has no setting for it and does not write it. Add `"justMyCode": false` to the `Startup` configuration in `.vscode/launch.json` (or to any other configuration):
+
+```jsonc
+{
+    "name": "Startup",
+    "type": "coreclr",
+    "request": "launch",
+    // ... the rest as the extension wrote it ...
+    "justMyCode": false
+}
+```
+
+It stays when the extension writes `Startup` again: when you set the startup project, pick a launch profile or a framework, rename the startup project, or change `shinobi.debug.console`, `shinobi.build.maxCpuCount` or `shinobi.build.reuseNodes` (since version 1.4.0, see [Startup project](#startup-project)). It is gone after a [startup profile](#startup-profiles-several-startup-projects) was active, which replaces `Startup`; in a startup profile, add it to the project entries (`<profile>: <project>`) instead, where it stays too.
+
+Checked on 2026-12-17 with VS Code 1.145.2 and `ms-dotnettools.csharp` 11.15.9, and with Code - OSS 1.138.0 and `muhammad-sammy.csharp` 11.10.5, on a .NET 10 console app.
+
+### Variable values in the editor
+
+While the debugger is stopped in C# code, the editor shows the values of the method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`, `name = "zebra"`), as Rider does, and updates them after each step. It works with both C# extensions, Microsoft's and the Open VSX one, without changing a setting:
+
+![Stopped on the return of Quote.For in Shop.Api: the values show at the ends of the lines, net = 18.00 and quantity = 12 on line 11, off = 1.800 on line 12, total = 16.200 on line 13](images/inline-values.png)
+
+```csharp
+public static void Main(string[] args)        args = {string[0]}
+{
+    var count = 41;                            count = 41
+    var name = "zebra";                        name = "zebra"
+    count++;                                   count = 41      <- stopped here
+```
+
+The values are those of the stopped method only: variables declared further down, variables of a loop or block that has ended, and members (`this.count`, `order.Total`) are not shown; hover a member or open the Variables section for those.
+
+- Turn it off with **`shinobi.debug.inlineValues`** (Options > Debugging > General > Show variable values in the editor). The C# extension's own behaviour is then back: none with Microsoft's; with the Open VSX one VS Code's own guess when `debug.inlineValues` is `on`.
+- VS Code's **`debug.inlineValues`** set to `off` turns inline values off for every language, these included.
+
+Selecting another frame in the Call Stack shows that frame's method with its values. Values come from the debugger's Locals as it formats them (`{string[0]}`, `Count = 3`), so they read like the Variables section.
+
+**No values show** when: the setting or `debug.inlineValues: "off"` turned them off; the stopped code is not in a `.cs` file open in the editor (a `.razor` file has none); the debugger has no locals for the frame (optimized Release code, code without symbols); or the name is not a local or parameter. Because it is a scan of the text, not the compiler, a value may be missing on unusual code (a local declared inside a deep expression); the Variables section always has them.
+
+**Visual Studio** shows variable values mainly in DataTips when you hover and in the Locals window; VS Code has both (hover, the Variables section) with either C# extension. The values at the end of the lines are an addition on top, as VS Code shows them for other languages.
+
+Why the extension does it: neither C# extension provides inline values. VS Code then guesses them by name only with `debug.inlineValues: "on"`, which works with the Open VSX extension's debugger (netcoredbg) but not with Microsoft's, whose debugger names variables with their type (`count [int]`), so VS Code's lookup by name finds none. This extension names the variables itself (a scan of the method, not a compiler) and takes the values from the debugger. Checked in December 2026 with VS Code 1.150 and both extensions (`ms-dotnettools.csharp` 11.10.7, `muhammad-sammy.csharp` 11.10.5).

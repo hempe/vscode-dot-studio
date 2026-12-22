@@ -22,17 +22,23 @@ const log = logger('launchFiles');
 
 /** The "Startup" configuration (and a startup profile's project configurations, see PROFILE_CONFIGURATION_KEYS) */
 const STARTUP_CONFIGURATION_KEYS = [
-    'name', 'type', 'request', 'program', 'args', 'launchSettingsProfile', 'cwd', 'console', 'stopAtEntry', 'preLaunchTask', 'serverReadyAction',
+    'name', 'type', 'request', 'program', 'args', 'launchSettingsProfile', 'cwd', 'console', 'stopAtEntry', 'preLaunchTask', 'serverReadyAction', 'checkForDevCert',
+    // blazorwasm (Blazor WebAssembly) and aspire (an AppHost through Microsoft's Aspire extension) write these: owned, so a switch to
+    // another startup project or debug type does not leave them behind as if the user had added them
+    'url', 'projectPath', 'hosted', 'browser', 'browserConfig', 'dotNetConfig', 'launchProfile', 'dashboardBrowser',
 ];
+
+/** Debug types whose `env` the extension writes (from the launch profile); with the others it is the user's */
+const ENV_OWNED_TYPES = ['mono', 'blazorwasm'];
 
 /**
  * The owned keys of a generated launch configuration of `type`, replacing `existing`. `env` is the launch profile's
- * environment only for the mono debugger (coreclr reads it from launchSettings.json), so it is the user's otherwise.
+ * environment only for the mono and blazorwasm debug types (coreclr reads it from launchSettings.json), so it is the user's otherwise.
  */
 export function launchConfigurationKeys(type: unknown, profileEntry = false): (existing: Record<string, unknown>) => readonly string[] {
     return existing => [
         ...STARTUP_CONFIGURATION_KEYS,
-        ...(type === 'mono' || existing.type === 'mono' ? ['env'] : []),
+        ...(ENV_OWNED_TYPES.includes(type as string) || ENV_OWNED_TYPES.includes(existing.type as string) ? ['env'] : []),
         ...(profileEntry ? ['noDebug', 'presentation'] : []),
     ];
 }

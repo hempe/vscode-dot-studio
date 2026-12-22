@@ -6,7 +6,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText, closeActiveEditor } from './lib.mjs';
 import { waitForCSharp, expectedFailure } from './lib-refactor.mjs';
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
@@ -92,7 +92,7 @@ export async function errorListLive(csharp) {
         await runCommand(win, 'View: Split Editor Right');
         await win.waitForTimeout(1500);
         check('Order.cs is open in two editors', await orderTabs() === 2, String(await orderTabs()));
-        await win.keyboard.press('Control+w');
+        await closeActiveEditor(win);
         await win.waitForTimeout(4000);
         check('one of them closed', await orderTabs() === 1, String(await orderTabs()));
         listed = await codes();

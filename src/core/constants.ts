@@ -1,5 +1,3 @@
-import { minimatch } from 'minimatch';
-
 /**
  * Common constants used throughout the .NET extension
  */
@@ -38,27 +36,36 @@ export const SYSTEM_DIRECTORIES = [
 const WINDOWS_SYSTEM_DIRECTORIES = ['windows', 'program files', 'program files (x86)', 'programdata', '$recycle.bin', 'system volume information'];
 const MACOS_SYSTEM_DIRECTORIES = ['/System', '/Library'];
 
-export const excludePatterns = SKIP_DIRECTORIES.map(dir => `**/${dir}/**`);
-
-export function isExcluded(filePath: string, workspaceRoot?: string): boolean {
+/**
+ * A watcher event to ignore: a file in a skipped folder (bin, obj, .git, packages...) below `root`, or a build or editor
+ * leftover by its extension. Only the folders below `root` count: the ones above it are where the user keeps the code
+ * (~/build/repo, ~/coverage/x, a project in a packages/ folder), and a file outside `root` or without one is judged by its
+ * extension only.
+ */
+export function isExcluded(filePath: string, root?: string): boolean {
     const path = require('path');
-    let relPath = filePath;
+    const relPath: string = root ? path.relative(root, filePath) : '';
+    const segments = relPath.split(/[\\/]/);
+    const below = relPath !== '' && segments[0] !== '..' && !path.isAbsolute(relPath);
+    const inSkippedFolder = below && segments.some(segment => SKIP_DIRECTORIES.includes(segment));
 
-    // If we have a workspace root, make path relative to it
-    if (workspaceRoot) {
-        relPath = path.relative(workspaceRoot, filePath);
-    }
-
-    // Check if path matches excluded directory patterns
-    const matchesDirectoryPattern = excludePatterns.some(pattern =>
-        minimatch(relPath, pattern, { dot: true })
-    );
-
-    // Check if file extension should be excluded
     const fileExtension = path.extname(filePath).toLowerCase();
-    const matchesFileExtension = SKIP_FILE_EXTENSIONS.includes(fileExtension);
+    return inSkippedFolder || SKIP_FILE_EXTENSIONS.includes(fileExtension);
+}
 
-    return matchesDirectoryPattern || matchesFileExtension;
+/**
+ * A solution, project, `Directory.*.props` or `launchSettings.json` file a window-wide watcher saw, to ignore: one in tooling
+ * output or metadata below `root` (bin, obj, node_modules, .git, .vs, .vscode), or a leftover by its extension. Folders like
+ * build, packages or coverage hold real project files (Nuke's `build/_build.csproj`, a monorepo's `packages/`), and the
+ * folders above `root` never count.
+ */
+export function isExcludedProjectFile(filePath: string, root?: string): boolean {
+    const path = require('path');
+    const relPath: string = root ? path.relative(root, path.dirname(filePath)) : '';
+    const segments = relPath.split(/[\\/]/);
+    const below = relPath !== '' && segments[0] !== '..' && !path.isAbsolute(relPath);
+    return (below && segments.some(segment => HARD_SKIP_DIRECTORIES.includes(segment)))
+        || SKIP_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());
 }
 /**
  * Check if a directory should be skipped during scanning

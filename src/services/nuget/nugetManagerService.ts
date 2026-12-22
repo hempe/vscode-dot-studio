@@ -18,7 +18,7 @@ import { UnloadedProjects } from '../solution/unloadedProjects';
 import { LocalNuGetPackage } from '../../webview/nuget-view/shared';
 import { collectTransitivePackages, readPackageGraphs } from './packageGraph';
 import { foldTransitiveIntoInstalled } from './transitiveFold';
-import { latestStable } from './projectFilePackages';
+import { newestAllowed } from './versionRange';
 import { projectFileKind } from '../../parsers/projectKind';
 
 const log = logger('NuGetManagerService');
@@ -176,7 +176,7 @@ export class NuGetManagerService {
      * Returns the final UI structure directly
      */
     static async getGroupedInstalledPackages(targetPath?: string, isProject: boolean = false, allProjects?: ProjectInfo[])
-        : Promise<(InstalledPackage & { projects: ProjectInfo[] })[]> {
+        : Promise<(InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] })[]> {
         try {
             // Get enriched installed packages (individual entries per project)
             const installedPackages = isProject
@@ -262,15 +262,10 @@ export class NuGetManagerService {
             const outdatedPackages: (UpdateablePackage & { projects: ProjectInfo[] })[] = [];
 
             for (const pkg of installedPackages) {
-                const currentVersion = pkg.currentVersion;
-                const latestVersion = pkg.versions
-                    ?.filter(VersionUtils.includePrerelease(includePrerelease))
-                    .sort(VersionUtils.compare)?.[0];
-
-                log.debug(`Package ${pkg.id}: current=${currentVersion}, latest=${latestVersion}, hasLatest=${!!latestVersion}`);
-
-                // Only a known version older than the latest: an unknown one ('') is not outdated, nor a newer one
-                if (VersionUtils.isOutdated(currentVersion, latestVersion)) {
+                // Each version written for the package (one per project, at most): as in Visual Studio an exact one ([4.1.0]) gets no update
+                // and a range only a version inside it. Only a known version older than that: an unknown one ('') is not outdated, nor a newer one
+                const written = pkg.versionsInUse.length > 0 ? pkg.versionsInUse : [pkg.currentVersion];
+                if (written.some(version => VersionUtils.isOutdated(version, newestAllowed(version, pkg.versions, includePrerelease)))) {
                     outdatedPackages.push(pkg as UpdateablePackage & { projects: ProjectInfo[] });
                 }
             }
@@ -289,8 +284,8 @@ export class NuGetManagerService {
     static async outdatedForTree(projectPath: string): Promise<{ id: string; latest: string }[]> {
         const outdated = await this.getGroupedOutdatedPackages(false, projectPath, true);
         return outdated.flatMap(pkg => {
-            // The same rule as the underline of an outdated version in a project file
-            const latest = latestStable(pkg.versions);
+            // The same rule as the underline of an outdated version in a project file, inside the range the project writes
+            const latest = newestAllowed(pkg.currentVersion, pkg.versions, false);
             return latest ? [{ id: pkg.id, latest }] : [];
         });
     }

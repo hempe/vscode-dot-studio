@@ -98,6 +98,8 @@ async function workspace({ vscode = true } = {}) {
         'Directory.Build.targets': '<Project>\n  <Target Name="LogBuild" AfterTargets="Build">\n    <WriteLinesToFile File="$(MSBuildThisFileDirectory)builds.log" Lines="$(MSBuildProjectName)" />\n  </Target>\n</Project>\n',
     });
     const slnx = join(ws.folder, 'Contoso.slnx');
+    // Without Shop.Api and Shop.Storefront: they come before Shop.Web, which must stay the first project that can be started (the fallback)
+    writeFileSync(slnx, readFileSync(slnx, 'utf8').replace(/ *<Project Path="src\/Shop\.(Api|Storefront)\/[^"]*" \/>\r?\n/g, ''));
     writeFileSync(slnx, readFileSync(slnx, 'utf8').replace('    <Project Path="src/Shop.Worker/Shop.Worker.csproj" />', '    <Project Path="src/Shop.Worker/Shop.Worker.csproj" />\n    <Project Path="src/Shop.Cli/Shop.Cli.csproj" />'));
     // One profile (no question on Set as Startup Project), on a free port, the browser opened when it listens
     writeFileSync(join(ws.folder, 'src/Shop.Web/Properties/launchSettings.json'), JSON.stringify({
@@ -334,6 +336,9 @@ const resetRun = (ws, s) => {
             const framework = tree.getByRole('button', { name: 'Target Framework or Startup Profile' });
             check('the framework dropdown shows the profile', await s.waitFor(async () => (await framework.innerText({ timeout: 3000 }).catch(() => '')).includes(PROFILE), 10), await framework.innerText({ timeout: 3000 }).catch(() => ''));
             check('launch.json has the Startup compound with both projects', await s.waitFor(async () => /"compounds"[\s\S]*"Startup"/.test(s.launchJson()) && s.launchJson().includes(`${PROFILE}: Shop.Cli`), 20), s.launchJson());
+            // Shop.Web opens the browser (serverReadyAction): the C# extension's own modal certificate check is off in its entry
+            const webEntry = s.launchJson().match(new RegExp(`\\{[^{}]*"name": "${PROFILE}: Shop\\.Web"[\\s\\S]*?"presentation"`))?.[0] ?? '';
+            check(`"${PROFILE}: Shop.Web" has "serverReadyAction" and "checkForDevCert": false`, webEntry.includes('"serverReadyAction"') && webEntry.includes('"checkForDevCert": false'), webEntry);
             const dropdown = await s.runAndDebug();
             console.log(`      Run and Debug: ${JSON.stringify(dropdown)}`);
             check('the Run and Debug dropdown shows Startup', dropdown.selected === 'Startup', JSON.stringify(dropdown));

@@ -11,7 +11,7 @@ Test projects of the solution show in VS Code's **Testing** view (the flask icon
 
 Which kind a project is, MSBuild decides (`IsTestingPlatformApplication`).
 
-A multi-targeted test project (`<TargetFrameworks>`) is tested for every target framework, as in Visual Studio: the Testing view shows one item per framework (`MyTests (net8.0)`, `MyTests (net10.0)`), each with its own discovery, run and results; Run Tests on the project runs all of them. Their builds run one after the other. Select Framework (which framework F5 starts) doesn't matter for tests. A framework whose runtime isn't installed shows the error of `dotnet` on its item. The **Shinobi .NET Studio** output lists the framework each item tests.
+A multi-targeted test project (`<TargetFrameworks>`) is tested for every target framework, as in Visual Studio: the Testing view shows one item per framework (`MyTests (net8.0)`, `MyTests (net10.0)`), each with its own discovery, run and results; Run Tests on the project runs all of them. Their builds run one after the other. Select Framework (which framework F5 starts) doesn't matter for tests. A framework whose runtime isn't installed says which runtime is missing on its item (see [A missing .NET runtime](#a-missing-net-runtime)). The **Shinobi .NET Studio** output lists the framework each item tests.
 
 ## .NET Framework test projects (net472, net48, ...)
 
@@ -78,6 +78,32 @@ The collector is the one the test project already references; nothing is added w
 After every build started by this extension (Ctrl+Shift+B, the context menu, F5) and when the solution loads, for projects that were built. The refresh button builds first.
 
 A test project that was never built shows *not built yet: Run or refresh builds it* next to its name. **Run All Tests** (or Run/Debug on the project) builds such projects, discovers their tests and then runs them, so the first run on a freshly cloned solution reports its results and fills the tree. If a result arrives for a test the tree doesn't have, the project is discovered again; results that still have no test are listed in the Test Results output instead of being dropped. A project whose discovery fails (a target framework whose .NET runtime is not installed, .NET Framework tests outside Windows without Mono) says why next to its name, *Discovering tests failed: ...* with the first line of the reason, and in full on the row below it.
+
+### When a test project changes
+
+The Testing view follows the project files without a build: an edit in VS Code or in another editor, a pull, a branch switch. Once the changes stop (a second without a new one, so a branch switch that touches many files is looked at once), MSBuild reads the changed test projects again, the others keep what they have:
+
+- **A framework taken out of `TargetFrameworks`:** its item goes. A framework added gets an item that says *not built yet* until a build or Run; the frameworks that are built keep their tests.
+- **A test package added** (or `IsTestProject`, `MSTest.Sdk`): the project is listed, *not built yet* until a build restores the package; then its tests appear. A project that loses its test packages leaves the view.
+- **A test project added to or removed from the solution** comes and goes with it.
+- **`Directory.Build.props` / `Directory.Build.targets`:** the test projects below the file are read again.
+- **A project file MSBuild cannot read** (a saved typo in the XML, an SDK that `global.json` asks for and that isn't installed, a missing import): the project stays in the view with its tests, and its item says *The project file cannot be read:* with MSBuild's first error line; the whole error is in the log (Output > Shinobi .NET Studio). Running them meanwhile fails at the build with the same error. Once the file is fixed and saved, the item recovers.
+
+Discovering tests needs the built test app, so nothing new is discovered before a build; an edit that only changes the source files shows after the next build, as before. Visual Studio's Test Explorer also finds tests from the build.
+
+What it needs and what it leaves out:
+
+- Reading a project again runs MSBuild (`dotnet msbuild`) on it, so it needs the .NET SDK the project uses, as a build does. The project is not built or restored.
+- Only project files (`*.csproj`, `*.fsproj`, `*.vbproj`, any `*.*proj`) and `Directory.Build.props` / `Directory.Build.targets` count. `Directory.Packages.props`, `global.json`, `.runsettings` and imported files with other names do not: after a change there, press the Testing view's refresh button, which builds and discovers again.
+- VS Code reports changes only for files inside the opened folder. A project the solution references from outside it (`..\Shared\Shared.Tests.csproj`) is read again after a build, not after an edit.
+
+### A missing .NET runtime
+
+A framework whose runtime isn't installed (a `net9.0` target on a machine with .NET 8 and 10) cannot run its tests. The item says which runtime is missing next to its name, *net9.0: the .NET 9.0 runtime is not installed*, and so does a run of its tests; `dotnet`'s own message (with the frameworks it found and the download link) stays in the Test Results output and the log. ASP.NET Core and Windows Desktop runtimes are named the same way (*the ASP.NET Core 8.0 runtime*, *the .NET Desktop 8.0 runtime*).
+
+To fix it, install that runtime (or the SDK of that version), or take the framework out of `TargetFrameworks`; `dotnet --list-runtimes` shows what is installed. The Testing view follows either without a reload: a removed framework's item goes at once, an installed runtime is used at the next refresh or run.
+
+![The Testing view: MSTestMtp (net9.0) says net9.0: the .NET 9.0 runtime is not installed](images/tests-missing-runtime.png)
 
 ## Output verbosity
 

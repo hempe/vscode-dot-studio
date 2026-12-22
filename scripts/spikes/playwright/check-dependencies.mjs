@@ -50,11 +50,14 @@ try {
 
     // Project onto Dependencies: Shop.Generators onto Shop.Web's Dependencies (the second Dependencies row in the tree)
     const centre = async (locator) => { await locator.scrollIntoViewIfNeeded(); const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    // Both rows scrolled into view and measured before the button goes down: scrolled while it was down (a target below the fold,
+    // as Shop.Web's Projects is in the shorter window on the Windows runner, under the Endpoints Explorer's header) no drag started
     const drag = async (from, to) => {
+        await to.scrollIntoViewIfNeeded();
         const a = await centre(from);
+        const b = await centre(to);
         await win.mouse.move(a.x, a.y, { steps: 3 });
         await win.mouse.down();
-        const b = await centre(to);
         await win.mouse.move(b.x, b.y - 3, { steps: 12 });
         await win.mouse.move(b.x, b.y, { steps: 4 });
         await win.waitForTimeout(300);
@@ -93,8 +96,9 @@ try {
     const projectsRow = await webProjects();
     await takeDragEvents(tree);
     await drag(row('Shop.Extra'), projectsRow);
-    const overProjects = await lastOver();
-    check('over Dependencies > Projects the pointer is link', overProjects?.name === 'Projects' && overProjects.effect === 'link', JSON.stringify(overProjects));
+    const projectsEvents = await takeDragEvents(tree);
+    const overProjects = projectsEvents.over.at(-1);
+    check('over Dependencies > Projects the pointer is link', overProjects?.name === 'Projects' && overProjects.effect === 'link', `${projectsEvents.starts} dragstart(s), last dragover ${JSON.stringify(overProjects)}`);
     check('a library dropped onto Projects is referenced', /ProjectReference Include="\.\.[\\/]Shop\.Extra[\\/]Shop\.Extra\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj')), csproj('Shop.Web/Shop.Web.csproj'));
     await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
 

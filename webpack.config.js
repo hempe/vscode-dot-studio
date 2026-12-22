@@ -14,6 +14,8 @@ module.exports = [
         output: {
             path: path.resolve(__dirname, 'out'),
             filename: 'extension.js',
+            // The features loaded when first used (src/features.ts): one file each, read by require() at their first import()
+            chunkFilename: 'chunks/[name].js',
             libraryTarget: 'commonjs2'
         },
         externals: {
@@ -32,7 +34,9 @@ module.exports = [
                         options: {
                             transpileOnly: false,
                             compilerOptions: {
-                                noEmitOnError: true
+                                noEmitOnError: true,
+                                // import() stays import() for webpack, which makes a chunk of it (commonjs would turn it into require())
+                                module: 'esnext'
                             }
                         }
                     }
@@ -56,12 +60,16 @@ module.exports = [
             'startup-view': './src/webview/startup-view/index.tsx',
             'properties-view': './src/webview/properties-view/index.tsx',
             'refactor-view': './src/webview/refactor-view/index.tsx',
-            'error-list': './src/webview/error-list/index.tsx'
+            'error-list': './src/webview/error-list/index.tsx',
+            'resx-view': './src/webview/resx-view/index.tsx',
+            'scaffold-wizard': './src/webview/scaffold-wizard/index.tsx'
         },
         output: {
             path: path.resolve(__dirname, 'out/webview'),
             filename: '[name]/bundle.js'
         },
+        // Webviews load from disk inside VS Code; webpack's 244 KiB default is for websites. Still warns on a real blow-up
+        performance: { maxAssetSize: 512 * 1024, maxEntrypointSize: 512 * 1024 },
         resolve: {
             extensions: ['.tsx', '.ts', '.js', '.jsx']
         },

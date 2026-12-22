@@ -26,7 +26,7 @@ for (const kind of ['slnx', 'sln']) {
         await part(`[${kind}] solution folders`, async () => {
             const before = solutionText(ws);
             for (const name of ['src', 'SRC']) {
-                await contextMenu(win, tree, 'Contoso', ['Add Solution Folder']);
+                await contextMenu(win, tree, 'Contoso', ['Add', 'New Solution Folder']);
                 await answerInput(win, name);
                 const toast = await waitForToast(win, /already exists/, 10);
                 check(`[${kind}] Add Solution Folder "${name}" next to src: an error`, !!toast, JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
@@ -37,7 +37,7 @@ for (const kind of ['slnx', 'sln']) {
             check(`[${kind}] Rename tests to src: an error`, !!await waitForToast(win, /already|exists|taken/i, 10), JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
             check(`[${kind}] and the file is unchanged`, solutionText(ws) === before);
             await clearToasts(win);
-            await contextMenu(win, tree, 'tests', ['Add Solution Folder']);
+            await contextMenu(win, tree, 'tests', ['Add', 'New Solution Folder']);
             await answerInput(win, 'src');
             await win.waitForTimeout(2500);
             const after = solutionText(ws);

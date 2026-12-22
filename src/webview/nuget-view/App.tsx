@@ -20,6 +20,9 @@ import { VersionUtils } from '../../services/shared/versionUtils';
 import { NuGetViewData, UICmd } from '../../types/commands/ui';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { OpenAt, openAtTarget } from './openAt';
+import { LateSources, withLateSources, withSourceVersions } from './sourceVersions';
+import { baseVersion } from '../../services/nuget/versionRange';
+import { offeredVersions, packageRowContext, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
 
 const log = logger('NuGetReact');
 
@@ -76,6 +79,8 @@ export const App: React.FC = () => {
     const [consolidateLoaded, setConsolidateLoaded] = useState(false);
     const [selectedPackage, setSelectedPackage] = useState<LocalNuGetPackage | null>(null);
     const selectedPackageRef = useRef<LocalNuGetPackage | null>(null);
+    /** Feeds that answered after a list was read, by package id: also joined into the lists that come later (until Refresh) */
+    const lateSourcesRef = useRef(new Map<string, LateSources>());
     // The packages the running consolidation was asked for: its end unticks these, not one ticked since
     const consolidating = useRef<Set<string>>(new Set());
 
@@ -95,7 +100,6 @@ export const App: React.FC = () => {
     const [requestedReadmes, setRequestedReadmes] = useState<Set<string>>(new Set());
 
     // Helper function to determine if a version is prerelease using semver
-    const includePrereleaseFn = (includePrerelease: boolean): (versions: string) => boolean => VersionUtils.includePrerelease(includePrerelease);
     const compare = (a: string, b: string): number => VersionUtils.compare(a, b);
     const isPrerelease = (version: string): boolean => VersionUtils.isPrerelease(version);
 
@@ -118,31 +122,36 @@ export const App: React.FC = () => {
         const current = currentVersion || 'Unknown';
         const latest = latestVersion || 'Unknown';
 
-        // Handle version ranges like "[2.0.3, )" by extracting the actual version
-        const cleanCurrent = current.replace(/[\[\(\),\s]/g, '').split(',')[0] || current;
-        const cleanLatest = latest.replace(/[\[\(\),\s]/g, '').split(',')[0] || latest;
+        // A version range ("[2.0.3, )", "[3.0,4.0)") shows as its lower bound
+        const cleanCurrent = baseVersion(current) || current;
+        const cleanLatest = baseVersion(latest) || latest;
 
         return `v${cleanCurrent} → v${cleanLatest}`;
     };
 
     // Helper function to get version change text for Updates tab
     const getVersionChangeText = (pkg: LocalNuGetPackage): string => {
-        return formatVersionDisplay(
-            pkg.currentVersion,
-            pkg.versions?.filter(includePrereleaseFn(includePrerelease))
-                .sort(compare)[0]);
+        // The newest version inside the range the project writes (all of them for a plain version)
+        return formatVersionDisplay(pkg.currentVersion, updateTarget(pkg, includePrerelease));
     };
 
+    // The package source of Installed, Updates and Consolidate ('' = all), one choice for the three as Visual Studio's one dropdown. Updates and
+    // Consolidate show the packages that feed has (the ones to update from your own feed, say); Installed lists every package, with that feed's versions
+    const [listSource, setListSource] = useState('');
     // Compute filtered package lists
-    const filteredPackages = filterPackages(ensureArray(data.installedPackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter));
-    const filteredTransitive = filterPackages(ensureArray(data.transitivePackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter));
+    const filteredPackages = filterPackages(ensureArray(data.installedPackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter))
+        .map(pkg => withSourceVersions(pkg, listSource));
+    const filteredTransitive = filterPackages(ensureArray(data.transitivePackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter))
+        .map(pkg => withSourceVersions(pkg, listSource));
     // The transitive section starts collapsed; with Vulnerable or Deprecated on it is open, or the flagged ones in it would stay out of sight
     const advisoryFilterActive = advisoryFilter.vulnerable || advisoryFilter.deprecated;
     const transitiveShown = transitiveExpanded || advisoryFilterActive;
-    // The feed Updates and Consolidate show packages of ('' = all): the ones to update from your own feed, say
-    const [listSource, setListSource] = useState('');
     const fromListSource = (pkg: LocalNuGetPackage) => !listSource || (pkg.sourceNames ?? (pkg.sourceName ? [pkg.sourceName] : [])).includes(listSource);
-    const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource);
+    // With a source chosen, Updates offers that feed's newest version (as Visual Studio): a package it has no newer version of is not listed
+    const fromChosenFeed = (pkg: LocalNuGetPackage) => pkg.sourceVersions ? withSourceVersions(pkg, listSource) : pkg;
+    const hasUpdate = (pkg: LocalNuGetPackage) => VersionUtils.isOutdated(pkg.currentVersion, updateTarget(pkg, includePrerelease));
+    const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource).map(fromChosenFeed)
+        .filter(pkg => !listSource || !pkg.sourceVersions || hasUpdate(pkg));
 
     // Fetch data when includePrerelease changes
     useEffect(() => {
@@ -165,8 +174,16 @@ export const App: React.FC = () => {
                     // One request for a burst of data messages (an install sends several)
                     clearTimeout(advisoryTimer.current);
                     advisoryTimer.current = setTimeout(() => sendToBackend({ type: 'getPackageAdvisories' }), 800);
-                    // Backend now sends properly grouped data
-                    const safeData = message.payload;
+                    // Backend now sends properly grouped data; with the feeds that answered late (a list read before their answer came
+                    // would lose them: the answer can come before the list does)
+                    const late = [...lateSourcesRef.current.values()];
+                    const safeData = late.length === 0 ? message.payload : {
+                        ...message.payload,
+                        installedPackages: withLateSources(message.payload.installedPackages, late),
+                        transitivePackages: withLateSources(message.payload.transitivePackages, late),
+                        updatesAvailable: withLateSources(message.payload.updatesAvailable, late),
+                        consolidatePackages: message.payload.consolidatePackages && withLateSources(message.payload.consolidatePackages, late),
+                    };
 
                     log.debug('NuGet React: Processed installed packages:', safeData.installedPackages);
                     log.debug('NuGet React: Processed consolidate packages:', safeData.consolidatePackages);
@@ -259,6 +276,22 @@ export const App: React.FC = () => {
                 case 'packageAdvisories':
                     setAdvisories(message.payload.advisories);
                     break;
+                case 'packageSourceVersions': {
+                    // A feed that answered after the lists were read: its versions for the Package source dropdown
+                    const late = message.payload.packages;
+                    for (const entry of late) {
+                        lateSourcesRef.current.set(entry.id.toLowerCase(), entry);
+                    }
+                    setData(prev => ({
+                        ...prev,
+                        installedPackages: withLateSources(prev.installedPackages, late),
+                        transitivePackages: withLateSources(prev.transitivePackages, late),
+                        updatesAvailable: withLateSources(prev.updatesAvailable, late),
+                        consolidatePackages: prev.consolidatePackages && withLateSources(prev.consolidatePackages, late),
+                    }));
+                    setSelectedPackage(prev => prev ? withLateSources([prev], late)[0] : prev);
+                    break;
+                }
                 case 'packageIcon':
                     if (message.payload.packageId && message.payload.version) {
                         const iconKey = `${message.payload.packageId}@${message.payload.version}`;
@@ -430,12 +463,12 @@ export const App: React.FC = () => {
 
     // Central Package Management: where the selected package's version comes from
     const centralNoteBlock = (pkg: LocalNuGetPackage) => {
-        const note = centralNote(pkg, data.projects);
-        return note && (
-            <div style={{ fontSize: '12px', color: 'var(--vscode-descriptionForeground)', marginBottom: '12px' }}>
+        const notes = [centralNote(pkg, data.projects), rangeNote(pkg)].filter(Boolean);
+        return notes.map(note => (
+            <div key={note} style={{ fontSize: '12px', color: 'var(--vscode-descriptionForeground)', marginBottom: '12px' }}>
                 {note}
             </div>
-        );
+        ));
     };
 
     const handleUninstallPackage = (pkg: LocalNuGetPackage, projects: string[]) => {
@@ -567,10 +600,10 @@ export const App: React.FC = () => {
             return [{ label: pkg.currentVersion, value: pkg.currentVersion }];
         }
 
-        // Filter versions based on prerelease setting
-        let filteredVersions = pkg.versions;
+        // Filter versions based on prerelease setting; a blocked or ranged reference offers only the versions its range allows
+        let filteredVersions = offeredVersions(pkg, pkg.versions);
         if (!includePrerelease) {
-            filteredVersions = pkg.versions.filter(version => !isPrerelease(version));
+            filteredVersions = filteredVersions.filter(version => !isPrerelease(version));
         }
 
         // Sort versions in descending order (newest first) using semver
@@ -640,7 +673,9 @@ export const App: React.FC = () => {
 
     const handleBulkUpdate = () => {
         // Selected is selected: a ticked package a filter hides is updated too
-        const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected);
+        // the chosen feed's versions where that feed has an update; a ticked package the source hides keeps the versions it was ticked with
+        const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected)
+            .map(pkg => { const chosen = fromChosenFeed(pkg); return hasUpdate(chosen) ? chosen : pkg; });
         if (selectedPackages.length > 0) {
             setLoading(true);
             sendToBackend({
@@ -767,6 +802,7 @@ export const App: React.FC = () => {
 
     // The refresh button: the feeds' caches are dropped and the lists are read again (Browse searches again too)
     const refresh = () => {
+        lateSourcesRef.current.clear();
         sendToBackend({ type: 'refreshNuGet', payload: { includePrerelease } });
         setErrorMessage(null);
         setConsolidateLoaded(false);
@@ -783,7 +819,7 @@ export const App: React.FC = () => {
     );
     const sourceOptions = [{ value: '', label: t('All') }, ...[...(data.sources ?? [])].map(source => ({ value: source.name, label: source.name }))];
 
-    // Package source for Updates and Consolidate: filters the lists to the packages that feed gives (no new search)
+    // Package source for Installed, Updates and Consolidate: Updates and Consolidate show the packages that feed gives, Installed its versions (no new search)
     const listSourceSelect = (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <label htmlFor="nuget-list-source" style={{ fontSize: '13px', color: 'var(--vscode-foreground)' }}>{t('Package source:')}</label>
@@ -793,7 +829,7 @@ export const App: React.FC = () => {
     );
 
     const browseView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search Input */}
             <div style={{
                 paddingBottom: '12px',
@@ -904,7 +940,7 @@ export const App: React.FC = () => {
     );
 
     const installedView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search and Filter */}
             <div style={{
                 paddingBottom: '12px',
@@ -920,7 +956,8 @@ export const App: React.FC = () => {
                         style={{ flex: 1 }}
                     />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {listSourceSelect}
                     <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
                     <LabelledCheckbox checked={advisoryFilter.vulnerable} onChange={vulnerable => setAdvisoryFilter(prev => ({ ...prev, vulnerable }))} disabled={initializing}>{t('Vulnerable')}</LabelledCheckbox>
                     <LabelledCheckbox checked={advisoryFilter.deprecated} onChange={deprecated => setAdvisoryFilter(prev => ({ ...prev, deprecated }))} disabled={initializing}>{t('Deprecated')}</LabelledCheckbox>
@@ -930,7 +967,7 @@ export const App: React.FC = () => {
 
             <TwoPanel
                 onKeyDown={handleKeyDown}
-                selection={selectedPackage}
+                selection={selectedPackage && withSourceVersions(selectedPackage, listSource)}
                 left={(
                     <>
                 <PackageList
@@ -946,6 +983,8 @@ export const App: React.FC = () => {
                     onPackageSelect={selectPackageWithDetails}
                     getPackageIconUrl={getPackageIconUrl}
                     title={t('Top-level packages')}
+                    getRowContext={packageRowContext}
+                    isBlocked={updatesBlocked}
                 />
                 {filteredTransitive.length > 0 && (
                     <PackageList
@@ -1013,7 +1052,7 @@ export const App: React.FC = () => {
     );
 
     const updatesView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search and Filter */}
             <div style={{
                 paddingBottom: '12px',
@@ -1065,7 +1104,7 @@ export const App: React.FC = () => {
 
             <TwoPanel
                 onKeyDown={handleKeyDown}
-                selection={selectedPackage}
+                selection={selectedPackage && fromChosenFeed(selectedPackage)}
                 left={(
                 <PackageList
                     getAdvisory={advisoryOf}
@@ -1082,6 +1121,8 @@ export const App: React.FC = () => {
                     showUpdateInfo={true}
                     getVersionChangeText={getVersionChangeText}
                     title={t('Updates')}
+                    getRowContext={packageRowContext}
+                    isBlocked={updatesBlocked}
                     showCheckboxes={true}
                     onPackageToggle={handlePackageToggle}
                 />
@@ -1238,7 +1279,7 @@ export const App: React.FC = () => {
     );
 
     const consolidateView = (
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
             {/* Search and Filter */}
             <div style={{
                 paddingBottom: '12px',
@@ -1364,7 +1405,7 @@ export const App: React.FC = () => {
                 .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
                 .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
                 .nuget-panels .vscrui-panels__views { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; }
+                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; min-width: 0; }
                 .nuget-panels [role="tab"][aria-selected="true"] {
                     border-bottom: 2px solid var(--vscode-focusBorder) !important;
                 }

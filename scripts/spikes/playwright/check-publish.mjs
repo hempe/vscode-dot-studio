@@ -4,7 +4,7 @@
 // ignored it and put the files into the default folder while the tab named PublishUrl's).
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const profiles = join(ws.folder, 'src/Shop.Web/Properties/PublishProfiles');
@@ -89,7 +89,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
   </PropertyGroup>
 </Project>
 `);
-        await win.keyboard.press('Control+w');
+        await closeActiveEditor(win);
         await win.waitForTimeout(800);
         await open();
         check('the Visual Studio profile shows in the tab', await until(async () => /VSProfile/.test(await body()), 20), (await body()).slice(0, 300));

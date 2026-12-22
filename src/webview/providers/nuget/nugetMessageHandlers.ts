@@ -9,6 +9,7 @@ import { changePackageVersions, consolidatePackages, uninstallPackages } from '.
 import { BackendCmd, BulkConsolidatePackagesCmd, BulkUpdatePackagesCmd, InstallPackageCmd, SearchPackagesCmd, UnInstallPackageCmd } from '../../../types/commands/backend';
 import { NuGetViewData } from '../../../types/commands/ui';
 import { VersionUtils } from '../../../services/shared/versionUtils';
+import { isBlockedVersion, newestAllowed } from '../../../services/nuget/versionRange';
 import { solutionWorkspaceFolder } from '../../../services/solution/workspaceFolders';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
@@ -328,10 +329,24 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
         log.debug(`Bulk updating ${packages.length} packages`);
 
         // One change per package (central versions are edited once, not once per project), one confirmation for all
+        // Per project the newest version its reference allows, as Visual Studio offers: none for a blocked one ([3.0.0]), one inside a range
         const changes = packages.flatMap(pkg => {
-            const version = pkg.versions?.filter(VersionUtils.includePrerelease(message.payload.includePrerelease)).sort(VersionUtils.compare)[0];
-            const projects = context.type === 'project' ? [context.target] : (pkg.projects ?? []).map(project => project.path);
-            return version && projects.length > 0 ? [{ id: pkg.id, version, projects }] : [];
+            const projects = context.type === 'project'
+                ? [{ path: context.target, written: pkg.currentVersion }]
+                : (pkg.projects ?? []).map(project => ({
+                    path: project.path,
+                    written: project.packages?.find(installed => installed.id.toLowerCase() === pkg.id.toLowerCase())?.currentVersion ?? pkg.currentVersion,
+                }));
+            const byVersion = new Map<string, string[]>();
+            for (const { path: projectPath, written } of projects) {
+                const version = newestAllowed(written, pkg.versions, message.payload.includePrerelease);
+                // A version not known ('', none sent, a $(property)) is updated to the newest, as before; a known one only when that is newer
+                const known = !!written && /^\s*[[(\d]/.test(written);
+                if (version && !isBlockedVersion(written) && (!known || VersionUtils.isOutdated(written, version))) {
+                    byVersion.set(version, [...(byVersion.get(version) ?? []), projectPath]);
+                }
+            }
+            return [...byVersion].map(([version, paths]) => ({ id: pkg.id, version, projects: paths }));
         });
 
         // Show progress notification

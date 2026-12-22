@@ -1,20 +1,42 @@
 /** The project file without its XML comments: a commented-out element must not count (their #35) */
 const withoutComments = (xml: string) => xml.replace(/<!--[\s\S]*?-->/g, '');
 
-/** SDKs whose projects build an executable without setting `OutputType` */
-const EXECUTABLE_SDKS = /^(Microsoft\.NET\.Sdk\.(Web|Worker)|Aspire\.AppHost\.Sdk)(\/|$)/i;
+const BLAZOR_WEBASSEMBLY_SDK = /^Microsoft\.NET\.Sdk\.BlazorWebAssembly(\/|$)/i;
 
-/** The SDKs of a project file, from `<Project Sdk="...">` and `<Sdk Name="..." />` */
-function projectSdks(projectXml: string): string[] {
+/** The WebAssembly client of a Blazor Web App: its assets are served by the server project, it does not start by itself */
+const isHostedClient = (projectXml: string) => /<StaticWebAssetProjectMode>\s*Default\s*<\/StaticWebAssetProjectMode>/i.test(projectXml);
+
+/** SDKs whose projects build an executable without setting `OutputType` */
+const EXECUTABLE_SDKS = /^(Microsoft\.NET\.Sdk\.(Web|Worker|BlazorWebAssembly)|Aspire\.AppHost\.Sdk)(\/|$)/i;
+
+/** The SDKs of a project file, from `<Project Sdk="...">` and `<Sdk Name="..." />` (either quote) */
+export function projectSdks(projectXml: string): string[] {
     return [
-        ...[...projectXml.matchAll(/<Project\b[^>]*\bSdk\s*=\s*"([^"]+)"/gi)].flatMap(m => m[1].split(';')),
-        ...[...projectXml.matchAll(/<Sdk\b[^>]*\bName\s*=\s*"([^"]+)"/gi)].map(m => m[1]),
+        ...[...projectXml.matchAll(/<Project\b[^>]*\bSdk\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].flatMap(m => (m[1] ?? m[2]).split(';')),
+        ...[...projectXml.matchAll(/<Sdk\b[^>]*\bName\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map(m => m[1] ?? m[2]),
     ].map(sdk => sdk.trim());
 }
 
 /** Whether a project file uses the web SDK (ASP.NET Core) */
 export function isWebProject(projectXml: string): boolean {
     return projectSdks(withoutComments(projectXml)).some(sdk => /^Microsoft\.NET\.Sdk\.Web(\/|$)/i.test(sdk));
+}
+
+/**
+ * Whether the project runs Blazor WebAssembly code in the browser, which the C# extension's `blazorwasm` debug type debugs:
+ * `standalone` (the Blazor WebAssembly SDK, served by its development server through `dotnet run`), `hosted` (a web project
+ * serving a WebAssembly client: the server of a Blazor Web App with WebAssembly or Auto interactivity, or of an ASP.NET Core
+ * hosted app; it references Microsoft.AspNetCore.Components.WebAssembly.Server), `client` (the WebAssembly project such a server
+ * serves: the Blazor WebAssembly SDK with `StaticWebAssetProjectMode` Default, as `dotnet new blazor` writes it), undefined for anything else
+ */
+export function blazorWebAssemblyKind(xml: string): 'standalone' | 'hosted' | 'client' | undefined {
+    const projectXml = withoutComments(xml);
+    const sdks = projectSdks(projectXml);
+    if (sdks.some(sdk => BLAZOR_WEBASSEMBLY_SDK.test(sdk))) {
+        return isHostedClient(projectXml) ? 'client' : isExecutableProject(projectXml) ? 'standalone' : undefined;
+    }
+    const servesClient = /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Microsoft\.AspNetCore\.Components\.WebAssembly\.Server["']/i.test(projectXml);
+    return servesClient && isWebProject(projectXml) && isExecutableProject(projectXml) ? 'hosted' : undefined;
 }
 
 /**
@@ -30,6 +52,10 @@ export function isExecutableProject(xml: string): boolean {
         || /<PackageReference\b[^>]*\bInclude\s*=\s*"Microsoft\.NET\.Test\.Sdk"/i.test(projectXml)
         || sdks.some(sdk => /^MSTest\.Sdk(\/|$)/i.test(sdk));
     if (isTestProject) {
+        return false;
+    }
+    // The Blazor WebAssembly SDK builds an Exe, also for the client of a Blazor Web App, which only its server starts
+    if (sdks.some(sdk => BLAZOR_WEBASSEMBLY_SDK.test(sdk)) && isHostedClient(projectXml)) {
         return false;
     }
 

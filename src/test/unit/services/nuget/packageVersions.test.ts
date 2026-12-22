@@ -78,6 +78,21 @@ describe('NuGet data of a solution with Central Package Management', () => {
         expect((await NuGetManagerService.getGroupedOutdatedPackages(false, 'Central.slnx', false, [])).map(pkg => pkg.id)).toEqual(['Serilog']);
     });
 
+    test('as Visual Studio: an exact version ([4.1.0]) gets no update, a range only one inside it', async () => {
+        const web = path.resolve('/repo/Web/Web.csproj');
+        const versions = ['5.0.0', '4.2.0', '4.1.0'];
+        jest.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
+            { id: 'Blocked', currentVersion: '[4.1.0]', projectPath: appPath, projectName: 'App', versions },
+            { id: 'Constrained', currentVersion: '[4.1.0,5.0)', projectPath: appPath, projectName: 'App', versions },
+            { id: 'Nothing.Inside', currentVersion: '[4.2.0,5.0)', projectPath: appPath, projectName: 'App', versions },
+            // blocked in one project, not in the other: offered for the other one
+            { id: 'Half', currentVersion: '[4.1.0]', projectPath: appPath, projectName: 'App', versions },
+            { id: 'Half', currentVersion: '4.1.0', projectPath: web, projectName: 'Web', versions },
+        ]);
+        const offered = await NuGetManagerService.getGroupedOutdatedPackages(false, 'Central.slnx', false, []);
+        expect(offered.map(pkg => pkg.id).sort()).toEqual(['Constrained', 'Half']);
+    });
+
     test('Consolidate ignores unknown versions', () => {
         const info = { name: 'App', path: appPath, framework: 'net8.0', packages: [] };
         const flat = [
@@ -103,6 +118,24 @@ describe('withVersionSources (project context: dotnet list, marked from the eval
         ];
         expect(withVersionSources(listed, evaluated).map(pkg => pkg.versionSource)).toEqual(['override', 'global', undefined]);
         expect(withVersionSources(listed, undefined)).toBe(listed);
+    });
+
+    test('the version is MSBuild\'s: dotnet list names the PackageVersion of a Directory.Packages.props for a project that turned CPM off', async () => {
+        const legacy = path.resolve('/repo/Legacy/Legacy.csproj');
+        const evaluated = { references: [{ id: 'Polly', version: '[8.0.0]', source: 'project', versionFile: legacy }] } as unknown as ProjectPackages;
+        const listed = [
+            { id: 'Polly', currentVersion: '8.1.0', projectPath: legacy, projectName: 'Legacy' },
+            { id: 'Polly.Core', currentVersion: '8.0.0', projectPath: legacy, projectName: 'Legacy', transitivePackage: true },
+        ];
+        expect(withVersionSources(listed, evaluated).map(pkg => pkg.currentVersion)).toEqual(['[8.0.0]', '8.0.0']);
+
+        // and the project's manager lists it so
+        jest.spyOn(PackageInstalledService, 'getProjectPackages').mockResolvedValue(listed);
+        const { ProjectItemsService } = jest.requireActual('../../../../services/project/items/projectItemsService');
+        jest.spyOn(ProjectItemsService.instance, 'evaluatePackages').mockResolvedValue(evaluated);
+        const { PackageSharedService } = jest.requireActual('../../../../services/nuget/packageSharedService');
+        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
+        expect((await PackageInstalledService.getProjectPackagesWithMetadata(legacy))[0].currentVersion).toBe('[8.0.0]');
     });
 
     test('a reference written in a props file is marked inherited, from the evaluation and from the dependencies', async () => {

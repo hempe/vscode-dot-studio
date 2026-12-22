@@ -26,10 +26,17 @@ describe('registerNativeContextMenuCommands', () => {
         registerNativeContextMenuCommands(provider as any);
     });
 
-    test('registers a command per menu action', () => {
-        expect([...registered.keys()].sort()).toEqual(
-            Object.keys(menuCommands).map(action => `shinobi.solutionExplorer.${action}`).sort()
-        );
+    test('registers a command per menu action, and the alias of the Add submenu\'s Service Reference...', () => {
+        expect([...registered.keys()].sort()).toEqual([
+            ...Object.keys(menuCommands).map(action => `shinobi.solutionExplorer.${action}`),
+            'shinobi.solutionExplorer.addToProject.addServiceReference',
+        ].sort());
+    });
+
+    test('the alias runs the action it stands for, on the clicked node', async () => {
+        await registered.get('shinobi.solutionExplorer.addToProject.addServiceReference')!({ webviewSection: 'node', nodeType: 'project', nodeId: 'clicked' });
+
+        expect(provider.runNodeAction).toHaveBeenCalledWith('addServiceReference', 'clicked');
     });
 
     test('uses the node from the context menu', async () => {

@@ -23,7 +23,7 @@ A new setting of the extension shows in the tab without further work: the page c
 
 | Setting | Default | |
 |---|---|---|
-| `shinobi.solutionExplorer.location` | `sidebar` | The Solution Explorer in its own container in the primary side bar (`sidebar`), in the secondary side bar (`secondary-sidebar`), in VS Code's Explorer as a section under the files (`explorer`), or `manual`: the extension never moves it, it stays where you drag it. The others move it when the value changes, not at every start |
+| `shinobi.solutionExplorer.location` | `sidebar` | The Solution Explorer in its own container in the primary side bar (`sidebar`), in the secondary side bar (`secondary-sidebar`), in VS Code's Explorer as a section under the files (`explorer`), or `manual`: the extension never moves it, it stays where you drag it. The others move it when the value changes, not at every start. Endpoints Explorer, below it, moves with it |
 | `shinobi.solutionExplorer.fileNesting` | `default` | Visual Studio's File Nesting: `off` (every file in its folder), `default` (code-behind, designer files, `appsettings.*.json`, resources, parts of a partial class: `Order.Lines.cs` under `Order.cs`) or `web` (also `site.ts` > `site.js` > `site.min.js`, `.map` files, `.scss` > `.css`) |
 | `shinobi.solutionExplorer.trackActiveItem` | `false` | Select the active editor's file in the tree whenever you switch files, like Visual Studio's "Track Active Item in Solution Explorer". It doesn't move the keyboard focus. Without it, use Sync with Active Document (Ctrl+[, S) |
 | `shinobi.solutionExplorer.previewSelectedItems` | `true` | Show the file the Solution Explorer's focus is on (a click, the arrow keys) in the preview tab while the focus stays in the tree, like Visual Studio's "Preview Selected Items"; the toolbar button turns it on and off |
@@ -49,6 +49,7 @@ A new setting of the extension shows in the tab without further work: the page c
 | Setting | Default | |
 |---|---|---|
 | `shinobi.debug.console` | `integratedTerminal` | Where the program started by F5, Ctrl+F5, Start New Instance and startup profiles reads and writes the console: `integratedTerminal` (a VS Code terminal), `externalTerminal` (a console window of its own, like Visual Studio's console applications) or `internalConsole` (the Debug Console, which has no input). Applies to the next start. The Open VSX C# extension's debugger ignores it (always the Debug Console) |
+| `shinobi.debug.inlineValues` | `true` | While debugging C#, show the values of the stopped method's local variables and parameters at the end of the lines up to the stopped line (`count = 42`), with both C# extensions ([Variable values in the editor](run-and-debug.md#variable-values-in-the-editor)). VS Code's `debug.inlineValues` set to `off` turns them off for every language. Off: only what the C# extension shows |
 | `shinobi.debug.checkDevCertificate` | `true` | When a project with an `https://` launch profile starts, check once per session whether the HTTPS development certificate is trusted and offer to trust it. Off: nothing is checked (the *Trust HTTPS Development Certificate* command still works) |
 
 ### Build

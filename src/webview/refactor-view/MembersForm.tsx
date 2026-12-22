@@ -10,9 +10,9 @@ export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const FORM_STYLE = `
 .rf { max-width: 760px; margin: 24px auto 0; }
 .rf h1 { font-size: 1.5em; font-weight: 600; margin: 0 0 2px; }
-.rf .subtitle { opacity: 0.7; margin: 0 0 20px; }
+.rf .subtitle { color: var(--vscode-descriptionForeground); margin: 0 0 20px; }
 .rf section { margin: 0 0 20px; }
-.rf h2 { font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; margin: 0 0 8px; }
+.rf h2 { font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vscode-descriptionForeground); margin: 0 0 8px; }
 .rf input[type=text] { width: 100%; font-size: 1.05em; padding: 6px 8px; }
 .rf input[aria-invalid=true] { outline: 1px solid var(--vscode-inputValidation-errorBorder); }
 .rf .error-text { color: var(--vscode-errorForeground); margin-top: 4px; }
@@ -22,7 +22,7 @@ export const FORM_STYLE = `
 .rf .target.on { border-color: var(--vscode-focusBorder); background: var(--vscode-list-hoverBackground); }
 .rf .target input { margin: 3px 0 0; flex: none; }
 .rf .target .what { font-weight: 600; }
-.rf .target .where { opacity: 0.7; font-size: 0.9em; margin-top: 2px; overflow-wrap: anywhere; }
+.rf .target .where { color: var(--vscode-descriptionForeground); font-size: 0.9em; margin-top: 2px; overflow-wrap: anywhere; }
 .rf .members-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
 .rf .members-head h2 { margin: 0; }
 .rf .links { display: flex; gap: 14px; }
@@ -34,19 +34,20 @@ export const FORM_STYLE = `
 .rf .member:hover { background: var(--vscode-list-hoverBackground); }
 .rf .member .pick { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
 .rf .member input { margin: 0; flex: none; }
-.rf .member .extra { flex: none; display: flex; align-items: center; gap: 4px; font-size: 0.9em; opacity: 0.9; cursor: pointer; }
+.rf .member .extra { flex: none; display: flex; align-items: center; gap: 4px; font-size: 0.9em; cursor: pointer; }
 .rf .member .why { flex: none; font-size: 0.85em; color: var(--vscode-descriptionForeground); max-width: 45%; text-align: right; }
-.rf .member.blocked { opacity: 0.6; }
+/* a member that cannot be picked: its checkbox and signature greyed out; not the reason, which is there to be read */
+.rf .member.blocked .pick { opacity: 0.6; }
 .rf .notice { border-left: 3px solid var(--vscode-editorWarning-foreground, #cca700); background: var(--vscode-inputValidation-warningBackground, transparent); padding: 6px 10px; margin: 0 0 20px; }
 .rf .notice ul { margin: 4px 0 0; padding-left: 18px; }
 .rf .notice button { margin-left: 8px; }
 .rf .member .sig { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .rf .member .kind { flex: none; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; padding: 1px 6px; border-radius: 8px;
-    background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); opacity: 0.85; }
-.rf pre { margin: 0; padding: 10px 12px; border: 1px solid var(--vscode-panel-border); border-radius: 4px; background: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
+    background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.rf pre { margin: 0; padding: 10px 12px; border: 1px solid var(--vscode-panel-border); border-radius: 4px; background: var(--vscode-editor-background);
     font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rf .footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
-.rf .hint { opacity: 0.6; font-size: 0.85em; margin-top: 10px; text-align: right; }
+.rf .hint { color: var(--vscode-descriptionForeground); font-size: 0.85em; margin-top: 10px; text-align: right; }
 `;
 
 /** What the form of a refactoring that picks members puts in: the rest (name, members, preview) is the same for all of them */

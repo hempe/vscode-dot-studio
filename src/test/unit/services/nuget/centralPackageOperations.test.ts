@@ -5,7 +5,7 @@ import * as path from 'path';
 jest.mock('vscode', () => ({ window: { showWarningMessage: jest.fn() } }), { virtual: true });
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
-import { OperationsHost, changePackageVersions, consolidatePackages, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
+import { OperationsHost, changePackageVersions, consolidatePackages, setUpdatesBlocked, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
 import { ProjectState } from '../../../../services/nuget/centralPackagePlan';
 import { ProjectPackages, parseMsbuildPackages } from '../../../../services/nuget/centralPackages';
 
@@ -19,10 +19,10 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
     const read = (file: string) => fs.readFileSync(file, 'utf8');
 
     /** The fixture's projects as MSBuild evaluates them (see centralPackages.msbuild.test.ts), without running MSBuild */
-    const states = (): ProjectState[] => {
+    const states = (written: { Serilog?: string; LegacyPolly?: string } = {}): ProjectState[] => {
         const versions = [
             { Identity: 'Newtonsoft.Json', Version: '13.0.1', DefiningProjectFullPath: props() },
-            { Identity: 'Serilog', Version: '3.1.1', DefiningProjectFullPath: props() },
+            { Identity: 'Serilog', Version: written.Serilog ?? '3.1.1', DefiningProjectFullPath: props() },
             { Identity: 'Polly', Version: '8.1.0', DefiningProjectFullPath: extra() },
         ];
         const global = { Identity: 'Microsoft.SourceLink.GitHub', Version: '8.0.0', DefiningProjectFullPath: props() };
@@ -42,7 +42,7 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
             state('Override', [{ Identity: 'Newtonsoft.Json', VersionOverride: '13.0.2' }]),
             state('GlobalOnly', []),
             state('OptOut', [{ Identity: 'Serilog' }], true, false),
-            state('Legacy', [{ Identity: 'Polly', Version: '8.0.0' }], false),
+            state('Legacy', [{ Identity: 'Polly', Version: written.LegacyPolly ?? '8.0.0' }], false),
         ];
     };
 
@@ -199,5 +199,99 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
         await consolidatePackages([{ id: 'Polly', version: '8.1.0' }], host);
         expect(host.install).toHaveBeenCalledWith(csproj('Legacy'), 'Polly', '8.1.0');
         expect(host.reevaluate).toHaveBeenCalledWith([csproj('Legacy')]);
+    });
+
+    describe('Block updates / Allow updates: the exact version written where the version is, as Visual Studio reads it', () => {
+        test('a central version used by several projects: asked first, naming them; then [3.1.1] in Directory.Packages.props, restored', async () => {
+            host.ask.mockResolvedValue('Block Updates');
+            const outcome = await setUpdatesBlocked('Serilog', [csproj('App'), csproj('OptOut')], true, host);
+            expect(host.ask).toHaveBeenCalledWith('Block updates of Serilog for every project that uses it?',
+                'The version is set centrally in Directory.Packages.props, for App, OptOut.', 'Block Updates');
+            expect(outcome.cancelled).toBe(false);
+            expect(read(props())).toContain('<PackageVersion Include="Serilog" Version="[3.1.1]" />');
+            expect(host.install).not.toHaveBeenCalled();
+            expect(host.restore).toHaveBeenCalledWith(path.join(root, 'Central.slnx'));
+        });
+
+        test('from one project\'s manager the central version reaches others too: the question names them', async () => {
+            host.ask.mockResolvedValue(undefined);
+            const before = read(props());
+            const outcome = await setUpdatesBlocked('Serilog', [csproj('App')], true, host);
+            expect(host.ask).toHaveBeenCalledWith('Block updates of Serilog for every project that uses it?',
+                'The version is set centrally in Directory.Packages.props, for App, OptOut.', 'Block Updates');
+            expect(outcome.cancelled).toBe(true);
+            expect(read(props())).toBe(before);
+        });
+
+        test('a floating version (8.*) is not blocked: [8.*] is no version range and the restore would fail', async () => {
+            host.states.mockImplementation(async () => states({ LegacyPolly: '8.*' }));
+            const before = read(csproj('Legacy'));
+            const outcome = await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(read(csproj('Legacy'))).toBe(before);
+            expect(host.install).not.toHaveBeenCalled();
+            expect(outcome.results).toEqual([expect.objectContaining({ success: false })]);
+            expect(outcome.results[0].message).toContain('8.*');
+        });
+
+        test('a VersionOverride gets the exact version in the project file, without a question', async () => {
+            await setUpdatesBlocked('Newtonsoft.Json', [csproj('Override')], true, host);
+            expect(host.ask).not.toHaveBeenCalled();
+            expect(read(csproj('Override'))).toContain('<PackageReference Include="Newtonsoft.Json" VersionOverride="[13.0.2]" />');
+        });
+
+        test('a project without CPM: [8.0.0] written into its project file, then restored', async () => {
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="[8.0.0]" />');
+            expect(host.install).not.toHaveBeenCalled();
+            expect(host.restore).toHaveBeenCalled();
+        });
+
+        test('a multi-target project with a version per framework: each reference keeps its own version', async () => {
+            // dotnet add package wrote the evaluated version into every reference: net10.0's 8.1.0 became [8.0.0]
+            fs.writeFileSync(csproj('Legacy'), read(csproj('Legacy'))
+                .replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;net10.0</TargetFrameworks>')
+                .replace(/<ItemGroup>\s*<PackageReference Include="Polly" Version="8\.0\.0" \/>\s*<\/ItemGroup>/,
+                    '<ItemGroup Condition="\'$(TargetFramework)\' == \'net8.0\'">\n    <PackageReference Include="Polly" Version="8.0.0" />\n  </ItemGroup>\n'
+                    + '  <ItemGroup Condition="\'$(TargetFramework)\' == \'net10.0\'">\n    <PackageReference Include="Polly">\n      <Version>8.1.0</Version>\n    </PackageReference>\n  </ItemGroup>'));
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="[8.0.0]" />');
+            expect(read(csproj('Legacy'))).toContain('<Version>[8.1.0]</Version>');
+            expect(host.install).not.toHaveBeenCalled();
+
+            host.states.mockImplementation(async () => states({ LegacyPolly: '[8.0.0]' }));
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], false, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="8.0.0" />');
+            expect(read(csproj('Legacy'))).toContain('<Version>8.1.0</Version>');
+        });
+
+        test('a project without CPM whose version is a property: dotnet add package, as before', async () => {
+            fs.writeFileSync(csproj('Legacy'), read(csproj('Legacy')).replace('Version="8.0.0"', 'Version="$(PollyVersion)"'));
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], true, host);
+            expect(host.install).toHaveBeenCalledWith(csproj('Legacy'), 'Polly', '[8.0.0]');
+        });
+
+        test('Allow updates writes the plain version back; a version that is not blocked is left alone', async () => {
+            fs.writeFileSync(csproj('Legacy'), read(csproj('Legacy')).replace('Version="8.0.0"', 'Version="[8.0.0]"'));
+            host.states.mockImplementation(async () => states({ LegacyPolly: '[8.0.0]' }));
+            await setUpdatesBlocked('Polly', [csproj('Legacy')], false, host);
+            expect(read(csproj('Legacy'))).toContain('<PackageReference Include="Polly" Version="8.0.0" />');
+            expect(host.install).not.toHaveBeenCalled();
+
+            host.install.mockClear();
+            host.states.mockImplementation(async () => states({ LegacyPolly: '[8.0.0,9.0.0)' }));
+            const outcome = await setUpdatesBlocked('Polly', [csproj('Legacy')], false, host);
+            expect(host.install).not.toHaveBeenCalled();
+            expect(outcome.results).toEqual([]);
+        });
+
+        test('Allow updates on a central [3.1.1]: the plain 3.1.1 in Directory.Packages.props', async () => {
+            fs.writeFileSync(props(), read(props()).replace('Include="Serilog" Version="3.1.1"', 'Include="Serilog" Version="[3.1.1]"'));
+            host.states.mockImplementation(async () => states({ Serilog: '[3.1.1]' }));
+            host.ask.mockResolvedValue('Allow Updates');
+            await setUpdatesBlocked('Serilog', [csproj('App'), csproj('OptOut')], false, host);
+            expect(host.ask).toHaveBeenCalledWith('Allow updates of Serilog for every project that uses it?',
+                'The version is set centrally in Directory.Packages.props, for App, OptOut.', 'Allow Updates');
+            expect(read(props())).toContain('<PackageVersion Include="Serilog" Version="3.1.1" />');
+        });
     });
 });

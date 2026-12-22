@@ -170,14 +170,33 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         });
         const sources = [source('nuget.org', 'public'), source('birs', 'private')];
 
+        const told: string[] = [];
+        const stop = NuGetV3Service.onLateSources(id => told.push(id));
         const first = await NuGetV3Service.getPackageDetails('Serilog', sources);
         expect(first?.sourceNames).toEqual(['nuget.org']);
+        expect(told).toEqual([]);
         releaseSlow();
         await new Promise(resolve => setTimeout(resolve, 50));
+        stop();
+        // The open managers are told, so the Package source of Installed gets the late feed's versions without a Refresh
+        expect(told).toEqual(['Serilog']);
 
         const second = await NuGetV3Service.getPackageDetails('Serilog', sources);
         expect(second?.sourceName).toBe('nuget.org');
         expect(second?.sourceNames).toEqual(['nuget.org', 'birs']);
+    });
+
+    it('keeps the versions of each source that has the package: the Package source of Installed shows that feed\'s versions', async () => {
+        serve({
+            'https://private/index.json': { statusCode: 200, body: index('private') },
+            'https://public/index.json': { statusCode: 200, body: index('public') },
+            'https://private/reg/serilog/index.json': { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('1.0.0', 'x'), entry('2.0.0', 'x')] }] } },
+            'https://public/reg/serilog/index.json': { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '3.0.0', items: [entry('1.0.0', 'x'), entry('3.0.0', 'x')] }] } },
+        });
+
+        const details = await NuGetV3Service.getPackageDetails('Serilog', [source('birs', 'private'), source('nuget.org', 'public'), source('other', 'other')]);
+
+        expect(details?.sourceVersions).toEqual({ birs: ['2.0.0', '1.0.0'], 'nuget.org': ['3.0.0', '1.0.0'] });
     });
 
     it('Refresh forgets the details of a package, for a version published meanwhile', async () => {

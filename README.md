@@ -39,7 +39,7 @@ The interface is localized in English and Simplified Chinese. It follows VS Code
 
 **Unload Project** and **Reload Project** act on all selected projects, as in Visual Studio: an unloaded project is out of builds and IntelliSense while you refactor the rest. **Solution filters** (`.slnf`) open with only their projects loaded, **Load Direct Dependencies** and **Load Entire Dependency Tree** load what a project needs, and **Save As Solution Filter...** saves the projects you have loaded as one.
 
-![A solution filter open: "Contoso Shop (2 of 7 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](docs/images/solution-filter.png)
+![A solution filter open: "Contoso Shop (2 of 9 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](docs/images/solution-filter.png)
 
 **Other MSBuild projects** the solution lists show too, with their files, and Build, Rebuild and Clean where `dotnet build` can build them: SQL database projects (`.sqlproj`), the JavaScript project of the React and Angular templates (`.esproj`), shared projects, Docker Compose and others.
 
@@ -49,11 +49,11 @@ No solution yet? Open a folder of projects, or double-click a `.csproj`, `.sln` 
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](docs/images/temporary-solution.png)
 
-Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, Add New Item (Ctrl+Shift+A, also **on the solution and solution folders** for `.editorconfig`, `Directory.Build.props` and other solution items), Add Existing Item (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
+Right-click anything for Visual Studio's commands: Build, Rebuild, Clean, the Add submenu with New Item... (Ctrl+Shift+A, also **on the solution and solution folders** for `.editorconfig`, `Directory.Build.props` and other solution items), Existing Item... (also **As Link**), Add Project Reference, **Add Assembly Reference** (a `.dll`), Manage NuGet Packages, **Manage User Secrets**, Open in Terminal, Edit Project File, and more. In VS Code's own Explorer, a `.sln`, `.slnx` or project file has **Open in Solution Explorer**, and a `.sln` opened in the editor is highlighted.
 
 The Solution Explorer has its own icon in the activity bar; the setting `shinobi.solutionExplorer.location` moves it to the side bar on the right, as in Visual Studio, or into VS Code's Explorer, under the files.
 
-![The context menu of a web project](docs/images/context-menu.png)
+![The context menu of a web project with its Add submenu open: New Item..., Existing Item..., Existing Item As Link..., New Scaffolded Item..., New Folder, New File, Service Reference... and .NET Aspire Orchestrator Support...](docs/images/context-menu.png)
 
 [Solution Explorer](docs/solution-explorer.md) · [Context menus](docs/context-menus.md) · [Keyboard shortcuts](docs/keyboard-shortcuts.md)
 
@@ -81,7 +81,7 @@ An Error List like Visual Studio's: a sortable, filterable table of errors, warn
 
 ### Tests
 
-xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace. **Run with Coverage** shows covered and missed lines with the collector your test project references (coverlet or Microsoft's, your `.runsettings` exclusions included), all target frameworks merged; coverage written by your own script shows too. While tests run, the status bar shows the **time left** (`Tests: 48/120 · about 1 min left`), from how long the tests took last time; `shinobi.tests.verbosity` sets how much a run writes to Test Results, like `dotnet test --verbosity`.
+xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS Code's Testing view: run and debug single tests, classes or projects, from the editor gutter or with Run Tests / Debug Tests in the Solution Explorer. Failures show the message, expected and actual values, and the stack trace. **Run with Coverage** shows covered and missed lines with the collector your test project references (coverlet or Microsoft's, your `.runsettings` exclusions included), all target frameworks merged; coverage written by your own script shows too. While tests run, the status bar shows the **time left** (`Tests: 48/120 · about 1 min left`), from how long the tests took last time; `shinobi.tests.verbosity` sets how much a run writes to Test Results, like `dotnet test --verbosity`. The view follows edits of the test project files without a build (a framework taken out, a test package added), and a target framework whose .NET runtime is missing says which one (`net9.0: the .NET 9.0 runtime is not installed`).
 
 ![Test results next to the tests](docs/images/tests.png)
 
@@ -91,7 +91,7 @@ xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS C
 
 ### NuGet Package Manager
 
-Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio. Editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds, and an outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
+Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution, also with Central Package Management (`Directory.Packages.props`, overrides and global packages); Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Private feeds work; when a token expires, it says which feed and where its credentials are, and takes a new one. **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio. **Block Updates** on a package writes its version as an exact one (`[4.1.0]`), which Visual Studio reads too: no more update offers for it, for the whole team. Editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds, and an outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
 
 ![The NuGet Package Manager](docs/images/nuget.gif)
 
@@ -99,21 +99,33 @@ Browse, Installed (with transitive packages), Updates and Consolidate, per proje
 
 [NuGet](docs/nuget.md)
 
+**Manage .NET Tools...** on the solution: the same tabs for dotnet tools, the repository's (its tool manifest) and your global ones: install, update, uninstall, and restore a repository's tools when the solution opens. [.NET tools](docs/dotnet-tools.md)
+
 ### New projects and items
 
 Add New Project and Add New Item wizards like Visual Studio's, with every `dotnet new` template and its settings. In an empty folder, Create New Project starts a solution.
 
 ![Choosing a template](docs/images/new-project.gif)
 
-[Templates](docs/templates.md)
+**Add > New Scaffolded Item...** on web projects, as in Visual Studio: MVC and API controllers, Razor Pages (also the Entity Framework CRUD pages for a model and DbContext of your projects) and Identity, generated by `dotnet aspnet-codegenerator` (installed after asking, with the packages the project needs).
+
+![Add New Scaffolded Item, Razor Pages using Entity Framework (CRUD): Model class Customer, DbContext class ShopDbContext, Database provider SQLite](docs/images/scaffolding.png)
+
+[Templates](docs/templates.md) · [Scaffolding](docs/scaffolding.md)
 
 ### Run & Debug
 
 Set as Startup Project with its launch profiles (the status bar shows it with its launch profile, like the start button of Visual Studio's toolbar; a click picks another), Open Launch Settings (creates `launchSettings.json` when there is none), F5, Ctrl+F5, Debug > Start New Instance, Debug/Release. The browser opens when the web app is ready.
 
+.NET Aspire: F5 on the AppHost opens the dashboard logged in; with Microsoft's Aspire extension next to Microsoft's C# extension, breakpoints hit in every service the AppHost starts. An AppHost that needs the Aspire CLI says so, with the install command. Right-click a web or worker project > Add > .NET Aspire Orchestrator Support... creates the AppHost and ServiceDefaults and wires the project in, as in Visual Studio.
+
 Several startup projects work like Visual Studio's "Multiple startup projects": right-click the solution > Configure Startup Projects..., choose which projects start (with or without the debugger), their launch profile and order, and F5 starts them all. The profiles are stored in a `.slnLaunch` file next to the solution, the one Visual Studio reads, so a team shares them.
 
 ![Configure Startup Projects](docs/images/startup-projects.gif)
+
+Blazor WebAssembly as in Visual Studio: F5 on a standalone WebAssembly app or on a Blazor Web App's server opens a Chromium-based browser (Edge, Chrome, Brave, ...) and breakpoints in the `.razor` and `.cs` code that runs in the browser hit, with either C# extension.
+
+While stopped, the values of the method's local variables show at the end of the lines (`count = 42`), with both C# extensions. To stop on one exception type only, VS Code's Breakpoints section takes a condition on All Exceptions ([how](docs/run-and-debug.md#break-on-specific-exceptions)).
 
 Attach to Process (command palette) lists the running .NET programs with their project and ports and attaches the debugger to the one you pick.
 
@@ -155,7 +167,7 @@ Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Nam
 
 ### Publish
 
-A Publish tab like Visual Studio's for folder publishing, with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones.
+A Publish tab like Visual Studio's for publishing to a folder or a container registry (the image built by the .NET SDK, no Dockerfile; pushed, loaded into Docker or Podman, or saved as a `.tar.gz`), with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones.
 
 ![The Publish tab](docs/images/publish.png)
 
@@ -163,11 +175,27 @@ A Publish tab like Visual Studio's for folder publishing, with the same `.pubxml
 
 ### Entity Framework
 
-Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor) and Remove Last Migration.
+Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor), Remove Last Migration, **List Migrations** (which are pending), **Bundle Migrations...** (an `efbundle` executable for deployments) and **Optimize DbContext** (the compiled model). A missing `dotnet-ef` is installed in the version of the project's EF Core, after asking.
 
 ![Generate SQL Script... opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations and which are applied](docs/images/entity-framework.gif)
 
 [Entity Framework](docs/entity-framework.md)
+
+### Resource editor (.resx)
+
+A `.resx` opens as a table, like Visual Studio's Resource Explorer: name, neutral value, a column per culture file (`Strings.de.resx`, `Strings.fr.resx`) and comment. Add, rename (in every culture file), remove and edit in place; missing translations are marked, with a filter for them. The XML keeps everything else as it was, and undo, save and Open XML work as in a text editor.
+
+![Labels.resx in the resource editor: Name, Neutral value, a "de German" column for Labels.de.resx and Comment; SoldOut has no German value and is marked "No value", the toolbar counts 6 resources and 1 with missing translations](docs/images/resx-editor.png)
+
+[Resource editor](docs/resx-editor.md)
+
+### .http files and Endpoints Explorer
+
+Send the requests of a `.http` file with the **Send request** link above each one; the response (status, headers, body, time) opens beside the editor. The format is Visual Studio's: `@variables`, environments in `http-client.env.json` (chosen in the status bar) and `.user` files, named requests and their responses in later requests, `{{$guid}}`, `{{$datetime}}` and the other functions. **Endpoints Explorer** lists the minimal API and controller endpoints of your web projects; **Generate Request** writes one into the project's `.http` file. No other extension needed.
+
+![Shop.Api.http with a Send request link above each request; the response to GET /api/products/Apples (200 OK, headers, JSON body) in a tab beside it; Endpoints Explorer below the Solution Explorer lists Shop.Api's four endpoints](docs/images/http-files.png)
+
+[.http files and Endpoints Explorer](docs/http-files.md)
 
 ### Connected Services
 

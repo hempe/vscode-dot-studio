@@ -10,20 +10,8 @@ import { openLaunchSettings } from '../debug/launchSettings';
 import { UnloadedVisibility } from './unloadedVisibility';
 import { loadDependencies, reloadProjects, saveAsSolutionFilter, unloadProjects } from './actions/loadActions';
 import { packStarted } from '../build/pack';
-import { ConfigurationManagerPanel } from '../../webview/providers/ConfigurationManagerPanel';
-import { StartupProjectsPanel } from '../../webview/providers/StartupProjectsPanel';
-import { PublishPanel } from '../../webview/providers/PublishPanel';
-import { ProjectPropertiesPanel } from '../../webview/providers/ProjectPropertiesPanel';
-import { runCodeCleanup } from '../code/codeCleanup/codeCleanup';
-import { runSyncNamespaces } from '../code/namespaceSync/runSyncNamespaces';
 import { projectForPath } from '../templates/templateService';
 import { DebugConfigService } from '../debug/debugConfigService';
-import { startWithHotReload } from '../debug/hotReload/startWithHotReload';
-import { openNewProjectWizard } from '../../webview/providers/TemplateWizardPanel';
-import { addServiceReference, removeServiceReferenceWithConfirmation, updateServiceReference } from '../serviceReferences/serviceReferenceService';
-import { removeGrpcReference, updateGrpcReference } from '../grpc/grpcReferenceService';
-import { runEfAction } from '../entityFramework/efCommands';
-import { handleConvertToCentralPackageManagement } from '../nuget/convertToCentralCommand';
 
 import { clipboard, solutionClipboard, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership, handleOpenFile, handlePaste, handleRemoveLink, handleRemoveMissingItem, handleRevealInExplorer } from './actions/fileActions';
 import { handleAddExistingProject, handleAddSolutionFolder, handleAddSolutionItem, handleDeleteProject, handleRemoveProject, handleRemoveSolutionFolder, handleRemoveSolutionItem, handleSetStartupProject, solutionFolderPathOf } from './actions/solutionFileActions';
@@ -37,6 +25,8 @@ import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import { NodeIdString } from '../../types/nodeId';
 import { upperCaseDrive } from '../../core/windowsPath';
+// The rarely used actions load their code when first used (src/features/loaders.ts)
+import * as features from '../../features/loaders';
 
 const log = logger('SolutionActionService');
 
@@ -110,7 +100,7 @@ export class SolutionActionService {
                 break;
 
             case 'startWithHotReload':
-                await startWithHotReload(nodeId.path);
+                await (await features.hotReload()).startWithHotReload(nodeId.path);
                 break;
 
             case 'runTests':
@@ -126,19 +116,19 @@ export class SolutionActionService {
                 break;
 
             case 'publish':
-                PublishPanel.show(nodeId.path);
+                (await features.publishPanel()).show(nodeId.path);
                 break;
 
             case 'properties':
-                ProjectPropertiesPanel.show(nodeId.path);
+                (await features.projectPropertiesPanel()).show(nodeId.path);
                 break;
 
             case 'configurationManager':
-                ConfigurationManagerPanel.show();
+                (await features.configurationManagerPanel()).show();
                 break;
 
             case 'startupProjects':
-                StartupProjectsPanel.show();
+                (await features.startupProjectsPanel()).show();
                 break;
 
             case 'saveSolutionAs': {
@@ -155,7 +145,7 @@ export class SolutionActionService {
 
             case 'syncNamespaces':
                 if (nodeId.type === 'project' || nodeId.type === 'folder') {
-                    await runSyncNamespaces({ kind: nodeId.type, path: nodeId.path });
+                    await (await features.syncNamespaces()).runSyncNamespaces({ kind: nodeId.type, path: nodeId.path });
                 }
                 break;
 
@@ -177,7 +167,10 @@ export class SolutionActionService {
             case 'removeMigration':
             case 'updateDatabaseToMigration':
             case 'generateScript':
-                await runEfAction(cmd.action, nodeId.path);
+            case 'listMigrations':
+            case 'bundleMigrations':
+            case 'optimizeDbContext':
+                await (await features.entityFramework()).runEfAction(cmd.action, nodeId.path);
                 break;
 
             case 'unloadProject':
@@ -252,7 +245,7 @@ export class SolutionActionService {
                 break;
 
             case 'addNewProject':
-                await openNewProjectWizard(nodeId.type === 'solutionFolder' ? solutionFolderPathOf(nodeId) : undefined);
+                await (await features.templateWizard()).openNewProjectWizard(nodeId.type === 'solutionFolder' ? solutionFolderPathOf(nodeId) : undefined);
                 break;
 
             case 'manageNuGetPackages':
@@ -263,8 +256,12 @@ export class SolutionActionService {
                 await handleManageNuGetPackagesForSolution(nodeId);
                 break;
 
+            case 'manageDotnetTools':
+                (await features.dotnetToolsPanel()).show();
+                break;
+
             case 'convertToCentralPackageManagement':
-                await handleConvertToCentralPackageManagement(nodeId);
+                await (await features.convertToCentralPackages()).handleConvertToCentralPackageManagement(nodeId);
                 break;
 
             case 'addProjectReference':
@@ -319,26 +316,41 @@ export class SolutionActionService {
                 break;
 
             case 'addServiceReference':
-                await addServiceReference(nodeId.path);
+                await (await features.serviceReferences()).addServiceReference(nodeId.path);
                 break;
 
+            case 'addAspireOrchestratorSupport':
+                await (await features.aspireOrchestration()).addAspireOrchestratorSupport(nodeId.path);
+                break;
+
+            case 'addScaffoldedItem': {
+                // Into the clicked folder, or the project's own folder
+                const folder = nodeId.type === 'project' ? path.dirname(nodeId.path) : nodeId.path;
+                const project = nodeId.type === 'project' ? nodeId.path : (nodeId.type === 'folder' ? nodeId.project : undefined) ?? projectForPath(folder);
+                const extensionUri = features.featureContext()?.extensionUri;
+                if (project && extensionUri) {
+                    (await features.scaffoldWizard()).openScaffoldWizard(extensionUri, project, folder);
+                }
+                break;
+            }
+
             case 'updateServiceReference':
-                await updateServiceReference(nodeId.path);
+                await (await features.serviceReferences()).updateServiceReference(nodeId.path);
                 break;
 
             case 'removeServiceReference':
-                await removeServiceReferenceWithConfirmation(nodeId.path);
+                await (await features.serviceReferences()).removeServiceReferenceWithConfirmation(nodeId.path);
                 break;
 
             case 'updateGrpcReference':
                 if (nodeId.type === 'grpcReference') {
-                    await updateGrpcReference(nodeId.project, nodeId.path);
+                    await (await features.grpcReferences()).updateGrpcReference(nodeId.project, nodeId.path);
                 }
                 break;
 
             case 'removeGrpcReference':
                 if (nodeId.type === 'grpcReference') {
-                    await removeGrpcReference(nodeId.project, nodeId.path);
+                    await (await features.grpcReferences()).removeGrpcReference(nodeId.project, nodeId.path);
                 }
                 break;
 
@@ -407,7 +419,7 @@ export class SolutionActionService {
 
     private static async _handleCodeCleanup(nodeId: NodeId): Promise<void> {
         if (nodeId.type === 'solution' || nodeId.type === 'project') {
-            await runCodeCleanup({ kind: nodeId.type, path: nodeId.path });
+            await (await features.codeCleanup()).runCodeCleanup({ kind: nodeId.type, path: nodeId.path });
             return;
         }
         if (nodeId.type !== 'folder' && nodeId.type !== 'file') {
@@ -418,7 +430,7 @@ export class SolutionActionService {
             vscode.window.showInformationMessage(t('Code Cleanup works on files and folders of a project of the solution.'));
             return;
         }
-        await runCodeCleanup({ kind: nodeId.type, path: nodeId.path, projectPath });
+        await (await features.codeCleanup()).runCodeCleanup({ kind: nodeId.type, path: nodeId.path, projectPath });
     }
 
     private static async _handleBuild(nodeId: NodeId, action: DotnetTaskAction): Promise<void> {

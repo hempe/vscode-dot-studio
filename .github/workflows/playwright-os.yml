@@ -1,0 +1,107 @@
+name: Playwright checks on one system
+
+# The job of playwright.yml for one system, called once per system: a matrix of all checks on both systems would be more than the
+# 256 jobs GitHub allows per matrix (129 checks on 2026-12-19, and GitHub then starts no check at all)
+on:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+      checks:
+        description: 'The checks as a JSON array of file names'
+        type: string
+        required: true
+      timeouts:
+        description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 8)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.check }} (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    # run-check.mjs ends a check that is over its budget (with the last line it wrote and a screenshot); this limit is only the
+    # backstop for it and for a hang in the setup
+    timeout-minutes: ${{ fromJSON(inputs.timeouts)[matrix.check] }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(inputs.checks) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # The fixtures and the sample target .NET 8 and 10
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - run: npm ci
+      - run: npm run build:dev
+      - run: npm ci
+        working-directory: scripts/spikes/playwright
+
+      - name: Download VS Code
+        working-directory: scripts/spikes/playwright
+        run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
+
+      # Checks that launch with { csharp: true } take the C# extension from ~/.vscode/extensions; { csharp: 'open-vsx' } the Open VSX one from ~/.vscode-oss/extensions;
+      # { csharp: 'pre-release' } Microsoft's pre-release from ~/.vscode-prerelease/extensions
+      - name: Install the C# extension
+        working-directory: scripts/spikes/playwright
+        run: |
+          if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
+          if grep -q "csharp: 'open-vsx'" "${{ matrix.check }}"; then node ci-install-csharp.mjs open-vsx; fi
+          if grep -q "csharp: 'pre-release'" "${{ matrix.check }}"; then node ci-install-csharp.mjs pre-release; fi
+
+      # check-vscodium.mjs: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI;
+      # check-restricted-mode.mjs: the .vsix (a development copy of the extension runs in Restricted Mode anyway)
+      - name: Download VSCodium and package the extension
+        if: matrix.check == 'check-vscodium.mjs' || matrix.check == 'check-restricted-mode.mjs'
+        working-directory: scripts/spikes/playwright
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ matrix.check }}" = check-vscodium.mjs ]; then echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"; fi
+          (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
+          echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
+
+      # check-net-framework-mono.mjs only, Linux (it skips elsewhere): Mono runs the .NET Framework program, Microsoft's Mono Debug
+      # extension (ms-vscode.mono-debug, linked by launch's { monoDebug: true }) debugs it. check-net472-tests.mjs runs without Mono on
+      # purpose (its "Mono is needed" part)
+      - name: Install Mono and Mono Debug
+        if: matrix.check == 'check-net-framework-mono.mjs' && runner.os == 'Linux'
+        working-directory: scripts/spikes/playwright
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-complete
+          node ci-install-csharp.mjs mono-debug
+
+      - name: Run ${{ matrix.check }}
+        working-directory: scripts/spikes/playwright
+        env:
+          PW_SHOTS: ${{ github.workspace }}/pw-shots
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node run-check.mjs "${{ matrix.check }}"; else node run-check.mjs "${{ matrix.check }}"; fi
+
+      # Also after a cancel (the job's time limit): the screenshots then show where the check stopped (over its budget: pw-budget-<check>.png)
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-${{ inputs.os }}-${{ matrix.check }}
+          path: pw-shots/
+          if-no-files-found: ignore
+          retention-days: 30

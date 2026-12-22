@@ -5,7 +5,7 @@ import { exec, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const repo = resolve(import.meta.dirname, '../../..');
 
@@ -48,6 +48,21 @@ setInterval(async () => {
     process.exit(1);
 }, 10000).unref();
 
+// run-check.mjs: the check's time budget (budgets.json) is used up. Say the part and the Playwright calls still waiting, take a
+// screenshot and exit; run-check.mjs then kills VS Code and what else the check started
+if (process.send) {
+    process.on('message', async message => {
+        if (message?.type !== 'budget') return;
+        process.send({ type: 'budget-taken' });
+        const calls = [...pendingCalls.values()].map(call => `${call.name} (${call.at}, ${Math.round((Date.now() - call.since) / 1000)} s)`);
+        console.log(`FAIL  time budget of ${message.minutes} min used up${currentPart ? ` in the part "${currentPart}"` : ''}; ${calls.length ? `waiting on ${calls.join(', ')}` : 'no Playwright call running'}`);
+        const shot = join(shotsDir, `pw-budget-${(process.argv[1] ?? 'check').replace(/^.*[\\/]/, '').replace(/[^\w]+/g, '-')}.png`);
+        await Promise.race([lastWindow?.screenshot({ path: shot, timeout: 15000 }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 20000))]).catch(() => {});
+        process.exit(1);
+    });
+    process.channel?.unref(); // the channel must not keep a finished check running
+}
+
 /** Copy of the sample (Contoso) in /tmp with the given workspace settings and extra files (path below the folder -> text). */
 export function prepareWorkspace(settings = {}, files = {}) {
     const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
@@ -72,15 +87,17 @@ export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
 /** Links the installed C# extension (and the .NET runtime extension it needs) into the run's extensions folder, as capture.sh does
  *  (`csharp` as launch() takes it). Before anything is installed there: VS Code registers a folder's extensions in its extensions.json once
  *  and drops a link made after that */
-export function linkCSharp({ work }, csharp) {
+export function linkCSharp({ work }, csharp, { microsoftOnly = false } = {}) {
     mkdirSync(join(work, 'extensions'), { recursive: true });
     const openVsx = csharp === 'open-vsx';
     const preRelease = csharp === 'pre-release';
+    // microsoftOnly: without the Open VSX one, which registers the same debug types (two blazorwasm providers would each start the app)
     const wanted = preRelease
         ? [['.vscode-prerelease', 'ms-dotnettools.csharp-'], ['.vscode-prerelease', 'ms-dotnettools.vscode-dotnet-runtime-']]
-        : [['.vscode-oss', 'muhammad-sammy.csharp-'], ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
+        : [...(microsoftOnly ? [] : [['.vscode-oss', 'muhammad-sammy.csharp-']]), ...(openVsx ? [] : [['.vscode', 'ms-dotnettools.csharp-']]), ['.vscode-oss', 'ms-dotnettools.vscode-dotnet-runtime-'], ['.vscode', 'ms-dotnettools.vscode-dotnet-runtime-']];
     for (const [dir, prefix] of wanted) {
-        const root = join(extensionsHome, dir, 'extensions');
+        // PW_MS_EXTENSIONS: another folder with Microsoft's C# extension (and its runtime extension), e.g. one installed into /tmp
+        const root = dir === '.vscode' && process.env.PW_MS_EXTENSIONS ? process.env.PW_MS_EXTENSIONS : join(extensionsHome, dir, 'extensions');
         const found = existsSync(root) ? readdirSync(root).filter(n => n.startsWith(prefix)).sort().pop() : undefined;
         if (!found && openVsx && prefix === 'muhammad-sammy.csharp-') throw new Error(`no muhammad-sammy.csharp in ${root} (node ci-install-csharp.mjs open-vsx)`);
         if (!found && preRelease && prefix === 'ms-dotnettools.csharp-') throw new Error(`no ms-dotnettools.csharp in ${root} (node ci-install-csharp.mjs pre-release)`);
@@ -105,11 +122,11 @@ export function linkMonoDebug({ work }) {
 
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
- *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
+ *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { microsoftOnly } leaves the Open VSX one out; { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
  *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
-export async function launch({ work, folder }, { csharp = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
-    if (csharp) linkCSharp({ work }, csharp);
+export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+    if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
     if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
     // Only into a profile that has not been started yet: copied again, the template took back what an earlier start of this run had stored
@@ -136,6 +153,21 @@ export async function launch({ work, folder }, { csharp = false, monoDebug = fal
         'update.showReleaseNotes': false,
         ...userSettings,
     }, null, 2));
+    // A link the check clicks (a docs link in a webview: Electron's openExternal runs xdg-open) must not open the browser of the
+    // desktop session the check was started from (2026-12-20: docs/resx-editor.md opened on the user's screen). A stand-in xdg-open
+    // writes the URL to <work>/opened-urls.log instead.
+    const noBrowser = join(work, 'no-browser');
+    if (process.platform === 'linux') {
+        mkdirSync(noBrowser, { recursive: true });
+        const log = join(work, 'opened-urls.log');
+        for (const name of ['xdg-open', 'kde-open', 'kde-open5', 'gnome-open', 'sensible-browser', 'x-www-browser']) {
+            writeFileSync(join(noBrowser, name), `#!/bin/sh\necho "$@" >> '${log}'\n`, { mode: 0o755 });
+        }
+        // gio only for `gio open`: Electron deletes to the trash with `gio trash` (Delete in the Solution Explorer), which must reach
+        // the real gio (2026-12-21: a stand-in for all of gio made every Delete a no-op: fsharp-order, linked-files, vs-basics...)
+        writeFileSync(join(noBrowser, 'gio'), `#!/bin/sh\nif [ "$1" = open ]; then shift; echo "$@" >> '${log}'; exit 0; fi\n`
+            + `PATH='${(process.env.PATH ?? '').replace(/'/g, '')}' exec gio "$@"\n`, { mode: 0o755 });
+    }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     const code = process.env.CODE_EXECUTABLE;
     const app = await electron.launch({
@@ -149,7 +181,20 @@ export async function launch({ work, folder }, { csharp = false, monoDebug = fal
             // workspaceTrust: VS Code asks whether to trust the folder (Restricted Mode); folder null: an empty window (or only what args open)
             ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
-        env: { ...process.env, WAYLAND_DISPLAY: '', ...env },
+        env: {
+            ...process.env, WAYLAND_DISPLAY: '',
+            // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
+            // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
+            // first took their URLs, "the browser gets ..." failed on Linux)
+            ...(process.platform === 'linux' ? (() => {
+                const first = (process.env.PATH ?? '').split(':')[0];
+                const own = process.env.BROWSER ? dirname(process.env.BROWSER) : first && existsSync(join(first, 'xdg-open')) ? first : undefined;
+                return own
+                    ? { PATH: `${own}:${noBrowser}:${process.env.PATH}` }
+                    : { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') };
+            })() : {}),
+            ...env,
+        },
         timeout: 60000,
     });
     const win = await app.firstWindow();
@@ -445,9 +490,10 @@ export async function openNuGetManager(win) {
  * A file's version may carry build metadata (`X.16.0.0+build.nupkg`, renamed after `dotnet pack`): the feed lists it with it and serves it without, as NuGet asks.
  * Options: `authorize(req)` false answers 401 (a feed that needs a token); `description(id)` the package's description; `nugetOrg: true` behaves as nuget.org does
  * for SemVer 2 versions (dotted prerelease labels, build metadata): search leaves them out without `semVerLevel=2.0.0`, the unversioned registration leaves them out,
- * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
+ * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. `packageTypes` (id -> type, e.g. `{ 'demo-tool': 'DotnetTool' }`; others are `Dependency`):
+ * a search with `packageType=` lists only the packages of that type, as nuget.org does. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
  */
-export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, nugetOrg = false } = {}) {
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {} } = {}) {
     const { createServer } = await import('node:http');
     const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
@@ -479,15 +525,18 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
         if (url.pathname === '/search') {
             const q = (url.searchParams.get('q') ?? '').toLowerCase();
             const all = !nugetOrg || url.searchParams.get('semVerLevel') === '2.0.0';
-            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length);
-            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: ['Me'], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
+            // `packageType=DotnetTool` as nuget.org: only the packages of that type (packageTypes: id -> type, else Dependency)
+            const type = url.searchParams.get('packageType')?.toLowerCase();
+            const typeOf = id => (Object.entries(packageTypes).find(([key]) => key.toLowerCase() === id.toLowerCase())?.[1] ?? 'Dependency').toLowerCase();
+            const ids = [...new Set(packages().map(p => p.id))].filter(id => id.toLowerCase().includes(q) && versions(id, all).length && (!type || typeOf(id) === type));
+            return json({ totalHits: ids.length, data: ids.map(id => { const v = versions(id, all); return { id, version: v.at(-1), description: description(id), authors: [authors(id)], versions: v.map(version => ({ version })), totalDownloads: 1, verified: false }; }) });
         }
         if ((m = /^\/(reg1?)\/([^/]+)\/index\.json$/.exec(url.pathname))) {
             const v = versions(m[2], m[1] === 'reg');
             if (!v.length) { res.statusCode = 404; return res.end(); }
             const id = packages().find(p => p.id.toLowerCase() === m[2].toLowerCase()).id;
             return json({ count: 1, items: [{ '@id': `${base}/${m[1]}/${m[2]}/page`, count: v.length, lower: v[0], upper: v.at(-1), items: v.map(version => ({
-                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: 'Me', description: description(id), listed: true }, packageContent: `${base}/flat/${m[2]}/${normal(version)}/${m[2]}.${normal(version)}.nupkg` })) }] }, nugetOrg && m[1] === 'reg');
+                '@type': 'Package', catalogEntry: { '@type': ['PackageDetails'], id, version, authors: authors(id), description: description(id), listed: true }, packageContent: `${base}/flat/${m[2]}/${normal(version)}/${m[2]}.${normal(version)}.nupkg` })) }] }, nugetOrg && m[1] === 'reg');
         }
         if ((m = /^\/flat\/([^/]+)\/index\.json$/.exec(url.pathname))) return json({ versions: versions(m[1]).map(normal) });
         if ((m = /^\/flat\/([^/]+)\/([^/]+)\/.+\.nupkg$/.exec(url.pathname))) {
@@ -536,11 +585,28 @@ async function pickMenuItems(win, path) {
 export async function menuLabels(win, frame, name, submenu) {
     await rowByName(frame, name).click({ button: 'right' });
     await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
-    if (submenu) {
-        await win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: submenu }) }).first().hover();
-        await win.waitForTimeout(600);
-    }
     const menus = win.locator('.context-view .monaco-menu:visible');
+    if (submenu) {
+        // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
+        // the submenu is open: on Windows (CI run 50684251520) the labels were read from the menu before the submenu showed
+        const exact = new RegExp(`^${submenu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+        const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: exact }) }).last();
+        // As pickMenu: a menu ignores what comes right after it opened (the mouse-up of the right-click); on Windows CI the menu of
+        // Shop.Worker opened over the mouse (shifted up into the 1024x720 window) and the hover at once opened no submenu
+        await win.waitForTimeout(600);
+        for (let i = 0; i < 3 && await menus.count() < 2; i++) {
+            if (i > 0) {
+                // A hover on the same spot moves nothing: off the item first, then back
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+            }
+            await item.hover();
+            if (i > 0) await win.keyboard.press('ArrowRight');
+            for (let j = 0; j < 20 && await menus.count() < 2; j++) await win.waitForTimeout(150);
+        }
+        await win.waitForTimeout(300);
+    }
     const labels = (await menus.last().locator('.action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
     await win.keyboard.press('Escape');
     if (submenu) await win.keyboard.press('Escape');
@@ -548,10 +614,31 @@ export async function menuLabels(win, frame, name, submenu) {
     return labels;
 }
 
+/** Closes the active editor with its tab's close button. Not Ctrl+W: pressed while the focus is in a webview (a form, the NuGet manager),
+ *  the webview went away between key down and key up and Playwright's keyboard.press never returned (CI run 50547029995, 2026-12-19) */
+export async function closeActiveEditor(win) {
+    // Microsoft's VS Code 1.151 opens some editors (Running Extensions) as a modal overlay without a tab in the editor area: its own
+    // close button is the last action of its header (CI run 50665457006, check-activation)
+    const modal = win.locator('.modal-editor-part').first();
+    if (await modal.isVisible().catch(() => false)) {
+        await modal.locator('.modal-editor-header .action-label.codicon-close, .modal-editor-header .codicon-close').last().click();
+        await modal.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        await win.waitForTimeout(300);
+        return;
+    }
+    const tab = win.locator('.editor-group-container.active .tabs-container .tab.active').first();
+    if (!await tab.count()) return;
+    await tab.hover();
+    await tab.locator('.tab-actions .action-label').first().click();
+    await win.waitForTimeout(300);
+}
+
 /** Runs a command from the palette by its title (typed, then the first match) */
 export async function runCommand(win, title) {
     await win.keyboard.press('Control+Shift+p');
     await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
+    await win.mouse.move(1, 1);
     await win.keyboard.type(title);
     await win.waitForTimeout(900);
     // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
@@ -712,7 +799,7 @@ export async function part(name, fn) {
 export async function toSln(ws) {
     rmSync(join(ws.folder, 'Contoso.slnx'));
     writeSln(ws, 'Contoso.sln', {
-        src: ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
+        src: ['src/Shop.Api/Shop.Api.csproj', 'src/Shop.Core/Shop.Core.csproj', 'src/Shop.Generators/Shop.Generators.csproj', 'src/Shop.Storefront/Shop.Storefront.csproj', 'src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj'],
         tests: ['tests/Shop.Core.Tests/Shop.Core.Tests.csproj', 'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj', 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj'],
     });
 }

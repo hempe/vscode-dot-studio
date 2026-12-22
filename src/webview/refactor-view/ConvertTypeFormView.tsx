@@ -62,11 +62,11 @@ export const ConvertTypeFormView: React.FC<{
                 <p style={{ margin: '0 0 6px' }}>{implementersText(form)}</p>
                 {form.implementers.length > 0 && (
                     <ul style={{ margin: 0, paddingLeft: 18 }}>
-                        {form.implementers.map(implementer => <li key={`${implementer.name}${implementer.where}`}><strong>{implementer.name}</strong> <span style={{ opacity: 0.7 }}>{implementer.where}</span></li>)}
+                        {form.implementers.map(implementer => <li key={`${implementer.name}${implementer.where}`}><strong>{implementer.name}</strong> <span style={{ color: 'var(--vscode-descriptionForeground)' }}>{implementer.where}</span></li>)}
                     </ul>
                 )}
             </section>
-            <p style={{ opacity: 0.7 }}>{t('The result is compiled before it is applied; if it would not compile nothing is changed and the errors are listed.')}</p>
+            <p style={{ color: 'var(--vscode-descriptionForeground)' }}>{t('The result is compiled before it is applied; if it would not compile nothing is changed and the errors are listed.')}</p>
             <div className="footer">
                 <button type="button" className="action" onClick={onCancel}>{t('Cancel')}</button>
                 <button type="submit" className="action primary" disabled={!ready}>{t('Convert')}</button>

@@ -17,9 +17,9 @@
 // app's input and output are redirected; on Linux no external terminal is started (also for Ctrl+F5, which the extension runs itself).
 // Run by check-debug-console.mjs (Microsoft's) and check-debug-console-open-vsx.mjs (muhammad-sammy.csharp).
 import { execFileSync, execSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs, pickQuick } from './lib.mjs';
+import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs, pickQuick, toasts } from './lib.mjs';
 
 const PROGRAM = `using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -72,6 +72,34 @@ const ancestors = (table, pid) => {
     return chain;
 };
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+/** Linux: a process's state, parent and tracer from /proc (a diagnostic) */
+const procStatus = pid => {
+    try {
+        const status = readFileSync(`/proc/${pid}/status`, 'utf8');
+        const field = name => status.match(new RegExp(`^${name}:\\s*(.*)$`, 'm'))?.[1]?.trim();
+        const ppid = Number(field('PPid'));
+        let parent = '';
+        try { parent = readFileSync(`/proc/${ppid}/cmdline`, 'utf8').split('\0').join(' ').trim().slice(0, 160); } catch { /* gone */ }
+        return `${pid}: State ${field('State')}, TracerPid ${field('TracerPid')}, PPid ${ppid} (${parent})`;
+    } catch {
+        return `${pid}: gone`;
+    }
+};
+/**
+ * What the debugger and the app are doing (Linux; a diagnostic for a failure): the app's state (t = stopped by the debugger), its
+ * parent and tracer, and every vsdbg / netcoredbg process with its state (CI run 50547029995: after the stop at the breakpoint the
+ * Variables view kept only "Locals", and after Stop the session had ended but the app still ran)
+ */
+const debuggerState = pid => {
+    if (process.platform !== 'linux') return '(Linux only)';
+    const debuggers = readdirSync('/proc').filter(name => /^\d+$/.test(name)).flatMap(name => {
+        try {
+            const cmd = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').join(' ').trim();
+            return /vsdbg|netcoredbg/.test(cmd) && !/\bbash -c\b/.test(cmd) ? [`${procStatus(Number(name))} ${cmd.slice(0, 160)}`] : [];
+        } catch { return []; }
+    });
+    return `app ${pid ? procStatus(pid) : '(no pid)'}; debuggers ${debuggers.length ? debuggers.join(' | ') : 'none'}`;
+};
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
 export async function debugConsole(csharp) {
@@ -94,6 +122,12 @@ export async function debugConsole(csharp) {
         writeFileSync(script, `#!/bin/sh\necho "$@" >> '${terminalLog}'\nshift\nexec "$@" < /dev/null\n`);
         chmodSync(script, 0o755);
         userSettings['terminal.external.linuxExec'] = script;
+    }
+    // PW_INLINE_VALUES=off runs with the extension's inline values provider off (it asks the debugger for the frame's variables at every
+    // stop): to tell whether it plays a part when the debugger stops answering (CI run 50547029995)
+    if (process.env.PW_INLINE_VALUES === 'off') {
+        userSettings['shinobi.debug.inlineValues'] = false;
+        console.log('      shinobi.debug.inlineValues: false (PW_INLINE_VALUES=off)');
     }
     execSync('dotnet restore Demo.slnx', { cwd: folder, stdio: 'ignore' });
 
@@ -178,7 +212,14 @@ export async function debugConsole(csharp) {
                 if (await locals.count()) await locals.click().catch(() => {});
                 return (await variables()).some(v => v.startsWith('counter'));
             }, 20);
-            check(`${mode}: the Variables view shows counter`, (await variables()).some(v => v.startsWith('counter')), JSON.stringify(await variables()));
+            const shown = (await variables()).some(v => v.startsWith('counter'));
+            if (!shown) {
+                await screenshotFailure(win);
+                const rows = await win.locator('.debug-variables .monaco-list-row').evaluateAll(rows => rows.map(row => `${row.textContent.trim()} expanded=${row.getAttribute('aria-expanded')}`)).catch(() => []);
+                console.log(`      ${mode}: the Variables view's rows ${JSON.stringify(rows)}; call stack ${JSON.stringify(await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => []))}`);
+                console.log(`      ${mode}: ${debuggerState(info.pid)}`);
+            }
+            check(`${mode}: the Variables view shows counter`, shown, JSON.stringify(await variables()));
         }
         return info;
     };
@@ -187,6 +228,10 @@ export async function debugConsole(csharp) {
         await runCommand(win, 'Debug: Stop');
         const ended = await waitFor(async () => !await toolbar.isVisible().catch(() => false), 30);
         const gone = info ? await waitFor(async () => !alive(info.pid), 30) : false;
+        if (info && !gone) {
+            await screenshotFailure(win);
+            console.log(`      ${mode}: after Stop ${debuggerState(info.pid)}; notifications ${JSON.stringify(await toasts(win))}`);
+        }
         check(`${mode}: Stop ends the debug session and the app (process ${info?.pid})`, ended && (gone || !info), `session ended ${ended}, process gone ${gone}`);
     };
 
