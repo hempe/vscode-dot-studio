@@ -70,6 +70,8 @@ interface MetadataProps {
     post(request: FilePropertiesRequest): void;
 }
 
+const trim = (text: string) => text.trim();
+
 const MetadataField: React.FC<MetadataProps> = ({ definition, status, disabled, error, projectPath, post }) => {
     const id = `metadata-${definition.name}`;
     const label = t(definition.label);
@@ -79,7 +81,8 @@ const MetadataField: React.FC<MetadataProps> = ({ definition, status, disabled, 
         }
         post({ type: 'setMetadata', name: definition.name, value });
     };
-    const text = useDraft(status.value, draft => commit(draft.trim()), false, error?.text);
+    // The draft decides what changed: it compares with the value it last sent, not the one shown (#104)
+    const text = useDraft(status.value, draft => post({ type: 'setMetadata', name: definition.name, value: draft }), false, error?.text, trim);
     let control: React.ReactNode;
     if (definition.editor === 'enum') {
         const values = definition.values ?? [];
