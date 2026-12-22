@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { readToolCommands, readToolsState, searchTools, ToolsCatalogDeps } from '../../../../services/tools/toolsCatalog';
+import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../../../services/tools/toolsCatalog';
 
 const nugetOrg = { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false };
 const feed = { name: 'Team', url: 'https://feed.test/index.json', enabled: true, isLocal: false };
@@ -78,5 +78,37 @@ describe('the tools catalog', () => {
         const download = jest.fn(async () => undefined);
         expect(await readToolCommands('x', '1.0.0', undefined, deps({ sources: async () => [nugetOrg, feed], download }), () => ['never'])).toEqual([]);
         expect(download).toHaveBeenCalledTimes(2);
+    });
+});
+
+// 1.5 review nit 13: the .NET Tools tab kept the [] of a failed download for the tab's life; Refresh did not clear it
+describe('ToolCommandsCache', () => {
+    it('reads a tool version once', async () => {
+        const cache = new ToolCommandsCache();
+        const load = jest.fn(async () => ['dotnet-ef']);
+        expect(await cache.get('dotnet-ef', '9.0.0', load)).toEqual(['dotnet-ef']);
+        expect(await cache.get('DOTNET-EF', '9.0.0', load)).toEqual(['dotnet-ef']);
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not keep a failed read (no commands, or an error): the next question reads again', async () => {
+        const cache = new ToolCommandsCache();
+        const load = jest.fn<Promise<string[]>, []>()
+            .mockResolvedValueOnce([])
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValueOnce(['dotnet-ef']);
+        expect(await cache.get('dotnet-ef', '9.0.0', load)).toEqual([]);
+        expect(await cache.get('dotnet-ef', '9.0.0', load)).toEqual([]);
+        expect(await cache.get('dotnet-ef', '9.0.0', load)).toEqual(['dotnet-ef']);
+        expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it('clear (Refresh) reads again', async () => {
+        const cache = new ToolCommandsCache();
+        const load = jest.fn(async () => ['a']);
+        await cache.get('x', '1.0.0', load);
+        cache.clear();
+        await cache.get('x', '1.0.0', load);
+        expect(load).toHaveBeenCalledTimes(2);
     });
 });

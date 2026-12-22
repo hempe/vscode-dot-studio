@@ -8,6 +8,7 @@ import { solutionForProject } from './solutionForProject';
 import { isSolutionFilter } from './solutionFilter';
 import { folderToOpen } from './openInSolutionExplorer';
 import { recordPendingOpen } from './pendingOpen';
+import { workspaceHasDotnetFiles } from './dotnetWorkspace';
 
 interface Memento {
     get<T>(key: string): T | undefined;
@@ -102,6 +103,26 @@ export async function explainNoFolder(view: 'errorList' | 'solutionExplorer', gl
     if (own && answer === openOwn) {
         await openFileWithoutFolder(globalState, own, true);
     } else if (answer === openAny) {
+        await vscode.commands.executeCommand('workbench.action.files.openFolder');
+    }
+    return true;
+}
+
+/**
+ * The Error List in a folder without a solution or project file: its view is hidden there (`shinobi.workspaceHasDotnetFiles`) and
+ * focusing it did nothing, so it says why, with Open Folder.... False with a solution or project in the folders, or without a folder
+ * (`explainNoFolder` says that).
+ */
+export async function explainNoDotnetFiles(): Promise<boolean> {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders?.length || await workspaceHasDotnetFiles(folders.map(folder => folder.uri.fsPath))) {
+        return false;
+    }
+    const openAny = t('Open Folder...');
+    const answer = await vscode.window.showInformationMessage(
+        t('The Error List shows the errors of a .NET solution or project, and this folder has no solution or project file. Open the folder of your solution or project.'),
+        openAny);
+    if (answer === openAny) {
         await vscode.commands.executeCommand('workbench.action.files.openFolder');
     }
     return true;
