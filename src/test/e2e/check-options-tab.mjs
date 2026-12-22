@@ -4,7 +4,7 @@
 // the Workspace scope writes to .vscode/settings.json; Reset removes a user value; a list setting has Edit in settings.json, which opens it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, editorTabs } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, editorTabs, closeActiveEditor } from './lib.mjs';
 
 const KEY = 'shinobi.solutionExplorer.previewSelectedItems';
 const ws = prepareWorkspace({});
@@ -145,8 +145,12 @@ try {
             && (await options.getByTestId(`origin-${KEY}`).innerText()) === 'Default'));
         await options.getByRole('treeitem', { name: 'Refactorings' }).click();
         await options.getByRole('button', { name: 'Edit in settings.json' }).first().click();
+        // VS Code opens settings.json as a tab, or (newer builds) in a modal editor over the editor area, which has no tab
+        const modalEditor = win.locator('.modal-editor-part').filter({ hasText: 'settings.json' });
         check('a list setting (disabled refactorings) has Edit in settings.json, which opens the user settings.json',
-            await until(async () => (await editorTabs(win)).some(tab => /settings\.json/.test(tab)), 15), JSON.stringify(await editorTabs(win)));
+            await until(async () => (await editorTabs(win)).some(tab => /settings\.json/.test(tab)) || await modalEditor.isVisible().catch(() => false), 15),
+            JSON.stringify(await editorTabs(win)));
+        if (await modalEditor.isVisible().catch(() => false)) await closeActiveEditor(win);
         await win.locator('.tabs-container .tab').filter({ hasText: 'Options' }).first().click();
     });
 
