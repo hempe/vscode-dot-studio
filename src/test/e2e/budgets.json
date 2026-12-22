@@ -126,6 +126,7 @@
   "check-tracking.mjs": 3,
   "check-transitive-packages.mjs": 5,
   "check-tree-configuration.mjs": 5,
+  "check-tree-menus-audit.mjs": 10,
   "check-tree-icons.mjs": 4,
   "check-ui-polish.mjs": 22,
   "check-unload-language-server.mjs": 4,

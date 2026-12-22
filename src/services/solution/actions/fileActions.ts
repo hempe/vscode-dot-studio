@@ -435,6 +435,12 @@ export async function pasteOne(sourcePath: string, pasteTargetPath: string, oper
     if (sameFolder && operation === 'cut') {
         return undefined;
     }
+    // A folder into itself or into a folder inside it: Visual Studio's message (VS Code's file system said it in its own words)
+    const relative = path.relative(pathKey(path.resolve(sourcePath)), pathKey(path.resolve(pasteTargetPath)));
+    if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))) {
+        vscode.window.showErrorMessage(t("Cannot paste '{0}': the destination folder is a subfolder of the source folder.", sourceName));
+        return undefined;
+    }
     const destinationName = sameFolder ? copyName(sourceName, name => fs.existsSync(path.join(pasteTargetPath, name))) : sourceName;
     const destinationPath = path.join(pasteTargetPath, destinationName);
 

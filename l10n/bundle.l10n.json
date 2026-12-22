@@ -1609,5 +1609,6 @@
   "Open {0}": "Open {0}",
   "The Error List needs a folder: open the folder of your solution or project.": "The Error List needs a folder: open the folder of your solution or project.",
   "The Solution Explorer needs a folder: open the folder of your solution or project.": "The Solution Explorer needs a folder: open the folder of your solution or project.",
-  "Open the folder of a solution file opened without one": "Open the folder of a solution file opened without one"
+  "Open the folder of a solution file opened without one": "Open the folder of a solution file opened without one",
+  "Cannot paste '{0}': the destination folder is a subfolder of the source folder.": "Cannot paste '{0}': the destination folder is a subfolder of the source folder."
 }
