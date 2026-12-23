@@ -268,7 +268,7 @@ try {
         console.log(`      the rude edit's restart: ${restarted ? `${Math.round((Date.now() - edited) / 1000)} s` : 'not within 180 s'}`);
         // #114: on Windows dotnet watch itself (SDK 11.0.101, its dotnet-watch.dll process) keeps the sample's source generator
         // (bin\Debug\netstandard2.0\Shop.Generators.dll) open, so the rebuild cannot copy it (MSB3027 "The file is locked by: .NET Host
-        // (<its pid>)") and waits for "Fix the error". Upstream (docs/superpowers/upstream/2026-12-23-dotnet-watch-generator-lock.md):
+        // (<its pid>)") and waits for "Fix the error". Upstream (docs/superpowers/upstream/dotnet-sdk-watch-generator-lock.md):
         // expected failures then, and dotnet watch is started again so the parts after this one have an app
         let lockedByWatch = false;
         if (!restarted) {
