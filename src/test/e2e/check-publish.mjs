@@ -12,9 +12,8 @@
 // profile > Azure App Service lists the subscription's apps, Finish writes Visual Studio's Zip Deploy profile (no user name or password), which
 // publishes too; a deployment Kudu refuses (403) says which role is missing.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -57,14 +56,30 @@ const fake = await startServer((req, res) => {
 // The Azure CLI's stand-in (signed in, a token whose upn names the account) and a browser stand-in that writes down the URLs it gets
 const fakeBin = mkdtempSync(join(tmpdir(), 'shinobi-fake-az-'));
 const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ upn: 'tester@contoso.com' })).toString('base64url')}.sig`;
-writeFileSync(join(fakeBin, 'az'), `#!/bin/sh\necho '${JSON.stringify({ accessToken: token, subscription: SUB, tenant: 't', tokenType: 'Bearer' })}'\n`, { mode: 0o755 });
+const answer = JSON.stringify({ accessToken: token, subscription: SUB, tenant: 't', tokenType: 'Bearer' });
+if (process.platform === 'win32') writeFileSync(join(fakeBin, 'az.cmd'), `@echo ${answer}\r\n`);
+else writeFileSync(join(fakeBin, 'az'), `#!/bin/sh\necho '${answer}'\n`, { mode: 0o755 });
+// Linux: the site the tab opens goes to this stand-in (the browser of the desktop must not open); elsewhere only VS Code's question is checked
 const openedLog = join(fakeBin, 'opened-urls.log');
-writeFileSync(join(fakeBin, 'xdg-open'), `#!/bin/sh\necho "$@" >> '${openedLog}'\n`, { mode: 0o755 });
-process.env.PATH = `${fakeBin}:${process.env.PATH}`;
-process.env.BROWSER = join(fakeBin, 'xdg-open');
+const recordsBrowser = process.platform === 'linux';
+if (recordsBrowser) {
+    writeFileSync(join(fakeBin, 'xdg-open'), `#!/bin/sh\necho "$@" >> '${openedLog}'\n`, { mode: 0o755 });
+    process.env.BROWSER = join(fakeBin, 'xdg-open');
+}
+process.env.PATH = `${fakeBin}${delimiter}${process.env.PATH}`;
 const opened = () => existsSync(openedLog) ? readFileSync(openedLog, 'utf8') : '';
-/** The names in a zip (unzip -Z1) */
-const zipNames = body => { const file = join(fakeBin, 'upload.zip'); writeFileSync(file, body); return execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).split('\n').filter(Boolean); };
+/** The names in a zip, from its central directory */
+const zipNames = body => {
+    const end = body.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    if (end < 0) return [];
+    const names = [];
+    for (let i = 0, at = body.readUInt32LE(end + 16); i < body.readUInt16LE(end + 10); i++) {
+        const length = body.readUInt16LE(at + 28);
+        names.push(body.toString('utf8', at + 46, at + 46 + length));
+        at += 46 + length + body.readUInt16LE(at + 30) + body.readUInt16LE(at + 32);
+    }
+    return names;
+};
 
 const { app, win } = await launch(ws, { env: { SHINOBI_AZURE_ARM_URL: `${fake.url}/arm`, SHINOBI_AZURE_KUDU_URL: `${fake.url}/kudu/{host}` } });
 try {
@@ -287,7 +302,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         check('the zip holds the published app at its root (Shop.Web.dll, web.config, wwwroot/)', names.includes('Shop.Web.dll') && names.includes('web.config') && names.some(n => n.startsWith('wwwroot/')), names.slice(0, 20).join(', '));
         // VS Code asks before it opens a site outside its trusted domains (link protection)
         await openSite('LaunchSiteAfterPublish: VS Code asks to open the site', 'https://shopwin.azurewebsites.net');
-        check('and the site opened in the browser', await until(() => opened().includes('https://shopwin.azurewebsites.net'), 15), opened());
+        if (recordsBrowser) check('and the site opened in the browser', await until(() => opened().includes('https://shopwin.azurewebsites.net'), 15), opened());
         const terminal = await terminalText(win);
         check('the build is in the terminal, as a folder publish (no msdeploy)', /WebPublishMethod=FileSystem/.test(terminal) && !/msdeploy/i.test(terminal), terminal.slice(-600));
         check('no temporary publish folder is left', !readdirSync(tmpdir()).some(name => name.startsWith('shinobi-publish-')), readdirSync(tmpdir()).filter(name => name.startsWith('shinobi-')).join(', '));
@@ -319,7 +334,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         await openSite('the site of the new profile opens after the publish', 'https://shop.azurewebsites.net');
         await panel.getByText('Open site', { exact: true }).click();
         await openSite('Open site asks to open it again', 'https://shop.azurewebsites.net');
-        check('Open site opens it', await until(() => opened().split('\n').filter(line => line.includes('https://shop.azurewebsites.net')).length >= 2, 15), opened());
+        if (recordsBrowser) check('Open site opens it', await until(() => opened().split('\n').filter(line => line.includes('https://shop.azurewebsites.net')).length >= 2, 15), opened());
     });
 
     await part('a deployment Kudu refuses', async () => {
