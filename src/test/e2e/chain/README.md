@@ -30,6 +30,7 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_CHECKPOINTS` | where checkpoint tarballs are kept (default `<tmp>/shinobi-chain-checkpoints`) |
 | `CHAIN_OUT` | where `summary.json`, failure screenshots and logs go (default a new `<tmp>/shinobi-chain-out-*`) |
 | `CHAIN_SCENARIO_DIR` | another folder with `scenario/` and `side/` (the runner's own tests of `START=`) |
+| `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 
 The output has one line per event: `CHAPTER`, `STEP`, `PASS`/`FAIL`/`NOT RUN` per assertion, `RESET`, `RESTART`, `RESTORE`,
 `CHECKPOINT`, then `SUMMARY` and the path of `summary.json` (step, assertion, result, seconds, detail, screenshot). The exit code is 1
@@ -182,6 +183,19 @@ CAPTURE=1 CHAPTERS=1-2,S-any-project-types,S-temporary-solution,S-fsharp-order P
 
 `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image of the README, the docs and the site has exactly one source:
 one step's `capture.file` (the smoke chapter does not count) or a scene still in capture.sh.
+
+## Chapters 3 and 7 (CM2)
+
+`scenario/03-building.mjs` and `scenario/07-run-and-debug.mjs` start from chapter 2's checkpoint (Contoso as the sample) with the C#
+extension. Chapter 3 carries error-list.png (3.2), configuration-manager.gif (3.7), solution-filter.png (3.10), the site's solution.png
+(3.11) and unload-reload.gif (3.15); chapter 7 startup-project.png (7.2), the site's startup.png (7.5), startup-projects.gif (7.7),
+attach-to-process.gif (7.10), hot-reload.gif (7.13) and inline-values.png (7.15). The site's hotreload.gif (Firefox beside VS Code) is
+still capture.sh's `site-hotreload`. Chapter 7 starts Shop.Web for Attach to Process outside VS Code (port 5181) and stops it again; the
+apps are net10.0 (netcoredbg cannot debug a .NET 11 app here). A release run of these:
+
+```bash
+CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=3,7 PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
+```
 
 ## The smoke chapter
 

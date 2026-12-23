@@ -1,0 +1,551 @@
+// Chapter 7, Run and debug, on Contoso with the C# extension (its debugger: netcoredbg from the Open VSX one, Microsoft's vsdbg on CI):
+// the startup project in the status bar, Configure Startup Projects (a profile of several projects), Attach to Process, Start with
+// dotnet watch (Hot Reload), the values of variables in the editor while debugging, and Visual Studio's Exception Settings. Each image of
+// capture.sh's chapter 7 scenes is the `capture` of the step that reaches its state (1.9 plan, section 4; CM2): startup-project.png
+// (7.2), the site's startup.png (7.5), startup-projects.gif (7.7), attach-to-process.gif (7.10), hot-reload.gif (7.13),
+// inline-values.png (7.15). The site's hotreload.gif (Firefox beside VS Code) stays in capture.sh.
+//
+// The apps are the sample's (net10.0): netcoredbg cannot debug a .NET 11 app on this machine. CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
+// and its terminals use first (PATH and DOTNET_ROOT) in this chapter: dotnet watch of a source-built SDK 11 (Linux distributions) crashes
+// a net10 app (#132), Microsoft's SDK does not; without it the machine's dotnet runs.
+//
+// Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). Shop.Web for Attach to Process runs outside VS
+// Code on port 5181 (as capture.sh), started and stopped by the steps. The startup profile of 7.7, the Index.cshtml edit of 7.13 and the
+// breakpoint of 7.15 are taken out again by a clean-up step, so the chapters after this one see the plain sample.
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { collapseAll, csharpSettled, fresh, json, quickOpen } from '../steps-lib.mjs';
+
+const sdk = process.env.CHAIN_DOTNET_ROOT;
+const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
+const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
+const parse = text => { try { return JSON.parse(text.replace(/^﻿/, '').replace(/^\s*\/\/.*$/mg, '')); } catch { return undefined; } };
+
+/** The startup project's item in the status bar */
+const startupItem = ctx => ctx.win.locator('.statusbar-item[id$="shinobi.startupProject"]');
+const startupText = async ctx => (await startupItem(ctx).innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
+
+/** The Configure Startup Projects tab's frame */
+const startupPage = (ctx, seconds = 30) => ctx.L.findFrame(ctx.win, /Configure Startup Projects/, seconds);
+/** A dropdown of the tab (its label) set to an option */
+async function pick(page, label, option) {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+/** The Attach to Process picker's rows ({ label, description }), once its list has a process */
+async function pickerRows(ctx, seconds = 60) {
+    let rows = [];
+    await ctx.waitFor(async () => {
+        rows = await ctx.win.locator('.quick-input-widget .quick-input-list .monaco-list-row').evaluateAll(all => all.map(row => ({
+            label: row.querySelector('.label-name')?.textContent?.trim() ?? '',
+            description: row.querySelector('.label-description')?.textContent?.trim() ?? '',
+        }))).catch(() => []);
+        return rows.some(row => / \(pid \d+\)/.test(row.label));
+    }, seconds);
+    return rows;
+}
+/** The first label of each row of the picker (the command line below it has a label of its own) */
+const visibleLabels = ctx => ctx.win.locator('.quick-input-widget .quick-input-list .monaco-list-row')
+    .evaluateAll(rows => rows.map(row => row.querySelector('.label-name')?.textContent?.trim() ?? '')).catch(() => []);
+
+/** A page of an app, or undefined while it does not answer */
+const fetchText = url => fetch(url, { signal: AbortSignal.timeout(3000) }).then(r => r.text(), () => undefined);
+
+/** Outside VS Code, never on the desktop (the brief's rule for an app started from the command line) */
+const appEnv = () => {
+    const env = { ...process.env, BROWSER: 'true', DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DBUS_SESSION_BUS_ADDRESS: 'disabled:' };
+    delete env.DISPLAY;
+    delete env.WAYLAND_DISPLAY;
+    if (sdk) Object.assign(env, { DOTNET_ROOT: sdk, PATH: `${sdk}${delimiter}${env.PATH}` });
+    return env;
+};
+let attachApp;
+function stopAttachApp() {
+    if (!attachApp) return;
+    try { process.kill(-attachApp.pid); } catch { try { attachApp.kill(); } catch { /* gone */ } }
+    attachApp = undefined;
+}
+process.once('exit', stopAttachApp);
+
+/** The terminal tabs: { name, flame } */
+const terminalTabs = ctx => ctx.win.locator('.terminal-tabs-entry').evaluateAll(tabs => tabs.map(tab => ({
+    name: tab.textContent.replace(/\s+/g, ' ').trim(), flame: !!tab.querySelector('.codicon-flame'),
+}))).catch(() => []);
+const INDEX = 'src/Shop.Web/Pages/Index.cshtml';
+const HOT_TEXT = 'Fresh fruit every day.';
+const QUOTE = 'src/Shop.Api/Catalog/Quote.cs';
+const inlineValues = async ctx => (await ctx.win.locator('.monaco-editor .debug-inline-value').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
+
+export default {
+    id: 7, title: 'Run and debug', from: 'checkpoint-2',
+    leaves: 'Contoso built (Debug), as the sample: Shop.Web the startup project with its http profile, no startup profile, no breakpoint, nothing running',
+    launch: { csharp: true, ...(sdk ? { env: { DOTNET_ROOT: sdk, PATH: `${sdk}${delimiter}${process.env.PATH}` } } : {}) },
+    steps: [
+        {
+            id: '7.1', title: 'Build Solution builds every project; the status bar shows the startup project "Shop.Web: http"', budget: 600,
+            tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'Every project has its output; the status bar says Shop.Web: http, left-aligned.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await fresh(ctx);
+                await ctx.tree();
+                // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
+                if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
+                await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
+                await ctx.win.keyboard.press('Control+Shift+b');
+                await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll')) && existsSync(ctx.at('src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll')), 540, 1000);
+            },
+            expect: [
+                {
+                    id: '7.1/outputs',
+                    check: async ctx => {
+                        const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll'];
+                        const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 60, 1000);
+                        return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
+                    },
+                },
+                {
+                    id: '7.1/startup-item',
+                    check: async ctx => {
+                        const ok = await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 30);
+                        const left = await ctx.win.locator('.statusbar .left-items .statusbar-item[id$="shinobi.startupProject"]').count() === 1;
+                        const label = await startupItem(ctx).getAttribute('aria-label').catch(() => '') ?? '';
+                        return { ok: ok && left && /Shop\.Web/.test(label), detail: `${await startupText(ctx)}, left ${left}, label ${label}` };
+                    },
+                },
+            ],
+        },
+        {
+            id: '7.2', title: 'A click on the startup project in the status bar opens the picker of the projects that can start', budget: 90,
+            tour: {
+                do: 'Open **Shop.Web/Program.cs**, expand **Contoso** > **src**; click **Shop.Web: http** in the status bar.',
+                expect: 'The picker lists the projects that can start (Shop.Web marked current, Shop.Worker, Shop.Api ...), no library or test project.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                await quickOpen(ctx, 'src/Shop.Web/Program.cs');
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
+                await startupItem(ctx).click();
+                await ctx.waitFor(async () => (await ctx.L.quickItems(ctx.win)).length > 0, 15);
+                ctx.state.items = await ctx.L.quickItems(ctx.win);
+                await ctx.win.mouse.move(1000, 900);
+            },
+            expect: [{
+                id: '7.2/startable-projects',
+                check: async ctx => {
+                    const items = ctx.state.items ?? [];
+                    const ok = items.includes('Shop.Web (current)') && items.includes('Shop.Worker') && items.includes('Shop.Api') && !items.some(i => /Shop\.Core|Tests/.test(i));
+                    return { ok, detail: json(items) };
+                },
+            }],
+            capture: {
+                file: 'docs/images/startup-project.png', box: { x: 0, y: 0, width: 1120, height: 1000 }, allow: ['quickinput'], panel: 'closed',
+                shows: async ctx => [{ name: 'the picker', locator: ctx.win.locator('.quick-input-widget .quick-input-list .monaco-list-row').first() }],
+            },
+        },
+        {
+            id: '7.3', title: 'Set as Startup Project on Shop.Worker; picked again in the status bar, Shop.Web asks for its launch profile', budget: 120,
+            tour: {
+                do: 'Press **Escape**; right-click **Shop.Worker** > **Set as Startup Project**; click the status bar item, pick **Shop.Web**, then **http**.',
+                expect: 'The item says Shop.Worker, then Shop.Web: http.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                await ctx.win.keyboard.press('Escape');
+                const tree = await ctx.tree();
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Worker', ['Set as Startup Project']);
+                ctx.state.worker = await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Worker', 20) ? 'Shop.Worker' : await startupText(ctx);
+                await startupItem(ctx).click();
+                await ctx.waitFor(async () => (await ctx.L.quickItems(ctx.win)).length > 0, 15);
+                ctx.state.items = await ctx.L.quickItems(ctx.win);
+                await ctx.L.pickQuick(ctx.win, /^Shop\.Web$/);
+                await ctx.L.pickQuick(ctx.win, /^http\b/);
+            },
+            expect: [
+                { id: '7.3/follows-set-as-startup', check: async ctx => ({ ok: ctx.state.worker === 'Shop.Worker' && (ctx.state.items ?? []).includes('Shop.Worker (current)'), detail: `${ctx.state.worker} ${json(ctx.state.items)}` }) },
+                {
+                    id: '7.3/picked-with-its-profile',
+                    check: async ctx => ({ ok: await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 20), detail: await startupText(ctx) }),
+                },
+            ],
+        },
+        {
+            id: '7.4', title: "The solution's menu > Configure Startup Projects... opens the tab", budget: 90,
+            tour: { do: 'Right-click **Contoso** > **Configure Startup Projects...**.', expect: 'The tab Configure Startup Projects: a single startup project (Shop.Web) or several.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.contextMenu(ctx.win, tree, 'Contoso', ['Configure Startup Projects...']);
+                ctx.state.page = await startupPage(ctx);
+            },
+            expect: [{ id: '7.4/tab-open', check: async ctx => ({ ok: !!ctx.state.page && !!await ctx.state.page.getByRole('radio', { name: 'Multiple startup projects' }).count(), detail: json(await ctx.L.editorTabs(ctx.win)) }) }],
+        },
+        {
+            id: '7.5', title: 'Multiple startup projects: a new profile Startup with every project; Shop.Web and Shop.Worker set to Start, not applied yet', budget: 90,
+            tour: {
+                do: 'Click **Multiple startup projects**; set **Start** for **Shop.Web** and **Shop.Worker**.',
+                expect: 'A profile Startup lists the nine projects; the two say Start; "Unsaved changes" shows and nothing is written yet.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                const page = ctx.state.page ?? await startupPage(ctx);
+                await page.getByRole('radio', { name: 'Multiple startup projects' }).click();
+                await page.getByRole('button', { name: 'Shop.Web action', exact: true }).waitFor({ timeout: 15000 });
+                await pick(page, 'Shop.Web action', 'Start');
+                await pick(page, 'Shop.Worker action', 'Start');
+                await ctx.pose({ pointer: 'away' });
+            },
+            expect: [
+                {
+                    id: '7.5/a-profile-of-every-project',
+                    check: async ctx => {
+                        const page = ctx.state.page;
+                        const rows = await page.locator('table.grid tbody tr td:first-child').allInnerTexts();
+                        const name = await page.getByLabel('Profile name', { exact: true }).inputValue().catch(() => '');
+                        return { ok: rows.length === 9 && name === 'Startup', detail: `${name} ${json(rows)}` };
+                    },
+                },
+                {
+                    id: '7.5/unsaved',
+                    check: async ctx => {
+                        const unsaved = await ctx.state.page.getByText('Unsaved changes', { exact: true }).count();
+                        return { ok: unsaved === 1 && !existsSync(ctx.at('Contoso.slnLaunch.user')) && !existsSync(ctx.at('Contoso.slnLaunch')), detail: `unsaved ${unsaved}` };
+                    },
+                },
+            ],
+            capture: {
+                file: 'site/assets/images/startup.png', box: { x: 485, y: 82, width: 860, height: 565 },
+                shows: async ctx => [{ name: 'Shop.Web set to Start', locator: ctx.state.page.getByRole('button', { name: 'Shop.Web action', exact: true }) }],
+            },
+        },
+        {
+            id: '7.6', title: 'The tab closed without Apply writes nothing; opened again from the palette', budget: 90,
+            tour: { do: 'Close the tab; run **.NET: Configure Startup Projects...**.', expect: 'No .slnLaunch file; the tab opens again with the single startup project.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await fresh(ctx);
+                await ctx.L.runCommand(ctx.win, 'Configure Startup Projects...');
+                ctx.state.page = await startupPage(ctx);
+                await ctx.state.page?.getByRole('radio', { name: 'Multiple startup projects' }).waitFor({ timeout: 15000 });
+                await ctx.pose({ pointer: 'away', panel: 'closed' });
+            },
+            expect: [{
+                id: '7.6/nothing-written',
+                check: async ctx => ({ ok: !!ctx.state.page && !existsSync(ctx.at('Contoso.slnLaunch.user')) && !existsSync(ctx.at('Contoso.slnLaunch')), detail: json(await ctx.L.editorTabs(ctx.win)) }),
+            }],
+        },
+        {
+            id: '7.7', title: 'Start for Shop.Web and Shop.Worker, Apply: the profile is written and active; Select Startup Profile... lists it', budget: 120,
+            tour: {
+                do: 'Click **Multiple startup projects**, **Start** for **Shop.Web** and **Shop.Worker**, **Apply**; run **Select Startup Profile...**, then **Escape**.',
+                expect: 'Contoso.slnLaunch.user has the profile Startup with the two projects (Visual Studio\'s format); launch.json gets the Startup compound; the status bar says Startup; the picker lists the profile.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                const page = ctx.state.page ?? await startupPage(ctx);
+                await ctx.hold(1);
+                await page.getByRole('radio', { name: 'Multiple startup projects' }).click();
+                await page.getByRole('button', { name: 'Shop.Web action', exact: true }).waitFor({ timeout: 15000 });
+                await pick(page, 'Shop.Web action', 'Start');
+                await pick(page, 'Shop.Worker action', 'Start');
+                await page.getByRole('button', { name: 'Apply', exact: true }).click();
+                await ctx.file('Contoso.slnLaunch.user', text => parse(text)?.[0]?.Name === 'Startup', 30);
+                await ctx.hold(1);
+                await ctx.L.runCommand(ctx.win, 'Select Startup Profile...');
+                await ctx.waitFor(async () => (await ctx.L.quickItems(ctx.win)).length > 0, 15);
+                ctx.state.profiles = await ctx.L.quickItems(ctx.win);
+                await ctx.hold(1.5);
+                await ctx.win.keyboard.press('Escape');
+                await ctx.win.mouse.move(1000, 900);
+                await ctx.hold(1);
+            },
+            expect: [
+                {
+                    id: '7.7/profile-written',
+                    check: async ctx => {
+                        const { ok, text } = await ctx.file('Contoso.slnLaunch.user', t => parse(t)?.[0]?.Name === 'Startup', 30);
+                        const started = (parse(text)?.[0]?.Projects ?? []).filter(p => p.Action === 'Start').map(p => p.Path.replace(/\\/g, '/'));
+                        return { ok: ok && json(started.sort()) === json(['src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj']), detail: text };
+                    },
+                },
+                {
+                    id: '7.7/active',
+                    check: async ctx => {
+                        const { ok, text } = await ctx.file('.vscode/launch.json', t => /"compounds"/.test(t) && /Startup: Shop\.Web/.test(t) && /Startup: Shop\.Worker/.test(t), 30);
+                        const status = await ctx.waitFor(async () => /^Startup\b/.test(await startupText(ctx)), 15);
+                        return { ok: ok && status, detail: `${await startupText(ctx)} | ${text}` };
+                    },
+                },
+                { id: '7.7/picker-lists-it', check: async ctx => ({ ok: (ctx.state.profiles ?? []).some(p => /^Startup\b/.test(p)), detail: json(ctx.state.profiles) }) },
+            ],
+            capture: {
+                file: 'docs/images/startup-projects.gif',
+                shows: async ctx => [{ name: 'the tab', locator: ctx.state.page.getByRole('button', { name: 'Apply', exact: true }) }],
+            },
+        },
+        {
+            id: '7.8', title: 'Clean-up: no startup profile; launch.json and tasks.json as in the sample, Shop.Web the startup project again', budget: 120,
+            tour: { do: '(the sample as it was: the profile file deleted, launch.json and tasks.json put back)', expect: 'The status bar says Shop.Web: http.' },
+            run: async ctx => {
+                await fresh(ctx);
+                rmSync(ctx.at('Contoso.slnLaunch.user'), { force: true });
+                rmSync(ctx.at('Contoso.slnLaunch'), { force: true });
+                // without the profile the extension goes back to the single project and writes launch.json: then the sample's
+                await ctx.waitFor(() => !/"compounds"\s*:\s*\[\s*\{/.test(read(ctx, '.vscode/launch.json')), 30);
+                await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 30);
+                writeFileSync(ctx.at('.vscode/launch.json'), sampleFile(ctx, '.vscode/launch.json'));
+                writeFileSync(ctx.at('.vscode/tasks.json'), sampleFile(ctx, '.vscode/tasks.json'));
+            },
+            expect: [{
+                id: '7.8/sample-again',
+                check: async ctx => {
+                    const same = () => read(ctx, '.vscode/launch.json') === sampleFile(ctx, '.vscode/launch.json') && read(ctx, '.vscode/tasks.json') === sampleFile(ctx, '.vscode/tasks.json');
+                    // and it stays so (nothing writes it again a moment later)
+                    const ok = await ctx.waitFor(same, 10) && await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 20);
+                    await new Promise(resolve => setTimeout(resolve, 3000));
+                    return { ok: ok && same(), detail: `${await startupText(ctx)} | ${read(ctx, '.vscode/launch.json')}` };
+                },
+            }],
+        },
+        {
+            id: '7.9', title: 'Shop.Web runs without the debugger on port 5181 (outside VS Code)', budget: 120,
+            tour: { do: 'In a terminal: `dotnet run --no-build --project src/Shop.Web --urls http://localhost:5181`.', expect: 'The app answers on http://localhost:5181.' },
+            run: async ctx => {
+                await fresh(ctx);
+                stopAttachApp();
+                attachApp = spawn('dotnet', ['run', '--no-build', '--project', ctx.at('src/Shop.Web'), '--urls', 'http://localhost:5181'], { cwd: ctx.ws.folder, env: appEnv(), stdio: 'ignore', detached: true });
+                ctx.state.answers = await ctx.waitFor(async () => await fetchText('http://localhost:5181/') !== undefined, 90, 1000);
+                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
+            },
+            expect: [{ id: '7.9/app-answers', check: async ctx => ({ ok: !!ctx.state.answers, detail: `pid ${attachApp?.pid}, exit ${attachApp?.exitCode}` }) }],
+        },
+        {
+            id: '7.10', title: '.NET: Attach to Process... lists the app with its port; typing the port, then the project filters', budget: 120,
+            tour: {
+                do: 'Run **.NET: Attach to Process...**; type **5181**; select all, type **Shop.Web**; **Escape**.',
+                expect: 'The picker lists Shop.Web (pid N) :5181 with the project as description; each filter leaves it.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                await ctx.hold(1);
+                await ctx.L.runCommand(ctx.win, '.NET: Attach to Process...');
+                ctx.state.rows = await pickerRows(ctx);
+                await ctx.hold(1);
+                await ctx.win.keyboard.type('5181');
+                await ctx.waitFor(async () => (await visibleLabels(ctx)).length === 1, 10, 200);
+                ctx.state.byPort = await visibleLabels(ctx);
+                await ctx.hold(1.5);
+                await ctx.win.keyboard.press('Control+a');
+                await ctx.win.keyboard.type('Shop.Web');
+                await ctx.waitFor(async () => (await visibleLabels(ctx)).every(l => l.startsWith('Shop.Web')), 10, 200);
+                ctx.state.byName = await visibleLabels(ctx);
+                await ctx.hold(1.5);
+                await ctx.win.keyboard.press('Escape');
+                await ctx.hold(1);
+            },
+            expect: [
+                {
+                    id: '7.10/listed-with-port',
+                    check: async ctx => {
+                        const row = (ctx.state.rows ?? []).find(r => /^Shop\.Web \(pid \d+\)/.test(r.label) && r.label.includes(':5181'));
+                        return { ok: !!row && row.description === 'Shop.Web', detail: json(ctx.state.rows) };
+                    },
+                },
+                {
+                    id: '7.10/filters',
+                    check: async ctx => ({
+                        ok: (ctx.state.byPort ?? []).length === 1 && /^Shop\.Web \(pid \d+\).*:5181/.test(ctx.state.byPort[0]) && (ctx.state.byName ?? []).some(l => l.includes(':5181')),
+                        detail: `${json(ctx.state.byPort)} ${json(ctx.state.byName)}`,
+                    }),
+                },
+            ],
+            capture: {
+                file: 'docs/images/attach-to-process.gif',
+                shows: async ctx => [{ name: 'the Solution Explorer', locator: ctx.win.locator('.part.sidebar') }],
+            },
+        },
+        {
+            id: '7.11', title: 'Clean-up: the app on port 5181 stopped', budget: 60,
+            tour: { do: '(the app stopped)', expect: 'Nothing answers on port 5181.' },
+            run: async ctx => { stopAttachApp(); },
+            expect: [{ id: '7.11/stopped', check: async ctx => ({ ok: await ctx.waitFor(async () => await fetchText('http://localhost:5181/') === undefined, 30), detail: 'port 5181 still answers' }) }],
+        },
+        {
+            id: '7.12', title: 'Index.cshtml open, src expanded (before Hot Reload)', budget: 90,
+            tour: { do: 'Open **Index.cshtml**; expand **Contoso** > **src**.', expect: 'Index.cshtml in the editor.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await fresh(ctx);
+                await quickOpen(ctx, INDEX);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
+            },
+            expect: [{ id: '7.12/open', check: async ctx => ({ ok: await ctx.win.locator('.tabs-container .tab.active', { hasText: 'Index.cshtml' }).count() > 0, detail: json(await ctx.L.editorTabs(ctx.win)) }) }],
+        },
+        {
+            id: '7.13', title: 'Debug > Start with dotnet watch (Hot Reload): a saved edit of the page reaches the running app', budget: 420,
+            tour: {
+                do: 'Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**; once it runs, add a line to Index.cshtml and save.',
+                expect: 'A terminal "Shop.Web (watch)" with the flame icon; the app answers on its http profile\'s port 5184; after the save the terminal says the change was applied and the page shows the new line, without a restart.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                const tree = await ctx.tree();
+                await ctx.hold(1);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Debug', 'Start with dotnet watch (Hot Reload)']);
+                await ctx.L.mouseOffTree(ctx.win, tree);
+                await ctx.win.mouse.move(1000, 400);
+                ctx.state.started = await ctx.waitFor(async () => (await fetchText('http://localhost:5184/'))?.includes('Learn about'), 300, 1000);
+                // dotnet watch loses a change saved right after the app first answers (check-dotnet-watch.mjs): a person saves later
+                await ctx.waitFor(() => false, 8);
+                ctx.state.applied = (((await ctx.L.terminalText(ctx.win)).match(/Hot reload succeeded|changes applied in \d+ ?ms/g)) ?? []).length;
+                await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click();
+                await ctx.win.keyboard.press('Control+g');
+                await ctx.win.keyboard.type('9');
+                await ctx.win.keyboard.press('Enter');
+                await ctx.win.keyboard.press('End');
+                await ctx.win.keyboard.press('Enter');
+                await ctx.win.keyboard.type(HOT_TEXT);
+                await ctx.win.keyboard.press('Escape');
+                await ctx.win.keyboard.press('Control+s');
+                await ctx.file(INDEX, text => text.includes(HOT_TEXT), 30);
+                await ctx.waitFor(async () => (await fetchText('http://localhost:5184/'))?.includes(HOT_TEXT), 60, 1000);
+                await ctx.hold(2);
+            },
+            expect: [
+                {
+                    id: '7.13/watch-terminal',
+                    check: async ctx => {
+                        const tabs = (await terminalTabs(ctx)).filter(t => t.name.includes('Shop.Web (watch)'));
+                        return { ok: tabs.length === 1 && tabs[0].flame && !!ctx.state.started, detail: `started ${ctx.state.started}; ${json(await terminalTabs(ctx))}` };
+                    },
+                },
+                {
+                    id: '7.13/edit-applied',
+                    check: async ctx => {
+                        const page = await ctx.waitFor(async () => (await fetchText('http://localhost:5184/'))?.includes(HOT_TEXT), 30);
+                        const said = await ctx.waitFor(async () => (((await ctx.L.terminalText(ctx.win)).match(/Hot reload succeeded|changes applied in \d+ ?ms/g)) ?? []).length > (ctx.state.applied ?? 0), 20);
+                        return { ok: page && said, detail: `page ${page}, terminal: ${(await ctx.L.terminalText(ctx.win)).slice(-800)}` };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/hot-reload.gif', panel: 'open',
+                shows: async ctx => [{ name: 'Index.cshtml in the editor', locator: ctx.win.locator('.tabs-container .tab.active', { hasText: 'Index.cshtml' }) }],
+            },
+        },
+        {
+            id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90,
+            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await ctx.L.clearToasts(ctx.win);
+                await ctx.win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click().catch(() => {});
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill the Active Terminal Instance');
+                await fresh(ctx);
+                writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
+            },
+            expect: [{
+                id: '7.14/stopped',
+                check: async ctx => {
+                    const ok = await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined, 30);
+                    return { ok: ok && read(ctx, INDEX) === sampleFile(ctx, INDEX), detail: `port free ${ok}; ${json(await terminalTabs(ctx))}` };
+                },
+            }],
+        },
+        {
+            id: '7.15', title: 'Debug > Start New Instance on Shop.Api, a breakpoint in Quote.For: the editor shows net, off and total', budget: 300,
+            tour: {
+                do: 'Open **Quote.cs**, **F9** on line 14 (the return); right-click **Shop.Api** > **Debug** > **Start New Instance**; request `/api/prices/Apples?quantity=12`.',
+                expect: 'The debugger stops on the return; the editor shows the values of net, off and total at the ends of their lines.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                await quickOpen(ctx, QUOTE);
+                await ctx.win.keyboard.press('Control+g');
+                await ctx.win.keyboard.type('14');
+                await ctx.win.keyboard.press('Enter');
+                await ctx.win.keyboard.press('F9');
+                await ctx.win.locator('.monaco-editor .codicon-debug-breakpoint, .monaco-editor .codicon-debug-breakpoint-unverified').first().waitFor({ timeout: 10000 });
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Api', ['Debug', 'Start New Instance']);
+                if (!await ctx.waitFor(async () => await fetchText('http://localhost:5280/api/products/') !== undefined, 180, 1000)) throw new Error('Shop.Api did not answer on 5280');
+                // the request waits at the breakpoint (answered once the session stops)
+                ctx.state.request = fetch('http://localhost:5280/api/prices/Apples?quantity=12', { signal: AbortSignal.timeout(120000) }).then(r => r.status, e => String(e));
+                await ctx.waitFor(async () => await ctx.win.locator('.monaco-editor .debug-top-stack-frame-line').count() > 0, 60);
+                await ctx.waitFor(async () => (await inlineValues(ctx)).join(' ').includes('total ='), 20);
+                // the editor without the side bar and the panel, so the values at the ends of the lines fit
+                await ctx.pose({ panel: 'closed' });
+                if (await ctx.win.locator('.part.sidebar').isVisible()) await ctx.win.keyboard.press('Control+b');
+                await ctx.win.locator('.part.sidebar').waitFor({ state: 'hidden', timeout: 5000 });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                {
+                    id: '7.15/stopped-at-the-return',
+                    check: async ctx => {
+                        const tab = await ctx.win.locator('.tabs-container .tab.active').first().innerText().catch(() => '');
+                        return { ok: await ctx.win.locator('.monaco-editor .debug-top-stack-frame-line').count() > 0 && /Quote\.cs/.test(tab), detail: tab };
+                    },
+                },
+                {
+                    id: '7.15/inline-values',
+                    check: async ctx => {
+                        const values = (await inlineValues(ctx)).join(' | ');
+                        return { ok: /\bnet = /.test(values) && /\boff = /.test(values) && /\btotal = /.test(values), detail: values };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/inline-values.png', box: { x: 0, y: 35, width: 1600, height: 430 }, allow: ['debug'], panel: 'closed',
+                shows: async ctx => [{ name: 'the values', locator: ctx.win.locator('.monaco-editor .debug-inline-value').first() }],
+            },
+        },
+        {
+            id: '7.16', title: 'Clean-up: debugging stopped, no breakpoint, the side bar back on the Solution Explorer', budget: 90,
+            tour: { do: 'Press **Shift+F5**; run **Debug: Remove All Breakpoints**; press **Ctrl+B**.', expect: 'No debug session, no breakpoint; Shop.Api no longer answers.' },
+            run: async ctx => {
+                if (!await ctx.win.locator('.part.sidebar').isVisible()) await ctx.win.keyboard.press('Control+b');
+                await ctx.L.runCommand(ctx.win, 'Debug: Stop');
+                await ctx.win.locator('.debug-toolbar').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {});
+                await ctx.L.runCommand(ctx.win, 'Debug: Remove All Breakpoints');
+                await fresh(ctx);
+                await ctx.tree();
+            },
+            expect: [{
+                id: '7.16/nothing-runs',
+                check: async ctx => {
+                    const gone = await ctx.waitFor(async () => await fetchText('http://localhost:5280/api/products/') === undefined && !await ctx.win.locator('.debug-toolbar').isVisible().catch(() => false), 30);
+                    return { ok: gone && await ctx.win.locator('.part.sidebar').isVisible(), detail: `stopped ${gone}` };
+                },
+            }],
+        },
+        {
+            id: '7.17', title: "Ctrl+Alt+E opens Visual Studio's Exception Settings with its columns", budget: 90,
+            tour: { do: 'Press **Ctrl+Alt+E**.', expect: 'The Exception Settings tab: Common Language Runtime Exceptions with Break When Thrown, Exception and Additional Actions; the note names the debugger.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await fresh(ctx);
+                await ctx.win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } });
+                await ctx.win.keyboard.press('Control+Alt+e');
+                ctx.state.exceptions = await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+            },
+            expect: [{
+                id: '7.17/columns-and-note',
+                check: async ctx => {
+                    const frame = ctx.state.exceptions;
+                    if (!frame) return { ok: false, detail: json(await ctx.L.editorTabs(ctx.win)) };
+                    const headers = (await frame.locator('th').allTextContents()).map(t => t.trim());
+                    const note = (await frame.locator('p.note').allTextContents()).join(' ');
+                    return { ok: json(headers) === json(['Break When Thrown', 'Exception', 'Additional Actions']) && /netcoredbg|Microsoft's debugger/.test(note), detail: `${json(headers)} ${note}` };
+                },
+            }],
+        },
+    ],
+};

@@ -189,14 +189,16 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
             // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
             // first took their URLs, "the browser gets ..." failed on Linux)
+            // (env.PATH: a launch's own PATH, such as the chain's chapter 7 with another .NET SDK first; the stand-ins still come first)
+            ...env,
             ...(process.platform === 'linux' ? (() => {
+                const path = env.PATH ?? process.env.PATH ?? '';
                 const first = (process.env.PATH ?? '').split(':')[0];
                 const own = process.env.BROWSER ? dirname(process.env.BROWSER) : first && existsSync(join(first, 'xdg-open')) ? first : undefined;
                 return own
-                    ? { PATH: `${own}:${noBrowser}:${process.env.PATH}` }
-                    : { PATH: `${noBrowser}:${process.env.PATH}`, BROWSER: join(noBrowser, 'xdg-open') };
+                    ? { PATH: `${own}:${noBrowser}:${path}` }
+                    : { PATH: `${noBrowser}:${path}`, BROWSER: join(noBrowser, 'xdg-open') };
             })() : {}),
-            ...env,
         },
         timeout: 60000,
     });

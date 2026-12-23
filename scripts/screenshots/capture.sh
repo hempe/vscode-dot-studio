@@ -31,7 +31,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-dependencies error-list tests publish project-properties gif-nuget gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-central-packages gif-grpc gif-change-signature gif-unload-reload startup-project build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter gif-code-coverage resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values}"
+SCENES="${SCENES:-dependencies tests publish project-properties gif-nuget gif-dev-cert gif-code-cleanup gif-central-packages gif-grpc gif-change-signature build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class gif-code-coverage resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
@@ -338,14 +338,6 @@ if wants dependencies; then (
     shot dependencies
 ) & scene_wait dependencies; fi
 
-if wants error-list; then (
-    scene_start error-list
-    reset
-    key ctrl+p; type_text "PriceCalculator.cs"; pause 1.5; key Return; pause 3
-    command "Show Error List" 3
-    shot error-list
-) & scene_wait error-list; fi
-
 if wants tests; then (
     scene_start tests
     reset
@@ -401,74 +393,6 @@ if wants gif-nuget; then (
     record_stop nuget
 ) & scene_wait gif-nuget; fi
 
-if wants gif-configuration-manager; then (
-    scene_start gif-configuration-manager
-    reset
-    # The scene edits the solution file (x64, Build off); the other scenes get it back as it was
-    cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
-    record_start
-    command "Configuration Manager..." 4
-    # Edit Platforms..., add x64 (the platform dropdown appears), then switch Build off for Shop.Worker
-    click 720 178; pause 1.5
-    click 610 280; type_text "x64"; pause 1; click 999 280; pause 2
-    debug_shot configuration-manager-table
-    # Shop.Worker's Build check box: the sixth project row (Shop.Api, Shop.Core, Shop.Generators, Shop.Storefront, Shop.Web, Shop.Worker)
-    click 1479 596; pause 2
-    record_stop configuration-manager
-    cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
-    command "View: Close All Editors" 1
-) & scene_wait gif-configuration-manager; fi
-
-if wants gif-startup-projects; then (
-    scene_start gif-startup-projects
-    reset
-    # The scene writes a profile (the user file), launch.json and tasks.json of the work copy; the other scenes get them back as they were
-    cp "$SOLUTION/.vscode/launch.json" "$WORK/launch.json.orig"
-    cp "$SOLUTION/.vscode/tasks.json" "$WORK/tasks.json.orig"
-    # Opened before the recording starts: the tab takes a moment to load
-    command "Configure Startup Projects..." 4
-    record_start
-    # Multiple startup projects, then Start for Shop.Web and Shop.Worker (the fifth and sixth project rows, 34 px apart; Start
-    # is the second entry of the Action list, 44 px below it), Apply (positions from the tab's layout)
-    click 502 195; pause 1.5
-    debug_shot startup-projects-table
-    click 965 538; pause 1; click 900 582; pause 1
-    click 965 572; pause 1; click 900 616; pause 1
-    debug_shot startup-projects-set
-    click 1547 727; pause 3
-    # What F5 starts now: the profile is in the picker
-    command "Select Startup Profile..." 2
-    pause 1; key Escape; pause 1
-    record_stop startup-projects
-    # Without the profile file the extension falls back to the single project (and rewrites launch.json), then the originals are put back
-    rm -f "$SOLUTION"/Contoso.slnLaunch "$SOLUTION"/Contoso.slnLaunch.user
-    sleep 3
-    cp "$WORK/launch.json.orig" "$SOLUTION/.vscode/launch.json"
-    cp "$WORK/tasks.json.orig" "$SOLUTION/.vscode/tasks.json"
-    command "View: Close All Editors" 1
-) & scene_wait gif-startup-projects; fi
-
-if wants gif-attach-to-process; then (
-    scene_start gif-attach-to-process
-    reset
-    # The sample web app runs without the debugger, in its own process group so that stop_app ends dotnet run and the app
-    setsid dotnet run --no-build --project "$SOLUTION/src/Shop.Web" --urls http://localhost:5181 >"$WORK/app.log" 2>&1 &
-    APP_PID=$!
-    # Until the app listens (a fixed wait was not enough at times: the list then said "No running .NET process")
-    for _ in $(seq 1 40); do curl -s -o /dev/null http://localhost:5181 && break; sleep 1; done
-    pause 2
-    record_start
-    pause 1
-    key ctrl+shift+p; pause 0.8; type_text "Attach to Process"; pause 1.5; key Return; pause 3
-    # filtering by the port, then by the project
-    type_text "5181"; pause 2
-    key ctrl+a; type_text "Shop.Web"; pause 2
-    key Escape; pause 1
-    record_stop attach-to-process
-    stop_app
-    command "View: Close All Editors" 1
-) & scene_wait gif-attach-to-process; fi
-
 if wants gif-dev-cert; then (
     scene_start gif-dev-cert
     reset
@@ -487,33 +411,6 @@ if wants gif-dev-cert; then (
     sleep 3
     command "View: Close All Editors" 1
 ) & scene_wait gif-dev-cert; fi
-
-if wants gif-hot-reload; then (
-    scene_start gif-hot-reload
-    reset
-    # Edits Index.cshtml of the work copy (put back afterwards); dotnet watch runs in the "Shop.Web (watch)" terminal
-    cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
-    key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
-    tree_focus; tree_open Contoso src
-    record_start
-    pause 1
-    # Debug is 219 px below the project row (see shop_web_menu); Start with dotnet watch (Hot Reload) is the third entry of its submenu
-    click 165 "$(shop_web_y)" 3; pause 1.5
-    click 280 $(( $(shop_web_y) + 219 )); pause 1.5
-    # (the mouse leaves the side bar's edge, which would stay highlighted)
-    click 470 $(( $(shop_web_y) + 267 )); xdotool mousemove 1000 400; pause 14
-    # The edit in the editor (a line of text after line 9, short enough to stay in view; the heading on line 8 comes from
-    # Labels.resx), saved: the terminal reports the hot reload. Escape closes the word suggestions
-    click 900 300; key ctrl+g; type_text "9"; key Return; key End; key Return
-    type_text "Fresh fruit every day."; key Escape; key ctrl+s; pause 8
-    record_stop hot-reload
-    # Closing the terminal stops dotnet watch and the app
-    command "Terminal: Kill the Active Terminal Instance" 5
-    cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch[.]dll|$SOLUTION/src/Shop[.]Web/bin" >/dev/null || break; sleep 1; done
-    if pgrep -af "[d]otnet-watch[.]dll|$SOLUTION/src/Shop[.]Web/bin"; then echo "  dotnet watch is still running"; else echo "  dotnet watch stopped"; fi
-    command "View: Close All Editors" 1
-) & scene_wait gif-hot-reload; fi
 
 if wants gif-code-cleanup; then (
     scene_start gif-code-cleanup
@@ -725,49 +622,6 @@ if wants gif-change-signature; then (
     cp "$REPO/scripts/screenshots/sample/src/Shop.Core/Pricing/PriceCalculator.cs" "$SOLUTION/src/Shop.Core/Pricing/PriceCalculator.cs"
     cp "$REPO/scripts/screenshots/sample/src/Shop.Worker/Worker.cs" "$SOLUTION/src/Shop.Worker/Worker.cs"
 ) & scene_wait gif-change-signature; fi
-
-if wants gif-unload-reload; then (
-    scene_start gif-unload-reload
-    reset
-    # Worker.cs gets an unsaved change, so Unload asks; Don't Save leaves the file as it was. Unload points the language
-    # server at a solution filter (.vs/, the workspace settings): both put back afterwards
-    keep_copy "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
-    key ctrl+p; type_text "Worker.cs"; pause 1.5; key Return; pause 2
-    key ctrl+End; type_text "// draft"; pause 1
-    tree_focus; tree_open Contoso src
-    gen_y="$(project_y src Shop.Generators)"; worker_y="$(project_y src Shop.Worker)"
-    # (the solution's tooltip from the focusing click goes once the mouse leaves)
-    xdotool mousemove 1000 600; pause 2
-    record_start
-    pause 1
-    # Ctrl+click Shop.Generators and Shop.Worker, Unload Project (the second entry of the menu)
-    xdotool keydown ctrl; click 200 "$gen_y"; click 200 "$worker_y"; xdotool keyup ctrl; pause 1
-    click 200 "$gen_y" 3; pause 1.5
-    click 280 $(( gen_y + 43 )); pause 0.3
-    # The question about Worker.cs (moved to the middle): Don't Save, the first of three buttons
-    center_dialog; pause 3
-    click_dialog_button 1 3; pause 1
-    xdotool mousemove 1000 600; pause 3
-    # Both greyed out as (unloaded), Worker.cs closed; Reload Project is the first entry of the shorter menu
-    click 200 "$gen_y" 3; pause 2
-    click 280 $(( gen_y + 19 )); pause 1
-    xdotool mousemove 1000 600; pause 3
-    record_stop unload-reload
-    put_back "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
-    rm -rf "$SOLUTION/.vs"
-    command "View: Close All Editors" 1
-) & scene_wait gif-unload-reload; fi
-
-if wants startup-project; then (
-    scene_start startup-project
-    reset
-    key ctrl+p; type_text "Shop.Web/Program.cs"; pause 1.5; key Return; pause 2
-    tree_focus; tree_open Contoso src
-    # The status bar item (left, after the problems): a click opens the picker of the projects that can start
-    click 170 988; pause 2
-    shot startup-project 1120x1000+0+0
-    key Escape
-) & scene_wait startup-project; fi
 
 if wants build-events; then (
     scene_start build-events
@@ -1405,37 +1259,6 @@ CS
     sleep 3
 ) & scene_wait gif-convert-abstract-class; fi
 
-if wants solution-filter; then (
-    scene_start solution-filter
-    reset
-    # Visual Studio's solution filter: Shop.slnf loads Shop.Web and Shop.Core of the nine projects (paths as Visual Studio writes them)
-    cat > "$SOLUTION/Shop.slnf" <<'JSON'
-{
-  "solution": {
-    "path": "Contoso.slnx",
-    "projects": [
-      "src\\Shop.Core\\Shop.Core.csproj",
-      "src\\Shop.Web\\Shop.Web.csproj"
-    ]
-  }
-}
-JSON
-    # Open Solution... lists it next to Contoso.slnx
-    command ".NET: Open Solution..." 2
-    type_text "Shop.slnf"; pause 1; key Return; pause 6
-    tree_focus
-    tree_open Contoso src
-    # The solution's menu: Show Unloaded Projects and Save As Solution Filter... in its last group; the row keeps the funnel and "Shop (2 of 9 projects)"
-    click 400 "$TREE_TOP" 3
-    pause 2
-    shot solution-filter
-    key Escape
-    # The scenes after this one need the whole solution
-    command ".NET: Open Solution..." 2
-    type_text "Contoso.slnx"; pause 1; key Return; pause 6
-    rm -f "$SOLUTION/Shop.slnf"
-) & scene_wait solution-filter; fi
-
 if wants gif-code-coverage; then (
     scene_start gif-code-coverage
     reset
@@ -1600,73 +1423,8 @@ if wants nuget-block-updates; then (
     command "View: Close All Editors" 1
 ) & scene_wait nuget-block-updates; fi
 
-if wants inline-values; then (
-    scene_start inline-values
-    reset
-    # A breakpoint on the return of Quote.For (Shop.Api), Shop.Api started in the debugger (Debug > Start New Instance),
-    # then a price request: stopped there, the editor shows net, off and total at the ends of the lines
-    key ctrl+p; type_text "Quote.cs"; pause 1.5; key Return; pause 2
-    key ctrl+g; type_text "14"; key Return; pause 0.5
-    key F9; pause 1
-    tree_focus; tree_open Contoso src
-    y="$(project_y src Shop.Api)"
-    click 165 "$y" 3; pause 1.5
-    click 280 $(( y + 219 )); pause 1.2
-    debug_shot inline-values-menu
-    click 520 $(( y + 219 ))
-    for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:5280/api/products/ && break; sleep 1; done
-    curl -s -o /dev/null --max-time 60 "http://localhost:5280/api/prices/Apples?quantity=12" &
-    curl_pid=$!
-    pause 8
-    # The editor without the side bar and the panel, so the values at the ends of the lines fit
-    close_panel; key ctrl+b; pause 1
-    xdotool mousemove 1000 990; pause 1
-    debug_shot inline-values
-    shot inline-values 1600x430+0+35
-    key ctrl+b
-    key shift+F5; pause 3
-    kill "$curl_pid" 2>/dev/null || true
-    command "Debug: Remove All Breakpoints" 1
-    command "View: Close All Editors" 1
-    close_panel
-    # The side bar back on the Solution Explorer (the debugger showed Run and Debug)
-    key ctrl+alt+l; pause 1
-) & scene_wait inline-values; fi
-
 # --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
 # Each scene: SHOT_DIR points shot and record_stop at the website's folder; crops are WxH+X+Y of the 1600x1000 screen
-
-if wants site-solution; then (
-    scene_start site-solution
-    SHOT_DIR="$SITE_OUT"
-    reset
-    # The solution filter of the solution-filter scene: Shop.Core and Shop.Web of the nine projects
-    cat > "$SOLUTION/Shop.slnf" <<'JSON'
-{
-  "solution": {
-    "path": "Contoso.slnx",
-    "projects": [
-      "src\\Shop.Core\\Shop.Core.csproj",
-      "src\\Shop.Web\\Shop.Web.csproj"
-    ]
-  }
-}
-JSON
-    command ".NET: Open Solution..." 2
-    type_text "Shop.slnf"; pause 1; key Return; pause 6
-    tree_focus
-    tree_open Contoso src
-    click 400 "$TREE_TOP" 3; pause 2
-    # the pointer on Show Unloaded Projects
-    xdotool mousemove 500 423; pause 1
-    debug_shot site-solution
-    shot solution 700x720+40+40
-    key Escape
-    command ".NET: Open Solution..." 2
-    type_text "Contoso.slnx"; pause 1; key Return; pause 6
-    rm -f "$SOLUTION/Shop.slnf"
-    unset SHOT_DIR
-) & scene_wait site-solution; fi
 
 if wants site-nuget; then (
     scene_start site-nuget
@@ -1741,25 +1499,6 @@ if wants site-refactor; then (
     sleep 3
     unset SHOT_DIR
 ) & scene_wait site-refactor; fi
-
-if wants site-startup; then (
-    scene_start site-startup
-    SHOT_DIR="$SITE_OUT"
-    reset
-    # Multiple startup projects, Start for Shop.Web and Shop.Worker; not applied (nothing written)
-    # (rows: Shop.Api 402, Shop.Core 436, Shop.Generators 470, Shop.Storefront 504, Shop.Web 538, Shop.Worker 572; a dropdown's Start is 44-48 px below it)
-    command "Configure Startup Projects..." 4
-    click 502 195; pause 1.5
-    debug_shot startup-projects-table
-    click 965 538; pause 1; click 900 582; pause 1
-    click 965 572; pause 1; click 900 620; pause 1
-    xdotool mousemove 1000 900; pause 1
-    debug_shot site-startup
-    shot startup 860x565+485+82
-    click 1300 52
-    command "View: Close All Editors" 1
-    unset SHOT_DIR
-) & scene_wait site-startup; fi
 
 if wants site-properties; then (
     scene_start site-properties

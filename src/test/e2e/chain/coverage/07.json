@@ -1,0 +1,17 @@
+{
+  "status-bar-startup:the item shows \"Shop.Web: http\"": "step:7.1/startup-item",
+  "status-bar-startup:its tooltip/label names the startup project": "step:7.1/startup-item",
+  "status-bar-startup:it is left-aligned": "step:7.1/startup-item",
+  "status-bar-startup:the item says \"Shop.Worker\"": "step:7.3/follows-set-as-startup",
+  "status-bar-startup:the picker lists Shop.Web and Shop.Worker, Worker current": "step:7.3/follows-set-as-startup",
+  "status-bar-startup:no library or test project": "step:7.2/startable-projects",
+  "startup-projects-tab:the solution's menu > Configure Startup Projects... opens the tab": "step:7.4/tab-open",
+  "startup-projects-tab:New profile is named Startup": "step:7.5/a-profile-of-every-project",
+  "startup-projects-tab:the table lists every project of the solution": "step:7.5/a-profile-of-every-project",
+  "startup-projects-tab:\"Unsaved changes\" shows for the new profile": "step:7.5/unsaved",
+  "startup-projects-tab:the profile is active: launch.json has the Startup compound with both projects": "step:7.7/active",
+  "dotnet-watch:the startup project is \"Shop.Web: http\"": "step:7.1/startup-item",
+  "dotnet-watch:a terminal \"Shop.Web (watch)\" with the flame icon": "step:7.13/watch-terminal",
+  "dotnet-watch:a Razor edit: the page shows \"Razor two\"": "step:7.13/edit-applied",
+  "dotnet-watch:the terminal says the edit was applied (\"Hot reload succeeded\" or \"changes applied\")": "step:7.13/edit-applied"
+}
