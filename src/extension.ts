@@ -11,6 +11,8 @@ import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTas
 import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
+import { ERROR_LIST_COMMAND_PREFIX } from './core/contextMenus';
+import type { ErrorListRowContext } from './types/errorList';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
@@ -53,6 +55,7 @@ import { t } from './core/i18n';
 import { staleTempFolders } from './services/solution/tempSolution';
 import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
@@ -481,6 +484,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
+        // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
+        vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
@@ -561,6 +566,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
         vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
         vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
+        // The Error List's row menu (core/contextMenus.ts): the row's data-vscode-context is the argument
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}copy`, (row?: ErrorListRowContext) => errorList.copy(row)),
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`, (row?: ErrorListRowContext) => errorList.showErrorHelp(row)),
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}goToLocation`, (row?: ErrorListRowContext) => errorList.goToLocation(row)),
         // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
         vscode.commands.registerCommand('shinobi.errorList.show', async () => await explainNoFolder('errorList', context.globalState)
             || await explainNoDotnetFiles()

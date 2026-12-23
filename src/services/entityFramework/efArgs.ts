@@ -144,15 +144,17 @@ export function parseDbContexts(output: string): string[] {
 }
 
 /**
- * Which project supplies the startup of the tools: a project that can start is its own; a library (the usual place of
- * the DbContext) uses the solution's startup project. `needed` says there is none to use.
+ * Which project supplies the startup of the tools: the solution's startup project, as Visual Studio's Package Manager Console uses it
+ * (any project can be it, a library with a design-time factory too, #135); without one a project that can start is its own (`dotnet ef`
+ * then starts the project of its folder). No `startupProject`: the project itself. `needed` says there is none to use.
  */
 export function efStartup(project: string, isExecutable: boolean, solutionStartup: string | null): { startupProject?: string; needed: boolean } {
-    if (isExecutable) {
-        return { needed: false };
+    const key = (file: string) => {
+        const forward = file.replace(/\\/g, '/');
+        return process.platform === 'win32' || process.platform === 'darwin' ? forward.toLowerCase() : forward;
+    };
+    if (solutionStartup) {
+        return key(solutionStartup) === key(project) ? { needed: false } : { startupProject: solutionStartup, needed: false };
     }
-    if (solutionStartup && solutionStartup !== project) {
-        return { startupProject: solutionStartup, needed: false };
-    }
-    return { needed: true };
+    return isExecutable ? { needed: false } : { needed: true };
 }

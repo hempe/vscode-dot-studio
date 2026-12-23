@@ -111,8 +111,8 @@ export class StartupProjectsPanel {
                 name: path.basename(ref.path, path.extname(ref.path)),
                 launchProfiles: DebugConfigService.launchProfileNames(absolute),
                 unloaded: UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
-                // The projects "Set as Startup Project" is offered on: the ones that can be started and are loaded
-                startable: !!solution.getProject(absolute)?.isExecutable && !UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
+                // The projects "Set as Startup Project" is offered on: every loaded .NET project, as in Visual Studio (#135)
+                startable: solution.getProject(absolute)?.kind === 'dotnet' && !UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
             };
         });
         const files = readStartupProfiles(solution.solutionPath);

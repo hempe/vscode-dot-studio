@@ -12,7 +12,7 @@ Every form has the fields of the Package Manager Console's common parameters:
 |---|---|---|---|---|
 | **Entity Framework** (only when the project references both) | | EF Core | EF6 | the one used last for the project, else EF Core |
 | **DbContext project** | `-Project` | `--project` | the project's assembly (`--assembly`) | the project you clicked |
-| **Startup project** | `-StartupProject` | `--startup-project` | its `App.config` / `Web.config` (`--config`) | the one used last in the solution, else as before the forms: a project that can start is its own, a library takes the solution's [startup project](run-and-debug.md) |
+| **Startup project** | `-StartupProject` | `--startup-project` | its `App.config` / `Web.config` (`--config`) | the one used last in the solution, else the solution's [startup project](#startup-project); without one a project that can start is its own |
 | **DbContext** (EF6: **Migrations configuration**) | `-Context` (EF6: `-ConfigurationTypeName`) | `--context` | `--migrations-config` | the one used last for the project; shown when the project has several |
 | **Connection string** (optional) | `-Connection` (EF6: `-ConnectionString`, `-ConnectionProviderName`) | `--connection` (Update Database and List Migrations, the commands that take it) | `--connection-string` and **Provider** (`--connection-provider`, `System.Data.SqlClient` to start with) | the one used last for the project |
 
@@ -34,7 +34,7 @@ The DbContexts are found with `dotnet ef dbcontext list` when the form opens (it
 
 ![Entity Framework on Shop.Web: Generate SQL Script... (From, To, not idempotent) opens the script with CREATE TABLE in an unsaved SQL editor; Update Database to Migration... lists the migrations as not applied, updates to InitialCreate in the terminal, and then shows it as applied](images/entity-framework.gif)
 
-**Startup project:** EF reads the connection string and services from a project that can start. A web or console project is its own startup project; for a library with the DbContext (the usual layout) pick the project that starts your application. When the form has none for a library, Run says so.
+<a id="startup-project"></a>**Startup project:** EF reads the connection string and services from the startup project, which it builds and runs. As in Visual Studio's Package Manager Console, the form starts with the solution's [startup project](run-and-debug.md#startup-project) (passed as `--startup-project`) for every project the command runs on, unless you picked another one in a form before (since version 1.7.0; before, a web or console project was always its own). Any project can be the startup project: a migrations or data-access library with an `IDesignTimeDbContextFactory` set as startup project is its own startup project, as Microsoft's [separate migrations project](https://learn.microsoft.com/ef/core/managing-schemas/migrations/projects) layout asks. Without a startup project, a web or console project is its own; for a library pick the project that starts your application. When the form has none for a library, Run says so.
 
 **Multi-targeted projects** (`<TargetFrameworks>`): since EF Core 10 the tools refuse them without `--framework`, so every command passes it when the project or its startup project targets several frameworks: the framework picked with **Select Framework** when the startup project targets it, else the startup project's first.
 

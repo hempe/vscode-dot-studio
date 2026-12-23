@@ -50,6 +50,14 @@ Stretch goal:
 
 4c. [x] **Entity Framework forms and EF6** (M-L; decided 2026-12-23, to replace Visual Studio on Windows): every Entity Framework command opens a form with the Package Manager Console's parameters (startup project, DbContext project, DbContext, connection string, the command's own), prefilled with the values used last in the solution, showing the command line; projects with the `EntityFramework` package (EF6, SDK-style) get the migration commands with the package's `ef6` (Enable Migrations, Add, List, Update, script). Done 2026-12-23 on `feature/1.7-ef-forms`: unit tests (command lines for EF Core and EF6 with Windows and Linux quoting, ef6 tool resolution, memory, the form and its host), a real-dotnet test (EF6 6.5.1 on net10.0: enable, add, script), `check-entity-framework.mjs` (the forms with EF Core) and `check-ef6.mjs` on Linux; see [Entity Framework](entity-framework.md#the-forms). Still to do before it ships: the Windows run (ef6.exe of a .NET Framework project, PowerShell quoting of the copied line) and the screenshots
 
+Fixed (the bugs reported after 1.6.0, fixed on `1.8` and merged into 1.7 on 2026-12-23, each with its unit tests and its Playwright check, run once more on the merged 1.7; the issues are closed at the release with "fixed in 1.7.0"):
+
+- [x] **[#135](https://github.com/hempe/vscode-dot-studio/issues/135) Set as Startup Project on every project, [#136](https://github.com/hempe/vscode-dot-studio/issues/136) a solution file opened in a window with another folder opens a new window** (merge 22c64f57; check-status-bar-startup, check-open-solution-file)
+- [x] **[#137](https://github.com/hempe/vscode-dot-studio/issues/137) Error List row menu with Copy, [#138](https://github.com/hempe/vscode-dot-studio/issues/138) the code and URLs as links** (merge 02a67b03; check-error-list)
+- [x] **[#140](https://github.com/hempe/vscode-dot-studio/issues/140) changes made outside VS Code reach the Solution Explorer, Reload Project reads the project again** (merge ff2ad88e; check-external-changes)
+- [x] **[#141](https://github.com/hempe/vscode-dot-studio/issues/141) the Solution Explorer's toolbar stays one line on a narrow side bar** (merge 600baefe; check-explorer-location)
+- [x] **[#142](https://github.com/hempe/vscode-dot-studio/issues/142) opening a folder opens only a solution directly in it** (merge fff1b187; check-finding-solutions)
+
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last). Screenshots and GIFs to add (none of the 1.7 features has one yet): Properties per file (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components), Entity Framework Reverse Engineer (the wizard's three pages), the Entity Framework forms (Add Migration with two DbContexts and the command line, Update Database's target list, EF6's Enable Migrations)
 
 ## 1.8 (stable: 1.7's fixes, and what 1.6 left)
@@ -66,6 +74,10 @@ Like 1.6 after 1.5: no new features, the fixes for what comes up in 1.7 and the 
 - [ ] **No flaky check**: the full Playwright run green three times in a row on Linux and Windows. Not measured in 1.6: release branches run no CI since 2026-12-22, so 1.6 gets one full run with its pull request; a check that fails now and then gets its cause found, not a retry (2.0 asks for the same)
 - [ ] **CI that means something**: a red run is a real failure. In 1.5 and 1.6: `findAspireCli` fixed (1.5), the central package files EBUSY test runs in real time (043b28bc), `captureScenes.test.ts` skipped on Windows like `capture.sh` (it failed in run 51138561664). Still to show: the share of red runs that are real failures, counted over the runs of 1.7 and 1.8 (macOS runs only for pull requests now)
 - [x] **[#129](https://github.com/hempe/vscode-dot-studio/issues/129)** (an older Solution Explorer view's disposal drops the newer one's active-editor listener; not seen by a user): fixed on the `1.9` branch (c982b8d1); the listener part picked into 1.7 on 2026-12-23 (unit test "resolving twice and disposing the first..." in `SolutionWebviewProvider.test.ts`, `check-tracking.mjs` green)
+
+The bugs reported after 1.6.0 still open on `1.8` (the fixed ones are in 1.7, above):
+
+- [ ] **[#134](https://github.com/hempe/vscode-dot-studio/issues/134)** (`fix/134-net4x-anycpu`): merged once its Windows run has passed
 
 ## 1.9: architecture and tests (decided 2026-12-20)
 

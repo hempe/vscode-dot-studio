@@ -8,9 +8,9 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 ## The Solution Explorer
 
-**It doesn't appear.** The extension starts when the folder you opened contains a `.sln` or `.slnx` file, at the top or in a subfolder. A solution more than three folders down isn't picked automatically; open it with **.NET: Open Solution...** > Browse.
+**It doesn't appear.** The extension starts when the folder you opened contains a `.sln` or `.slnx` file, at the top or in a subfolder. Only a solution directly in the opened folder opens by itself; open one in a subfolder with **.NET: Open Solution...** (it then opens again next time), and one the list doesn't show with its **Browse...**.
 
-**"No solution found".** Use **Open Solution...** to pick one further down, or **Create New Project...** to start one.
+**"No solution in this folder".** The opened folder has no solution directly in it. Use **Open Solution...** to pick one further down, or **Create New Project...** to start one.
 
 **The wrong solution opens.** The last solution you picked or opened is remembered; **.NET: Open Solution...** switches.
 
