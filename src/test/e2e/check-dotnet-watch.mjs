@@ -210,6 +210,37 @@ const startFromTree = async tree => {
     await contextMenu(win, tree, 'Shop.Web', ['Debug', 'Start with dotnet watch (Hot Reload)']);
 };
 
+/** dotnet watch has given up on a failed build ("Fix the error to continue", in the terminal's rows on the screen) */
+const waitsForAFix = async () => /Fix the error to continue/.test(await terminalText(win));
+/**
+ * #114: on Windows dotnet watch itself (SDK 11.0.101, its dotnet-watch.dll process) keeps the sample's source generator
+ * (bin\Debug\netstandard2.0\Shop.Generators.dll) open, so a rebuild (a rude edit, Ctrl+R) cannot copy it (MSB3027 "The file is locked by:
+ * .NET Host (<its pid>)") and waits for "Fix the error". Upstream: docs/superpowers/upstream/dotnet-sdk-watch-generator-lock.md. Prints
+ * the terminal's last lines, the errors and the process holding the file; true when that is dotnet watch (then: expected failures, and
+ * dotnet watch is started again so the parts after it have an app)
+ */
+const lockedByDotnetWatch = async () => {
+    await screenshotFailure(win);
+    // the whole terminal (the rows on the screen end with the build's summary)
+    await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
+    await runCommand(win, 'Terminal: Select All').catch(() => {});
+    await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+    const all = await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
+    // MSBuild breaks a long line at the console's width: the last 40 lines as they are, then the errors joined into one line each
+    const lines = all.split(/\r?\n/);
+    console.log(`      the terminal's last lines:\n${lines.slice(-40).map(line => `        ${line}`).join('\n')}`);
+    const joined = lines.join('');
+    console.log(`      the errors:\n${[...joined.matchAll(/error MSB\d+:.*?(?=error MSB\d+:|\d+ Warning\(s\)|\d+ Error\(s\)|$)/g)].map(m => `        ${m[0]}`).join('\n')}`);
+    const holders = [...new Set([...joined.matchAll(/locked by:\s*"([^"]+)"/g)].flatMap(m => [...m[1].matchAll(/\((\d+)\)/g)].map(p => Number(p[1]))))];
+    const everything = (() => { try { return windows ? JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 })).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, cmd: `${p.CommandLine ?? ''}` })) : []; } catch { return []; } })();
+    for (const pid of holders) console.log(`      holds the file: ${pid} ${JSON.stringify(everything.find(p => p.pid === pid) ?? 'gone')}`);
+    console.log(`      the .NET processes:\n${everything.filter(p => /dotnet|VBCSCompiler|MSBuild|Shop\./i.test(p.cmd)).map(p => `        ${p.pid} (parent ${p.ppid}) ${p.cmd.slice(0, 400)}`).join('\n')}`);
+    const watching = watchProcesses(ws.folder).map(p => p.pid);
+    return windows && /Shop\.Generators\.dll/.test(joined) && holders.some(pid => watching.includes(pid));
+};
+/** check, or an expected failure when dotnet watch held the generator (#114) */
+const knownIf = locked => locked ? (name, ok, detail) => expectedFailure(name, ok, `${detail} (#114: dotnet watch holds the source generator's dll on Windows)`) : check;
+
 try {
     const tree = await openSolutionExplorer(win);
     await settle(win, tree);
@@ -220,6 +251,13 @@ try {
 
     let watch;
     let firstPid;
+    /** #114: started again (a new dotnet watch loads the generator after its build), as a person would after "Fix the error" */
+    const startAgain = async () => {
+        const oldWatch = watchProcesses(ws.folder).map(p => p.pid);
+        await startFromTree(tree);
+        watch = await newWatch(oldWatch);
+        check('#114: started again, the app answers', await waitFor(async () => (await page())?.pid > 0, 240), JSON.stringify(processes(ws.folder)));
+    };
     await part('Debug > Start with dotnet watch (Hot Reload)', async () => {
         await startFromTree(tree);
         watch = await newWatch();
@@ -263,45 +301,15 @@ try {
         const edited = Date.now();
         edit(indexModel, 'Greeting(int n)', 'Greeting(long n)');
         let now;
-        const restarted = await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before, 180);
+        const restarted = await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before || await waitsForAFix(), 180) && now?.pid > 0 && now.pid !== before;
         // #114: how long the restart takes (Windows CI: the bigger Shop.Web is built again), and what dotnet watch said when it did not
         console.log(`      the rude edit's restart: ${restarted ? `${Math.round((Date.now() - edited) / 1000)} s` : 'not within 180 s'}`);
-        // #114: on Windows dotnet watch itself (SDK 11.0.101, its dotnet-watch.dll process) keeps the sample's source generator
-        // (bin\Debug\netstandard2.0\Shop.Generators.dll) open, so the rebuild cannot copy it (MSB3027 "The file is locked by: .NET Host
-        // (<its pid>)") and waits for "Fix the error". Upstream (docs/superpowers/upstream/dotnet-sdk-watch-generator-lock.md):
-        // expected failures then, and dotnet watch is started again so the parts after this one have an app
-        let lockedByWatch = false;
-        if (!restarted) {
-            await screenshotFailure(win);
-            // the whole terminal (the rows on the screen end with the build's summary): its error lines
-            await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
-            await runCommand(win, 'Terminal: Select All').catch(() => {});
-            await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
-            const all = await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
-            // The terminal breaks a long line at its width (ConPTY: a hard line break, Select All keeps it): the last 40 lines as they are,
-            // then the errors joined into one line each, and the processes MSBuild names as holding the file ("The file is locked by: ...")
-            const lines = all.split(/\r?\n/);
-            console.log(`      the terminal's last lines:\n${lines.slice(-40).map(line => `        ${line}`).join('\n')}`);
-            const joined = lines.join('');
-            console.log(`      the errors:\n${[...joined.matchAll(/error MSB\d+:.*?(?=error MSB\d+:|\d+ Warning\(s\)|\d+ Error\(s\)|$)/g)].map(m => `        ${m[0]}`).join('\n')}`);
-            const holders = [...new Set([...joined.matchAll(/locked by:\s*"([^"]+)"/g)].flatMap(m => [...m[1].matchAll(/\((\d+)\)/g)].map(p => Number(p[1]))))];
-            const everything = (() => { try { return windows ? JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 })).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, cmd: `${p.CommandLine ?? ''}` })) : []; } catch { return []; } })();
-            for (const pid of holders) console.log(`      holds the file: ${pid} ${JSON.stringify(everything.find(p => p.pid === pid) ?? 'gone')}`);
-            console.log(`      the .NET processes:\n${everything.filter(p => /dotnet|VBCSCompiler|MSBuild|Shop\./i.test(p.cmd)).map(p => `        ${p.pid} (parent ${p.ppid}) ${p.cmd.slice(0, 400)}`).join('\n')}`);
-            const watching = watchProcesses(ws.folder).map(p => p.pid);
-            lockedByWatch = windows && /Shop\.Generators\.dll/.test(joined) && holders.some(pid => watching.includes(pid));
-        }
-        const known = lockedByWatch ? (name, ok, detail) => expectedFailure(name, ok, `${detail} (#114: dotnet watch holds the source generator's dll on Windows)`) : check;
+        const lockedByWatch = !restarted && await lockedByDotnetWatch();
+        const known = knownIf(lockedByWatch);
         known('a new process serves the page', restarted, `${before} -> ${now?.pid}; the terminal: ${(await terminalText(win)).slice(-2500)}`);
         known('it still shows the edits', now?.razor === 'Razor two' && now?.code === 'Code two', JSON.stringify(now));
         check('the same dotnet watch runs on', watchProcesses(ws.folder).some(p => p.pid === watch?.pid), JSON.stringify(watchProcesses(ws.folder)));
-        if (lockedByWatch) {
-            // Started again (a new dotnet watch loads the generator after it is built), as a person would after "Fix the error"
-            const oldWatch = watchProcesses(ws.folder).map(p => p.pid);
-            await startFromTree(tree);
-            watch = await newWatch(oldWatch);
-            check('#114: started again, the app answers', await waitFor(async () => (await page())?.pid > 0, 240), JSON.stringify(processes(ws.folder)));
-        }
+        if (lockedByWatch) await startAgain();
     });
 
     await part('keys reach dotnet watch in its terminal', async () => {
@@ -318,8 +326,12 @@ try {
             (await page())?.pid === before && watchProcesses(ws.folder).some(p => p.pid === watch?.pid), `${before} -> ${(await page())?.pid}`);
         await win.keyboard.press('Control+R');
         let now;
-        check('Ctrl+R restarts the app (a new process)', await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before, 120), `${before} -> ${now?.pid}`);
+        // Ctrl+R builds again too: on Windows the same #114 lock (run 51441515232)
+        const restarted = await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before || await waitsForAFix(), 120) && now?.pid > 0 && now.pid !== before;
+        const lockedByWatch = !restarted && await lockedByDotnetWatch();
+        knownIf(lockedByWatch)('Ctrl+R restarts the app (a new process)', restarted, `${before} -> ${now?.pid}`);
         check('dotnet watch runs on', watchProcesses(ws.folder).some(p => p.pid === watch?.pid), JSON.stringify(watchProcesses(ws.folder)));
+        if (lockedByWatch) await startAgain();
     });
 
     await part('started again: a new terminal', async () => {
