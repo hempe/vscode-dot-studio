@@ -85,6 +85,48 @@ describe('SolutionTree drag & drop', () => {
         expect(moves()[1]).toEqual({ nodeIds: ['C.cs'], targetNodeId: 'Api', copy: false });
     });
 
+    // check-drag-drop.mjs ("A selection moves together") on the Windows runner moved b and c without a (1.6): the selection is the
+    // webview's own, a click and the Ctrl+clicks right after it need no answer from the extension, after refused and cancelled drags too
+    it('a click and Ctrl+clicks right after it, without waiting for the extension, drag all three; after refused and cancelled drags', () => {
+        jest.useFakeTimers();
+        try {
+            const files = ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map(name => node('file', name));
+            const tree = [node('solution', 'App', [node('project', 'Web', [
+                node('folder', 'Docs', files, { expanded: true }),
+                node('folder', 'Pages', [node('folder', 'Shared', undefined, { hasChildren: true }), node('file', 'Index.cshtml')], { expanded: true }),
+                node('folder', 'Target', [node('file', 'keep.txt')], { expanded: true }),
+                node('file', 'appsettings.json'),
+            ], { expanded: true })], { expanded: true })];
+            const { row, drag, moves } = setup(tree);
+            const selected = () => [...document.querySelectorAll('.tree-node.selected')].map(el => el.textContent);
+            // A folder onto its own subfolder (refused), then a file dragged and let go where it cannot go (no drop)
+            drag('dragStart', 'Pages');
+            drag('dragOver', 'Shared');
+            drag('drop', 'Shared');
+            drag('dragEnd', 'Pages');
+            drag('dragStart', 'appsettings.json');
+            drag('dragOver', 'Web');
+            drag('dragEnd', 'appsettings.json');
+            expect(moves()).toEqual([]);
+
+            // No timer runs and no message comes back between the clicks
+            fireEvent.click(row('a.txt'));
+            fireEvent.click(row('b.txt'), { ctrlKey: true });
+            fireEvent.click(row('c.txt'), { ctrlKey: true });
+            expect(selected()).toEqual(['a.txt', 'b.txt', 'c.txt']);
+            drag('dragStart', 'b.txt');
+            drag('dragOver', 'Target');
+            drag('drop', 'Target');
+            expect(moves()).toEqual([{ nodeIds: ['a.txt', 'b.txt', 'c.txt'], targetNodeId: 'Target', copy: false }]);
+
+            // The clicks' timers running late change nothing
+            act(() => { jest.runOnlyPendingTimers(); });
+            expect(selected()).toEqual(['a.txt', 'b.txt', 'c.txt']);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('highlights a valid target and takes the drop; an invalid one keeps the not-allowed cursor', () => {
         const { drag, transfer, highlighted, moves } = setup();
         drag('dragStart', 'A.cs');
