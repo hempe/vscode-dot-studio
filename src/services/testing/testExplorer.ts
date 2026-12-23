@@ -392,8 +392,8 @@ export class TestExplorer implements vscode.Disposable {
             }
         };
         this.controller.refreshHandler = () => this.refresh(true);
-        this.controller.createRunProfile('Run', vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
-        this.controller.createRunProfile('Debug', vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
+        this.controller.createRunProfile(t('Run'), vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
+        this.controller.createRunProfile(t('Debug'), vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
         if (this.deps.coverage) {
             const profile = this.controller.createRunProfile(t('Run with Coverage'), vscode.TestRunProfileKind.Coverage, (request, token) => this.run(request, token, false, true), true);
             this.coverage = this.deps.coverage.view(this.controller, profile);
