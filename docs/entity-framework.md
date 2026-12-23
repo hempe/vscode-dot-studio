@@ -4,7 +4,7 @@ Projects that reference Entity Framework Core (any `Microsoft.EntityFrameworkCor
 
 | Command | Runs |
 |---|---|
-| **Add Migration...** | `dotnet ef migrations add <name>` after asking for a name (letters, digits and underscores: it becomes a class name) |
+| **Add Migration...** | `dotnet ef migrations add <name>` after asking for a name (letters, digits and underscores: it becomes a class name); as Visual Studio's Add-Migration, the new migration (`<timestamp>_<name>.cs`, not its `.Designer.cs`) opens in the editor when it succeeded |
 | **List Migrations** | `dotnet ef migrations list`: the migrations, oldest first, with **(Pending)** after those the database does not have yet. When the database cannot be reached, EF says so and lists them without that |
 | **Update Database** | `dotnet ef database update`, after asking: it changes the database the startup project is configured for |
 | **Update Database to Migration...** | `dotnet ef database update <migration>` with the migration you pick: also an earlier one to roll back, or **(initial)** to revert them all. The list shows which migrations are applied; going back asks first, because the Down methods of the later migrations run and their data may be lost |

@@ -3,7 +3,10 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
 
-import { EfDeps, runEfAction } from '../../../../services/entityFramework/efCommands';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { EfDeps, findNewMigration, runEfAction } from '../../../../services/entityFramework/efCommands';
 
 const calls: string[] = [];
 const migrationsJson = [
@@ -23,7 +26,10 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     askName: async () => 'AddOrders',
     pick: async items => items[1],
     confirm: async () => true,
-    run: async (args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${args.join(' ')}`); },
+    run: async (args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${args.join(' ')}`); return 0; },
+    findMigration: async () => undefined,
+    open: async file => { calls.push(`open ${file}`); },
+    now: () => 1000,
     warn: message => { calls.push(`warn ${message}`); },
     listMigrations: async args => { calls.push(`list ${args.join(' ')}`); return migrationsJson; },
     pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => i.label).join(', ')}`); return items[0].value; },
@@ -65,6 +71,32 @@ describe('runEfAction', () => {
     it('adds a migration in a library with the solution startup project', async () => {
         await runEfAction('addMigration', '/w/Data/Data.csproj', deps());
         expect(calls).toEqual(['run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
+    });
+
+    it('opens the new migration once dotnet ef migrations add succeeded, like Add-Migration in Visual Studio (#157)', async () => {
+        const looked: string[] = [];
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({
+            now: () => 5000,
+            findMigration: async (folder, name, since) => { looked.push(`${folder} ${name} ${since}`); return '/w/Data/Migrations/20261223120000_AddOrders.cs'; },
+        }));
+        expect(looked).toEqual(['/w/Data AddOrders 5000']);
+        expect(calls[calls.length - 1]).toBe('open /w/Data/Migrations/20261223120000_AddOrders.cs');
+    });
+
+    it('opens nothing when Add Migration failed, or the file is not found', async () => {
+        const findMigration = jest.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ run: async () => 1, findMigration }));
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ run: async () => undefined, findMigration }));
+        expect(findMigration).not.toHaveBeenCalled();
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps());
+        expect(calls.filter(call => call.startsWith('open'))).toEqual([]);
+    });
+
+    it('opens nothing after the other actions', async () => {
+        const findMigration = jest.fn(async () => '/w/Web/Migrations/1_X.cs');
+        await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps({ findMigration }));
+        await runEfAction('removeMigration', '/w/Web/Web.csproj', deps({ findMigration }));
+        expect(findMigration).not.toHaveBeenCalled();
     });
 
     it('uses a project that can start as its own startup project', async () => {
@@ -268,6 +300,36 @@ describe('Bundle Migrations...', () => {
             calls.length = 0;
             await runEfAction('bundleMigrations', '/w/Web/Web.csproj', { ...picking(...answers), askBundlePath: async () => undefined });
             expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
+        }
+    });
+});
+
+describe('findNewMigration (the file Add Migration opens, #157)', () => {
+    it('finds <timestamp>_<name>.cs, not its Designer file, the snapshot, an older migration or one in bin/obj', async () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ef-find-'));
+        try {
+            const write = (file: string, time?: number) => {
+                const full = path.join(folder, file);
+                fs.mkdirSync(path.dirname(full), { recursive: true });
+                fs.writeFileSync(full, '// migration');
+                if (time !== undefined) {
+                    fs.utimesSync(full, time / 1000, time / 1000);
+                }
+                return full;
+            };
+            const since = Date.now() - 1000;
+            write('Data/Migrations/20200101000000_AddOrders.cs', since - 60000);
+            write('obj/Debug/20261223120000_AddOrders.cs');
+            write('Data/Migrations/20261223120000_AddOrders.Designer.cs');
+            write('Data/Migrations/ShopContextModelSnapshot.cs');
+            write('Data/Migrations/20261223120000_AddOrdersAndMore.cs');
+            const expected = write('Data/Migrations/20261223120000_AddOrders.cs');
+
+            expect(await findNewMigration(folder, 'AddOrders', since)).toBe(expected);
+            expect(await findNewMigration(folder, 'Unknown', since)).toBeUndefined();
+            expect(await findNewMigration(path.join(folder, 'missing'), 'AddOrders', since)).toBeUndefined();
+        } finally {
+            fs.rmSync(folder, { recursive: true, force: true });
         }
     });
 });
