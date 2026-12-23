@@ -93,17 +93,22 @@ export function withoutDebuggingStartup<T extends { [key: string]: unknown }>(co
     return { ...config, program: normalProgramOf(config.program), preLaunchTask: STARTUP_PREBUILD_NO_DEBUG };
 }
 
-/**
- * The program of the F5 build for x64 when the project needs one (see needsX64DebugBuild and isOwnX64Folder), else undefined.
- * Runs ResolvePackageAssets (with a restore, as the build would) to see the SDK's choice; call only on x64 Windows for the clr debugger.
- */
-export async function x64DebugTargetPath(projectPath: string, configuration: string, framework: string | null, platform?: string): Promise<string | undefined> {
-    const common = [
+/** The arguments of `dotnet msbuild` that evaluate a project as the startup build builds it */
+export function evaluationArgs(configuration: string, framework: string | null | undefined, platform?: string): string[] {
+    return [
         `-property:Configuration=${configuration}`,
         ...platformProperty(platform),
         ...(framework ? [`-property:TargetFramework=${framework}`] : []),
         ...BACKGROUND_MSBUILD_ARGS,
     ];
+}
+
+/**
+ * The program of the F5 build for x64 when the project needs one (see needsX64DebugBuild and isOwnX64Folder), else undefined.
+ * Runs ResolvePackageAssets (with a restore, as the build would) to see the SDK's choice; call only on x64 Windows for the clr debugger.
+ */
+export async function x64DebugTargetPath(projectPath: string, configuration: string, framework: string | null, platform?: string): Promise<string | undefined> {
+    const common = evaluationArgs(configuration, framework, platform);
     const options = { cwd: path.dirname(projectPath), timeout: 120000 };
     try {
         const { stdout } = await execFileAsync('dotnet', [

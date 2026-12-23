@@ -62,6 +62,12 @@ export class DebugConfigService {
         return this.readStartupBuild()?.framework ?? null;
     }
 
+    /** The build F5 runs before the "Startup" configuration: project, framework, and the configuration and platform it builds (#134) */
+    static startupBuild(): { projectPath: string; framework?: string; configuration: string; platform?: string } | undefined {
+        const startup = this.readStartupBuild();
+        return startup && { ...startup, ...activeProjectBuild(startup.projectPath) };
+    }
+
     /**
      * Rewrites the "Startup" configuration of the current startup project, e.g. after the solution
      * configuration or its launchSettings.json changed. Writes nothing when everything is up to date.

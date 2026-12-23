@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-    ClrArchitectureTrackerFactory, ClrStartupProvider, clrDebugRefusal, clrDebugRefusalFor, clrDebugRefusalMessage, readClrImageKind, windowsArchitecture,
+    ClrArchitectureTrackerFactory, ClrStartupProvider, chosenClrRefusal, clrDebugRefusal, clrDebugRefusalFor, clrDebugRefusalMessage, readClrImageKind, windowsArchitecture,
 } from '../../../../services/debug/clrArchitecture';
 
 const I386 = 0x014c;
@@ -221,5 +221,81 @@ describe('ClrStartupProvider (Ctrl+F5 when F5 builds for x64)', () => {
         expect(new ClrStartupProvider().resolveDebugConfiguration(folder(), startup)).toEqual(startup);
         tasks(['StartupPreBuild']);
         expect(new ClrStartupProvider().resolveDebugConfiguration(folder(), { ...startup, noDebug: true })).toEqual({ ...startup, noDebug: true });
+    });
+});
+
+describe('chosenClrRefusal (an x86 or Prefer32Bit the user chose, from the evaluated project)', () => {
+    const exe = { OutputType: 'Exe', PlatformTarget: '', Prefer32Bit: 'false', _UsingDefaultPlatformTarget: 'true', _UsingDefaultRuntimeIdentifier: 'true' };
+
+    it('refuses an explicit PlatformTarget x86 (the project, a Directory.Build.props, the solution platform)', () => {
+        expect(chosenClrRefusal({ ...exe, PlatformTarget: 'x86', _UsingDefaultPlatformTarget: '' })).toBe('x86');
+    });
+
+    it('refuses x86 from a RuntimeIdentifier the user set (win-x86)', () => {
+        expect(chosenClrRefusal({ ...exe, PlatformTarget: 'x86', _UsingDefaultRuntimeIdentifier: '' })).toBe('x86');
+    });
+
+    it('refuses Prefer32Bit on Any CPU, set or the SDK\'s default PlatformTarget', () => {
+        expect(chosenClrRefusal({ ...exe, PlatformTarget: 'AnyCPU', Prefer32Bit: 'true', _UsingDefaultPlatformTarget: '' })).toBe('prefer32');
+        expect(chosenClrRefusal({ ...exe, PlatformTarget: 'x86', Prefer32Bit: 'true' })).toBe('prefer32');
+    });
+
+    it('leaves the SDK\'s own x86 (decided in the build: F5 builds it for x64), x64, and libraries alone', () => {
+        expect(chosenClrRefusal({ ...exe, PlatformTarget: 'x86' })).toBeUndefined();
+        expect(chosenClrRefusal({ ...exe, PlatformTarget: 'x64', Prefer32Bit: 'true', _UsingDefaultPlatformTarget: '' })).toBeUndefined();
+        expect(chosenClrRefusal({ ...exe, OutputType: 'Library', PlatformTarget: 'x86', _UsingDefaultPlatformTarget: '' })).toBeUndefined();
+        expect(chosenClrRefusal({})).toBeUndefined();
+    });
+});
+
+describe('ClrStartupProvider before the build (F5 on a process the debugger cannot debug: no session, no debugger error)', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clr-before-')); showErrorMessage.mockClear(); });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const folder = () => ({ uri: { fsPath: dir }, name: 'w', index: 0 }) as any;
+    const build = { projectPath: '/s/App/App.csproj', configuration: 'Debug', framework: 'net48' };
+    const startup = { name: 'Startup', type: 'clr', request: 'launch', program: '/s/App/bin/Debug/net48/App.exe', preLaunchTask: 'StartupPreBuild' };
+    const provider = (evaluate: jest.Mock, platform: NodeJS.Platform = 'win32') =>
+        new ClrStartupProvider({ startupBuild: () => build, evaluate, platform, host: () => 'x64' });
+
+    it('evaluates the startup project and stops with our message, before the pre-launch build', async () => {
+        const evaluate = jest.fn(async () => 'x86' as const);
+        await expect(provider(evaluate).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toBeUndefined();
+        expect(evaluate).toHaveBeenCalledWith(build);
+        expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe runs as a 32-bit \(x86\) process/));
+    });
+
+    it('starts what the evaluation lets through, and when it fails (the debug adapter tracker is the fallback)', async () => {
+        await expect(provider(jest.fn(async () => undefined)).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
+        await expect(provider(jest.fn(async () => { throw new Error('msbuild'); })).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
+        expect(showErrorMessage).not.toHaveBeenCalled();
+    });
+
+    it('leaves Ctrl+F5, the x64 build, other systems and configurations it cannot place alone', async () => {
+        const evaluate = jest.fn(async () => 'x86' as const);
+        const configs = [
+            { ...startup, noDebug: true },
+            { ...startup, program: '/s/App/bin/Debug/net48/win-x64/App.exe' },
+            { ...startup, preLaunchTask: 'my build' },
+            { ...startup, request: 'attach' },
+        ];
+        for (const config of configs) {
+            await expect(provider(evaluate).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...config })).resolves.toEqual(config);
+        }
+        await expect(provider(evaluate, 'linux').resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
+        expect(evaluate).not.toHaveBeenCalled();
+        expect(showErrorMessage).not.toHaveBeenCalled();
+    });
+
+    it('reads the program itself when nothing builds it before the start (Debug > Start New Instance built it already)', async () => {
+        const program = path.join(dir, 'App.exe');
+        fs.writeFileSync(program, peImage(I386, ILONLY | REQUIRED32 | PREFERRED32));
+        const evaluate = jest.fn();
+        const config = { name: 'App', type: 'clr', request: 'launch', program };
+        await expect(provider(evaluate).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...config })).resolves.toBeUndefined();
+        expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe is built for Any CPU with Prefer32Bit/));
+        fs.writeFileSync(program, peImage(I386, ILONLY));
+        await expect(provider(evaluate).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...config })).resolves.toEqual(config);
+        expect(evaluate).not.toHaveBeenCalled();
     });
 });

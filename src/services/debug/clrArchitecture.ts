@@ -1,12 +1,15 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { parseJsonc } from '../../core/jsonc';
-import { STARTUP_PREBUILD_NO_DEBUG, isX64DebugProgram, withoutDebuggingStartup } from './launch/x64Debug';
+import { STARTUP_PREBUILD_NO_DEBUG, evaluationArgs, isX64DebugProgram, parseGetProperty, withoutDebuggingStartup } from './launch/x64Debug';
 
 const log = logger('clrArchitecture');
+const execFileAsync = promisify(execFile);
 
 /*
  * The C# extension's `clr` debugger (.NET Framework on Windows) debugs x64 processes only (vscode-csharp,
@@ -183,12 +186,96 @@ export class ClrArchitectureTrackerFactory implements vscode.DebugAdapterTracker
     }
 }
 
+/** The evaluated properties chosenClrRefusal reads */
+export const CHOSEN_PLATFORM_PROPERTIES = ['OutputType', 'PlatformTarget', 'Prefer32Bit', '_UsingDefaultPlatformTarget', '_UsingDefaultRuntimeIdentifier'] as const;
+
+/**
+ * Why the clr debugger will refuse the process of an exe whose x86 or Prefer32Bit the user chose, from the project's evaluated
+ * properties (known before the build): a PlatformTarget x86 that was set (the project, a Directory.Build.props, the solution platform)
+ * or comes from a RuntimeIdentifier that was set, or Prefer32Bit on Any CPU (also the SDK's default PlatformTarget: the build makes
+ * that Any CPU 32-bit preferred, or x86). Undefined for the x86 the SDK chooses by itself (in the build, from the packages: F5 builds
+ * that app for x64, launch/x64Debug.ts), for x64 and ARM64, and for a library.
+ */
+export function chosenClrRefusal(properties: Record<string, string>): ClrDebugRefusal | undefined {
+    const is = (name: string, value: string) => (properties[name] ?? '').toLowerCase() === value;
+    if (!/^(exe|winexe)$/i.test(properties.OutputType ?? '')) {
+        return undefined;
+    }
+    const sdkDefault = is('_UsingDefaultPlatformTarget', 'true') && is('_UsingDefaultRuntimeIdentifier', 'true');
+    const anyCpu = is('PlatformTarget', '') || is('PlatformTarget', 'anycpu');
+    if (is('Prefer32Bit', 'true') && (anyCpu || (is('PlatformTarget', 'x86') && sdkDefault))) {
+        return 'prefer32';
+    }
+    return is('PlatformTarget', 'x86') && !sdkDefault ? 'x86' : undefined;
+}
+
+/** The build of the startup project F5 runs (StartupPreBuild) */
+export interface StartupBuild {
+    projectPath: string;
+    configuration: string;
+    framework?: string;
+    platform?: string;
+}
+
+/** chosenClrRefusal of the project as the startup build builds it: an MSBuild evaluation (no restore, no target), about a second */
+export async function evaluateChosenRefusal(build: StartupBuild): Promise<ClrDebugRefusal | undefined> {
+    const { stdout } = await execFileAsync('dotnet', [
+        'msbuild', build.projectPath, '-nologo', ...CHOSEN_PLATFORM_PROPERTIES.map(name => `-getProperty:${name}`),
+        ...evaluationArgs(build.configuration, build.framework, build.platform),
+    ], { cwd: path.dirname(build.projectPath), timeout: 60000 });
+    const properties = parseGetProperty(stdout, CHOSEN_PLATFORM_PROPERTIES);
+    log.info(`${build.projectPath}: ${JSON.stringify(properties)}`);
+    return chosenClrRefusal(properties);
+}
+
+export interface ClrStartupProviderOptions {
+    /** The startup project's build, for the "Startup" configuration */
+    startupBuild?: () => StartupBuild | undefined;
+    evaluate?: (build: StartupBuild) => Promise<ClrDebugRefusal | undefined>;
+    platform?: NodeJS.Platform;
+    host?: () => 'x64' | 'arm64' | 'x86';
+}
+
 /**
  * Ctrl+F5 (Start Without Debugging) on a "Startup" configuration whose F5 builds a .NET Framework app for x64 (launch/x64Debug.ts):
  * the normal program after the normal build (the tasks.json task STARTUP_PREBUILD_NO_DEBUG), as before. VS Code sets `noDebug`
  * before it asks the providers and runs the preLaunchTask after them.
+ *
+ * F5 on x64 Windows on a process the clr debugger cannot debug: no session, our message (resolveDebugConfigurationWithSubstitutedVariables).
+ * VS Code asks the providers before the preLaunchTask, and the debug adapter tracker comes too late for that: the C# extension's
+ * adapter has the launch request by the time the session it stops ends, and its own "can only debug x64 processes" shows beside our
+ * message (Windows CI, run 51413118738). The tracker stays the fallback for what is only known after the build.
  */
 export class ClrStartupProvider implements vscode.DebugConfigurationProvider {
+    constructor(private readonly options: ClrStartupProviderOptions = {}) {}
+
+    async resolveDebugConfigurationWithSubstitutedVariables(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): Promise<vscode.DebugConfiguration | undefined> {
+        const { platform = process.platform, host = windowsArchitecture, evaluate = evaluateChosenRefusal, startupBuild } = this.options;
+        if (platform !== 'win32' || config.type !== 'clr' || config.request !== 'launch' || config.noDebug
+            || typeof config.program !== 'string' || !path.isAbsolute(config.program) || host() !== 'x64') {
+            return config;
+        }
+        let refusal: ClrDebugRefusal | undefined;
+        if (!config.preLaunchTask) {
+            // Nothing builds it before the start (Debug > Start New Instance built it already): the program is as it will run
+            refusal = clrDebugRefusalFor(config.program, 'x64');
+        } else if (config.name === 'Startup' && config.preLaunchTask === 'StartupPreBuild' && !isX64DebugProgram(config.program)) {
+            const build = startupBuild?.();
+            if (build) {
+                refusal = await evaluate(build).catch(error => {
+                    log.warn(`Could not evaluate the platform of ${build.projectPath}:`, error);
+                    return undefined;
+                });
+            }
+        }
+        if (!refusal) {
+            return config;
+        }
+        log.info(`Not debugging ${config.program} (before its build): ${refusal}`);
+        void vscode.window.showErrorMessage(clrDebugRefusalMessage(refusal, path.basename(config.program)));
+        return undefined;
+    }
+
     resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
         if (!config.noDebug || !folder) {
             return config;
