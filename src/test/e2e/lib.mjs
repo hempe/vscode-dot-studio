@@ -458,22 +458,77 @@ export async function chinese(ws, options = {}) {
     return ['--locale=zh-cn'];
 }
 
-/** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch(). */
+/**
+ * The shared cache of the framework packs the installed SDKs lack (a package cache of the checks, never the user's): an SDK whose dotnet root has
+ * no packs/Microsoft.AspNetCore.App.Ref/<version> (Arch's .NET 11 SDK carries only 11's; other installs miss others) restores the pack as a NuGet
+ * package, for web projects and, as a transitive framework reference, for every net8.0/net10.0 project. A check whose nuget.config lists only its
+ * local feed then fails to restore ("Unable to find package Microsoft.AspNetCore.App.Ref") unless the package cache already has it. Filled from
+ * nuget.org once (later runs restore nothing), on Linux under /var/tmp (/tmp is RAM); PW_REF_PACKS names another folder.
+ */
+export const refPacksCache = process.env.PW_REF_PACKS
+    ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-pw-ref-packs' : join(tempRoot, 'shinobi-pw-ref-packs'));
+/** The frameworks of the checks' projects whose packs the cache gets */
+const refPackFrameworks = ['net8.0', 'net10.0'];
+let refPacksRestored = false;
+
+/** Restores a web project of each framework against nuget.org into refPacksCache (once per process): what the SDKs lack lands there; with
+ *  everything already there (or in the SDKs) nothing is downloaded. Its own HOME: the user's NuGet.Config is not read. */
+function restoreRefPacks() {
+    if (refPacksRestored) return;
+    refPacksRestored = true;
+    const probe = mkdtempSync(join(tempRoot, 'shinobi-pw-refpacks-'));
+    const home = join(probe, 'home');
+    mkdirSync(join(probe, 'app'), { recursive: true });
+    mkdirSync(join(home, 'AppData', 'Roaming'), { recursive: true });
+    writeFileSync(join(probe, 'app', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>${refPackFrameworks.join(';')}</TargetFrameworks></PropertyGroup></Project>\n`);
+    writeFileSync(join(probe, 'app', 'nuget.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />\n  </packageSources>\n</configuration>\n');
+    const env = {
+        ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'),
+        DOTNET_CLI_HOME: home, NUGET_PACKAGES: refPacksCache, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+    };
+    try {
+        mkdirSync(refPacksCache, { recursive: true });
+        execFileSync('dotnet', ['restore', '--disable-build-servers', '-nologo'], { cwd: join(probe, 'app'), env, encoding: 'utf8', stdio: 'pipe', timeout: 300000 });
+    } catch (e) {
+        console.log(`NOTE  the framework packs could not be restored into ${refPacksCache} (a check with only a local feed may fail to restore):\n${`${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || e.message}`);
+    }
+    rmSync(probe, { recursive: true, force: true });
+}
+
+/** Copies the packs of refPacksCache (see there) into a package cache: a restore with only a local feed then finds them */
+export function seedRefPacks(packages) {
+    restoreRefPacks();
+    if (!existsSync(refPacksCache)) return;
+    for (const id of readdirSync(refPacksCache)) {
+        for (const version of readdirSync(join(refPacksCache, id))) {
+            const source = join(refPacksCache, id, version);
+            // A package folder is complete once NuGet wrote its .nupkg.metadata (last); a half one of a restore that broke off stays out
+            if (!existsSync(join(source, '.nupkg.metadata'))) continue;
+            const target = join(packages, id, version);
+            if (!existsSync(target)) cpSync(source, target, { recursive: true });
+        }
+    }
+}
+
+/** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch().
+ *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline. */
 export function isolateHome(ws) {
     const home = join(ws.work, 'home');
     process.env.HOME = home;
-    // Windows: NuGet and .NET look at USERPROFILE (package cache) and APPDATA (the user's NuGet.Config), not HOME
+    // The package cache named on every system: an NUGET_PACKAGES of the environment would be the user's own, and on Windows NuGet finds the
+    // profile folder through Windows (the known folder), not USERPROFILE: a package a check deleted from home\.nuget\packages stayed in the
+    // runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
+    process.env.NUGET_PACKAGES = join(home, '.nuget', 'packages');
+    // Windows: NuGet and .NET look at USERPROFILE and APPDATA (the user's NuGet.Config), not HOME
     if (process.platform === 'win32') {
         process.env.USERPROFILE = home;
-        // The package cache named, not left to USERPROFILE: NuGet finds the profile folder through Windows (the known folder), and a
-        // package a check deletes from home\.nuget\packages stayed in the runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
-        process.env.NUGET_PACKAGES = join(home, '.nuget', 'packages');
         process.env.APPDATA = join(home, 'AppData', 'Roaming');
         process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
         mkdirSync(process.env.APPDATA, { recursive: true });
         mkdirSync(process.env.LOCALAPPDATA, { recursive: true });
     }
     mkdirSync(home, { recursive: true });
+    seedRefPacks(process.env.NUGET_PACKAGES);
     return home;
 }
 

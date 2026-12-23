@@ -106,7 +106,8 @@ try {
     await part('Install on GlobalOnly from Browse', async () => {
         await installFromBrowse('GlobalOnly');
         check('GlobalOnly.csproj gets a PackageReference without Version', await until(win, async () => /<PackageReference Include="Humanizer\.Core" \/>/.test(cpm.read('GlobalOnly/GlobalOnly.csproj')), 90), cpm.read('GlobalOnly/GlobalOnly.csproj'));
-        check('Directory.Packages.props gets its PackageVersion', /<PackageVersion Include="Humanizer\.Core" Version="2\.14\.1" \/>/.test(cpm.read('Directory.Packages.props')), cpm.read('Directory.Packages.props'));
+        // Waited for: written after the project file, and read once it was caught empty while being written (2026-12-23)
+        check('Directory.Packages.props gets its PackageVersion', await until(win, async () => /<PackageVersion Include="Humanizer\.Core" Version="2\.14\.1" \/>/.test(cpm.read('Directory.Packages.props')), 30), cpm.read('Directory.Packages.props'));
         await clearToasts(win);
         await closeEditors(win);
     });
