@@ -788,16 +788,19 @@ describe('DebugConfigService: the Startup of a .NET Framework app the SDK builds
             expect(read('launch.json').configurations.find((c: any) => c.name === 'Startup').program).toBe('${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe');
         });
 
-        it('x86 is the user\'s (no x64 build after the rewrite), or Startup is the x64 build already: not started again', async () => {
+        it('x86 is the user\'s (no x64 build after the rewrite): not started again', async () => {
             x64Debug.targetPath = undefined;
             await DebugConfigService.updateStartupConfiguration(projectPath);
             expect(await DebugConfigService.retryStartupForX64(folder())).toBe(false);
+            expect(env.started).toEqual([]);
+        });
 
+        it('the saved project file wrote Startup for x64 while F5 ran the old one (Windows CI, run 51429330157): started again', async () => {
             x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
             await DebugConfigService.updateStartupConfiguration(projectPath);
             vscodeReads();
-            expect(await DebugConfigService.retryStartupForX64(folder())).toBe(false);
-            expect(env.started).toEqual([]);
+            expect(await DebugConfigService.retryStartupForX64(folder())).toBe(true);
+            expect(env.started).toEqual(['Startup']);
         });
     });
 

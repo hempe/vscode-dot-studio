@@ -631,13 +631,13 @@ export class DebugConfigService {
      * F5 on the "Startup" configuration refused an x86 program (ClrArchitectureTrackerFactory): the SDK may have made the app x86
      * since the configuration was written (NuGet packages with native files added, #134). Writes the configuration again; when F5
      * now builds the app for x64, starts it again once VS Code has read the new launch.json and tasks.json, and resolves true.
+     * The refused session was not the x64 build (the tracker asks only then): a Startup for x64 on disk was written after it started,
+     * by the save of the project file right before F5 (startupProjectFileChanged), and is started too (Windows CI, run 51429330157).
      */
     static async retryStartupForX64(workspaceFolder: vscode.WorkspaceFolder): Promise<boolean> {
         const launchJsonPath = path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json');
         const isX64 = (config: any) => config?.type === 'clr' && typeof config.program === 'string' && isX64DebugProgram(config.program);
-        if (isX64(readStartupConfig(launchJsonPath))) {
-            return false;
-        }
+        // Writes nothing when Startup is up to date; waits for a refresh of the save that is still running
         await this.refreshStartupConfiguration();
         if (!isX64(readStartupConfig(launchJsonPath))) {
             return false;
