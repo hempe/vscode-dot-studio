@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { execDotnet } from './dotnetCli';
-import { machineWideConfigFiles, nugetConfigFiles } from './nugetCredentials';
+import { machineWideConfigFiles, nugetConfigFiles, userConfigDir } from './nugetCredentials';
 import { configStartDir } from './feedAuth';
 import { PackageBrowseService } from './packageBrowseService';
 import { NuGetV3Service } from './nugetV3Service';
@@ -83,12 +83,11 @@ async function run(args: string[], cwd: string): Promise<void> {
 
 /** Adds a source to the user's NuGet.Config, or to `nuget.config` next to the solution (created when missing) */
 export async function addSource(name: string, url: string, location: SourceLocation, startDir = configStartDir()): Promise<void> {
-    let configFile: string | undefined;
-    if (location === 'solution') {
-        configFile = path.join(startDir, 'nuget.config');
-        if (!fs.existsSync(configFile)) {
-            fs.writeFileSync(configFile, '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n</configuration>\n');
-        }
+    // Named for the user's config too: without --configfile dotnet writes into the solution's nuget.config when that one has <clear />
+    const configFile = location === 'solution' ? path.join(startDir, 'nuget.config') : path.join(userConfigDir(), 'NuGet.Config');
+    if (!fs.existsSync(configFile)) {
+        fs.mkdirSync(path.dirname(configFile), { recursive: true });
+        fs.writeFileSync(configFile, '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n</configuration>\n');
     }
     await run(addSourceArgs(name, url, configFile), startDir);
     await NuGetV3Service.clearCaches();
