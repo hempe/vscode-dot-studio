@@ -65,7 +65,7 @@ try {
         const question = await modal(win, 10);
         check('it asks before replacing the file', !!question && /testsettings\.json' already exists/.test(question.text), question?.text);
         if (question) await question.press('Cancel');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: Cancel must NOT replace the file, nothing to wait for
         check('Cancel keeps the file', readFileSync(file, 'utf8') === '{ "keep": true }\n', readFileSync(file, 'utf8'));
         check('and the .slnx', slnx() === before, slnx());
         await wiz.getByRole('button', { name: 'Cancel', exact: true }).click().catch(() => { });

@@ -57,6 +57,10 @@ export const MISSING_ITEM = 'missing';
 export const GRPC_URL_REFERENCE = 'url';
 /** Key of project rows that reference Entity Framework Core, set in their `data-vscode-context` */
 export const ENTITY_FRAMEWORK_PROJECT = 'usesEntityFramework';
+/** Key of project rows that reference Entity Framework 6 (`EntityFramework`): Enable Migrations, migrations with ef6 */
+export const ENTITY_FRAMEWORK_6_PROJECT = 'usesEntityFramework6';
+/** Key of project rows with migrations commands: they reference Entity Framework Core or Entity Framework 6 */
+export const MIGRATIONS_PROJECT = 'hasMigrations';
 /** Key of loaded C# project rows: Reverse Engineer (database-first) can generate code into them */
 export const CAN_REVERSE_ENGINEER = 'canReverseEngineer';
 /** Key of project rows with an EF Core Power Tools configuration (`efpt.config.json`): Refresh from Database */
@@ -138,17 +142,17 @@ export const menuCommands = {
     build: { title: 'Build', description: 'Builds the solution or project as a task (`dotnet build`); errors go to the Error List.' },
     rebuild: { title: 'Rebuild', description: 'Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`).' },
     clean: { title: 'Clean', description: 'Deletes the build output (`dotnet clean`).' },
-    addMigration: { title: 'Add Migration...', description: 'Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it.' },
-    updateDatabase: { title: 'Update Database', description: 'Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking.' },
-    updateDatabaseToMigration: { title: 'Update Database to Migration...', description: 'Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost.' },
-    generateScript: { title: 'Generate SQL Script...', description: 'Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it.' },
-    listMigrations: { title: 'List Migrations', description: 'Runs `dotnet ef migrations list` in a task: the migrations of the project, oldest first, "(Pending)" after those the database does not have yet (when the database cannot be reached, without that).' },
-    bundleMigrations: { title: 'Bundle Migrations...', description: 'Builds a migrations bundle with `dotnet ef migrations bundle`: an executable (`efbundle`) that updates a database without the SDK or the source, for deployments. Asks for the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and where to save it.' },
-    optimizeDbContext: { title: 'Optimize DbContext...', description: 'Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into a folder of the project (asked, `CompiledModels` to start with) and a namespace (asked, empty: from the folder), for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes.' },
-    dropDatabase: { title: 'Drop Database...', description: 'Deletes the database the DbContext uses with `dotnet ef database drop`, after a question that names the database (the SQLite file, or the database and its server).' },
+    addMigration: { title: 'Add Migration...', description: 'Opens the Add Migration form (Visual Studio\'s `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first.' },
+    enableMigrations: { title: 'Enable Migrations...', description: 'EF6 projects: opens the Enable Migrations form (`Enable-Migrations`): the DbContext, the migrations folder and whether automatic migrations are on; Run builds the project and runs `ef6 migrations enable`, which writes `Migrations/Configuration.cs`.' },
+    updateDatabase: { title: 'Update Database...', description: 'Opens the Update Database form (`Update-Database`): the target migration (the last one, an earlier one to go back, or "(initial)" to revert them all; the list shows which are applied) and an optional connection string; Run runs `dotnet ef database update` or `ef6 database update`. Going back asks first: the Down methods of the later migrations run and their data may be lost.' },
+    generateScript: { title: 'Generate SQL Script...', description: 'Opens the Generate SQL Script form (`Script-Migration`, EF6: `Update-Database -Script`): From (default "(initial)", the empty database), To (default the last migration), idempotent, and an output file (empty: the script opens in an unsaved SQL editor), for deployments.' },
+    listMigrations: { title: 'List Migrations...', description: 'Opens the List Migrations form (`Get-Migration`) with an optional connection string; Run lists the migrations in a task, "(Pending)" after those the database does not have yet (`dotnet ef migrations list`; EF6: `ef6 migrations list`, the applied ones).' },
+    bundleMigrations: { title: 'Bundle Migrations...', description: 'EF Core: opens the Bundle Migrations form (`Bundle-Migration`): the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and the output file; Run builds `efbundle` with `dotnet ef migrations bundle`, an executable that updates a database without the SDK or the source.' },
+    optimizeDbContext: { title: 'Optimize DbContext...', description: 'EF Core: opens the Optimize DbContext form (`Optimize-DbContext`): the folder of the project (`CompiledModels` to start with) and the namespace (empty: from the folder); Run generates the compiled model with `dotnet ef dbcontext optimize`, for a faster start with large models. Run it again when the model changes.' },
+    dropDatabase: { title: 'Drop Database...', description: 'EF Core: opens the Drop Database form (`Drop-Database`); Run asks, naming the database the DbContext uses (the SQLite file, or the database and its server), then deletes it with `dotnet ef database drop`.' },
     reverseEngineer: { title: 'Reverse Engineer...', description: 'Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses.' },
     refreshFromDatabase: { title: 'Refresh from Database', description: "Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none)." },
-    removeMigration: { title: 'Remove Last Migration', description: 'Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking.' },
+    removeMigration: { title: 'Remove Last Migration...', description: 'EF Core: opens the Remove Migration form (`Remove-Migration`); Run deletes the last migration with `dotnet ef migrations remove`, which fails when it is applied to the database unless Force (revert it first) is on.' },
     pack: { title: 'Pack', description: "Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went." },
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
     configurationManager: { title: 'Configuration Manager...', description: 'Opens the Configuration Manager tab: solution configurations and platforms, and which configuration, platform and Build setting each project uses.' },
@@ -204,9 +208,13 @@ export const submenus = {
     addToFolder: { label: 'Add', description: "Visual Studio's Add submenu of folders.", groups: [['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile']] },
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", groups: [['startNewInstance', 'startWithoutDebugging', 'startWithHotReload']] },
     entityFramework: {
-        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations, the compiled model and Drop Database on projects that reference Entity Framework Core, with the `dotnet ef` tool.', groups: [
+        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations on projects that reference Entity Framework Core (`dotnet ef`) or Entity Framework 6 (`ef6`), each command in a form; the compiled model, Bundle Migrations and Drop Database with EF Core.', groups: [
             [{ action: 'reverseEngineer', flags: [CAN_REVERSE_ENGINEER] }, { action: 'refreshFromDatabase', flags: [CAN_REVERSE_ENGINEER, HAS_EFPT_CONFIG] }],
-            (['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            [
+                ...(['addMigration', 'listMigrations', 'updateDatabase', 'generateScript'] as const).map(action => ({ action, flags: [MIGRATIONS_PROJECT] })),
+                { action: 'enableMigrations', flags: [ENTITY_FRAMEWORK_6_PROJECT] },
+                ...(['bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            ],
             (['optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
         ],
     },
@@ -527,7 +535,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     'dependencyCategory.projects': 'On Projects',
     'dependencyCategory.assemblies': 'On Assemblies',
     test: 'In test projects',
-    entityFramework: 'On projects that reference Entity Framework Core, and on C# projects (Reverse Engineer)',
+    entityFramework: 'On projects that reference Entity Framework Core or Entity Framework 6, and on C# projects (Reverse Engineer)',
 };
 
 const keyName = (key: string) => key.split('+').map(part =>

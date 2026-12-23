@@ -244,7 +244,7 @@ try {
         check('Open Solution... switches the tree to Other', await until(async () => (await other.locator('.tree-node').first().innerText().catch(() => '')).trim() === 'Other', 30), await other.locator('.tree-node').first().innerText().catch(() => ''));
         check('Shop.Web\'s tab closes (not in Other)', await until(async () => !(await editorTabs(win)).includes('Shop.Web Properties')), await tabsText());
         // Opening Other first disposes the solution before (no active solution for a moment): Shop.Core's tab waits for Other, which has it
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: the tab must STAY; a close would come within this
         check('Shop.Core\'s tab stays (Other has it)', await hasTab('Shop.Core Properties')(), await tabsText());
         check('and still answers for Shop.Core', !!await propertiesFrame('Shop.Core'));
         await rowByName(other, 'Other').waitFor({ timeout: 5000 });

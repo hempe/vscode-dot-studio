@@ -163,7 +163,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
         webviewView.webview.html = SolutionWebView.getHtmlForWebview(this._extensionUri, webviewView.webview);
 
-        // The listeners of this view go with it: the view is resolved twice (sidebar and secondary sidebar) and again after a move
+        // The listeners of this view go with it: the view is resolved twice (sidebar and secondary sidebar) and again after
+        // a move, and disposing an older view must not drop the listeners of one resolved after it (#129)
         const listeners: vscode.Disposable[] = [];
         listeners.push(webviewView.webview.onDidReceiveMessage((message: SolutionBackendCmd) => this._handleMessage(message)));
 

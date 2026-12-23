@@ -32,7 +32,7 @@ await part('a folder without .NET', async () => {
     writeFileSync(join(folder, 'package.json'), '{ "name": "web" }\n');
     const { app, win } = await launch({ work, folder });
     try {
-        await win.waitForTimeout(8000);
+        await win.waitForTimeout(8000); // deliberate: the extension must NOT start in a folder without .NET; nothing to wait for
         check('the extension is not loaded', !await isActivated(win));
         await runCommand(win, '.NET: Create New Project...');
         const wizard = await until(async () => {
@@ -66,7 +66,7 @@ await part('a folder with only App.SLN', async () => {
 await part('an empty window', async () => {
     const { app, win } = await launch({ work: mkdtempSync(join(tempRoot, 'shinobi-pw-')), folder: null });
     try {
-        await win.waitForTimeout(8000);
+        await win.waitForTimeout(8000); // deliberate: the extension must NOT start in an empty window; nothing to wait for
         check('the extension is not loaded', !await isActivated(win));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });

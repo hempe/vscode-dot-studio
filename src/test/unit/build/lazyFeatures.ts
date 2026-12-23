@@ -26,6 +26,10 @@ export const lazyFeatures: string[] = [
     'services/code/codeCleanup/codeCleanup.ts',
     'services/code/namespaceSync/runSyncNamespaces.ts',
     'services/entityFramework/efCommands.ts',
+    'webview/providers/EfFormPanel.ts',
+    'services/entityFramework/efCommandLine.ts',
+    'services/entityFramework/ef6Tool.ts',
+    'services/entityFramework/efFormMemory.ts',
     'webview/providers/ReverseEngineerPanel.ts',
     'services/entityFramework/reverseEngineer.ts',
     // The tree only asks whether a project has efpt.config.json (efptConfigFiles.ts)

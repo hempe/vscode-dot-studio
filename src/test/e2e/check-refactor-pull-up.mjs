@@ -69,7 +69,7 @@ try {
         check('it names the member the target already has', /Dog already has 'void Fetch\(\)'/.test(row), row);
         await clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
         await formClosed(win, HEADING);
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: a refusal writes nothing, so there is no state to wait for; no file may change within it
         check('the refusal changes nothing', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
     });
 
@@ -81,15 +81,15 @@ try {
         check('the member under the cursor is checked (Wag)', await memberBox(frame, 'Wag').isChecked());
         writeFileSync(join(ws.folder, dogPath), dogBefore.replace('public void Fetch() { }', 'public void Fetch() { }\n\n    public void Wag() { }'));
         // the server sees the file again (a file watcher, or the open editor reloading it)
-        await win.waitForTimeout(8000);
+        await win.waitForTimeout(8000); // deliberate: nothing in the window shows that the server has read Dog.cs again; a pause before the input
         const before = snapshot(ws);
         await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const dialog = await refusalDialog(win);
         check('a refusal when applied is a dialog with the server\'s reason', /Pull members up was not applied/.test(dialog) && /Dog already has 'void Wag\(\)'/.test(dialog), dialog);
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: a refusal writes nothing, so there is no state to wait for; no file may change within it
         check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
         writeFileSync(join(ws.folder, dogPath), dogBefore);
-        await win.waitForTimeout(5000);
+        await win.waitForTimeout(5000); // deliberate: nothing shows that the server has read the restored Dog.cs; a pause before the next part's input
     });
 
     await part('field that stays', async () => {
@@ -133,7 +133,7 @@ try {
         await clickClosing(frame.getByRole('button', { name: 'Pull up', exact: true }));
         const dialog = await refusalDialog(win);
         check('another derived class without the member: a dialog with CS0534', /CS0534/.test(dialog), dialog);
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: a refusal writes nothing, so there is no state to wait for; no file may change within it
         check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
     });
 

@@ -123,7 +123,8 @@ export const refactorings = lazy(async () => {
 export const codeCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/codeCleanup');
 export const activeFileCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/activeFileCleanup');
 export const syncNamespaces = () => import(/* webpackChunkName: "sync-namespaces" */ '../services/code/namespaceSync/runSyncNamespaces');
-export const entityFramework = () => import(/* webpackChunkName: "entity-framework" */ '../services/entityFramework/efCommands');
+/** Entity Framework > <command>...: the form of each command, and Run */
+export const efForm = () => import(/* webpackChunkName: "entity-framework" */ '../webview/providers/EfFormPanel');
 export const serviceReferences = () => import(/* webpackChunkName: "service-references" */ '../services/serviceReferences/serviceReferenceService');
 /** Configure Service Reference...: the form of a WCF reference's address and options */
 export const serviceReferenceConfig = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/ServiceReferenceConfigPanel');

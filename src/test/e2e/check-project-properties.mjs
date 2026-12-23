@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, runCommand, findFrame, editorTabs, terminalText, part, check,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({}, {
     'Directory.Build.props': '<Project>\n  <PropertyGroup>\n    <Authors>Contoso</Authors>\n  </PropertyGroup>\n</Project>\n',
@@ -48,7 +49,7 @@ try {
         const tabs = page ? await page.getByRole('tab').allTextContents() : [];
         check('with the pages Application, Build, Package, Debug', tabs.join(',') === 'Application,Build,Package,Debug', JSON.stringify(tabs));
         await contextMenu(win, tree, 'Shop.Web', ['Properties']);
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: NO second tab may open; it would within this
         check('a second time shows the same tab (one per project)', (await editorTabs(win)).filter(name => name === TAB).length === 1, JSON.stringify(await editorTabs(win)));
         await closeEditors();
     });
@@ -137,9 +138,8 @@ try {
         await runCommand(win, 'Terminal: Select All');
         await win.waitForTimeout(500);
         await runCommand(win, 'Terminal: Copy Selection');
-        await win.waitForTimeout(500);
-        const output = await app.evaluate(({ clipboard }) => clipboard.readText());
-        check('building Shop.Web runs the post-build event (its output shows shinobi-post-build)', /^\s*shinobi-post-build\s*$/m.test(output), output.slice(-800));
+        await checkEventually('building Shop.Web runs the post-build event (its output shows shinobi-post-build)', () => app.evaluate(({ clipboard }) => clipboard.readText()),
+            output => /^\s*shinobi-post-build\s*$/m.test(output), { detail: output => output.slice(-800) });
         await win.locator('.tabs-container .tab').filter({ hasText: TAB }).click();
         await win.waitForTimeout(500);
 

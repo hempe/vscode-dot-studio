@@ -30,7 +30,7 @@ for (const discover of [true, false]) await part(`discoverAfterBuild: ${discover
             for (let i = 0; i < 60 && await notBuilt() > 0; i++) await win.waitForTimeout(1000);
             check('after the build the tests are discovered', await notBuilt() === 0, JSON.stringify(await rows()));
         } else {
-            await win.waitForTimeout(15000);
+            await win.waitForTimeout(15000); // deliberate: with discovery off nothing may be discovered after the build; it would come within this
             check('after the build nothing is discovered', await notBuilt() === 3, JSON.stringify(await rows()));
             await win.getByRole('button', { name: /Refresh Tests/i }).first().click();
             for (let i = 0; i < 90 && await notBuilt() > 0; i++) await win.waitForTimeout(1000);

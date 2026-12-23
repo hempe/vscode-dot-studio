@@ -214,7 +214,7 @@ try {
         await cell.fill('Typed, then Escape');
         await cell.press('Escape');
         check('Escape: the cell shows the value again', await until(async () => await cell.inputValue() === 'Welcome back\nSecond line'), await cell.inputValue());
-        await win.waitForTimeout(500);
+        await win.waitForTimeout(500); // deliberate: Escape must write nothing; a write would come within this
         check('Escape: nothing written, not dirty', read('Strings.resx') === before && await dirty() === 0);
     });
 
@@ -290,7 +290,7 @@ try {
         let ask = await modal(win, 5);
         check('closing the tab asks to save', !!ask && ask.buttons.some(label => /Don.t Save/.test(label)), ask ? `${ask.text} ${JSON.stringify(ask.buttons)}` : 'no question');
         await ask?.press(ask.buttons.find(label => /Don.t Save/.test(label)));
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: Don't Save must write nothing; a write would come within this
         check("Don't Save: Strings.de.resx on disk as it was", read('Strings.de.resx') === deBefore, read('Strings.de.resx'));
         await rowByName(tree, 'Strings.resx').dblclick();
         editor = await editorFor('Strings.resx');

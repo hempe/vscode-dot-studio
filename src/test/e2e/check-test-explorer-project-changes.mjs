@@ -116,9 +116,9 @@ try {
         writeFileSync(slnx, slnxOriginal.replace('</Solution>', '  <Project Path="Extra/Extra.csproj" />\n</Solution>'));
         // Built (and restored) as a library first: the test package comes after its restore
         const dll = join(dir, 'bin', 'Debug', 'net8.0', 'Extra.dll');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: lets the extension read the changed solution before the build starts (input)
         check('the solution builds with Extra', await build(dll));
-        await win.waitForTimeout(8000);
+        await win.waitForTimeout(8000); // deliberate: a library must NOT be listed; it would be within this
         check('Extra, a library, is not listed', !await projectRow('Extra'), JSON.stringify(await rowTexts()));
 
         writeFileSync(join(dir, 'Extra.csproj'), plain.replace('</Project>', '  <ItemGroup>\n    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />\n    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />\n    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />\n  </ItemGroup>\n</Project>'));
@@ -185,7 +185,7 @@ try {
             await win.mouse.move(box.x + box.width + 260, box.y + 300, { steps: 10 });
             await win.mouse.up();
             await win.mouse.move(box.x + box.width + 600, box.y + 600);
-            await win.waitForTimeout(1500);
+            await win.waitForTimeout(1500); // deliberate: lets the side bar finish its resize before the docs screenshot (no check of it)
             const wide = await win.locator('.part.sidebar').boundingBox();
             await win.screenshot({ path: process.env.PW_DOCS_SHOT, clip: { x: wide.x, y: wide.y, width: wide.width, height: 200 } });
         }

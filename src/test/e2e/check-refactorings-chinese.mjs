@@ -46,7 +46,7 @@ const text = async locator => (await locator.innerText().catch(() => '')).replac
             check('no English heading or button', !/Convert to Interface|\bCancel\b/.test(await text(frame.locator('form.rf'))), await text(frame.locator('form.rf')));
             await clickClosing(frame.getByRole('button', { name: zh('Cancel'), exact: true }));
             check(`${zh('Cancel')} closes the form`, await formClosed(win, heading));
-            await win.waitForTimeout(1000);
+            await win.waitForTimeout(1000); // deliberate: Cancel writes nothing, so there is no state to wait for; no file may change within it
             check('and changes nothing', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
         });
 

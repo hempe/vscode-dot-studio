@@ -201,7 +201,7 @@ async function browserStartup() {
     let version;
     while (Date.now() - started < 120000 && exited === undefined && !version) {
         version = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) }).then(r => r.json(), () => undefined);
-        if (!version) await new Promise(resolve => setTimeout(resolve, 250));
+        if (!version) await new Promise(resolve => setTimeout(resolve, 250)); // deliberate: the pause of the polling loop above (until the port answers or 120 s)
     }
     console.log(`NOTE  browser ${browser}: ${version ? `DevTools port open after ${((Date.now() - started) / 1000).toFixed(1)} s (${version.Browser})` : exited !== undefined ? `exited with ${exited} after ${((Date.now() - started) / 1000).toFixed(1)} s` : 'no DevTools port after 120 s'}`);
     if (!version) console.log(output.split(/\r?\n/).slice(0, 30).map(line => `      ${line}`).join('\n'));
@@ -264,7 +264,7 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
             const urls = opened ? readFileSync(ws.opened, 'utf8').trim() : '';
             if (process.platform !== 'win32') check('the profile\'s page opens in the default browser', /^http:\/\/localhost:5299\/counter$/m.test(urls), urls);
             // The breakpoints are still set: without the debugger nothing stops
-            await win.waitForTimeout(8000);
+            await win.waitForTimeout(8000); // deliberate: without the debugger nothing may stop; a stop would come within this
             check('Ctrl+F5: it does not stop at the breakpoints', !(await d.state()).paused, JSON.stringify(await d.state()));
             await d.stop(5299);
             await runCommand(win, 'Debug: Remove All Breakpoints');
@@ -322,7 +322,7 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
             await runCommand(win, 'View: Show Run and Debug');
             await runCommand(win, 'Debug: Start Debugging');
             check('F5: the app answers on the profile\'s port 5298', await d.waitFor(() => answers('http://localhost:5298/'), 240));
-            await win.waitForTimeout(8000);
+            await win.waitForTimeout(8000); // deliberate: nothing may stop in the browser's code; a stop would come within this
             check('F5: it does not stop in the browser\'s code', !(await d.state()).paused, JSON.stringify(await d.state()));
             await d.stop(5298);
             await runCommand(win, 'Debug: Remove All Breakpoints');

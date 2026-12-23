@@ -104,7 +104,7 @@ try {
         check('within 10 s of Cancel dotnet build is gone', after.builds.length === 0, JSON.stringify(after.builds));
         check('within 10 s of Cancel the sleep under the build is gone too (the process tree)', gone, JSON.stringify(after.sleeps));
         check('the run ended', await t.waitFor(async () => !await t.running(), 20));
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: no test may get a result after Cancel; a late one would come within this
         // VS Code itself marks the tests a cancelled run left queued as skipped
         const leaves = t.leaves(await t.walk());
         const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state) && resultsBefore.get(e.key) !== e.state);

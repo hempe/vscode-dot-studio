@@ -97,7 +97,7 @@ await part('keep as VersionOverride', async () => {
         const preview = await modal(win, 15);
         check('the preview lists the kept version', !!preview && /Kept as VersionOverride:[\s\S]*Shop\.Core\.NUnitTests\.csproj: Microsoft\.NET\.Test\.Sdk 17\.14\.0/.test(preview.text), preview?.text);
         await preview.press('Cancel');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: Cancel writes nothing, so there is no state to wait for; no file may change after it
         check('Cancel in the preview writes nothing', !existsSync(props) && read(nunit) === before);
 
         await contextMenu(win, tree, 'Contoso', [MENU]);

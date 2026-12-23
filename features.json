@@ -19,7 +19,8 @@
       "src/test/e2e/lib.mjs",
       "src/test/e2e/run-check.mjs",
       "src/test/e2e/run.sh",
-      "src/test/e2e/files.mjs"
+      "src/test/e2e/files.mjs",
+      "src/test/e2e/expect.mjs"
     ],
     "smoke": {
       "jest": [
@@ -98,7 +99,8 @@
         "src/test/e2e/README.md",
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
-        "src/test/e2e/files.mjs"
+        "src/test/e2e/files.mjs",
+      "src/test/e2e/expect.mjs"
       ],
       "jest": [
         "src/test/unit/build/**",
@@ -199,6 +201,7 @@
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
         "src/test/e2e/check-hover.mjs",
+        "src/test/e2e/check-hover-real-mouse.mjs",
         "src/test/e2e/check-dependencies.mjs",
         "src/test/e2e/check-dependencies-fresh.mjs"
       ]
@@ -520,26 +523,34 @@
       "jest": [
         "src/test/unit/services/resx/**",
         "src/test/unit/webview/resx-view/**",
-        "src/test/unit/webview/providers/ResxEditorProvider.test.ts"
+        "src/test/unit/webview/providers/ResxEditorProvider.test.ts",
+        "src/test/unit/webview/providers/ResxEditorProvider.messages.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-resx-editor.mjs"
+        "src/test/e2e/check-resx-editor.mjs",
+        "src/test/e2e/check-resx-editor-large.mjs"
       ]
     },
     "entity-framework": {
       "files": [
         "src/services/entityFramework/**",
         "src/webview/ef-reverse-engineer/**",
+        "src/webview/ef-command/**",
         "src/webview/providers/ReverseEngineerPanel.ts",
+        "src/webview/providers/EfFormPanel.ts",
         "src/types/reverseEngineer.ts",
         "src/types/efptConfig*.ts"
       ],
       "jest": [
         "src/test/unit/services/entityFramework/**",
-        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts"
+        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
+        "src/test/unit/webview/providers/EfFormPanel.test.ts",
+        "src/test/unit/webview/ef-command/**",
+        "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
+        "src/test/e2e/check-ef6.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs"
       ]
     },

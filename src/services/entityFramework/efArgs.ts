@@ -1,9 +1,5 @@
 import { upperCaseDrive } from '../../core/windowsPath';
 
-/** The `dotnet ef` actions of the Entity Framework menu */
-export type EfAction = 'addMigration' | 'updateDatabase' | 'removeMigration' | 'generateScript' | 'updateDatabaseToMigration'
-    | 'listMigrations' | 'bundleMigrations' | 'optimizeDbContext' | 'dropDatabase';
-
 export interface EfTarget {
     /** The project with the DbContext and the migrations */
     readonly project: string;
@@ -42,45 +38,6 @@ export function efFramework(projectFrameworks: readonly string[], startupFramewo
     return active && startup.includes(active) ? active : startup[0];
 }
 
-/** `dotnet` arguments of an action (run in the project's folder); `migrationName`: the new migration, or the one to update to */
-export function efArgs(action: Exclude<EfAction, 'generateScript' | 'bundleMigrations' | 'optimizeDbContext'>, target: EfTarget, migrationName?: string): string[] {
-    const options = targetOptions(target);
-    switch (action) {
-        case 'addMigration': return ['ef', 'migrations', 'add', migrationName ?? '', ...options];
-        case 'updateDatabase': return ['ef', 'database', 'update', ...options];
-        case 'updateDatabaseToMigration': return ['ef', 'database', 'update', migrationName ?? '', ...options];
-        case 'removeMigration': return ['ef', 'migrations', 'remove', ...options];
-        // Get-Migration: the migrations, "(Pending)" after those the database does not have yet
-        case 'listMigrations': return ['ef', 'migrations', 'list', ...options];
-        // Drop-Database; `--force`: the extension asked, naming the database
-        case 'dropDatabase': return ['ef', 'database', 'drop', '--force', ...options];
-    }
-}
-
-/** Where Optimize DbContext... writes the compiled model: a folder of the project, and its namespace (undefined: EF's, from the folder) */
-export interface EfOptimize {
-    readonly outputDir: string;
-    readonly namespace?: string;
-}
-
-/**
- * `dotnet ef dbcontext optimize` (Optimize-DbContext -OutputDir -Namespace). Always with `--output-dir` (#109): without it, dotnet-ef 10
- * put the model of a DbContext in a sub-namespace (Shop.Web.Data) into /Data, at the root of the file system, and failed
- */
-export function efOptimizeArgs(target: EfTarget, optimize: EfOptimize): string[] {
-    return ['ef', 'dbcontext', 'optimize', '--output-dir', optimize.outputDir, ...(optimize.namespace ? ['--namespace', optimize.namespace] : []), ...targetOptions(target)];
-}
-
-/** Why a folder cannot take the compiled model: none given, or not inside the project */
-export function outputFolderProblem(folder: string): 'empty' | 'outside' | undefined {
-    // As it is used: trimmed; a segment `.. ` is `..` on Windows, which drops trailing spaces
-    const trimmed = folder.trim();
-    if (!trimmed) {
-        return 'empty';
-    }
-    return /^([\\/]|[A-Za-z]:)/.test(trimmed) || trimmed.split(/[\\/]/).some(segment => segment.trim() === '..') ? 'outside' : undefined;
-}
-
 /** `dotnet ef dbcontext info` as JSON: the database a DbContext uses; `build: false` when the project was just built */
 export function efContextInfoArgs(target: EfTarget, build: boolean): string[] {
     return ['ef', 'dbcontext', 'info', '--json', '--prefix-output', ...(build ? [] : ['--no-build']), ...targetOptions(target)];
@@ -110,19 +67,6 @@ export function databaseLabel(info: EfContextInfo): { readonly name: string; rea
         return { name: info.dataSource || info.databaseName };
     }
     return info.dataSource ? { name: info.databaseName, server: info.dataSource } : { name: info.databaseName };
-}
-
-/** How Bundle Migrations... builds: the file, the runtime (undefined: this machine's) and whether the .NET runtime goes in */
-export interface EfBundle {
-    readonly output: string;
-    readonly runtime?: string;
-    readonly selfContained?: boolean;
-}
-
-/** `dotnet ef migrations bundle` (Bundle-Migration): `--force` because the save dialog asked before replacing the file */
-export function efBundleArgs(target: EfTarget, bundle: EfBundle): string[] {
-    return ['ef', 'migrations', 'bundle', '--output', upperCaseDrive(bundle.output), '--force',
-        ...(bundle.selfContained ? ['--self-contained'] : []), ...(bundle.runtime ? ['--target-runtime', bundle.runtime] : []), ...targetOptions(target)];
 }
 
 /** The runtimes a bundle is usually built for (servers and the developers' machines) */
@@ -176,16 +120,6 @@ export function parseMigrations(output: string): EfMigration[] {
 }
 
 /**
- * `dotnet ef migrations script <from> <to>` into a file: the script applies the migrations after `from` up to and
- * including `to` (`0`: from the empty database). An idempotent script checks the migrations history table before
- * each migration, for a database at any of them (SQLite cannot). `--no-build`: listing the migrations just built the
- * project; `--prefix-output`: a failure is an `error:` line (else only a stack trace says why).
- */
-export function efScriptArgs(target: EfTarget, from: string, to: string, idempotent: boolean, output: string): string[] {
-    return ['ef', 'migrations', 'script', from, to, ...(idempotent ? ['--idempotent'] : []), '--output', output, '--no-build', '--prefix-output', ...targetOptions(target)];
-}
-
-/**
  * Whether updating to `to` reverts applied migrations (their Down methods run; the data of their tables and columns
  * may be lost). When the database could not be read, anything but the last migration may go back.
  */
@@ -202,14 +136,6 @@ export function revertsDatabase(migrations: readonly EfMigration[], to: string):
 /** The file name of a generated script: the project and the migrations it goes between */
 export function scriptFileName(project: string, from: string, to: string): string {
     return `${project}-${from}-${to}.sql`;
-}
-
-/** Why a migration name cannot be used (it becomes a C# class name), or undefined */
-export function migrationNameProblem(name: string): 'empty' | 'notClassName' | undefined {
-    if (!name.trim()) {
-        return 'empty';
-    }
-    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? undefined : 'notClassName';
 }
 
 /** The DbContext class names in the output of `dotnet ef dbcontext list` (build messages and the like are left out) */

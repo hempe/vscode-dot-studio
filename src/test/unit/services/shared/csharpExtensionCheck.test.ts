@@ -109,6 +109,48 @@ describe('checkCSharpExtension', () => {
             expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
         });
 
+        describe('in a profile other than the default', () => {
+            /**
+             * VS Code's user data folder with a profile whose extensions.json lists `ids`; the profile's global storage (where this
+             * extension's `globalStorageUri` points) is next to it. The extensions themselves stay in the shared extensions folder
+             */
+            const profile = (ids: string[]) => {
+                const location = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-user-')), 'User', 'profiles', '-6a1b2c3d');
+                const globalStorage = path.join(location, 'globalStorage', 'shinobi.dotnet');
+                fs.mkdirSync(globalStorage, { recursive: true });
+                fs.writeFileSync(path.join(location, 'extensions.json'), JSON.stringify(ids.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
+                return { scheme: 'file', fsPath: globalStorage };
+            };
+            const inProfile = (globalStorageUri: unknown) => ({ ...context(), globalStorageUri });
+
+            test("reads the active profile's list: turned off there is turned off, also when the default profile lacks it", async () => {
+                const enabled = extensionsFolder(['shinobi.dotnet']);
+                fs.mkdirSync(path.join(path.dirname(enabled), 'ms-dotnettools.csharp-1.0.0'));
+                env.extensionPaths = [enabled];
+                env.choice = 'Show';
+                await checkCSharpExtension(inProfile(profile(['shinobi.dotnet', 'ms-dotnettools.csharp'])) as any);
+                expect(env.warnings).toEqual(['A C# extension is needed to debug projects and update namespaces. ms-dotnettools.csharp is installed but turned off.']);
+                expect(env.commands).toEqual([['extension.open', 'ms-dotnettools.csharp']]);
+            });
+
+            test('one installed in the default profile only is not installed in this one: Install', async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
+                env.choice = 'Install';
+                await checkCSharpExtension(inProfile(profile(['shinobi.dotnet'])) as any);
+                expect(env.warnings).toEqual([expect.stringContaining('Install ms-dotnettools.csharp or muhammad-sammy.csharp')]);
+                expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
+            });
+
+            test("a profile without its own list (it uses the default profile's extensions) reads the default's", async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
+                const storage = profile([]);
+                fs.unlinkSync(path.join(storage.fsPath, '..', '..', 'extensions.json'));
+                env.choice = 'Show';
+                await checkCSharpExtension(inProfile(storage) as any);
+                expect(env.commands).toEqual([['extension.open', 'ms-dotnettools.csharp']]);
+            });
+        });
+
         test('next to ReSharper, Show opens the one that is turned off', async () => {
             env.installed = ['JetBrains.resharper-code'];
             env.extensionPaths = [extensionsFolder(['muhammad-sammy.csharp'])];

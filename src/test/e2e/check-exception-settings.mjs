@@ -26,6 +26,7 @@ import {
     tempRoot, repo, launch, openSolutionExplorer, check, part, runCommand, findFrame, pickMenu, modal, editorTabs, closeActiveEditor,
     screenshotFailure, chinese, zh,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const IOE = 'System.InvalidOperationException';
 const ORDER = 'Demo.OrderException';
@@ -410,9 +411,12 @@ async function runWith(kind) {
             stop = await nextStop(10);
             await callStackMenu();
             await pickMenu(win, ['Don\'t Break on This Exception Type']);
-            await win.waitForTimeout(800);
-            const thrownCleared = !await box(ORDER).isChecked();
-            const continues = (await rowContext(rowOf(ORDER))).exceptionContinuesUnhandled;
+            const isThrownCleared = () => box(ORDER).isChecked({ timeout: 1000 }).then(checked => !checked, () => false);
+            const isContinues = async () => !!JSON.parse(await rowOf(ORDER).getAttribute('data-vscode-context', { timeout: 1000 }).catch(() => null) ?? '{}').exceptionContinuesUnhandled;
+            // one of the two columns changes: wait for either, then tell which
+            await waitFor(async () => await isThrownCleared() || await isContinues(), 5);
+            const thrownCleared = await isThrownCleared();
+            const continues = await isContinues();
             console.log(`      Don't Break on ${ORDER}: ${thrownCleared ? 'Break When Thrown cleared (a thrown stop)' : continues ? 'Continue When Unhandled set (a user-unhandled stop)' : 'nothing changed'}`);
             check(`${label}: Don't Break clears one column (Break When Thrown, or sets Continue When Unhandled)`, thrownCleared !== !!continues, `thrown cleared ${thrownCleared}, continues ${continues}`);
             await resume();
@@ -470,8 +474,11 @@ async function runWith(kind) {
                 await search.waitFor({ timeout: 15000 });
                 await search.click();
                 await win.keyboard.type('"ctrl+alt+e"');
-                await win.waitForTimeout(2000);
-                const rows = (await win.locator('.keybindings-editor .monaco-list-row, .keybindings-table-container .monaco-list-row').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+                const readRows = async () => (await win.locator('.keybindings-editor .monaco-list-row, .keybindings-table-container .monaco-list-row').allInnerTexts().catch(() => []))
+                    .map(text => text.replace(/\s+/g, ' ').trim());
+                // the list filters as the search is typed: wait until it lists Exception Settings and no longer the whole table
+                await waitFor(async () => { const listed = await readRows(); return listed.length < 10 && listed.some(text => /Exception Settings/.test(text)); }, 10);
+                const rows = await readRows();
                 console.log(`      Ctrl+Alt+E in Microsoft's VS Code on ${process.platform}: ${JSON.stringify(rows)}`);
                 const others = rows.filter(text => !/Exception Settings/.test(text));
                 check('Ctrl+Alt+E: the Keyboard Shortcuts editor lists Exception Settings for it', rows.some(text => /Exception Settings/.test(text)), JSON.stringify(rows));
@@ -495,14 +502,13 @@ async function chineseRun() {
             // Not lib's openSolutionExplorer: it looks for the activity bar item by its English label, which turns Chinese once the
             // language pack is loaded (on Windows between its wait and the next look, run 50915907937). The Solution Explorer is open: its
             // rows mean the extension is active, so Ctrl+Alt+E's when clause holds
-            let rows = false;
-            for (let i = 0; i < 120 && !rows; i++) {
+            const hasRows = async () => {
                 for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
-                    if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) rows = true;
+                    if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) return true;
                 }
-                if (!rows) await win.waitForTimeout(500);
-            }
-            check('Chinese: the Solution Explorer shows its rows', rows);
+                return false;
+            };
+            await checkEventually('Chinese: the Solution Explorer shows its rows', hasRows, Boolean, { timeout: 60000 });
             await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } }).catch(() => {});
             await win.keyboard.press('Control+Alt+e');
             const nls = JSON.parse(readFileSync(join(repo, 'package.nls.zh-cn.json'), 'utf8'));

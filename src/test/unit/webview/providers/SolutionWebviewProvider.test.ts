@@ -895,7 +895,7 @@ describe('the contract with the tree (every message of SolutionBackendCmd has a 
     });
 });
 
-describe('listeners of a view', () => {
+describe('listeners of a view (#129)', () => {
     /** A view whose listeners are counted on their own channels, apart from the other views */
     function countedView(name: string) {
         const view = fakeView();
@@ -903,7 +903,7 @@ describe('listeners of a view', () => {
         return Object.assign(view, { onDidChangeVisibility: mockOn(`${name}:visibility`), onDidDispose: mockOn(`${name}:disposed`) });
     }
 
-    it('resolving the view again and disposing the first leaves no listener of the first, and the second one\'s', () => {
+    it('resolving twice and disposing the first leaves none of the first view\'s listeners and keeps the second\'s', () => {
         const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
         provider.resolveWebviewView(countedView('first') as any, {} as any, {} as any);
         provider.resolveWebviewView(countedView('second') as any, {} as any, {} as any);

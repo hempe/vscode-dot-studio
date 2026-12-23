@@ -10,6 +10,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, renameRow, toSln, waitForToast, clearToasts } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const referencing = ['src/Shop.Web/Shop.Web.csproj', 'src/Shop.Worker/Shop.Worker.csproj', 'tests/Shop.Core.Tests/Shop.Core.Tests.csproj',
     'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj', 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj'];
@@ -53,10 +54,8 @@ for (const format of ['sln', 'slnx']) {
                 await renameRow(win, tree, 'Shop.Worker', 'Shop.Service');
                 const error = await waitForToast(win, /Error renaming/, 15);
                 check(`${format}: an error says the rename failed`, !!error);
-                await win.waitForTimeout(1500);
-                const after = snapshot();
-                const changed = Object.keys(before).filter(key => before[key] !== after[key]);
-                check(`${format}: nothing changed on disk (Shop.Worker.csproj kept, the solution as it was)`, changed.length === 0, JSON.stringify(changed));
+                const changedFiles = () => { const after = snapshot(); return Object.keys(before).filter(key => before[key] !== after[key]); };
+                await checkEventually(`${format}: nothing changed on disk (Shop.Worker.csproj kept, the solution as it was)`, changedFiles, changed => changed.length === 0, { timeout: 10000 });
                 check(`${format}: the tree still shows Shop.Worker`, await until(() => shows('Shop.Worker')) && !await shows('Shop.Service'));
             } finally {
                 chmodSync(solution, 0o644);
@@ -72,10 +71,8 @@ for (const format of ['sln', 'slnx']) {
             try {
                 await renameRow(win, tree, 'Shop.Domain', 'Shop.Model');
                 check(`${format}: an error says the rename failed`, !!await waitForToast(win, /Error renaming/, 15));
-                await win.waitForTimeout(1500);
-                const after = snapshot();
-                const changed = Object.keys(before).filter(key => before[key] !== after[key]);
-                check(`${format}: everything is put back (project file, solution, references)`, changed.length === 0, JSON.stringify(changed));
+                const changedFiles = () => { const after = snapshot(); return Object.keys(before).filter(key => before[key] !== after[key]); };
+                await checkEventually(`${format}: everything is put back (project file, solution, references)`, changedFiles, changed => changed.length === 0, { timeout: 10000 });
                 check(`${format}: the tree still shows Shop.Domain`, await until(() => shows('Shop.Domain')) && !await shows('Shop.Model'));
             } finally {
                 chmodSync(locked, 0o644);
@@ -100,15 +97,13 @@ for (const format of ['sln', 'slnx']) {
                 try {
                     await renameRow(win, tree, 'Shop.Worker', 'Shop.Service');
                     check(`${format}: locked: an error says the rename failed`, !!await waitForToast(win, /Error renaming/, 15));
-                    await win.waitForTimeout(1500);
+                    await win.waitForTimeout(1500); // deliberate: the rename's attempts end while the file is still locked (no state to wait for)
                 } finally {
                     holder.kill();
-                    await new Promise(resolve => setTimeout(resolve, 1500));
                 }
-                // Compared once the lock is gone (the check cannot read the file while it is held either)
-                const after = snapshot();
-                const changed = Object.keys(before).filter(key => before[key] !== after[key]);
-                check(`${format}: locked: nothing changed on disk`, changed.length === 0, JSON.stringify(changed));
+                // Compared once the lock is gone (the check cannot read the file while it is held either: a read that fails is tried again)
+                const changedFiles = () => { const after = snapshot(); return Object.keys(before).filter(key => before[key] !== after[key]); };
+                await checkEventually(`${format}: locked: nothing changed on disk`, changedFiles, changed => changed.length === 0, { timeout: 10000 });
                 await clearToasts(win);
                 await renameRow(win, tree, 'Shop.Worker', 'Shop.Service');
                 check(`${format}: free again: the rename goes through`, await until(() => existsSync(file('src/Shop.Worker/Shop.Service.csproj'))) && /Shop\.Service\.csproj/.test(readFileSync(solution, 'utf8')));

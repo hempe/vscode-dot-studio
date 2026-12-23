@@ -4,7 +4,8 @@
 // (unconfirmed by hand: move the mouse from a row onto a webview editor and see whether the highlight goes).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -15,19 +16,17 @@ try {
     const row = name => tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${name}"]`) }).first();
     const hovered = () => tree.locator('.tree-node.hovered').evaluateAll(l => l.map(e => e.textContent.trim()));
     const centre = async name => { const b = await row(name).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-    const moveTo = async name => { const p = await centre(name); await win.mouse.move(p.x, p.y, { steps: 4 }); await win.waitForTimeout(300); };
+    const moveTo = async name => { const p = await centre(name); await win.mouse.move(p.x, p.y, { steps: 4 }); };
 
     await moveTo('Pages');
-    check('the row under the mouse is highlighted', JSON.stringify(await hovered()) === '["Pages"]', JSON.stringify(await hovered()));
+    await checkEventually('the row under the mouse is highlighted', hovered, names => JSON.stringify(names) === '["Pages"]');
     await moveTo('wwwroot');
-    check('the highlight moves with the mouse', JSON.stringify(await hovered()) === '["wwwroot"]', JSON.stringify(await hovered()));
+    await checkEventually('the highlight moves with the mouse', hovered, names => JSON.stringify(names) === '["wwwroot"]');
     await win.mouse.move(24, 400, { steps: 6 });
-    await win.waitForTimeout(300);
-    check('it goes when the mouse leaves the tree (to the activity bar)', (await hovered()).length === 0, JSON.stringify(await hovered()));
+    await checkEventually('it goes when the mouse leaves the tree (to the activity bar)', hovered, names => names.length === 0);
     await moveTo('wwwroot');
     await win.mouse.move(200, 800, { steps: 6 });
-    await win.waitForTimeout(300);
-    check('it goes below the last row', (await hovered()).length === 0, JSON.stringify(await hovered()));
+    await checkEventually('it goes below the last row', hovered, names => names.length === 0);
 
     // Drag appsettings.json onto the wwwroot folder
     const from = await centre('appsettings.json');
@@ -38,14 +37,11 @@ try {
     await win.mouse.move(to.x, to.y, { steps: 4 });
     await win.waitForTimeout(300);
     await win.mouse.up();
-    await win.waitForTimeout(2500);
-    const moved = existsSync(join(ws.folder, 'src/Shop.Web/wwwroot/appsettings.json'));
-    check('the drop moved the file into wwwroot', moved);
-    check('after the drop nothing is highlighted', (await hovered()).length === 0, JSON.stringify(await hovered()));
+    await checkEventually('the drop moved the file into wwwroot', () => existsSync(join(ws.folder, 'src/Shop.Web/wwwroot/appsettings.json')), Boolean, { timeout: 15000 });
+    await checkEventually('after the drop nothing is highlighted', hovered, names => names.length === 0);
     // The mouse moves again: the highlight returns
     const p = await centre('Pages');
     await win.mouse.move(p.x + 2, p.y, { steps: 3 });
     await win.mouse.move(p.x + 6, p.y + 1, { steps: 3 });
-    await win.waitForTimeout(400);
-    check('and returns when the mouse moves again', JSON.stringify(await hovered()) === '["Pages"]', JSON.stringify(await hovered()));
+    await checkEventually('and returns when the mouse moves again', hovered, names => JSON.stringify(names) === '["Pages"]');
 } finally { await app.close(); }

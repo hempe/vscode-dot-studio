@@ -116,8 +116,9 @@ try {
         if (!/dotnet(\.exe)? build[^\n]*\.slnf/i.test(text)) {
             // Not seen while polling: the command line is at the top of the terminal's scrollback
             await palette('Terminal: Scroll to Top');
-            await win.waitForTimeout(1000);
-            text += ' ' + (await terminalText(win)).replace(/\n/g, '');
+            const seen = async () => text + ' ' + (await terminalText(win)).replace(/\n/g, '');
+            await until(async () => /dotnet(\.exe)? build[^\n]*\.slnf/i.test(await seen()), 5);
+            text = await seen();
         }
         check('the build task builds a .slnf', /dotnet(\.exe)? build[^\n]*\.slnf/i.test(text), text.slice(0, 600));
         // The build itself runs on in the terminal; nothing below needs its result
@@ -155,7 +156,7 @@ try {
         let question = await modal(win, 8);
         check('Unload asks about the unsaved file', !!question && /Shop\.Core has unsaved changes in 1 file/.test(question.text), question?.text);
         if (question) await question.press('Cancel');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: Cancel changes nothing, so there is no state to wait for
         check('Cancel: Shop.Core stays loaded', (await names()).includes('Shop.Core'), JSON.stringify(await names()));
         check('the editor stays open and dirty', (await editorTabs(win)).includes('Product.cs') && await dirty(), JSON.stringify(await editorTabs(win)));
 
@@ -253,7 +254,7 @@ await part('with the C# extension', async () => {
                 await cursorOnName(win, ws, 'src/Shop.Web/UsesCore.cs', 'public ProductDto? Dto', 'ProductDto');
                 await win.keyboard.press('F12');
                 landed = await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() === 'Product.cs', 10);
-                if (!landed) await win.waitForTimeout(5000);
+                if (!landed) await win.waitForTimeout(5000); // deliberate: the pause of the retry loop above (the server may still be loading)
             }
             check('C#: F12 on ProductDto in Shop.Web opens Shop.Core\'s Product.cs', landed, JSON.stringify(await editorTabs(win)));
         });
@@ -267,7 +268,7 @@ await part('with the C# extension', async () => {
             const live = rows => rows.some(row => /CS0168/.test(row) && !/\.csproj\]/.test(row));
             check('C#: the Problems panel has the language server\'s warning of Shop.Core (CoreWarning.cs)', await until(async () => live(await problems('CoreWarning.cs')), 120), JSON.stringify(await problems('CoreWarning.cs')));
             // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's
-            await win.waitForTimeout(5000);
+            await win.waitForTimeout(5000); // deliberate: no entry of Shop.Worker may come within 5 s (nothing to wait for)
             check('C#: and none of Shop.Worker, which the filter leaves out (WorkerWarning.cs)', (await problems('WorkerWarning.cs')).length === 0, JSON.stringify(await problems('WorkerWarning.cs')));
             await filter.fill('');
             await win.keyboard.press('Control+Shift+m');
@@ -283,7 +284,7 @@ await part('with the C# extension', async () => {
             check('C#: Reload Project of the hidden Shop.Worker: "Shop (3 of N)"', await until(async () => (await solutionText()).includes(`Shop (3 of ${total} projects)`), 20), await solutionText());
             // the server only gains a project: it opens the new filter, and no Reload Window is offered
             check('C#: the server opens the filter with Shop.Worker', await until(() => csharpLog().split(`Loading ${serverFilter}`).length > opens, 30), csharpLog().split('\n').slice(-4).join('\n'));
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: no Reload Window notification may come within 2 s (nothing to wait for)
             check('C#: without the Reload Window notification', !(await toasts(win)).some(text => /until the window reloads/.test(text)), JSON.stringify(await toasts(win)));
             await runCommand(win, 'Developer: Reload Window');
             await win.waitForTimeout(3000);

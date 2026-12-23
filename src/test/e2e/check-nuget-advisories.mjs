@@ -97,9 +97,10 @@ try {
         check('the vulnerable Pkcs is labelled within a few minutes', await until(win, () => labelled(manager), 240), (await text(manager)).slice(0, 800));
         const all = await manager.locator('[role=option]').count();
         await manager.getByText('Vulnerable', { exact: true }).click();
-        await win.waitForTimeout(1000);
+        const onlyPkcs = rows => rows.length >= 1 && rows.length < all && rows.every(t => t.includes(PKCS));
+        await until(win, async () => onlyPkcs(await manager.locator('[role=option]').allInnerTexts()), 10);
         const vulnerable = await manager.locator('[role=option]').allInnerTexts();
-        check('the Vulnerable filter fills, with Pkcs only', vulnerable.length >= 1 && vulnerable.length < all && vulnerable.every(t => t.includes(PKCS)), `${all} -> ${JSON.stringify(vulnerable)}`);
+        check('the Vulnerable filter fills, with Pkcs only', onlyPkcs(vulnerable), `${all} -> ${JSON.stringify(vulnerable)}`);
         await manager.getByText('Vulnerable', { exact: true }).click();
         await win.waitForTimeout(800);
 
@@ -136,7 +137,7 @@ try {
         if (await transitive.getAttribute('aria-expanded') === 'false') await transitive.click();
         await win.waitForTimeout(800);
         await packageRow(manager, 'Microsoft.NETCore.Platforms').click();
-        await win.waitForTimeout(1500);
+        await until(win, async () => /Only referenced through other packages/.test(await text(manager)), 15);
         const details = await text(manager);
         check('a transitive-only package\'s details have the short note', /Only referenced through other packages\. Hover the version of a project below/.test(details), details.slice(-1200));
         check('and no list of who references it', !/Transitively referenced by|Referenced by:/i.test(details));
@@ -172,13 +173,15 @@ try {
         const last = (await manager.getByText(/^Acme\.\w+$/).allInnerTexts()).filter(name => projects.includes(name)).pop();
         check('Acme.Web is the last row', last === 'Acme.Web', String(last));
         await versionOf(manager, 'Acme.Web').hover();
-        await win.waitForTimeout(1500);
         const tooltip = manager.locator('[role=tooltip]').first();
-        const box = await tooltip.evaluate(e => {
+        const measure = () => tooltip.evaluate(e => {
             const r = e.getBoundingClientRect();
             const hops = [...e.querySelectorAll('div[title]')].map(h => ({ text: h.textContent, height: h.getBoundingClientRect().height, line: parseFloat(getComputedStyle(h).lineHeight) || parseFloat(getComputedStyle(h).fontSize) * 1.4, cut: h.scrollWidth > h.clientWidth }));
             return { left: r.left, right: r.right, width: r.width, window: window.innerWidth, hops };
-        });
+        }, undefined, { timeout: 5000 }).catch(() => ({ hops: [] }));
+        // the box says "Loading..." first, the hops come a moment later
+        let box;
+        await until(win, async () => (box = await measure()).hops.length >= 5, 15);
         debug(box);
         check('the box over the last row is within the window', box.left >= 0 && box.right <= box.window && box.width <= box.window, JSON.stringify({ ...box, hops: box.hops.length }));
         check('each hop is on one line and not cut', box.hops.length >= 5 && box.hops.every(h => h.height <= h.line * 1.5 && !h.cut), JSON.stringify(box.hops));
@@ -198,9 +201,11 @@ try {
         const still = await labelled(manager);
         check('reopened, the labels show while the new read runs', shown && running && still, `labelled ${shown}, read held ${running}, labelled while held ${still}`);
         await manager.getByText('Vulnerable', { exact: true }).click();
-        await win.waitForTimeout(1000);
+        const onlyPkcs = rows => rows.length >= 1 && rows.every(t => t.includes(PKCS));
+        // the filter only narrows: wait until it has (fewer rows, all Pkcs)
+        await until(win, async () => onlyPkcs(await manager.locator('[role=option]').allInnerTexts()), 10);
         const vulnerable = await manager.locator('[role=option]').allInnerTexts();
-        check('and the Vulnerable filter works', vulnerable.length >= 1 && vulnerable.every(t => t.includes(PKCS)), JSON.stringify(vulnerable));
+        check('and the Vulnerable filter works', onlyPkcs(vulnerable), JSON.stringify(vulnerable));
         await manager.getByText('Vulnerable', { exact: true }).click();
         feed.delay(0);
 
@@ -209,12 +214,12 @@ try {
         await manager.locator('span[title="Refresh"] button').click();
         await win.waitForTimeout(3000);
         await until(win, () => fresh(manager), 90);
-        await win.waitForTimeout(15000);
+        await win.waitForTimeout(15000); // deliberate: the labels must stay while the failing read runs (nothing to wait for: they are there already)
         check('with the network off, Refresh keeps the labels', await labelled(manager), (await text(manager)).slice(0, 600));
         manager = await reopenManager(win);
         await openTab(win, manager, 'Installed');
         await until(win, () => fresh(manager), 90);
-        await win.waitForTimeout(15000);
+        await win.waitForTimeout(15000); // deliberate: the labels must stay while the failing read runs (nothing to wait for: they are there already)
         check('and so does opening it again', await labelled(manager), (await text(manager)).slice(0, 600));
     });
 } finally { await app.close(); }
@@ -229,7 +234,7 @@ await part('a new window with the network off: the lists, no labels, no error', 
         const listed = await until(win, async () => /Top-level packages \(2\)/.test(await text(manager)), 90);
         const body = await text(manager);
         check('the lists show (from the restore)', listed && body.includes('Acme.Security') && body.includes(PKCS), body.slice(0, 600));
-        await win.waitForTimeout(20000);
+        await win.waitForTimeout(20000); // deliberate: no label and no error box may come while the read fails offline; nothing to wait for
         const later = await text(manager);
         check('no labels', !/vulnerable: /.test(later), later.slice(0, 600));
         check('no error box', await manager.locator('[role=alert]').count() === 0, await manager.locator('[role=alert]').allInnerTexts().then(JSON.stringify));

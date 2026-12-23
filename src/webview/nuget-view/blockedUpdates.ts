@@ -28,9 +28,15 @@ export function offeredVersions(pkg: LocalNuGetPackage, versions: readonly strin
 
 /**
  * The update the Updates tab shows: of the versions the projects write, one that has an update, with the newest version its range
- * allows (the backend lists a package when any of them has one: `[4.1.0]` in one project and `4.0.0` in another is 4.0.0's update)
+ * allows (the backend lists a package when any of them has one: `[4.1.0]` in one project and `4.0.0` in another is 4.0.0's update).
+ * The package's own version (the one the row shows) comes first when it has one: a central `[13.0.1,13.0.3)` beside a VersionOverride
+ * `13.0.2` is 13.0.1 -> 13.0.2, the newest inside the range, not the override's 13.0.3
  */
 export function pendingUpdate(pkg: LocalNuGetPackage, includePrerelease: boolean): { from: string; to: string } | undefined {
+    const own = newestAllowed(pkg.currentVersion, pkg.versions, includePrerelease);
+    if (own && isNewerVersion(pkg.currentVersion, own)) {
+        return { from: pkg.currentVersion, to: own };
+    }
     let best: { from: string; to: string } | undefined;
     for (const from of writtenVersions(pkg)) {
         const to = newestAllowed(from, pkg.versions, includePrerelease);

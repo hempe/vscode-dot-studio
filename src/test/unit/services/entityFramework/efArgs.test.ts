@@ -1,30 +1,8 @@
 import {
-    bundleFileName, currentRuntime, databaseLabel, efArgs, efBundleArgs, efContextInfoArgs, efOptimizeArgs, outputFolderProblem, parseContextInfo, efDbContextListArgs, efFramework, efMigrationsListArgs, efScriptArgs, efStartup, migrationNameProblem, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
+    bundleFileName, currentRuntime, databaseLabel, efContextInfoArgs, parseContextInfo, efDbContextListArgs, efFramework, efMigrationsListArgs, efStartup, parseDbContexts, parseMigrations, revertsDatabase, scriptFileName,
 } from '../../../../services/entityFramework/efArgs';
 
 describe('Entity Framework tool arguments', () => {
-    const target = { project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', context: 'Shop.Data.ShopContext' };
-
-    it('builds the dotnet ef commands with project, startup project and context', () => {
-        expect(efArgs('addMigration', target, 'AddOrders')).toEqual([
-            'ef', 'migrations', 'add', 'AddOrders', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj', '--context', 'Shop.Data.ShopContext']);
-        expect(efArgs('updateDatabase', { project: '/w/Web/Web.csproj' })).toEqual(['ef', 'database', 'update', '--project', '/w/Web/Web.csproj']);
-        expect(efArgs('removeMigration', target).slice(0, 3)).toEqual(['ef', 'migrations', 'remove']);
-    });
-
-    it('writes the drive letter of the project paths in upper case (VS Code\'s c:\\... is not what Windows shows)', () => {
-        const windows = { project: 'c:\\w\\Data\\Data.csproj', startupProject: 'c:\\w\\Web\\Web.csproj' };
-        expect(efArgs('addMigration', windows, 'AddOrders')).toEqual([
-            'ef', 'migrations', 'add', 'AddOrders', '--project', 'C:\\w\\Data\\Data.csproj', '--startup-project', 'C:\\w\\Web\\Web.csproj']);
-    });
-
-    it('accepts migration names that are class names, nothing else', () => {
-        expect(migrationNameProblem('AddOrders_2')).toBeUndefined();
-        for (const bad of ['', '  ', '1Orders', 'Add Orders', 'Add-Orders', 'Add.Orders', 'Ärger;']) {
-            expect(migrationNameProblem(bad)).toEqual(bad.trim() ? 'notClassName' : 'empty');
-        }
-    });
-
     it('lists the DbContexts and leaves the build messages out', () => {
         expect(parseDbContexts('Build started...\nBuild succeeded.\nShop.Data.ShopContext\nShop.Data.AuditContext\nShop.Data.ShopContext\n')).toEqual(['Shop.Data.ShopContext', 'Shop.Data.AuditContext']);
         expect(parseDbContexts('No DbContext was found in assembly')).toEqual([]);
@@ -69,18 +47,6 @@ describe('Entity Framework migrations: list, script, update to a migration', () 
         expect(parseMigrations('data:    [ { "broken"')).toEqual([]);
     });
 
-    it('builds the script command: from, to, idempotent, into a file, without building again', () => {
-        expect(efScriptArgs(target, '0', '20261211165415_AddRating', true, '/tmp/s.sql')).toEqual([
-            'ef', 'migrations', 'script', '0', '20261211165415_AddRating', '--idempotent', '--output', '/tmp/s.sql', '--no-build', '--prefix-output', ...options]);
-        expect(efScriptArgs({ project: '/w/Web/Web.csproj' }, 'Initial', 'AddTitle', false, '/tmp/s.sql'))
-            .toEqual(['ef', 'migrations', 'script', 'Initial', 'AddTitle', '--output', '/tmp/s.sql', '--no-build', '--prefix-output', '--project', '/w/Web/Web.csproj']);
-    });
-
-    it('updates the database to a migration, 0 for none', () => {
-        expect(efArgs('updateDatabaseToMigration', target, '20261211165412_AddTitle')).toEqual(['ef', 'database', 'update', '20261211165412_AddTitle', ...options]);
-        expect(efArgs('updateDatabaseToMigration', { project: '/w/Web/Web.csproj' }, '0')).toEqual(['ef', 'database', 'update', '0', '--project', '/w/Web/Web.csproj']);
-    });
-
     it('knows when an update goes back and may lose data', () => {
         const migrations = (a: boolean | undefined, b: boolean | undefined, c: boolean | undefined) =>
             [{ id: '1_A', name: 'A', applied: a }, { id: '2_B', name: 'B', applied: b }, { id: '3_C', name: 'C', applied: c }];
@@ -107,31 +73,6 @@ describe('Entity Framework migrations: list, script, update to a migration', () 
 describe('Entity Framework: list, bundle, optimize', () => {
     const target = { project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj' };
 
-    it('lists the migrations (Get-Migration) and optimizes the DbContext (Optimize-DbContext) with the target options', () => {
-        expect(efArgs('listMigrations', target)).toEqual(['ef', 'migrations', 'list', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
-
-    });
-
-    it('bundles into the chosen file, overwriting it (the save dialog asked), for this machine or a runtime, self-contained when asked', () => {
-        expect(efBundleArgs(target, { output: '/w/efbundle' })).toEqual([
-            'ef', 'migrations', 'bundle', '--output', '/w/efbundle', '--force', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
-        expect(efBundleArgs({ project: '/w/Web/Web.csproj' }, { output: '/w/efbundle', runtime: 'linux-x64', selfContained: true })).toEqual([
-            'ef', 'migrations', 'bundle', '--output', '/w/efbundle', '--force', '--self-contained', '--target-runtime', 'linux-x64', '--project', '/w/Web/Web.csproj']);
-        expect(efBundleArgs({ project: 'c:\\w\\Web.csproj' }, { output: 'c:\\w\\efbundle.exe', runtime: 'win-x64' })).toEqual([
-            'ef', 'migrations', 'bundle', '--output', 'C:\\w\\efbundle.exe', '--force', '--target-runtime', 'win-x64', '--project', 'C:\\w\\Web.csproj']);
-    });
-
-    it('optimizes into the chosen folder, with the namespace when one is given (Optimize-DbContext -OutputDir -Namespace)', () => {
-        expect(efOptimizeArgs({ project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' }, { outputDir: 'CompiledModels' })).toEqual(
-            ['ef', 'dbcontext', 'optimize', '--output-dir', 'CompiledModels', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
-        expect(efOptimizeArgs({ project: '/w/Web/Web.csproj', framework: 'net10.0' }, { outputDir: 'Data/Compiled', namespace: 'Shop.Compiled' })).toEqual(
-            ['ef', 'dbcontext', 'optimize', '--output-dir', 'Data/Compiled', '--namespace', 'Shop.Compiled', '--project', '/w/Web/Web.csproj', '--framework', 'net10.0']);
-    });
-
-    it('drops the database without its own question (the extension asked, naming the database)', () => {
-        expect(efArgs('dropDatabase', target)).toEqual(['ef', 'database', 'drop', '--force', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj']);
-    });
-
     it('reads which database a DbContext uses (dbcontext info), without building again when the project was just built', () => {
         expect(efContextInfoArgs({ project: '/w/Web/Web.csproj', context: 'Shop.ShopContext' }, false)).toEqual(
             ['ef', 'dbcontext', 'info', '--json', '--prefix-output', '--no-build', '--project', '/w/Web/Web.csproj', '--context', 'Shop.ShopContext']);
@@ -156,19 +97,6 @@ describe('Entity Framework: list, bundle, optimize', () => {
         expect(parseContextInfo('error: No DbContext was found')).toBeUndefined();
     });
 
-    it('takes an output folder inside the project', () => {
-        expect(outputFolderProblem('CompiledModels')).toBeUndefined();
-        expect(outputFolderProblem('Data\\Compiled')).toBeUndefined();
-        expect(outputFolderProblem('')).toBe('empty');
-        expect(outputFolderProblem('../Other')).toBe('outside');
-        expect(outputFolderProblem('/abs')).toBe('outside');
-        expect(outputFolderProblem('C:\\abs')).toBe('outside');
-        // Checked as it is used: trimmed (a leading space hid the root or the ..), a segment with spaces after .. (Windows drops them)
-        expect(outputFolderProblem(' ../Other')).toBe('outside');
-        expect(outputFolderProblem(' /abs')).toBe('outside');
-        expect(outputFolderProblem('.. /Other')).toBe('outside');
-    });
-
     it('names the bundle efbundle, with .exe for Windows', () => {
         expect(bundleFileName('linux-x64')).toBe('efbundle');
         expect(bundleFileName('osx-arm64')).toBe('efbundle');
@@ -185,14 +113,9 @@ describe('Entity Framework: list, bundle, optimize', () => {
     it('passes --framework (EF Core 10 refuses a multi-targeted project without it) to every command', () => {
         const multi = { ...target, framework: 'net10.0' };
         const framework = ['--framework', 'net10.0'];
-        expect(efArgs('addMigration', multi, 'AddOrders').slice(-2)).toEqual(framework);
-        expect(efArgs('updateDatabase', multi).slice(-2)).toEqual(framework);
         expect(efMigrationsListArgs(multi, { connect: true, build: true }).slice(-2)).toEqual(framework);
-        expect(efScriptArgs(multi, '0', 'AddRating', false, '/tmp/s.sql').slice(-2)).toEqual(framework);
-        expect(efBundleArgs(multi, { output: '/w/efbundle' }).slice(-2)).toEqual(framework);
         expect(efDbContextListArgs(multi)).toEqual(['ef', 'dbcontext', 'list', '--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj', '--framework', 'net10.0']);
         expect(efDbContextListArgs({ project: '/w/Web/Web.csproj' })).toEqual(['ef', 'dbcontext', 'list', '--project', '/w/Web/Web.csproj']);
-        expect(efArgs('updateDatabase', { project: '/w/Web/Web.csproj' })).not.toContain('--framework');
     });
 
     it('picks the framework only for multi-targeted projects: the active one when the startup project targets it, else its first', () => {
