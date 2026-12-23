@@ -1,6 +1,8 @@
 // Helpers the chapters and side tours share: the Solution Explorer's rows, capture.sh's start of a scene (the tree collapsed, no editor,
 // no question left open), Quick Open, the wizards' template search. Everything through `ctx` (no lib.mjs or Playwright import: list-ids.mjs
 // imports the chapters under jest).
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** The names of the rows with a context (the tree's own element first, then the rows) */
 export const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
@@ -84,4 +86,45 @@ export async function pickTemplate(ctx, wizard, template) {
     await option.waitFor({ timeout: 15000 });
     await option.click();
     return option;
+}
+
+/** The C# extension's log of this VS Code start (the newest session folder of the profile), '' without one */
+function csharpLog(ctx) {
+    const logs = join(ctx.ws.work, 'profile', 'logs');
+    const newest = existsSync(logs) ? readdirSync(logs).filter(name => /^\d{8}T\d{6}$/.test(name)).sort().pop() : undefined;
+    const out = [];
+    const walk = dir => {
+        for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
+            const full = join(dir, entry);
+            if (statSync(full).isDirectory()) walk(full);
+            else if (entry === 'C#.log') out.push(readFileSync(full, 'utf8'));
+        }
+    };
+    if (newest) walk(join(logs, newest));
+    return out.join('\n');
+}
+
+/**
+ * Until the C# language server has loaded the solution and its own restore (which it runs on a copy without obj) is over: a build
+ * started during that restore failed on Shop.Api ("project.assets.json not found", 2.2 on 2026-12-23). True once the C# extension has
+ * written no log for 30 s (a run without it).
+ */
+export async function csharpSettled(ctx, seconds = 240) {
+    const settled = text => {
+        const lines = text.split('\n');
+        const last = pattern => lines.findLastIndex(line => pattern.test(line));
+        const loaded = last(/\[LanguageServerProjectSystem\] Completed \(re\)load of \d+ project/);
+        const restoring = last(/\[LanguageServerProjectSystem\] Restoring .*Running dotnet restore/);
+        const restored = last(/\[LanguageServerProjectSystem\] Restore complete/);
+        return loaded >= 0 && (restoring < 0 || restored > restoring);
+    };
+    const started = Date.now();
+    let quiet = 0;
+    return ctx.waitFor(() => {
+        const text = csharpLog(ctx);
+        if (!text && Date.now() - started > 30000) return true;
+        // twice in a row a second apart: the restore starts a moment after the first load
+        quiet = settled(text) ? quiet + 1 : 0;
+        return quiet >= 2;
+    }, seconds, 1000);
 }

@@ -8,7 +8,7 @@
 // files with wrong namespaces, Legacy/Old.cs, Coupon.cs, the tools solution folder) is written by a setup step before the step with
 // the image and taken out again by a clean-up step after it, so the steps after them see the plain sample.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { below, collapseAll, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames } from '../steps-lib.mjs';
+import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames } from '../steps-lib.mjs';
 
 /**
  * Type-to-find in the Solution Explorer (as a person navigates, and as capture.sh's scene did): types the name and waits until its row
@@ -125,7 +125,11 @@ export default {
         {
             id: '2.2', title: 'Build Solution (Ctrl+Shift+B) builds every project', budget: 600,
             tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'The build runs in a terminal; every project has its output.', doc: 'docs/building.md' },
-            run: async ctx => { await ctx.win.keyboard.press('Control+Shift+b'); },
+            run: async ctx => {
+                // not during the C# server's own restore of the fresh copy (a build then failed on Shop.Api: no project.assets.json)
+                if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
+                await ctx.win.keyboard.press('Control+Shift+b');
+            },
             expect: [{
                 id: '2.2/outputs',
                 check: async ctx => {
