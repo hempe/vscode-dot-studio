@@ -22,7 +22,7 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 
 ![Shop.Web's NuGet manager on Installed: the right-click menu of Microsoft.EntityFrameworkCore.Design (10.0.13 installed, 11.0.1 available) with Block Updates](images/nuget-block-updates.png)
 
-**Install or Update:** as in Visual Studio, the button next to **Version** says **Update** when every selected project already has the package (on any tab; for a newer or an older version), and is greyed out while the version they have is the one selected; otherwise it says **Install**. **Uninstall** is below it.
+**Install or Update:** as in Visual Studio, the button next to **Version** says **Update** when every selected project already has the package (on any tab; for a newer or an older version), and is greyed out while the version they have is the one selected; otherwise it says **Install**, and installs into the selected projects that don't have that version yet. **Uninstall** is below it: it removes the package from the selected projects that have it, and is greyed out while none of them has it (a package on Browse that the project doesn't reference).
 
 **Transitive packages:** Install makes one a direct reference, e.g. to pin a newer version with a security fix; they have no Uninstall, since only the package that brings them in can be removed. Solution Explorer: [Dependencies > Packages](solution-explorer.md#dependencies) shows the same tree under each package.
 
