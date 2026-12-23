@@ -238,6 +238,8 @@
         "src/test/e2e/check-exclude-include.mjs",
         "src/test/e2e/check-fsharp-order.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
+        "src/test/e2e/check-external-*.mjs",
+        "src/test/e2e/lib-external-changes.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
@@ -351,7 +353,9 @@
       "checks": [
         "src/test/e2e/check-error-list*.mjs",
         "src/test/e2e/lib-error-list-live.mjs",
-        "src/test/e2e/check-emit-generated.mjs"
+        "src/test/e2e/check-emit-generated.mjs",
+        "src/test/e2e/check-external-*.mjs",
+        "src/test/e2e/lib-external-changes.mjs"
       ]
     },
     "code": {
@@ -530,16 +534,22 @@
       "files": [
         "src/services/entityFramework/**",
         "src/webview/ef-reverse-engineer/**",
+        "src/webview/ef-command/**",
         "src/webview/providers/ReverseEngineerPanel.ts",
+        "src/webview/providers/EfFormPanel.ts",
         "src/types/reverseEngineer.ts",
         "src/types/efptConfig*.ts"
       ],
       "jest": [
         "src/test/unit/services/entityFramework/**",
-        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts"
+        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
+        "src/test/unit/webview/providers/EfFormPanel.test.ts",
+        "src/test/unit/webview/ef-command/**",
+        "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
+        "src/test/e2e/check-ef6.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs"
       ]
     },

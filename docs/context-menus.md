@@ -1,7 +1,7 @@
 <!-- Generated from src/core/contextMenus.ts by `npm run generate:menus`; edit the descriptions there. -->
-# Solution Explorer Context Menus
+# Context Menus
 
-What each right-click menu of the Solution Explorer offers, by node. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.
+What each right-click menu of the Solution Explorer offers, by node, and the menu of the [Error List](error-list.md)'s rows. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.
 
 ## Solution
 
@@ -122,7 +122,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Set as Startup Project |  | Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`. |
+| Set as Startup Project |  | Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing. |
 | Open Launch Settings |  | Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none. |
 | Debug > Start New Instance |  | Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project. |
 | Debug > Start Without Debugging |  | Builds the project and runs it without the debugger, without making it the startup project. |
@@ -151,7 +151,20 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
+| Set as Startup Project |  | Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing. |
 | Pack |  | Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went. |
+
+**On a class library that is the startup project**
+
+| Command | Key | What it does |
+|---|---|---|
+| Pack |  | Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went. |
+
+**On test projects (neither an application nor a library)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Set as Startup Project |  | Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing. |
 
 **On an unloaded project (instead of the menu above)**
 
@@ -200,21 +213,21 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
 
-**On projects that reference Entity Framework Core, and on C# projects (Reverse Engineer)**
+**On projects that reference Entity Framework Core or Entity Framework 6, and on C# projects (Reverse Engineer)**
 
 | Command | Key | What it does |
 |---|---|---|
 | Entity Framework > Reverse Engineer... |  | Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses. |
 | Entity Framework > Refresh from Database |  | Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none). |
-| Entity Framework > Add Migration... |  | Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it. |
-| Entity Framework > List Migrations |  | Runs `dotnet ef migrations list` in a task: the migrations of the project, oldest first, "(Pending)" after those the database does not have yet (when the database cannot be reached, without that). |
-| Entity Framework > Update Database |  | Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking. |
-| Entity Framework > Update Database to Migration... |  | Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost. |
-| Entity Framework > Generate SQL Script... |  | Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it. |
-| Entity Framework > Bundle Migrations... |  | Builds a migrations bundle with `dotnet ef migrations bundle`: an executable (`efbundle`) that updates a database without the SDK or the source, for deployments. Asks for the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and where to save it. |
-| Entity Framework > Remove Last Migration |  | Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking. |
-| Entity Framework > Optimize DbContext... |  | Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into a folder of the project (asked, `CompiledModels` to start with) and a namespace (asked, empty: from the folder), for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes. |
-| Entity Framework > Drop Database... |  | Deletes the database the DbContext uses with `dotnet ef database drop`, after a question that names the database (the SQLite file, or the database and its server). |
+| Entity Framework > Add Migration... |  | Opens the Add Migration form (Visual Studio's `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first. |
+| Entity Framework > List Migrations... |  | Opens the List Migrations form (`Get-Migration`) with an optional connection string; Run lists the migrations in a task, "(Pending)" after those the database does not have yet (`dotnet ef migrations list`; EF6: `ef6 migrations list`, the applied ones). |
+| Entity Framework > Update Database... |  | Opens the Update Database form (`Update-Database`): the target migration (the last one, an earlier one to go back, or "(initial)" to revert them all; the list shows which are applied) and an optional connection string; Run runs `dotnet ef database update` or `ef6 database update`. Going back asks first: the Down methods of the later migrations run and their data may be lost. |
+| Entity Framework > Generate SQL Script... |  | Opens the Generate SQL Script form (`Script-Migration`, EF6: `Update-Database -Script`): From (default "(initial)", the empty database), To (default the last migration), idempotent, and an output file (empty: the script opens in an unsaved SQL editor), for deployments. |
+| Entity Framework > Enable Migrations... |  | EF6 projects: opens the Enable Migrations form (`Enable-Migrations`): the DbContext, the migrations folder and whether automatic migrations are on; Run builds the project and runs `ef6 migrations enable`, which writes `Migrations/Configuration.cs`. |
+| Entity Framework > Bundle Migrations... |  | EF Core: opens the Bundle Migrations form (`Bundle-Migration`): the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and the output file; Run builds `efbundle` with `dotnet ef migrations bundle`, an executable that updates a database without the SDK or the source. |
+| Entity Framework > Remove Last Migration... |  | EF Core: opens the Remove Migration form (`Remove-Migration`); Run deletes the last migration with `dotnet ef migrations remove`, which fails when it is applied to the database unless Force (revert it first) is on. |
+| Entity Framework > Optimize DbContext... |  | EF Core: opens the Optimize DbContext form (`Optimize-DbContext`): the folder of the project (`CompiledModels` to start with) and the namespace (empty: from the folder); Run generates the compiled model with `dotnet ef dbcontext optimize`, for a faster start with large models. Run it again when the model changes. |
+| Entity Framework > Drop Database... |  | EF Core: opens the Drop Database form (`Drop-Database`); Run asks, naming the database the DbContext uses (the SQLite file, or the database and its server), then deletes it with `dotnet ef database drop`. |
 
 **On loaded projects that reference unloaded projects**
 
@@ -445,3 +458,13 @@ No context menu.
 |---|---|---|
 | Open |  | Opens the file in the editor. Generated files open read-only. |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
+
+## Error List
+
+On a row of the Error List. VS Code's own Cut, Copy and Paste are not in it.
+
+| Command | Key | What it does |
+|---|---|---|
+| Copy | Ctrl+C (macOS: Cmd+C) | Copies the selected text when text is selected; otherwise the row, as Visual Studio copies it: a line with the column names (Severity, Code, Description, Project, File, Line), then the row, separated by tabs, with the file's full path. |
+| Show Error Help |  | Opens the help page of the code in the browser (Microsoft Learn for CS, IDE, CA and NETSDK codes, or the analyzer's own link). Only on rows whose code has one. |
+| Go To Location |  | Opens the file at the line and column, as a double-click or Enter does. |

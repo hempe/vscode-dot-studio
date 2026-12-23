@@ -66,6 +66,7 @@ module.exports = [
             'scaffold-wizard': './src/webview/scaffold-wizard/index.tsx',
             'service-reference-view': './src/webview/service-reference-view/index.tsx',
             'ef-reverse-engineer': './src/webview/ef-reverse-engineer/index.tsx',
+            'ef-command': './src/webview/ef-command/index.tsx',
             'exception-settings': './src/webview/exception-settings/index.tsx'
         },
         output: {

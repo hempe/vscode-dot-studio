@@ -70,7 +70,7 @@ jest.mock('../../../../services/grpc/grpcReferenceService', () => ({
     updateGrpcReference: mockRecord('updateGrpcReference'),
     removeGrpcReference: mockRecord('removeGrpcReference'),
 }));
-jest.mock('../../../../services/entityFramework/efCommands', () => ({ runEfAction: mockRecord('runEfAction') }));
+jest.mock('../../../../webview/providers/EfFormPanel', () => ({ openEfFormFromMenu: mockRecord('openEfForm') }));
 const mockFileClipboard: { current: unknown } = { current: null };
 const mockSolutionClipboard: { current: unknown[] } = { current: [] };
 jest.mock('../../../../services/solution/actions/fileActions', () => ({
@@ -242,14 +242,15 @@ describe('project actions with the project path', () => {
         ['addServiceReference', 'addServiceReference', [project]],
         ['publish', 'PublishPanel.show', [project]],
         ['properties', 'ProjectPropertiesPanel.show', [project]],
-        ['addMigration', 'runEfAction', ['addMigration', project]],
-        ['updateDatabase', 'runEfAction', ['updateDatabase', project]],
-        ['removeMigration', 'runEfAction', ['removeMigration', project]],
-        ['updateDatabaseToMigration', 'runEfAction', ['updateDatabaseToMigration', project]],
-        ['generateScript', 'runEfAction', ['generateScript', project]],
-        ['listMigrations', 'runEfAction', ['listMigrations', project]],
-        ['bundleMigrations', 'runEfAction', ['bundleMigrations', project]],
-        ['optimizeDbContext', 'runEfAction', ['optimizeDbContext', project]],
+        ['addMigration', 'openEfForm', ['addMigration', project]],
+        ['enableMigrations', 'openEfForm', ['enableMigrations', project]],
+        ['updateDatabase', 'openEfForm', ['updateDatabase', project]],
+        ['removeMigration', 'openEfForm', ['removeMigration', project]],
+        ['generateScript', 'openEfForm', ['generateScript', project]],
+        ['listMigrations', 'openEfForm', ['listMigrations', project]],
+        ['bundleMigrations', 'openEfForm', ['bundleMigrations', project]],
+        ['optimizeDbContext', 'openEfForm', ['optimizeDbContext', project]],
+        ['dropDatabase', 'openEfForm', ['dropDatabase', project]],
     ];
     it.each(byPath)('%s', async (action, handler, args) => {
         await run(action, projectNode);

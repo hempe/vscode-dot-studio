@@ -346,8 +346,8 @@ export declare type RemoveMigrationActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
-export declare type UpdateDatabaseToMigrationActionCmd = {
-    readonly action: 'updateDatabaseToMigration';
+export declare type EnableMigrationsActionCmd = {
+    readonly action: 'enableMigrations';
     readonly nodeId: NodeIdString;
 }
 
@@ -533,7 +533,7 @@ export type ProjectActionCmd =
     | AddMigrationActionCmd
     | UpdateDatabaseActionCmd
     | RemoveMigrationActionCmd
-    | UpdateDatabaseToMigrationActionCmd
+    | EnableMigrationsActionCmd
     | GenerateScriptActionCmd
     | ListMigrationsActionCmd
     | BundleMigrationsActionCmd

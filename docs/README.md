@@ -7,7 +7,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Getting started](#getting-started) | Install, open a solution, build, run, test |
 | [Visual Studio comparison](visual-studio-comparison.md) | Feature by feature: what is supported, what works differently, what is not planned and why |
 | [Solution Explorer](solution-explorer.md) | The tree, toolbar, keys, Dependencies, errors in the tree |
-| [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer, command by command |
+| [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer and the Error List, command by command |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | This extension's keys, and Visual Studio's keys in VS Code |
 | [Project Properties](project-properties.md) | The Properties tab of a project: Application, Build, Package and Debug (launch profiles), where each value comes from, Override here and Clear |
 | [File Properties](file-properties.md) | The Properties of a file (F4): Build Action, Copy to Output Directory, Custom Tool, Custom Tool Namespace, written into the project file as Visual Studio does |
@@ -24,7 +24,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |
 | [Publish](publish.md) | The Publish tab: Folder and container registry profiles |
 | [Scaffolding](scaffolding.md) | Add New Scaffolded Item: MVC and API controllers, Razor views, minimal API endpoints, Razor pages and Razor components with Entity Framework (create, read, update, delete) and Identity, with `dotnet aspnet-codegenerator` |
-| [Entity Framework](entity-framework.md) | Migrations (Add, List, Update Database also to a picked migration, Generate SQL Script, Bundle, Remove), Optimize DbContext and Drop Database from a project's context menu; Reverse Engineer (database-first) and Refresh from Database like EF Core Power Tools, with its `efpt.config.json` |
+| [Entity Framework](entity-framework.md) | Migrations (Add, List, Update Database to the last or a picked migration, Generate SQL Script, Bundle, Remove), Optimize DbContext and Drop Database from a project's context menu, each in a form with the Package Manager Console's parameters and the command line; EF Core with `dotnet ef`, EF6 with the package's `ef6` (Enable Migrations too); Reverse Engineer (database-first) and Refresh from Database like EF Core Power Tools, with its `efpt.config.json` |
 | [Resource editor (.resx)](resx-editor.md) | `.resx` files as a table of name, neutral value, a column per culture file and comment: add, rename (in all culture files), remove, missing translations, the generated `Designer.cs` |
 | [.http files and Endpoints Explorer](http-files.md) | Send the requests of `.http` files in Visual Studio's format (variables, environments in `http-client.env.json`, request variables, `{{$…}}` functions), the response beside the editor; the endpoints of web projects and Generate Request |
 | [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |
@@ -39,7 +39,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 - A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium, Cursor and Windsurf (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio). It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them. C# Dev Kit is not needed.
 
 ### Open a solution
-Open the folder of your repository. The extension looks for `.sln` and `.slnx` files in it, and, when there are none at the top, in its subfolders (`src/App.sln`). The **Solution Explorer** appears in the activity bar (move it to the secondary side bar or into VS Code's Explorer with the `shinobi.solutionExplorer.location` setting). With several solutions you pick one, once: the choice is remembered. **.NET: Open Solution...** (also in the Solution Explorer's `...` menu) switches to another.
+Open the folder of your repository. The extension opens a `.sln` or `.slnx` directly in it; when the solutions are only in subfolders (`src/App.sln`), the Solution Explorer offers **Open Solution...** instead of choosing one for you ([Opening solutions](solution-explorer.md#opening-solutions)). The **Solution Explorer** appears in the activity bar (move it to the secondary side bar or into VS Code's Explorer with the `shinobi.solutionExplorer.location` setting). With several solutions you pick one, once: the choice is remembered. **.NET: Open Solution...** (also in the Solution Explorer's `...` menu) switches to another.
 
 No solution yet? **.NET: Create New Project...** creates one with its first project, like Visual Studio's "Create a new project". See [Templates](templates.md#create-a-new-project-a-new-solution).
 

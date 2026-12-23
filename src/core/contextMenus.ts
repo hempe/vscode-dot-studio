@@ -22,6 +22,8 @@ export const COMMAND_PREFIX = 'shinobi.solutionExplorer.';
 
 /** package.nls key of a menu command's title (package.json holds `%key%`) */
 export const commandTitleNlsKey = (action: MenuCommandAction | string) => `command.${COMMAND_PREFIX}${action}.title`;
+/** package.nls key of a command's title by its full id (the Error List's row menu) */
+const titleNlsKeyOf = (command: string) => `command.${command}.title`;
 /** package.nls key of a submenu's label */
 export const submenuLabelNlsKey = (id: SubmenuId | string) => `submenu.${COMMAND_PREFIX}${id}.label`;
 
@@ -34,6 +36,12 @@ export const STARTUP_PROJECT = 'startup';
 export const STARTUP_PROJECT_WITH_PROFILES = 'startupWithProfiles';
 /** `contextValue` of class libraries, which can be packed into a NuGet package */
 export const LIBRARY_PROJECT = 'library';
+/** `contextValue` of a class library that is the startup project (Visual Studio lets any project be it; F5 then refuses to start it) */
+export const STARTUP_LIBRARY = 'startupLibrary';
+/** `contextValue` of a loaded .NET project that is neither an application nor a library (a test project): it can be the startup project */
+export const NOT_STARTABLE_PROJECT = 'notStartable';
+/** `contextValue` of such a project that is the startup project */
+export const STARTUP_NOT_STARTABLE = 'startupNotStartable';
 /** `contextValue` of projects the user unloaded: their menu has no build, add or run items */
 export const UNLOADED_PROJECT = 'unloaded';
 /** A project whose file is missing on disk (Visual Studio: "unavailable") */
@@ -57,6 +65,10 @@ export const MISSING_ITEM = 'missing';
 export const GRPC_URL_REFERENCE = 'url';
 /** Key of project rows that reference Entity Framework Core, set in their `data-vscode-context` */
 export const ENTITY_FRAMEWORK_PROJECT = 'usesEntityFramework';
+/** Key of project rows that reference Entity Framework 6 (`EntityFramework`): Enable Migrations, migrations with ef6 */
+export const ENTITY_FRAMEWORK_6_PROJECT = 'usesEntityFramework6';
+/** Key of project rows with migrations commands: they reference Entity Framework Core or Entity Framework 6 */
+export const MIGRATIONS_PROJECT = 'hasMigrations';
 /** Key of loaded C# project rows: Reverse Engineer (database-first) can generate code into them */
 export const CAN_REVERSE_ENGINEER = 'canReverseEngineer';
 /** Key of project rows with an EF Core Power Tools configuration (`efpt.config.json`): Refresh from Database */
@@ -119,7 +131,7 @@ export const menuCommands = {
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
-    setStartupProject: { title: 'Set as Startup Project', description: 'Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`.' },
+    setStartupProject: { title: 'Set as Startup Project', description: "Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing." },
     chooseLaunchProfile: { title: 'Set Launch Profile...', description: 'Picks another launch profile (`Properties/launchSettings.json`) of the startup project.' },
     openLaunchSettings: { title: 'Open Launch Settings', description: "Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none." },
     addAspireOrchestratorSupport: { title: '.NET Aspire Orchestrator Support...', description: "Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project." },
@@ -138,17 +150,17 @@ export const menuCommands = {
     build: { title: 'Build', description: 'Builds the solution or project as a task (`dotnet build`); errors go to the Error List.' },
     rebuild: { title: 'Rebuild', description: 'Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`).' },
     clean: { title: 'Clean', description: 'Deletes the build output (`dotnet clean`).' },
-    addMigration: { title: 'Add Migration...', description: 'Asks for a name and runs `dotnet ef migrations add` for the project (the startup project supplies the connection string and the DbContext configuration; with several DbContexts you pick one). Needs the `dotnet-ef` tool; the extension offers to install it.' },
-    updateDatabase: { title: 'Update Database', description: 'Applies the pending migrations: `dotnet ef database update` against the database the startup project is configured for, after asking.' },
-    updateDatabaseToMigration: { title: 'Update Database to Migration...', description: 'Picks a migration (or "(initial)", no migrations at all) and runs `dotnet ef database update <migration>`; the list shows which are applied. Going back to an earlier migration asks first: its Down methods run and the data of later migrations may be lost.' },
-    generateScript: { title: 'Generate SQL Script...', description: 'Picks From (default "(initial)", the empty database) and To (default the last migration) and whether the script is idempotent, runs `dotnet ef migrations script` and opens the script in an unsaved SQL editor, for deployments; save it where you need it.' },
-    listMigrations: { title: 'List Migrations', description: 'Runs `dotnet ef migrations list` in a task: the migrations of the project, oldest first, "(Pending)" after those the database does not have yet (when the database cannot be reached, without that).' },
-    bundleMigrations: { title: 'Bundle Migrations...', description: 'Builds a migrations bundle with `dotnet ef migrations bundle`: an executable (`efbundle`) that updates a database without the SDK or the source, for deployments. Asks for the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and where to save it.' },
-    optimizeDbContext: { title: 'Optimize DbContext...', description: 'Generates the compiled model of the DbContext with `dotnet ef dbcontext optimize` into a folder of the project (asked, `CompiledModels` to start with) and a namespace (asked, empty: from the folder), for a faster start with large models (EF Core 9 and later use it without `UseModel`). Run it again when the model changes.' },
-    dropDatabase: { title: 'Drop Database...', description: 'Deletes the database the DbContext uses with `dotnet ef database drop`, after a question that names the database (the SQLite file, or the database and its server).' },
+    addMigration: { title: 'Add Migration...', description: 'Opens the Add Migration form (Visual Studio\'s `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first.' },
+    enableMigrations: { title: 'Enable Migrations...', description: 'EF6 projects: opens the Enable Migrations form (`Enable-Migrations`): the DbContext, the migrations folder and whether automatic migrations are on; Run builds the project and runs `ef6 migrations enable`, which writes `Migrations/Configuration.cs`.' },
+    updateDatabase: { title: 'Update Database...', description: 'Opens the Update Database form (`Update-Database`): the target migration (the last one, an earlier one to go back, or "(initial)" to revert them all; the list shows which are applied) and an optional connection string; Run runs `dotnet ef database update` or `ef6 database update`. Going back asks first: the Down methods of the later migrations run and their data may be lost.' },
+    generateScript: { title: 'Generate SQL Script...', description: 'Opens the Generate SQL Script form (`Script-Migration`, EF6: `Update-Database -Script`): From (default "(initial)", the empty database), To (default the last migration), idempotent, and an output file (empty: the script opens in an unsaved SQL editor), for deployments.' },
+    listMigrations: { title: 'List Migrations...', description: 'Opens the List Migrations form (`Get-Migration`) with an optional connection string; Run lists the migrations in a task, "(Pending)" after those the database does not have yet (`dotnet ef migrations list`; EF6: `ef6 migrations list`, the applied ones).' },
+    bundleMigrations: { title: 'Bundle Migrations...', description: 'EF Core: opens the Bundle Migrations form (`Bundle-Migration`): the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and the output file; Run builds `efbundle` with `dotnet ef migrations bundle`, an executable that updates a database without the SDK or the source.' },
+    optimizeDbContext: { title: 'Optimize DbContext...', description: 'EF Core: opens the Optimize DbContext form (`Optimize-DbContext`): the folder of the project (`CompiledModels` to start with) and the namespace (empty: from the folder); Run generates the compiled model with `dotnet ef dbcontext optimize`, for a faster start with large models. Run it again when the model changes.' },
+    dropDatabase: { title: 'Drop Database...', description: 'EF Core: opens the Drop Database form (`Drop-Database`); Run asks, naming the database the DbContext uses (the SQLite file, or the database and its server), then deletes it with `dotnet ef database drop`.' },
     reverseEngineer: { title: 'Reverse Engineer...', description: 'Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses.' },
     refreshFromDatabase: { title: 'Refresh from Database', description: "Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none)." },
-    removeMigration: { title: 'Remove Last Migration', description: 'Deletes the last migration that is not applied to the database: `dotnet ef migrations remove`, after asking.' },
+    removeMigration: { title: 'Remove Last Migration...', description: 'EF Core: opens the Remove Migration form (`Remove-Migration`); Run deletes the last migration with `dotnet ef migrations remove`, which fails when it is applied to the database unless Force (revert it first) is on.' },
     pack: { title: 'Pack', description: "Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went." },
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
     configurationManager: { title: 'Configuration Manager...', description: 'Opens the Configuration Manager tab: solution configurations and platforms, and which configuration, platform and Build setting each project uses.' },
@@ -179,6 +191,37 @@ export const menuCommands = {
 
 export type MenuCommandAction = keyof typeof menuCommands;
 
+// The Error List's row menu: its rows carry `data-vscode-context` with this section (see ErrorListRowContext in types/errorList.ts)
+/** The Error List's view id, its `webviewId` */
+export const ERROR_LIST_VIEW_ID = 'shinobi.errorList';
+export const ERROR_LIST_COMMAND_PREFIX = 'shinobi.errorList.';
+export const ERROR_LIST_ROW_SECTION = 'errorListRow';
+/** Key of Error List rows whose code has a help link (Show Error Help) */
+export const ERROR_LIST_HAS_HELP = 'errorListHasHelp';
+
+/** A command of the Error List's row menu; `shownKey` is the key the page handles itself, for the reference only (no key binding) */
+export interface ErrorListMenuCommand {
+    readonly title: string;
+    readonly description: string;
+    readonly shownKey?: string;
+    readonly shownMac?: string;
+    /** Context keys of the row that must hold */
+    readonly flags?: readonly string[];
+}
+
+export const errorListMenuCommands = {
+    copy: { title: 'Copy', description: "Copies the selected text when text is selected; otherwise the row, as Visual Studio copies it: a line with the column names (Severity, Code, Description, Project, File, Line), then the row, separated by tabs, with the file's full path.", shownKey: 'ctrl+c', shownMac: 'cmd+c' },
+    showErrorHelp: { title: 'Show Error Help', description: "Opens the help page of the code in the browser (Microsoft Learn for CS, IDE, CA and NETSDK codes, or the analyzer's own link). Only on rows whose code has one.", flags: [ERROR_LIST_HAS_HELP] },
+    goToLocation: { title: 'Go To Location', description: 'Opens the file at the line and column, as a double-click or Enter does.' },
+} satisfies Record<string, ErrorListMenuCommand>;
+
+export type ErrorListMenuAction = keyof typeof errorListMenuCommands;
+
+/** The Error List's row menu, in groups */
+export const errorListMenu: readonly (readonly ErrorListMenuAction[])[] = [['copy', 'showErrorHelp'], ['goToLocation']];
+
+const errorListCommandIds = () => (Object.keys(errorListMenuCommands) as ErrorListMenuAction[]).map(action => ERROR_LIST_COMMAND_PREFIX + action);
+
 /**
  * An entry of a submenu: a command, or a command shown only while all `flags` of the row's `data-vscode-context` hold, or under
  * another `title` (then it is an alias command `<submenu>.<action>`, for a command whose own title is used at the top level of other menus)
@@ -204,9 +247,13 @@ export const submenus = {
     addToFolder: { label: 'Add', description: "Visual Studio's Add submenu of folders.", groups: [['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile']] },
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", groups: [['startNewInstance', 'startWithoutDebugging', 'startWithHotReload']] },
     entityFramework: {
-        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations, the compiled model and Drop Database on projects that reference Entity Framework Core, with the `dotnet ef` tool.', groups: [
+        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations on projects that reference Entity Framework Core (`dotnet ef`) or Entity Framework 6 (`ef6`), each command in a form; the compiled model, Bundle Migrations and Drop Database with EF Core.', groups: [
             [{ action: 'reverseEngineer', flags: [CAN_REVERSE_ENGINEER] }, { action: 'refreshFromDatabase', flags: [CAN_REVERSE_ENGINEER, HAS_EFPT_CONFIG] }],
-            (['addMigration', 'listMigrations', 'updateDatabase', 'updateDatabaseToMigration', 'generateScript', 'bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            [
+                ...(['addMigration', 'listMigrations', 'updateDatabase', 'generateScript'] as const).map(action => ({ action, flags: [MIGRATIONS_PROJECT] })),
+                { action: 'enableMigrations', flags: [ENTITY_FRAMEWORK_6_PROJECT] },
+                ...(['bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            ],
             (['optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
         ],
     },
@@ -280,7 +327,8 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
         ['properties'], // last, as in Visual Studio
     ],
-    // Only projects that can be started; libraries and test projects can't be.
+    // Launch settings and Debug only on projects that can be started; libraries and test projects can't be.
+    // Set as Startup Project on every project but the startup project, as in Visual Studio (F5 refuses a library, #135).
     // The empty groups keep the items in their slot in the project menu.
     [`project.${EXECUTABLE_PROJECT}`]: [
         [], [], [],
@@ -296,8 +344,19 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     // Libraries can be packed; the empty groups keep the item in its slot in the project menu
     [`project.${LIBRARY_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
+        [], [], [], [],
+        ['pack'],
+    ],
+    [`project.${STARTUP_LIBRARY}`]: [
         [], [], [], [], [], [], [], [],
         ['pack'],
+    ],
+    // A test project: it can be the startup project (F5 says what Visual Studio says for a library)
+    [`project.${NOT_STARTABLE_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
     ],
     // Only what works without loading the project
     [`project.${UNLOADED_PROJECT}`]: [
@@ -508,6 +567,8 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`solution.${UNSAVED_SOLUTION}`]: 'On a temporary solution (a folder or project opened without a solution, not saved yet)',
     [`project.${EXECUTABLE_PROJECT}`]: 'On projects that can be started',
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
+    [`project.${STARTUP_LIBRARY}`]: 'On a class library that is the startup project',
+    [`project.${NOT_STARTABLE_PROJECT}`]: 'On test projects (neither an application nor a library)',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
     [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
     [`project.${MSBUILD_PROJECT}`]: 'On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above',
@@ -527,7 +588,7 @@ const conditionNames: Readonly<Record<string, string>> = {
     'dependencyCategory.projects': 'On Projects',
     'dependencyCategory.assemblies': 'On Assemblies',
     test: 'In test projects',
-    entityFramework: 'On projects that reference Entity Framework Core, and on C# projects (Reverse Engineer)',
+    entityFramework: 'On projects that reference Entity Framework Core or Entity Framework 6, and on C# projects (Reverse Engineer)',
 };
 
 const keyName = (key: string) => key.split('+').map(part =>
@@ -573,13 +634,29 @@ export function buildMenuReference(): string {
         return `## ${nodeTypeNames[nodeType]}\n\n${parts.join('\n\n')}\n`;
     });
 
+    const errorList = [
+        '| Command | Key | What it does |',
+        '|---|---|---|',
+        ...errorListMenu.flat().map(action => {
+            const command: ErrorListMenuCommand = errorListMenuCommands[action];
+            const key = command.shownKey ? keyName(command.shownKey) + (command.shownMac ? ` (macOS: ${keyName(command.shownMac)})` : '') : '';
+            return `| ${command.title} | ${key} | ${command.description} |`;
+        }),
+    ].join('\n');
+
     return [
         '<!-- Generated from src/core/contextMenus.ts by `npm run generate:menus`; edit the descriptions there. -->',
-        '# Solution Explorer Context Menus',
+        '# Context Menus',
         '',
-        'What each right-click menu of the Solution Explorer offers, by node. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.',
+        'What each right-click menu of the Solution Explorer offers, by node, and the menu of the [Error List](error-list.md)\'s rows. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.',
         '',
         ...sections,
+        '## Error List',
+        '',
+        'On a row of the Error List. VS Code\'s own Cut, Copy and Paste are not in it.',
+        '',
+        errorList,
+        '',
     ].join('\n');
 }
 
@@ -710,6 +787,18 @@ export function buildMenuContributions() {
         })),
     ]));
 
+    const errorListWhen = `webviewId == '${ERROR_LIST_VIEW_ID}' && webviewSection == '${ERROR_LIST_ROW_SECTION}'`;
+    const errorListCommands = errorListCommandIds().map(command => ({ command, title: `%${titleNlsKeyOf(command)}%`, category: '.NET' }));
+    const errorListContext = errorListMenu.flatMap((group, groupIndex) => group.map((action, index) => {
+        const { flags = [] } = errorListMenuCommands[action] as ErrorListMenuCommand;
+        return {
+            command: ERROR_LIST_COMMAND_PREFIX + action,
+            when: errorListWhen + flags.map(flag => ` && ${flag}`).join(''),
+            group: `${String(groupIndex + 1).padStart(2, '0')}_group@${index + 1}`,
+        };
+    }));
+    commands.push(...errorListCommands);
+
     const commandPalette = commands.map(({ command }) => ({ command, when: 'false' }));
 
     const keybindings = actions.flatMap(action => {
@@ -725,7 +814,7 @@ export function buildMenuContributions() {
         }];
     });
 
-    return { commands, webviewContext: webviewContextEntries, submenus: generatedSubmenus, submenuItems, commandPalette, keybindings };
+    return { commands, webviewContext: [...webviewContextEntries, ...errorListContext] as WebviewContextEntry[], submenus: generatedSubmenus, submenuItems, commandPalette, keybindings };
 }
 
 /** English strings of the generated command titles and submenu labels, for package.nls.json */
@@ -740,13 +829,18 @@ export function buildMenuNls(): Record<string, string> {
     for (const alias of submenuAliasCommands()) {
         entries[commandTitleNlsKey(alias.command)] = alias.title;
     }
+    for (const action of Object.keys(errorListMenuCommands) as ErrorListMenuAction[]) {
+        entries[titleNlsKeyOf(ERROR_LIST_COMMAND_PREFIX + action)] = errorListMenuCommands[action].title;
+    }
     return entries;
 }
 
 /** Returns a copy of package.json with the context menu contributions replaced by freshly generated ones */
 export function applyMenuContributions<T extends { contributes: any }>(pkg: T): T {
     const generated = buildMenuContributions();
-    const isGenerated = (entry: { command: string }) => entry.command.startsWith(COMMAND_PREFIX);
+    const errorListIds = new Set(errorListCommandIds());
+    const isGeneratedId = (id: string) => id.startsWith(COMMAND_PREFIX) || errorListIds.has(id);
+    const isGenerated = (entry: { command: string }) => isGeneratedId(entry.command);
     const contributes = pkg.contributes;
     const otherMenus = Object.fromEntries(Object.entries(contributes.menus ?? {}).filter(([id]) => !id.startsWith(COMMAND_PREFIX)));
 
@@ -762,7 +856,7 @@ export function applyMenuContributions<T extends { contributes: any }>(pkg: T): 
                 commandPalette: [...(contributes.menus?.commandPalette ?? []).filter((c: any) => !isGenerated(c)), ...generated.commandPalette],
                 // Entries for other webviews (the NuGet manager's package rows) are written in package.json by hand and kept
                 'webview/context': [...generated.webviewContext,
-                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !(entry.command ?? entry.submenu ?? '').startsWith(COMMAND_PREFIX))],
+                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !isGeneratedId(entry.command ?? entry.submenu ?? ''))],
             },
             keybindings: [...(contributes.keybindings ?? []).filter((c: any) => !isGenerated(c)), ...generated.keybindings],
         },

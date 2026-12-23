@@ -175,15 +175,16 @@ export class SolutionActionService {
                 break;
 
             case 'addMigration':
+            case 'enableMigrations':
             case 'updateDatabase':
             case 'removeMigration':
-            case 'updateDatabaseToMigration':
             case 'generateScript':
             case 'listMigrations':
             case 'bundleMigrations':
             case 'optimizeDbContext':
             case 'dropDatabase':
-                await (await features.entityFramework()).runEfAction(cmd.action, nodeId.path);
+                // Every command opens its form (Visual Studio's Package Manager Console parameters); Run there runs it
+                await (await features.efForm()).openEfFormFromMenu(cmd.action, nodeId.path);
                 break;
 
             case 'reverseEngineer': {

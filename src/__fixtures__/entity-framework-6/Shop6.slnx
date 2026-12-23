@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Shop.Both/Shop.Both.csproj" />
+  <Project Path="Shop.Ef6/Shop.Ef6.csproj" />
+</Solution>

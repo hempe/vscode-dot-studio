@@ -129,6 +129,9 @@ export function linkMonoDebug({ work }) {
  *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
 export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+    // run-check.mjs: what names this folder belongs to the run, killed with it when the budget ends (also what left the check's process
+    // tree, as Aspire's DCP and its services)
+    try { process.send?.({ type: 'work-folder', path: work }); } catch { /* channel gone */ }
     if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
     if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
@@ -962,8 +965,12 @@ export async function runAndFetch(cwd, args, url, env = {}) {
 export async function recordDragEvents(frame) {
     await frame.evaluate(() => {
         if (window.__drag) return;
-        window.__drag = { over: [], starts: 0 };
-        document.addEventListener('dragstart', () => { window.__drag.starts++; });
+        window.__drag = { over: [], starts: 0, started: [] };
+        // the row the drag started on: Chromium takes the element under the press when the mouse has moved far enough, not the one pressed
+        document.addEventListener('dragstart', e => {
+            window.__drag.starts++;
+            window.__drag.started.push((e.target instanceof Element ? e.target.closest('.tree-node') : null)?.querySelector('.node-name')?.textContent.trim());
+        });
         document.addEventListener('dragover', e => {
             const row = e.target instanceof Element ? e.target.closest('.tree-node') : null;
             const name = row?.querySelector('.node-name')?.textContent.trim();
@@ -972,9 +979,9 @@ export async function recordDragEvents(frame) {
     });
 }
 
-/** What `recordDragEvents` saw since the last call (and forgets it): { starts, over: [{ name, effect }] } */
+/** What `recordDragEvents` saw since the last call (and forgets it): { starts, started: [row names the drags started on], over: [{ name, effect }] } */
 export async function takeDragEvents(frame) {
-    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, over: window.__drag.over }; window.__drag = { over: [], starts: 0 }; return taken; });
+    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, started: window.__drag.started, over: window.__drag.over }; window.__drag = { over: [], starts: 0, started: [] }; return taken; });
 }
 
 /** The effects recorded over the row with this name, without repeats in a row (`['move']`, `['none']`) */
