@@ -240,6 +240,7 @@
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
@@ -355,7 +356,8 @@
         "src/test/e2e/lib-error-list-live.mjs",
         "src/test/e2e/check-emit-generated.mjs",
         "src/test/e2e/check-external-*.mjs",
-        "src/test/e2e/lib-external-changes.mjs"
+        "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs"
       ]
     },
     "code": {
