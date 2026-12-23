@@ -530,16 +530,22 @@
       "files": [
         "src/services/entityFramework/**",
         "src/webview/ef-reverse-engineer/**",
+        "src/webview/ef-command/**",
         "src/webview/providers/ReverseEngineerPanel.ts",
+        "src/webview/providers/EfFormPanel.ts",
         "src/types/reverseEngineer.ts",
         "src/types/efptConfig*.ts"
       ],
       "jest": [
         "src/test/unit/services/entityFramework/**",
-        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts"
+        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
+        "src/test/unit/webview/providers/EfFormPanel.test.ts",
+        "src/test/unit/webview/ef-command/**",
+        "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
+        "src/test/e2e/check-ef6.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs"
       ]
     },
