@@ -11,6 +11,7 @@
 // - a manifest whose dotnet-ef is not restored on this machine (a fresh clone): List Migrations restores it first
 // - the library without a startup project: the message to set one
 // - Add Migration... asks the name, the DbContext (a picker with two), the terminal runs `dotnet ef migrations add` and the files appear;
+//   the new migration opens in the editor, not its Designer file (#157);
 //   on the library with the web project as startup project the command has --startup-project
 // - Update Database asks, then the .db file exists; Remove Last Migration asks, fails with EF's message on an applied migration, deletes an unapplied one
 // - three migrations: Generate SQL Script... ("Reading the migrations...", From with (initial) first, To with the last first): No gives an
@@ -26,7 +27,7 @@ import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt, answerFileDialog,
-    modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
+    modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, editorTabs, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -164,6 +165,11 @@ try {
         const text = await terminal();
         check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
         check('a web project is its own startup project (no --startup-project)', !/migrations add Initial[^*]*--startup-project/.test(text), text.slice(-800));
+        // Like Visual Studio's Add-Migration (#157): the new migration opens, not its Designer file
+        await checkEventually('the new migration opens in the editor (the active tab), not its .Designer.cs',
+            async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim(),
+            tab => tab === migrationFile('Initial'), { timeout: 30000 });
+        check('no tab of the Designer file', !(await editorTabs(win)).some(t => /\.Designer\.cs$/.test(t)), JSON.stringify(await editorTabs(win)));
         await clearToasts(win);
     });
 

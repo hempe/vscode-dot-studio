@@ -18,6 +18,7 @@ import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from '../nuget/packageBrowseService';
 import { featureContext } from '../../features/loaders';
 import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
+import { runTask } from '../build/runTask';
 
 /** What the Entity Framework commands need from VS Code and the tool; replaced in tests */
 export interface EfDeps {
@@ -35,7 +36,14 @@ export interface EfDeps {
     askName(validate: (value: string) => string | undefined): Promise<string | undefined>;
     pick(items: string[], placeHolder: string): Promise<string | undefined>;
     confirm(message: string, button: string): Promise<boolean>;
-    run(args: string[], cwd: string, label: string): Promise<void>;
+    /** Runs `dotnet` in a terminal task; resolves with its exit code once it ends (undefined: it did not start) */
+    run(args: string[], cwd: string, label: string): Promise<number | undefined>;
+    /** The migration file (not its Designer file) `dotnet ef migrations add` wrote under `folder` since `since` (ms), see findNewMigration */
+    findMigration(folder: string, migrationName: string, since: number): Promise<string | undefined>;
+    /** Opens a file in the editor */
+    open(file: string): Promise<void>;
+    /** The time now (ms) */
+    now(): number;
     warn(message: string): void;
     listMigrations(args: string[], cwd: string): Promise<string>;
     pickItem(items: EfPickItem[], placeHolder: string): Promise<string | undefined>;
@@ -128,7 +136,52 @@ export async function runEfAction(action: EfAction, project: string, deps: EfDep
         listMigrations: t('List Migrations ({0})', name),
         optimizeDbContext: t('Optimize DbContext ({0})', name),
     };
-    await deps.run(efArgs(action, target, migrationName), cwd, labels[action]);
+    const started = deps.now();
+    const exitCode = await deps.run(efArgs(action, target, migrationName), cwd, labels[action]);
+    // Like Visual Studio's Add-Migration: the new migration opens, to review its Up and Down (#157)
+    if (action === 'addMigration' && migrationName && exitCode === 0) {
+        const file = await deps.findMigration(cwd, migrationName, started);
+        if (file) {
+            await deps.open(file);
+        }
+    }
+}
+
+/** Folders `dotnet ef` never writes a migration into */
+const NOT_MIGRATION_FOLDERS = new Set(['bin', 'obj', 'node_modules']);
+
+/**
+ * The file of the migration `dotnet ef migrations add <name>` just wrote: `<timestamp>_<name>.cs` (`.vb` with the Visual Basic
+ * design package), not its `.Designer.cs` or the model snapshot, anywhere under the project folder (Migrations/ by default, the
+ * folder of the existing migrations or `--output-dir` else), changed since `since`. The newest when there are several.
+ */
+export async function findNewMigration(folder: string, migrationName: string, since: number): Promise<string | undefined> {
+    const pattern = new RegExp(`^\\d+_${migrationName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(cs|vb)$`, 'i');
+    const found: Array<{ file: string; time: number }> = [];
+    const walk = async (dir: string): Promise<void> => {
+        let entries: fs.Dirent[];
+        try {
+            entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (!entry.name.startsWith('.') && !NOT_MIGRATION_FOLDERS.has(entry.name.toLowerCase())) {
+                    await walk(full);
+                }
+            } else if (pattern.test(entry.name)) {
+                const time = await fs.promises.stat(full).then(stat => stat.mtimeMs, () => 0);
+                // The file system's clock can round down to the second (or two on FAT)
+                if (time >= since - 2000) {
+                    found.push({ file: full, time });
+                }
+            }
+        }
+    };
+    await walk(folder);
+    return found.sort((a, b) => b.time - a.time || b.file.localeCompare(a.file))[0]?.file;
 }
 
 /**
@@ -299,10 +352,11 @@ const vscodeDeps: EfDeps = {
     askName: validate => Promise.resolve(vscode.window.showInputBox({ prompt: t('Name of the migration'), placeHolder: t('AddCustomerTable'), validateInput: validate })),
     pick: (items, placeHolder) => Promise.resolve(vscode.window.showQuickPick(items, { placeHolder })),
     confirm: async (message, button) => (await vscode.window.showWarningMessage(message, { modal: true }, button)) === button,
-    run: async (args, cwd, label) => {
-        await vscode.tasks.executeTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
-            label, 'shinobi-dotnet', new vscode.ProcessExecution('dotnet', args, { cwd }), '$msCompile'));
-    },
+    run: (args, cwd, label) => runTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
+        label, 'shinobi-dotnet', new vscode.ProcessExecution('dotnet', args, { cwd }), '$msCompile')),
+    findMigration: findNewMigration,
+    open: async file => { await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false }); },
+    now: () => Date.now(),
     warn: message => { void vscode.window.showWarningMessage(message); },
     listMigrations: (args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Reading the migrations...') },
         () => execDotnet(args, { cwd, timeout: 180000 }).then(result => result.stdout))),
