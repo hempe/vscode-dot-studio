@@ -1,6 +1,6 @@
 import { ConfigurationManagerRequest } from '../../../types/configurationManager';
 import {
-    addProjectName, ConfigurationPart, declaredNames, displayName, removeProjectName, renameProjectName, sameName,
+    addProjectName, canEditNames, ConfigurationPart, declaredNames, displayName, removeProjectName, renameProjectName, sameName, validProjectName,
 } from '../../../parsers/projectConfigurationEdits';
 import { addConfiguration, addPlatform, ConfigurationModel, ProjectMapping, resolveMapping, setMapping } from './model';
 import { applyRequest } from './requests';
@@ -62,17 +62,21 @@ function addToProject(model: ConfigurationModel, part: ConfigurationPart, reques
 /**
  * The solution's Add with "Create new project configurations/platforms": each project that has one of the copied name gets the new
  * one (a copy of it), each that has the new one already is mapped to it; the others build as in the copied solution entry.
- * Without a source every project gets it.
+ * Without a source every project gets it. A project whose list is set under a condition (or over several lines) builds as copied
+ * too: Visual Studio also creates the project entries only where the project can take them; the name is checked once for all.
  */
 function addToSolution(model: ConfigurationModel, part: ConfigurationPart, request: { name: string; copyFrom?: string }, projects: readonly string[],
     files: Record<string, string>): ConfigurationEdit {
+    if (projects.some(project => files[project])) {
+        validProjectName(request.name);
+    }
     const added = addSolutionEntry(model, part, request.name, request.copyFrom, projects);
     const name = listOf(added, part)[listOf(added, part).length - 1];
     let result = added;
     const projectTexts: Record<string, string> = {};
     for (const project of projects) {
         const text = files[project];
-        if (!text) {
+        if (!text || !canEditNames(text, part)) {
             continue;
         }
         const names = declared(text, part);

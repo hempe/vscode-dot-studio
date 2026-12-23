@@ -51,13 +51,15 @@ jest.mock('vscode', () => ({
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
 jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn() };
+const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn(), renamed: jest.fn(), renamedPlatform: jest.fn() };
 jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         get active() { return mockBuild.active; },
         get activePlatform() { return mockBuild.activePlatform; },
         set: (...args: unknown[]) => mockBuild.set(...args),
         setPlatform: (...args: unknown[]) => mockBuild.setPlatform(...args),
+        renamed: (...args: unknown[]) => mockBuild.renamed(...args),
+        renamedPlatform: (...args: unknown[]) => mockBuild.renamedPlatform(...args),
         onDidChange: (listener: Listener) => mockOn('configuration')(listener),
     },
 }));
@@ -179,6 +181,23 @@ describe('Configuration Manager tab', () => {
         await panel().receive({ type: 'addConfiguration', name: 'Staging', copyFrom: 'Release' });
         expect(mockSolution.text).toContain('Staging');
         expect(lastState().configurations).toEqual(expect.arrayContaining(['Debug', 'Release', 'Staging']));
+    });
+
+    it('keeps a renamed configuration or platform active (BuildConfiguration follows the rename once it is written)', async () => {
+        ConfigurationManagerPanel.show();
+        await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Prod' });
+        expect(mockSolution.text).toContain('<BuildType Name="Prod" />');
+        expect(mockBuild.renamed).toHaveBeenCalledWith('Release', 'Prod');
+        await panel().receive({ type: 'addPlatform', name: 'x64' });
+        await panel().receive({ type: 'renamePlatform', from: 'x64', to: 'Win64' });
+        expect(mockBuild.renamedPlatform).toHaveBeenCalledWith('x64', 'Win64');
+    });
+
+    it('does not follow a rename the solution refuses', async () => {
+        ConfigurationManagerPanel.show();
+        await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Debug' });
+        expect(mockBuild.renamed).not.toHaveBeenCalled();
+        expect(types()).toContain('error');
     });
 
     it('adds a platform to a project (<New...>): its project file and the solution file, with the solution platform', async () => {

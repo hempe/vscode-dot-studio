@@ -150,6 +150,21 @@ describe('the solution\'s Add platform with "Create new project platforms"', () 
         expect(projectTexts).toEqual({});
     });
 
+    it('skips a project whose <Platforms> is under a condition (as copied, its file unchanged) instead of refusing the whole platform', () => {
+        const conditioned = csproj().replace('</Project>', `  <PropertyGroup Condition="'$(OS)'=='Windows_NT'">\n    <Platforms>AnyCPU;x86</Platforms>\n  </PropertyGroup>\n</Project>`);
+        const { model, projectTexts } = applyConfigurationRequest(anyOnly(), { type: 'addPlatform', name: 'x64', copyFrom: 'Any CPU', createProjectPlatforms: true },
+            projects, { ...files(), [LIB]: conditioned });
+        expect(model.platforms).toEqual(['Any CPU', 'x64']);
+        expect(Object.keys(projectTexts)).toEqual([APP]);
+        expect(resolveMapping(model, APP, 'Debug', 'x64').platform).toBe('x64');
+        expect(resolveMapping(model, LIB, 'Debug', 'x64').platform).toBe('Any CPU');
+    });
+
+    it('still refuses a name no project file can take, writing nothing', () => {
+        expect(() => applyConfigurationRequest(anyOnly(), { type: 'addConfiguration', name: 'A;B', copyFrom: 'Debug', createProjectConfigurations: true }, projects, files()))
+            .toThrow(/invalid name/);
+    });
+
     it('adds a configuration to the projects with "Create new project configurations"', () => {
         const { model, projectTexts } = applyConfigurationRequest(anyOnly(), { type: 'addConfiguration', name: 'Staging', copyFrom: 'Debug', createProjectConfigurations: true }, projects, files());
         expect(projectTexts[APP]).toContain('<Configurations>Debug;Release;Staging</Configurations>');

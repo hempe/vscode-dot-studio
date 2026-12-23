@@ -84,6 +84,22 @@ export class BuildConfiguration {
         this._fire();
     }
 
+    /**
+     * A solution configuration was renamed (Configuration Manager): the renamed one stays active under its new name, as in
+     * Visual Studio, also before the solution file is read again
+     */
+    static renamed(from: string, to: string): void {
+        const wasActive = this.active === from;
+        this._available = this._available.map(name => name === from ? to : name);
+        if (wasActive) {
+            void this._state?.update(STATE_KEY, to);
+        }
+        this._updateContext();
+        if (wasActive) {
+            this._fire();
+        }
+    }
+
     static get availablePlatforms(): readonly string[] {
         return this._availablePlatforms;
     }
@@ -113,6 +129,19 @@ export class BuildConfiguration {
         await this._state?.update(PLATFORM_STATE_KEY, platform);
         this._updateContext();
         this._fire();
+    }
+
+    /** A solution platform was renamed: the renamed one stays active under its new name (see `renamed`) */
+    static renamedPlatform(from: string, to: string): void {
+        const wasActive = this.activePlatform === from;
+        this._availablePlatforms = this._availablePlatforms.map(name => name === from ? to : name);
+        if (wasActive) {
+            void this._state?.update(PLATFORM_STATE_KEY, to);
+        }
+        this._updateContext();
+        if (wasActive) {
+            this._fire();
+        }
     }
 
     static onDidChange(listener: (configuration: string) => void): vscode.Disposable {

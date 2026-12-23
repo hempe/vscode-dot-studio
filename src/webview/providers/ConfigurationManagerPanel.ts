@@ -196,6 +196,12 @@ export class ConfigurationManagerPanel {
                 for (const [project, text] of Object.entries(projectTexts)) {
                     await writeProjectFile(this.projectPath(solution, project), files[project], text);
                 }
+                // The renamed one stays active under its new name, as in Visual Studio (not back to Debug or Any CPU)
+                if (request.type === 'renameConfiguration') {
+                    BuildConfiguration.renamed(request.from, request.to.trim());
+                } else if (request.type === 'renamePlatform') {
+                    BuildConfiguration.renamedPlatform(request.from, request.to.trim());
+                }
             }
         }
         await this.postState();

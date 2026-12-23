@@ -18,8 +18,8 @@ The same choices are in the toolbar's Debug dropdown and in the command palette:
 
 **Edit Configurations...** and **Edit Platforms...** open the list of each:
 
-- **Add:** a name, **Copy settings from** (an existing entry whose project settings the new one starts with) and **Create new project configurations** (or **Create new project platforms**), then **Add**. With the checkbox ticked (the default, as in Visual Studio), each project that has a configuration (or platform) of the copied name gets one of the new name, a copy of it, written to its project file as under [A project's own configurations and platforms](#a-projects-own-configurations-and-platforms), and builds in it; a project that has the new name already builds in it; the others build in what the copied entry gives them. Unticked, only the solution changes.
-- **Rename** an entry. Each project keeps its own names: after renaming the solution configuration `Release` to `Prod`, every project that built in its own `Release` still does.
+- **Add:** a name, **Copy settings from** (an existing entry whose project settings the new one starts with) and **Create new project configurations** (or **Create new project platforms**), then **Add**. With the checkbox ticked (the default, as in Visual Studio), each project that has a configuration (or platform) of the copied name gets one of the new name, a copy of it, written to its project file as under [A project's own configurations and platforms](#a-projects-own-configurations-and-platforms), and builds in it; a project that has the new name already builds in it; the others build in what the copied entry gives them. A project that sets `<Configurations>` (or `<Platforms>`) under a condition or over several lines is left as it is and builds in what the copied entry gives it. Unticked, only the solution changes.
+- **Rename** an entry. Each project keeps its own names: after renaming the solution configuration `Release` to `Prod`, every project that built in its own `Release` still does. The active one stays active under its new name.
 - **Remove** an entry. The last one cannot be removed.
 
 ## Project contexts

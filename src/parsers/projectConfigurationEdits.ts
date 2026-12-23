@@ -55,6 +55,11 @@ export function declaredNames(text: string): { configurations: string[]; platfor
     return { configurations: list('configuration'), platforms: list('platform') };
 }
 
+/** Whether the project file's own list can be written: false when it is set under a condition or over several lines */
+export function canEditNames(text: string, part: ConfigurationPart): boolean {
+    return declaredRaw(scanCsproj(text), part).editable;
+}
+
 export function validProjectName(name: string): string {
     const trimmed = name.trim();
     if (!trimmed || /[|"<>&;'$()%]/.test(trimmed)) {
