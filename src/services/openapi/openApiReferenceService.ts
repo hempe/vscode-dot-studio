@@ -392,7 +392,14 @@ export async function viewGeneratedCode(projectPath: string, documentPath: strin
 
 export const vscodeOpenApiHost: OpenApiHost = {
     ask: async (message, detail, button) => await vscode.window.showWarningMessage(message, { modal: true, detail }, button) === button,
-    info: (message, ...buttons) => Promise.resolve(vscode.window.showInformationMessage(message, ...buttons)),
+    // Waited for only with buttons: the promise ends when the toast closes, and the form would stay busy until then
+    info: async (message, ...buttons) => {
+        if (buttons.length === 0) {
+            void vscode.window.showInformationMessage(message);
+            return undefined;
+        }
+        return vscode.window.showInformationMessage(message, ...buttons);
+    },
     fail: message => void showServiceReferenceFailure(message),
     log: line => serviceReferencesOutput().appendLine(line),
     progress: (title, task, cancellable = false) =>

@@ -9,7 +9,7 @@
 // - Configure: the form with the stored values, the source read-only; Finish changes the namespace in place
 // - dotnet build generates the client (obj/petstoreClient.cs) and Program.cs using it compiles; View Generated Code opens it
 // - Update after the server's document changed: the message names the added operation, Show Changes opens the diff; again: up to date
-// - from a file outside the project (YAML): linked into OpenAPIs; the same name as another reference is refused
+// - from a file outside the project (YAML): linked into OpenAPIs, in the first reference's namespace; the same name as another reference is refused; both clients build
 // - Remove: the file reference (the file and packages stay), then the last one (the downloaded document and NSwag go, Newtonsoft.Json
 //   stays, Connected Services leaves the tree)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -166,12 +166,13 @@ try {
         await finish(f);
         await f.locator('[role=alert]').waitFor({ timeout: 30000 }).catch(() => {});
         check('a file of the same name as the downloaded one is refused', /already taken/.test(await f.locator('[role=alert]').innerText().catch(() => '')));
+        check("the namespace starts as the first reference's (NSwag's ApiException is only in its client)", await f.locator('#namespace').inputValue() === 'Client.Pets');
         await f.locator('#source').fill(file('api/inventory.yaml'));
         await f.locator('#class-name').fill('InventoryClient');
         await finish(f);
         check('the YAML file is added', !!await waitForToast(win, /OpenAPI reference inventory\.yaml added/, 120), await toastText());
         const xml = await waitFile('Client/Client.csproj', text => /inventory\.yaml/.test(text));
-        check('linked into OpenAPIs, no SourceUri', xml.includes('<OpenApiReference Include="..\\api\\inventory.yaml" CodeGenerator="NSwagCSharp" Namespace="Client" ClassName="InventoryClient" Link="OpenAPIs\\inventory.yaml" />'), xml);
+        check('linked into OpenAPIs, no SourceUri', xml.includes('<OpenApiReference Include="..\\api\\inventory.yaml" CodeGenerator="NSwagCSharp" Namespace="Client.Pets" ClassName="InventoryClient" Link="OpenAPIs\\inventory.yaml" />'), xml);
         check('the tree lists it', await until(async () => (await rowsNamed(tree, 'inventory.yaml (OpenAPI)')).length === 1, 30), JSON.stringify(await rowNames()));
         const labels = await menuLabels(win, tree, 'inventory.yaml (OpenAPI)');
         await win.keyboard.press('Escape');

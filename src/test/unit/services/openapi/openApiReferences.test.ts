@@ -1,6 +1,6 @@
 import * as path from 'path';
 import {
-    addOpenApiReference, describeChanges, documentFileName, documentRefusal, generatedCodePath, isExistingOpenApiReference,
+    addOpenApiReference, describeChanges, documentFileName, documentRefusal, firstOpenApiNamespace, generatedCodePath, isExistingOpenApiReference,
     openApiPackages, openApiReferenceFor, readOpenApiMetadata, removeOpenApiReference, setOpenApiMetadata, sourceUriInProjectFile,
 } from '../../../../services/openapi/openApiReferences';
 import { DEFAULT_OPENAPI_SETTINGS } from '../../../../types/openApiReference';
@@ -233,5 +233,16 @@ describe('generatedCodePath', () => {
         expect(generatedCodePath(projectDir, doc('petstore.json'), {})).toBe(path.join(projectDir, 'obj', 'petstoreClient.cs'));
         expect(generatedCodePath(projectDir, doc('petstore.json'), { CodeGenerator: 'NSwagTypeScript' })).toBe(path.join(projectDir, 'obj', 'petstoreClient.ts'));
         expect(generatedCodePath(projectDir, doc('petstore.json'), { OutputPath: 'Pets\\PetsClient.cs' })).toBe(path.join(projectDir, 'obj', 'Pets', 'PetsClient.cs'));
+    });
+});
+
+describe('firstOpenApiNamespace', () => {
+    test("the first C# reference's namespace (NSwag writes ApiException only into its client); none without one", () => {
+        expect(firstOpenApiNamespace(vsMade)).toBe('Old.Ns');
+        expect(firstOpenApiNamespace(plain)).toBeUndefined();
+        const typescriptFirst = vsMade.replace('<OpenApiReference Include="OpenAPIs\\petstore.json" CodeGenerator="NSwagCSharp" Namespace="Old.Ns"',
+            '<OpenApiReference Include="OpenAPIs\\ts.json" CodeGenerator="NSwagTypeScript" Namespace="Ts" />\n    <OpenApiReference Include="OpenAPIs\\petstore.json" Namespace="Old.Ns"');
+        expect(typescriptFirst).toContain('NSwagTypeScript');
+        expect(firstOpenApiNamespace(typescriptFirst)).toBe('Old.Ns');
     });
 });

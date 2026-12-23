@@ -244,6 +244,26 @@ export function hasOpenApiReferences(content: string): boolean {
 }
 
 /**
+ * The namespace of the first C# reference of the project file that names one. NSwag generates `ApiException` only into
+ * the first reference's client (`/generateExceptionClasses:false` for the others), so a further client compiles only
+ * in that namespace: Add starts with it.
+ */
+export function firstOpenApiNamespace(content: string): string | undefined {
+    for (const element of elements(content)) {
+        const open = content.slice(element.start, element.openEnd);
+        const body = content.slice(element.openEnd, element.end);
+        const generator = ATTRIBUTE('CodeGenerator').exec(open) ?? CHILD('CodeGenerator').exec(body);
+        if (generator && !/CSharp$/i.test(Xml.unescape(generator[1] ?? generator[2] ?? '').trim())) {
+            continue;
+        }
+        const namespace = ATTRIBUTE('Namespace').exec(open) ?? CHILD('Namespace').exec(body);
+        const value = namespace ? Xml.unescape(namespace[1] ?? namespace[2] ?? '').trim() : '';
+        return value || undefined;
+    }
+    return undefined;
+}
+
+/**
  * The packages a reference needs that the project lacks: NSwag's, and Newtonsoft.Json for the C# client unless the
  * options choose System.Text.Json. Not Microsoft.Extensions.ApiDescription.Client: deprecated in .NET 10 (its 10.x
  * warns ASPDEPR001), NSwag's package brings the version it needs.

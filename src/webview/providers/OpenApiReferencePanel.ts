@@ -5,6 +5,7 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { addOpenApiReference, configureOpenApiReference, openApiFormInit } from '../../services/openapi/openApiReferenceService';
+import { firstOpenApiNamespace } from '../../services/openapi/openApiReferences';
 import { DEFAULT_OPENAPI_SETTINGS, OpenApiFormInit, OpenApiFormMessage, OpenApiFormRequest } from '../../types/openApiReference';
 
 const log = logger('OpenApiForm');
@@ -23,6 +24,15 @@ export function rootNamespace(projectPath: string): string {
     }
     const name = path.basename(projectPath, path.extname(projectPath)).replace(/[^A-Za-z0-9_.]/g, '_');
     return /^[0-9]/.test(name) ? `_${name}` : name;
+}
+
+/** The namespace Add starts with: the first C# OpenAPI reference's (NSwag's ApiException is only there), else the root namespace */
+function addNamespace(projectPath: string): string {
+    try {
+        return firstOpenApiNamespace(fs.readFileSync(projectPath, 'utf8')) ?? rootNamespace(projectPath);
+    } catch {
+        return rootNamespace(projectPath);
+    }
 }
 
 const open = new Map<string, vscode.WebviewPanel>();
@@ -61,7 +71,7 @@ export async function openOpenApiForm(extensionUri: vscode.Uri, projectPath: str
                 try {
                     const init: OpenApiFormInit | { message: string } = documentPath
                         ? openApiFormInit(projectPath, documentPath)
-                        : { mode: 'add', projectName, source: { kind: 'url', value: '' }, settings: { ...DEFAULT_OPENAPI_SETTINGS, namespace: rootNamespace(projectPath) } };
+                        : { mode: 'add', projectName, source: { kind: 'url', value: '' }, settings: { ...DEFAULT_OPENAPI_SETTINGS, namespace: addNamespace(projectPath) } };
                     await post('mode' in init ? { type: 'init', payload: init } : { type: 'error', message: init.message });
                 } catch (error) {
                     log.error('Reading the OpenAPI reference failed:', error);

@@ -93,6 +93,13 @@ describe('OpenAPI form (host)', () => {
         expect(rootNamespace(projectPath)).toBe('Acme.Client');
     });
 
+    test("Add with a reference already: the namespace starts as its (NSwag's ApiException is only in the first client)", async () => {
+        fs.writeFileSync(projectPath, '<Project>\n  <ItemGroup>\n    <OpenApiReference Include="OpenAPIs\\a.json" Namespace="Acme.Api" />\n  </ItemGroup>\n</Project>');
+        await openOpenApiForm(extensionUri, projectPath);
+        await mockPanels[0].receive({ type: 'ready' });
+        expect(mockPanels[0].posted[0].payload.settings.namespace).toBe('Acme.Api');
+    });
+
     test('Add: init with an empty URL; browse; save adds and closes the tab', async () => {
         await openOpenApiForm(extensionUri, projectPath);
         const panel = mockPanels[0];
