@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+Unreleased.
+### Fixed
+- **Solution Explorer: the toolbar stays one line on a narrow side bar** ([#141](https://github.com/hempe/vscode-dot-studio/issues/141)): the row above the tree (the configuration and framework dropdowns, Start, the buttons, the **...** menu) wrapped onto a second line when the view was narrow. As in Visual Studio, whose toolbars put what does not fit into an overflow chevron, the dropdowns now shrink first (their text cut with `...`, the whole value in the tooltip), then the buttons move into the **...** menu, the least used first (Preview Selected Items, Sync with Active Document, Refresh, Show All Files, Collapse All, Start last), with their names and the switches' check marks, and come back when the view is wider ([Solution Explorer](docs/solution-explorer.md#toolbar)).
+
 ## 1.6.0
 Unreleased.
 ### Fixed
