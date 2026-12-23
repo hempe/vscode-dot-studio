@@ -149,6 +149,7 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 - [ ] **macOS**: unit CI runs there already; the Playwright checks on a macOS runner at least once before the release (keys are Cmd there: the checks' key presses and our key bindings' `mac` variants), the fixes it finds, and the README saying what's tested on which system
 - [ ] **Big solutions**: a generated solution with 500 projects and 20,000 files opens, expands, searches and builds without the tree or the NuGet manager getting slow; measured before and after (the tree's rendering is On request today); limits written in the docs
 - [ ] **Both C# extensions and the editors we name** (VS Code, VSCodium, Cursor, Windsurf): a check run in each, or the README says which ones are tested
+- [ ] **.NET 11 everywhere we test .NET 10** (moved from 2.1 on 2026-12-23: people trying 2.0 will mostly have SDK 11; what it finds that is upstream stays in 2.1): CI and the Playwright runs install the 11.0 SDK next to 8 and 10; the checks that write their own app target the SDK's own version again (today `check-exception-settings.mjs` prefers `net10.0` while a .NET 10 runtime is installed, because netcoredbg crashes on Arch's .NET 11 runtime); the templates, scaffolders, EF, Aspire, Blazor and test checks run on .NET 11 projects
 
 **First run, on its own**
 
@@ -182,7 +183,6 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 
 The first version after 2.0 (pre-release; 2.2 stable follows with its fixes). No new Visual Studio features: everything works on .NET 11 as it does on .NET 10, and the problems our users meet in the tools under us get fixed where they are, with a pull request or an issue upstream ("Upstream fixes we can contribute" below is its work list).
 
-- [ ] **.NET 11 everywhere we test .NET 10**: CI and the Playwright runs install the 11.0 SDK next to 8 and 10; the checks that write their own app target the SDK's own version again (today `check-exception-settings.mjs` prefers `net10.0` while a .NET 10 runtime is installed, because netcoredbg crashes on Arch's .NET 11 runtime); the templates, scaffolders, EF, Aspire, Blazor and test checks run on .NET 11 projects
 - [ ] **Debugging .NET 11 apps with netcoredbg**: the crash on Arch's source-built runtime 11 (its DAC, `libmscordaccore.so`; issue for Arch's `dotnet-core` package, netcoredbg [#165](https://github.com/Samsung/netcoredbg/issues/165)); runtime async: `next` over a suspending `await` stops in the caller (netcoredbg [#266](https://github.com/Samsung/netcoredbg/issues/266))
 - [ ] **dotnet watch and Blazor on .NET 11**: the SDK 11 watch crash outside Debug and the Blazor Gateway left running (both in the list below)
 - [ ] **The upstream list worked through**: each entry below gets its pull request or issue upstream, with our workaround removed once a fixed version ships; the posts need your OK
