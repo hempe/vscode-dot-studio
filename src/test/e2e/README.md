@@ -37,8 +37,9 @@ What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with El
   reports one check, failed with the last value; `await verify(name, async () => { await expect(locator).toBeVisible(); ... })` runs
   assertions as one check (a failed expect is a failed check with its message, not an exception that ends the check); `passes(name, fn,
   { timeout })` is `toPass`, which has no default timeout in Playwright (it retries forever), so a `toPass` always gets one. A long step
-  passes its own `{ timeout }`; the time budget below stays the outer net. lib.mjs's waits (`waitForToast`, `waitForFileContent`,
-  `settle`, a locator's `waitFor`) and a check's own polling helper with a deadline (`until`) are fine too. A fixed pause stays only
+  passes its own `{ timeout }`; the time budget below stays the outer net. A locator read in a loop of your own (`innerText()`, `textContent()`,
+  `getAttribute()`, `inputValue()`) gets a short `{ timeout }` too: without one it waits for an element that is not there until the budget ends.
+  lib.mjs's waits (`waitForToast`, `waitForFileContent`, `settle`, a locator's `waitFor`) and a check's own polling helper with a deadline (`until`) are fine too. A fixed pause stays only
   before an input (a menu that ignores a click right after it opened) or where the check is that nothing happens within a time; such a
   pause followed by a check carries `// deliberate: <why>` on its line. `src/test/unit/build/noFixedWaits.test.ts` fails on a
   `waitForTimeout`, `sleep(...)` or `setTimeout` promise followed within 5 lines by a `check(` or `expect(` with no wait in between
@@ -131,6 +132,8 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
   unticking one hides its rows and fills the icon (only that one active), (Select all) brings them back. A click on the code CS0168 opens its
   documentation (learn.microsoft.com) in the browser: VS Code's question before an external website is answered with Open and the URL is recorded
   in VS Code's main process (Electron's `shell.openExternal` replaced), so no browser starts on any system.
+  The panel tab's badge (1 for the build's CS0029, none with Errors off) is read with the Error List shown: at 1024 px (CI's Windows runner)
+  its tab is otherwise in the panel bar's "..." (Additional Views), which shows no badge.
 - `check-error-list-live.mjs` (the installed C# extension; CI: Microsoft's) and `check-error-list-live-open-vsx.mjs` (`muhammad-sammy.csharp`, the Open VSX one; CI installs it from open-vsx.org with `ci-install-csharp.mjs open-vsx` and runs it in Microsoft's VS Code), both `lib-error-list-live.mjs`: live for open files: a warning fixed in the open Order.cs leaves the Error List and the tree's marker without a build and does not come back when the file is closed; one typed in shows without a build, stays with the file open in two editors and one closed, and after the file is closed; the next build lists the build's result
 - `check-error-list-live-tasks.mjs` (`lib-error-list-live.mjs`, `errorListLiveTasks`; the installed C# extension): build tasks of your own in `.vscode/tasks.json` count as builds: "my build" (a shell `dotnet build`, the default build task, run with Ctrl+Shift+B; a file it writes shows it ran, not the extension's own build task) and "my msbuild" (`dotnet msbuild` as a process task in no group with `"problemMatcher": { "base": "$msCompile" }`, run with Tasks: Run Task). Each: CS0168 fixed live in the open Order.cs, saved and closed leaves the list; written back into the closed file on disk it stays away without a build; the task's build brings the closed file's changed result back
 - `check-sln-grammar.mjs`: the Contoso sample as a `.sln` opened as text: the status bar's language is "Solution File"; `Global`, `GlobalSection`, a project GUID, `Debug` and `Any CPU` are token spans that are not plain text (class not `mtk1`, colour not the editor's foreground) and a GUID has another colour than the keyword, in Default Dark Modern and in Default Light Modern. Whether the colours are pleasant is not asserted

@@ -135,12 +135,12 @@ try {
     check('the hint on Orders says "1 warning"', await waitFor(async () => {
         await orders.hover();
         return /^1 warning$/.test((await hintLink.innerText({ timeout: 2000 }).catch(() => '')).trim());
-    }, 20), await hintLink.innerText().catch(() => '(no hint)'));
+    }, 20), await hintLink.innerText({ timeout: 2000 }).catch(() => '(no hint)'));
     await hintLink.click();
     await tree.addStyleTag({ content: PASS_THROUGH });
     const chip = el.locator('.toolbar .toggle.scope');
     check('a click on it narrows the Error List to Orders: CS0168 only', await waitFor(async () => JSON.stringify(await codes()) === '["CS0168"]', 15), JSON.stringify(await codes()));
-    check('the chip names Orders', (await chip.innerText().catch(() => '')).trim() === 'Orders', await chip.innerText().catch(() => '(no chip)'));
+    check('the chip names Orders', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
     check('the toggles count the node: 1 Warning', (await toggles()).some(text => /^1 Warning$/.test(text)), JSON.stringify(await toggles()));
     await chip.click();
     check('a click on the chip shows the whole solution again', await waitFor(async () => (await codes()).length === 2 && await chip.count() === 0, 15), JSON.stringify(await codes()));
@@ -151,14 +151,21 @@ try {
     await win.keyboard.press('Control+Shift+b');
     check('after a build the error CS0029 is listed', await waitFor(async () => (await codes()).includes('CS0029'), 240), JSON.stringify(await codes()));
     check('the toolbar counts 1 Error', (await toggles()).some(text => /^1 Error$/.test(text)), JSON.stringify(await toggles()));
-    const badge = win.locator('.part.panel .composite-bar .action-item').filter({ has: win.locator('[aria-label^="Error List"]') }).locator('.badge-content');
-    check('the Error List\'s tab shows 1', await waitFor(async () => (await badge.innerText().catch(() => '')).trim() === '1', 15),
-        JSON.stringify(await win.locator('.part.panel .composite-bar .action-item').evaluateAll(items => items.map(i => `${i.querySelector('.action-label')?.getAttribute('aria-label')}:${i.querySelector('.badge-content')?.textContent ?? ''}`))));
-    // the build showed its terminal in the panel: the Error List again
+    // The build showed its terminal in the panel: the Error List again. On a narrow window (1024 px, CI's Windows runner) the panel's bar
+    // has no room for the Error List's tab next to Problems, Output and Terminal: it sits in the bar's "..." (Additional Views), which
+    // shows no badges; VS Code moves the shown view's tab into the bar, so the badge is read with the Error List shown, as a user sees it
     await runCommand(win, 'Show Error List');
+    const tab = win.locator('.part.panel .composite-bar .action-item').filter({ has: win.locator('[aria-label^="Error List"]') });
+    const badge = tab.locator('.badge-content');
+    // every read in a polling loop gets a short timeout: without one, a missing element holds the loop until the check's budget ends
+    const badgeText = async () => (await badge.innerText({ timeout: 500 }).catch(() => '')).trim();
+    const panelTabs = async () => JSON.stringify(await win.locator('.part.panel .composite-bar .action-item').evaluateAll(items =>
+        items.map(i => `${i.querySelector('.action-label')?.getAttribute('aria-label')}:${i.querySelector('.badge-content')?.textContent ?? ''}`)));
+    check('the Error List\'s tab shows 1', await waitFor(async () => await badgeText() === '1', 15), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
     check('Errors off: CS0029 is hidden, the warnings stay', await waitFor(async () => !(await codes()).includes('CS0029') && (await codes()).length === 2, 10), JSON.stringify(await codes()));
-    check('and the tab shows no number', await waitFor(async () => !(await badge.innerText({ timeout: 500 }).catch(() => '')).trim(), 10));
+    // the tab is in the bar and has no number (not: the tab is missing)
+    check('and the tab shows no number', await waitFor(async () => await tab.count() === 1 && !await badgeText(), 10), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
     check('Errors on again: CS0029 is back', await waitFor(async () => (await codes()).includes('CS0029'), 10), JSON.stringify(await codes()));
 } finally { await app.close(); }
