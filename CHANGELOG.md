@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.6.0
-Unreleased.
+Stable, 2026-12-23.
 ### Fixed
 - **Add New Item selects the new file in the Solution Explorer** ([#124](https://github.com/hempe/vscode-dot-studio/issues/124)): the file was created and opened, but when its folder was collapsed the tree neither opened the folder nor selected the file. Now, as in Visual Studio, the folders down to the new file open and the file is selected and scrolled into view; the editor keeps the focus ([Templates](docs/templates.md#add-new-item)).
 - **NuGet manager: Update instead of Install for an installed package** ([#125](https://github.com/hempe/vscode-dot-studio/issues/125)): the details pane's button said *Install* on the Installed and Updates tabs for a package the project already has. As in Visual Studio it now says **Update** when every selected project has the package (for a newer or an older version) and is greyed out while their installed version is selected; *Install* stays for projects that don't have it ([NuGet](docs/nuget.md#tabs)).
