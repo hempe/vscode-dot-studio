@@ -933,8 +933,12 @@ export async function runAndFetch(cwd, args, url, env = {}) {
 export async function recordDragEvents(frame) {
     await frame.evaluate(() => {
         if (window.__drag) return;
-        window.__drag = { over: [], starts: 0 };
-        document.addEventListener('dragstart', () => { window.__drag.starts++; });
+        window.__drag = { over: [], starts: 0, started: [] };
+        // the row the drag started on: Chromium takes the element under the press when the mouse has moved far enough, not the one pressed
+        document.addEventListener('dragstart', e => {
+            window.__drag.starts++;
+            window.__drag.started.push((e.target instanceof Element ? e.target.closest('.tree-node') : null)?.querySelector('.node-name')?.textContent.trim());
+        });
         document.addEventListener('dragover', e => {
             const row = e.target instanceof Element ? e.target.closest('.tree-node') : null;
             const name = row?.querySelector('.node-name')?.textContent.trim();
@@ -943,9 +947,9 @@ export async function recordDragEvents(frame) {
     });
 }
 
-/** What `recordDragEvents` saw since the last call (and forgets it): { starts, over: [{ name, effect }] } */
+/** What `recordDragEvents` saw since the last call (and forgets it): { starts, started: [row names the drags started on], over: [{ name, effect }] } */
 export async function takeDragEvents(frame) {
-    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, over: window.__drag.over }; window.__drag = { over: [], starts: 0 }; return taken; });
+    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, started: window.__drag.started, over: window.__drag.over }; window.__drag = { over: [], starts: 0, started: [] }; return taken; });
 }
 
 /** The effects recorded over the row with this name, without repeats in a row (`['move']`, `['none']`) */
