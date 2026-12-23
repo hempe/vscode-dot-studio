@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Checkbox, TextField } from 'vscrui';
 import { Select } from '../../shared/Select';
 import { ManagedSource } from '../../../types/nuget';
@@ -10,15 +10,25 @@ interface SourcesViewProps {
     onAdd(name: string, url: string, location: 'user' | 'solution'): void;
     onRemove(name: string): void;
     onSetEnabled(name: string, enabled: boolean): void;
+    /** Browse...: the host opens a folder picker and answers with `pickedFolder` */
+    onPickFolder(): void;
+    pickedFolder?: { path: string };
 }
 
 const fileName = (file: string) => file.split(/[\\/]/).slice(-2).join('/');
 
 /** The Sources tab (setting `shinobi.nuget.packageSources`): the feeds of the NuGet.Config files, add, remove, enable, disable */
-export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd, onRemove, onSetEnabled }) => {
+export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd, onRemove, onSetEnabled, onPickFolder, pickedFolder }) => {
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
     const [location, setLocation] = useState<'user' | 'solution'>('user');
+
+    // A local folder as a source, as Visual Studio's ... button next to Source picks one
+    useEffect(() => {
+        if (pickedFolder) {
+            setUrl(pickedFolder.path);
+        }
+    }, [pickedFolder]);
 
     const add = () => {
         onAdd(name, url, location);
@@ -59,6 +69,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
             <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <TextField value={name} onChange={setName} placeholder={t('Name')} style={{ width: 160 }} />
                 <TextField value={url} onChange={setUrl} placeholder={t('https://.../index.json or a folder')} style={{ flex: 1, minWidth: 240 }} />
+                <Button appearance="secondary" onClick={onPickFolder}>{t('Browse...')}</Button>
                 <Select aria-label={t('Where to save the source')} value={location} onChange={value => setLocation(value === 'solution' ? 'solution' : 'user')}
                     options={[{ value: 'user', label: t('Your NuGet.Config') }, { value: 'solution', label: t("The solution's nuget.config") }]} />
                 <Button onClick={add} disabled={!name.trim() || !url.trim()}>{t('Add')}</Button>

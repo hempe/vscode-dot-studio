@@ -30,7 +30,7 @@ export class NuGetWebview {
     ${webviewL10n()}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} https: data:; connect-src https://api.nuget.org; form-action 'none'; base-uri 'none';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} https: data:; connect-src https://api.nuget.org data:; form-action 'none'; base-uri 'none';">
     <title>${view === 'tools' ? t('.NET Tools') : t('NuGet Package Manager')}</title>
     <link href="${codiconsCss}" rel="stylesheet">
     <style>

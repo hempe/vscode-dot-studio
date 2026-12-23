@@ -34,6 +34,14 @@ describe('source management', () => {
         expect(sourceProblem('Local', path.resolve('/srv/packages'), [])).toBeUndefined();
     });
 
+    it('takes a folder in any form Visual Studio does, on every system: C:\\, a UNC share, a POSIX path, a file: URL; not a relative path', () => {
+        expect(sourceProblem('Local', 'C:\\packages', [])).toBeUndefined();
+        expect(sourceProblem('Share', '\\\\server\\share\\packages', [])).toBeUndefined();
+        expect(sourceProblem('Posix', '/srv/packages', [])).toBeUndefined();
+        expect(sourceProblem('Url', 'file:///srv/packages', [])).toBeUndefined();
+        expect(sourceProblem('Relative', 'packages', [])).toMatch(/^Use an https/);
+    });
+
     it('builds the dotnet nuget commands', () => {
         expect(addSourceArgs(' Feed ', ' https://x/index.json ', '/repo/nuget.config')).toEqual(['nuget', 'add', 'source', 'https://x/index.json', '--name', 'Feed', '--configfile', '/repo/nuget.config']);
         expect(addSourceArgs('Feed', 'https://x/index.json')).toEqual(['nuget', 'add', 'source', 'https://x/index.json', '--name', 'Feed']);

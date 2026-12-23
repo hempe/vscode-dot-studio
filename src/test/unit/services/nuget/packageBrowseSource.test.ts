@@ -32,17 +32,18 @@ describe('PackageBrowseService.searchPackages with a source', () => {
         expect(searched).toEqual(['five']);
     });
 
-    it('without a source searches the first three that are enabled feeds (disabled and folder sources do not use up a place, review A4-18)', async () => {
+    it('without a source searches the first three that are enabled feeds and every enabled folder (disabled and folder sources do not use up a place, review A4-18)', async () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
-            source('off', false), { ...source('folder'), isLocal: true }, source('nuget.org'), source('birs'), source('four'), source('five')]);
+            source('off', false), { ...source('folder'), isLocal: true }, source('nuget.org'), source('birs'), source('four'), source('five'),
+            { ...source('folder2'), isLocal: true }, { ...source('folder-off', false), isLocal: true }]);
         await PackageBrowseService.searchPackages({ query: 'serilog' });
-        expect(searched.sort()).toEqual(['birs', 'four', 'nuget.org']);
+        expect(searched.sort()).toEqual(['birs', 'folder', 'folder2', 'four', 'nuget.org']);
     });
 
-    it('does not search a folder source, even when chosen', async () => {
+    it('searches a folder source when it is chosen (Visual Studio lists a local folder like a feed)', async () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ ...source('folder'), isLocal: true }]);
         await PackageBrowseService.searchPackages({ query: 'serilog', source: 'folder' });
-        expect(searched).toEqual([]);
+        expect(searched).toEqual(['folder']);
     });
 
     it('a chosen source that cannot be reached fails the search with its reason, instead of finding nothing (#61)', async () => {

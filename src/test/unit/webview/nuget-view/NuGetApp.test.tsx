@@ -712,10 +712,43 @@ describe('NuGet manager: Sources tab', () => {
         expect(mockSent).toContainEqual({ type: 'addSource', payload: { name: 'Mirror', url: 'https://mirror.example.org/index.json', location: 'user' } });
     });
 
+    it('Browse... next to the address asks the host for a folder and puts the picked one in the address', () => {
+        open(true);
+        fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+        fireEvent.click(screen.getByText('Browse...'));
+        expect(mockSent).toContainEqual({ type: 'pickSourceFolder' });
+        post({ type: 'sourceFolderPicked', payload: { path: '/home/u/packages' } });
+        expect((screen.getByPlaceholderText(/index.json or a folder/) as HTMLInputElement).value).toBe('/home/u/packages');
+        fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Local' } });
+        fireEvent.click(screen.getByText('Add'));
+        expect(mockSent).toContainEqual({ type: 'addSource', payload: { name: 'Local', url: '/home/u/packages', location: 'user' } });
+    });
+
     it('shows what went wrong with a change', () => {
         open(true);
         fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
         post({ type: 'packageSources', payload: { sources: [], error: 'A source named Mirror exists' } });
         expect(screen.getByRole('alert').textContent).toContain('A source named Mirror exists');
+    });
+});
+
+describe('NuGet manager: packages of a local folder source', () => {
+    const icon = 'data:image/png;base64,iVBORw0KGgo=';
+    const local = { ...pkg('Contoso.Core', 'Core helpers'), source: 'Local', iconUrl: icon, folderSource: true };
+
+    it('shows the icon read from the package and asks the host for its README, not nuget.org for its icon', () => {
+        mockSent.length = 0;
+        const { container } = openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [local] } });
+        expect(container.querySelector('img[alt="Contoso.Core icon"]')?.getAttribute('src')).toBe(icon);
+        expect(mockSent.some(m => m.type === 'getPackageIcon' && m.payload.packageId === 'Contoso.Core')).toBe(false);
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Contoso.Core', version: '1.0.0' } });
+    });
+
+    it('asks nothing for a package of another feed that is not nuget.org', () => {
+        mockSent.length = 0;
+        openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [{ ...pkg('Company.Core'), source: 'Company Feed' }] } });
+        expect(mockSent.some(m => m.type === 'getPackageIcon' || m.type === 'getPackageReadme')).toBe(false);
     });
 });

@@ -35,7 +35,10 @@ export function sourceProblem(name: string, url: string, existing: readonly stri
     if (!url.trim()) {
         return 'Enter the address of the feed (an https:// URL to its index.json, or a folder)';
     }
-    return /^https?:\/\//i.test(url.trim()) || path.isAbsolute(url.trim()) ? undefined : 'Use an https:// URL or the full path of a folder';
+    // A folder as Visual Studio takes one, whatever system this is (the config may be shared): C:\, \\server\share, /srv, file:///
+    const address = url.trim();
+    const fullPath = path.win32.isAbsolute(address) || path.posix.isAbsolute(address) || /^file:\/\//i.test(address);
+    return /^https?:\/\//i.test(address) || fullPath ? undefined : 'Use an https:// URL or the full path of a folder';
 }
 
 export type SourceLocation = 'user' | 'solution';

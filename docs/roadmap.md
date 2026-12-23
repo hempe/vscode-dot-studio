@@ -50,6 +50,8 @@ Stretch goal:
 
 4c. [x] **Entity Framework forms and EF6** (M-L; decided 2026-12-23, to replace Visual Studio on Windows): every Entity Framework command opens a form with the Package Manager Console's parameters (startup project, DbContext project, DbContext, connection string, the command's own), prefilled with the values used last in the solution, showing the command line; projects with the `EntityFramework` package (EF6, SDK-style) get the migration commands with the package's `ef6` (Enable Migrations, Add, List, Update, script). Done 2026-12-23 on `feature/1.7-ef-forms`: unit tests (command lines for EF Core and EF6 with Windows and Linux quoting, ef6 tool resolution, memory, the form and its host), a real-dotnet test (EF6 6.5.1 on net10.0: enable, add, script), `check-entity-framework.mjs` (the forms with EF Core) and `check-ef6.mjs` on Linux; see [Entity Framework](entity-framework.md#the-forms). Still to do before it ships: the Windows run (ef6.exe of a .NET Framework project, PowerShell quoting of the copied line) and the screenshots
 
+4d. [ ] **Local folders as NuGet sources browsed in the manager** (S; moved from 2.3 on 2026-12-23, the user found it useful): Visual Studio lists a folder or UNC share in `NuGet.Config` (flat `*.nupkg` or the `<id>/<version>/` layout of `nuget add`) like a feed: Browse, Installed, Updates with id, versions, description, authors, icon and README from the package; we skipped folder sources everywhere. Built 2026-12-23 on `feature/1.7-local-nuget-sources` (design `docs/superpowers/plans/2026-12-23-local-nuget-sources.md`): a folder reader (nuspec per `.nupkg`, cached by file time, both layouts, relative paths against their config) used by Browse, the details (Installed, Updates, Consolidate, the Package source dropdown, Package Source Mapping), icon and README from the package, **Browse...** on the Sources tab; unit tests with generated packages; part `folder` of `check-nuget-feeds.mjs`; see [NuGet](nuget.md#local-folders-as-package-sources). Still to do before it ships: the Windows run (a `C:\` path and a UNC share)
+
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last). Screenshots and GIFs to add (none of the 1.7 features has one yet): Properties per file (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components), Entity Framework Reverse Engineer (the wizard's three pages), the Entity Framework forms (Add Migration with two DbContexts and the command line, Update Database's target list, EF6's Enable Migrations)
 
 ## 1.8 (stable: 1.7's fixes, and what 1.6 left)
@@ -113,7 +115,6 @@ Stretch:
 4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks
 5. [ ] **Code Cleanup like Visual Studio** (S-M): cleanup profiles and sorting usings (today `dotnet format` with `.editorconfig`)
 6. [ ] **One build for all selected tests** (S-M) instead of one per test project
-7. [ ] **Local folders as NuGet sources browsed in the manager** (S)
 
 Later:
 
