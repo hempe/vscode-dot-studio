@@ -31,6 +31,8 @@ export interface DotnetTaskDefinition extends vscode.TaskDefinition {
     readonly publishDir?: string;
     /** For publish: a container profile, which runs the SDK's PublishContainer target (a console app's publish ignores WebPublishMethod=Container) */
     readonly container?: boolean;
+    /** For build: more MSBuild properties (`-property:Name=value`), e.g. the F5 build of a .NET Framework app for x64 (#134) */
+    readonly properties?: readonly string[];
     /**
      * For publish: an Azure App Service profile, built into `publishDir` (then zip-deployed by the Publish tab): its own Web Deploy
      * step needs msdeploy.exe (Windows) and its Zip Deploy step the basic-auth password, so the profile publishes as FileSystem
@@ -82,7 +84,7 @@ export function createDotnetTask(
         scope,
         definition.profile ? `${action} ${targetName} (${definition.profile})` : `${action} ${targetName}`,
         DOTNET_TASK_TYPE,
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, buildOptionArgs(Settings.buildOptions()), definition.container === true, definition.azure === true), { cwd: path.dirname(target), env: BUILD_ENV }),
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(target), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {

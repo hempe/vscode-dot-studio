@@ -7,6 +7,8 @@ const env = {
     /** Exit code of the build task; undefined lets it never finish */
     buildExitCode: 0 as number | undefined,
     builds: [] as string[],
+    /** The definitions of the build tasks */
+    buildDefinitions: [] as any[],
     started: [] as { config: any; options: any }[],
     messages: [] as string[],
     /** Whether Mono and the Mono Debug extension are available */
@@ -33,6 +35,7 @@ jest.mock('vscode', () => {
             },
             executeTask: async (task: any) => {
                 env.builds.push(task.definition.target);
+                env.buildDefinitions.push(task.definition);
                 const execution = { task };
                 if (env.buildExitCode !== undefined) {
                     setTimeout(() => [...listeners].forEach(listener => listener({ execution, exitCode: env.buildExitCode })));
@@ -71,6 +74,13 @@ jest.mock('../../../../services/debug/devCert/devCertCheck', () => ({
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
 jest.mock('../../../../services/debug/launch/targetFramework', () =>
     require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+
+// F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
+const x64Debug = { targetPath: undefined as string | undefined, calls: 0 };
+jest.mock('../../../../services/debug/launch/x64Debug', () => ({
+    ...jest.requireActual('../../../../services/debug/launch/x64Debug'),
+    x64DebugTargetPath: async () => { x64Debug.calls++; return x64Debug.targetPath; },
+}));
 
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 
@@ -271,5 +281,61 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
 
         expect(env.started).toEqual([]);
         expect(env.messages).toEqual([expect.stringContaining('Set as Startup Project')]);
+    });
+});
+
+describe('DebugConfigService: Start New Instance of a .NET Framework app on Windows (the clr debugger, #134)', () => {
+    let appPath: string;
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const architecture = process.env.PROCESSOR_ARCHITECTURE;
+
+    beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        process.env.PROCESSOR_ARCHITECTURE = 'AMD64';
+        env.workspacePath = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'start-clr-')));
+        env.buildExitCode = 0;
+        env.builds = [];
+        env.buildDefinitions = [];
+        env.started = [];
+        env.messages = [];
+        x64Debug.calls = 0;
+        const dir = path.join(env.workspacePath, 'Legacy');
+        fs.mkdirSync(dir, { recursive: true });
+        appPath = path.join(dir, 'Legacy.csproj');
+        fs.writeFileSync(appPath, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework></PropertyGroup></Project>');
+        x64Debug.targetPath = path.join(dir, 'bin', 'Debug', 'net48', 'win-x64', 'Legacy.exe');
+    });
+
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', platform);
+        if (architecture === undefined) { delete process.env.PROCESSOR_ARCHITECTURE; } else { process.env.PROCESSOR_ARCHITECTURE = architecture; }
+        fs.rmSync(env.workspacePath, { recursive: true, force: true });
+    });
+
+    it('F5 on an app the SDK builds for x86 by itself: builds it for x64 into win-x64 and debugs that', async () => {
+        await DebugConfigService.startProject(appPath, false);
+
+        expect(env.buildDefinitions[0]).toEqual(expect.objectContaining({ action: 'build', target: appPath, properties: ['-property:RuntimeIdentifier=win-x64'] }));
+        expect(env.started[0].config).toEqual(expect.objectContaining({ type: 'clr', program: '${workspaceFolder}/Legacy/bin/Debug/net48/win-x64/Legacy.exe' }));
+    });
+
+    it('F5 on an app that needs no x64 build (Any CPU, or x86 the user chose): the normal build', async () => {
+        x64Debug.targetPath = undefined;
+        await DebugConfigService.startProject(appPath, false);
+
+        expect(env.buildDefinitions[0].properties).toBeUndefined();
+        expect(env.started[0].config).toEqual(expect.objectContaining({ type: 'clr', program: '${workspaceFolder}/Legacy/bin/Debug/net48/Legacy.exe' }));
+    });
+
+    it('Ctrl+F5 and an ARM64 machine: the normal build, not even asked', async () => {
+        await DebugConfigService.startProject(appPath, true);
+        process.env.PROCESSOR_ARCHITECTURE = 'ARM64';
+        await DebugConfigService.startProject(appPath, false);
+
+        expect(x64Debug.calls).toBe(0);
+        expect(env.buildDefinitions.map(definition => definition.properties)).toEqual([undefined, undefined]);
+        expect(env.started.map(start => start.config.program)).toEqual([
+            '${workspaceFolder}/Legacy/bin/Debug/net48/Legacy.exe', '${workspaceFolder}/Legacy/bin/Debug/net48/Legacy.exe',
+        ]);
     });
 });

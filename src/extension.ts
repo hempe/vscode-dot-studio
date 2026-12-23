@@ -58,6 +58,8 @@ import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
+import { ClrArchitectureTrackerFactory, ClrStartupProvider } from './services/debug/clrArchitecture';
+import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
@@ -157,6 +159,10 @@ export function activate(context: vscode.ExtensionContext) {
 
         // Let the solution provider handle the specific file change
         solutionWebviewProvider.handleFileChange(filePath, changeType);
+        // The startup project's file: F5 of a .NET Framework app may now build it for x64, or no longer (#134)
+        if (changeType === 'changed') {
+            DebugConfigService.startupProjectFileChanged(filePath);
+        }
         // A test project file changed (TargetFrameworks, its test packages): the Test Explorer looks at it again, without a build
         testExplorer?.projectFilesChanged([filePath]);
     };
@@ -499,6 +505,11 @@ export function activate(context: vscode.ExtensionContext) {
         // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
         vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
+        // F5 on a .NET Framework app that runs as a 32-bit or ARM64 process: the clr debugger debugs x64 only, we say why and what to change (#134)
+        vscode.debug.registerDebugAdapterTrackerFactory('clr', new ClrArchitectureTrackerFactory(folder => DebugConfigService.retryStartupForX64(folder))),
+        // Ctrl+F5 when F5 builds a .NET Framework app for x64: the normal build, as before; F5 on an x86 or Prefer32Bit the user
+        // chose: our message before the build, no session (#134)
+        vscode.debug.registerDebugConfigurationProvider('clr', new ClrStartupProvider({ startupBuild: () => DebugConfigService.startupBuild() })),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', async () => {
@@ -610,13 +621,13 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.tasks.onDidEndTaskProcess(event => {
             const task = event.execution.task;
             if ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action))
-                || task.name === 'StartupPreBuild') {
+                || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG) {
                 solutionWebviewProvider.refresh();
             }
             // A failed restore or build with a .nuget/NuGet.Config next to the solution: dotnet does not read it
             const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
             if (solutionPath && event.exitCode !== undefined && event.exitCode !== 0
-                && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild')) {
+                && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG)) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install

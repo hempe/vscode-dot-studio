@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+Unreleased.
+### Fixed
+- **F5 debugs a .NET Framework app the SDK builds for x86 by itself** ([#134](https://github.com/hempe/vscode-dot-studio/issues/134)): on Windows the C# extension's `clr` debugger debugs x64 processes only, and an SDK-style .NET Framework exe without a `PlatformTarget` is built for x86 when its NuGet packages bring native files, so F5 failed with *The .NET debugger can only debug x64 processes.* F5 (and Start New Instance) now builds such an app for x64 into a folder of its own (`bin/Debug/net48/win-x64/`, with `-property:RuntimeIdentifier=win-x64`, which also brings the x64 native files) and debugs that, as Visual Studio debugs it without a change to the project; nothing is written into the project, and Build and Ctrl+F5 stay as they were. Where the 32-bit process is your choice (`Prefer32Bit` true, `PlatformTarget` or the solution platform x86, a `RuntimeIdentifier`) or the machine is ARM64 (Any CPU runs as ARM64 there), F5 now stops before the debugger's error with a message that says what to set in the project file ([Run & Debug](docs/run-and-debug.md#net-framework-projects-on-windows)).
+
+## 1.6.0
 ## 1.7.0
 Unreleased.
 ### Added

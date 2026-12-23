@@ -123,6 +123,13 @@ describe('createDotnetTask mapping', () => {
         const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', configuration: 'Release' }) as any;
         expect(task.execution.args.slice(2, 4)).toEqual(['--configuration', 'Release']);
     });
+
+    test('a build with more properties: the F5 build of a .NET Framework app for x64 (#134)', () => {
+        env.solution = undefined;
+        const args = (createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', properties: ['-property:RuntimeIdentifier=win-x64'] }) as any).execution.args as string[];
+        expect(args).toContain('-property:RuntimeIdentifier=win-x64');
+        expect((createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj' }) as any).execution.args).not.toContain('-property:RuntimeIdentifier=win-x64');
+    });
 });
 
 describe('build options (Visual Studio: Tools > Options > Build and Run)', () => {
