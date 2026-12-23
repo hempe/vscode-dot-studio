@@ -40,7 +40,7 @@ saw Visual Studio's Hot Reload crash the same way when a UI build replaced `wwwr
 On Windows the watcher overflows during step 2 ("Too many changes at once"); at step 3 `dotnet watch` reports "File added" and
 crashes. On Linux (inotify, SDK 10.0.405 and 10.0.116) it runs on: the moved-in folder is not reported file by file, nothing overflows,
 and `late.txt` is reported as "File updated". The check also adds one file to `wwwroot` before the rounds, to see on Windows whether
-one added file is enough (see "Open question").
+one added file is enough: it is (see "One added file is enough").
 
 ## Cause (read in the sources, tag `v10.0.405` of dotnet/sdk, `main` of dotnet/roslyn)
 
@@ -77,7 +77,7 @@ re-evaluation, so `CaptureChangedFilesSnapshot` then calls `workspace.UpdateFile
 `ManagedCodeWorkspace.UpdateFileContentAsync` hands every change, `Add` included, to Roslyn's workspace: the assertion fires and
 `dotnet watch` ends ("An unexpected error occurred"). The same code is on `main` of both repositories today.
 
-The watcher's overflow is most likely not the cause but the circumstance: an `Add` survives to this point only when the file is not
+The watcher's overflow is not the cause but the circumstance (confirmed on Windows, below): an `Add` survives to this point only when the file is not
 in the last evaluation (`evaluationResult.Files`, which turns `Add` into `Update`) and the batch has no build file in it. After a
 whole `wwwroot` was swapped, every file in it is new to the evaluation.
 
@@ -97,11 +97,21 @@ and a test in `test/dotnet-watch.Tests` that adds a file to `wwwroot` of a runni
 files only). Optionally, in dotnet/roslyn, `UpdateFileContentAsync` skips an `Add` with a log line instead of throwing, so a
 caller's slip ends one update, not the whole session.
 
-## Open question
+## One added file is enough (Windows CI run 51439775004, SDK 10.0.405)
 
-Whether one file added to `wwwroot` (no overflow before it) is enough on Windows: by the code it should be. The check's watch part
-adds `early.txt` before its rounds and prints which of the two crashed (an `XFAIL` line per crash, with "after the watcher's 'Too
-many changes at once'" or "without" it).
+The check's watch part writes one file, `wwwroot/early.txt`, into the sample's untouched `wwwroot` 10 s after the app first answers,
+before any rounds. `dotnet watch` crashed on it with the same exception, and its output had no "Too many changes at once" before it:
+
+```
+XFAIL [dotnet watch] a single file added to wwwroot, before the rounds: dotnet watch crashed on an added file (Roslyn: Unexpected
+true in HotReloadMSBuildWorkspace.UpdateFileContentAsync, dotnet/sdk#55335), without "Too many changes at once" before it
+```
+
+So the minimal repro is: `dotnet watch` on any web app on Windows, then create a new file in `wwwroot` (a new `.css` or `.js` while
+working is enough). In the same run, `dotnet watch` started again then went through the three rounds and `late.txt` without a crash
+(`late.txt` reported as "File updated", static asset changes applied): whether an added file comes through as `Add` or as
+`Update` depends on how the events fall into a snapshot, so the crash is likely but not certain each time. On Linux both were
+reported as updates in our runs.
 
 ## Our side
 
