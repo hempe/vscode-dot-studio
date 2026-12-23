@@ -48,6 +48,7 @@
   "; use {0} instead": "; use {0} instead",
   "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.": "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.",
   "A C# extension is needed to debug projects and update namespaces. {0} is installed but turned off.": "A C# extension is needed to debug projects and update namespaces. {0} is installed but turned off.",
+  "A C# extension is needed to debug projects and update namespaces. {0} is not turned on in this VS Code profile: its page installs or enables it.": "A C# extension is needed to debug projects and update namespaces. {0} is not turned on in this VS Code profile: its page installs or enables it.",
   "A class library or a program.": "A class library or a program.",
   "A controller's name must end with 'Controller'.": "A controller's name must end with 'Controller'.",
   "A file or folder with the name '{0}' already exists in the destination folder. Do you want to replace it?": "A file or folder with the name '{0}' already exists in the destination folder. Do you want to replace it?",

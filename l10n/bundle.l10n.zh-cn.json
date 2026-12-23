@@ -48,6 +48,7 @@
   "; use {0} instead": "；请改用 {0}",
   "A C# extension is needed to debug projects and update namespaces. Install {0} or {1}.": "需要 C# 扩展才能调试项目并更新命名空间。请安装 {0} 或 {1}。",
   "A C# extension is needed to debug projects and update namespaces. {0} is installed but turned off.": "需要 C# 扩展才能调试项目并更新命名空间。{0} 已安装，但已被禁用。",
+  "A C# extension is needed to debug projects and update namespaces. {0} is not turned on in this VS Code profile: its page installs or enables it.": "需要 C# 扩展才能调试项目并更新命名空间。{0} 在此 VS Code 配置文件中未启用：可在其页面上安装或启用它。",
   "A class library or a program.": "类库或程序。",
   "A controller's name must end with 'Controller'.": "控制器名称必须以 'Controller' 结尾。",
   "A file or folder with the name '{0}' already exists in the destination folder. Do you want to replace it?": "目标文件夹中已存在名为“{0}”的文件或文件夹。是否替换？",
