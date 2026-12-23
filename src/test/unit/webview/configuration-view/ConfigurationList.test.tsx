@@ -16,7 +16,7 @@ describe('ConfigurationList', () => {
         const input = screen.getByLabelText('New configuration name') as HTMLInputElement;
         fireEvent.change(input, { target: { value: 'Staging' } });
         fireEvent.click(add);
-        expect(sent).toEqual([{ type: 'addConfiguration', name: 'Staging', copyFrom: 'Debug' }]);
+        expect(sent).toEqual([{ type: 'addConfiguration', name: 'Staging', copyFrom: 'Debug', createProjectConfigurations: true }]);
         expect(input.value).toBe('');
     });
 
@@ -24,7 +24,14 @@ describe('ConfigurationList', () => {
         const sent = setup(['Any CPU'], 'platform');
         fireEvent.change(screen.getByLabelText('New platform name'), { target: { value: 'x64' } });
         fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-        expect(sent).toEqual([{ type: 'addPlatform', name: 'x64', copyFrom: 'Any CPU' }]);
+        // Without "Create new project platforms" the projects stay on what they built in (only the solution changes)
+        fireEvent.click(screen.getByLabelText('Create new project platforms'));
+        fireEvent.change(screen.getByLabelText('New platform name'), { target: { value: 'x86' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(sent).toEqual([
+            { type: 'addPlatform', name: 'x64', copyFrom: 'Any CPU', createProjectPlatforms: true },
+            { type: 'addPlatform', name: 'x86', copyFrom: 'Any CPU', createProjectPlatforms: false },
+        ]);
     });
 
     it('renames with Enter and cancels with Escape', () => {
