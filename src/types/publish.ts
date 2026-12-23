@@ -1,6 +1,8 @@
 import type { ContainerSettings, FolderSettings } from '../services/build/publish/publishProfiles';
+import type { AzureBuildSettings, AzureSettings, AzureWebApp } from '../services/build/publish/azureProfiles';
+import type { AzureSubscription } from '../services/build/publish/azureArm';
 
-export type { ContainerSettings, FolderSettings };
+export type { ContainerSettings, FolderSettings, AzureBuildSettings, AzureSettings, AzureWebApp, AzureSubscription };
 
 /** A publish profile as the Publish tab shows it */
 export interface PublishProfileView {
@@ -21,6 +23,8 @@ export interface PublishProfileView {
     readonly image?: string;
     /** For `Container` profiles with a .tar.gz: the file */
     readonly archiveFile?: string;
+    /** For `Azure` profiles (Azure App Service) */
+    readonly azure?: AzureSettings;
 }
 
 export interface PublishInit {
@@ -57,12 +61,23 @@ export type PublishRequest =
     | { readonly type: 'openProfile'; readonly profile: string }
     | { readonly type: 'openFolder'; readonly profile: string }
     | { readonly type: 'copyImageName'; readonly profile: string }
-    | { readonly type: 'browseFolder'; readonly current: string };
+    | { readonly type: 'browseFolder'; readonly current: string }
+    /** Who is signed in to Azure and their subscriptions; `interactive` asks to sign in when nobody is */
+    | { readonly type: 'azureSignIn'; readonly interactive: boolean }
+    | { readonly type: 'azureApps'; readonly subscriptionId: string }
+    | { readonly type: 'createAzureProfile'; readonly app: AzureWebApp; readonly configuration: string }
+    | { readonly type: 'saveAzureSettings'; readonly profile: string; readonly settings: AzureBuildSettings }
+    | { readonly type: 'openSite'; readonly profile: string };
 
 /** Extension → webview */
 export type PublishMessage =
     | { readonly type: 'init'; readonly payload: PublishInit }
-    | { readonly type: 'publishing'; readonly profile: string }
-    | { readonly type: 'published'; readonly profile: string; readonly succeeded: boolean }
+    /** `step`: what an Azure publish is doing (signing in, building, deploying, Kudu's progress) */
+    | { readonly type: 'publishing'; readonly profile: string; readonly step?: string }
+    /** Azure: `siteUrl` of the app published to; `reason` why it failed */
+    | { readonly type: 'published'; readonly profile: string; readonly succeeded: boolean; readonly siteUrl?: string; readonly reason?: string }
+    /** `account` undefined: nobody is signed in (`error` when signing in or listing failed) */
+    | { readonly type: 'azureAccount'; readonly account?: string; readonly source?: 'vscode' | 'azureCli'; readonly subscriptions: AzureSubscription[]; readonly error?: string }
+    | { readonly type: 'azureApps'; readonly subscriptionId: string; readonly apps: AzureWebApp[]; readonly error?: string }
     | { readonly type: 'folderPicked'; readonly path: string }
     | { readonly type: 'error'; readonly message: string };
