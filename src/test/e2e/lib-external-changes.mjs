@@ -1,7 +1,7 @@
 // Helpers of the checks of changes made outside VS Code (#140): check-external-changes.mjs and check-external-wwwroot.mjs. The tree's rows
 // below a folder against the folder on disk, and the Error List's rows.
 import { readdirSync } from 'node:fs';
-import { runCommand } from './lib.mjs';
+import { runCommand, terminalText } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 /** The tree's rows in order: name and indentation */
@@ -64,4 +64,19 @@ export async function openErrorList(win, seconds = 120) {
         const cells = [...row.querySelectorAll('td')].map(td => td.textContent.trim());
         return `${cells[1]} ${cells.find(text => /\.(cs|razor|cshtml)$/.test(text)) ?? ''}`.trim();
     })).catch(() => [])).sort();
+}
+
+/**
+ * Waits until the task in the terminal has ended (its last line says so), at most `seconds`; true when it has. The Error List shows a
+ * build's errors while `dotnet build` still runs (on Windows several seconds longer, MSBuild's nodes): Ctrl+Shift+B pressed then finds the
+ * build task active and VS Code asks "Select an instance to terminate" instead of building (run 51406055635)
+ */
+export async function taskEnded(win, seconds = 120) {
+    const deadline = Date.now() + seconds * 1000;
+    while (Date.now() < deadline) {
+        const last = (await terminalText(win)).trim().split('\n').pop() ?? '';
+        if (/Terminal will be reused|press any key to close/i.test(last)) return true;
+        await win.waitForTimeout(500);
+    }
+    return false;
 }

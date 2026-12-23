@@ -16,7 +16,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText } from './lib.mjs';
-import { treeMatchesDisk, openErrorList } from './lib-external-changes.mjs';
+import { treeMatchesDisk, openErrorList, taskEnded } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 
 const FILES = Number(process.env.FILES ?? 300);
@@ -225,6 +225,15 @@ try {
             await rounds('dotnet watch', { showAllFiles: false });
             const output = await terminalText(win);
             console.log(`NOTE  [dotnet watch] its last lines: ${output.trim().split('\n').slice(-6).join(' | ').slice(0, 600)}`);
+            if (/exited with code|Exception/.test(output)) {
+                // dotnet watch ended: its whole buffer (the rows on the screen are only the end of the stack trace), from the exception on
+                await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
+                await runCommand(win, 'Terminal: Select All').catch(() => {});
+                await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+                const all = (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')).split(/\r?\n/);
+                const first = all.findIndex(line => /Exception|Unhandled|error/i.test(line));
+                console.log(`NOTE  [dotnet watch] it ended; its output from the first error on:\n${all.slice(Math.max(0, first - 5), first + 40).map(line => `        ${line}`).join('\n')}`);
+            }
         } finally {
             await clearToasts(win);
             const tab = win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first();
@@ -243,6 +252,8 @@ try {
         writeFileSync(broken, 'namespace Shop.Web.Services;\n\npublic class Broken\n{\n    public int Value = 42;\n}\n');
         const dll = join(web, 'bin/Debug/net10.0/Shop.Web.dll');
         const before = existsSync(dll) ? statSync(dll).mtimeMs : 0;
+        // the first build lists its error before it ends: Ctrl+Shift+B while it runs would ask which instance to terminate
+        if (!await taskEnded(win, 240)) throw new Error('the first build did not end within 240 s');
         await win.keyboard.press('Control+Shift+b');
         await checkEventually('the build after the fix succeeds (Shop.Web.dll written)', () => existsSync(dll) && statSync(dll).mtimeMs > before, Boolean, { timeout: 240000 });
         // (Shop.Core is up to date, so its two warnings may or may not be listed again)
