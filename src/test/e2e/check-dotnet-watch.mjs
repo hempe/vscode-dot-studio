@@ -303,7 +303,7 @@ try {
         let now;
         const restarted = await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before || await waitsForAFix(), 180) && now?.pid > 0 && now.pid !== before;
         // #114: how long the restart takes (Windows CI: the bigger Shop.Web is built again), and what dotnet watch said when it did not
-        console.log(`      the rude edit's restart: ${restarted ? `${Math.round((Date.now() - edited) / 1000)} s` : 'not within 180 s'}`);
+        console.log(`      the rude edit's restart: ${restarted ? `${Math.round((Date.now() - edited) / 1000)} s` : 'none (dotnet watch waits for a fix, or 180 s passed)'}`);
         const lockedByWatch = !restarted && await lockedByDotnetWatch();
         const known = knownIf(lockedByWatch);
         known('a new process serves the page', restarted, `${before} -> ${now?.pid}; the terminal: ${(await terminalText(win)).slice(-2500)}`);
