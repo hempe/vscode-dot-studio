@@ -28,7 +28,7 @@ import { userInfo } from 'node:os';
 import { createHash } from 'node:crypto';
 import { prepareWorkspace, isolateHome, sh, startFeed, startServer, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
     waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath, readText, waitForFileContent, waitForJsonFile,
-    findFrame, answerFileDialog, userNuGetConfig } from './lib.mjs';
+    findFrame, answerFileDialog, userNuGetConfig, samePath } from './lib.mjs';
 import { launch, until, openTab, search, selectPackage, packageRow, text, closeEditors, prepareCpm, FEED, button, projectVersions } from './cpm-lib.mjs';
 
 const basic = (user, password) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
@@ -528,14 +528,15 @@ await part('folder', async () => {
         await answerFileDialog(win, picked);
         const address = manager.getByPlaceholder('https://.../index.json or a folder');
         const typed = async () => (await address.inputValue().catch(() => '')).replace(/[\\/]+$/, '');
-        check('Browse... puts the picked folder into the address', await until(win, async () => await typed() === picked, 20), await typed());
+        // VS Code's dialog gives the drive letter in lower case on Windows (Uri.fsPath: c:\...); NuGet reads either
+        check('Browse... puts the picked folder into the address', await until(win, async () => samePath(await typed(), picked), 20), await typed());
         await manager.getByPlaceholder('Name', { exact: true }).fill('Picked');
         await button(manager, 'Add').click();
         const userConfig = userNuGetConfig(home);
-        check('Add saves the folder to the user\'s NuGet.Config', await until(win, async () => existsSync(userConfig) && readText(userConfig).includes(picked), 60), existsSync(userConfig) ? readText(userConfig) : 'no user NuGet.Config');
+        check('Add saves the folder to the user\'s NuGet.Config', await until(win, async () => existsSync(userConfig) && readText(userConfig).toLowerCase().includes(picked.toLowerCase()), 60), existsSync(userConfig) ? readText(userConfig) : 'no user NuGet.Config');
         // The solution's nuget.config clears the other configs' sources (<clear />): the user's source does not apply here, as in NuGet; before the
         // fix dotnet wrote it into that nuget.config instead
-        check('and not into the solution\'s nuget.config', !readText(join(dir, 'nuget.config')).includes(picked), readText(join(dir, 'nuget.config')));
+        check('and not into the solution\'s nuget.config', !readText(join(dir, 'nuget.config')).toLowerCase().includes(picked.toLowerCase()), readText(join(dir, 'nuget.config')));
         await manager.getByPlaceholder('Name', { exact: true }).fill('Picked Here');
         await manager.getByPlaceholder(/index\.json or a folder/).fill(picked);
         await manager.getByLabel('Where to save the source').click();

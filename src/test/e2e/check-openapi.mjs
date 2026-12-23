@@ -16,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowsNamed, contextMenu, contextMenuOn, menuLabels, pickQuick, quickItems,
-    modal, waitForToast, clearToasts, editorTabs, answerFileDialog, sh, part, settle, startServer, check, findFrame,
+    modal, waitForToast, clearToasts, editorTabs, answerFileDialog, sh, part, settle, startServer, check, findFrame, samePath
 } from './lib.mjs';
 
 const ws = prepareFixture('openapi');
@@ -162,7 +162,7 @@ try {
         await f.getByRole('button', { name: 'Browse...' }).click();
         await answerFileDialog(win, file('api/petstore.json'));
         await f.locator('#source').waitFor();
-        check('Browse... puts the chosen file in the form', await until(async () => (await f.locator('#source').inputValue({ timeout: 5000 })) === file('api/petstore.json'), 10),
+        check('Browse... puts the chosen file in the form', await until(async () => samePath(await f.locator('#source').inputValue({ timeout: 5000 }), file('api/petstore.json')), 10),
             `${await f.locator('#source').inputValue({ timeout: 5000 }).catch(e => e.message)} (expected ${file('api/petstore.json')})`);
         await finish(f);
         await f.locator('[role=alert]').waitFor({ timeout: 30000 }).catch(() => {});
