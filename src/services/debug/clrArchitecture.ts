@@ -6,6 +6,7 @@ import { promisify } from 'util';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { parseJsonc } from '../../core/jsonc';
+import { BACKGROUND_MSBUILD_ARGS } from '../build/buildOptions';
 import { STARTUP_PREBUILD_NO_DEBUG, evaluationArgs, isX64DebugProgram, parseGetProperty, withoutDebuggingStartup } from './launch/x64Debug';
 
 const log = logger('clrArchitecture');
@@ -220,7 +221,7 @@ export interface StartupBuild {
 /** chosenClrRefusal of the project as the startup build builds it: an MSBuild evaluation (no restore, no target), about a second */
 export async function evaluateChosenRefusal(build: StartupBuild): Promise<ClrDebugRefusal | undefined> {
     const { stdout } = await execFileAsync('dotnet', [
-        'msbuild', build.projectPath, '-nologo', ...CHOSEN_PLATFORM_PROPERTIES.map(name => `-getProperty:${name}`),
+        'msbuild', build.projectPath, '-nologo', ...BACKGROUND_MSBUILD_ARGS, ...CHOSEN_PLATFORM_PROPERTIES.map(name => `-getProperty:${name}`),
         ...evaluationArgs(build.configuration, build.framework, build.platform),
     ], { cwd: path.dirname(build.projectPath), timeout: 60000 });
     const properties = parseGetProperty(stdout, CHOSEN_PLATFORM_PROPERTIES);
