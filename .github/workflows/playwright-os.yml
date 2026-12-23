@@ -106,8 +106,13 @@ jobs:
         env:
           PW_SHOTS: ${{ github.workspace }}/pw-shots
           PW_LOG: ${{ inputs.log }}
+        # The step ends 3 minutes after the check's budget even when run-check.mjs does not (check-aspire.mjs on Windows ran into the job's
+        # limit twice, runs 51186640461 and 51203784118, and the cancelled job kept no log); the job's limit is 5 minutes later, so the
+        # screenshots and the log are kept. /usr/bin/timeout: Git Bash's on Windows, not Windows' own timeout.exe
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1600x1000x24' node run-check.mjs "${{ matrix.check }}"; else node run-check.mjs "${{ matrix.check }}"; fi
+          minutes=$(node -p "const b = require('./budgets.json'); b[process.argv[1]] ?? b.default" "${{ matrix.check }}")
+          if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
+          /usr/bin/timeout -k 30s "$((minutes + 3))m" "${xvfb[@]}" node run-check.mjs "${{ matrix.check }}"
 
       # Also after a cancel (the job's time limit): the screenshots then show where the check stopped (over its budget: pw-budget-<check>.png)
       # With a log level (PW_LOG) also when it passed: the logs of the windows (lib.mjs copies them into pw-shots/logs-<n>)
