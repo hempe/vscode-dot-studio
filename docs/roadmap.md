@@ -68,6 +68,15 @@ Like 1.6 after 1.5: no new features, the fixes for what comes up in 1.7 and the 
 - [ ] **CI that means something**: a red run is a real failure. In 1.5 and 1.6: `findAspireCli` fixed (1.5), the central package files EBUSY test runs in real time (043b28bc), `captureScenes.test.ts` skipped on Windows like `capture.sh` (it failed in run 51138561664). Still to show: the share of red runs that are real failures, counted over the runs of 1.7 and 1.8 (macOS runs only for pull requests now)
 - [ ] **[#129](https://github.com/hempe/vscode-dot-studio/issues/129)** (an older Solution Explorer view's disposal drops the newer one's active-editor listener; not seen by a user): fixed on the `1.9` branch (c982b8d1), not in 1.6; ships with 1.9, or is picked into 1.8 if a user meets it
 
+The bugs reported after 1.6.0, fixed on `1.8` (merged 2026-12-23, each with its unit tests and its Playwright check, run once more on the merged `1.8`; the issues are closed at the release with "fixed in 1.8.0"):
+
+- [x] **[#135](https://github.com/hempe/vscode-dot-studio/issues/135) Set as Startup Project on every project, [#136](https://github.com/hempe/vscode-dot-studio/issues/136) a solution file opened in a window with another folder opens a new window** (merge 22c64f57; check-status-bar-startup, check-open-solution-file)
+- [x] **[#137](https://github.com/hempe/vscode-dot-studio/issues/137) Error List row menu with Copy, [#138](https://github.com/hempe/vscode-dot-studio/issues/138) the code and URLs as links** (merge 02a67b03; check-error-list)
+- [x] **[#140](https://github.com/hempe/vscode-dot-studio/issues/140) changes made outside VS Code reach the Solution Explorer, Reload Project reads the project again** (merge ff2ad88e; check-external-changes)
+- [x] **[#141](https://github.com/hempe/vscode-dot-studio/issues/141) the Solution Explorer's toolbar stays one line on a narrow side bar** (merge 600baefe; check-explorer-location)
+- [x] **[#142](https://github.com/hempe/vscode-dot-studio/issues/142) opening a folder opens only a solution directly in it** (merge fff1b187; check-finding-solutions)
+- [ ] **[#134](https://github.com/hempe/vscode-dot-studio/issues/134)** (`fix/134-net4x-anycpu`): merged once its Windows run has passed
+
 ## 1.9: architecture and tests (decided 2026-12-20)
 
 A big testing pre-release, no new features: the architecture review's plan and all 29 findings of the deep review (`docs/superpowers/plans/2026-12-20-architecture-review.md` and `2026-12-20-architecture-findings.md` (branch `docs/architecture-review`)), so that a change in one feature needs that feature's tests, not the whole suite. It starts early, as soon as 1.7's features are built. Every step leaves the product working (no big bang) and is covered by tests before the next one; the full Playwright run on Linux and Windows stays green after each. 1.10 (stable) follows with its fixes, then 2.0.
