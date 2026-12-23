@@ -31,7 +31,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-dependencies error-list tests publish project-properties gif-nuget gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-central-packages gif-grpc gif-change-signature gif-unload-reload startup-project build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter gif-code-coverage resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values}"
+SCENES="${SCENES:-dependencies error-list tests publish project-properties gif-nuget gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-central-packages gif-grpc gif-change-signature gif-unload-reload startup-project build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter gif-code-coverage resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
@@ -884,64 +884,151 @@ if wants gif-convert-cpm; then (
     sleep 5
 ) & scene_wait gif-convert-cpm; fi
 
-if wants gif-entity-framework; then (
-    scene_start gif-entity-framework
-    # Shop.Web gets a second migration (AddOrders) next to the sample's InitialCreate, in the work copy only:
-    # Shop.Web is put back and the packages restored afterwards. Needs nuget.org
+# The Entity Framework scenes: Shop.Web's menu > Entity Framework (313 px below the row, see shop_web_menu); the submenu's
+# first entry, Reverse Engineer..., is level with it, then a separator (11 px) and Add Migration..., List Migrations...,
+# Update Database..., Generate SQL Script... (24 px apart). Each command opens its form in an editor tab.
+# ef_form <row y> <entry below the separator: 0 Add Migration..., 2 Update Database...> [offset of Entity Framework]
+ef_form() {
+    local menu=$(( $1 + ${3:-313} ))
+    click 165 "$1" 3; pause 1.5
+    click 260 "$menu"; pause 1.5
+    click 560 $(( menu + 24 + 11 + $2 * 24 )); pause 2
+}
+# Shop.Web's model gets an Orders table (OrderRecord), in the work copy only; ef_put_back puts Shop.Web back and restores it
+ef_model_change() {
     cp -r "$SOLUTION/src/Shop.Web" "$WORK/Shop.Web.orig"
-    web="$SOLUTION/src/Shop.Web"
-    # The sample has ShopDbContext (Customers), the InitialCreate migration and dotnet-ef in its tool manifest
+    local web="$SOLUTION/src/Shop.Web"
     (cd "$SOLUTION" && dotnet tool restore >/dev/null)
     sed -i 's|^    public DbSet<Customer> Customers => Set<Customer>();|&\n    public DbSet<OrderRecord> Orders => Set<OrderRecord>();|' "$web/Data/ShopDbContext.cs"
     printf '\npublic class OrderRecord\n{\n    public int Id { get; set; }\n    public int CustomerId { get; set; }\n    public decimal Total { get; set; }\n}\n' >> "$web/Data/ShopDbContext.cs"
-    (cd "$web" && dotnet restore -v q >/dev/null && dotnet ef migrations add AddOrders >/dev/null)
+    # Built, so the form's search for the DbContexts (dotnet ef dbcontext list builds the project) takes a moment only
+    (cd "$web" && dotnet build -v q -nologo >/dev/null)
+}
+ef_put_back() {
+    command "View: Close All Editors" 1
+    command "Terminal: Kill All Terminals" 2
+    command "Notifications: Clear All Notifications" 1
+    rm -rf "$SOLUTION/src/Shop.Web"
+    cp -r "$WORK/Shop.Web.orig" "$SOLUTION/src/Shop.Web"
+    rm -rf "$WORK/Shop.Web.orig"
+    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
     sleep 5
+}
+
+if wants gif-entity-framework; then (
+    scene_start gif-entity-framework
+    # Add Migration... on Shop.Web, whose model has a new table: the form (its DbContext found), a name typed and the command
+    # line following it; Run builds and scaffolds AddOrders in the terminal, and its files appear under Migrations.
+    # Needs nuget.org
+    ef_model_change
+    sleep 3
     reset
     command "Notifications: Clear All Notifications" 1
     close_panel
-    tree_focus; tree_open Contoso src
+    tree_focus; tree_open Contoso src Shop.Web Migrations
     y="$(shop_web_y)"
     xdotool mousemove 1000 600; pause 2
     record_start
     pause 1
-    # Shop.Web's menu > Entity Framework (313 px below the row, see shop_web_menu) > Generate SQL Script... (the fifth entry:
-    # Add Migration..., List Migrations, Update Database, Update Database to Migration..., Generate SQL Script...)
-    click 165 "$y" 3; pause 1.5
-    click 260 $(( y + 313 )); pause 1.5
-    click 560 $(( y + 313 + 4 * 24 )); pause 2
-    # dotnet ef lists the DbContexts and migrations (a few seconds, shown at the start only): left out of the GIF
-    record_pause; sleep 7; record_start
+    ef_form "$y" 0
+    debug_shot ef-gif-1
+    # dotnet ef looks for the DbContexts (it builds Shop.Web): left out of the GIF
+    record_pause; sleep 15; record_start
+    debug_shot ef-gif-2
     pause 1
-    # From (initial), To the last migration, not idempotent: the script opens in an unsaved SQL editor
-    key Return; pause 1.5
-    key Return; pause 1.5
-    key Return; pause 3.5
-    # Update Database to Migration...: the migrations with applied / not applied; InitialCreate runs in the terminal
-    click 165 "$y" 3; pause 1.5
-    click 260 $(( y + 313 )); pause 1.5
-    click 560 $(( y + 313 + 3 * 24 )); pause 1
-    record_pause; sleep 8; record_start
-    pause 1.5
-    key Down; pause 1; key Return; pause 6
-    # Again (the menu left out): InitialCreate is applied now
-    record_pause
-    click 165 "$y" 3; pause 1.5
-    click 260 $(( y + 313 )); pause 1.5
-    click 560 $(( y + 313 + 3 * 24 )); sleep 9
-    record_start
-    pause 3
+    # The name field has the focus: the command line follows the name
+    type_text "AddOrders"; pause 2
+    hold 2.5
+    debug_shot ef-gif-3
+    # Run (below the command line, at the right): the form closes, the build and dotnet ef run in the terminal (left out
+    # while they run)
+    xdotool mousemove 1552 488; hold 0.8
+    click 1552 488; pause 3
+    record_pause; sleep 25; record_start
+    debug_shot ef-gif-4
+    xdotool mousemove 1000 600
+    hold 4
     record_stop entity-framework
-    key Escape; pause 1
-    # The script is an unsaved editor: closed without its save question (which would ask for a file)
-    click 1000 300; command "View: Revert and Close Editor" 2
-    command "View: Close All Editors" 1
-    command "Terminal: Kill All Terminals" 2
-    command "Notifications: Clear All Notifications" 1
-    rm -rf "$web"
-    cp -r "$WORK/Shop.Web.orig" "$web"
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
-    sleep 5
+    ef_put_back
 ) & scene_wait gif-entity-framework; fi
+
+if wants entity-framework-add-migration; then (
+    scene_start entity-framework-add-migration
+    ef_model_change
+    sleep 3
+    reset
+    command "Notifications: Clear All Notifications" 1
+    close_panel
+    tree_focus; tree_open Contoso src
+    ef_form "$(shop_web_y)" 0
+    wait_editor entity-framework-add-migration || exit 1
+    # The DbContext found (dotnet ef dbcontext list), then the name and its command line
+    sleep 15
+    type_text "AddOrders"; pause 5
+    command "Notifications: Clear All Notifications" 1
+    click 1100 278; xdotool mousemove 1000 990; pause 1
+    # The form down to Run
+    shot entity-framework-add-migration 1600x530+0+0
+    ef_put_back
+) & scene_wait entity-framework-add-migration; fi
+
+if wants entity-framework-update-database; then (
+    scene_start entity-framework-update-database
+    # Two migrations, InitialCreate applied to shop.db and AddOrders not: the target list says which
+    ef_model_change
+    (cd "$SOLUTION/src/Shop.Web" && dotnet ef migrations add AddOrders >/dev/null && dotnet ef database update InitialCreate >/dev/null)
+    sleep 3
+    reset
+    command "Notifications: Clear All Notifications" 1
+    close_panel
+    tree_focus; tree_open Contoso src
+    ef_form "$(shop_web_y)" 2
+    wait_editor entity-framework-update-database || exit 1
+    # The DbContext and the migrations (dotnet ef migrations list connects to shop.db)
+    sleep 20
+    debug_shot ef-update-1
+    command "Notifications: Clear All Notifications" 1
+    # The Target migration list open (the pointer leaves it: no option under it is highlighted)
+    click 1100 278; pause 1.5
+    xdotool mousemove 1000 990; pause 1
+    shot entity-framework-update-database 1600x530+0+0
+    key Escape
+    ef_put_back
+) & scene_wait entity-framework-update-database; fi
+
+if wants entity-framework-6; then (
+    scene_start entity-framework-6
+    reset
+    # A copy of src/__fixtures__/entity-framework-6 (Shop.Ef6: EF6 on net10.0) with a NuGet packages folder of its own in the
+    # work folder (the command line names the ef6 of the EntityFramework package, else in the home folder), built
+    # beforehand. Enable Migrations... on Shop.Ef6, then the window goes back to Contoso
+    cp -r "$REPO/src/__fixtures__/entity-framework-6" "$WORK/Shop6"
+    printf '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <config>\n    <add key="globalPackagesFolder" value="%s" />\n  </config>\n</configuration>\n' \
+        "$WORK/packages" > "$WORK/Shop6/nuget.config"
+    (cd "$WORK/Shop6" && dotnet build Shop6.slnx -v q -nologo >/dev/null)
+    open_folder "$WORK/Shop6"
+    pause 5
+    # Rows: 0 Shop6, 1 Shop.Both, 2 Shop.Ef6 (the solution starts closed)
+    click 200 "$TREE_TOP"; pause 3
+    debug_shot ef6-1
+    y="$(row_y 2)"
+    click 165 "$y" 3; pause 1.5
+    debug_shot ef6-2
+    click 260 $(( y + 313 )); pause 1.5
+    debug_shot ef6-3
+    # Enable Migrations... (after Add Migration..., List Migrations..., Update Database..., Generate SQL Script...)
+    click 560 $(( y + 313 + 24 + 11 + 4 * 24 )); pause 2
+    wait_editor entity-framework-6 || exit 1
+    # The DbContext found, then the command line of the package's ef6
+    sleep 15
+    command "Notifications: Clear All Notifications" 1
+    xdotool mousemove 1000 990; pause 1
+    # The form down to Run
+    shot entity-framework-6-enable-migrations 1600x690+0+0
+    command "View: Close All Editors" 1
+    close_panel
+    open_folder "$SOLUTION"
+) & scene_wait entity-framework-6; fi
 
 if wants gif-extract-class; then (
     scene_start gif-extract-class

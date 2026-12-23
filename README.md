@@ -179,7 +179,7 @@ Projects that reference Entity Framework Core or Entity Framework 6 get an **Ent
 
 Database-first like EF Core Power Tools: **Reverse Engineer...** on any C# project is a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and Power Tools' options. It generates the DbContext and entity classes with Power Tools' own engine (`efcpt`) and keeps the choices in Power Tools' `efpt.config.json`, so Visual Studio and VS Code users share one configuration; **Refresh from Database** generates the code again.
 
-![Generate SQL Script... opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations and which are applied](docs/images/entity-framework.gif)
+![Add Migration... opens its form; the migration name goes into the command line, Run scaffolds the migration in the terminal and its files appear in the tree](docs/images/entity-framework.gif)
 
 [Entity Framework](docs/entity-framework.md)
 
