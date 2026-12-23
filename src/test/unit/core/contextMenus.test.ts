@@ -1,5 +1,6 @@
-import { applyMenuContributions, buildMenuContributions, buildMenuReference, contextMenus, flagMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM, MSBUILD_PROJECT, msbuildProjectOffers } from '../../../core/contextMenus';
+import { applyMenuContributions, buildMenuContributions, buildMenuNls, buildMenuReference, errorListMenuCommands, ERROR_LIST_COMMAND_PREFIX, ERROR_LIST_HAS_HELP, ERROR_LIST_ROW_SECTION, ERROR_LIST_VIEW_ID, contextMenus, flagMenus, menuCommands, MenuCommandAction, submenus, testProjectMenus, INCLUDED_ITEM, EXCLUDED_ITEM, MSBUILD_PROJECT, msbuildProjectOffers } from '../../../core/contextMenus';
 import { NodeType } from '../../../types';
+import { ERROR_LIST_ROW_SECTION as ROW_SECTION_OF_THE_ROWS, ErrorListRowContext } from '../../../types/errorList';
 
 const packageJson = require('../../../../package.json');
 const fs = require('fs');
@@ -389,6 +390,53 @@ describe('contextMenus', () => {
         expect(project).toContain('**In test projects**');
         expect(reference).toContain('| Delete | Delete (macOS: Cmd+Backspace) |');
         expect(reference).not.toContain('## temporary');
+    });
+});
+
+describe('Error List row menu (issue #137)', () => {
+    const entries = () => buildMenuContributions().webviewContext.filter(entry => entry.command?.startsWith(ERROR_LIST_COMMAND_PREFIX));
+    const titleOf = (command: string) => errorListMenuCommands[command.slice(ERROR_LIST_COMMAND_PREFIX.length) as keyof typeof errorListMenuCommands].title;
+
+    test('offers Copy, Show Error Help and Go To Location on Error List rows, in that order', () => {
+        expect(entries().map(entry => titleOf(entry.command!))).toEqual(['Copy', 'Show Error Help', 'Go To Location']);
+        for (const entry of entries()) {
+            expect(entry.when).toMatch(new RegExp(`^webviewId == '${ERROR_LIST_VIEW_ID.replace('.', '\\.')}' && webviewSection == '${ERROR_LIST_ROW_SECTION}'`));
+        }
+    });
+
+    test('the menu is for the section and key the rows set (types/errorList.ts)', () => {
+        expect(ERROR_LIST_ROW_SECTION).toBe(ROW_SECTION_OF_THE_ROWS);
+        const context: Record<keyof ErrorListRowContext, unknown> = { webviewSection: 0, errorListRowId: 0, errorListHasHelp: 0, preventDefaultContextMenuItems: 0 };
+        expect(Object.keys(context)).toContain(ERROR_LIST_HAS_HELP);
+    });
+
+    test('Show Error Help only on rows with a help link', () => {
+        const help = entries().find(entry => entry.command === `${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`)!;
+        expect(help.when).toMatch(new RegExp(` && ${ERROR_LIST_HAS_HELP}$`));
+        expect(entries().filter(entry => entry.when.includes(ERROR_LIST_HAS_HELP))).toHaveLength(1);
+    });
+
+    test('its commands are contributed, hidden from the command palette, titled in package.nls.json, and get no key binding (Ctrl+C is the page\'s copy)', () => {
+        const ids = Object.keys(errorListMenuCommands).map(action => ERROR_LIST_COMMAND_PREFIX + action);
+        const contributions = buildMenuContributions();
+        expect(contributions.commands.filter(c => ids.includes(c.command)).map(c => c.title)).toEqual(ids.map(id => `%command.${id}.title%`));
+        expect(contributions.commandPalette.filter(c => ids.includes(c.command))).toEqual(ids.map(command => ({ command, when: 'false' })));
+        expect(contributions.keybindings.filter(k => ids.includes(k.command))).toEqual([]);
+        const nls = buildMenuNls();
+        expect(ids.map(id => nls[`command.${id}.title`])).toEqual(['Copy', 'Show Error Help', 'Go To Location']);
+    });
+
+    test('keeps the hand-written Error List commands (Show Error List)', () => {
+        const generated = applyMenuContributions({ contributes: { commands: [{ command: 'shinobi.errorList.show', title: 'x' }], menus: {} } });
+        expect(generated.contributes.commands).toContainEqual({ command: 'shinobi.errorList.show', title: 'x' });
+    });
+
+    test('is in the menu reference with Ctrl+C on Copy', () => {
+        const reference = buildMenuReference();
+        const section = reference.slice(reference.indexOf('## Error List\n'));
+        expect(section).toMatch(/\| Copy \| Ctrl\+C \(macOS: Cmd\+C\) \|/);
+        expect(section).toContain('| Show Error Help |  |');
+        expect(section).toContain('| Go To Location |  |');
     });
 });
 

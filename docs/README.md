@@ -7,7 +7,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Getting started](#getting-started) | Install, open a solution, build, run, test |
 | [Visual Studio comparison](visual-studio-comparison.md) | Feature by feature: what is supported, what works differently, what is not planned and why |
 | [Solution Explorer](solution-explorer.md) | The tree, toolbar, keys, Dependencies, errors in the tree |
-| [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer, command by command |
+| [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer and the Error List, command by command |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | This extension's keys, and Visual Studio's keys in VS Code |
 | [Project Properties](project-properties.md) | The Properties tab of a project: Application, Build, Package and Debug (launch profiles), where each value comes from, Override here and Clear |
 | [Run & Debug](run-and-debug.md) | Startup project, several startup projects, launch profiles, Debug/Release, F5, Ctrl+F5, Start New Instance, Blazor WebAssembly, .NET Aspire, Attach to Process, Hot Reload, HTTPS development certificate, break on specific exceptions, variable values in the editor |

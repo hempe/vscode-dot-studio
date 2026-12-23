@@ -10,6 +10,8 @@ import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
 import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
+import { ERROR_LIST_COMMAND_PREFIX } from './core/contextMenus';
+import type { ErrorListRowContext } from './types/errorList';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
@@ -544,6 +546,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
         vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
         vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
+        // The Error List's row menu (core/contextMenus.ts): the row's data-vscode-context is the argument
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}copy`, (row?: ErrorListRowContext) => errorList.copy(row)),
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`, (row?: ErrorListRowContext) => errorList.showErrorHelp(row)),
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}goToLocation`, (row?: ErrorListRowContext) => errorList.goToLocation(row)),
         // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
         vscode.commands.registerCommand('shinobi.errorList.show', async () => await explainNoFolder('errorList', context.globalState)
             || await explainNoDotnetFiles()

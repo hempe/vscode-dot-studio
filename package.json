@@ -1167,6 +1167,21 @@
         "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
         "title": "%command.shinobi.solutionExplorer.addToProject.addServiceReference.title%",
         "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.copy",
+        "title": "%command.shinobi.errorList.copy.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.showErrorHelp",
+        "title": "%command.shinobi.errorList.showErrorHelp.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.goToLocation",
+        "title": "%command.shinobi.errorList.goToLocation.title%",
+        "category": ".NET"
       }
     ],
     "submenus": [
@@ -1936,6 +1951,21 @@
           "group": "02_group@2"
         },
         {
+          "command": "shinobi.errorList.copy",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow'",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.errorList.showErrorHelp",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow' && errorListHasHelp",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.errorList.goToLocation",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow'",
+          "group": "02_group@1"
+        },
+        {
           "command": "shinobi.nuget.blockUpdates",
           "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && !nugetUpdatesBlocked",
           "group": "01_updates@1"
@@ -2392,6 +2422,18 @@
         },
         {
           "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.copy",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.showErrorHelp",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.goToLocation",
           "when": "false"
         }
       ],

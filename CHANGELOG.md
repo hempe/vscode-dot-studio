@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+Unreleased.
+### Fixed
+- **Error List: a context menu of its own, with Copy** ([#137](https://github.com/hempe/vscode-dot-studio/issues/137)): a right-click on a row showed VS Code's default Cut, Copy and Paste, whose Copy took only selected text, so after "copying a row" the clipboard usually didn't have the error. A row's menu now has, as in Visual Studio, **Copy**, **Show Error Help** (when the code has a help page) and **Go To Location**. Copy and Ctrl+C copy the selected text when there is some (which Visual Studio can't do), otherwise the row as Visual Studio copies it: the column names and the row, separated by tabs, with the file's full path ([Error List](docs/error-list.md)).
+- **Error List: the code and the addresses in a description are links** ([#138](https://github.com/hempe/vscode-dot-studio/issues/138)): the code opened its help page on a click but was no link the keyboard could reach, and a URL in a description was plain text. Both are links now, opened in the browser by the extension (only `http` and `https`); Tab reaches them in the focused row, Enter on a link opens it and Enter on the row still opens the file ([Error List](docs/error-list.md)).
+
 ## 1.6.0
 Stable, 2026-12-23.
 ### Fixed
