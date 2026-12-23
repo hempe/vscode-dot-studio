@@ -141,13 +141,6 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         expect(startup().type).toBe('coreclr');
     });
 
-    it('Edge is the C# extension\'s own browser', async () => {
-        env.browser = { name: 'Edge', kind: 'edge', path: '/usr/bin/microsoft-edge' };
-        await DebugConfigService.updateStartupConfiguration(standalone());
-        expect(startup().browser).toBe('edge');
-        expect(startup()).not.toHaveProperty('browserConfig');
-    });
-
     it('without a Chromium-based browser: the server only, said once', async () => {
         env.browser = undefined;
         const projectPath = hosted();

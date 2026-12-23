@@ -419,6 +419,8 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         });
     });
 
+    // What each kind of launch configuration looks like (browser, certificate check, mono, Aspire, Blazor) is decided by the pure
+    // launchConfigurationFor: launch/launchConfiguration.test.ts. Here: what is gathered for it and written.
     describe('launch profiles', () => {
         const writeLaunchSettings = (profiles: Record<string, object>) => {
             fs.mkdirSync(path.join(env.workspacePath, 'App', 'Properties'));
@@ -448,35 +450,6 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
             expect(config.args).toBeUndefined();
             expect(config.env).toBeUndefined();
             expect(config.serverReadyAction).toBeUndefined();
-        });
-
-        it('opens the browser at the launchUrl for profiles with launchBrowser', async () => {
-            env.pick = 'http';
-            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
-
-            expect(startup().serverReadyAction).toEqual({
-                action: 'openExternally',
-                pattern: '\\bNow listening on:\\s+(https?://\\S+)',
-                uriFormat: '%s/launch-info',
-            });
-        });
-
-        it('opens the listening URL itself without a launchUrl', async () => {
-            env.pick = 'https';
-            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
-            expect(startup().serverReadyAction.uriFormat).toBe('%s');
-        });
-
-        it("turns the C# extension's own blocking certificate dialog off where it would show it (serverReadyAction), ours tells instead", async () => {
-            env.pick = 'https';
-            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
-            expect(startup().checkForDevCert).toBe(false);
-        });
-
-        it('writes no checkForDevCert for a profile without a browser, where the C# extension does not check', async () => {
-            env.pick = 'Staging (no browser)';
-            await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
-            expect(startup()).not.toHaveProperty('checkForDevCert');
         });
 
         it('cancelling the profile choice changes nothing', async () => {
@@ -621,15 +594,6 @@ describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
     });
     afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
-
-    it('as a coreclr program the browser opens the dashboard logged in: its login URL with the token, not the first "Now listening on"', async () => {
-        env.pick = 'https';
-        await DebugConfigService.updateStartupConfiguration(projectPath, undefined, true);
-
-        expect(startup()).toMatchObject({ type: 'coreclr', launchSettingsProfile: 'https', program: '${workspaceFolder}/Shop.AppHost/bin/Debug/net10.0/Shop.AppHost.dll' });
-        expect(startup().serverReadyAction).toEqual({ action: 'openExternally', pattern: '\\bLogin to the dashboard at\\s+(https?://\\S+)', uriFormat: '%s' });
-        expect(startup().checkForDevCert).toBe(false);
-    });
 
     it("with Microsoft's C# and Aspire extensions it is the Aspire extension's configuration, which debugs the services too", async () => {
         env.installed = { microsoftCSharp: true, aspireExtension: true };

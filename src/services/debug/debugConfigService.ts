@@ -1,9 +1,8 @@
-import { ensureMonoDebugging, splitArguments } from './monoDebug';
+import { ensureMonoDebugging } from './monoDebug';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { logger } from '../../core/logger';
-import { isNetFrameworkTarget } from '../../parsers/targetFrameworks';
 import { parseJsonc, removeArrayItems, upsertArrayItem } from '../../core/jsonc';
 import { activeProjectBuild } from '../build/activeBuild';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
@@ -15,17 +14,18 @@ import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
 import { compoundConfigurationNames, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
 import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } from './launch/targetFramework';
 import { Settings } from '../shared/settings';
-import { browserAction, LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
+import { LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
 import { t } from '../../core/i18n';
 import { blazorWebAssemblyKind } from '../../parsers/projectKind';
-import { BLAZOR_DEBUG_TYPE, BlazorKind, blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, hostedClientProject, standaloneRunSettings } from './blazor/blazorLaunch';
+import { BLAZOR_DEBUG_TYPE, BlazorKind, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, hostedClientProject } from './blazor/blazorLaunch';
 import { findChromiumBrowser } from './blazor/chromiumBrowser';
-import { debuggerIsNetcoredbg, RUN_DEBUG_TYPE } from './run/runWithoutDebugger';
-import { appHostLauncher, aspireLaunchConfiguration, dashboardBrowserAction, isAspireAppHostFile } from './aspire/aspireAppHost';
+import { debuggerIsNetcoredbg } from './run/runWithoutDebugger';
+import { appHostLauncher, isAspireAppHostFile } from './aspire/aspireAppHost';
 import { installedExtensions, showAppHostHints } from './aspire/aspireHints';
 import { waitForLaunchConfiguration } from './launch/launchReload';
 import { configurationProfileName, StartupBuild } from './launch/startupBuild';
 import { readStartupFiles, startupState } from './startupState';
+import { debugsBrowser, debugTypeFor, LaunchDecision, LaunchInputs, launchConfigurationFor } from './launch/launchConfiguration';
 export type { LaunchProfile } from './launch/launchProfiles';
 
 const log = logger('DebugConfigService');
@@ -303,14 +303,9 @@ export class DebugConfigService {
     }
 
     /**
-     * The launch configuration of a project for the active solution configuration: its output (from MSBuild),
-     * framework and launch profile. With a launch profile the C# debugger applies its applicationUrl,
-     * environmentVariables and commandLineArgs from launchSettings.json at launch time (Microsoft's itself; for netcoredbg, which
-     * ignores `launchSettingsProfile`, RunWithoutDebuggerProvider puts them into the launch).
-     * A Blazor WebAssembly app (standalone, or the server of a Blazor Web App) gets the C# extension's `blazorwasm` configuration,
-     * which debugs its code in a Chromium-based browser too; `mode: 'run'` (Ctrl+F5, Start Without Debugging) and a machine without
-     * such a browser get the plain one (the server only; a standalone app's development server through `dotnet run`).
-     * Named after the project unless `name` is given.
+     * The launch configuration of a project for the active solution configuration: gathers what decides it (`launchInputs`: MSBuild's
+     * framework and output, the project files, the installed extensions, the browser, the debugger) and leaves the decision to
+     * `launchConfigurationFor` (launch/launchConfiguration.ts), which reads nothing. Named after the project unless `name` is given.
      */
     private static async launchConfiguration(
         projectPath: string,
@@ -320,88 +315,59 @@ export class DebugConfigService {
         name = path.basename(projectPath, path.extname(projectPath)),
         preLaunchTask?: string,
         mode: 'debug' | 'run' = 'debug'
-    ) {
-        const projectDir = path.dirname(projectPath);
-        const relativeProjectDir = path.relative(workspacePath, projectDir);
+    ): Promise<LaunchDecision> {
+        const inputs = await this.launchInputs(projectPath, workspacePath, framework, profile, name, preLaunchTask, mode);
+        const decision = launchConfigurationFor(inputs);
+        if (decision.blazor?.debugsBrowser) {
+            log.info(`${projectPath} is a Blazor WebAssembly app (${decision.blazor.kind}): debugging it with ${inputs.blazor?.browser?.name} (${inputs.blazor?.browser?.path})`);
+        }
+        if (decision.wasmWithoutVsdbg) {
+            await ensureWasmDebuggingWithoutVsdbg();
+        }
+        return decision;
+    }
 
-        // Determine the best framework to use
+    /** What `launchConfigurationFor` decides on, looked up only as far as the decision needs it */
+    private static async launchInputs(
+        projectPath: string,
+        workspacePath: string,
+        framework: string | undefined,
+        profile: LaunchProfile | undefined,
+        name: string,
+        preLaunchTask: string | undefined,
+        mode: 'debug' | 'run'
+    ): Promise<LaunchInputs> {
         const selectedFramework = await determineTargetFramework(projectPath, framework);
         log.info(`Selected framework for ${projectPath}: ${selectedFramework}`);
-
         const { configuration, platform } = activeProjectBuild(projectPath);
+        const base = {
+            projectPath, workspacePath, name, preLaunchTask, mode, profile, framework: selectedFramework, configuration, platform,
+            os: process.platform, console: Settings.debugConsole(),
+        };
 
         // An Aspire AppHost through Microsoft's Aspire extension: it builds and starts the AppHost with the Aspire CLI, and the C#
         // debugger attaches to every service the AppHost starts (a coreclr launch debugs the AppHost only)
         const isAppHost = isAspireAppHostFile(projectPath);
-        if (isAppHost && appHostLauncher(installedExtensions()) === 'aspire') {
-            const config = aspireLaunchConfiguration({ name, program: this.workspacePathVariable(projectPath, workspacePath), profile, preLaunchTask });
-            return { config, framework: selectedFramework, configuration, platform };
+        const aspireLauncher = isAppHost && appHostLauncher(installedExtensions()) === 'aspire';
+        if (aspireLauncher) {
+            return { ...base, isAppHost, aspireLauncher };
         }
         const targetPath = await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
-        const program = this.workspacePathVariable(targetPath, workspacePath);
-
-        const isNetFramework = isNetFrameworkTarget(selectedFramework);
-
-        // Determine debug type based on framework and platform
-        let debugType: string;
-        if (isNetFramework) {
-            if (process.platform === 'win32') {
-                debugType = 'clr';
-            } else {
-                // On non-Windows platforms, use the dedicated mono debugger
-                debugType = 'mono';
-                log.info(`Using mono debugger for .NET Framework project on ${process.platform}`);
-            }
-        } else {
-            debugType = 'coreclr';
+        const debugType = debugTypeFor(selectedFramework, process.platform);
+        if (debugType === 'mono') {
+            log.info(`Using mono debugger for .NET Framework project on ${process.platform}`);
         }
-
-        const cwd = `\${workspaceFolder}/${relativeProjectDir}`;
-        const blazorKind = debugType === 'coreclr' ? this.blazorKind(projectPath) : undefined;
-        const browser = blazorKind && mode === 'debug' ? findChromiumBrowser() : undefined;
+        const kind = debugType === 'coreclr' ? this.blazorKind(projectPath) : undefined;
+        if (!kind) {
+            return { ...base, isAppHost, aspireLauncher, targetPath };
+        }
+        const browser = mode === 'debug' ? findChromiumBrowser() : undefined;
         // The Open VSX C# extension debugs the browser's code only through the app's debugging proxy, which .NET 11's templates dropped (#78)
-        const netcoredbg = !!blazorKind && !!browser && debuggerIsNetcoredbg();
-        const noProxy = netcoredbg && !hasWasmDebuggingProxy(blazorKind, projectPath);
-        if (blazorKind && browser && !noProxy) {
-            log.info(`${projectPath} is a Blazor WebAssembly app (${blazorKind}): debugging it with ${browser.name} (${browser.path})`);
-            if (netcoredbg) {
-                await ensureWasmDebuggingWithoutVsdbg();
-            }
-            const wasmProject = blazorKind === 'standalone' ? projectPath : hostedClientProject(projectPath);
-            const config = blazorDebugConfiguration({
-                name, kind: blazorKind, cwd, projectDir, program, projectPath: wasmProject && this.workspacePathVariable(wasmProject, workspacePath), profile, console: Settings.debugConsole(), preLaunchTask,
-            }, browser);
-            return { config, framework: selectedFramework, configuration, platform, blazor: { kind: blazorKind, debugsBrowser: true } };
-        }
-
-        // The mono debugger does not read launchSettings.json: its arguments and environment go into the configuration
-        const profileSettings = debugType === 'mono'
-            ? { args: splitArguments(profile?.commandLineArgs), ...(profile?.environmentVariables && { env: profile.environmentVariables }) }
-            : profile ? { launchSettingsProfile: profile.name } : { args: [] };
-
-        const config = {
-            name,
-            // A standalone app's development server runs without a debugger in our own adapter, which stops it: under the C# debugger Stop ended
-            // `dotnet run` and left the server it started running (2026-12-17)
-            type: blazorKind === 'standalone' ? RUN_DEBUG_TYPE : debugType,
-            request: 'launch',
-            program,
-            ...profileSettings,
-            // A standalone WebAssembly app's dll does not serve itself: its development server runs through `dotnet run`
-            ...(blazorKind === 'standalone' && standaloneRunSettings(profile)),
-            cwd,
-            console: Settings.debugConsole(),
-            ...(debugType !== 'mono' && { stopAtEntry: false }), // mono type doesn't support stopAtEntry
-            ...(preLaunchTask && { preLaunchTask }),
-            // An AppHost's first "Now listening on:" is its dashboard without the login token. With a serverReadyAction the C# extension
-            // checks the HTTPS development certificate itself (on Windows and macOS) with a modal dialog that holds the start until it is
-            // answered; our own notice (checkDevCertificateBeforeStart) does not block, so the C# extension's check is turned off
-            ...(debugType !== 'mono' && profile?.launchBrowser && {
-                serverReadyAction: isAppHost ? dashboardBrowserAction() : browserAction(profile.launchUrl),
-                checkForDevCert: false,
-            })
-        };
-        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false, noProxy } };
+        const netcoredbg = !!browser && debuggerIsNetcoredbg();
+        const hasProxy = netcoredbg ? hasWasmDebuggingProxy(kind, projectPath) : true;
+        const blazor = { kind, browser, netcoredbg, hasProxy };
+        const clientProject = kind === 'hosted' && debugsBrowser(blazor) ? hostedClientProject(projectPath) : undefined;
+        return { ...base, isAppHost, aspireLauncher, targetPath, blazor: { ...blazor, clientProject } };
     }
 
     /** Whether the project is a Blazor WebAssembly app (standalone or hosted), from its project file; a hosted app's client is not */
@@ -433,14 +399,6 @@ export class DebugConfigService {
         }
         void vscode.window.showWarningMessage(t('No Chromium-based browser (Edge, Chrome, Chromium, Brave, Vivaldi or Opera) was found. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit.',
             path.basename(projectPath, path.extname(projectPath))));
-    }
-
-    /** A path below the workspace as `${workspaceFolder}/...`, one outside it as it is */
-    private static workspacePathVariable(file: string, workspacePath: string): string {
-        const relative = path.relative(workspacePath, file);
-        return relative.startsWith('..') || path.isAbsolute(relative)
-            ? file
-            : `\${workspaceFolder}/${relative.split(path.sep).join('/')}`;
     }
 
     /**
