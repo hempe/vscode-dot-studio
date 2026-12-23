@@ -6,6 +6,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { t } from '../../core/i18n';
 import { logger as loggerFn } from '../../core/logger';
+import { errorReason } from '../../core/errorReason';
 import { HTTP_LANGUAGE, isRequestDocument, parseHttpFile, requestAt, RESPONSE_SCHEME } from './httpFile';
 import { dynamicVariable } from './dynamicVariables';
 import { allVariableNames, environmentNames, environmentValues, findProjectFolder, flattenSecrets, loadEnvironments, parseDotenv, SecretReference, userSecretsFile, userSecretsIdOf } from './environments';
@@ -173,7 +174,8 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
                     return;
                 }
                 logger.warn(`${sent.method} ${sent.url} failed:`, error);
-                const reason = error instanceof Error ? error.message : String(error);
+                // A refused connection to localhost (tried on ::1 and 127.0.0.1) is an AggregateError without a message of its own
+                const reason = errorReason(error);
                 await showResponse(document.uri, `# ${sent.method} ${sent.url}\n# ${t('No response: {0}', reason)}\n`);
             }
         });

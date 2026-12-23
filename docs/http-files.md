@@ -25,7 +25,7 @@ Date: Sat, 19 Dec 2026 10:00:00 GMT
 ]
 ```
 
-The first two lines say what was sent and how long the answer took; then the status line, the headers and the body (JSON indented, a body that is not text as its size and type). A request that gets no answer (the app is not running, a wrong port) shows why in the same tab. A request runs with a progress notification that can cancel it. Redirects are followed, compressed bodies (gzip, deflate, br) unpacked, and a request waits 100 seconds at most for its answer.
+The first two lines say what was sent and how long the answer took; then the status line, the headers and the body (JSON indented, a body that is not text as its size and type). A request that gets no answer (the app is not running, a wrong port) shows why in the same tab (*No response: ECONNREFUSED* when nothing listens on the port). A request runs with a progress notification that can cancel it. Redirects are followed, compressed bodies (gzip, deflate, br) unpacked, and a request waits 100 seconds at most for its answer.
 
 A request to `https://localhost` (or `127.0.0.1`) accepts the ASP.NET Core development certificate also where Node does not trust it (Linux); other HTTPS addresses need a trusted certificate.
 
