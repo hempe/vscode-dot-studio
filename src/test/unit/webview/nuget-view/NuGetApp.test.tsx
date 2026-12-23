@@ -49,6 +49,20 @@ describe('NuGet manager', () => {
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
     });
 
+    it('says it is loading until the first data comes, not "No packages installed" or "No updates available"', () => {
+        render(<App />);
+        expect(screen.getByText('Loading installed packages...')).toBeTruthy();
+        expect(screen.queryByText('No packages installed')).toBeNull();
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking for updates...')).toBeTruthy();
+        expect(screen.queryByText('No updates available')).toBeNull();
+
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [] } });
+        expect(screen.getByText('No updates available')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: 'Installed' }));
+        expect(screen.getByText('No packages installed')).toBeTruthy();
+    });
+
     it('data that comes while Updates is open does not show the details of an installed package that has no update', () => {
         render(<App />);
         fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
