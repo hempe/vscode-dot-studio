@@ -15,7 +15,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText, solutionToolbar } from './lib.mjs';
 import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -140,30 +140,9 @@ const appStarted = async (urls, seconds) => until(async () => {
 }, seconds);
 
 let tree;
-const button = () => tree.getByRole('button', { name: 'Show All Files' });
-// On a narrow side bar the toolbar moves Show All Files into its `...` menu (#141; on Windows CI, Segoe UI being wider, run 51428063327)
-const moreItem = () => tree.getByRole('menuitemcheckbox', { name: /Show All Files/ });
-const openMore = async () => {
-    await tree.getByRole('button', { name: 'More', exact: true }).click({ timeout: 5000 });
-    await moreItem().waitFor({ timeout: 5000 });
-};
-/** Show All Files' state, 'true' or 'false', from the button or the `...` menu ('' when neither shows it) */
-const pressed = async () => {
-    if (await button().isVisible().catch(() => false)) return button().getAttribute('aria-pressed', { timeout: 1000 }).catch(() => '');
-    try {
-        await openMore();
-        return await moreItem().getAttribute('aria-checked', { timeout: 1000 });
-    } catch {
-        return '';
-    } finally {
-        await win.keyboard.press('Escape');
-    }
-};
-const toggleShowAllFiles = async () => {
-    if (await button().isVisible().catch(() => false)) return button().click({ timeout: 5000 });
-    await openMore();
-    await moreItem().click({ timeout: 5000 });
-};
+// Show All Files from the toolbar's row or its `...` menu (a narrow side bar moves it there, #141)
+const pressed = () => solutionToolbar(win, tree).pressed('Show All Files');
+const toggleShowAllFiles = () => solutionToolbar(win, tree).click('Show All Files');
 
 /** The rounds while the app runs, and what the tree, the window and the app do after them */
 async function rounds(mode, { showAllFiles }) {
