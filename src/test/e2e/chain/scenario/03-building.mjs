@@ -330,7 +330,9 @@ export default {
                     id: '3.7/worker-not-built',
                     check: async ctx => {
                         const { ok, text } = await ctx.file('Contoso.slnx', /Shop\.Worker\.csproj"[^>]*>[\s\S]*?<Build[^>]*Project="false"/, 30);
-                        return { ok: ok && !await ctx.state.cm.getByLabel('Shop.Worker build').isChecked(), detail: text };
+                        // (the grid is drawn again from the file after the edit: until it shows the box unticked)
+                        const unticked = await ctx.waitFor(async () => !await ctx.state.cm.getByLabel('Shop.Worker build').isChecked(), 15, 250);
+                        return { ok: ok && unticked, detail: `unticked ${unticked}; ${text}` };
                     },
                 },
             ],
@@ -483,8 +485,11 @@ export default {
                 await fresh(ctx);
                 ctx.state.settings = existsSync(ctx.at('.vscode/settings.json')) ? readFileSync(ctx.at('.vscode/settings.json'), 'utf8') : undefined;
                 await quickOpen(ctx, WORKER);
+                // into the editor's text first: right after Quick Open the keys at times reached no editor (run 1 of 3, 2026-12-23)
+                await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click();
                 await ctx.win.keyboard.press('Control+End');
                 await ctx.win.keyboard.type('// draft');
+                await ctx.win.locator('.tabs-container .tab.active.dirty', { hasText: 'Worker.cs' }).waitFor({ timeout: 10000 });
                 const tree = await ctx.tree();
                 await collapseAll(ctx, tree);
                 await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
