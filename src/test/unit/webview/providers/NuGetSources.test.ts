@@ -1,6 +1,6 @@
 // The Sources tab messages: only with the setting, validated and confirmed on the host
 let enabled = false;
-const mockVscode = { showWarningMessage: jest.fn() };
+const mockVscode = { showWarningMessage: jest.fn(), showOpenDialog: jest.fn() };
 jest.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: jest.fn(() => ({})) } }), { virtual: true });
 jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => enabled } }));
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
@@ -35,7 +35,7 @@ const open = async () => {
 };
 const replies = (webview: { postMessage: jest.Mock }) => webview.postMessage.mock.calls.map(([m]) => m).filter(m => m.type === 'packageSources');
 
-beforeEach(() => { enabled = true; Object.values(mockManage).forEach(mock => mock.mockClear()); mockVscode.showWarningMessage.mockReset(); });
+beforeEach(() => { enabled = true; Object.values(mockManage).forEach(mock => mock.mockClear()); mockVscode.showWarningMessage.mockReset(); mockVscode.showOpenDialog.mockReset(); });
 
 describe('Sources tab on the host', () => {
     it('ignores every message without the setting', async () => {
@@ -78,5 +78,25 @@ describe('Sources tab on the host', () => {
         mockManage.setSourceEnabled.mockRejectedValueOnce(new Error('config is read-only'));
         await send({ type: 'setSourceEnabled', payload: { name: 'Mirror', enabled: true } });
         expect(replies(webview).slice(-1)[0].payload.error).toBe('config is read-only');
+    });
+
+    it('Browse... opens a folder picker and sends the picked folder back; Cancel sends nothing', async () => {
+        const { webview, send } = await open();
+        mockVscode.showOpenDialog.mockResolvedValueOnce([{ fsPath: '/home/u/packages' }]);
+        await send({ type: 'pickSourceFolder' });
+        expect(mockVscode.showOpenDialog).toHaveBeenCalledWith(expect.objectContaining({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false }));
+        const picked = () => webview.postMessage.mock.calls.map(([m]) => m).filter(m => m.type === 'sourceFolderPicked');
+        expect(picked().map(m => m.payload)).toEqual([{ path: '/home/u/packages' }]);
+
+        mockVscode.showOpenDialog.mockResolvedValueOnce(undefined);
+        await send({ type: 'pickSourceFolder' });
+        expect(picked()).toHaveLength(1);
+    });
+
+    it('Browse... does nothing without the setting', async () => {
+        enabled = false;
+        const { send } = await open();
+        await send({ type: 'pickSourceFolder' });
+        expect(mockVscode.showOpenDialog).not.toHaveBeenCalled();
     });
 });

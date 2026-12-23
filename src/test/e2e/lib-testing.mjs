@@ -170,7 +170,7 @@ export function testingView(win) {
             await win.waitForTimeout(300);
             let previous = '';
             for (let j = 0, same = 0; j < 400 && same < 3; j++) {
-                const now = await terminal.locator('.xterm-rows').innerText().catch(() => '');
+                const now = await terminal.locator('.xterm-rows').innerText({ timeout: 1000 }).catch(() => '');
                 same = now === previous ? same + 1 : 0;
                 previous = now;
                 texts.push(now);

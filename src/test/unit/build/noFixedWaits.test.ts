@@ -104,6 +104,153 @@ export function toPassWithoutTimeout(source: string): string[] {
     return found;
 }
 
+/**
+ * The source with comments, strings, template-literal text and regex literals blanked out (same length, newlines kept), so brackets
+ * and calls can be matched in code only. A template literal's `${...}` stays code.
+ */
+export function codeOnly(source: string): string {
+    const out = source.split('');
+    const blank = (from: number, to: number) => { for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = ' '; };
+    const templates: number[] = []; // the brace depth at which each open `${` of a template literal goes back to its text
+    let depth = 0;
+    let i = 0;
+    let lastCode = ''; // the last code character that is not a space: tells a regex literal from a division
+    const n = source.length;
+    const templateText = () => { // from i (in a template's text) to its end or its next `${`
+        const start = i;
+        while (i < n && source[i] !== '`') {
+            if (source[i] === '\\') { i += 2; continue; }
+            if (source[i] === '$' && source[i + 1] === '{') { blank(start, i); i += 2; templates.push(depth); depth++; lastCode = '{'; return; }
+            i++;
+        }
+        blank(start, i);
+        i++; // the closing backtick
+        lastCode = '`';
+    };
+    while (i < n) {
+        const c = source[i];
+        if (c === '/' && source[i + 1] === '/') { const e = source.indexOf('\n', i); const end = e < 0 ? n : e; blank(i, end); i = end; continue; }
+        if (c === '/' && source[i + 1] === '*') { const e = source.indexOf('*/', i + 2); const end = e < 0 ? n : e + 2; blank(i, end); i = end; continue; }
+        if (c === '"' || c === "'") {
+            let j = i + 1;
+            while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1;
+            blank(i + 1, j); i = j + 1; lastCode = c; continue;
+        }
+        if (c === '`') { i++; templateText(); continue; }
+        if (c === '/' && (lastCode === '' || /[(,=:[!&|?{};+\-*%<>~^]/.test(lastCode) || /\b(return|typeof|of|in)\s*$/.test(source.slice(Math.max(0, i - 8), i)))) {
+            let j = i + 1, inClass = false;
+            while (j < n && source[j] !== '\n' && (inClass || source[j] !== '/')) {
+                if (source[j] === '\\') j++;
+                else if (source[j] === '[') inClass = true;
+                else if (source[j] === ']') inClass = false;
+                j++;
+            }
+            blank(i + 1, j); i = j + 1; lastCode = '/'; continue;
+        }
+        if (c === '{') depth++;
+        if (c === '}') {
+            depth--;
+            if (templates.length && templates[templates.length - 1] === depth) { templates.pop(); i++; templateText(); continue; }
+        }
+        if (!/\s/.test(c)) lastCode = c;
+        i++;
+    }
+    return out.join('');
+}
+
+/** The index just past the bracket that closes the one at `open` (in code from {@link codeOnly}) */
+function closing(code: string, open: number): number {
+    const pairs: Record<string, string> = { '(': ')', '{': '}', '[': ']' };
+    const stack: string[] = [];
+    for (let k = open; k < code.length; k++) {
+        const c = code[k];
+        if (pairs[c]) stack.push(pairs[c]);
+        else if (c === ')' || c === '}' || c === ']') { stack.pop(); if (!stack.length) return k + 1; }
+    }
+    return code.length;
+}
+
+/** Playwright locator (and page) reads that wait for their element up to the action timeout, which the checks leave unset: forever */
+const WAITING_READ = /\.(innerText|innerHTML|textContent|inputValue|getAttribute|isChecked|isEnabled|isDisabled|isEditable|evaluate)\s*\(/g;
+/** Names the checks give a page, frame or the Electron app: their `evaluate` runs at once; a locator's waits for its element */
+const PAGE_LIKE = /^(win|app|page|frame|f|manager|tree|wiz|pane|webview|electronApp)$/;
+/** A polling loop of a check's own: a `for` / `while` that pauses (its reads are probes too); a `for...of` / `for...in` goes over items */
+const LOOP = /(?<![\w$])(?:for|while)\s*\(/g;
+/** A probe: the arguments of a polling call (its callback), or a check's own `function waitFor...` / `function until...` */
+const PROBE_CALL = /(?<![\w$])(?:waitFor(?!Timeout|Function|Selector|Event|LoadState|URL|Navigation|Request|Response)\w*|until\w*|checkEventually|passes)\s*\(|\.poll\s*\(/g;
+/** A check's own polling helper as an arrow function: `const waitForRoot = async (win, name) => ...` */
+const PROBE_ARROW = /(?:const|let)\s+(?:waitFor|until)\w*\s*=\s*(?:async\s*)?(?:\([^()]*(?:\([^()]*\)[^()]*)*\)|\w+)\s*=>\s*/g;
+/** Code that runs in the page (`el.getAttribute` there is the DOM's and does not wait) */
+const IN_PAGE = /\.(?:evaluate|evaluateAll|evaluateHandle|\$eval|\$\$eval|waitForFunction)\s*\(/g;
+
+/**
+ * Locator reads without a `timeout` inside a probe: the arguments of `waitFor...(` / `until...(` / `checkEventually(` / `passes(` /
+ * `expect.poll(` (the callback polled), the body of a check's own `waitFor...` / `until...` helper, or a `for` / `while` loop that
+ * pauses (a polling loop). Such a read (`innerText()`, `textContent()`, `getAttribute()`, `inputValue()`, `isChecked()`, a
+ * locator's `evaluate()`, ...) waits for its element without a limit when it is not there, so the probe never returns and a 15 s
+ * wait hangs until the check's budget; a `.catch()` does not help (it only catches the error at the end). Each gets a short
+ * `{ timeout }` (500-2000 ms; `evaluate(fn, arg, { timeout })`) so the probe returns and the poll goes on. `isVisible()` and
+ * `count()` do not wait and pass; so do the `evaluate` of a page, frame or the app ({@link PAGE_LIKE}) and the code it runs in the page.
+ */
+export function probeReadSites(source: string): ProbeRead[] {
+    const code = codeOnly(source);
+    const regions: Array<[number, number]> = [];
+    for (const m of code.matchAll(PROBE_CALL)) {
+        const open = m.index + m[0].length - 1;
+        if (/\bfunction\s+$/.test(code.slice(Math.max(0, m.index - 12), m.index))) { // a helper's definition: parameters and body
+            const body = code.indexOf('{', closing(code, open));
+            if (body >= 0) regions.push([open, closing(code, body)]);
+        } else {
+            regions.push([open, closing(code, open)]);
+        }
+    }
+    for (const m of code.matchAll(LOOP)) {
+        const header = closing(code, m.index + m[0].length - 1);
+        if (/^\(\s*(?:const|let|var)?\s*[\w$[\]{}, ]+\s+(?:of|in)\s/.test(code.slice(m.index + m[0].length - 1, header))) continue; // goes over items
+        const next = code.slice(header).search(/\S/) + header;
+        let end: number;
+        if (code[next] === '{') end = closing(code, next);
+        else { const e = code.indexOf('\n', next); end = e < 0 ? code.length : e; }
+        if (E2E_SLEEP.test(code.slice(m.index, end))) regions.push([m.index, end]);
+    }
+    for (const m of code.matchAll(PROBE_ARROW)) {
+        const start = m.index + m[0].length;
+        if (code[start] === '{') regions.push([start, closing(code, start)]);
+        else { const e = code.indexOf('\n', start); regions.push([start, e < 0 ? code.length : e]); }
+    }
+    const inPage = [...code.matchAll(IN_PAGE)].map(m => {
+        const open = m.index + m[0].length - 1;
+        return [open, closing(code, open)] as const;
+    });
+    const reads: ProbeRead[] = [];
+    for (const m of code.matchAll(WAITING_READ)) {
+        const at = m.index;
+        if (!regions.some(([a, b]) => at >= a && at < b) || inPage.some(([a, b]) => at >= a && at < b)) continue;
+        if (m[1] === 'evaluate') { // a locator's evaluate waits for its element; a page's, a frame's or the app's does not
+            const receiver = /([\w$]+)\s*$/.exec(code.slice(Math.max(0, at - 40), at));
+            if (receiver && PAGE_LIKE.test(receiver[1])) continue;
+        }
+        const open = at + m[0].length - 1;
+        const close = closing(code, open);
+        if (!/\btimeout\b/.test(code.slice(open, close))) reads.push({ name: m[1], at, open, close });
+    }
+    return reads;
+}
+
+/** A read found by {@link probeReadSites}: the method, where it starts and its argument list's brackets (`(` at open, `)` before close) */
+export interface ProbeRead { name: string; at: number; open: number; close: number }
+
+/** {@link probeReadSites} as `line: text`, one entry per line */
+export function probeReadsWithoutTimeout(source: string): string[] {
+    const lines = source.split('\n');
+    const found = new Set<string>();
+    for (const read of probeReadSites(source)) {
+        const line = source.slice(0, read.at).split('\n').length;
+        found.add(`${line}: ${lines[line - 1].trim()}`);
+    }
+    return [...found];
+}
+
 function e2eFiles(dir: string): string[] {
     return readdirSync(dir).filter(name => name.endsWith('.mjs')).map(name => join(dir, name));
 }
@@ -169,7 +316,45 @@ describe('no fixed waits in the Playwright checks', () => {
         expect(toPassWithoutTimeout('// `toPass()` retries forever')).toEqual([]);
     });
 
+    it('finds a locator read without a timeout inside a probe', () => {
+        expect(probeReadsWithoutTimeout("await until(async () => (await status.innerText()).includes('Ready'), 15);"))
+            .toEqual(["1: await until(async () => (await status.innerText()).includes('Ready'), 15);"]);
+        expect(probeReadsWithoutTimeout("await checkEventually('saved', async () => {\n    const v = await input.inputValue().catch(() => '');\n    return v;\n});"))
+            .toEqual(["2: const v = await input.inputValue().catch(() => '');"]);
+        expect(probeReadsWithoutTimeout("await expect.poll(() => row.getAttribute('aria-selected')).toBe('true');")).toHaveLength(1);
+        expect(probeReadsWithoutTimeout("await waitFor(() => box.isChecked(), 10);")).toHaveLength(1);
+        expect(probeReadsWithoutTimeout('async function until(fn) {\n    for (;;) { if (await label.textContent() === fn()) return; }\n}')).toEqual(['2: for (;;) { if (await label.textContent() === fn()) return; }']);
+        expect(probeReadsWithoutTimeout('const waitForRoot = async (win, name) => {\n    return (await root.innerText()) === name;\n};')).toHaveLength(1);
+        expect(probeReadsWithoutTimeout("await until(async () => `${await a.innerText()}` === 'x');")).toHaveLength(1);
+        expect(probeReadsWithoutTimeout("for (let i = 0; i < 60 && !/x/.test(text); i++) { await win.waitForTimeout(1000); text = await body.innerText(); }"))
+            .toHaveLength(1);
+        expect(probeReadsWithoutTimeout('while (!(await row.getAttribute("class")).includes("on")) await sleep(250);')).toHaveLength(1);
+        expect(probeReadsWithoutTimeout('await until(async () => await input.evaluate(e => !e.readOnly));')).toHaveLength(1);
+        expect(probeReadsWithoutTimeout("await until(async () => await field('Url').evaluate(e => e.value) === 'x');")).toHaveLength(1);
+    });
+
+    it('lets reads with a timeout, reads outside probes, non-waiting calls and page code pass', () => {
+        expect(probeReadsWithoutTimeout("await until(async () => (await status.innerText({ timeout: 1000 })).includes('Ready'), 15);")).toEqual([]);
+        expect(probeReadsWithoutTimeout("await expect.poll(() => row.getAttribute('aria-selected', { timeout: 500 })).toBe('true');")).toEqual([]);
+        expect(probeReadsWithoutTimeout("await checkEventually('x', () => input.inputValue({\n    timeout,\n}));")).toEqual([]);
+        expect(probeReadsWithoutTimeout("const text = await status.innerText();\ncheck('ready', text === 'Ready');")).toEqual([]);
+        expect(probeReadsWithoutTimeout("await until(async () => await row.isVisible() && await rows.count() > 2);")).toEqual([]);
+        expect(probeReadsWithoutTimeout("await until(() => frame.evaluate(() => document.body.getAttribute('class') === 'x'));")).toEqual([]);
+        expect(probeReadsWithoutTimeout("await win.waitForFunction(() => el.getAttribute('x'));\nawait page.waitForTimeout(100); a.innerText();")).toEqual([]);
+        expect(probeReadsWithoutTimeout("// until(() => a.innerText())\nawait until(() => ok('.innerText()'), 5);")).toEqual([]);
+        expect(probeReadsWithoutTimeout("await until(() => /\\(/.test(s) && t.split(')').length > 0);\nconst x = await a.innerText();")).toEqual([]);
+        expect(probeReadsWithoutTimeout('for (const row of rows) names.push(await row.innerText());')).toEqual([]); // not a polling loop
+        expect(probeReadsWithoutTimeout("for (let i = 0; i < 20; i++) { if (/x/.test(await a.innerText({ timeout: 1000 }))) break; await win.waitForTimeout(500); }")).toEqual([]);
+        expect(probeReadsWithoutTimeout('await until(async () => await win.evaluate(() => 1) && await app.evaluate(() => 2));')).toEqual([]);
+        expect(probeReadsWithoutTimeout('await until(async () => await input.evaluate(e => !e.readOnly, undefined, { timeout: 1000 }));')).toEqual([]);
+    });
+
     const e2e = resolve(__dirname, '../../e2e');
+
+    it('every locator read in a probe (waitFor, until, checkEventually, expect.poll) has a timeout', () => {
+        const offenders = e2eFiles(e2e).flatMap(file => probeReadsWithoutTimeout(readFileSync(file, 'utf8')).map(hit => `${relative(e2e, file)}:${hit}`));
+        expect(offenders).toEqual([]);
+    });
 
     it('no check sleeps a fixed time and then checks once (use checkEventually / expect.poll / a waitFor, or mark it // deliberate: why)', () => {
         const offenders = e2eFiles(e2e).flatMap(file => e2eFixedWaits(readFileSync(file, 'utf8')).map(hit => `${relative(e2e, file)}:${hit}`));

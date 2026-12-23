@@ -22,7 +22,7 @@ const openFile = async name => {
     await win.keyboard.type(name);
     await win.waitForTimeout(1200);
     await win.keyboard.press('Enter');
-    for (let i = 0; i < 20 && (await win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() !== name; i++) await win.waitForTimeout(500);
+    for (let i = 0; i < 20 && (await win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim() !== name; i++) await win.waitForTimeout(500);
 };
 /** The C# language status of the active editor (the `{}` item's hover): its project context and the open solution */
 const projectContext = async () => {

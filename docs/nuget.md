@@ -43,8 +43,36 @@ With `shinobi.nuget.checkForUpdates` off, nothing is underlined and the hover ha
 
 With the setting **`shinobi.nuget.packageSources`** (off by default) the manager manages package sources like Visual Studio's options page, and follows Package Source Mapping.
 
-- **Sources tab:** lists the feeds of your `NuGet.Config` files with the file that defines each, also a machine-wide config (`%ProgramFiles(x86)%\NuGet\Config\*.config` on Windows, `/Library/Application Support/NuGet/Config/*.config` on macOS, `/etc/opt/NuGet/Config/*.config` or the folder `NUGET_COMMON_APPLICATION_DATA` names on Linux). The checkbox enables or disables a source (written to your user `NuGet.Config`, so it applies to every solution); **Remove** deletes it from the file that adds it, after asking (a machine-wide config you cannot write is not changed: the tab says it needs administrator rights); **Add** takes a name and an address (an `https://` URL to the feed's `index.json`, or a folder) and saves it to your `NuGet.Config` or to a `nuget.config` next to the solution (created when missing, the file to commit for the team). It runs `dotnet nuget add|remove|enable|disable source`. Credentials are not asked here: a feed that needs them prompts for a token when it rejects a request, as before. The Browse dropdown follows the changes.
+- **Sources tab:** lists the feeds of your `NuGet.Config` files with the file that defines each, also a machine-wide config (`%ProgramFiles(x86)%\NuGet\Config\*.config` on Windows, `/Library/Application Support/NuGet/Config/*.config` on macOS, `/etc/opt/NuGet/Config/*.config` or the folder `NUGET_COMMON_APPLICATION_DATA` names on Linux). The checkbox enables or disables a source (written to your user `NuGet.Config`, so it applies to every solution); **Remove** deletes it from the file that adds it, after asking (a machine-wide config you cannot write is not changed: the tab says it needs administrator rights); **Add** takes a name and an address (an `https://` URL to the feed's `index.json`, or a folder: **Browse...** picks one, see [Local folders as package sources](#local-folders-as-package-sources)) and saves it to your `NuGet.Config` or to a `nuget.config` next to the solution (created when missing, the file to commit for the team). It runs `dotnet nuget add|remove|enable|disable source`. Credentials are not asked here: a feed that needs them prompts for a token when it rejects a request, as before. The Browse dropdown follows the changes.
 - **Package Source Mapping** (`<packageSourceMapping>` in `NuGet.Config`, which restore follows with or without this setting): the package details name the sources that may provide the selected package, by the longest matching pattern (an exact id beats `Prefix.*`, which beats `*`), or warn that none does (restore would fail with NU1100). Browse leaves out a result from a source the mapping does not allow for that id, so a public package with the id of a private one does not shadow it. **Install** does not pass a source: restore picks the mapped one.
+
+## Local folders as package sources
+
+A package source can be a folder on your disk or a network share instead of a feed, as in Visual Studio: `.nupkg` files you build yourself (`dotnet pack -o`), packages copied from somewhere without network access, or a team share. The manager lists such a folder like any feed.
+
+**Add one** like any source, in a `NuGet.Config`:
+
+```xml
+<packageSources>
+  <add key="Local" value="packages" />                       <!-- relative: next to this NuGet.Config -->
+  <add key="Team share" value="\\fileserver\nuget" />         <!-- a UNC share (Windows) -->
+  <add key="Mine" value="/home/me/nuget-packages" />           <!-- a full path -->
+</packageSources>
+```
+
+A relative path is resolved against the folder of the `NuGet.Config` that names it, as NuGet does. `dotnet nuget add source <folder> --name Local` writes the same. With the setting `shinobi.nuget.packageSources` on, the **Sources** tab adds one too: **Browse...** next to the address picks the folder (Visual Studio's **...** button on its Package Sources page); it takes a full path in any form (`C:\packages`, `\\server\share`, `/srv/packages`), also on another system than the one you are on, since a `nuget.config` in the repository is shared.
+
+**The folder's layout:** either the `.nupkg` files directly in the folder (`Contoso.Core.1.2.0.nupkg`), or the layout that `nuget add` and `nuget init` create, one folder per package and version (`contoso.core/1.2.0/contoso.core.1.2.0.nupkg`). Not both in one folder: as soon as `.nupkg` files lie directly in the folder, NuGet reads it as flat and restore does not find the packages in `<id>/<version>/` folders, so the manager does not list them either. In the `<id>/<version>/` layout a package counts once its `.nupkg.sha512` is next to it (`nuget add` writes it, with the `.nuspec`), as for restore. `dotnet nuget push <package> --source <folder>` adds to a folder in the layout it already has (an empty folder gets the flat one). Symbol packages (`.symbols.nupkg`, `.snupkg`) are skipped. Id, version, description and the rest come from the package's `.nuspec`, not from the file name.
+
+**What the manager shows of it:**
+
+- **Browse:** choose the folder in the **Package source** dropdown, or **All** (every enabled folder is searched, next to the first three feeds): the packages that have any of the words you type in their id, title, description or tags, those whose id matches first. Each shows its versions (prerelease ones with **Include prerelease**; the list shows the newest stable version, or the newest prerelease when the package has no stable one), description, authors, tags, project and license links, the **icon** stored in the package and its **README** (the file the package names in `<readme>`).
+- **Installed, Updates, Consolidate:** the folder's versions count like a feed's: a newer version in the folder is offered on Updates, the Package source dropdown filters to it, and with **All** a package in the folder and on nuget.org shows the versions of the first source in order that has it.
+- **Install** and **Update** run `dotnet add package` as for any source: restore takes the package from the folder.
+- A package you put into the folder while the manager is open shows after **Refresh** (the folder is read again; a package file that did not change is not).
+- A **disabled** folder (the checkbox on the Sources tab, or `<disabledPackageSources>`) is not searched or read, and Package Source Mapping applies to a folder by its name like to a feed.
+
+A folder has no vulnerability or deprecation data and no download counts; the .NET Tools tab searches feeds only.
 
 ## Vulnerable and deprecated packages
 

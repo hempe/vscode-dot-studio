@@ -6,8 +6,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { hasDotnet, withDotnet } from '../../testSupport/dotnet';
 import { addSource, addSourceArgs, definingFile, enableSourceArgs, listManagedSources, removeSource, removeSourceArgs, sourceProblem } from '../../../../services/nuget/sourceManagement';
-import { machineWideConfigDir, machineWideConfigFiles } from '../../../../services/nuget/nugetCredentials';
+import { machineWideConfigDir, machineWideConfigFiles, userConfigDir } from '../../../../services/nuget/nugetCredentials';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
+import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import * as dotnetCli from '../../../../services/nuget/dotnetCli';
 
 describe('definingFile', () => {
     const solution = { path: '/repo/nuget.config', content: '<configuration><packageSources><add key="Company Feed" value="https://c/index.json" /></packageSources></configuration>' };
@@ -34,6 +36,14 @@ describe('source management', () => {
         expect(sourceProblem('Local', path.resolve('/srv/packages'), [])).toBeUndefined();
     });
 
+    it('takes a folder in any form Visual Studio does, on every system: C:\\, a UNC share, a POSIX path, a file: URL; not a relative path', () => {
+        expect(sourceProblem('Local', 'C:\\packages', [])).toBeUndefined();
+        expect(sourceProblem('Share', '\\\\server\\share\\packages', [])).toBeUndefined();
+        expect(sourceProblem('Posix', '/srv/packages', [])).toBeUndefined();
+        expect(sourceProblem('Url', 'file:///srv/packages', [])).toBeUndefined();
+        expect(sourceProblem('Relative', 'packages', [])).toMatch(/^Use an https/);
+    });
+
     it('builds the dotnet nuget commands', () => {
         expect(addSourceArgs(' Feed ', ' https://x/index.json ', '/repo/nuget.config')).toEqual(['nuget', 'add', 'source', 'https://x/index.json', '--name', 'Feed', '--configfile', '/repo/nuget.config']);
         expect(addSourceArgs('Feed', 'https://x/index.json')).toEqual(['nuget', 'add', 'source', 'https://x/index.json', '--name', 'Feed']);
@@ -53,6 +63,27 @@ describe('source management', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     }, 60000);
+
+    it('names the user\'s NuGet.Config for Your NuGet.Config: without it dotnet writes into a solution nuget.config that has <clear />', async () => {
+        // dotnet is not run here: run for real, a regression would write into the real user's config
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-sources-'));
+        const saved = { HOME: process.env.HOME, APPDATA: process.env.APPDATA };
+        const exec = jest.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
+        jest.spyOn(NuGetV3Service, 'clearCaches').mockResolvedValue();
+        try {
+            process.env.HOME = path.join(dir, 'home');
+            process.env.APPDATA = path.join(dir, 'home', 'AppData', 'Roaming');
+            await addSource('Mine', path.join(dir, 'packages'), 'user', path.join(dir, 'sln'));
+            const userConfig = path.join(userConfigDir(), 'NuGet.Config');
+            expect(exec.mock.calls[0][0]).toEqual(['nuget', 'add', 'source', path.join(dir, 'packages'), '--name', 'Mine', '--configfile', userConfig]);
+            // created when missing, as dotnet needs the file to exist
+            expect(fs.existsSync(userConfig)).toBe(true);
+        } finally {
+            jest.restoreAllMocks();
+            for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('machine-wide NuGet config (#41)', () => {

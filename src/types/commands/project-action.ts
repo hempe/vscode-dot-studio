@@ -157,6 +157,26 @@ export declare type RemoveGrpcReferenceActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type UpdateOpenApiReferenceActionCmd = {
+    readonly action: 'updateOpenApiReference';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ConfigureOpenApiReferenceActionCmd = {
+    readonly action: 'configureOpenApiReference';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ViewOpenApiGeneratedCodeActionCmd = {
+    readonly action: 'viewOpenApiGeneratedCode';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type RemoveOpenApiReferenceActionCmd = {
+    readonly action: 'removeOpenApiReference';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type ChooseLaunchProfileActionCmd = {
     readonly action: 'chooseLaunchProfile';
     readonly nodeId: NodeIdString;
@@ -500,6 +520,10 @@ export type ProjectActionCmd =
     | RemoveServiceReferenceActionCmd
     | UpdateGrpcReferenceActionCmd
     | RemoveGrpcReferenceActionCmd
+    | UpdateOpenApiReferenceActionCmd
+    | ConfigureOpenApiReferenceActionCmd
+    | ViewOpenApiGeneratedCodeActionCmd
+    | RemoveOpenApiReferenceActionCmd
     | PasteActionCmd
     | StartRenameActionCmd
     | CollapseParentActionCmd

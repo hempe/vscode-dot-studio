@@ -7,7 +7,7 @@ import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFrame
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
-import { grpcReferenceNodes } from '../services/grpc/grpcNodes';
+import { referenceNodes } from '../services/serviceReferences/referenceNodes';
 import { SolutionProject } from '../types/solution';
 import { shouldSkipDirectory, isExcluded, HARD_SKIP_DIRECTORIES } from '../core/constants';
 import { FileNestingService, NestedFile } from '../services/solution/fileNesting';
@@ -768,9 +768,9 @@ export class Project {
                 }
             }
 
-            // gRPC references and no Connected Services folder shown from disk: Visual Studio's node, at the top
+            // gRPC or OpenAPI references and no Connected Services folder shown from disk: Visual Studio's node, at the top
             const connectedServices = NodeIdService.generateFolderId(path.join(projectDir, CONNECTED_SERVICES));
-            if (!items.some(item => item.nodeId === connectedServices) && grpcReferenceNodes(this._projectPath).length > 0) {
+            if (!items.some(item => item.nodeId === connectedServices) && referenceNodes(this._projectPath).length > 0) {
                 items.unshift({
                     type: 'connectedServices',
                     name: CONNECTED_SERVICES,
@@ -851,8 +851,8 @@ export class Project {
             type: node.type,
             name: node.name,
             ...(moves ? { compileOrder: moves } : {}),
-            // Connected Services also lists the gRPC references
-            hasChildren: node.hasChildren || (folderValue === 'connectedServices' && grpcReferenceNodes(this._projectPath).length > 0),
+            // Connected Services also lists the gRPC and OpenAPI references
+            hasChildren: node.hasChildren || (folderValue === 'connectedServices' && referenceNodes(this._projectPath).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),
             contextValue: folderValue ?? itemValue,
             ...(node.itemState === 'excluded' || node.itemState === 'linked' || node.itemState === 'missing' ? { itemState: node.itemState } : {}),
@@ -879,9 +879,9 @@ export class Project {
             for (const child of children) {
                 items.push(this.toProjectChild(child));
             }
-            // The gRPC references, after the service reference folders
+            // The gRPC and OpenAPI references, after the service reference folders
             if (this.folderContextValue(folderPath) === 'connectedServices') {
-                items.push(...grpcReferenceNodes(this._projectPath));
+                items.push(...referenceNodes(this._projectPath));
             }
 
             log.debug(`getFolderChildren for ${folderPath}: ${items.length} items`);

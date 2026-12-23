@@ -192,7 +192,7 @@ try {
     await part('Open in Terminal', async () => {
         await contextMenu(win, tree, 'Catalog', ['Open in Terminal']);
         const tab = win.locator('.terminal-tabs-entry, .single-terminal-tab, .terminal-tab').filter({ hasText: 'Catalog' });
-        const named = await until(async () => await tab.count() > 0 || /Catalog/.test(await win.locator('.part.panel .composite.title, .part.panel').first().innerText().catch(() => '')), 20);
+        const named = await until(async () => await tab.count() > 0 || /Catalog/.test(await win.locator('.part.panel .composite.title, .part.panel').first().innerText({ timeout: 1000 }).catch(() => '')), 20);
         check('Open in Terminal on Catalog opens a terminal named Catalog', named);
         const xterm = win.locator('.terminal-wrapper.active .xterm').first();
         await xterm.waitFor({ timeout: 15000 });

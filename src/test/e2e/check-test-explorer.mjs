@@ -119,7 +119,7 @@ try {
     await failed.dblclick();
     await checkEventually('a double-click on a failed test opens its file', () => win.locator('.tab[aria-label*="OrderTests.cs"], .tab[aria-label*="BulkDiscountTests.cs"]').count(), n => n > 0, { timeout: 10000 });
     const lineOf = status => Number(status.match(/Ln (\d+)/)?.[1] ?? 0);
-    await checkEventually('at the test\'s line', () => win.locator('.statusbar').innerText().then(t => t.replace(/\s+/g, ' ')),
+    await checkEventually('at the test\'s line', () => win.locator('.statusbar').innerText({ timeout: 1000 }).then(t => t.replace(/\s+/g, ' ')),
         status => lineOf(status) >= 14 && lineOf(status) <= 25, { detail: status => status.slice(0, 160) });
 
     // The Testing view's filter shows the matching rows opened, whatever the walk above reached on a busy machine

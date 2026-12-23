@@ -34,7 +34,7 @@ const { app, win } = await launch(ws);
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
-        value = await condition();
+        value = await Promise.resolve().then(condition).catch(() => undefined); // a read that timed out: not yet
         if (value) return value;
         await win.waitForTimeout(250);
     }
@@ -46,7 +46,7 @@ const tabTitle = file => `${file} Properties`;
 const fileTabs = async () => (await editorTabs(win)).filter(name => / Properties$/.test(name));
 /** MSBuild has answered (no pending line): the fields take changes */
 const evaluated = page => until(async () => await page.getByText('Asking MSBuild', { exact: false }).count() === 0
-    && await page.locator('#item-type').isEnabled().catch(() => false), 90);
+    && await page.locator('#item-type').isEnabled({ timeout: 1000 }).catch(() => false), 90);
 const pick = async (page, id, option) => {
     await page.locator(`#${id}`).click();
     await page.getByRole('option', { name: option, exact: true }).click();
@@ -100,7 +100,7 @@ try {
         const update = '    <None Update="data.json">\n      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>\n    </None>\n';
         check('Copy if newer writes an Update item for data.json', await until(() => normalized(coreText()).includes(update)), coreText());
         check('and nothing else changes', diff(before, coreText()).removed.length === 0 && diff(before, coreText()).added.length === 3, JSON.stringify(diff(before, coreText())));
-        check('the field says Set here', await until(async () => /Set here/.test(await page.locator('.pp-field').filter({ has: page.locator('#metadata-CopyToOutputDirectory') }).innerText())));
+        check('the field says Set here', await until(async () => /Set here/.test(await page.locator('.pp-field').filter({ has: page.locator('#metadata-CopyToOutputDirectory') }).innerText({ timeout: 1000 }))));
         await evaluated(page);
         await pick(page, 'metadata-CopyToOutputDirectory', 'Do not copy');
         check('Do not copy takes the Update out again: the project file is as before', await until(() => coreText() === before), coreText());
@@ -138,7 +138,7 @@ try {
         check('Enter writes it as a child of the file\'s own Include', await until(() => normalized(coreText()).includes(block)), coreText());
         check('no Update item for it', !/Update="Resources\\logo\.txt"/.test(coreText()), coreText());
         // The tab shows the value it wrote before the next change (a change typed before that compares with the old value)
-        check('the field says Set here', await until(async () => /Set here/.test(await page.locator('.pp-field').filter({ has: input }).innerText()), 60));
+        check('the field says Set here', await until(async () => /Set here/.test(await page.locator('.pp-field').filter({ has: input }).innerText({ timeout: 1000 })), 60));
         await evaluated(page);
         await input.click();
         await input.fill('');
@@ -201,7 +201,7 @@ try {
         await input.fill('TextTemplatingFileGenerator');
         await input.press('Enter');
         const csprojTab = win.locator('.tabs-container .tab').filter({ hasText: 'Shop.Core.csproj' });
-        check('a change with the project file open makes its editor dirty', await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class') ?? '')), await csprojTab.getAttribute('class'));
+        check('a change with the project file open makes its editor dirty', await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class', { timeout: 1000 }) ?? '')), await csprojTab.getAttribute('class'));
         check('and leaves the file on disk unchanged', coreText() === onDisk);
         check('the tab says the project file has unsaved changes', await until(async () => await page.getByText('The project file has unsaved changes', { exact: false }).count() > 0));
         await csprojTab.click();
@@ -210,8 +210,8 @@ try {
         check('Ctrl+S writes it to disk', await until(() => /<Generator>TextTemplatingFileGenerator<\/Generator>/.test(coreText())), coreText());
         await win.locator('.tabs-container .tab').filter({ hasText: tabTitle('data.json') }).click();
         check('after the save MSBuild answers with the value (Set here)', await until(async () => await page.getByText('The project file has unsaved changes', { exact: false }).count() === 0
-            && await page.locator('#metadata-Generator').inputValue() === 'TextTemplatingFileGenerator'
-            && /Set here/.test(await page.locator('.pp-field').filter({ has: page.locator('#metadata-Generator') }).innerText()), 60));
+            && await page.locator('#metadata-Generator').inputValue({ timeout: 1000 }) === 'TextTemplatingFileGenerator'
+            && /Set here/.test(await page.locator('.pp-field').filter({ has: page.locator('#metadata-Generator') }).innerText({ timeout: 1000 })), 60));
         // Back out, so that the build does not look for the generator
         await input.click();
         await input.fill('');

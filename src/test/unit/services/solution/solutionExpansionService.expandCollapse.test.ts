@@ -8,7 +8,7 @@ const mockGetActiveSolution = jest.fn();
 const mockIsUnloaded = jest.fn();
 jest.mock('../../../../services/diagnostics/analyzerNodes', () => ({ analyzerChildren: (...args: unknown[]) => mockAnalyzerChildren(...args) }));
 jest.mock('../../../../services/nuget/packageNodes', () => ({ packageChildren: (...args: unknown[]) => mockPackageChildren(...args) }));
-jest.mock('../../../../services/grpc/grpcNodes', () => ({ grpcChildren: (...args: unknown[]) => mockGrpcChildren(...args) }));
+jest.mock('../../../../services/serviceReferences/referenceNodes', () => ({ connectedServicesChildren: (...args: unknown[]) => mockGrpcChildren(...args) }));
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockGetActiveSolution() } }));
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args) } }));
 

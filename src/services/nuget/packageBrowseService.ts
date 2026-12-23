@@ -7,12 +7,13 @@ import { VersionUtils } from '../shared/versionUtils';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 import { Mutable } from '../../types';
 import { execDotnet } from './dotnetCli';
-import { applyLegacyConfig } from './legacyNugetConfig';
+import { applyLegacyConfig, legacyConfigSources } from './legacyNugetConfig';
 import { configStartDir } from './feedAuth';
 import { mappedSources, SourceMapping } from './packageSourceMapping';
 import { readSourceMapping } from './packageSourceMappingFiles';
 import { Settings } from '../shared/settings';
 import { SolutionService } from '../solution/solutionService';
+import { localSourcePath, searchFolder } from './localFolderSource';
 
 const log = logger('PackageBrowseService');
 /** How long the list of sources is shared between callers */
@@ -52,8 +53,8 @@ export function parseSourceList(stdout: string): PackageSource[] {
             continue;
         }
 
-        // A local path
-        if (trimmedLine.match(/^[A-Za-z]:\\|^\/|^\./)) {
+        // A local path: C:\, a UNC share \\server\share, a POSIX path, a relative one
+        if (trimmedLine.match(/^[A-Za-z]:\\|^\\\\|^\/|^\./)) {
             currentSource.url = trimmedLine;
             currentSource.isLocal = true;
         }
@@ -78,9 +79,13 @@ export function sourcesProviding(mapping: SourceMapping, packageId: string, have
     return allowed ? haveIt.filter(name => allowed.includes(name.toLowerCase())) : [...haveIt];
 }
 
-/** The sources a search can use: enabled feeds (the V3 protocol; a folder of packages has no search service) */
+/**
+ * The sources a search under All uses: the first three enabled feeds (to keep a search quick) and every enabled folder (read from disk,
+ * as Visual Studio searches a local folder source)
+ */
 export function searchableSources<T extends { enabled: boolean; isLocal: boolean }>(sources: readonly T[]): T[] {
-    return sources.filter(source => source.enabled && !source.isLocal);
+    const feeds = sources.filter(source => source.enabled && !source.isLocal).slice(0, 3);
+    return sources.filter(source => source.enabled && (source.isLocal || feeds.includes(source)));
 }
 
 export class PackageBrowseService {
@@ -258,47 +263,16 @@ export class PackageBrowseService {
         return sources;
     }
 
-    /**
-     * Parse a nuget.config XML file
-     */
+    /** The sources of a nuget.config, disabled ones marked, a folder's relative path resolved against the config's folder */
     private static async parseNugetConfig(configPath: string): Promise<PackageSource[]> {
-        const sources: PackageSource[] = [];
-
         try {
-            const configContent = fs.readFileSync(configPath, 'utf8');
-
-            // Simple XML parsing for packageSources
-            const packageSourcesMatch = configContent.match(/<packageSources[^>]*>([\s\S]*?)<\/packageSources>/);
-            if (!packageSourcesMatch) {
-                return sources;
-            }
-
-            const packageSourcesXml = packageSourcesMatch[1];
-
-            // Extract add elements
-            const addMatches = packageSourcesXml.matchAll(/<add\s+key="([^"]+)"\s+value="([^"]+)"[^>]*\/?>|<add\s+value="([^"]+)"\s+key="([^"]+)"[^>]*\/?>/g);
-
-            for (const match of addMatches) {
-                const key = match[1] || match[4];
-                const value = match[2] || match[3];
-
-                if (key && value) {
-                    sources.push({
-                        name: key,
-                        url: value,
-                        enabled: true, // TODO: Check for disabled sources
-                        isLocal: !value.startsWith('http')
-                    });
-                }
-            }
-
+            const sources = legacyConfigSources(await fs.promises.readFile(configPath, 'utf8'), path.dirname(configPath));
             log.debug(`Parsed ${sources.length} sources from ${configPath}`);
-
+            return sources;
         } catch (error) {
             log.error(`Error parsing nuget.config ${configPath}:`, error);
+            return [];
         }
-
-        return sources;
     }
 
     /**
@@ -317,11 +291,11 @@ export class PackageBrowseService {
             // With Package Source Mapping (and the setting), a result counts only from a source the mapping lets provide the package
             const mapping = Settings.nugetPackageSources() ? readSourceMapping(configStartDir()) : {};
 
-            // One chosen source, or the enabled ones (the first 3, to keep a search quick)
-            const chosen = options.source ? sources.filter(source => source.name === options.source) : searchableSources(sources).slice(0, 3);
+            // One chosen source, or the enabled ones (the first 3 feeds, to keep a search quick, and the folders)
+            const chosen = options.source ? sources.filter(source => source.name === options.source) : searchableSources(sources);
             const searched: PackageSource[] = [];
             for (const source of chosen) {
-                if (source.enabled && !source.isLocal) {
+                if (source.enabled) {
                     log.debug(`Searching source: ${source.name} (${source.url})`);
                     searched.push(source);
                     searchPromises.push(this.searchSingleSource(source, options));
@@ -374,6 +348,11 @@ export class PackageBrowseService {
      */
     private static async searchSingleSource(source: PackageSource, options: PackageSearchOptions): Promise<NuGetPackage[]> {
         try {
+            if (source.isLocal) {
+                // A folder of packages: their nuspecs, read from disk
+                const found = await searchFolder(localSourcePath(source.url) ?? source.url, options);
+                return found.map(pkg => ({ ...pkg, source: source.name }));
+            }
             const accessToken = await NuGetCredentialManager.getSourceToken(source);
 
             // Upgrade nuget.org V2 URLs to V3 for better functionality

@@ -432,7 +432,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                 case 'Enter':
                     e.preventDefault();
                     const focusedNode = flatNodes[currentIndex].node;
-                    if (focusedNode.type === 'file' || focusedNode.type === 'generatedFile' || focusedNode.type === 'grpcReference') {
+                    if (focusedNode.type === 'file' || focusedNode.type === 'generatedFile' || focusedNode.type === 'grpcReference' || focusedNode.type === 'openApiReference') {
                         // Open file like double-click
                         onProjectAction({
                             action: 'openFile',

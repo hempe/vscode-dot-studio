@@ -129,6 +129,9 @@ export const serviceReferences = () => import(/* webpackChunkName: "service-refe
 /** Configure Service Reference...: the form of a WCF reference's address and options */
 export const serviceReferenceConfig = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/ServiceReferenceConfigPanel');
 export const grpcReferences = () => import(/* webpackChunkName: "service-references" */ '../services/grpc/grpcReferenceService');
+export const openApiReferences = () => import(/* webpackChunkName: "service-references" */ '../services/openapi/openApiReferenceService');
+/** Add Service Reference > OpenAPI and Configure OpenAPI Reference...: Visual Studio's OpenAPI dialog */
+export const openApiForm = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/OpenApiReferencePanel');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');
 /** Exception Settings: the window, and Break When Thrown / Don't Break on This Type from an exception stop */

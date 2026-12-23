@@ -56,6 +56,12 @@ export declare type PackageSourceVersionsCmd = {
     }
 }
 
+/** The folder picked with Browse... on the Sources tab, for the address of a new source */
+export declare type SourceFolderPickedCmd = {
+    readonly type: 'sourceFolderPicked',
+    readonly payload: { readonly path: string }
+}
+
 export declare type PackageSourcesCmd = {
     readonly type: 'packageSources',
     readonly payload: {
@@ -250,4 +256,5 @@ export declare type UICmd =
     ToolbarStateCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
-    PackageSourcesCmd;
+    PackageSourcesCmd |
+    SourceFolderPickedCmd;
