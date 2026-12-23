@@ -41,6 +41,8 @@ Goal:
 
 3b. [x] **Error List in the status bar** (S; asked 2026-12-21): a status bar entry with the Error List's error and warning counts (build errors and the language server's live ones, so it can differ from Problems' counter), a click opens the Error List; a setting turns it off
 
+3d. [ ] **OpenAPI client under Connected Services** (M; moved from 2.3 to 1.7 on 2026-12-23, the user's choice): Visual Studio's Add > Service Reference > OpenAPI (a URL or file, namespace, class name, language, options) writing the `<OpenApiReference>` item with NSwag at build, as Visual Studio does (Kiota: Visual Studio's Connected Services don't offer it); Update (says what changed), Configure, View Generated Code and Remove; references Visual Studio made show and update. Built 2026-12-23 on `feature/1.7-openapi` (plan `docs/superpowers/plans/2026-12-23-openapi-client.md`): unit tests, a real-dotnet test (net10.0 builds with 0 warnings: NSwag.ApiDescription.Client without the deprecated Microsoft.Extensions.ApiDescription.Client 10.x, which warns ASPDEPR001), `check-openapi.mjs` on Linux; see [Connected Services](connected-services.md#openapi). Still to do before it ships: the Windows run and the screenshots
+
 3c. [x] **The scaffolders Visual Studio has and we don't** (S-M; decided 2026-12-21): MVC View, Minimal API (endpoints, with and without Entity Framework) and Razor Component (Blazor) in Add > New Scaffolded Item..., with the folder and namespace of the clicked node like the others and each one run through the UI in check-scaffolding
 
 Stretch goal:
@@ -50,7 +52,7 @@ Stretch goal:
 
 4c. [x] **Entity Framework forms and EF6** (M-L; decided 2026-12-23, to replace Visual Studio on Windows): every Entity Framework command opens a form with the Package Manager Console's parameters (startup project, DbContext project, DbContext, connection string, the command's own), prefilled with the values used last in the solution, showing the command line; projects with the `EntityFramework` package (EF6, SDK-style) get the migration commands with the package's `ef6` (Enable Migrations, Add, List, Update, script). Done 2026-12-23 on `feature/1.7-ef-forms`: unit tests (command lines for EF Core and EF6 with Windows and Linux quoting, ef6 tool resolution, memory, the form and its host), a real-dotnet test (EF6 6.5.1 on net10.0: enable, add, script), `check-entity-framework.mjs` (the forms with EF Core) and `check-ef6.mjs` on Linux; see [Entity Framework](entity-framework.md#the-forms). Still to do before it ships: the Windows run (ef6.exe of a .NET Framework project, PowerShell quoting of the copied line) and the screenshots
 
-Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last). Screenshots and GIFs to add (none of the 1.7 features has one yet): Properties per file (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components), Entity Framework Reverse Engineer (the wizard's three pages), the Entity Framework forms (Add Migration with two DbContexts and the command line, Update Database's target list, EF6's Enable Migrations)
+Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last). Screenshots and GIFs to add (none of the 1.7 features has one yet): Properties per file (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components), Entity Framework Reverse Engineer (the wizard's three pages), the Entity Framework forms (Add Migration with two DbContexts and the command line, Update Database's target list, EF6's Enable Migrations), the OpenAPI form (Add from a URL) and an OpenAPI reference in Connected Services with its menu
 
 ## 1.8 (stable: 1.7's fixes, and what 1.6 left)
 
@@ -106,8 +108,6 @@ The features planned for 1.9 until 2026-12-20, built after the public release an
 
 1. [ ] **Publish to Azure App Service** (M-L), plus IIS Web Deploy and FTP: Visual Studio's most used publish targets for web apps (today Folder and container registry); the publish profile (`.pubxml`) Visual Studio writes, sign-in through the Azure account VS Code already has (or `az`), the app picked from a list
 2. [ ] **Diagnostic Tools window** (L): what Visual Studio shows beside every F5 session: live CPU, memory, GC and exceptions of the running app (`dotnet-counters`), a memory snapshot (`dotnet-gcdump`) and a CPU trace (`dotnet-trace`) at a click, with a readable view of the result
-3. [ ] **OpenAPI client under Connected Services** (M): Visual Studio's Add > Service Reference > OpenAPI (from a URL or file), generated with NSwag or Kiota (Microsoft deprecated `dotnet openapi` in .NET 10), Update and Remove like the WCF references
-
 Stretch:
 
 4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks

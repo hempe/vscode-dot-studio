@@ -27,7 +27,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [Entity Framework](entity-framework.md) | Migrations (Add, List, Update Database to the last or a picked migration, Generate SQL Script, Bundle, Remove), Optimize DbContext and Drop Database from a project's context menu, each in a form with the Package Manager Console's parameters and the command line; EF Core with `dotnet ef`, EF6 with the package's `ef6` (Enable Migrations too); Reverse Engineer (database-first) and Refresh from Database like EF Core Power Tools, with its `efpt.config.json` |
 | [Resource editor (.resx)](resx-editor.md) | `.resx` files as a table of name, neutral value, a column per culture file and comment: add, rename (in all culture files), remove, missing translations, the generated `Designer.cs` |
 | [.http files and Endpoints Explorer](http-files.md) | Send the requests of `.http` files in Visual Studio's format (variables, environments in `http-client.env.json`, request variables, `{{$…}}` functions), the response beside the editor; the endpoints of web projects and Generate Request |
-| [Connected Services](connected-services.md) | WCF/SOAP service references and gRPC references |
+| [Connected Services](connected-services.md) | WCF/SOAP service references, gRPC references and OpenAPI references |
 | [Settings](settings.md) | This extension's settings, the Options tab (Visual Studio's Tools > Options pages for them) and the C# extension defaults it changes |
 | [Troubleshooting](troubleshooting.md) | The log, common problems, reporting a bug |
 

@@ -1,6 +1,6 @@
 # Connected Services
 
-WCF/SOAP service references, like Visual Studio's "Add Service Reference" (WCF Web Service Reference provider), and gRPC references, like Visual Studio's "Add Connected Service > gRPC". Visual Studio's WCF provider is a front end for `dotnet-svcutil`, and so is this one; gRPC references are `<Protobuf>` items, which the Grpc.Tools package turns into C# code when the project builds.
+WCF/SOAP service references, like Visual Studio's "Add Service Reference" (WCF Web Service Reference provider), gRPC references, like Visual Studio's "Add Connected Service > gRPC", and OpenAPI references, like Visual Studio's "Add Connected Service > OpenAPI". Visual Studio's WCF provider is a front end for `dotnet-svcutil`, and so is this one; gRPC references are `<Protobuf>` items, which the Grpc.Tools package turns into C# code when the project builds, and OpenAPI references are `<OpenApiReference>` items, which NSwag turns into a client when the project builds.
 
 ## WCF: add
 
@@ -77,3 +77,47 @@ Right-click the reference in Connected Services:
 - **Remove gRPC Reference** takes the `<Protobuf>` item out of the project file after asking. The `.proto` file and the packages stay, as with `dotnet-grpc remove`. A file that a wildcard (`Protos\*.proto`), an Include built from MSBuild properties (`$(ProtoDir)\greet.proto`) or a props file includes cannot be removed this way: the message says where it comes from.
 
 ![Adding a gRPC reference from a URL, then updating and removing it](images/grpc.gif)
+
+## OpenAPI
+
+### Add
+
+Right-click a project > **Add** > **Service Reference...** (or its **Connected Services** node > **Add Service Reference...**) > **OpenAPI**. An editor tab opens with the fields of Visual Studio's OpenAPI dialog:
+
+- **OpenAPI document**: **From a URL** (the document is downloaded into the project's `OpenAPIs` folder) or **From a file** (**Browse...**; a file outside the project is linked into `OpenAPIs`, a file in it stays where it is). JSON and YAML, OpenAPI 3 and Swagger 2. The download can be cancelled from its notification and gives up after 30 seconds; an answer that is a web page (a sign-in page, say), empty, not an OpenAPI document or larger than 20 MB is refused and nothing changes, and so is a redirect from https to http. Credentials in the URL are sent but not shown in messages or the output.
+- **Namespace for the generated code**: the project's root namespace to start with; empty leaves it to the project's `RootNamespace`.
+- **Class name for the generated code**: empty gives NSwag's `<file name>Client` (`petstoreClient`); `{controller}Client` makes one class per tag of the document.
+- **Code generation language**: C# (`NSwagCSharp`) or TypeScript (`NSwagTypeScript`).
+- **Additional options for code generation**: NSwag's options, such as `/GenerateClientInterfaces:true` or `/JsonLibrary:SystemTextJson`.
+
+**Finish** writes the item Visual Studio writes, formatting kept, after the last `<OpenApiReference>` that is in an ItemGroup without a Condition (or in a new ItemGroup):
+
+```xml
+<OpenApiReference Include="OpenAPIs\petstore.json" CodeGenerator="NSwagCSharp" Namespace="Client.Pets" ClassName="PetsClient">
+  <SourceUri>https://localhost:5001/swagger/v1/petstore.json</SourceUri>
+</OpenApiReference>
+```
+
+A document the project references already is refused, and so is one that would be shown where another reference's document is (`OpenAPIs\petstore.json` twice). A different file of the same name in `OpenAPIs` is replaced only after you confirm. If adding the packages fails (no network, say), the item stays and the error says so: add the same reference again once the package sources can be reached, and only the missing packages are added.
+
+### Packages
+
+`NSwag.ApiDescription.Client` (a private development dependency, its build targets generate the client) and, for the C# client with NSwag's default serializer, `Newtonsoft.Json`; with `/JsonLibrary:SystemTextJson` or TypeScript it is not needed. Each in its newest stable version on your package sources; packages the project has are left alone. With Central Package Management the versions go into `Directory.Packages.props` (see [NuGet](nuget.md#central-package-management)).
+
+Visual Studio also adds `Microsoft.Extensions.ApiDescription.Client`. Microsoft deprecated that package and `dotnet openapi` in .NET 10: its 10.x versions warn `ASPDEPR001` at every build. NSwag's package brings the version of it that it needs (8.0.x, which does not warn), so it is not added here; references Visual Studio made keep it. NSwag's build-time generation is what Visual Studio's OpenAPI references use, and it is maintained (14.8 in November 2026). Kiota, Microsoft's newer generator, is not offered: Visual Studio's Connected Services don't offer it either, and it has a VS Code extension of its own.
+
+The client is not written by the extension: NSwag generates it into `obj/` when the project builds (`obj/petstoreClient.cs`, or the item's `OutputPath`).
+
+### In the tree
+
+Every `<OpenApiReference>` item of a project is an OpenAPI reference: Connected Services lists one node per document, e.g. `petstore.json (OpenAPI)`, after the gRPC references. A project without a `Connected Services` folder gets the node anyway, at the top as in Visual Studio. References made by Visual Studio (`<SourceUri>`) or `dotnet openapi` (`SourceUrl="..."`), and those written by hand, show the same way. Double-click (or Enter) opens the document.
+
+### Update, configure and remove
+
+Right-click the reference in Connected Services:
+- **Update OpenAPI Reference** (references added from a URL; Visual Studio's Refresh) downloads the document again from its `SourceUri` (or `SourceUrl`), exactly as written in the project file, and replaces the local copy only when the content changed. The message says what changed in a JSON document: the operations (`POST /pets`) and schemas added, removed or changed; **Show Changes** opens VS Code's diff of the document before and after. The client follows with the next build. A web page or an empty answer leaves the local file as it was.
+- **Configure OpenAPI Reference...** (Visual Studio's Edit) opens the same tab with the reference's namespace, class name, language and options; the document is shown, not changed. **Finish** changes them in the project file where they are written (an attribute or a child element), removes those you empty, and adds a package the new settings need (`Newtonsoft.Json` when `/JsonLibrary:SystemTextJson` is taken out).
+- **View Generated Code** opens the client NSwag generated at the last build (read-only: the next build writes it again); before the first build it says to build first.
+- **Remove OpenAPI Reference** takes the `<OpenApiReference>` item out of the project file after one question that says what goes: a document downloaded from a URL into the project is deleted (a file you added stays), and when it was the last OpenAPI reference, `NSwag.ApiDescription.Client` (and `Microsoft.Extensions.ApiDescription.Client`, when the project file has it) are removed. `Newtonsoft.Json` stays: your code may use it.
+
+A reference that a wildcard (`OpenAPIs\*.json`) or a props file includes cannot be configured or removed this way: the message says to edit the project file.

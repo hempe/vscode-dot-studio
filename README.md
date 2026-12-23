@@ -201,7 +201,7 @@ Send the requests of a `.http` file with the **Send request** link above each on
 
 ### Connected Services
 
-Add, update and remove WCF/SOAP service references, compatible with the ones Visual Studio made, and gRPC references from `.proto` files or URLs (client, server or both, with the packages).
+Add, update and remove WCF/SOAP service references, compatible with the ones Visual Studio made, gRPC references from `.proto` files or URLs (client, server or both, with the packages), and OpenAPI references from a URL or file, with Visual Studio's dialog (namespace, class name, options) and NSwag generating the client at build.
 
 [Connected Services](docs/connected-services.md)
 
@@ -245,7 +245,7 @@ File nesting, Track Active Item, where the Solution Explorer sits, which diagnos
 
 ## Privacy
 
-The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files), and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
+The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files), and the gRPC and OpenAPI references, which download `.proto` files and OpenAPI documents from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
 
 After two weeks and five days of real use, the extension asks once whether you would write a review, in the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium, Cursor and Windsurf); **Later** asks once more two months later at the earliest, **Don't Ask Again** ends it. That count stays on your machine.
 
