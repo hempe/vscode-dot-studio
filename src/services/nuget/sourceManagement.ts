@@ -4,7 +4,7 @@ import { execDotnet } from './dotnetCli';
 import { machineWideConfigFiles, nugetConfigFiles } from './nugetCredentials';
 import { configStartDir } from './feedAuth';
 import { PackageBrowseService } from './packageBrowseService';
-import { NuGetV3Service } from './nugetV3Service';
+import { invalidateNuGetCaches } from './nugetCaches';
 import { ManagedSource } from '../../types/nuget';
 import { decodeXml } from './configXml';
 import { t } from '../../core/i18n';
@@ -88,7 +88,7 @@ export async function addSource(name: string, url: string, location: SourceLocat
         }
     }
     await run(addSourceArgs(name, url, configFile), startDir);
-    await NuGetV3Service.clearCaches();
+    await invalidateNuGetCaches();
 }
 
 /**
@@ -103,7 +103,7 @@ export async function removeSource(name: string, startDir = configStartDir()): P
         throw new Error(t('{0} is defined in {1}, a machine-wide NuGet config: removing it there needs administrator rights.', name, file));
     }
     await run(removeSourceArgs(name, file), startDir);
-    await NuGetV3Service.clearCaches();
+    await invalidateNuGetCaches();
     const left = (await listManagedSources(startDir)).find(source => source.name === name);
     if (left) {
         throw new Error(!file
@@ -125,5 +125,5 @@ function writable(file: string): boolean {
 
 export async function setSourceEnabled(name: string, enabled: boolean, startDir = configStartDir()): Promise<void> {
     await run(enableSourceArgs(name, enabled), startDir);
-    await NuGetV3Service.clearCaches();
+    await invalidateNuGetCaches();
 }

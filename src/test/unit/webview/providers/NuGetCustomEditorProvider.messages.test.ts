@@ -30,7 +30,8 @@ jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => ({
 jest.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: { getEnabledSources: jest.fn(async () => [{ name: 'nuget.org' }]), getCachedAdvisories: jest.fn(), getAdvisories: jest.fn() },
 }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { clearCaches: jest.fn(async () => undefined), onLateSources: jest.fn() } }));
+jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: jest.fn() } }));
+jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined) }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: jest.fn(), getPackageDetails: jest.fn() } }));
 jest.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: jest.fn(), dependencyPaths: jest.fn() }));
 jest.mock('../../../../services/project/items/projectItemsService', () => ({
@@ -47,6 +48,7 @@ import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCu
 import * as handlers from '../../../../webview/providers/nuget/nugetMessageHandlers';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 import { dependencyPaths, readPackageGraphs } from '../../../../services/nuget/packageGraph';
 import { setUpdatesBlocked } from '../../../../services/nuget/centralPackageOperations';
@@ -65,8 +67,10 @@ interface Editor { webview: { postMessage: jest.Mock }; panel: { active: boolean
 async function openEditor(uri: { toString(): string; query: string } = { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' }, active = true, waitForData = true): Promise<Editor> {
     let receive: (message: unknown) => Promise<void> = async () => { };
     let closed = () => { };
-    const webview = { options: {}, html: '', postMessage: jest.fn(), onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }) };
-    const panel = { webview, active, onDidDispose: jest.fn((listener: () => void) => { closed = listener; }), onDidChangeViewState: jest.fn() };
+    // Each listener comes back as a disposable, as in VS Code: closing the editor disposes them
+    const disposable = { dispose: () => undefined };
+    const webview = { options: {}, html: '', postMessage: jest.fn(), onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; return disposable; }) };
+    const panel = { webview, active, onDidDispose: jest.fn((listener: () => void) => { closed = listener; return disposable; }), onDidChangeViewState: jest.fn(() => disposable) };
     await provider.resolveCustomTextEditor({ uri } as any, panel as any, {} as any);
     if (waitForData) {
         await waitFor(() => expect(webview.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'nugetData' })));
@@ -127,7 +131,7 @@ describe('NuGet manager messages', () => {
         const editor = await openEditor();
         mocked(handlers.getNuGetData).mockImplementation(async () => data('2.0.0'));
         await editor.send({ type: 'refreshNuGet', payload: { includePrerelease: true } });
-        expect(mocked(NuGetV3Service.clearCaches).mock.invocationCallOrder[0]).toBeLessThan(mocked(handlers.getNuGetData).mock.invocationCallOrder[1]);
+        expect(mocked(invalidateNuGetCaches).mock.invocationCallOrder[0]).toBeLessThan(mocked(handlers.getNuGetData).mock.invocationCallOrder[1]);
         expect(handlers.getNuGetData).toHaveBeenLastCalledWith({ type: 'solution', target: '/repo/App.sln' }, true);
         expect(editor.sent('nugetData').pop().payload).toMatchObject({ installedPackages: [{ currentVersion: '2.0.0' }], sources: [{ name: 'nuget.org' }] });
     });

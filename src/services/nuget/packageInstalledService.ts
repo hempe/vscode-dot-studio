@@ -8,6 +8,7 @@ import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { ProjectPackages } from './centralPackages';
 import { projectFileKind } from '../../parsers/projectKind';
+import { LookupCache } from './lookupCache';
 
 const log = logger('PackageInstalledService');
 
@@ -62,20 +63,11 @@ export class PackageInstalledService {
                 return 0;
             }
         })].join('|');
-        const cached = this.listRuns.get(key);
-        if (cached && Date.now() - cached.at < LIST_SHARE_MS) {
-            return cached.result;
-        }
-        const result = this.listProjectPackages(projectPath);
-        this.listRuns.set(key, { at: Date.now(), result });
-        result.catch(() => this.listRuns.delete(key));
-        if (this.listRuns.size > 50) {
-            this.listRuns.delete(this.listRuns.keys().next().value!);
-        }
-        return result;
+        return (await this.listRuns.get(key, () => this.listProjectPackages(projectPath)))!;
     }
 
-    private static readonly listRuns = new Map<string, { at: number; result: Promise<BasicInstalledPackage[]> }>();
+    /** By project and the times its file and its restore output last changed: an answer is shared for a moment, a failed run not at all */
+    private static readonly listRuns = new LookupCache<BasicInstalledPackage[]>(undefined, { foundMs: LIST_SHARE_MS, failedMs: 0, failed: () => false, rejections: 'throw', maxEntries: 50 });
 
     private static async listProjectPackages(projectPath: string): Promise<BasicInstalledPackage[]> {
         try {

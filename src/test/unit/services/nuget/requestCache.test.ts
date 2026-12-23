@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { setExtensionStoragePath } from '../../../../core/extensionStorage';
 
 const service = NuGetV3Service as any;
@@ -57,7 +58,7 @@ describe('the request cache of the NuGet V3 client', () => {
         const inFlight = service.makeRequest('https://feed/y');
         await waitFor(() => expect(http).toHaveBeenCalled());
 
-        await NuGetV3Service.clearCaches();
+        await invalidateNuGetCaches();
         answer({ body: 'from before the refresh', statusCode: 200 });
         expect((await inFlight).body).toBe('from before the refresh');
 
@@ -134,6 +135,17 @@ describe('the request cache of the NuGet V3 client', () => {
         await expect(service.fetchServiceIndex('https://feed/index.json')).rejects.toThrow('Failed to fetch service index, status code: 503');
         expect(await service.fetchServiceIndex('https://feed/index.json')).toEqual({ resources: [] });
         expect(await service.fetchServiceIndex('https://feed/index.json')).toEqual({ resources: [] });
+        expect(http).toHaveBeenCalledTimes(2);
+        service.serviceIndexCache.clear();
+    });
+
+    it('a service index asked for with a token is not shared with one asked for without (finding 19)', async () => {
+        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (_url: any, token: any) =>
+            token ? { body: '{"resources":[{"@id":"private"}]}', statusCode: 200 } : { body: '', statusCode: 401 });
+        const anonymous = service.fetchServiceIndex('https://feed/index.json');
+        const withToken = service.fetchServiceIndex('https://feed/index.json', 'token');
+        await expect(anonymous).rejects.toThrow('status code: 401');
+        expect(await withToken).toEqual({ resources: [{ '@id': 'private' }] });
         expect(http).toHaveBeenCalledTimes(2);
         service.serviceIndexCache.clear();
     });
