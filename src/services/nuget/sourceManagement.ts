@@ -52,9 +52,9 @@ export function removeSourceArgs(name: string, configFile?: string): string[] {
     return ['nuget', 'remove', 'source', name, ...(configFile ? ['--configfile', configFile] : [])];
 }
 
-/** Enabling and disabling go to the user's config, which overrides the others (disabledPackageSources) */
-export function enableSourceArgs(name: string, enabled: boolean): string[] {
-    return ['nuget', enabled ? 'enable' : 'disable', 'source', name];
+/** Enabling and disabling go to the config that adds the source (its disabledPackageSources), as dotnet and NuGet do */
+export function enableSourceArgs(name: string, enabled: boolean, configFile?: string): string[] {
+    return ['nuget', enabled ? 'enable' : 'disable', 'source', name, ...(configFile ? ['--configfile', configFile] : [])];
 }
 
 /** The sources as `dotnet nuget list source` reports them, with the config file that adds each (the machine-wide ones last, as NuGet reads them) */
@@ -125,7 +125,15 @@ function writable(file: string): boolean {
     }
 }
 
+/**
+ * Enables or disables the source in the config file that adds it (the file the Sources tab shows), named with --configfile
+ * rather than left to dotnet's choice, as for Add. A machine-wide config that cannot be written is refused with the reason.
+ */
 export async function setSourceEnabled(name: string, enabled: boolean, startDir = configStartDir()): Promise<void> {
-    await run(enableSourceArgs(name, enabled), startDir);
+    const file = (await listManagedSources(startDir)).find(source => source.name === name)?.file;
+    if (file && machineWideConfigFiles().includes(file) && !writable(file)) {
+        throw new Error(t('{0} is defined in {1}, a machine-wide NuGet config: changing it there needs administrator rights.', name, file));
+    }
+    await run(enableSourceArgs(name, enabled, file), startDir);
     await NuGetV3Service.clearCaches();
 }
