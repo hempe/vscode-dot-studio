@@ -190,7 +190,7 @@ describe('contextMenus', () => {
         expect(webviewContext.some(entry => entry.command === 'shinobi.solutionExplorer.startWithHotReload')).toBe(false);
     });
 
-    it('offers the Entity Framework submenu on loaded projects that reference Entity Framework Core or can be reverse engineered (C#)', () => {
+    it('offers the Entity Framework submenu on loaded projects that reference Entity Framework Core or 6 or can be reverse engineered (C#)', () => {
         const { webviewContext, submenuItems } = buildMenuContributions();
         const entries = webviewContext.filter(entry => entry.submenu === 'shinobi.solutionExplorer.entityFramework');
         expect(entries).toHaveLength(1);
@@ -199,11 +199,11 @@ describe('contextMenus', () => {
         expect(items.map(item => [item.command.replace('shinobi.solutionExplorer.', ''), item.when, item.group])).toEqual([
             ['reverseEngineer', 'canReverseEngineer', '01_group@1'],
             ['refreshFromDatabase', 'canReverseEngineer && hasEfptConfig', '01_group@2'],
-            ['addMigration', 'usesEntityFramework', '02_group@3'],
-            ['listMigrations', 'usesEntityFramework', '02_group@4'],
-            ['updateDatabase', 'usesEntityFramework', '02_group@5'],
-            ['updateDatabaseToMigration', 'usesEntityFramework', '02_group@6'],
-            ['generateScript', 'usesEntityFramework', '02_group@7'],
+            ['addMigration', 'hasMigrations', '02_group@3'],
+            ['listMigrations', 'hasMigrations', '02_group@4'],
+            ['updateDatabase', 'hasMigrations', '02_group@5'],
+            ['generateScript', 'hasMigrations', '02_group@6'],
+            ['enableMigrations', 'usesEntityFramework6', '02_group@7'],
             ['bundleMigrations', 'usesEntityFramework', '02_group@8'],
             ['removeMigration', 'usesEntityFramework', '02_group@9'],
             ['optimizeDbContext', 'usesEntityFramework', '03_group@10'],

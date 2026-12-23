@@ -1042,13 +1042,13 @@
         "category": ".NET"
       },
       {
-        "command": "shinobi.solutionExplorer.updateDatabase",
-        "title": "%command.shinobi.solutionExplorer.updateDatabase.title%",
+        "command": "shinobi.solutionExplorer.enableMigrations",
+        "title": "%command.shinobi.solutionExplorer.enableMigrations.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
-        "title": "%command.shinobi.solutionExplorer.updateDatabaseToMigration.title%",
+        "command": "shinobi.solutionExplorer.updateDatabase",
+        "title": "%command.shinobi.solutionExplorer.updateDatabase.title%",
         "category": ".NET"
       },
       {
@@ -2361,11 +2361,11 @@
           "when": "false"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabase",
+          "command": "shinobi.solutionExplorer.enableMigrations",
           "when": "false"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
+          "command": "shinobi.solutionExplorer.updateDatabase",
           "when": "false"
         },
         {
@@ -2671,27 +2671,27 @@
         },
         {
           "command": "shinobi.solutionExplorer.addMigration",
-          "when": "usesEntityFramework",
+          "when": "hasMigrations",
           "group": "02_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.listMigrations",
-          "when": "usesEntityFramework",
+          "when": "hasMigrations",
           "group": "02_group@4"
         },
         {
           "command": "shinobi.solutionExplorer.updateDatabase",
-          "when": "usesEntityFramework",
+          "when": "hasMigrations",
           "group": "02_group@5"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
-          "when": "usesEntityFramework",
+          "command": "shinobi.solutionExplorer.generateScript",
+          "when": "hasMigrations",
           "group": "02_group@6"
         },
         {
-          "command": "shinobi.solutionExplorer.generateScript",
-          "when": "usesEntityFramework",
+          "command": "shinobi.solutionExplorer.enableMigrations",
+          "when": "usesEntityFramework6",
           "group": "02_group@7"
         },
         {

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
 import { isOrchestrationCandidate } from '../services/aspire/orchestration';
-import { isExecutableProject, isWebProject, usesEntityFramework, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
+import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
@@ -96,6 +96,7 @@ export class Project {
     private _isExecutable = false;
     private _isTestProject = false;
     private _usesEntityFramework = false;
+    private _usesEntityFramework6 = false;
     private _isWebProject = false;
     private _canAddAspireOrchestration = false;
     private _isSdkStyle = false;
@@ -161,6 +162,11 @@ export class Project {
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
     get usesEntityFramework(): boolean {
         return this._usesEntityFramework;
+    }
+
+    /** Whether the project references Entity Framework 6 (the `EntityFramework` package): migrations with ef6 */
+    get usesEntityFramework6(): boolean {
+        return this._usesEntityFramework6;
     }
 
     /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
@@ -425,6 +431,7 @@ export class Project {
                 });
             }
             this._usesEntityFramework = usesEntityFramework(withProps);
+            this._usesEntityFramework6 = usesEntityFramework6(withProps);
             this._isWebProject = isWebProject(projectXml);
             this._canAddAspireOrchestration = isOrchestrationCandidate(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
@@ -437,6 +444,7 @@ export class Project {
             this._isExecutable = false;
             this._isTestProject = false;
             this._usesEntityFramework = false;
+            this._usesEntityFramework6 = false;
             this._isWebProject = false;
             this._canAddAspireOrchestration = false;
             this._isSdkStyle = false;

@@ -1,4 +1,4 @@
-import { blazorWebAssemblyKind, isExecutableProject, isWebProject, usesEntityFramework } from '../../../parsers/projectKind';
+import { blazorWebAssemblyKind, isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6 } from '../../../parsers/projectKind';
 
 const project = (sdk: string, body = '') =>
     `<Project Sdk="${sdk}"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${body}</PropertyGroup></Project>`;
@@ -87,6 +87,20 @@ describe('usesEntityFramework', () => {
         expect(usesEntityFramework('<PackageReference Include="EntityFramework" Version="6.4.4" />')).toBe(false);
         expect(usesEntityFramework('<PackageReference Include="Microsoft.EntityFrameworkCoreX" />')).toBe(false);
         expect(usesEntityFramework('<!-- Microsoft.EntityFrameworkCore -->')).toBe(false);
+    });
+});
+
+describe('usesEntityFramework6', () => {
+    it('recognizes the EntityFramework package (EF6), also with Update and single quotes', () => {
+        expect(usesEntityFramework6('<PackageReference Include="EntityFramework" Version="6.5.1" />')).toBe(true);
+        expect(usesEntityFramework6("<PackageReference Update='entityframework' />")).toBe(true);
+    });
+
+    it('is false for EF Core, EF6 providers alone, look-alikes and comments', () => {
+        expect(usesEntityFramework6('<PackageReference Include="Microsoft.EntityFrameworkCore" />')).toBe(false);
+        expect(usesEntityFramework6('<PackageReference Include="Microsoft.EntityFramework.SqlServer" />')).toBe(false);
+        expect(usesEntityFramework6('<PackageReference Include="EntityFramework.Extended" />')).toBe(false);
+        expect(usesEntityFramework6('<!-- <PackageReference Include="EntityFramework" /> -->')).toBe(false);
     });
 });
 

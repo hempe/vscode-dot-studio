@@ -214,6 +214,7 @@ export class SolutionTreeService {
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        itemNode.usesEntityFramework6 = projectInstance.usesEntityFramework6;
                         // Reverse Engineer generates C#; Refresh from Database once it saved its configuration
                         itemNode.canReverseEngineer = /\.csproj$/i.test(absolutePath);
                         itemNode.hasEfptConfig = itemNode.canReverseEngineer && hasEfptConfig(path.dirname(absolutePath));
@@ -226,6 +227,7 @@ export class SolutionTreeService {
                             itemNode.isTestProject = false;
                             itemNode.isWebProject = false;
                             itemNode.usesEntityFramework = false;
+                            itemNode.usesEntityFramework6 = false;
                             itemNode.canReverseEngineer = false;
                             itemNode.hasEfptConfig = false;
                             itemNode.canAddAspireOrchestration = false;
