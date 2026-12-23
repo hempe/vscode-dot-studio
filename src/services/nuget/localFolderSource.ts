@@ -67,7 +67,12 @@ async function packageFiles(dir: string): Promise<string[]> {
         return [...flat, ...byId];
     }
     const versions = below.flatMap(({ folder, found }) => found.filter(entry => entry.isDirectory()).map(entry => path.join(folder, entry.name)));
-    const hierarchical = (await Promise.all(versions.map(async folder => files(folder, await entries(folder))))).flat();
+    // A package of the hierarchical layout counts, as for NuGet, once its `.nupkg.sha512` is there (`nuget add` writes it last)
+    const hierarchical = (await Promise.all(versions.map(async folder => {
+        const found = await entries(folder);
+        const hashes = new Set(found.filter(entry => entry.isFile()).map(entry => entry.name.toLowerCase()));
+        return files(folder, found).filter(file => hashes.has(`${path.basename(file).toLowerCase()}.sha512`));
+    }))).flat();
     // Like NuGet: the hierarchical layout when it has packages, otherwise the <id>/ folders of a flat one
     return hierarchical.length > 0 ? hierarchical : byId;
 }

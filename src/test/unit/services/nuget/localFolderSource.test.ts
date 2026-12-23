@@ -44,6 +44,14 @@ describe('the packages of a local folder source', () => {
         expect((await folderPackages(dir)).map(entry => `${entry.id} ${entry.version}`).sort()).toEqual(['Contoso.Core 1.0.0', 'Contoso.Core 1.1.0', 'Contoso.Data 3.0.0']);
     });
 
+    it('in the hierarchical layout, counts a package only with its .nupkg.sha512, as NuGet does (restore does not find it without)', async () => {
+        const dir = path.join(root, 'v3-partial');
+        writePackage(dir, { id: 'Complete', version: '1.0.0' }, 'hierarchical');
+        const half = writePackage(dir, { id: 'Half', version: '1.0.0' }, 'hierarchical');
+        fs.rmSync(`${half}.sha512`);
+        expect((await folderPackages(dir)).map(entry => entry.id)).toEqual(['Complete']);
+    });
+
     it('does not mix the layouts, as NuGet\'s restore does not: with .nupkg files at the top, <id>/<version>/ packages are not found', async () => {
         const dir = path.join(root, 'mixed');
         writePackage(dir, { id: 'Flat.One', version: '1.0.0' });

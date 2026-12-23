@@ -25,6 +25,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { userInfo } from 'node:os';
+import { createHash } from 'node:crypto';
 import { prepareWorkspace, isolateHome, sh, startFeed, startServer, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
     waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath, readText, waitForFileContent, waitForJsonFile,
     findFrame, answerFileDialog, userNuGetConfig } from './lib.mjs';
@@ -458,8 +459,12 @@ await part('folder', async () => {
     // (`dotnet nuget push` into an empty folder writes a flat file; into this one it follows the layout, below). A folder is one layout or the
     // other (NuGet reads a folder with .nupkg files at the top as flat and does not find the <id>/<version>/ ones): Contoso.Flat in its own
     const feedDir = join(dir, 'packages');
-    mkdirSync(join(feedDir, 'contoso.local', '1.0.0'), { recursive: true });
-    copyFileSync(join(built, 'Contoso.Local.1.0.0.nupkg'), join(feedDir, 'contoso.local', '1.0.0', 'contoso.local.1.0.0.nupkg'));
+    // what `nuget add` writes: the package, its SHA-512 (NuGet counts a package of this layout only with it) and its nuspec
+    const versionDir = join(feedDir, 'contoso.local', '1.0.0');
+    mkdirSync(versionDir, { recursive: true });
+    copyFileSync(join(built, 'Contoso.Local.1.0.0.nupkg'), join(versionDir, 'contoso.local.1.0.0.nupkg'));
+    writeFileSync(join(versionDir, 'contoso.local.1.0.0.nupkg.sha512'), createHash('sha512').update(readFileSync(join(versionDir, 'contoso.local.1.0.0.nupkg'))).digest('base64'));
+    writeFileSync(join(versionDir, 'contoso.local.nuspec'), '<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">\n  <metadata>\n    <id>Contoso.Local</id>\n    <version>1.0.0</version>\n    <authors>Folder Author</authors>\n    <description>A package of the local folder</description>\n  </metadata>\n</package>\n');
     const flatDir = join(ws.work, 'flat');
     mkdirSync(flatDir, { recursive: true });
     copyFileSync(join(built, 'Contoso.Flat.2.0.0.nupkg'), join(flatDir, 'Contoso.Flat.2.0.0.nupkg'));
