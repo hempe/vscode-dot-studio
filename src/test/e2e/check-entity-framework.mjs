@@ -27,7 +27,7 @@ import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalText, isolateHome, sh, settle, part, check,
-    DOTNET_IN_TERMINAL,
+    DOTNET_IN_TERMINAL, samePath,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -378,8 +378,11 @@ try {
         const runtimes = await form.getByRole('option').allInnerTexts();
         check('and the usual ones', runtimes.includes('linux-x64') && runtimes.includes('win-x64'), JSON.stringify(runtimes));
         await win.keyboard.press('Escape');
-        check('not self-contained; the file next to the solution', !await form.locator('#selfContained').isChecked() && (await form.locator('#output').inputValue()).replace(/\\/g, '/') === bundle.replace(/\\/g, '/'),
-            await form.locator('#output').inputValue());
+        // the form shows VS Code's path (c:\... on Windows), node's is C:\...: samePath ignores the drive letter's case
+        const selfContained = await form.locator('#selfContained').isChecked();
+        const output = await form.locator('#output').inputValue();
+        check('not self-contained; the file next to the solution', !selfContained && samePath(output.replace(/\\/g, '/'), bundle.replace(/\\/g, '/')),
+            `selfContained=${selfContained}, ${output} vs ${bundle}`);
         if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
         const recorded = recordTerminal();
         await runButton(form).click();
