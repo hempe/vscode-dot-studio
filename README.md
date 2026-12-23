@@ -167,7 +167,7 @@ Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Nam
 
 ### Publish
 
-A Publish tab like Visual Studio's for publishing to a folder or a container registry (the image built by the .NET SDK, no Dockerfile; pushed, loaded into Docker or Podman, or saved as a `.tar.gz`), with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones.
+A Publish tab like Visual Studio's for publishing to a folder, a container registry (the image built by the .NET SDK, no Dockerfile; pushed, loaded into Docker or Podman, or saved as a `.tar.gz`) or Azure App Service (an existing Windows or Linux app, signed in with VS Code's Microsoft account or the Azure CLI, zip deploy), with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones and the Azure profiles they made publish here.
 
 ![The Publish tab](docs/images/publish.png)
 
@@ -175,9 +175,11 @@ A Publish tab like Visual Studio's for publishing to a folder or a container reg
 
 ### Entity Framework
 
-Projects that reference Entity Framework Core get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, run with `dotnet ef`: Add Migration..., Update Database, **Update Database to Migration...** (also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor), Remove Last Migration, **List Migrations** (which are pending), **Bundle Migrations...** (an `efbundle` executable for deployments) and **Optimize DbContext** (the compiled model). A missing `dotnet-ef` is installed in the version of the project's EF Core, after asking.
+Projects that reference Entity Framework Core or Entity Framework 6 get an **Entity Framework** submenu with the migration commands of Visual Studio's Package Manager Console, each in a form with its parameters (startup project, DbContext project, DbContext, connection string and the command's own), prefilled with the values used last, and the command line it runs: Add Migration..., **Update Database...** (to the last or a picked migration, also back to an earlier one, asking first), **Generate SQL Script...** (From and To migrations, idempotent or not; the script opens in an unsaved SQL editor), Remove Last Migration..., **List Migrations...** (which are pending), **Bundle Migrations...** (an `efbundle` executable for deployments), **Optimize DbContext...** (the compiled model) and **Drop Database...** (the question names the database). EF Core runs with `dotnet ef` (a missing one is installed in the version of the project's EF Core, after asking); EF6 projects (SDK-style) run the `ef6` of the EntityFramework package, with **Enable Migrations...** too.
 
-![Generate SQL Script... opens the script in an unsaved SQL editor; Update Database to Migration... lists the migrations and which are applied](docs/images/entity-framework.gif)
+Database-first like EF Core Power Tools: **Reverse Engineer...** on any C# project is a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and Power Tools' options. It generates the DbContext and entity classes with Power Tools' own engine (`efcpt`) and keeps the choices in Power Tools' `efpt.config.json`, so Visual Studio and VS Code users share one configuration; **Refresh from Database** generates the code again.
+
+![Add Migration... opens its form; the migration name goes into the command line, Run scaffolds the migration in the terminal and its files appear in the tree](docs/images/entity-framework.gif)
 
 [Entity Framework](docs/entity-framework.md)
 

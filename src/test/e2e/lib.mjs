@@ -129,6 +129,9 @@ export function linkMonoDebug({ work }) {
  *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
 export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+    // run-check.mjs: what names this folder belongs to the run, killed with it when the budget ends (also what left the check's process
+    // tree, as Aspire's DCP and its services)
+    try { process.send?.({ type: 'work-folder', path: work }); } catch { /* channel gone */ }
     if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
     if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
@@ -583,6 +586,19 @@ async function pickMenuItems(win, path) {
         await win.waitForTimeout(600);
         await item.hover({ timeout: 8000 });
         await win.waitForTimeout(i < path.length - 1 ? 600 : 200);
+        if (i < path.length - 1) {
+            // A submenu: until it is open, as menuLabels does (a hover alone left Entity Framework's closed, locally and on Windows CI run
+            // 50932481970): off the item and back, then the right arrow
+            const menus = win.locator('.context-view .monaco-menu:visible');
+            for (let attempt = 0; attempt < 3 && await menus.count() < i + 2; attempt++) {
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+                await item.hover();
+                await win.keyboard.press('ArrowRight');
+                for (let j = 0; j < 20 && await menus.count() < i + 2; j++) await win.waitForTimeout(150);
+            }
+        }
         if (i === path.length - 1) {
             const box = await item.boundingBox();
             await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -590,10 +606,28 @@ async function pickMenuItems(win, path) {
     }
 }
 
+/**
+ * Right-clicks the row until its context menu shows. On the Linux CI runner a right-click now and then selected the row and opened
+ * no menu (runs 51129189356: Shop.Data in check-ef-reverse-engineer, Catalog in check-service-reference-config): the right-click
+ * again, not a longer wait
+ */
+export async function openContextMenu(win, row) {
+    const menu = win.locator('.context-view .monaco-menu:visible').first();
+    for (let attempt = 1; ; attempt++) {
+        await row.click({ button: 'right' });
+        try {
+            await menu.waitFor({ timeout: 5000 });
+            return;
+        } catch (e) {
+            if (attempt >= 3) throw e;
+            await win.keyboard.press('Escape');
+        }
+    }
+}
+
 /** The labels of the row's context menu (separators left out); the menu is closed again */
 export async function menuLabels(win, frame, name, submenu) {
-    await rowByName(frame, name).click({ button: 'right' });
-    await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
+    await openContextMenu(win, rowByName(frame, name));
     const menus = win.locator('.context-view .monaco-menu:visible');
     if (submenu) {
         // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
@@ -720,7 +754,7 @@ export async function answerInputBox(win, text, seconds = 15) {
 export async function waitForInputPrompt(win, pattern, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
     for (let i = 0; i < seconds * 4; i++) {
-        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText().catch(() => ''))) return true;
+        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText({ timeout: 1000 }).catch(() => ''))) return true;
         await win.waitForTimeout(250);
     }
     return false;
@@ -758,8 +792,9 @@ export async function clearToasts(win) {
 export async function modal(win, seconds = 15) {
     const box = win.locator('.monaco-dialog-box');
     for (let i = 0; i < seconds * 4; i++) {
-        if (await box.isVisible().catch(() => false)) {
-            const text = (await box.innerText()).replace(/\s+/g, ' ').trim();
+        const shown = await box.isVisible().catch(() => false) ? await box.innerText({ timeout: 1000 }).catch(() => undefined) : undefined;
+        if (shown !== undefined) { // undefined: no dialog, or it closed between the two calls (the next round looks again)
+            const text = shown.replace(/\s+/g, ' ').trim();
             const buttons = (await box.locator('.dialog-buttons-row .monaco-button').allInnerTexts().catch(() => [])).map(label => label.trim()).filter(Boolean);
             return { text, buttons, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
         }
@@ -866,7 +901,7 @@ export async function rowsNamed(frame, name) {
 export async function contextMenuOn(win, row, path) {
     // A menu that closed or moved between opening and the click (an editor taking the focus, a slow machine) is opened once more
     for (let attempt = 1; ; attempt++) {
-        await row.click({ button: 'right' });
+        await openContextMenu(win, row);
         try {
             await pickMenu(win, path);
             return;
@@ -930,8 +965,12 @@ export async function runAndFetch(cwd, args, url, env = {}) {
 export async function recordDragEvents(frame) {
     await frame.evaluate(() => {
         if (window.__drag) return;
-        window.__drag = { over: [], starts: 0 };
-        document.addEventListener('dragstart', () => { window.__drag.starts++; });
+        window.__drag = { over: [], starts: 0, started: [] };
+        // the row the drag started on: Chromium takes the element under the press when the mouse has moved far enough, not the one pressed
+        document.addEventListener('dragstart', e => {
+            window.__drag.starts++;
+            window.__drag.started.push((e.target instanceof Element ? e.target.closest('.tree-node') : null)?.querySelector('.node-name')?.textContent.trim());
+        });
         document.addEventListener('dragover', e => {
             const row = e.target instanceof Element ? e.target.closest('.tree-node') : null;
             const name = row?.querySelector('.node-name')?.textContent.trim();
@@ -940,9 +979,9 @@ export async function recordDragEvents(frame) {
     });
 }
 
-/** What `recordDragEvents` saw since the last call (and forgets it): { starts, over: [{ name, effect }] } */
+/** What `recordDragEvents` saw since the last call (and forgets it): { starts, started: [row names the drags started on], over: [{ name, effect }] } */
 export async function takeDragEvents(frame) {
-    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, over: window.__drag.over }; window.__drag = { over: [], starts: 0 }; return taken; });
+    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, started: window.__drag.started, over: window.__drag.over }; window.__drag = { over: [], starts: 0, started: [] }; return taken; });
 }
 
 /** The effects recorded over the row with this name, without repeats in a row (`['move']`, `['none']`) */

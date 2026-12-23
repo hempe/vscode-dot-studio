@@ -89,6 +89,12 @@ export interface ProjectNode {
     readonly compileOrder?: CompileOrderMoves;
     /** Project nodes that reference Entity Framework Core: their menu has the Entity Framework submenu */
     readonly usesEntityFramework?: boolean;
+    /** Project nodes that reference Entity Framework 6 (`EntityFramework`): the migration commands with ef6 */
+    readonly usesEntityFramework6?: boolean;
+    /** Loaded C# project nodes: Entity Framework > Reverse Engineer... can generate code into them */
+    readonly canReverseEngineer?: boolean;
+    /** Project nodes with an EF Core Power Tools configuration (`efpt.config.json`): Entity Framework > Refresh from Database */
+    readonly hasEfptConfig?: boolean;
     /** Web and worker project nodes that can get Add > .NET Aspire Orchestrator Support */
     readonly canAddAspireOrchestration?: boolean;
     readonly nodeId: NodeIdString;

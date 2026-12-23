@@ -82,6 +82,19 @@ describe('service folders', () => {
         expect(serviceFolderKind(cardService, path.join(cardService, 'Properties'))).toBeUndefined();
         expect(serviceFolderKind(cardService, path.join(cardService, CONNECTED_SERVICES, 'Nothing'))).toBeUndefined();
     });
+
+    it('a folder made with the dotnet-svcutil command (dotnet-svcutil.params.json) is a reference folder too', () => {
+        const project = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'svcref-')));
+        const folder = path.join(project, CONNECTED_SERVICES, 'Cli');
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, 'dotnet-svcutil.params.json'), '{}');
+        expect(serviceFolderKind(project, folder)).toBe('serviceReference');
+        // a folder deeper down (the schemas' types/) is not
+        fs.mkdirSync(path.join(folder, 'types'));
+        fs.writeFileSync(path.join(folder, 'types', 'ConnectedService.json'), '{}');
+        expect(serviceFolderKind(project, path.join(folder, 'types'))).toBeUndefined();
+        fs.rmSync(project, { recursive: true });
+    });
 });
 
 describe('reference names', () => {

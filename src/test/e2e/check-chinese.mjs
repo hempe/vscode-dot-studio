@@ -165,7 +165,7 @@ try {
         // The warnings arrive one by one after the build (the row says 1 个警告 for a moment): wait for both
         const expected = `Shop.Core, ${zh('{0} warnings', 2)}`;
         let label = '';
-        await until(async () => { label = await row.getAttribute('aria-label').catch(() => '') ?? ''; return label === expected; }, 90);
+        await until(async () => { label = await row.getAttribute('aria-label', { timeout: 1000 }).catch(() => '') ?? ''; return label === expected; }, 90);
         check(`the row of Shop.Core says "${zh('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
         await row.hover();
         const hint = tree.locator('.diagnostics-hint');

@@ -52,6 +52,10 @@ ownDotnetCliHomePerFile();
 beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 
 const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
+// The sibling project's framework: the installed SDK's own (`net<major>.0`), which its classlib template always offers. A fixed
+// net8.0 failed with a newer SDK, whose template no longer offers it (found by rajvveer in #102)
+const sdkVersion = spawnSync('dotnet', ['--version'], { encoding: 'utf8' }).stdout?.trim() ?? '';
+const siblingFramework = `net${sdkVersion.split('.')[0] || '8'}.0`;
 
 describe('templates with dotnet new', () => {
     jest.setTimeout(180000);
@@ -64,7 +68,7 @@ describe('templates with dotnet new', () => {
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-tpl-')));
         libProject = path.join(dir, 'src', 'Lib', 'Lib.csproj');
         fs.mkdirSync(path.dirname(libProject), { recursive: true });
-        fs.writeFileSync(libProject, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
+        fs.writeFileSync(libProject, `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${siblingFramework}</TargetFramework></PropertyGroup></Project>`);
         fs.writeFileSync(path.join(dir, 'App.slnx'), '<Solution>\n  <Folder Name="/Libs/">\n    <Project Path="src/Lib/Lib.csproj" />\n  </Folder>\n</Solution>\n');
         solution = new Solution(path.join(dir, 'App.slnx'));
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
@@ -78,15 +82,15 @@ describe('templates with dotnet new', () => {
 
     withDotnet('creates a project with the chosen options next to the others, in the solution folder', async () => {
         const wizard = await newProjectWizard('Libs');
-        expect(wizard).toMatchObject({ kind: 'project', location: 'src', preferredValues: { framework: 'net8.0' } });
+        expect(wizard).toMatchObject({ kind: 'project', location: 'src', preferredValues: { framework: siblingFramework } });
         const classlib = wizard.templates.find(t => t.shortName === 'classlib')!;
         expect(classlib.language).toBe('C#');
         const values = initialValues(classlib, wizard.preferredValues);
-        expect(values.framework).toBe('net8.0');
+        expect(values.framework).toBe(siblingFramework);
 
         expect(await createProject(classlib.id, 'Utils', 'src/Utils', values, 'Libs')).toBeUndefined();
 
-        expect(fs.readFileSync(path.join(dir, 'src', 'Utils', 'Utils.csproj'), 'utf8')).toContain('<TargetFramework>net8.0</TargetFramework>');
+        expect(fs.readFileSync(path.join(dir, 'src', 'Utils', 'Utils.csproj'), 'utf8')).toContain(`<TargetFramework>${siblingFramework}</TargetFramework>`);
         expect(fs.readFileSync(path.join(dir, 'App.slnx'), 'utf8')).toMatch(/<Folder Name="\/Libs\/">[\s\S]*Utils\.csproj[\s\S]*<\/Folder>/);
         expect(await createProject(classlib.id, 'Lib', 'src/Lib2', values)).toBe('The solution already has a project Lib.');
     });

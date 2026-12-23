@@ -94,7 +94,7 @@ describe('extension bundle', () => {
     });
 
     it('writes the features into chunks/ by name', () => {
-        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js', 'dotnet-tools.js', 'http-client.js', 'endpoints.js']));
+        expect(built.chunkFiles).toEqual(expect.arrayContaining(['publish.js', 'refactoring.js', 'nuget.js', 'testing.js', 'template-wizard.js', 'dotnet-tools.js', 'http-client.js', 'endpoints.js', 'exception-settings.js']));
     });
 });
 

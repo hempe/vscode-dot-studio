@@ -16,7 +16,7 @@ export async function selectFramework(
     }
     const options = frameworks.getFrameworkOptions();
     if (options.length === 0) {
-        void vscode.window.showInformationMessage(t('No project of the solution names a target framework.'));
+        void vscode.window.showInformationMessage(t('No project in this solution specifies a target framework.'));
         return;
     }
     const current = frameworks.getActiveFramework();

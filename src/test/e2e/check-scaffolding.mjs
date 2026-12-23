@@ -126,7 +126,8 @@ try {
         check('its button bar has the same classes', JSON.stringify(look.buttonClasses) === JSON.stringify(itemLook.buttonClasses.slice(0, look.buttonClasses.length)), `${JSON.stringify(look.buttonClasses)} vs ${JSON.stringify(itemLook.buttonClasses)}`);
         check('and sits where Add New Item\'s does (within 30 px), with a list of the same height', !!look.buttons && !!itemLook.buttons
             && Math.abs(look.buttons.top - itemLook.buttons.top) <= 30 && Math.abs(look.list.height - itemLook.list.height) <= 30, `${JSON.stringify(look)} vs ${JSON.stringify(itemLook)}`);
-        check('every scaffolder has an icon (the codicon font drawn)', look.icons.length === 9 && look.icons.every(w => w >= 10), JSON.stringify(look.icons));
+        // the nine of 1.5 and the two minimal API ones (1.7); Shop.Web has neither MVC nor Blazor yet: no Razor View or Razor Component
+        check('every scaffolder has an icon (the codicon font drawn)', look.icons.length === 11 && look.icons.every(w => w >= 10), JSON.stringify(look.icons));
         await wiz.getByRole('button', { name: 'Cancel', exact: true }).click();
     });
 

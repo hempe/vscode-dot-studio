@@ -60,7 +60,7 @@ try {
         for (let attempt = 1; attempt <= 6 && !landed; attempt++) {
             await cursorOnName(win, ws, 'Other/App/Use.cs', 'public Greeter Greeter', 'Greeter');
             await win.keyboard.press('F12');
-            landed = await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() === 'Greeter.cs', 10);
+            landed = await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim() === 'Greeter.cs', 10);
             if (!landed) await win.waitForTimeout(5000); // deliberate: the pause of the retry loop above (the server may still be loading)
         }
         check('F12 on Greeter in App/Use.cs opens Lib/Greeter.cs', landed, JSON.stringify(await editorTabs(win)));

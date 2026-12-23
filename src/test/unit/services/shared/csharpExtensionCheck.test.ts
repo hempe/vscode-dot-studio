@@ -10,6 +10,7 @@ const env = {
     infos: [] as string[],
     /** The folders of the enabled extensions (VS Code's extensions folder holds extensions.json, the list of installed ones) */
     extensionPaths: [] as string[],
+    openListeners: [] as ((document: { languageId: string }) => void)[],
 };
 
 jest.mock('vscode', () => ({
@@ -29,6 +30,11 @@ jest.mock('vscode', () => ({
         },
     },
     workspace: {
+        textDocuments: [],
+        onDidOpenTextDocument: (listener: (document: { languageId: string }) => void) => {
+            env.openListeners.push(listener);
+            return { dispose: () => { env.openListeners = env.openListeners.filter(l => l !== listener); } };
+        },
         getConfiguration: (section: string) => ({
             get: (key: string) => env.settings[`${section}.${key}`],
             update: async (key: string, value: unknown, target: unknown) => { env.updates.push([`${section}.${key}`, value, target]); },
@@ -38,10 +44,12 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { checkCSharpExtension, checkOmniSharpForSlnx } from '../../../../services/shared/csharpExtensionCheck';
+import { checkCSharpExtension, checkCSharpExtensionWhenDotnet, checkOmniSharpForSlnx } from '../../../../services/shared/csharpExtensionCheck';
+import { dotnetFound } from '../../../../services/shared/dotnetPresence';
 
 describe('checkCSharpExtension', () => {
     let state: Map<string, unknown>;
@@ -51,7 +59,22 @@ describe('checkCSharpExtension', () => {
 
     beforeEach(() => {
         state = new Map();
-        Object.assign(env, { installed: [], uriScheme: 'vscode', choice: undefined, warnings: [], commands: [], extensionPaths: [] });
+        Object.assign(env, { installed: [], uriScheme: 'vscode', choice: undefined, warnings: [], commands: [], extensionPaths: [], openListeners: [] });
+    });
+
+    // #144: an .xml or .http file activates us in any folder; a frontend folder gets no .NET notification
+    test('says nothing in a folder without .NET files, and warns once .NET files appear', async () => {
+        const subscriptions: unknown[] = [];
+        checkCSharpExtensionWhenDotnet({ ...context(), subscriptions });
+        env.openListeners.forEach(listener => listener({ languageId: 'xml' }));
+        env.openListeners.forEach(listener => listener({ languageId: 'http' }));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: checks that nothing shows
+        expect(env.warnings).toEqual([]);
+
+        // a project file created in the folder (extension.ts: updateDotnetContext)
+        dotnetFound();
+        await waitFor(() => expect(env.warnings).toEqual([expect.stringContaining('A C# extension is needed')]));
+        expect(subscriptions).toHaveLength(1);
     });
 
     describe('a C# extension installed but turned off', () => {
@@ -107,6 +130,48 @@ describe('checkCSharpExtension', () => {
             await checkCSharpExtension(context());
             expect(env.warnings).toEqual([expect.stringContaining('Install ms-dotnettools.csharp or muhammad-sammy.csharp')]);
             expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
+        });
+
+        describe('in a profile other than the default', () => {
+            /**
+             * VS Code's user data folder with a profile whose extensions.json lists `ids`; the profile's global storage (where this
+             * extension's `globalStorageUri` points) is next to it. The extensions themselves stay in the shared extensions folder
+             */
+            const profile = (ids: string[]) => {
+                const location = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-user-')), 'User', 'profiles', '-6a1b2c3d');
+                const globalStorage = path.join(location, 'globalStorage', 'shinobi.dotnet');
+                fs.mkdirSync(globalStorage, { recursive: true });
+                fs.writeFileSync(path.join(location, 'extensions.json'), JSON.stringify(ids.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
+                return { scheme: 'file', fsPath: globalStorage };
+            };
+            const inProfile = (globalStorageUri: unknown) => ({ ...context(), globalStorageUri });
+
+            test("reads the active profile's list: turned off there is turned off, also when the default profile lacks it", async () => {
+                const enabled = extensionsFolder(['shinobi.dotnet']);
+                fs.mkdirSync(path.join(path.dirname(enabled), 'ms-dotnettools.csharp-1.0.0'));
+                env.extensionPaths = [enabled];
+                env.choice = 'Show';
+                await checkCSharpExtension(inProfile(profile(['shinobi.dotnet', 'ms-dotnettools.csharp'])) as any);
+                expect(env.warnings).toEqual(['A C# extension is needed to debug projects and update namespaces. ms-dotnettools.csharp is installed but turned off.']);
+                expect(env.commands).toEqual([['extension.open', 'ms-dotnettools.csharp']]);
+            });
+
+            test('one installed in the default profile only is not installed in this one: Install', async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
+                env.choice = 'Install';
+                await checkCSharpExtension(inProfile(profile(['shinobi.dotnet'])) as any);
+                expect(env.warnings).toEqual([expect.stringContaining('Install ms-dotnettools.csharp or muhammad-sammy.csharp')]);
+                expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
+            });
+
+            test("a profile without its own list (it uses the default profile's extensions) reads the default's", async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
+                const storage = profile([]);
+                fs.unlinkSync(path.join(storage.fsPath, '..', '..', 'extensions.json'));
+                env.choice = 'Show';
+                await checkCSharpExtension(inProfile(storage) as any);
+                expect(env.commands).toEqual([['extension.open', 'ms-dotnettools.csharp']]);
+            });
         });
 
         test('next to ReSharper, Show opens the one that is turned off', async () => {

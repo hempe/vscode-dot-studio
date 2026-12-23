@@ -1,8 +1,8 @@
 import React from 'react';
 import type { BuildEventKind, BuildEventStatus, ProjectPropertiesRequest } from '../../types/projectProperties';
 import { t } from '../shared/i18n';
-import { Rich } from './PropertyField';
-import { useDraft } from './useDraft';
+import { Rich } from '../shared/Rich';
+import { useDraft } from '../shared/useDraft';
 
 interface Props {
     readonly event: BuildEventKind;

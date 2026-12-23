@@ -71,6 +71,11 @@ export function usesEntityFramework(projectText: string): boolean {
     return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']Microsoft\.EntityFrameworkCore(?:\.[\w.]+)?["']/i.test(withoutComments(projectText));
 }
 
+/** Whether the project (with the props files it imports) references Entity Framework 6 (the `EntityFramework` package): its migrations run with ef6 */
+export function usesEntityFramework6(projectText: string): boolean {
+    return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']EntityFramework["']/i.test(withoutComments(projectText));
+}
+
 /**
  * What a project file is: a .NET project (C#, Visual Basic, F#: the full project menu), a JavaScript project (Visual Studio's
  * JavaScript Project System, `.esproj`), a SQL database project (`.sqlproj`), or any other MSBuild project (`.shproj`, `.dcproj`,

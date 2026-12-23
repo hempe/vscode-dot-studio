@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
 import { isOrchestrationCandidate } from '../services/aspire/orchestration';
-import { isExecutableProject, isWebProject, usesEntityFramework, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
+import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
@@ -96,6 +96,7 @@ export class Project {
     private _isExecutable = false;
     private _isTestProject = false;
     private _usesEntityFramework = false;
+    private _usesEntityFramework6 = false;
     private _isWebProject = false;
     private _canAddAspireOrchestration = false;
     private _isSdkStyle = false;
@@ -107,7 +108,8 @@ export class Project {
     private _retryTimer?: ReturnType<typeof setTimeout>; // A failed evaluation: try again after its delay
     private _goneTimer?: ReturnType<typeof setTimeout>; // The project file was deleted: waits for it to come back (a replaced file)
     private _evaluatedProjectFile?: string; // Stamp of the project file the last evaluation was asked for
-    private _reevaluatedFor = new Set<string>(); // Unlisted entries (path and change time) that already asked for an evaluation
+    private _reevaluatedFor = new Set<string>(); // Unlisted entries (path and change time) and listed files gone (path and list version) that asked for an evaluation
+    private _wasUnloaded: boolean; // Unloaded when the unloaded projects last changed: Reload reads the project again
 
     public readonly onDidChange = this._changeEmitter.event;
 
@@ -125,6 +127,7 @@ export class Project {
         private readonly _isUnloaded: () => boolean = () => false,
         private readonly _solutionProjects: () => readonly string[] = () => []
     ) {
+        this._wasUnloaded = this._isUnloaded();
         void this.initialize();
     }
 
@@ -163,6 +166,11 @@ export class Project {
         return this._usesEntityFramework;
     }
 
+    /** Whether the project references Entity Framework 6 (the `EntityFramework` package): migrations with ef6 */
+    get usesEntityFramework6(): boolean {
+        return this._usesEntityFramework6;
+    }
+
     /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
     get canAddAspireOrchestration(): boolean {
         return this._canAddAspireOrchestration;
@@ -188,6 +196,11 @@ export class Project {
 
     /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
     /** Neither started nor a test project: what Pack makes a NuGet package of */
+    /** Whether the project builds an executable (OutputType Exe or WinExe, the web SDK...), test projects included (an MTP test project is one) */
+    get hasExecutableOutput(): boolean {
+        return this._isExecutable;
+    }
+
     get isLibrary(): boolean {
         return !this._isExecutable && !this._isTestProject;
     }
@@ -425,6 +438,7 @@ export class Project {
                 });
             }
             this._usesEntityFramework = usesEntityFramework(withProps);
+            this._usesEntityFramework6 = usesEntityFramework6(withProps);
             this._isWebProject = isWebProject(projectXml);
             this._canAddAspireOrchestration = isOrchestrationCandidate(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
@@ -437,6 +451,7 @@ export class Project {
             this._isExecutable = false;
             this._isTestProject = false;
             this._usesEntityFramework = false;
+            this._usesEntityFramework6 = false;
             this._isWebProject = false;
             this._canAddAspireOrchestration = false;
             this._isSdkStyle = false;
@@ -503,6 +518,7 @@ export class Project {
                 .map(entry => declared && entry.state === 'included' ? { ...entry, state: undefined } : entry);
             if (items && items !== declared) {
                 await this.reevaluateIfNewerThanItems(folderPath, disk, items, nonEmptyFolders);
+                this.reevaluateIfListedButGone(folderPath, disk, items);
             }
 
             const children: ProjectFileNode[] = [];
@@ -929,6 +945,29 @@ export class Project {
         this._changeEmitter.fire();
     }
 
+    /**
+     * The unloaded projects changed (Unload or Reload Project, a solution filter). Reloaded, the project is read again as Visual Studio's
+     * Reload does: the project file, MSBuild's items and the open folders (changes made outside whose events were lost show then, #140).
+     * Otherwise its cached list (a project not evaluated while it was unloaded gets evaluated).
+     */
+    async loadStateChanged(): Promise<void> {
+        const unloaded = this._isUnloaded();
+        const reloaded = this._wasUnloaded && !unloaded;
+        this._wasUnloaded = unloaded;
+        if (!reloaded || !this._isInitialized) {
+            await this.evaluateItems();
+            return;
+        }
+        log.debug(`Reloading project: ${this.name}`);
+        this._reevaluatedFor.clear();
+        await this.parseProjectFile();
+        this._evaluatedProjectFile = this.projectFileStamp();
+        ProjectItemsService.instance.invalidate(this._projectPath);
+        await ProjectItemsService.instance.evaluate(this._projectPath);
+        this.scheduleRetry();
+        await this.reloadFileTree();
+    }
+
     /** The project file or a props file changed, or the items were edited: evaluate again */
     async reevaluateItems(): Promise<void> {
         this._evaluatedProjectFile = this.projectFileStamp();
@@ -1006,6 +1045,27 @@ export class Project {
             .filter(key => !this._reevaluatedFor.has(key));
         if (unseen.length > 0) {
             log.debug(`Possibly new in ${folderPath}, evaluating again: ${unseen.join(', ')}`);
+            unseen.forEach(key => this._reevaluatedFor.add(key));
+            this.scheduleReevaluation();
+        }
+    }
+
+    /**
+     * Files of the item list that are no longer in the folder: their deletion reached no watcher (a folder that was not open, an event
+     * the system's watcher dropped in a burst of changes, #140), so the tree would show them as missing until something else evaluated
+     * the project. Only MSBuild tells whether each was a wildcard's (it leaves) or an item of its own (it stays, as missing): evaluate
+     * again, once per file and item list, so an item of its own that stays missing asks once.
+     */
+    private reevaluateIfListedButGone(folderPath: string, disk: readonly { name: string }[], items: ProjectItems): void {
+        if (this._isUnloaded()) {
+            return;
+        }
+        const onDisk = new Set(disk.map(entry => pathKey(entry.name)));
+        const version = ProjectItemsService.instance.version(this._projectPath);
+        const gone = items.filesIn(folderPath).filter(file => !onDisk.has(pathKey(path.basename(file))));
+        const unseen = gone.map(file => `gone|${file}|${version}`).filter(key => !this._reevaluatedFor.has(key));
+        if (unseen.length > 0) {
+            log.debug(`Listed but not on disk in ${folderPath}, evaluating again: ${gone.map(file => path.basename(file)).join(', ')}`);
             unseen.forEach(key => this._reevaluatedFor.add(key));
             this.scheduleReevaluation();
         }

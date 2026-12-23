@@ -59,10 +59,15 @@ module.exports = [
             'options-view': './src/webview/options-view/index.tsx',
             'startup-view': './src/webview/startup-view/index.tsx',
             'properties-view': './src/webview/properties-view/index.tsx',
+            'file-properties-view': './src/webview/file-properties-view/index.tsx',
             'refactor-view': './src/webview/refactor-view/index.tsx',
             'error-list': './src/webview/error-list/index.tsx',
             'resx-view': './src/webview/resx-view/index.tsx',
-            'scaffold-wizard': './src/webview/scaffold-wizard/index.tsx'
+            'scaffold-wizard': './src/webview/scaffold-wizard/index.tsx',
+            'service-reference-view': './src/webview/service-reference-view/index.tsx',
+            'ef-reverse-engineer': './src/webview/ef-reverse-engineer/index.tsx',
+            'ef-command': './src/webview/ef-command/index.tsx',
+            'exception-settings': './src/webview/exception-settings/index.tsx'
         },
         output: {
             path: path.resolve(__dirname, 'out/webview'),

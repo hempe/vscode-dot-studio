@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions name="CatalogService" targetNamespace="http://tempuri.org/"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="http://tempuri.org/"
+    xmlns:wsaw="http://www.w3.org/2006/05/addressing/wsdl">
+  <wsdl:types>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://tempuri.org/">
+      <xsd:import namespace="http://schemas.datacontract.org/2004/07/Catalog.Contracts" />
+      <xsd:import namespace="http://schemas.microsoft.com/2003/10/Serialization/Arrays" schemaLocation="Arrays.xsd" />
+      <xsd:element name="GetProducts">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element minOccurs="0" name="tags" nillable="true" type="q1:ArrayOfstring" xmlns:q1="http://schemas.microsoft.com/2003/10/Serialization/Arrays" />
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:element name="GetProductsResponse">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element minOccurs="0" name="GetProductsResult" nillable="true" type="q2:ArrayOfProduct" xmlns:q2="http://schemas.datacontract.org/2004/07/Catalog.Contracts" />
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:schema>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://schemas.datacontract.org/2004/07/Catalog.Contracts" xmlns:tns="http://schemas.datacontract.org/2004/07/Catalog.Contracts">
+      <xsd:import namespace="http://schemas.microsoft.com/2003/10/Serialization/Arrays" schemaLocation="Arrays.xsd" />
+      <xsd:complexType name="ArrayOfProduct">
+        <xsd:sequence>
+          <xsd:element minOccurs="0" maxOccurs="unbounded" name="Product" nillable="true" type="tns:Product" />
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:element name="ArrayOfProduct" nillable="true" type="tns:ArrayOfProduct" />
+      <xsd:complexType name="Product">
+        <xsd:sequence>
+          <xsd:element minOccurs="0" name="Name" nillable="true" type="xsd:string" />
+          <xsd:element minOccurs="0" name="Prices" nillable="true" type="q3:ArrayOfKeyValueOfstringdecimal" xmlns:q3="http://schemas.microsoft.com/2003/10/Serialization/Arrays" />
+          <xsd:element minOccurs="0" name="Sku" nillable="true" type="xsd:string" />
+          <xsd:element minOccurs="0" name="Tags" nillable="true" type="q4:ArrayOfstring" xmlns:q4="http://schemas.microsoft.com/2003/10/Serialization/Arrays" />
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:element name="Product" nillable="true" type="tns:Product" />
+    </xsd:schema>
+  </wsdl:types>
+  <wsdl:message name="ICatalog_GetProducts_InputMessage">
+    <wsdl:part name="parameters" element="tns:GetProducts" />
+  </wsdl:message>
+  <wsdl:message name="ICatalog_GetProducts_OutputMessage">
+    <wsdl:part name="parameters" element="tns:GetProductsResponse" />
+  </wsdl:message>
+  <wsdl:portType name="ICatalog">
+    <wsdl:operation name="GetProducts">
+      <wsdl:input wsaw:Action="http://tempuri.org/ICatalog/GetProducts" message="tns:ICatalog_GetProducts_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/ICatalog/GetProductsResponse" message="tns:ICatalog_GetProducts_OutputMessage" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="BasicHttpBinding_ICatalog" type="tns:ICatalog">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" />
+    <wsdl:operation name="GetProducts">
+      <soap:operation soapAction="http://tempuri.org/ICatalog/GetProducts" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="CatalogService">
+    <wsdl:port name="BasicHttpBinding_ICatalog" binding="tns:BasicHttpBinding_ICatalog">
+      <soap:address location="http://localhost:5000/Catalog.svc" />
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

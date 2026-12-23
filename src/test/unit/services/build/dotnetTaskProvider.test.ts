@@ -63,6 +63,12 @@ describe('dotnetTaskArgs', () => {
         expect(dotnetTaskArgs('publish', '/repo/Cli/Cli.csproj', 'Release', 'ContainerProfile', true, undefined, undefined, [], true).slice(0, 4)).toEqual(
             ['publish', '/repo/Cli/Cli.csproj', '-property:PublishProfile=ContainerProfile', '-target:PublishContainer']);
         expect(dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Debug', 'FolderProfile')).not.toContain('-target:PublishContainer');
+        // An Azure App Service profile builds into a folder: its Web Deploy (msdeploy.exe) or Zip Deploy (a password) step is turned off
+        const azure = dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Release', 'shop - Zip Deploy', true, undefined, '/tmp/pub', [], false, true);
+        const sep = require('path').sep;
+        expect(azure.slice(0, 5)).toEqual(['publish', '/repo/Web/Web.csproj', '-property:PublishProfile=shop - Zip Deploy', '-property:WebPublishMethod=FileSystem', `-property:PublishUrl=/tmp/pub${sep}`]);
+        expect(azure).toContain(`-property:PublishDir=/tmp/pub${sep}`);
+        expect(dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Debug', 'FolderProfile').join(' ')).not.toContain('WebPublishMethod');
     });
 });
 

@@ -2,9 +2,9 @@
 // leave it unloaded (Developer: Show Running Extensions does not list it), and .NET: Create New Project... there still works (VS Code
 // activates it for its command; the wizard's code loads from out/chunks). A solution, solution filter or project file opened without a
 // folder (`code App.slnx`) activates it through the file's language and the window reopens on the file's folder.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor, waitForToast } from './lib.mjs';
+import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor, waitForToast, toasts } from './lib.mjs';
 
 const until = async (fn, seconds) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -48,6 +48,78 @@ await part('a folder without .NET', async () => {
         const toast = await waitForToast(win, /this folder has no solution or project file/, 20);
         check('Show Error List says the folder has no solution or project', !!toast);
         check('and offers Open Folder...', !!toast && await toast.getByRole('button', { name: 'Open Folder...' }).count() === 1);
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+});
+
+/** The activations of extensions in the window's extension host log (`ExtensionService#_doActivateExtension <id>, ... root cause: <id>`) */
+function activations(work) {
+    const lines = [];
+    const walk = dir => {
+        for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name === 'exthost.log') lines.push(...readFileSync(full, 'utf8').split('\n').filter(line => line.includes('_doActivateExtension')));
+        }
+    };
+    walk(join(work, 'profile', 'logs'));
+    return lines;
+}
+/** The extension's own log (Output > Shinobi .NET Studio) */
+function ownLog(work) {
+    let text = '';
+    const walk = dir => {
+        for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.endsWith('Shinobi .NET Studio.log')) text += readFileSync(full, 'utf8');
+        }
+    };
+    walk(join(work, 'profile', 'logs'));
+    return text;
+}
+const csharpActivations = work => activations(work).filter(line => /_doActivateExtension (ms-dotnettools|muhammad-sammy)\.csharp\b/.test(line));
+const NEEDS_CSHARP = /A C# extension is needed/;
+const csproj = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+
+/** A frontend folder: package.json, an XML file and a .http file (both languages activate this extension) */
+function frontendFolder() {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
+    const folder = join(work, 'web');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'package.json'), '{ "name": "web" }\n');
+    writeFileSync(join(folder, 'config.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<config><item key="a" /></config>\n');
+    writeFileSync(join(folder, 'api.http'), '@host = http://localhost:5000\n\nGET {{host}}/api/items\n');
+    return { work, folder };
+}
+
+// #144: an .xml or .http file activates this extension in any folder; in one without .NET it must not start the C# extension (its
+// language server, and C# Dev Kit's) nor say that a C# extension is needed. A project file created later starts both as before.
+await part('a frontend folder with .xml and .http files and a C# extension', async () => {
+    const { work, folder } = frontendFolder();
+    const { app, win } = await launch({ work, folder }, { csharp: 'open-vsx', args: [join(folder, 'config.xml'), join(folder, 'api.http')] });
+    try {
+        check('the .xml or .http file activates the extension', await until(() => isActivated(win), 60));
+        await win.waitForTimeout(8000); // deliberate: the C# extension must NOT start; nothing to wait for
+        check('the C# extension is not started', csharpActivations(work).length === 0, csharpActivations(work).join(' | '));
+        writeFileSync(join(folder, 'Web.csproj'), csproj);
+        check('a project file created in the folder starts the C# extension', await until(async () => csharpActivations(work).some(line => /root cause: shinobi\.dotnet/.test(line)), 60),
+            activations(work).join(' | '));
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+});
+
+await part('a frontend folder with .xml and .http files and no C# extension', async () => {
+    const { work, folder } = frontendFolder();
+    const { app, win } = await launch({ work, folder }, { args: [join(folder, 'config.xml'), join(folder, 'api.http')] });
+    try {
+        check('the .xml or .http file activates the extension', await until(() => isActivated(win), 60));
+        await win.waitForTimeout(8000); // deliberate: the notification must NOT show; nothing to wait for
+        const shown = await toasts(win);
+        if (shown.length) console.log(`NOTE  notifications: ${shown.join(' | ')}`);
+        check('no "A C# extension is needed" notification', !shown.some(text => NEEDS_CSHARP.test(text)), shown.join(' | '));
+        // a toast can hide by itself: the extension's log says whether the check ran
+        check('the check for a C# extension did not run', !ownLog(work).includes('No C# extension installed'));
+        writeFileSync(join(folder, 'Web.csproj'), csproj);
+        check('a project file created in the folder brings it', !!await waitForToast(win, NEEDS_CSHARP, 60));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 

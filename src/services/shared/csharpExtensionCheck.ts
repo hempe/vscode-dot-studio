@@ -4,6 +4,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { sln } from '../../core/utils';
 import { t } from '../../core/i18n';
+import { whenDotnet } from './dotnetPresence';
 
 const log = logger('CSharpExtensionCheck');
 
@@ -50,16 +51,36 @@ function readObsolete(folder: string): Set<string> {
 }
 
 /**
- * The C# extension that is installed but turned off (the recommended one first), or undefined. The API lists enabled extensions only;
- * the extensions folder's `extensions.json` (next to the enabled extensions installed there, this one included) lists every installed
- * one. An entry counts only while its folder is there and not in `.obsolete` (uninstalled, removed at a later start). Undefined where
- * it cannot be read (a development host whose other extensions are built in, a remote window): Install then
+ * The `extensions.json` of the active profile when it is not the default one, or undefined. The API names no profile; a profile other
+ * than the default keeps its list of installed extensions in `User/profiles/<id>/extensions.json`, next to its `globalStorage`, which
+ * holds this extension's global storage. A profile that uses the default profile's extensions has no list of its own: undefined, so the
+ * default's is read
  */
-export function turnedOffCSharpExtension(): string | undefined {
+export function profileExtensionsFile(globalStorage: vscode.Uri | undefined): string | undefined {
+    if (globalStorage?.scheme !== 'file') {
+        return undefined;
+    }
+    const storageHome = path.dirname(globalStorage.fsPath);
+    const profile = path.dirname(storageHome);
+    if (path.basename(storageHome) !== 'globalStorage' || path.basename(path.dirname(profile)) !== 'profiles') {
+        return undefined;
+    }
+    const file = path.join(profile, 'extensions.json');
+    return fs.existsSync(file) ? file : undefined;
+}
+
+/**
+ * The C# extension that is installed but turned off (the recommended one first), or undefined. The API lists enabled extensions only;
+ * the active profile's `extensions.json` lists every installed one: for the default profile the one in the extensions folder (next to
+ * the enabled extensions installed there, this one included), for another profile `profileExtensions` (its entries are folders of the
+ * same extensions folder). An entry counts only while its folder is there and not in `.obsolete` (uninstalled, removed at a later
+ * start). Undefined where it cannot be read (a development host whose other extensions are built in, a remote window): Install then
+ */
+export function turnedOffCSharpExtension(profileExtensions?: string): string | undefined {
     const installed = new Set<string>();
     for (const folder of new Set(vscode.extensions.all.map(extension => path.dirname(extension.extensionPath)))) {
         try {
-            const entries: unknown = JSON.parse(fs.readFileSync(path.join(folder, 'extensions.json'), 'utf8'));
+            const entries: unknown = JSON.parse(fs.readFileSync(profileExtensions ?? path.join(folder, 'extensions.json'), 'utf8'));
             const obsolete = readObsolete(folder);
             for (const entry of Array.isArray(entries) ? entries : []) {
                 const { identifier, relativeLocation } = entry as { identifier?: { id?: unknown }; relativeLocation?: unknown };
@@ -76,12 +97,20 @@ export function turnedOffCSharpExtension(): string | undefined {
     return [recommended, ...Object.values(CSHARP_EXTENSIONS).filter(id => id !== recommended)].find(id => installed.has(id));
 }
 
+/**
+ * `checkCSharpExtension` once the window is a .NET one (.NET files in the workspace, now or later, or a C# document): not in a
+ * frontend folder whose .xml or .http file activated us (#144)
+ */
+export function checkCSharpExtensionWhenDotnet(context: vscode.ExtensionContext): void {
+    context.subscriptions.push(whenDotnet(() => void checkCSharpExtension(context)));
+}
+
 /** Warns (once, until dismissed) when no C# extension is enabled: offers to install one, or opens the page of one that is turned off */
 export async function checkCSharpExtension(context: vscode.ExtensionContext): Promise<void> {
     if (hasCSharpExtension()) {
         return;
     }
-    const turnedOff = turnedOffCSharpExtension();
+    const turnedOff = turnedOffCSharpExtension(profileExtensionsFile(context.globalStorageUri));
     if (vscode.extensions.getExtension(RESHARPER_EXTENSION)) {
         await checkReSharperWithoutCSharp(context, turnedOff ?? recommendedCSharpExtension());
         return;

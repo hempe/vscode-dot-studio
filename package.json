@@ -218,6 +218,11 @@
             "default": false,
             "description": "%config.shinobi.diagnostics.showInfos.description%"
           },
+          "shinobi.errorList.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.errorList.statusBar.markdownDescription%"
+          },
           "shinobi.solutionExplorer.diagnostics.showInfos": {
             "type": "boolean",
             "default": false,
@@ -607,6 +612,34 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.debug.exceptionSettings",
+        "title": "%command.shinobi.debug.exceptionSettings.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+        "title": "%command.shinobi.debug.exceptionSettings.continueWhenUnhandled.title%",
+        "category": ".NET",
+        "toggled": {
+          "condition": "exceptionContinuesUnhandled"
+        }
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.delete",
+        "title": "%command.shinobi.debug.exceptionSettings.delete.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.breakWhenThrown",
+        "title": "%command.shinobi.debug.breakWhenThrown.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.dontBreakOnType",
+        "title": "%command.shinobi.debug.dontBreakOnType.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.configurationManager.open",
         "title": "%command.shinobi.configurationManager.open.title%",
         "category": ".NET"
@@ -944,6 +977,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.configureServiceReference",
+        "title": "%command.shinobi.solutionExplorer.configureServiceReference.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.removeServiceReference",
         "title": "%command.shinobi.solutionExplorer.removeServiceReference.title%",
         "category": ".NET"
@@ -1004,13 +1042,13 @@
         "category": ".NET"
       },
       {
-        "command": "shinobi.solutionExplorer.updateDatabase",
-        "title": "%command.shinobi.solutionExplorer.updateDatabase.title%",
+        "command": "shinobi.solutionExplorer.enableMigrations",
+        "title": "%command.shinobi.solutionExplorer.enableMigrations.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
-        "title": "%command.shinobi.solutionExplorer.updateDatabaseToMigration.title%",
+        "command": "shinobi.solutionExplorer.updateDatabase",
+        "title": "%command.shinobi.solutionExplorer.updateDatabase.title%",
         "category": ".NET"
       },
       {
@@ -1031,6 +1069,21 @@
       {
         "command": "shinobi.solutionExplorer.optimizeDbContext",
         "title": "%command.shinobi.solutionExplorer.optimizeDbContext.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.dropDatabase",
+        "title": "%command.shinobi.solutionExplorer.dropDatabase.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.reverseEngineer",
+        "title": "%command.shinobi.solutionExplorer.reverseEngineer.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.refreshFromDatabase",
+        "title": "%command.shinobi.solutionExplorer.refreshFromDatabase.title%",
         "category": ".NET"
       },
       {
@@ -1164,8 +1217,28 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.fileProperties",
+        "title": "%command.shinobi.solutionExplorer.fileProperties.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
         "title": "%command.shinobi.solutionExplorer.addToProject.addServiceReference.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.copy",
+        "title": "%command.shinobi.errorList.copy.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.showErrorHelp",
+        "title": "%command.shinobi.errorList.showErrorHelp.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.goToLocation",
+        "title": "%command.shinobi.errorList.goToLocation.title%",
         "category": ".NET"
       }
     ],
@@ -1451,9 +1524,24 @@
           "group": "04_group@2"
         },
         {
+          "command": "shinobi.solutionExplorer.setStartupProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'library'",
+          "group": "04_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.pack",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'library'",
           "group": "09_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.pack",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'startupLibrary'",
+          "group": "09_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.setStartupProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'notStartable'",
+          "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.reloadProject",
@@ -1581,9 +1669,14 @@
           "group": "01_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.removeServiceReference",
+          "command": "shinobi.solutionExplorer.configureServiceReference",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && contextValue == 'serviceReference'",
           "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeServiceReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'folder' && contextValue == 'serviceReference'",
+          "group": "01_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.addServiceReference",
@@ -1741,6 +1834,11 @@
           "group": "08_group@2"
         },
         {
+          "command": "shinobi.solutionExplorer.fileProperties",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
+          "group": "09_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.manageNuGetPackages",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencies'",
           "group": "01_group@1"
@@ -1862,7 +1960,7 @@
         },
         {
           "submenu": "shinobi.solutionExplorer.entityFramework",
-          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded' && contextValue != 'unavailable'",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && hasEntityFrameworkMenu && contextValue != 'unloaded' && contextValue != 'unavailable'",
           "group": "06_group@1"
         },
         {
@@ -1936,6 +2034,21 @@
           "group": "02_group@2"
         },
         {
+          "command": "shinobi.errorList.copy",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow'",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.errorList.showErrorHelp",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow' && errorListHasHelp",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.errorList.goToLocation",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow'",
+          "group": "02_group@1"
+        },
+        {
           "command": "shinobi.nuget.blockUpdates",
           "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && !nugetUpdatesBlocked",
           "group": "01_updates@1"
@@ -1944,6 +2057,16 @@
           "command": "shinobi.nuget.allowUpdates",
           "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && nugetUpdatesBlocked",
           "group": "01_updates@2"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+          "when": "webviewId == 'shinobi.exceptionSettings' && webviewSection =~ /^exception(Type|Category)$/",
+          "group": "01_exception@1"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.delete",
+          "when": "webviewId == 'shinobi.exceptionSettings' && webviewSection == 'exceptionType' && exceptionAdded",
+          "group": "02_exception@1"
         }
       ],
       "explorer/context": [
@@ -1954,6 +2077,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "shinobi.debug.breakWhenThrown",
+          "when": "shinobi.debug.stoppedOnException && !shinobi.debug.stoppedExceptionBreaksWhenThrown"
+        },
+        {
+          "command": "shinobi.debug.dontBreakOnType",
+          "when": "shinobi.debug.stoppedOnException && shinobi.debug.stoppedExceptionMode != unhandled"
+        },
         {
           "command": "shinobi.refactor.extractInterface",
           "when": "false"
@@ -2036,6 +2167,14 @@
         },
         {
           "command": "shinobi.nuget.allowUpdates",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings.delete",
           "when": "false"
         },
         {
@@ -2215,6 +2354,10 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.configureServiceReference",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.removeServiceReference",
           "when": "false"
         },
@@ -2263,11 +2406,11 @@
           "when": "false"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabase",
+          "command": "shinobi.solutionExplorer.enableMigrations",
           "when": "false"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
+          "command": "shinobi.solutionExplorer.updateDatabase",
           "when": "false"
         },
         {
@@ -2284,6 +2427,18 @@
         },
         {
           "command": "shinobi.solutionExplorer.optimizeDbContext",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dropDatabase",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.reverseEngineer",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.refreshFromDatabase",
           "when": "false"
         },
         {
@@ -2391,8 +2546,41 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.fileProperties",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
           "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.copy",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.showErrorHelp",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.goToLocation",
+          "when": "false"
+        }
+      ],
+      "debug/callstack/context": [
+        {
+          "command": "shinobi.debug.breakWhenThrown",
+          "when": "shinobi.debug.stoppedOnException && !shinobi.debug.stoppedExceptionBreaksWhenThrown",
+          "group": "z_shinobi_exceptions@1"
+        },
+        {
+          "command": "shinobi.debug.dontBreakOnType",
+          "when": "shinobi.debug.stoppedOnException && shinobi.debug.stoppedExceptionMode != unhandled",
+          "group": "z_shinobi_exceptions@2"
+        },
+        {
+          "command": "shinobi.debug.exceptionSettings",
+          "when": "debugType == coreclr",
+          "group": "z_shinobi_exceptions@3"
         }
       ],
       "view/title": [
@@ -2529,36 +2717,59 @@
       ],
       "shinobi.solutionExplorer.entityFramework": [
         {
-          "command": "shinobi.solutionExplorer.addMigration",
+          "command": "shinobi.solutionExplorer.reverseEngineer",
+          "when": "canReverseEngineer",
           "group": "01_group@1"
         },
         {
-          "command": "shinobi.solutionExplorer.listMigrations",
+          "command": "shinobi.solutionExplorer.refreshFromDatabase",
+          "when": "canReverseEngineer && hasEfptConfig",
           "group": "01_group@2"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabase",
-          "group": "01_group@3"
+          "command": "shinobi.solutionExplorer.addMigration",
+          "when": "hasMigrations",
+          "group": "02_group@3"
         },
         {
-          "command": "shinobi.solutionExplorer.updateDatabaseToMigration",
-          "group": "01_group@4"
+          "command": "shinobi.solutionExplorer.listMigrations",
+          "when": "hasMigrations",
+          "group": "02_group@4"
+        },
+        {
+          "command": "shinobi.solutionExplorer.updateDatabase",
+          "when": "hasMigrations",
+          "group": "02_group@5"
         },
         {
           "command": "shinobi.solutionExplorer.generateScript",
-          "group": "01_group@5"
+          "when": "hasMigrations",
+          "group": "02_group@6"
+        },
+        {
+          "command": "shinobi.solutionExplorer.enableMigrations",
+          "when": "usesEntityFramework6",
+          "group": "02_group@7"
         },
         {
           "command": "shinobi.solutionExplorer.bundleMigrations",
-          "group": "01_group@6"
+          "when": "usesEntityFramework",
+          "group": "02_group@8"
         },
         {
           "command": "shinobi.solutionExplorer.removeMigration",
-          "group": "01_group@7"
+          "when": "usesEntityFramework",
+          "group": "02_group@9"
         },
         {
           "command": "shinobi.solutionExplorer.optimizeDbContext",
-          "group": "01_group@8"
+          "when": "usesEntityFramework",
+          "group": "03_group@10"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dropDatabase",
+          "when": "usesEntityFramework",
+          "group": "03_group@11"
         }
       ],
       "shinobi.solutionExplorer.addAbove": [
@@ -2583,6 +2794,11 @@
       ]
     },
     "keybindings": [
+      {
+        "command": "shinobi.debug.exceptionSettings",
+        "key": "ctrl+alt+e",
+        "when": "shinobi.workspaceHasDotnetFiles"
+      },
       {
         "command": "shinobi.renameSymbol",
         "key": "f2",
@@ -2689,6 +2905,11 @@
         "command": "shinobi.solutionExplorer.properties",
         "key": "alt+enter",
         "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(project)$/"
+      },
+      {
+        "command": "shinobi.solutionExplorer.fileProperties",
+        "key": "f4",
+        "when": "shinobi.solutionExplorer.focusedNodeType =~ /^(file)$/"
       }
     ],
     "viewsWelcome": [

@@ -2,9 +2,9 @@
 
 ## Startup project
 
-Right-click a project > **Set as Startup Project**. It is offered on projects that can be started: console, desktop, web, worker, Blazor WebAssembly and Aspire host projects, not class libraries or test projects. The startup project is shown in **bold**.
+Right-click a project > **Set as Startup Project**. As in Visual Studio, any loaded project can be the startup project, class libraries and test projects too (before version 1.7.0 only projects that can be started were offered): a data-access library is the startup project the [Entity Framework commands](entity-framework.md#startup-project) use. The startup project is shown in **bold**. F5, Ctrl+F5 and Start with dotnet watch on a class library build nothing and say what Visual Studio says: *A project with an Output Type of Class Library cannot be started directly. In order to debug this project, add an executable project to this solution which references the library project. Set the executable project as the startup project.* (A test project on Microsoft.Testing.Platform builds an executable and starts.) Launch settings and the Debug submenu are on projects that can be started only.
 
-The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started. To hide it, right-click the status bar and untick **Startup Project**.
+The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. A class library as startup project shows the same way (`▷ Shop.Data`), as Visual Studio's start button does, and is in the list as the current one. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started (and none is the startup project). To hide it, right-click the status bar and untick **Startup Project**.
 
 ![The startup project in the status bar (Shop.Web: http, at the left) and its picker: the projects that can start and Launch Profile...](images/startup-project.png)
 
@@ -92,7 +92,7 @@ Profiles use Visual Studio's own file (Visual Studio 2022 17.11 and later): `<So
 
 Right-click the solution > **Configure Startup Projects...** (also in the command palette) opens the tab, like Visual Studio's Solution Properties > Configure Startup Projects:
 
-- **Single startup project** and a dropdown of the projects that can be started: the same as **Set as Startup Project**, applied when you pick one. Choosing the radio goes back to the single startup project.
+- **Single startup project** and a dropdown of the loaded projects, libraries too, as in Visual Studio: the same as **Set as Startup Project**, applied when you pick one. Choosing the radio goes back to the single startup project.
 - **Multiple startup projects** shows the profiles of the solution above a table with every project of the solution (default action None):
   - **Action**: None, Start or Start without debugging.
   - **Launch profile**: the profiles of the project's `launchSettings.json` that run the project; `(default)` leaves the choice to the extension (the first one).
@@ -283,11 +283,36 @@ On Windows and macOS `dotnet dev-certs https --trust` opens the system's own con
 
 ## While debugging
 
-Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section and in the extension's [Exception Settings](#exception-settings) window ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+
+### Exception Settings
+
+Visual Studio's Exception Settings window, in an editor tab: **Ctrl+Alt+E**, **.NET: Exception Settings** in the command palette, or right-click in the Call Stack section while debugging a .NET program.
+
+- **Common Language Runtime Exceptions**: the .NET exception types Visual Studio lists (and some of ASP.NET Core and Entity Framework), each with a **Break When Thrown** checkbox: the debugger stops where the exception is thrown, even if it is caught. The first row sets every type at once; it shows a dash when only some types are checked.
+- **Continue When Unhandled in User Code** (right-click a type, as in Visual Studio): the debugger does not stop when your code lets an exception of that type through to code that is not yours (for example a library or ASP.NET Core that catches it); without it, it stops there (user-unhandled). The **Additional Actions** column shows *Continue when unhandled in user code* for those types; the menu item is checked for them, and choosing it again makes the type stop again. Right-click the Common Language Runtime Exceptions row to set it for every type.
+- **Search** filters the list by name; **Show only checked** leaves the types that stop the debugger.
+- **Add** adds a type of your own (its full name, such as `MyApp.OrderNotFoundException`; nested types as `Outer+Inner`); as in Visual Studio it is checked for Break When Thrown. **Remove** (or the Delete key, or **Delete** in a row's context menu) removes the types you added. Clicking a checkbox of a selected row sets every selected row (Ctrl+click, Shift+click select several), and the context menu acts on every selected row too; Space toggles Break When Thrown of the focused row.
+- **Restore to Default** clears every choice and the types you added, after asking.
+
+The settings are kept per workspace and apply to the next debug session and to the ones running (no restart). An unhandled exception that ends the program always stops, whatever the window says.
+
+**How it fits with the Breakpoints section.** Types you have not changed in the window follow the Breakpoints section's **All Exceptions** and **User-Unhandled Exceptions** filters (and their conditions, see below): with Microsoft's C# extension User-Unhandled is ticked by default, so no type shows Continue when unhandled in user code until you change it; with the Open VSX one (netcoredbg) the filter is off by default, so every type shows it. A type you check or clear in the window wins over the filters. The window shows the filters as the last debug session got them; before the first session, as the debugger sets them by default. **Show the Breakpoints section** in the window opens it.
+
+The extension sends the debugger its exception settings right after VS Code's own (both debuggers take a list of types, or `!` and the types to skip, on both filters, the same as Edit Condition... below; measured with vsdbg and netcoredbg for All Exceptions and User-Unhandled Exceptions), so ticking a filter in the Breakpoints section does not undo the window: the window's choices are sent again after it. The Breakpoints section does not show the window's choices.
+
+**While stopped on an exception**, right-click in the Call Stack section (or the command palette):
+
+- **Break When This Exception Type Is Thrown**: checks the type's Break When Thrown, for example after it stopped as user-unhandled or unhandled. Offered when the type does not already break when thrown.
+- **Don't Break on This Exception Type**: clears the type's Break When Thrown, or, when it stopped as user-unhandled, sets Continue When Unhandled in User Code. Not offered for an unhandled exception.
+
+A type that is not in the list is added to it. When the window is open while the debugger is stopped on an exception, the type's row is selected.
+
+The debugger's limits are the ones below: with Microsoft's debugger an exception thrown inside a library or .NET itself stops only with `"justMyCode": false`, even when its type is checked; netcoredbg stops on those whatever `justMyCode` says. Both debuggers behave the same for the window otherwise: unlike the Breakpoints section's Edit Condition..., the window works with netcoredbg too.
 
 ### Break on specific exceptions
 
-Visual Studio's Exception Settings window has no copy in VS Code. Its main uses, stopping when one type of exception is thrown and ignoring one that is thrown all the time, are a condition on the **All Exceptions** filter in the Breakpoints section:
+Without the extension's window ([Exception Settings](#exception-settings)), VS Code's Breakpoints section covers the main uses of Visual Studio's Exception Settings window, stopping when one type of exception is thrown and ignoring one that is thrown all the time, with a condition on the **All Exceptions** filter:
 
 1. Open the Run and Debug view (Ctrl+Shift+D) and its **Breakpoints** section. The exception filters are the rows above your breakpoints, with a checkbox each.
 2. Right-click **All Exceptions** > **Edit Condition...**.

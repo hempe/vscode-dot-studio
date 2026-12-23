@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xsd:schema elementFormDefault="qualified" targetNamespace="http://example.com/extra" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:tns="http://example.com/extra">
+  <xsd:complexType name="Note">
+    <xsd:sequence>
+      <xsd:element minOccurs="0" name="Text" nillable="true" type="xsd:string" />
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:element name="Note" nillable="true" type="tns:Note" />
+</xsd:schema>

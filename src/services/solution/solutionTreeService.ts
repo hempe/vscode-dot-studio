@@ -5,15 +5,25 @@ import { Solution } from '../../core/Solution';
 import { Mutable, ProjectChild, ProjectNode } from '../../types';
 import { NodeId, NodeIdService, SolutionFolderNodeId } from './nodeIdService';
 import { logger } from '../../core/logger';
-import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION, MSBUILD_PROJECT } from '../../core/contextMenus';
+import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, STARTUP_LIBRARY, NOT_STARTABLE_PROJECT, STARTUP_NOT_STARTABLE, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION, MSBUILD_PROJECT } from '../../core/contextMenus';
 import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
 import { ShowAllFiles } from './showAllFiles';
 import { projectsNeedingUnloaded } from './projectDependencies';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
+import { configFileNames } from '../../types/efptConfigFiles';
 
 const log = logger('SolutionTreeService');
+
+/** Whether a project folder has an EF Core Power Tools configuration (`efpt.config.json`, `efpt.<name>.config.json`) */
+function hasEfptConfig(projectDir: string): boolean {
+    try {
+        return configFileNames(fs.readdirSync(projectDir)).length > 0;
+    } catch {
+        return false;
+    }
+}
 
 /**
  * Service responsible for building and managing solution tree structures
@@ -192,18 +202,22 @@ export class SolutionTreeService {
                         const hasFiles = await projectInstance.hasAnyChildren();
                         itemNode.hasChildren = hasFiles;
                         log.debug(`Project ${project.name} has children: ${hasFiles}`);
+                        // Any project can be the startup project, as in Visual Studio (#135): only one that can start gets its launch items
                         if (itemNode.isStartupProject) {
-                            itemNode.contextValue = DebugConfigService.hasLaunchProfileChoice(absolutePath)
-                                ? STARTUP_PROJECT_WITH_PROFILES
-                                : STARTUP_PROJECT;
-                        } else if (projectInstance.isExecutable) {
-                            itemNode.contextValue = EXECUTABLE_PROJECT;
-                        } else if (projectInstance.isLibrary) {
-                            itemNode.contextValue = LIBRARY_PROJECT;
+                            itemNode.contextValue = projectInstance.isExecutable
+                                ? DebugConfigService.hasLaunchProfileChoice(absolutePath) ? STARTUP_PROJECT_WITH_PROFILES : STARTUP_PROJECT
+                                : projectInstance.isLibrary ? STARTUP_LIBRARY : STARTUP_NOT_STARTABLE;
+                        } else {
+                            itemNode.contextValue = projectInstance.isExecutable ? EXECUTABLE_PROJECT
+                                : projectInstance.isLibrary ? LIBRARY_PROJECT : NOT_STARTABLE_PROJECT;
                         }
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        itemNode.usesEntityFramework6 = projectInstance.usesEntityFramework6;
+                        // Reverse Engineer generates C#; Refresh from Database once it saved its configuration
+                        itemNode.canReverseEngineer = /\.csproj$/i.test(absolutePath);
+                        itemNode.hasEfptConfig = itemNode.canReverseEngineer && hasEfptConfig(path.dirname(absolutePath));
                         itemNode.canAddAspireOrchestration = projectInstance.canAddAspireOrchestration;
                         if (projectInstance.kind !== 'dotnet') {
                             // An MSBuild project that is not a .NET project: its files and Build, nothing per type (their #327)
@@ -213,6 +227,9 @@ export class SolutionTreeService {
                             itemNode.isTestProject = false;
                             itemNode.isWebProject = false;
                             itemNode.usesEntityFramework = false;
+                            itemNode.usesEntityFramework6 = false;
+                            itemNode.canReverseEngineer = false;
+                            itemNode.hasEfptConfig = false;
                             itemNode.canAddAspireOrchestration = false;
                             if (projectInstance.filesFromDisk) {
                                 itemNode.filesFromDisk = true;

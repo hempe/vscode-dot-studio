@@ -35,7 +35,7 @@ try {
     await checkEventually('bin and obj show', async () => await row('bin').count() > 0 && await row('obj').count() > 0);
 
     await button.click();
-    await checkEventually('off again: Old is hidden', async () => await row('Old').count() === 0 && await button.getAttribute('aria-pressed') === 'false');
+    await checkEventually('off again: Old is hidden', async () => await row('Old').count() === 0 && await button.getAttribute('aria-pressed', { timeout: 1000 }) === 'false');
 
     await part('link badge', async () => {
         await expandPath(win, tree, ['Links']);

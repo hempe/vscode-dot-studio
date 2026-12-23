@@ -33,6 +33,11 @@ export interface DotnetTaskDefinition extends vscode.TaskDefinition {
     readonly container?: boolean;
     /** For build: more MSBuild properties (`-property:Name=value`), e.g. the F5 build of a .NET Framework app for x64 (#134) */
     readonly properties?: readonly string[];
+    /**
+     * For publish: an Azure App Service profile, built into `publishDir` (then zip-deployed by the Publish tab): its own Web Deploy
+     * step needs msdeploy.exe (Windows) and its Zip Deploy step the basic-auth password, so the profile publishes as FileSystem
+     */
+    readonly azure?: boolean;
 }
 
 /**
@@ -46,7 +51,8 @@ const QUIET = ['-nologo', '-consoleLoggerParameters:NoSummary;ForceNoAlign'];
  * `dotnet` arguments for an action; build output uses full paths so `$msCompile` links resolve, and
  * builds write the source generators' output for Dependencies > Analyzers
  */
-export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configuration: string, profile?: string, emitGeneratedFiles = true, platform?: string, publishDir?: string, buildOptions: readonly string[] = [], container = false): string[] {
+export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configuration: string, profile?: string, emitGeneratedFiles = true, platform?: string, publishDir?: string, buildOptions: readonly string[] = [], container = false, azure = false): string[] {
+    const folder = (dir: string) => `${dir}${dir.endsWith(path.sep) ? '' : path.sep}`;
     const config = ['--configuration', configuration, ...platformProperty(platform), ...buildOptions];
     const generated = emitGeneratedFiles ? [EMIT_GENERATED_FILES] : [];
     switch (action) {
@@ -56,7 +62,7 @@ export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configu
         case 'restore': return ['restore', target];
         case 'pack': return ['pack', target, ...config, ...QUIET, '-property:GenerateFullPaths=true'];
         // The profile's configuration (Configuration, else LastUsedBuildConfiguration): without it dotnet publish takes Release (#123)
-        case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...(container ? ['-target:PublishContainer'] : []), ...(configuration ? ['--configuration', configuration] : []), ...buildOptions, ...(publishDir ? [`-property:PublishDir=${publishDir}${publishDir.endsWith(path.sep) ? '' : path.sep}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
+        case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...(azure && publishDir ? ['-property:WebPublishMethod=FileSystem', `-property:PublishUrl=${folder(publishDir)}`] : []), ...(container ? ['-target:PublishContainer'] : []), ...(configuration ? ['--configuration', configuration] : []), ...buildOptions, ...(publishDir ? [`-property:PublishDir=${folder(publishDir)}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
     }
 }
 
@@ -78,7 +84,7 @@ export function createDotnetTask(
         scope,
         definition.profile ? `${action} ${targetName} (${definition.profile})` : `${action} ${targetName}`,
         DOTNET_TASK_TYPE,
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true), { cwd: path.dirname(target), env: BUILD_ENV }),
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(target), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {

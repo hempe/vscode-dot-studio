@@ -48,6 +48,14 @@ export const projectPropertiesPanel = lazy(async () => {
     return ProjectPropertiesPanel;
 });
 
+export const filePropertiesPanel = lazy(async () => {
+    const { FilePropertiesPanel } = await import(/* webpackChunkName: "file-properties" */ '../webview/providers/FilePropertiesPanel');
+    if (context) {
+        FilePropertiesPanel.extensionUri ??= context.extensionUri;
+    }
+    return FilePropertiesPanel;
+});
+
 export const configurationManagerPanel = lazy(async () => {
     const { ConfigurationManagerPanel } = await import(/* webpackChunkName: "configuration-manager" */ '../webview/providers/ConfigurationManagerPanel');
     if (context) {
@@ -97,6 +105,8 @@ export const aspireOrchestration = () => import(/* webpackChunkName: "aspire-orc
 
 /** Add > New Scaffolded Item...: the scaffolding wizard */
 export const scaffoldWizard = () => import(/* webpackChunkName: "scaffold-wizard" */ '../webview/providers/ScaffoldWizardPanel');
+/** Entity Framework > Reverse Engineer... (the wizard) and Refresh from Database, with EF Core Power Tools' efcpt */
+export const reverseEngineer = () => import(/* webpackChunkName: "reverse-engineer" */ '../webview/providers/ReverseEngineerPanel');
 
 /** The refactorings of our server extension (Extract Interface, Pull Members Up, ...): asked for code actions in C# files */
 export const refactorings = lazy(async () => {
@@ -113,11 +123,23 @@ export const refactorings = lazy(async () => {
 export const codeCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/codeCleanup');
 export const activeFileCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/activeFileCleanup');
 export const syncNamespaces = () => import(/* webpackChunkName: "sync-namespaces" */ '../services/code/namespaceSync/runSyncNamespaces');
-export const entityFramework = () => import(/* webpackChunkName: "entity-framework" */ '../services/entityFramework/efCommands');
+/** Entity Framework > <command>...: the form of each command, and Run */
+export const efForm = () => import(/* webpackChunkName: "entity-framework" */ '../webview/providers/EfFormPanel');
 export const serviceReferences = () => import(/* webpackChunkName: "service-references" */ '../services/serviceReferences/serviceReferenceService');
+/** Configure Service Reference...: the form of a WCF reference's address and options */
+export const serviceReferenceConfig = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/ServiceReferenceConfigPanel');
 export const grpcReferences = () => import(/* webpackChunkName: "service-references" */ '../services/grpc/grpcReferenceService');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');
+/** Exception Settings: the window, and Break When Thrown / Don't Break on This Type from an exception stop */
+export const exceptionSettings = lazy(async () => {
+    const { ExceptionSettingsPanel } = await import(/* webpackChunkName: "exception-settings" */ '../webview/providers/ExceptionSettingsPanel');
+    const commands = await import(/* webpackChunkName: "exception-settings" */ '../services/debug/exceptionSettings/exceptionSettingsCommands');
+    if (context) {
+        ExceptionSettingsPanel.extensionUri ??= context.extensionUri;
+    }
+    return { ExceptionSettingsPanel, ...commands };
+});
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListSummary } from '../../types/errorList';
+import { ERROR_LIST_ROW_SECTION, ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, ErrorListSummary } from '../../types/errorList';
 import { t } from '../shared/i18n';
+import { messageParts, rowsAsText } from './errorListText';
 
 export interface ErrorListApi {
     postMessage(message: ErrorListRequest): void;
@@ -100,6 +101,32 @@ const MIN_COLUMN_WIDTH = 30;
 
 const ICONS: Record<ErrorListRow['severity'], string> = { error: 'error', warning: 'warning', info: 'info' };
 
+const rowContext = (row: ErrorListRow): string => JSON.stringify({
+    webviewSection: ERROR_LIST_ROW_SECTION, errorListRowId: row.id, errorListHasHelp: !!row.codeUrl, preventDefaultContextMenuItems: true,
+} satisfies ErrorListRowContext);
+
+/** The text selected in the list (not in the search box), or nothing */
+function selectedText(): string {
+    const selection = window.getSelection();
+    return selection && !selection.isCollapsed ? selection.toString() : '';
+}
+
+/** The row the focus is in (a row, or a link in it) */
+const focusedRowId = (): string | undefined => (document.activeElement?.closest('tr.row') as HTMLElement | null)?.dataset.rowId;
+
+/**
+ * A link opened by the extension (`openUrl`, which opens only http and https), not by the page: the click is stopped before it reaches
+ * VS Code's own link handling of the webview, and Enter on the link (a click) does not open the location as Enter on the row does
+ */
+const Link: React.FC<{ url: string; api: ErrorListApi; children: React.ReactNode }> = ({ url, api, children }) => (
+    <a href={url} title={url}
+        onClick={e => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'openUrl', url }); }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); } }}
+        onDoubleClick={e => e.stopPropagation()}>
+        {children}
+    </a>
+);
+
 export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     const [data, setData] = useState<{ rows: ErrorListRow[]; filter: ErrorListFilter; summary: ErrorListSummary; hasSolution: boolean; scope?: string }>();
     const [search, setSearch] = useState('');
@@ -107,12 +134,22 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     /** Widths the user dragged the column borders to, in px; the others keep their default */
     const [widths, setWidths] = useState<Partial<Record<Column, number>>>({});
     const [excluded, setExcluded] = useState<Partial<Record<FilterColumn, Set<string>>>>({});
+    /** The rows shown, for Copy (read by the listeners, which are added once) */
+    const rowsRef = useRef<ErrorListRow[]>([]);
 
     useEffect(() => {
         const listener = (event: MessageEvent<ErrorListMessage>) => {
             if (event.data.type === 'rows') {
                 const { rows, filter, summary, hasSolution, scope } = event.data;
                 setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) });
+            } else if (event.data.type === 'copy') {
+                // Copy of the context menu: the selected text, or else the row it was opened on (from a key: the focused row)
+                const text = selectedText();
+                const rowId = event.data.rowId ?? focusedRowId();
+                const row = rowsRef.current.find(r => r.id === rowId);
+                if (text || row) {
+                    api.postMessage({ type: 'copyText', text: text || rowsAsText([row!]) });
+                }
             }
         };
         window.addEventListener('message', listener);
@@ -121,6 +158,21 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     }, [api]);
 
     const rows = useMemo(() => data ? visibleRows(data.rows, data.filter, search, excluded, sort) : [], [data, search, excluded, sort]);
+    useEffect(() => { rowsRef.current = rows; }, [rows]);
+
+    // Ctrl+C (VS Code runs the page's copy): selected text is copied as it is, a focused row without a selection as Visual Studio copies it
+    useEffect(() => {
+        const copy = (event: ClipboardEvent) => {
+            const row = rowsRef.current.find(r => r.id === focusedRowId());
+            if (selectedText() || !row || !event.clipboardData) {
+                return;
+            }
+            event.clipboardData.setData('text/plain', rowsAsText([row]));
+            event.preventDefault();
+        };
+        document.addEventListener('copy', copy);
+        return () => document.removeEventListener('copy', copy);
+    }, []);
     const valuesOf = (column: FilterColumn) => [...new Set((data?.rows ?? []).map(row => row[column] ?? ''))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     if (!data) {
@@ -134,6 +186,19 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
         </button>
     );
     const open = (row: ErrorListRow) => api.postMessage({ type: 'open', filePath: row.filePath, line: row.line, column: row.column });
+    /** A right-click selects the row as in Visual Studio; selected text stays only when the click is on it, so Copy copies what was clicked */
+    const contextMenu = (event: React.MouseEvent<HTMLTableRowElement>) => {
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed) {
+            const target = event.target as Node;
+            if (Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(target))) {
+                // focusing the row could drop the selection
+                return;
+            }
+            selection.removeAllRanges();
+        }
+        event.currentTarget.focus();
+    };
     const startResize = (column: Column, event: React.MouseEvent<HTMLElement>) => {
         event.preventDefault();
         event.stopPropagation();
@@ -199,14 +264,14 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                 </thead>
                 <tbody>
                     {rows.map(row => (
-                        <tr key={row.id} className="row" tabIndex={0} onDoubleClick={() => open(row)} onKeyDown={e => { if (e.key === 'Enter') { open(row); } }}>
+                        <tr key={row.id} className="row" tabIndex={0} data-row-id={row.id} data-vscode-context={rowContext(row)}
+                            onDoubleClick={() => open(row)} onKeyDown={e => { if (e.key === 'Enter') { open(row); } }} onContextMenu={contextMenu}>
                             <td><span className={`codicon codicon-${ICONS[row.severity]} ${row.severity}`} aria-label={row.severity} /></td>
-                            <td>
-                                {row.code && row.codeUrl
-                                    ? <a onClick={e => { e.stopPropagation(); api.postMessage({ type: 'openUrl', url: row.codeUrl! }); }} title={row.codeUrl}>{row.code}</a>
-                                    : row.code}
+                            <td>{row.code && row.codeUrl ? <Link url={row.codeUrl} api={api}>{row.code}</Link> : row.code}</td>
+                            <td title={row.message}>
+                                {messageParts(row.message.split('\n')[0]).map((part, index) =>
+                                    typeof part === 'string' ? part : <Link key={index} url={part.url} api={api}>{part.url}</Link>)}
                             </td>
-                            <td title={row.message}>{row.message.split('\n')[0]}</td>
                             <td title={row.project}>{row.project}</td>
                             <td title={row.filePath}>{row.file}</td>
                             <td>{row.line}</td>
