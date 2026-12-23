@@ -104,7 +104,7 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 ## Which tests a change needs
 
-`features.json` maps the repository to features (the Solution Explorer, NuGet, debug, refactorings, publish, ...; `core` for the model, shared code and types): for each one the files that belong to it (globs), its jest test files and its Playwright checks with their helper libraries. A file may be in several features. `npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files and prints the jest files and checks to run, with the command lines:
+`features.json` maps the repository to features (the Solution Explorer, NuGet, debug, refactorings, publish, ...; `core` for the model, shared code and types): for each one the files that belong to it (globs), its jest test files and its Playwright checks with their helper libraries. A file may be in several features; a glob that starts with `!` takes files out of the feature's other globs (the solution file editors are in `solution-file-edits`, not in the wide `src/handlers/**` and `src/parsers/**` of core). `npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files and prints the jest files and checks to run, with the command lines:
 
 - a changed source file selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources;
 - a changed test file or check selects itself; a helper of the checks (`lib-testing.mjs`) the checks of its feature;

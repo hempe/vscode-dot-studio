@@ -259,6 +259,14 @@ export async function openSolutionExplorer(win) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+            // The mouse stays where it clicked the activity bar item, and the Testing item appears there once the tests load (the item
+            // moves down): its hover then stays beside the activity bar and covers the chevrons of the rows at its height (Outer > Inner
+            // in check-nested-projects.mjs: on 1.9 the toolbar takes two lines and the rows start 24 px lower). The mouse goes onto the
+            // side bar's title, in the workbench: a move into the webview leaves the workbench's mouse on the activity bar (tried: the
+            // hover still showed), until the hover is gone
+            const title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null);
+            if (title) await win.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 3 });
+            await win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
             return frame;
         }
         await win.waitForTimeout(500);

@@ -20,7 +20,12 @@ function loadMap() {
     return JSON.parse(fs.readFileSync(path.join(root, 'features.json'), 'utf8'));
 }
 
-const matches = (file, globs) => (globs ?? []).some(glob => minimatch(file, glob, { dot: true }));
+// A glob that starts with ! takes files out again: a file matches when one of the other globs matches it and no ! glob does
+const matches = (file, globs) => {
+    const match = glob => minimatch(file, glob, { dot: true });
+    const all = globs ?? [];
+    return all.some(glob => !glob.startsWith('!') && match(glob)) && !all.some(glob => glob.startsWith('!') && match(glob.slice(1)));
+};
 
 /** The files of the repository (tracked and new, not ignored), with forward slashes */
 function repoFiles() {

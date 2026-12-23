@@ -53,7 +53,8 @@ describe('features.json', () => {
     it('every glob matches a file (no entry left behind by a rename)', () => {
         const stale: string[] = [];
         const check = (where: string, globs: string[] | undefined) => (globs ?? []).forEach(glob => {
-            if (!files.some(file => affected.matches(file, [glob]))) stale.push(`${where}: ${glob}`);
+            // A ! glob (takes files out) is stale when what it takes out is gone
+            if (!files.some(file => affected.matches(file, [glob.replace(/^!/, '')]))) stale.push(`${where}: ${glob}`);
         });
         Object.entries(map.features).forEach(([name, feature]) => {
             check(`${name}.files`, feature.files);
@@ -121,6 +122,24 @@ describe('npm run affected', () => {
         expect(select('src/test/e2e/lib.mjs').jest).toContain(coverage);
         expect(select('src/test/e2e/chain/scenario/00-smoke.mjs').jest).toContain(coverage);
         expect(select('src/services/resx/resxDocument.ts').jest).not.toContain(coverage);
+    });
+
+    it('a glob with ! takes files out of the feature\'s other globs', () => {
+        expect(affected.matches('src/core/Solution.ts', ['src/core/**', '!src/core/solutionFolderEditor.ts'])).toBe(true);
+        expect(affected.matches('src/core/solutionFolderEditor.ts', ['src/core/**', '!src/core/solutionFolderEditor.ts'])).toBe(false);
+        expect(affected.matches('src/core/solutionFolderEditor.ts', ['!src/core/Solution.ts'])).toBe(false);
+    });
+
+    it('a change in a solution file editor selects the solution file edits, not core and the whole Solution Explorer', () => {
+        for (const file of ['src/handlers/SlnEditor.ts', 'src/handlers/SlnxEditor.ts', 'src/handlers/ISolutionEditor.ts', 'src/core/solutionFolderEditor.ts',
+            'src/parsers/projectRename.ts', 'src/parsers/solutionFileEditor.ts', 'src/parsers/solutionXFileEditor.ts']) {
+            const result = select(file);
+            expect({ file, features: result.features }).toEqual({ file, features: ['solution-file-edits'] });
+            expect(result.jest).toEqual(expect.arrayContaining(['src/test/unit/handlers/solutionEditor.contract.test.ts', 'src/parsers/solutionFileEditor.spec.ts']));
+            expect(result.jest.length).toBeLessThan(40);
+            expect(result.checks).toContain('src/test/e2e/check-tree-menus-audit.mjs');
+            expect(result.checks.length).toBeLessThan(15);
+        }
     });
 
     it('lists a file of no feature', () => {
