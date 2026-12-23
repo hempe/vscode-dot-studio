@@ -47,6 +47,10 @@ jest.mock('vscode', () => {
                 coverage: [] as any[],
                 addCoverage: (coverage: any) => { run.coverage.push(coverage); },
                 end: () => events.push('end'),
+                // The run's own token: VS Code's Cancel Test Run triggers it (also for a run a profile did not start)
+                cancelListeners: [] as Array<() => void>,
+                token: { isCancellationRequested: false, onCancellationRequested: (listener: () => void) => { run.cancelListeners.push(listener); return { dispose: () => { } }; } },
+                cancel: () => { run.token.isCancellationRequested = true; run.cancelListeners.forEach(listener => listener()); },
             };
             runs.push(run);
             return run;
@@ -437,6 +441,56 @@ describe('TestExplorer', () => {
         });
     });
 
+    describe('the configuration and platform the solution builds a test project in (Configuration Manager, #148)', () => {
+        it('evaluates and builds each project in what the grid maps it to, not the active solution configuration', async () => {
+            const evaluated: string[] = [];
+            const built: string[] = [];
+            const tests = explorer({
+                projectBuild: () => ({ configuration: 'Release', platform: 'x64' }),
+                evaluate: async (p: string, c: string, _f?: string, platform?: string) => { evaluated.push(`${c}|${platform}`); return { projectPath: p, targetPath: `/repo/X3/bin/x64/${c}/net10.0/X3.dll`, testingPlatform: true }; },
+                build: async (_p: string, c: string, _o: unknown, _f: unknown, _s: unknown, platform?: string) => { built.push(`${c}|${platform}`); return true; },
+            });
+            await tests.refresh(true);
+            expect(evaluated).toEqual(['Release|x64']);
+            expect(built).toEqual(['Release|x64']);
+
+            const [run] = mock.controller.profiles;
+            await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+            expect(built).toEqual(['Release|x64', 'Release|x64']);
+        });
+
+        it('evaluates a project again when the grid maps it elsewhere, also when only the solution file changed', async () => {
+            let target = { configuration: 'Debug', platform: 'Any CPU' };
+            const evaluated: string[] = [];
+            const tests = explorer({
+                projectBuild: () => target,
+                evaluate: async (p: string, c: string) => { evaluated.push(c); return { projectPath: p, targetPath: `/repo/X3/bin/${c}/net10.0/X3.dll`, testingPlatform: true }; },
+            });
+            await tests.refresh(false);
+            await tests.refresh(false, new Set());
+            expect(evaluated).toEqual(['Debug']);
+
+            target = { configuration: 'Release', platform: 'Any CPU' };
+            await tests.refresh(false, new Set());
+            expect(evaluated).toEqual(['Debug', 'Release']);
+        });
+
+        it('a run after the grid changed runs the test app of the new configuration', async () => {
+            let target = { configuration: 'Debug', platform: 'Any CPU' };
+            const started: string[] = [];
+            const tests = explorer({
+                projectBuild: () => target,
+                evaluate: async (p: string, c: string) => ({ projectPath: p, targetPath: `/repo/X3/bin/${c}/net10.0/X3.dll`, testingPlatform: true }),
+                start: async (project: { targetPath: string }, args: string[]) => { started.push(project.targetPath); return replayApp(args); },
+            });
+            await tests.refresh(false);
+            target = { configuration: 'Release', platform: 'Any CPU' };
+            const [run] = mock.controller.profiles;
+            await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+            expect(started.at(-1)).toBe('/repo/X3/bin/Release/net10.0/X3.dll');
+        });
+    });
+
     describe('running the tests of a Solution Explorer node', () => {
         const ran = () => mock.runs[0].events.filter((event: string) => event.startsWith('passed') || event.startsWith('failed')).sort();
         const all = ['failed Fails', 'passed Adds', 'passed x: 1', 'passed x: 2'];
@@ -472,6 +526,15 @@ describe('TestExplorer', () => {
 
             expect(built).toContain(projectPath);
             expect(ran()).toEqual(all);
+        });
+
+        it('stops at the Testing view\'s Cancel, which cancels the run itself (#147)', async () => {
+            let signal: AbortSignal | undefined;
+            const tests = explorer({ build: async (_p: string, _c: string, _o: unknown, _f: unknown, s: AbortSignal) => { signal = s; mock.runs[0].cancel(); return false; } });
+            await tests.refresh(false);
+            await tests.runTestsAt(native(projectPath), false);
+            expect(signal?.aborted).toBe(true);
+            expect(mock.runs[0].events.filter((event: string) => /^(passed|failed|errored)/.test(event))).toEqual([]);
         });
 
         it('says so when there are no tests', async () => {
@@ -1573,6 +1636,12 @@ describe('testBuildArgs (the build before a test run)', () => {
         const args: string[] = testBuildArgs('/r/X.csproj', 'Debug', undefined, false, []);
         expect(args).toContain('-nodeReuse:false');
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
+    });
+
+    it('builds for the project\'s platform from the Configuration Manager, none for Any CPU (#148)', () => {
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        expect(testBuildArgs('/r/X.csproj', 'Release', undefined, false, [], 'minimal', 'x64').slice(0, 5)).toEqual(['build', '/r/X.csproj', '--configuration', 'Release', '-property:Platform=x64']);
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal', 'Any CPU').join(' ')).not.toContain('Platform');
     });
 
     it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {

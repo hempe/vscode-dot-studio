@@ -92,7 +92,7 @@ Visual Studio and `dotnet` read both formats the same way, so teammates see the 
 ## How builds use it
 
 - **Solution builds** (Ctrl+Shift+B, Rebuild, Clean) run with `--configuration <configuration>` and `-property:Platform=<platform>` (left out for **Any CPU**, MSBuild's default). MSBuild skips projects with Build unchecked and builds the others in their own configuration and platform.
-- **Single-project builds,** the build before F5, **Pack** and the analyzers use the configuration and platform the grid maps the project to.
+- **Single-project builds,** the build before F5, **Pack**, the analyzers and the Test Explorer (its build, discovery and runs) use the configuration and platform the grid maps the project to.
 
 ## Limits
 
