@@ -17,7 +17,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prepareWorkspace, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickInput, pickQuick, toasts, waitForToast,
-    clearToasts, screenshotFailure } from './lib.mjs';
+    clearToasts, screenshotFailure, solutionToolbar } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const windows = process.platform === 'win32';
@@ -191,8 +191,8 @@ try {
     await part('the toolbar\'s Start arrow > Attach to Process...', async () => {
         // The Solution Explorer's frame again: the debug session's views can have replaced it
         const view = await openSolutionExplorer(win);
-        await view.locator('button[aria-label="More ways to start"]').click();
-        await view.locator('.shinobi-menu-item', { hasText: 'Attach to Process...' }).click();
+        // Start's arrow, or the toolbar's ... menu when Start moved there (#141)
+        await solutionToolbar(win, view).start('Attach to Process...');
         const rows = await pickerRows(win);
         check('the picker lists Shop.Web', ours.every(([, { child }]) => rows.some(r => r.label.includes(`(pid ${child.pid})`))), JSON.stringify(rows.map(r => r.label)));
         await win.keyboard.press('Escape');

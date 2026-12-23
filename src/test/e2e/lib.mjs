@@ -279,8 +279,10 @@ export async function openSolutionExplorer(win) {
  */
 export function solutionToolbar(win, frame) {
     const row = frame.locator('[role=toolbar]');
-    // exact: "More ways to start" (Start's arrow) is a button too (Windows CI run 51431289004)
-    const more = row.getByRole('button', { name: 'More', exact: true });
+    // By place, not by name: the names are translated (check-chinese.mjs), and "More" also matched "More ways to start" (Windows CI run
+    // 51431289004). The `...` button always stays in the row; Start's arrow is the button with a menu in Start's place
+    const more = row.locator('[data-overflow=more] button');
+    const startArrow = row.locator('[data-overflow=start] button[aria-haspopup]');
     const menu = frame.locator('[role=menu]');
     const button = name => row.getByRole('button', { name, exact: true });
     const entry = name => menu.getByRole('menuitem', { name, exact: true })
@@ -337,9 +339,10 @@ export function solutionToolbar(win, frame) {
         },
         /** One of the other ways to start (Start Without Debugging, Attach to Process...): Start's arrow, or the `...` menu when Start moved there */
         async start(item) {
-            if (await where('Start Debugging') === 'row') {
+            await more.waitFor({ timeout: 15000 });
+            if (await startArrow.isVisible()) {
                 await closeMenu();
-                await row.getByRole('button', { name: 'More ways to start', exact: true }).click({ timeout: 5000 });
+                await startArrow.click({ timeout: 5000 });
                 await menu.waitFor({ timeout: 5000 });
             } else {
                 await openMore();

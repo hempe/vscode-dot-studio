@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     repo, tempRoot, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
-    closeHint, mouseOffTree, part, check, screenshotFailure } from './lib.mjs';
+    closeHint, mouseOffTree, part, check, screenshotFailure, solutionToolbar } from './lib.mjs';
 
 const json = file => JSON.parse(readFileSync(join(repo, file), 'utf8'));
 const nlsEn = json('package.nls.json');
@@ -148,7 +148,8 @@ try {
     });
 
     await part('webview: tree toolbar', async () => {
-        const buttons = await tree.locator('button[title], button[aria-label]').evaluateAll(l => l.map(b => b.getAttribute('aria-label') || b.getAttribute('title')));
+        // The row's buttons and the ... menu's entries (a narrow side bar moves buttons into the menu, #141)
+        const buttons = await solutionToolbar(win, tree).names();
         for (const key of ['Show All Files', 'Collapse All', 'Sync with Active Document']) {
             check(`the toolbar has ${zh(key)}`, buttons.some(b => b?.startsWith(zh(key))), JSON.stringify(buttons));
         }

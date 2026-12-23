@@ -6,7 +6,7 @@
 //   without a reload (a Compile Remove in Directory.Build.props removes nothing: the SDK's default items come after it)
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenuOn, sh, part, settle, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenuOn, sh, part, settle, check, solutionToolbar } from './lib.mjs';
 
 const lib = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
 const ws = prepareWorkspace({}, {
@@ -43,11 +43,11 @@ try {
         check('and leaves Inner.csproj as it was', read('nest/Outer/Inner/Inner.csproj') === inner);
         await win.waitForTimeout(1500);
         // Outer's Foo.cs is hidden now (Show All Files off): Include it with Show All Files on
-        await tree.getByRole('button', { name: 'Show All Files' }).click();
+        await solutionToolbar(win, tree).click('Show All Files'); // in the row or its ... menu (#141)
         await settle(win, tree);
         await contextMenuOn(win, await named('Foo.cs', true), ['Include In Project']);
         check('Include In Project there takes it out again', await until(() => !/Foo\.cs/.test(read('nest/Outer/Outer.csproj'))), read('nest/Outer/Outer.csproj'));
-        await tree.getByRole('button', { name: 'Show All Files' }).click();
+        await solutionToolbar(win, tree).click('Show All Files');
         await settle(win, tree);
         await contextMenuOn(win, await named('Foo.cs', false), ['Exclude From Project']);
         check('Exclude on Foo.cs under the Inner project edits Inner.csproj', await until(() => /<Compile Remove="Foo\.cs" \/>/.test(read('nest/Outer/Inner/Inner.csproj'))), read('nest/Outer/Inner/Inner.csproj'));
