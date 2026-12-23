@@ -76,7 +76,20 @@ export async function runEfForm(command: EfFormCommand, values: EfFormValues, mi
     if (Object.keys(efFormProblems(command, values)).length > 0) {
         return { kind: 'error', message: t('Some fields are not filled in correctly.') };
     }
-    return values.tool === 'ef6' ? runEf6(command, values, deps) : runEfCore(command, values, migrations, deps);
+    return values.tool === 'ef6' ? runEf6(command, values, migrations, deps) : runEfCore(command, values, migrations, deps);
+}
+
+/** The name of a migration as the questions and labels say it: `(initial)` for 0 */
+const migrationLabel = (migrations: readonly EfMigration[], id: string) => id === INITIAL ? t('(initial)') : migrations.find(m => m.id === id)?.name ?? id;
+
+/**
+ * Update Database to an earlier migration runs the Down methods of the later ones: asks first. With EF6 (whose list does not say
+ * which are applied) anything but the last migration may go back
+ */
+async function confirmRevert(values: EfFormValues, migrations: readonly EfMigration[], deps: EfDeps): Promise<boolean> {
+    const to = values.target.trim();
+    return !to || migrations.length === 0 || !revertsDatabase(migrations, to)
+        || deps.confirm(t('This reverts the database to {0}; the data of later migrations may be lost. Continue?', migrationLabel(migrations, to)), t('Update Database'));
 }
 
 async function runEfCore(command: EfFormCommand, values: EfFormValues, migrations: readonly EfMigration[], deps: EfDeps): Promise<EfRunOutcome> {
@@ -103,12 +116,10 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
     switch (command) {
         case 'updateDatabase': {
             const to = values.target.trim();
-            const label = (id: string) => id === INITIAL ? t('(initial)') : migrations.find(m => m.id === id)?.name ?? id;
-            if (to && migrations.length > 0 && revertsDatabase(migrations, to)
-                && !await deps.confirm(t('This reverts the database to {0}; the data of later migrations may be lost. Continue?', label(to)), t('Update Database'))) {
+            if (!await confirmRevert(values, migrations, deps)) {
                 return { kind: 'cancelled' };
             }
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, to ? t('Update Database to {0} ({1})', label(to), name) : t('Update Database ({0})', name));
+            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, to ? t('Update Database to {0} ({1})', migrationLabel(migrations, to), name) : t('Update Database ({0})', name));
             return { kind: 'started' };
         }
         case 'dropDatabase': {
@@ -155,10 +166,13 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
     }
 }
 
-async function runEf6(command: EfFormCommand, values: EfFormValues, deps: EfDeps): Promise<EfRunOutcome> {
+async function runEf6(command: EfFormCommand, values: EfFormValues, migrations: readonly EfMigration[], deps: EfDeps): Promise<EfRunOutcome> {
     const project = values.project;
     const name = nameOf(project);
     const startupProject = startupOf(values);
+    if (command === 'updateDatabase' && !await confirmRevert(values, migrations, deps)) {
+        return { kind: 'cancelled' };
+    }
     const framework = deps.framework(project, undefined);
     // As Visual Studio's Package Manager Console: the project is built first, ef6 loads its assembly
     if (!await deps.build(project, framework)) {
@@ -180,7 +194,7 @@ async function runEf6(command: EfFormCommand, values: EfFormValues, deps: EfDeps
     const labels: Partial<Record<EfFormCommand, string>> = {
         enableMigrations: t('Enable Migrations ({0})', name),
         addMigration: t('Add Migration {0} ({1})', values.name.trim(), name),
-        updateDatabase: values.target.trim() ? t('Update Database to {0} ({1})', values.target.trim() === INITIAL ? t('(initial)') : values.target.trim(), name) : t('Update Database ({0})', name),
+        updateDatabase: values.target.trim() ? t('Update Database to {0} ({1})', migrationLabel(migrations, values.target.trim()), name) : t('Update Database ({0})', name),
         listMigrations: t('List Migrations ({0})', name),
     };
     await deps.run(invocation.file, args, invocation.cwd, labels[command] ?? name);

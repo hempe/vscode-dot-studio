@@ -156,6 +156,16 @@ describe('runEfForm with EF6', () => {
         expect(outcome).toEqual({ kind: 'error', message: "Generate SQL Script failed for Data. The specified target migration 'x' does not exist." });
     });
 
+    it('Update Database to an earlier migration asks first (EF6 does not say which are applied), and Cancel builds nothing', async () => {
+        const local = [{ id: '1_Initial', name: 'Initial' }, { id: '2_AddTitle', name: 'AddTitle' }];
+        const outcome = await runEfForm('updateDatabase', v6({ target: '1_Initial' }), local, deps({ confirm: async message => { calls.push(`confirm ${message}`); return false; } }));
+        expect(outcome).toEqual({ kind: 'cancelled' });
+        expect(calls).toEqual(['confirm This reverts the database to Initial; the data of later migrations may be lost. Continue?']);
+        calls.length = 0;
+        await runEfForm('updateDatabase', v6({ target: '2_AddTitle' }), local, deps());
+        expect(calls.some(call => call.startsWith('confirm'))).toBe(false);
+    });
+
     it('Update Database to (initial) with a connection string and its provider', async () => {
         await runEfForm('updateDatabase', v6({ target: '0', connection: 'Server=.;Database=Shop' }), [], deps());
         expect(calls[2]).toBe('run Update Database to (initial) (Data) in /w/Data/bin: dotnet exec ef6.dll database update --target 0 --assembly /w/Data/bin/Data.dll --project-dir /w/Data --language C# --connection-string Server=.;Database=Shop --connection-provider System.Data.SqlClient');
