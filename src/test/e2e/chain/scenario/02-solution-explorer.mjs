@@ -202,6 +202,8 @@ export default {
             tour: { do: 'Run **.NET: Create New Project...** from the command palette.', expect: 'The wizard "Create a New Project" opens with its template search.', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 await fresh(ctx);
+                // the tree as capture.sh's scene had it (2.4's detour left Solution Items open)
+                await collapseAll(ctx, await ctx.tree());
                 await ctx.L.runCommand(ctx.win, '.NET: Create New Project...');
                 ctx.state.wizard = await newProjectWizard(ctx, 180);
                 await ctx.pose({ panel: 'closed', pointer: 'away' });
@@ -649,6 +651,8 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
+                // the tree as capture.sh's scene had it (the steps before left Shop.Core and Pricing open)
+                await collapseAll(ctx, await ctx.tree());
                 ctx.state.settings = readFileSync(ctx.at('.vscode/settings.json'), 'utf8');
                 // (without autoReveal the opened file does not unfold the folders in the files section)
                 writeFileSync(ctx.at('.vscode/settings.json'), json({ 'shinobi.solutionExplorer.location': 'explorer', 'explorer.autoReveal': false }));
