@@ -977,6 +977,7 @@
   "Post-build event": "Post-build event",
   "PowerShell did not list the processes: {0}": "PowerShell did not list the processes: {0}",
   "Pre-build event": "Pre-build event",
+  "Preparing the command line...": "Preparing the command line...",
   "Preview": "Preview",
   "Preview Selected Items": "Preview Selected Items",
   "Produce single file": "Produce single file",

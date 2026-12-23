@@ -14,6 +14,8 @@ const init = (command: EfFormCommand, values: Partial<EfFormValues> = {}, tools:
 });
 
 const send = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+/** The extension's command line for the current values: Run waits for it */
+const shown = () => send({ type: 'commandLine', text: 'dotnet ef ...' });
 
 function setup(payload: EfFormInit) {
     const sent: EfFormRequest[] = [];
@@ -45,9 +47,29 @@ describe('the Entity Framework form', () => {
         fireEvent.keyDown(input('Migration name'), { key: 'Enter' });
         expect(ran(sent)).toEqual([]);
         fireEvent.change(input('Migration name'), { target: { value: 'AddOrders' } });
+        shown();
         fireEvent.keyDown(input('Migration name'), { key: 'Enter' });
         expect(ran(sent)).toEqual([expect.objectContaining({ name: 'AddOrders', outputDir: 'Db' })]);
         expect(changes(sent).slice(-1)[0]).toMatchObject({ name: 'AddOrders' });
+    });
+
+    it('nothing runs before its command line is shown: Run and Enter wait for the line of the current values', () => {
+        const sent = setup(init('addMigration', { name: 'AddOrders' }));
+        expect(screen.getByLabelText('Command line').textContent).toBe('Preparing the command line...');
+        expect(run().disabled).toBe(true);
+        fireEvent.keyDown(input('Migration name'), { key: 'Enter' });
+        expect(ran(sent)).toEqual([]);
+        send({ type: 'commandLine', text: 'dotnet ef migrations add AddOrders' });
+        expect(run().disabled).toBe(false);
+        // a change makes the shown line stale: Run waits for the new one
+        fireEvent.change(input('Migration name'), { target: { value: 'AddCustomers' } });
+        expect(screen.getByLabelText('Command line').textContent).toBe('Preparing the command line...');
+        expect(run().disabled).toBe(true);
+        fireEvent.keyDown(input('Migration name'), { key: 'Enter' });
+        expect(ran(sent)).toEqual([]);
+        send({ type: 'commandLine', text: 'dotnet ef migrations add AddCustomers' });
+        fireEvent.keyDown(input('Migration name'), { key: 'Enter' });
+        expect(ran(sent)).toEqual([expect.objectContaining({ name: 'AddCustomers' })]);
     });
 
     it('shows the command line the extension sends, with Copy', () => {
@@ -65,6 +87,7 @@ describe('the Entity Framework form', () => {
         send({ type: 'contexts', loading: false, contexts: ['Shop.ShopContext', 'Shop.AuditContext'], context: 'Shop.ShopContext' });
         choose('DbContext', 'Shop.AuditContext');
         expect(changes(sent).slice(-1)[0]).toMatchObject({ context: 'Shop.AuditContext' });
+        shown();
         fireEvent.click(run());
         expect(ran(sent)[0]).toMatchObject({ context: 'Shop.AuditContext' });
     });
@@ -85,6 +108,7 @@ describe('the Entity Framework form', () => {
         send({ type: 'migrations', loading: false, migrations: [{ id: '1_Initial', name: 'Initial', applied: true }, { id: '2_B', name: 'B', applied: false }] });
         choose('Target migration', 'Initial (applied)');
         fireEvent.change(input('Connection string'), { target: { value: 'Data Source=x.db' } });
+        shown();
         fireEvent.click(run());
         expect(ran(sent)[0]).toMatchObject({ target: '1_Initial', connection: 'Data Source=x.db' });
         choose('Target migration', '(initial: revert all migrations)');
@@ -100,6 +124,7 @@ describe('the Entity Framework form', () => {
         expect(sent.some(r => r.type === 'browse')).toBe(true);
         send({ type: 'browsed', path: '/w/deploy.sql' });
         expect(input('Output file').value).toBe('/w/deploy.sql');
+        shown();
         fireEvent.click(run());
         expect(ran(sent)[0]).toMatchObject({ from: '0', to: '2_B', idempotent: true, output: '/w/deploy.sql' });
     });
@@ -117,6 +142,7 @@ describe('the Entity Framework form', () => {
         send({ type: 'busy', busy: false });
         send({ type: 'error', message: 'Pick a startup project.' });
         expect(screen.getByRole('alert').textContent).toBe('Pick a startup project.');
+        shown();
         fireEvent.click(run());
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(sent.map(r => r.type)).toContain('cancel');

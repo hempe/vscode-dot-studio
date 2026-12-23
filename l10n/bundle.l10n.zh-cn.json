@@ -977,6 +977,7 @@
   "Post-build event": "后期生成事件",
   "PowerShell did not list the processes: {0}": "PowerShell 没有列出进程：{0}",
   "Pre-build event": "预生成事件",
+  "Preparing the command line...": "正在准备命令行...",
   "Preview": "预览",
   "Preview Selected Items": "预览所选项",
   "Produce single file": "生成单个文件",

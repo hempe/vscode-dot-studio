@@ -91,6 +91,7 @@ export const App: React.FC<{ api: EfFormApi }> = ({ api }) => {
                             return current;
                         }
                         const next = { ...current, output: message.path };
+                        setLine('');
                         api.postMessage({ type: 'change', values: next });
                         return next;
                     });
@@ -122,10 +123,11 @@ export const App: React.FC<{ api: EfFormApi }> = ({ api }) => {
     const set = (change: Partial<EfFormValues>) => {
         const next = { ...values, ...change };
         setValues(next);
+        setLine('');
         api.postMessage({ type: 'change', values: next });
     };
     const runIt = () => {
-        if (Object.keys(problems).length > 0 || busy || submitted.current) {
+        if (Object.keys(problems).length > 0 || busy || submitted.current || !line) {
             return;
         }
         submitted.current = true;
@@ -230,13 +232,13 @@ export const App: React.FC<{ api: EfFormApi }> = ({ api }) => {
             <h2>{t('Command line')}</h2>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <pre id="command-line" aria-label={t('Command line')} style={{ flex: 1, margin: 0, padding: '6px 8px', whiteSpace: 'pre-wrap', wordBreak: 'break-all',
-                    background: 'var(--vscode-textCodeBlock-background)', fontFamily: 'var(--vscode-editor-font-family)', userSelect: 'text' }}>{line}</pre>
+                    background: 'var(--vscode-textCodeBlock-background)', fontFamily: 'var(--vscode-editor-font-family)', userSelect: 'text' }}>{line || t('Preparing the command line...')}</pre>
                 <button className="action" disabled={!line} onClick={() => api.postMessage({ type: 'copy', text: line })}>{t('Copy')}</button>
             </div>
             {error && <div className="error" role="alert">{error}</div>}
             <ButtonBar>
                 <button className="action" disabled={busy} onClick={() => api.postMessage({ type: 'cancel' })}>{t('Cancel')}</button>
-                <button className="action primary" disabled={Object.keys(problems).length > 0 || busy} onClick={runIt}>{busy ? t('Running...') : t('Run')}</button>
+                <button className="action primary" disabled={Object.keys(problems).length > 0 || busy || !line} onClick={runIt}>{busy ? t('Running...') : t('Run')}</button>
             </ButtonBar>
         </>
     );
