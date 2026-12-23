@@ -191,7 +191,7 @@ try {
         await field('PackageId').press('Escape');
         check('Escape puts the old value back', await until(async () => await field('PackageId').inputValue() === 'Contoso.Fields.Pkg', 5), await field('PackageId').inputValue());
         await page.getByRole('tab', { name: 'Package' }).click();
-        await win.waitForTimeout(1500); // a write would come within this; nothing to wait for when none comes
+        await win.waitForTimeout(1500); // deliberate: a write would come within this; nothing to wait for when none comes
         check('and writes nothing', lib() === before, lib());
 
         // Authors is declared as $(Company): the field shows the expression and what it evaluates to

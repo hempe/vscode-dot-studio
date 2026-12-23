@@ -12,6 +12,7 @@ import {
     findFrame, startFeed, sh, waitForToast, clearToasts, modal, terminalText, tempRoot,
 } from './lib.mjs';
 import { search, selectPackage, button, openTab, text, until, closeEditors } from './cpm-lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 // One local package for the manager (nuget.org stays a source: the fixture's Newtonsoft.Json and the reference assemblies come from it)
 const feedDir = mkdtempSync(join(tempRoot, 'shinobi-pw-feed-'));
@@ -53,10 +54,9 @@ try {
                 const outputs = ['Legacy.App/bin/Debug/net48/Legacy.App.exe', 'Multi.Lib/bin/Debug/net48/Multi.Lib.dll', 'Multi.Lib/bin/Debug/net10.0/Multi.Lib.dll'];
                 await contextMenu(win, tree, 'NetFramework', ['Build']);
                 const built = await until(win, async () => outputs.every(file => existsSync(join(ws.folder, file))), 240);
-                await win.waitForTimeout(2000);
                 check(`[${format}] Build on the solution writes ${outputs.join(', ')}`, built,
                     `${JSON.stringify(outputs.filter(file => !existsSync(join(ws.folder, file))))} missing; ${(await terminalText(win)).slice(-800)}`);
-                check(`[${format}] the build reports no error`, /Build succeeded|0 Error/.test(await terminalText(win)), (await terminalText(win)).slice(-800));
+                await checkEventually(`[${format}] the build reports no error`, () => terminalText(win), text => /Build succeeded|0 Error/.test(text), { timeout: 20000, detail: text => text.slice(-800) });
             });
 
             await part(`[${format}] Select Framework`, async () => {

@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -224,7 +225,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.type('View: Close All Editors');
         await win.waitForTimeout(800);
         await win.keyboard.press('Enter');
-        await win.waitForTimeout(6000);
+        await win.waitForTimeout(6000); // deliberate: CS0168 must NOT come back after save and close; it would within this
         listed = await codes();
         check('saved and closed: CS0168 does not come back', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
     });
@@ -245,8 +246,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.type('11');
         await win.keyboard.press('Enter');
         await win.keyboard.press('F9');
-        await win.waitForTimeout(500);
-        check('a breakpoint is set', await win.locator('.codicon-debug-breakpoint').count() > 0);
+        await checkEventually('a breakpoint is set', () => win.locator('.codicon-debug-breakpoint').count(), n => n > 0);
 
         await win.keyboard.press('F5');
         const toolbar = win.locator('.debug-toolbar');
@@ -273,7 +273,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         for (let i = 0; i < 60 && !stopped; i++) { await win.waitForTimeout(1000); stopped = await win.locator('.debug-top-stack-frame-line, .debug-top-stack-frame').count() > 0; }
         const tab = await win.locator('.editor-group-container.active .tab.active').first().innerText().catch(() => '');
         check('netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for', stopped && /Index\.cshtml\.cs/.test(tab), `stopped ${stopped}, tab ${tab}`);
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: the request must NOT be answered while stopped; an answer would come within this
         check('the request waits at the breakpoint', !answered);
         await win.keyboard.press('F5');
         check('after Continue the page answers 200', await request === 200, String(await request));

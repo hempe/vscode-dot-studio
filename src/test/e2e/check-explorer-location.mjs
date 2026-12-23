@@ -11,6 +11,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, rowByName, check, part, settle } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 const setLocation = location => writeFileSync(join(ws.folder, '.vscode/settings.json'), JSON.stringify({ 'shinobi.solutionExplorer.location': location }, null, 2));
@@ -64,15 +65,11 @@ const headers = (win, container) => win.locator(`[id="${container}"] .pane-heade
 
 /** Endpoints Explorer is a section of `container`, below the Solution Explorer (it moves with it) */
 async function checkEndpointsWith(win, container, label) {
-    let found = [];
-    for (let i = 0; i < 20; i++) {
-        found = await headers(win, container);
-        if (found.some(h => /Endpoints Explorer/i.test(h))) break;
-        await win.waitForTimeout(500);
-    }
-    const solution = found.findIndex(h => /Solution Explorer/i.test(h));
-    const endpoints = found.findIndex(h => /Endpoints Explorer/i.test(h));
-    check(`${label}: Endpoints Explorer is there too, below the Solution Explorer`, solution >= 0 && endpoints > solution, JSON.stringify(found));
+    await checkEventually(`${label}: Endpoints Explorer is there too, below the Solution Explorer`, () => headers(win, container), found => {
+        const solution = found.findIndex(h => /Solution Explorer/i.test(h));
+        const endpoints = found.findIndex(h => /Endpoints Explorer/i.test(h));
+        return solution >= 0 && endpoints > solution;
+    }, { timeout: 10000 });
 }
 const ownActivityItems = win => win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])').count();
 

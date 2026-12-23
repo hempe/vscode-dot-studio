@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenu, contextMenuOn, menuLabels, modal, quickItems, isolateHome, part, settle, check } from './lib.mjs';
+import { expect, checkEventually } from './expect.mjs';
 
 const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
 const link = '    <Compile Include="..\\Shared\\Shared.cs" Link="Linked\\Shared.cs" />\n';
@@ -48,8 +49,9 @@ try {
 
         check('link back', await relink());
         await expandPath(win, tree, ['Linked']);
-        await (await rowsNamed(tree, 'Shared.cs'))[0].locator.click();
-        await win.waitForTimeout(600);
+        const sharedRow = (await rowsNamed(tree, 'Shared.cs'))[0].locator;
+        await sharedRow.click();
+        await expect(sharedRow).toHaveClass(/\bselected\b/);
         await win.keyboard.press('Delete');
         const viaKey = await modal(win);
         check('the Delete key asks the same question', !!viaKey && /Delete the linked file 'Shared\.cs'\?/.test(viaKey.text), viaKey?.text);
@@ -62,18 +64,19 @@ try {
         check('link back (file restored)', await relink());
         await expandPath(win, tree, ['Linked', 'Pricing']);
         await settle(win, tree);
-        await (await rowsNamed(tree, 'Shared.cs'))[0].locator.click();
-        await win.waitForTimeout(600);
+        const sharedRow = (await rowsNamed(tree, 'Shared.cs'))[0].locator;
+        await sharedRow.click();
+        await expect(sharedRow).toHaveClass(/\bselected\b/);
         const other = (await tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="PriceCalculator.cs"]') }).first());
         await win.keyboard.down('Control');
         await other.click();
         await win.keyboard.up('Control');
-        await win.waitForTimeout(800);
+        await expect(tree.locator('.tree-node.selected')).toHaveCount(2);
         await win.keyboard.press('Delete');
         const ask = await modal(win);
         check('the linked file and a file of the project selected, Delete: the question names the linked file', !!ask && /Shared\.cs/.test(ask.text), ask?.text);
         if (ask) await win.keyboard.press('Escape');
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: nothing may be deleted, nothing to wait for
         check('Escape changes nothing', existsSync(shared) && existsSync(join(ws.folder, 'src/Shop.Core/Pricing/PriceCalculator.cs')));
     });
 
@@ -108,8 +111,9 @@ try {
         // Collapsed: the folder keeps the marker
         await (await rowsNamed(tree, 'Helpers'))[0].locator.click();
         await win.keyboard.press('ArrowLeft');
-        await win.waitForTimeout(800);
-        check('Helpers collapsed (Util.cs hidden) keeps the marker', !await rowInfo(tree, 'Util.cs') && await warned('Helpers'), JSON.stringify(await tree.locator('.node-name[class*=diagnostic]').allTextContents()));
+        await checkEventually('Helpers collapsed (Util.cs hidden) keeps the marker',
+            async () => ({ hidden: !await rowInfo(tree, 'Util.cs'), marked: await warned('Helpers'), markers: await tree.locator('.node-name[class*=diagnostic]').allTextContents() }),
+            ({ hidden, marked }) => hidden && marked);
     });
 
     await part('xunit.runner.visualstudio', async () => {

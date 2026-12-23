@@ -12,6 +12,7 @@
 //   version 17.0.2); after the install it is in DOTNET_CLI_HOME/.dotnet/tools and Build on Shop.AppHost (a task) finds it: no ASPIRE009
 // - on Shop.Worker: no question, no new project; registered after shop-web, AddServiceDefaults() only; the startup project stays
 // - on Shop.Web again: "was registered ... already", nothing changes
+// - Add > New Project... on the solution lists the Aspire templates the install brought (AppHost, ServiceDefaults)
 // - not on Shop.AppHost or Shop.ServiceDefaults
 // - `dotnet build Shop.slnx` (with that Aspire CLI on PATH) passes
 // Needs the .NET 10 SDK and nuget.org (templates, the CLI tool, the packages of the new projects). Linux and Windows.
@@ -20,7 +21,7 @@ import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickInput, rowByName, modal, waitForToast,
-    clearToasts, isolateHome, sh, settle, part, check, terminalText,
+    clearToasts, isolateHome, sh, settle, part, check, terminalText, findFrame, closeActiveEditor,
 } from './lib.mjs';
 
 // In the project's Add submenu, as in Visual Studio
@@ -145,6 +146,18 @@ try {
         check('AppHost.cs, Shop.Web.csproj and Program.cs are unchanged', read('Shop.AppHost/AppHost.cs') === appHostBefore && read('Shop.Web/Shop.Web.csproj') === projectBefore
             && read('Shop.Web/Program.cs') === programBefore, read('Shop.AppHost/AppHost.cs'));
         await clearToasts(win);
+    });
+
+    await part('Add > New Project... lists the Aspire templates the install brought', async () => {
+        await contextMenu(win, tree, 'Shop', ['Add', 'New Project...']);
+        const wiz = await findFrame(win, /Add New Project/, 60);
+        await wiz?.getByPlaceholder('Search templates').fill('Aspire');
+        const names = () => wiz.locator('[role=listbox] [role=option]').allInnerTexts();
+        check('the wizard lists the Aspire templates (AppHost, ServiceDefaults)', !!wiz && await until(async () => {
+            const found = (await names()).map(name => name.replace(/\s+/g, ' '));
+            return found.some(name => /Aspire.*App ?Host/i.test(name)) && found.some(name => /Aspire.*Service ?Defaults/i.test(name));
+        }), wiz ? JSON.stringify(await names()) : 'no wizard');
+        await closeActiveEditor(win);
     });
 
     await part('Build of the AppHost finds the new Aspire CLI', async () => {

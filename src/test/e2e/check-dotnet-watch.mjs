@@ -288,7 +288,7 @@ try {
         await win.keyboard.type('abc');
         await win.keyboard.press('Backspace');
         await win.keyboard.press('Enter');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: the keys must NOT restart the app or stop dotnet watch; a restart would come within this
         check('typed text, Backspace and Enter: the same app answers and dotnet watch runs on',
             (await page())?.pid === before && watchProcesses(ws.folder).some(p => p.pid === watch?.pid), `${before} -> ${(await page())?.pid}`);
         await win.keyboard.press('Control+R');
@@ -313,7 +313,7 @@ try {
     await part('Release in the configuration dropdown', async () => {
         await tree.getByRole('button', { name: 'Solution Configuration' }).click();
         await tree.getByRole('menuitemradio', { name: 'Release', exact: true }).click();
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: lets the configuration change reach the extension before the start (input); newWatch below waits for the process
         const before = (await page())?.pid;
         const oldWatch = watchProcesses(ws.folder).map(p => p.pid);
         await startFromTree(tree);
@@ -416,7 +416,7 @@ try {
             check('the terminal says "dotnet watch exited with code N. Press any key to close the terminal."',
                 await waitFor(async () => said.test((await terminalText(win)).replace(/\n/g, '')), 60), (await terminalText(win)).slice(-1500));
             check('and keeps dotnet\'s output with the reason (the SDK 99.0.100 global.json asks for)', /99\.0\.100/.test(await terminalText(win)), (await terminalText(win)).slice(-1500));
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: the terminal must STAY open; a close would come within this
             const tabs = await workerTabs();
             check('the terminal "Shop.Worker (watch)" with the flame icon stays open', tabs.length === 1 && tabs[0].flame, JSON.stringify(await terminalTabs()));
             check('no "terminated with exit code" notification', !(await toasts(win)).some(text => /terminated with exit code/.test(text)), JSON.stringify(await toasts(win)));
@@ -498,7 +498,7 @@ try {
         const toast = await waitForToast(second.win, /cannot hot reload/, 20);
         check('"Legacy.App targets .NET Framework (net48), which dotnet watch cannot hot reload"',
             !!toast && /Legacy\.App targets \.NET Framework \(net48\), which dotnet watch cannot hot reload/.test(await toast.innerText()), toast ? await toast.innerText() : 'no message');
-        await second.win.waitForTimeout(2000);
+        await second.win.waitForTimeout(2000); // deliberate: no watch terminal or process may start; one would come within this
         const tabs = await second.win.locator('.terminal-tabs-entry').allTextContents().catch(() => []);
         check('no "(watch)" terminal', !tabs.some(t => t.includes('(watch)')), JSON.stringify(tabs));
         check('no dotnet watch process', watchProcesses(fw.folder).length === 0, JSON.stringify(watchProcesses(fw.folder)));

@@ -68,7 +68,7 @@ try {
         await clickClosing(pushButton(frame));
         const dialog = await refusalDialog(win);
         check('a call through the base type: a dialog with CS1061', /CS1061/.test(dialog), dialog);
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: a refusal writes nothing, so there is no state to wait for; no file may change within it
         check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
     });
 
@@ -100,7 +100,7 @@ try {
         // Truck, the derived class left out, is in another project (Zoo.App), which gets no edits: the compile check covers it too
         const dialog = await refusalDialog(win);
         check('abstract with Truck (another project) left out: a dialog with CS0534', /CS0534/.test(dialog), dialog);
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: a refusal writes nothing, so there is no state to wait for; no file may change within it
         check('and nothing changes', changedSince(ws, before).length === 0, JSON.stringify(changedSince(ws, before)));
     });
 

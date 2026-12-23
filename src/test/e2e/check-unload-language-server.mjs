@@ -85,7 +85,7 @@ try {
         let opened = false;
         for (let i = 0; i < 30 && !opened; i++) { await win.waitForTimeout(1000); opened = csharpLog().split(/Loading .*Contoso\.slnx/).length > opens; }
         check('the running server opens Contoso.slnx again', opened, csharpLog().split('\n').slice(-4).join('\n'));
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: no Reload Window notification may come within 2 s (nothing to wait for)
         check('without the Reload Window notification', !(await toasts(win)).some(text => /until the window reloads/.test(text)), JSON.stringify(await toasts(win)));
     });
 } finally {

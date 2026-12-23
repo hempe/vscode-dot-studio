@@ -15,7 +15,7 @@ async function wizard(ws, name, body) {
         await openSolutionExplorer(win);
         await win.keyboard.press('Control+Shift+p');
         await win.keyboard.type('Create New Project');
-        await win.waitForTimeout(1200);
+        await win.waitForTimeout(1200); // deliberate: lets the palette filter its list before Enter (input; findFrame below waits for the wizard)
         await win.keyboard.press('Enter');
         const wiz = await findFrame(win, /Create a New Project/, 60);
         if (!wiz) { check(`${name}: the wizard opens`, false); return; }
@@ -89,7 +89,7 @@ await part('add new item pinned', async () => {
         await wiz.getByPlaceholder('Search templates').fill('API Controller');
         await win.waitForTimeout(800);
         await wiz.locator('[role=listbox] [role=option]').filter({ hasText: /^API Controller/ }).first().click();
-        await win.waitForTimeout(500);
+        await win.waitForTimeout(500); // deliberate: lets the template's options show before they are filled in (input)
         await wiz.locator('#name').fill('OrdersController');
         await wiz.locator('#option-actions').check();
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();

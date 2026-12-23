@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo, renameRow } from './lib.mjs';
+import { expect } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 // The solution lists a project whose file is missing (a branch without it): Visual Studio's "unavailable"
@@ -117,7 +118,7 @@ try {
         await tree.locator('[aria-label="Preview Selected Items"]').click();
         await win.waitForTimeout(500);
         await rowByName(tree, 'Error.cshtml').click();
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: the click must open NOTHING, nothing to wait for
         check('turned off with the toolbar button, a click opens nothing', !(await editorTabs(win)).includes('Error.cshtml'), JSON.stringify(await editorTabs(win)));
         await tree.locator('[aria-label="Preview Selected Items"]').click();
         await win.locator('.tabs-container .tab', { hasText: 'Privacy.cshtml' }).locator('.codicon-close').click().catch(() => undefined);
@@ -153,7 +154,7 @@ try {
 
     await part('Shift+Alt+A', async () => {
         await rowByName(tree, 'Shop.Core').click();
-        await win.waitForTimeout(500);
+        await expect(rowByName(tree, 'Shop.Core')).toHaveClass(/\bselected\b/);
         await win.keyboard.press('Shift+Alt+A');
         const dialog = await quickInput(win, 8);
         check('Shift+Alt+A on a project opens the file picker of Add Existing Item', !!dialog);

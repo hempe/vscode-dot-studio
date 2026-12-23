@@ -20,7 +20,9 @@ function bash(script: string, env: Record<string, string> = {}): Promise<{ code:
 /** A scene written as capture.sh writes them */
 const scene = (name: string, body: string) => `if true; then (\n    scene_trace ${name}\n${body}\n) & scene_wait ${name}; fi\n`;
 
-describe('capture.sh scene budgets (scenes.sh)', () => {
+// capture.sh runs on Linux only (Xvfb, xdotool): under Git Bash on Windows CI the budgets came back with their line ends and the slow scene
+// was not ended within the test's 30 s (run 51138561664); macOS's bash 3.2 has no `exec {fd}>` (run 51198428820)
+(process.platform === 'linux' ? describe : describe.skip)('capture.sh scene budgets (scenes.sh)', () => {
     it('kills a scene over its budget with a screenshot and its last step, runs the next one and lists the failed ones', async () => {
         const { code, out, dir } = await bash(`
 scene_screenshot() { echo shot > "$1"; }

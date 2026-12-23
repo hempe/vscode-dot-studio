@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, findFrame, answerInput, waitForToast, clearToasts, isolateHome, sh,
     settle, part, runCommand, check, closeActiveEditor } from './lib.mjs';
+import { expect, verify } from './expect.mjs';
 
 const lib = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n';
 const sdks = await sh({ folder: '.' }, 'dotnet --list-sdks');
@@ -72,7 +73,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
             if (await pick.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) await win.keyboard.press('Enter');
             const warning = await waitForToast(win, /launch\.json has syntax errors and was not updated/, 20);
             check('Set as Startup Project warns about the syntax errors', !!warning, JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: launch.json must NOT change, nothing to wait for
             check('launch.json is byte-identical', readFileSync(launchJson, 'utf8') === broken, readFileSync(launchJson, 'utf8'));
             check('tasks.json is byte-identical', readFileSync(tasksJson, 'utf8') === tasks, readFileSync(tasksJson, 'utf8'));
             await clearToasts(win);
@@ -93,7 +94,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
                 const message = (await win.locator('.quick-input-widget .quick-input-message').innerText().catch(() => '')).trim();
                 check(`Rename to "${name}": refused, the input says why`, /can't contain .*; ,/.test(message), message);
                 await win.keyboard.press('Escape');
-                await win.waitForTimeout(500);
+                await win.waitForTimeout(500); // deliberate: the profile must NOT be renamed, nothing to wait for
                 check(`and the profile keeps its name (${name})`, JSON.stringify(readdirSync(profiles)) === JSON.stringify(['FolderProfile.pubxml']), JSON.stringify(readdirSync(profiles)));
             }
             await closeActiveEditor(win);
@@ -152,7 +153,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
             await settle(win, tree);
             for (const project of ['Amp', 'Plus', 'Pct']) {
                 await runCommand(win, 'View: Close All Editors');
-                await win.waitForTimeout(800);
+                await expect(win.locator('.editor-group-container .tab')).toHaveCount(0);
                 await contextMenu(win, tree, project, ['Manage NuGet Packages...']);
                 const manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 60);
                 check(`the NuGet manager opens for ${project}`, !!manager);
@@ -198,7 +199,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
                 states = await read();
                 const project = states.find(r => r.text.startsWith('Shop.Core.XUnit2Tests'));
                 if (project && ['passed', 'failed', 'error'].includes(project.state) && !states.some(r => r.state === 'queued' || r.state === 'running')) break;
-                await win.waitForTimeout(1000);
+                await win.waitForTimeout(1000); // deliberate: the pause of this polling loop (until the run ends, up to 240 s)
             }
             const project = states.find(r => r.text.startsWith('Shop.Core.XUnit2Tests'));
             // The sample's FailsOnPurpose fails on purpose: failed means the tests ran (an unbuilt project would be an error)
@@ -225,7 +226,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
             await refresh();
             const start = rss();
             for (let i = 0; i < 20; i++) await refresh();
-            await win.waitForTimeout(5000);
+            await win.waitForTimeout(5000); // deliberate: lets the memory of the refreshes settle before it is measured; no state to wait for
             const end = rss();
             console.log(`note: extension host RSS ${start.toFixed(0)} MB -> ${end.toFixed(0)} MB after 20 refreshes`);
             check('the extension host grows by less than 150 MB over 20 refreshes', end - start < 150, `${start.toFixed(0)} -> ${end.toFixed(0)} MB`);
@@ -255,7 +256,7 @@ await part('(7) a failed New Project cleans up', async () => {
         await win.waitForTimeout(2000);
         await wiz.getByLabel('Project name', { exact: true }).fill('Tld');
         const tld = wiz.locator('input[type=checkbox][id*="localhost" i]').first();
-        check('the 10.0 SDK\'s template offers --localhost-tld', await tld.count() === 1);
+        await verify('the 10.0 SDK\'s template offers --localhost-tld', async () => { await expect(tld).toHaveCount(1); });
         await tld.check();
         const before = readdirSync(ws.folder).sort().join(',');
         // Now dotnet new runs under the 8.0 SDK, whose web template has no --localhost-tld

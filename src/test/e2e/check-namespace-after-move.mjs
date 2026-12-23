@@ -10,6 +10,7 @@ import {
     editorTabs, runCommand, screenshotFailure,
 } from './lib.mjs';
 import { logText, waitForCSharp } from './lib-refactor.mjs';
+import { checkEventually } from './expect.mjs';
 
 const cs = (ns, cls, extra = '') => `namespace ${ns};\n\npublic class ${cls} { ${extra} }\n`;
 const inventory = { 'src/Shop.Core/Inventory/A.cs': cs('Shop.Core.Inventory', 'AItem'), 'src/Shop.Core/Inventory/B.cs': cs('Shop.Core.Inventory', 'BItem'), 'src/Shop.Core/Inventory/C.cs': cs('Shop.Core.Inventory', 'CItem') };
@@ -40,7 +41,7 @@ async function session(name, files, run) {
 await part('cut a folder, Update All', () => session('cut a folder, Update All', { ...inventory, ...uses, ...editorconfig }, async ({ win, select, dialog, dialogText, buttons, read }) => {
     await select('Inventory');
     await win.keyboard.press('Control+x');
-    await win.waitForTimeout(800);
+    await win.waitForTimeout(800); // deliberate: a pause before the next input (the cut reaches the extension); the check after waits for the question
     await select('Orders');
     await win.keyboard.press('Control+v');
     const text = await dialogText();
@@ -70,25 +71,27 @@ await part('cut a folder, Review Each', () => session('cut a folder, Review Each
         const text = (await toast.innerText()).replace(/\s+/g, ' ');
         seen.push(text);
         await toast.getByRole('button', { name: i === 1 ? 'Skip' : 'Update', exact: true }).click();
-        await win.waitForTimeout(2500);
+        // the answered question leaves before the next one is looked for
+        await win.locator('.notification-toast', { hasText: `Update namespace in '${'ABC'[i]}.cs'?` }).waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
     }
     check('Review Each asks once per file', seen.length === 3 && seen.every((t, i) => t.includes(`Update namespace in '${'ABC'[i]}.cs'?`)), JSON.stringify(seen.map(t => t.slice(-90))));
-    await win.waitForTimeout(3000);
-    check('A.cs and C.cs were updated, B.cs was skipped', /Shop\.Core\.Orders\.Inventory/.test(read('Orders/Inventory/A.cs')) && /Shop\.Core\.Orders\.Inventory/.test(read('Orders/Inventory/C.cs')) && /namespace Shop\.Core\.Inventory;/.test(read('Orders/Inventory/B.cs')));
+    await checkEventually('A.cs and C.cs were updated, B.cs was skipped', () => ['A', 'B', 'C'].map(n => read(`Orders/Inventory/${n}.cs`)),
+        ([a, b, c]) => /Shop\.Core\.Orders\.Inventory/.test(a) && /Shop\.Core\.Orders\.Inventory/.test(c) && /namespace Shop\.Core\.Inventory;/.test(b),
+        { timeout: 60000, detail: texts => texts.map(t => /namespace [\w.]+/.exec(t)?.[0]).join(', ') });
 }));
 
 await part('a single file, Skip; a copy asks nothing', () => session('a single file, Skip; a copy asks nothing', { 'src/Shop.Core/Single/S.cs': cs('Shop.Core.Single', 'SItem'), ...editorconfig }, async ({ win, tree, row, select, dialog, dialogText, buttons, read }) => {
     await expandPath(win, tree, ['Single']);
     await select('S.cs');
     await win.keyboard.press('Control+x');
-    await win.waitForTimeout(800);
+    await win.waitForTimeout(800); // deliberate: a pause before the next input (the cut reaches the extension); the check after waits for the question
     await select('Catalog');
     await win.keyboard.press('Control+v');
     const text = await dialogText();
     check('a single cut file asks about that file', /Update namespace in 'S\.cs'\?/.test(text), text);
     check('with Update Namespace and Skip', JSON.stringify(await buttons()).includes('Update Namespace') && JSON.stringify(await buttons()).includes('Skip'), JSON.stringify(await buttons()));
     await dialog().getByText('Skip').click();
-    await win.waitForTimeout(1500);
+    await win.waitForTimeout(1500); // deliberate: Skip writes nothing, so there is no state to wait for
     check('Skip leaves the namespace', /namespace Shop\.Core\.Single;/.test(read('Catalog/S.cs')));
     // Copy and paste asks nothing
     await select('Product.cs').catch(() => {});
@@ -98,7 +101,7 @@ await part('a single file, Skip; a copy asks nothing', () => session('a single f
     await win.waitForTimeout(800);
     await select('Pricing');
     await win.keyboard.press('Control+v');
-    await win.waitForTimeout(5000);
+    await win.waitForTimeout(5000); // deliberate: no question may come within 5 s (nothing to wait for)
     check('copy and paste asks nothing', await dialog().count() === 0);
 }));
 
@@ -114,14 +117,14 @@ await part('renaming a folder', () => session('renaming a folder', { 'src/Shop.C
     };
     // The namespaces match the new name already: no question
     await rename('Match', 'Matched');
-    await win.waitForTimeout(6000);
+    await win.waitForTimeout(6000); // deliberate: no question may come within 6 s (nothing to wait for)
     check('a rename that fits the namespaces asks nothing', await dialog().count() === 0);
     // Catalog's files say Shop.Core.Catalog
     await rename('Catalog', 'Products');
     const text = await dialogText();
     check('a rename that does not fit asks the same question', /2 C# files have a namespace that does not match their new folder/.test(text), text);
     await dialog().getByText('Skip', { exact: true }).click();
-    await win.waitForTimeout(1500);
+    await win.waitForTimeout(1500); // deliberate: Skip writes nothing, so there is no state to wait for
     check('Skip leaves the namespaces', /namespace Shop\.Core\.Catalog;/.test(read('Products/Product.cs')));
 }));
 
@@ -164,12 +167,12 @@ await part('the files using the moved types follow', async () => {
             await contextMenu(win, tree, 'Probe', ['Sync Namespaces']);
             await (await modal(win, 20))?.press('Sync');
             probe = await toastOf(await waitForToast(win, /Synced namespaces|All namespaces already match|offered no fix/, 120));
-            if (!/Synced namespaces/.test(probe)) await win.waitForTimeout(10000);
+            if (!/Synced namespaces/.test(probe)) await win.waitForTimeout(10000); // deliberate: the pause of the retry loop above (the server is still loading)
         }
         check('the server offers its fix (the probe is synced)', /Synced namespaces in 1 of 1 files/.test(probe), probe);
         await clearToasts(win);
         await runCommand(win, 'View: Close All Editors');
-        await win.waitForTimeout(1000);
+        await win.locator('.tabs-container .tab').first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
 
         await cutPaste(win, tree, 'Inventory', 'Orders');
         const question = await modal(win, 20);

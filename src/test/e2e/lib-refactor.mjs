@@ -232,7 +232,7 @@ export async function escAndCancel(win, ws, heading, open, label) {
     frame = await open();
     await clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
     check(`${label}: Cancel closes the form`, await formClosed(win, heading));
-    await win.waitForTimeout(1000);
+    await win.waitForTimeout(1000); // deliberate: Esc and Cancel write nothing, so there is no state to wait for; no file may change within it
     const changed = changedSince(ws, before);
     check(`${label}: Esc and Cancel change nothing`, changed.length === 0, JSON.stringify(changed));
 }
@@ -355,8 +355,8 @@ export async function checkUnavailableWarning(app, win, ws, { warning, report, f
     await codeActionsOnce(win);
     await win.keyboard.press('Escape');
     await runCommand(win, 'Notifications: Show Notifications');
-    await win.waitForTimeout(1500);
     const centre = win.locator('.notifications-center .notification-list-item').filter({ hasText: warning });
+    await centre.first().waitFor({ timeout: 10000 }).catch(() => {});
     const warnings = (await centre.allInnerTexts().catch(() => [])).map(line => line.replace(/\s+/g, ' ').trim());
     check('the warning shows once', warnings.length === 1, JSON.stringify(warnings));
     if (warnings.length > 0) {
@@ -369,7 +369,7 @@ export async function checkUnavailableWarning(app, win, ws, { warning, report, f
         let opened = [];
         for (let i = 0; i < 20 && opened.length === 0; i++) {
             opened = (await openedUrls(app)).map(url => decodeURIComponent(url));
-            if (opened.length === 0) await win.waitForTimeout(500);
+            if (opened.length === 0) await win.waitForTimeout(500); // deliberate: the pause of the polling loop above (up to 10 s for the URL)
         }
         const url = opened.at(-1) ?? '';
         console.log(`      ${ask ? 'VS Code asked before opening it; ' : ''}opened: ${url.slice(0, 160)}`);

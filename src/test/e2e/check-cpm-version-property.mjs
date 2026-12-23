@@ -72,7 +72,7 @@ await part('used by two packages', async () => {
             check('the question offers Change SerilogVersion and Set Serilog Only', !!question && /Change SerilogVersion/.test(question.text) && /Set Serilog Only/.test(question.text), question?.text);
             check('it names Serilog.Sinks.Console and Override', !!question && /Serilog\.Sinks\.Console \(used by Override\)/.test(question.text), question?.text);
             await question?.press('Cancel');
-            await win.waitForTimeout(3000);
+            await win.waitForTimeout(3000); // deliberate: Cancel writes nothing, so there is no state to wait for; no file may change after it
             check('Cancel changes nothing', before() === was);
             await clearToasts(win);
         });

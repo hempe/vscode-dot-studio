@@ -15,6 +15,7 @@ import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, editorTabs, modal, contextMenu,
     answerFileDialog, runCommand, pickQuick, terminalText, isolateHome, samePath, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const notes = Object.fromEntries(['n1', 'n2', 'n3', 'n4', 'n5'].map(n => [`src/Shop.Core/Notes/${n}.txt`, `${n}\n`]));
 const ws = prepareWorkspace({}, {
@@ -129,20 +130,16 @@ try {
         await settle(win, tree, 1000);
         // expandPath clicked src: the tree has the keyboard focus
         await win.keyboard.press('Home');
-        await win.waitForTimeout(300);
-        check('Home focuses the first row (the solution)', await focusedRow() === 'Contoso', await focusedRow());
+        await checkEventually('Home focuses the first row (the solution)', focusedRow, row => row === 'Contoso');
         await win.keyboard.type('Sh', { delay: 80 });
-        await win.waitForTimeout(400);
-        check('typing "Sh" moves the focus to the first row starting with it (Shop.Api)', await focusedRow() === 'Shop.Api', await focusedRow());
+        await checkEventually('typing "Sh" moves the focus to the first row starting with it (Shop.Api)', focusedRow, row => row === 'Shop.Api');
         await win.keyboard.press('End');
-        await win.waitForTimeout(300);
         const all = await visible();
-        check('End focuses the last row', await focusedRow() === all.at(-1), `${await focusedRow()} / ${all.at(-1)}`);
+        await checkEventually('End focuses the last row', focusedRow, row => row === all.at(-1), { detail: row => `${row} / ${all.at(-1)}` });
         await win.waitForTimeout(1200); // the typed text is forgotten
         await win.keyboard.press('Home');
         await win.keyboard.type('t');
-        await win.waitForTimeout(300);
-        check('typing "t" finds the tests folder', await focusedRow() === 'tests', await focusedRow());
+        await checkEventually('typing "t" finds the tests folder', focusedRow, row => row === 'tests');
     });
 
     await part('Add Existing Item and replacing a file', async () => {
@@ -160,7 +157,7 @@ try {
         let question = await modal(win);
         check('the same name again asks to replace it', /A file with the name 'Extra\.cs' already exists\. Do you want to replace it\?/.test(question?.text ?? ''), question?.text);
         await question?.press('Cancel');
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: Cancel writes nothing, so there is no state to wait for; the file must still be the first one after it
         check('Cancel leaves the file as it was', /first/.test(readFileSync(target, 'utf8')));
 
         await contextMenu(win, tree, 'Catalog', ['Add', 'Existing Item...']);
@@ -253,8 +250,7 @@ try {
         await rowByName(tree, 'n1.txt').click();
         await win.waitForTimeout(600);
         await rowByName(tree, 'n3.txt').click({ modifiers: ['Shift'] });
-        await win.waitForTimeout(400);
-        check('Shift+click selects n1 to n3', JSON.stringify((await selected()).filter(n => /^n\d/.test(n)).sort()) === '["n1.txt","n2.txt","n3.txt"]', JSON.stringify(await selected()));
+        await checkEventually('Shift+click selects n1 to n3', selected, all => JSON.stringify(all.filter(n => /^n\d/.test(n)).sort()) === '["n1.txt","n2.txt","n3.txt"]');
         await win.keyboard.press('Delete');
         const question = await modal(win);
         check('Delete asks once, naming three items', /Delete 3 items\? They are moved to the trash\./.test(question?.text ?? ''), question?.text);
@@ -272,8 +268,7 @@ try {
         await rowByName(tree, 'n4.txt').click();
         await win.waitForTimeout(600);
         await rowByName(tree, 'n5.txt').click({ modifiers: ['Control'] });
-        await win.waitForTimeout(400);
-        check('Ctrl+click adds n5 to the selection', JSON.stringify((await selected()).filter(n => /^n\d/.test(n)).sort()) === '["n4.txt","n5.txt"]', JSON.stringify(await selected()));
+        await checkEventually('Ctrl+click adds n5 to the selection', selected, all => JSON.stringify(all.filter(n => /^n\d/.test(n)).sort()) === '["n4.txt","n5.txt"]');
         await win.keyboard.press('Control+x');
         await win.waitForTimeout(500);
         await contextMenu(win, tree, 'Catalog', ['Paste']);
@@ -293,9 +288,7 @@ try {
         await rowByName(tree, 'src').click({ modifiers: ['Control'] });
         await rowByName(tree, 'Shop.Web').click({ modifiers: ['Control'] });
         await rowByName(tree, 'Shop.Worker').click({ modifiers: ['Control'] });
-        await win.waitForTimeout(400);
-        const both = await selected();
-        check('Ctrl+click selects Shop.Web and Shop.Worker', both.length === 2 && both.includes('Shop.Web') && both.includes('Shop.Worker'), JSON.stringify(both));
+        await checkEventually('Ctrl+click selects Shop.Web and Shop.Worker', selected, both => both.length === 2 && both.includes('Shop.Web') && both.includes('Shop.Worker'));
         await contextMenu(win, tree, 'Shop.Worker', ['Build']);
         // The task terminal is reused: collect the tasks it runs while the builds go on
         const tasks = new Set();
@@ -306,9 +299,8 @@ try {
         const worker = join(ws.folder, 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll');
         check('Build builds Shop.Web', await until(() => existsSync(web), 300));
         check('and Shop.Worker', await until(() => existsSync(worker), 300));
-        await win.waitForTimeout(1500);
+        await checkEventually('one after the other in the task terminal', () => [...tasks], seen => seen.includes('Shop.Web') && seen.includes('Shop.Worker'), { timeout: 10000 });
         clearInterval(watch);
-        check('one after the other in the task terminal', tasks.has('Shop.Web') && tasks.has('Shop.Worker'), JSON.stringify([...tasks]));
     });
 } finally {
     await app.close();

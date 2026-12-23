@@ -31,6 +31,7 @@ import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInput, answerInputBox, waitForInputPrompt, answerFileDialog,
     modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, DOTNET_IN_TERMINAL,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareFixture('entity-framework');
 isolateHome(ws);
@@ -116,7 +117,7 @@ try {
         await input.fill('AddOrders');
         check('a class name is taken', await until(async () => !/Use letters/.test(await message()), 10), await message());
         await win.keyboard.press('Escape');
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: Escape must add NO migration; one would be written within this
         check('Escape: no migration', migrations().length === 0, JSON.stringify(migrations()));
         await clearToasts(win);
     });
@@ -124,7 +125,7 @@ try {
     await part('menus', async () => {
         // The focus back in the tree first: right after the input box was closed with Escape, a right-click opened no menu (twice)
         await rowByName(tree, 'Shop.Web').click();
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: lets the focus come back to the tree before the right-click (input; menuLabels waits for the menu)
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
         check('Shop.Web has the Entity Framework submenu with Reverse Engineer... and its ten dotnet ef items, no Refresh from Database (no efpt.config.json)',
             ['Reverse Engineer...', 'Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext...', 'Drop Database...']
@@ -134,7 +135,7 @@ try {
         const data = await menuLabels(win, tree, 'Shop.Data');
         check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
     });
-    await win.waitForTimeout(1500);
+    await win.waitForTimeout(1500); // deliberate: lets the last menu close before the tool manifest changes (no check of the window follows)
 
     // Then dotnet-ef of another major than the project's EF Core in the manifest the install wrote (a repository that kept an old one)
     const downgrade = await sh(ws, 'dotnet tool update dotnet-ef --version 9.0.* --allow-downgrade 2>&1');
@@ -350,7 +351,7 @@ try {
         const back = await modal(win, 30);
         check('back: asks "This reverts the database to Initial"', !!back && /This reverts the database to Initial/.test(back.text), back?.text);
         await back?.press('Cancel');
-        await win.waitForTimeout(5000);
+        await win.waitForTimeout(5000); // deliberate: Cancel must run NO update; it would show within this
         check('Cancel does nothing (still at AddStock)', (await applied()).length === 3, JSON.stringify(await efList()).slice(0, 800));
         check('and no update to Initial ran', !new RegExp(`database update ${migrationId('Initial')}`).test(await terminal()), (await terminal()).slice(-600));
     });
@@ -433,9 +434,8 @@ try {
 
     await part('unloaded project', async () => {
         await contextMenu(win, tree, 'Shop.Data', ['Unload Project']);
-        await win.waitForTimeout(3000);
-        const labels = await menuLabels(win, tree, 'Shop.Data*');
-        check('an unloaded project has no Entity Framework submenu', labels.includes('Reload Project') && !labels.includes('Entity Framework'), JSON.stringify(labels));
+        await checkEventually('an unloaded project has no Entity Framework submenu', () => menuLabels(win, tree, 'Shop.Data*'),
+            labels => labels.includes('Reload Project') && !labels.includes('Entity Framework'), { timeout: 20000, intervals: [1000] });
     });
 } finally {
     await app.close();

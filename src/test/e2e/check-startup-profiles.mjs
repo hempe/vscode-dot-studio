@@ -367,7 +367,7 @@ const resetRun = (ws, s) => {
             // Continue: Shop.Web listens; Shop.Cli's breakpoint never stops it
             await s.key('F5');
             check('after Continue Shop.Web answers', await s.waitFor(() => answers(ws.url), 60));
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: the breakpoint must NOT stop it; a stop would come within this
             check('the breakpoint in Shop.Cli is not hit', !await s.paused(), `${await s.activeTab()} Ln ${await s.statusLine()}`);
             const { ended, gone, pids } = await s.stopAll();
             check('Shift+F5 ends both sessions', ended);
@@ -389,7 +389,7 @@ const resetRun = (ws, s) => {
             const cliPid = s.cli()?.pid;
             process.kill(cliPid);
             check('Shop.Cli killed', await s.waitFor(async () => !alive(cliPid), 10));
-            await win.waitForTimeout(3000);
+            await win.waitForTimeout(3000); // deliberate: Shop.Web must keep running after Shop.Cli ends; a stop would come within this
             check('Shop.Web still answers', await answers(ws.url));
             check('its session stays (the debug toolbar)', await s.toolbar.isVisible().catch(() => false));
             const { ended, gone } = await s.stopAll();
@@ -432,7 +432,7 @@ const resetRun = (ws, s) => {
             resetRun(ws, s);
             await s.key('Control+F5');
             check('Ctrl+F5 runs Shop.Cli without a debugger', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: without the debugger nothing may stop; a stop would come within this
             check('Ctrl+F5: its breakpoint does not stop it', !await s.paused());
             let result = await s.stopAll();
             check('Ctrl+F5: Stop ends it', result.ended && result.gone);
@@ -442,7 +442,7 @@ const resetRun = (ws, s) => {
             await tree.getByRole('button', { name: 'More ways to start' }).click();
             await tree.getByRole('menuitem', { name: 'Start Without Debugging' }).click();
             check('the toolbar\'s Start arrow > Start Without Debugging runs Shop.Cli without a debugger', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: without the debugger nothing may stop; a stop would come within this
             check('its breakpoint does not stop it', !await s.paused());
             result = await s.stopAll();
             check('Stop ends it', result.ended && result.gone);
@@ -602,7 +602,7 @@ const SELECT_DEBUGGER = /C#|\.NET|coreclr|Select (a )?debugger/i;
 
         await part('no .vscode: a launch.json of 0.1.1', async () => {
             writeFileSync(join(ws.folder, '.vscode/launch.json'), launchJson011);
-            await win.waitForTimeout(3000);
+            await win.waitForTimeout(3000); // deliberate: VS Code reads launch.json a moment after it is written, with no sign in the window; runAndDebug then selects in it (input)
             const before = await s.runAndDebug(new RegExp(`^${PROFILE}: Shop\\.Web$`));
             console.log(`      after selecting the 0.1.1 entry: ${JSON.stringify(before)}`);
             check(`the 0.1.1 entry "${PROFILE}: Shop.Web" is selected in the Run and Debug dropdown`, before.selected === `${PROFILE}: Shop.Web`, JSON.stringify(before));

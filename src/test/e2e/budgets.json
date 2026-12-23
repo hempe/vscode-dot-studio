@@ -47,7 +47,7 @@
   "check-error-list-live-tasks.mjs": 12,
   "check-error-list-live.mjs": 12,
   "check-error-list-status-bar.mjs": 5,
-  "check-error-list.mjs": 4,
+  "check-error-list.mjs": 8,
   "check-exclude-include.mjs": 4,
   "check-exception-settings.mjs": 34,
   "check-explorer-location.mjs": 3,

@@ -124,7 +124,7 @@ try {
             const typedIn = await box.evaluate(e => e.validity.badInput ? 'bad input' : e.value);
             check(`the box holds ${typed} before Enter`, typedIn === (typed === '1-1' ? 'bad input' : typed), typedIn);
             await win.keyboard.press('Enter');
-            await win.waitForTimeout(1500);
+            await win.waitForTimeout(1500); // deliberate: a refused value must NOT reach settings.json; a write would come within this
             check(`typing ${typed} is refused: settings.json keeps 4`, readJson(userSettingsPath)[COUNT] === 4, JSON.stringify(readJson(userSettingsPath)[COUNT]));
             check(`and the box shows 4 again, not ${typed}`, await until(async () => await box.inputValue() === '4', 3), await box.inputValue());
         }
@@ -158,7 +158,7 @@ try {
         // Closing the tab first: the menu then has to open a new one. With its close button: Ctrl+W pressed with the focus in the tab's
         // webview (the number box of the part before) hung Playwright once (keyboard.press never returned)
         await win.locator('.tab.active .tab-actions .action-label').first().click();
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: lets the tab close before the More menu opens (input; optionsFrame below waits for the tab)
         await explorer.getByRole('button', { name: 'More', exact: true }).click();
         await explorer.getByRole('menuitem', { name: 'Options...' }).click();
         check('More > Options... opens the Options tab', !!await optionsFrame(20));

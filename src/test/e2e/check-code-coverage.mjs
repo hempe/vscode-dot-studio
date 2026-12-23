@@ -87,10 +87,10 @@ try {
         await win.keyboard.press('Control+Shift+b');
         check('a build clears the coverage', await waitFor(async () => !await shown(), 60), JSON.stringify(await gutter()));
         // the build's terminal ends
-        await win.waitForTimeout(15000);
+        await win.waitForTimeout(15000); // deliberate: the build's task terminal has no end marker to wait for; Run All must start after it
         check('Run All Tests ends', await runAll('Test: Run All Tests'));
         await openCalculator();
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: coverage must NOT come back; it would show within this
         check('a normal run shows no coverage', !await shown(), JSON.stringify(await gutter()));
     });
 
@@ -120,7 +120,7 @@ try {
         await win.keyboard.press('Control+End');
         await win.keyboard.type('// edited\n');
         await win.keyboard.press('Control+s');
-        await win.waitForTimeout(4000);
+        await win.waitForTimeout(4000); // deliberate: the coverage must NOT be cleared by the save; a clear would come within this
         check('editing and saving keep the coverage', await shown(), JSON.stringify(await gutter()));
         // A pull changes another file
         const excluded = join(ws.folder, 'Calc', 'Excluded.cs');

@@ -190,12 +190,13 @@ await part('consolidate', async () => {
         await openTab(win, manager, 'Consolidate');
         const left = async () => (await text(manager)).split(/Select a package|Package Details/)[0];
         check('Consolidate lists Newtonsoft.Json and Polly', await until(win, async () => /Newtonsoft\.Json/.test(await left()) && /Polly/.test(await left()), 60), (await text(manager)).slice(0, 600));
-        const filter = async name => { await manager.getByLabel('Package source filter').click(); await manager.getByRole('option', { name, exact: true }).click(); await win.waitForTimeout(800); };
+        const filter = async name => { await manager.getByLabel('Package source filter').click(); await manager.getByRole('option', { name, exact: true }).click(); };
         await filter('Second');
-        check('filtered to Second only Polly is shown', /Polly/.test(await left()) && !/Newtonsoft\.Json/.test(await left()), await left());
+        check('filtered to Second only Polly is shown', await until(win, async () => /Polly/.test(await left()) && !/Newtonsoft\.Json/.test(await left()), 10), await left());
         await manager.getByText('Select all', { exact: true }).click();
         check('Select all ticks the shown package only: Consolidate (1)', await until(win, async () => await button(manager, 'Consolidate (1)').count() > 0, 10), await left());
         await filter('All');
+        await until(win, async () => /Newtonsoft\.Json/.test(await left()), 10);
         const ticked = async id => packageRow(manager, id).getByRole('checkbox').evaluate(e => e.checked);
         check('with All again Newtonsoft.Json is not ticked, Polly is', !(await ticked('Newtonsoft.Json')) && await ticked('Polly'));
         const props = cpm.read('Directory.Packages.props');
@@ -380,7 +381,7 @@ await part('readme', async () => {
         check('the overlay is not fixed', dom.fixed === 0, JSON.stringify(dom));
         await manager.getByText('Overlay text').click().catch(() => {});
         await win.keyboard.press('Enter');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: nothing may be posted; there is no state to wait for
         check('nothing was posted', posts.length === 0, posts.join(', '));
 
         await search(win, manager, 'Serilog');

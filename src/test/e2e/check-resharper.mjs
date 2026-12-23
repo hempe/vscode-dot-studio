@@ -156,7 +156,7 @@ async function showOpensPageWithEnable(win, warning, id, shot) {
     const pageTab = win.locator('.tabs-container .tab .label-name').filter({ hasText: /^Extension: / }).first();
     for (let i = 0; i < 30 && !(actions = await visibleActions(win)).some(action => /^Enable/.test(action)); i++) {
         if (i % 4 === 3) await pageTab.click({ timeout: 2000 }).catch(() => {});
-        await win.waitForTimeout(500);
+        await win.waitForTimeout(500); // deliberate: the pause of the polling loop above (up to 15 s for Enable)
     }
     if (process.env.PW_SHOTS) await win.screenshot({ path: join(process.env.PW_SHOTS, shot) });
     check('the page offers Enable', actions.some(action => /^Enable/.test(action)), JSON.stringify(actions));
@@ -190,7 +190,7 @@ await part('turned off without ReSharper', async () => {
         if (process.env.OBSERVE) {
             // What the old Install button does with a turned-off extension
             await item.getByRole('button', { name: buttons[0] }).click();
-            await win.waitForTimeout(15000);
+            await win.waitForTimeout(15000); // deliberate: OBSERVE only, it records what the button does within 15 s and checks nothing
             console.log(`      after ${buttons[0]}: tabs ${JSON.stringify(await editorTabs(win))}, notifications ${JSON.stringify(await notifications(win))}`);
             await win.screenshot({ path: join(process.env.PW_SHOTS ?? tempRoot, 'pw-observe-install.png') });
             return;

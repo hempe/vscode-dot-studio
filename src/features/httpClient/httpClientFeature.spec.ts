@@ -147,6 +147,7 @@ async function lastResponse(): Promise<string> {
 
 let folder: string;
 const realHome = process.env.HOME;
+const realAppData = process.env.APPDATA;
 
 beforeEach(() => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'http-feature-'));
@@ -162,6 +163,11 @@ beforeEach(() => {
 
 afterEach(() => {
     process.env.HOME = realHome;
+    if (realAppData === undefined) {
+        delete process.env.APPDATA;
+    } else {
+        process.env.APPDATA = realAppData;
+    }
     fs.rmSync(folder, { recursive: true, force: true });
 });
 
@@ -283,8 +289,12 @@ describe('activateHttpClient: secrets', () => {
     };
 
     it('AspnetUserSecrets reads the secret of the project next to the environment file (nested names joined with :)', async () => {
+        // where dotnet user-secrets keeps them: %APPDATA%\Microsoft\UserSecrets on Windows, ~/.microsoft/usersecrets elsewhere
         process.env.HOME = folder;
-        const secrets = path.join(folder, '.microsoft', 'usersecrets', 'my-id');
+        process.env.APPDATA = folder;
+        const secrets = process.platform === 'win32'
+            ? path.join(folder, 'Microsoft', 'UserSecrets', 'my-id')
+            : path.join(folder, '.microsoft', 'usersecrets', 'my-id');
         fs.mkdirSync(secrets, { recursive: true });
         fs.writeFileSync(path.join(secrets, 'secrets.json'), JSON.stringify({ config: { ApiKey: 's3cret' } }));
         await send({ key: { provider: 'AspnetUserSecrets', secretName: 'config:ApiKey' } }, '<Project><PropertyGroup><UserSecretsId>my-id</UserSecretsId></PropertyGroup></Project>');
@@ -294,6 +304,7 @@ describe('activateHttpClient: secrets', () => {
 
     it('a secret that is not set says to set it', async () => {
         process.env.HOME = folder;
+        process.env.APPDATA = folder;
         await send({ key: { provider: 'AspnetUserSecrets', secretName: 'config:ApiKey' } }, '<Project><PropertyGroup><UserSecretsId>no-file</UserSecretsId></PropertyGroup></Project>');
         expect(mockState.errors).toEqual(['The request was not sent: The user secret config:ApiKey is not set (dotnet user-secrets set)']);
     });

@@ -7,6 +7,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, recordDragEvents, takeDragEvents } from './lib.mjs';
+import { expect } from './expect.mjs';
+
+/** Waits until fn() is truthy (expect.poll, up to `timeout` ms); resolves to whether it got so */
+const until = (fn, timeout = 10000) => expect.poll(fn, { timeout }).toBeTruthy().then(() => true, () => false);
 
 const library = framework => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
 // Two more libraries in the solution: Old (net8.0) and Shop.Extra (net10.0)
@@ -30,21 +34,20 @@ try {
 
     // Frameworks
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Dependencies', 'Frameworks']);
-    await win.waitForTimeout(800);
+    await until(async () => (await below('Frameworks')).length > 0);
     const coreFrameworks = await below('Frameworks');
     check('Shop.Core shows Microsoft.NETCore.App only', coreFrameworks.length === 1 && coreFrameworks[0].startsWith('Microsoft.NETCore.App'), JSON.stringify(coreFrameworks));
     check('and it is not in the .csproj', !/Microsoft\.NETCore\.App/.test(csproj('Shop.Core/Shop.Core.csproj')));
     await expandPath(win, tree, ['Shop.Web']);
-    await win.waitForTimeout(500);
     // Shop.Web's Dependencies is the one below Shop.Web
-    await win.waitForTimeout(500);
+    await until(async () => (await below('Shop.Web')).includes('Dependencies'));
     const webRows = await below('Shop.Web');
     check('Shop.Web has its Dependencies', webRows.includes('Dependencies'), JSON.stringify(webRows));
 
     // Shop.Web's Dependencies > Frameworks (the second ones in the tree)
-    const open = async (locator) => { await locator.click(); await win.keyboard.press('ArrowRight'); await win.waitForTimeout(800); };
-    await open(row('Dependencies', 1));
-    await open(row('Frameworks', 1));
+    const open = async (locator, name, nth) => { await locator.click(); await win.keyboard.press('ArrowRight'); await until(async () => (await below(name, nth)).length > 0); };
+    await open(row('Dependencies', 1), 'Dependencies', 1);
+    await open(row('Frameworks', 1), 'Frameworks', 1);
     const webFrameworks = await below('Frameworks', 1);
     check('Shop.Web shows Microsoft.NETCore.App and Microsoft.AspNetCore.App', webFrameworks.some(n => n.startsWith('Microsoft.NETCore.App')) && webFrameworks.some(n => n.startsWith('Microsoft.AspNetCore.App')), JSON.stringify(webFrameworks));
 
@@ -72,7 +75,7 @@ try {
     await drag(row('Shop.Generators'), webDependencies());
     const overDependencies = await lastOver();
     check('over Dependencies the pointer is link', overDependencies?.name === 'Dependencies' && overDependencies.effect === 'link', JSON.stringify(overDependencies));
-    check('the drop adds a ProjectReference to Shop.Web.csproj', /ProjectReference Include="\.\.\\Shop\.Generators\\Shop\.Generators\.csproj"|ProjectReference Include="\.\.\/Shop\.Generators\/Shop\.Generators\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj')), csproj('Shop.Web/Shop.Web.csproj'));
+    check('the drop adds a ProjectReference to Shop.Web.csproj', await until(() => /ProjectReference Include="\.\.\\Shop\.Generators\\Shop\.Generators\.csproj"|ProjectReference Include="\.\.\/Shop\.Generators\/Shop\.Generators\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj'))), csproj('Shop.Web/Shop.Web.csproj'));
     await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
     await drag(row('Shop.Generators'), webDependencies());
     const again = await toast();
@@ -86,7 +89,7 @@ try {
     await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
 
     // A library onto Dependencies > Projects of Shop.Web (the Projects row under Shop.Web's Dependencies: the one after it in the tree)
-    await win.waitForTimeout(500);
+    await win.waitForTimeout(500); // deliberate: lets the closed toast go before the next drag (a pause before input; the checks after it wait for theirs)
     const webProjects = async () => {
         const all = await tree.locator('.tree-node').evaluateAll(l => l.map(e => e.querySelector('.node-name')?.textContent.trim()));
         const web = all.indexOf('Shop.Web');
@@ -99,13 +102,13 @@ try {
     const projectsEvents = await takeDragEvents(tree);
     const overProjects = projectsEvents.over.at(-1);
     check('over Dependencies > Projects the pointer is link', overProjects?.name === 'Projects' && overProjects.effect === 'link', `${projectsEvents.starts} dragstart(s), last dragover ${JSON.stringify(overProjects)}`);
-    check('a library dropped onto Projects is referenced', /ProjectReference Include="\.\.[\\/]Shop\.Extra[\\/]Shop\.Extra\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj')), csproj('Shop.Web/Shop.Web.csproj'));
+    check('a library dropped onto Projects is referenced', await until(() => /ProjectReference Include="\.\.[\\/]Shop\.Extra[\\/]Shop\.Extra\.csproj"/.test(csproj('Shop.Web/Shop.Web.csproj'))), csproj('Shop.Web/Shop.Web.csproj'));
     await win.locator('.notification-toast .codicon-close').first().click().catch(() => {});
 
     // A net10.0 project onto a net8.0 one: the SDK refuses with its message, the project file stays
     const oldBefore = csproj('Old/Old.csproj');
     await expandPath(win, tree, ['Old']);
-    await win.waitForTimeout(800);
+    await until(async () => (await below('Old')).includes('Dependencies'));
     const all = await tree.locator('.tree-node').evaluateAll(l => l.map(e => e.querySelector('.node-name')?.textContent.trim()));
     const oldDependencies = row('Dependencies', all.slice(0, all.indexOf('Dependencies', all.indexOf('Old'))).filter(n => n === 'Dependencies').length);
     await drag(row('Shop.Core'), oldDependencies);
@@ -119,11 +122,7 @@ try {
         const file = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
         writeFileSync(file, readFileSync(file, 'utf8').replace('</Project>', '  <PropertyGroup>\n    <EnableWindowsTargeting>true</EnableWindowsTargeting>\n  </PropertyGroup>\n  <ItemGroup>\n    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />\n  </ItemGroup>\n</Project>'));
         let frameworks = [];
-        for (let i = 0; i < 60; i++) {
-            frameworks = await below('Frameworks');
-            if (frameworks.some(n => n.startsWith('Microsoft.WindowsDesktop.App'))) break;
-            await win.waitForTimeout(500);
-        }
+        await until(async () => (frameworks = await below('Frameworks')).some(n => n.startsWith('Microsoft.WindowsDesktop.App')), 30000);
         check('Shop.Core\'s Frameworks lists Microsoft.WindowsDesktop.App within 30 s, without a reload', frameworks.some(n => n.startsWith('Microsoft.WindowsDesktop.App')), JSON.stringify(frameworks));
         check('next to Microsoft.NETCore.App', frameworks.some(n => n.startsWith('Microsoft.NETCore.App')), JSON.stringify(frameworks));
     });

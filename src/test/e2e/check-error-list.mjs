@@ -11,6 +11,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal } from './lib.mjs';
 import { recordOpenedUrls, openedUrls } from './lib-refactor.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -49,15 +50,14 @@ try {
 
     // Search
     await el.getByLabel('Search Error List').fill('unused');
-    await win.waitForTimeout(500);
-    check('search "unused" leaves CS0168', JSON.stringify(await codes()) === '["CS0168"]', JSON.stringify(await codes()));
+    await checkEventually('search "unused" leaves CS0168', codes, listed => JSON.stringify(listed) === '["CS0168"]');
     await el.getByLabel('Search Error List').fill('');
 
     // Column filters: the filter icon of Code, Project and File opens its list of values; unticking one hides its rows
     // (File is relative to the project, with the system's separator: Orders\Order.cs on Windows, as Visual Studio writes it)
     const filterButton = column => el.getByRole('button', { name: `Filter ${column}`, exact: true });
     const menu = el.locator('.menu[role=menu]');
-    const closeMenu = async () => { await el.getByLabel('Search Error List').click(); await win.waitForTimeout(300); };
+    const closeMenu = async () => { await el.getByLabel('Search Error List').click(); await menu.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {}); };
     for (const [column, value, left] of [['code', 'CS0168', ['CS8602']], ['file', join('Orders', 'Order.cs'), ['CS8602']], ['project', undefined, []]]) {
         await filterButton(column).click();
         const values = (await menu.locator('label').allInnerTexts()).map(v => v.trim());
@@ -65,17 +65,15 @@ try {
         // Project: both warnings are in Shop.Core, unticking it hides both
         const untick = value ?? values[1];
         await menu.locator('label', { hasText: untick }).locator('input').uncheck();
-        await win.waitForTimeout(300);
-        check(`unticking ${untick} in the ${column} filter hides its rows`, JSON.stringify((await codes()).sort()) === JSON.stringify(left), JSON.stringify(await codes()));
+        await checkEventually(`unticking ${untick} in the ${column} filter hides its rows`, codes, listed => JSON.stringify([...listed].sort()) === JSON.stringify(left));
         await closeMenu();
         check(`the ${column} filter icon shows it is active`, /codicon-filter-filled/.test(await filterButton(column).getAttribute('class') ?? '') && /\bactive\b/.test(await filterButton(column).getAttribute('class') ?? ''),
             await filterButton(column).getAttribute('class'));
         check(`the other filter icons are not active`, (await el.locator('button.filter.active').count()) === 1, String(await el.locator('button.filter.active').count()));
         await filterButton(column).click();
         await menu.locator('label', { hasText: '(Select all)' }).locator('input').check();
-        await win.waitForTimeout(300);
         await closeMenu();
-        check(`(Select all) in the ${column} filter brings both back`, (await codes()).length === 2, JSON.stringify(await codes()));
+        await checkEventually(`(Select all) in the ${column} filter brings both back`, codes, listed => listed.length === 2);
         check(`and the ${column} filter icon is no longer active`, !/active/.test(await filterButton(column).getAttribute('class') ?? ''), await filterButton(column).getAttribute('class'));
     }
 
@@ -108,12 +106,10 @@ try {
 
     // The Warnings toggle empties the list and takes the markers off the tree
     await el.locator('.toolbar .toggle', { hasText: 'Warnings' }).click();
-    await win.waitForTimeout(1500);
-    check('Warnings off: the list is empty', (await codes()).length === 0, JSON.stringify(await codes()));
-    check('Warnings off: the tree has no markers', await marked() === 0, String(await marked()));
+    await checkEventually('Warnings off: the list is empty', codes, listed => listed.length === 0);
+    await checkEventually('Warnings off: the tree has no markers', marked, n => n === 0);
     await el.locator('.toolbar .toggle', { hasText: 'Warnings' }).click();
-    await win.waitForTimeout(1500);
-    check('Warnings on again: both are back', (await codes()).length === 2 && await marked() > 0);
+    await checkEventually('Warnings on again: both are back', async () => [(await codes()).length, await marked()], ([listed, markers]) => listed === 2 && markers > 0);
 
     const waitFor = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
     const toggles = async () => (await el.locator('.toolbar .toggle').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
@@ -139,12 +135,12 @@ try {
     check('the hint on Orders says "1 warning"', await waitFor(async () => {
         await orders.hover();
         return /^1 warning$/.test((await hintLink.innerText({ timeout: 2000 }).catch(() => '')).trim());
-    }, 20), await hintLink.innerText().catch(() => '(no hint)'));
+    }, 20), await hintLink.innerText({ timeout: 2000 }).catch(() => '(no hint)'));
     await hintLink.click();
     await tree.addStyleTag({ content: PASS_THROUGH });
     const chip = el.locator('.toolbar .toggle.scope');
     check('a click on it narrows the Error List to Orders: CS0168 only', await waitFor(async () => JSON.stringify(await codes()) === '["CS0168"]', 15), JSON.stringify(await codes()));
-    check('the chip names Orders', (await chip.innerText().catch(() => '')).trim() === 'Orders', await chip.innerText().catch(() => '(no chip)'));
+    check('the chip names Orders', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
     check('the toggles count the node: 1 Warning', (await toggles()).some(text => /^1 Warning$/.test(text)), JSON.stringify(await toggles()));
     await chip.click();
     check('a click on the chip shows the whole solution again', await waitFor(async () => (await codes()).length === 2 && await chip.count() === 0, 15), JSON.stringify(await codes()));
@@ -155,14 +151,21 @@ try {
     await win.keyboard.press('Control+Shift+b');
     check('after a build the error CS0029 is listed', await waitFor(async () => (await codes()).includes('CS0029'), 240), JSON.stringify(await codes()));
     check('the toolbar counts 1 Error', (await toggles()).some(text => /^1 Error$/.test(text)), JSON.stringify(await toggles()));
-    const badge = win.locator('.part.panel .composite-bar .action-item').filter({ has: win.locator('[aria-label^="Error List"]') }).locator('.badge-content');
-    check('the Error List\'s tab shows 1', await waitFor(async () => (await badge.innerText().catch(() => '')).trim() === '1', 15),
-        JSON.stringify(await win.locator('.part.panel .composite-bar .action-item').evaluateAll(items => items.map(i => `${i.querySelector('.action-label')?.getAttribute('aria-label')}:${i.querySelector('.badge-content')?.textContent ?? ''}`))));
-    // the build showed its terminal in the panel: the Error List again
+    // The build showed its terminal in the panel: the Error List again. On a narrow window (1024 px, CI's Windows runner) the panel's bar
+    // has no room for the Error List's tab next to Problems, Output and Terminal: it sits in the bar's "..." (Additional Views), which
+    // shows no badges; VS Code moves the shown view's tab into the bar, so the badge is read with the Error List shown, as a user sees it
     await runCommand(win, 'Show Error List');
+    const tab = win.locator('.part.panel .composite-bar .action-item').filter({ has: win.locator('[aria-label^="Error List"]') });
+    const badge = tab.locator('.badge-content');
+    // every read in a polling loop gets a short timeout: without one, a missing element holds the loop until the check's budget ends
+    const badgeText = async () => (await badge.innerText({ timeout: 500 }).catch(() => '')).trim();
+    const panelTabs = async () => JSON.stringify(await win.locator('.part.panel .composite-bar .action-item').evaluateAll(items =>
+        items.map(i => `${i.querySelector('.action-label')?.getAttribute('aria-label')}:${i.querySelector('.badge-content')?.textContent ?? ''}`)));
+    check('the Error List\'s tab shows 1', await waitFor(async () => await badgeText() === '1', 15), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
     check('Errors off: CS0029 is hidden, the warnings stay', await waitFor(async () => !(await codes()).includes('CS0029') && (await codes()).length === 2, 10), JSON.stringify(await codes()));
-    check('and the tab shows no number', await waitFor(async () => !(await badge.innerText({ timeout: 500 }).catch(() => '')).trim(), 10));
+    // the tab is in the bar and has no number (not: the tab is missing)
+    check('and the tab shows no number', await waitFor(async () => await tab.count() === 1 && !await badgeText(), 10), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
     check('Errors on again: CS0029 is back', await waitFor(async () => (await codes()).includes('CS0029'), 10), JSON.stringify(await codes()));
 } finally { await app.close(); }

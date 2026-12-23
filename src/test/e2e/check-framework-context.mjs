@@ -140,7 +140,7 @@ try {
         await openFile('Lib/Which.cs');
         check('Which.cs back in front: still Lib (net471)', await until(async () => /Lib \(net471\)/.test(await projectContext()), 20), await projectContext());
         await select(/^Auto/);
-        await win.waitForTimeout(5000);
+        await win.waitForTimeout(5000); // deliberate: Auto must switch nothing back; the context stays as it was (nothing to wait for)
         check('Auto switches nothing back: Which.cs stays Lib (net471)', /Lib \(net471\)/.test(await projectContext()), await projectContext());
     });
 } finally {

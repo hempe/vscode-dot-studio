@@ -87,7 +87,7 @@ async function session(label, settings) {
     let paused = false;
     for (let i = 0; i < 240 && !paused; i++) {
         paused = await continueButton.isVisible().catch(() => false) && await win.locator('.monaco-editor .debug-top-stack-frame-line').count() > 0;
-        if (!paused) await win.waitForTimeout(500);
+        if (!paused) await win.waitForTimeout(500); // deliberate: the pause of the polling loop above (up to 2 min for the debugger to stop)
     }
     check(`${which}: ${label}: the debugger stops at count++`, paused);
     if (!paused) return { atBreakpoint: [], afterStep: [] };
@@ -110,7 +110,7 @@ try {
         await runCommand(win, 'View: Close All Editors');
         await cursorAt(win, ws, 'Zoo.App/Program.cs', 'count++;', 0);
         await win.keyboard.press('F9');
-        await win.waitForTimeout(800);
+        await win.locator('.monaco-editor .codicon-debug-breakpoint').first().waitFor({ timeout: 5000 }).catch(() => {});
 
         const byDefault = await session('defaults', {});
         const at = values(byDefault.atBreakpoint);

@@ -12,6 +12,7 @@ import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, answerInput, answerFileDialog, modal, settle, check, part, runCommand, findFrame,
     quickInput, waitForToast, clearToasts, sh, tempRoot, waitForFileContent,
 } from './lib.mjs';
+import { expect } from './expect.mjs';
 
 await part('temporary solution', async () => {
 const ws = prepareWorkspace({});
@@ -39,7 +40,7 @@ try {
     const ask = await modal(win);
     check('Add Solution Folder asks to save the solution first', !!ask && /not saved yet/.test(ask.text), ask?.text);
     if (ask) await ask.press('Cancel');
-    await win.waitForTimeout(1000);
+    await win.waitForTimeout(1000); // deliberate: Cancel must write NO solution file, nothing to wait for
     check('Cancel writes no solution file', solutionFiles().length === 0, JSON.stringify(solutionFiles()));
     check('and the solution stays "(not saved)"', (await rows()).includes('Contoso (not saved)'));
 
@@ -134,7 +135,7 @@ await part('Node folder', async () => {
             check(`${key} stays VS Code's: no "There is no startup project" from the extension`, !shinobi, await toastText());
             check(`${key}: VS Code's debugger picker (or its run) answers`, !!picker || await win.locator('.debug-toolbar, .part.panel .repl').first().isVisible().catch(() => false), text.slice(0, 300));
             await win.keyboard.press('Escape');
-            await win.waitForTimeout(500);
+            await expect(win.locator('.quick-input-widget')).toBeHidden();
         }
 
         // A solution created in the folder turns the .NET features on

@@ -82,28 +82,27 @@ try {
 
     // Details: the advisory links and the alternative
     await manager.getByText('Newtonsoft.Json', { exact: true }).first().click();
-    await win.waitForTimeout(2000);
-    const links = await manager.locator('a[href*="advisories"], a[href*="GHSA"]').count();
-    check('the details of Newtonsoft.Json list the advisory links', links > 0, (await manager.locator('body').innerText()).slice(-800));
+    const links = () => manager.locator('a[href*="advisories"], a[href*="GHSA"]').count();
+    check('the details of Newtonsoft.Json list the advisory links', await until(win, async () => await links() > 0, 15), (await manager.locator('body').innerText()).slice(-800));
     await manager.getByText('WindowsAzure.Storage', { exact: true }).first().click();
-    await win.waitForTimeout(2000);
-    const details = await manager.locator('body').innerText();
-    check('the details of WindowsAzure.Storage name the replacement', /(use|instead)[\s\S]{0,80}Azure\.Storage|Azure\.Storage\.Common/i.test(details) && /deprecated/i.test(details), details.slice(-800));
+    const replacementNamed = details => /(use|instead)[\s\S]{0,80}Azure\.Storage|Azure\.Storage\.Common/i.test(details) && /deprecated/i.test(details);
+    check('the details of WindowsAzure.Storage name the replacement', await until(win, async () => replacementNamed(await manager.locator('body').innerText()), 15), (await manager.locator('body').innerText()).slice(-800));
 
     // The filter checkboxes
     const countItems = async () => (await manager.getByText(/Top-level packages \((\d+)\)/).first().innerText()).match(/\d+/)[0];
     const all = await countItems();
     await manager.getByText('Vulnerable', { exact: true }).click();
-    await win.waitForTimeout(1000);
+    await until(win, async () => Number(await countItems()) < Number(all), 10);
     const vulnerable = await countItems();
     check('Vulnerable narrows the list', Number(vulnerable) < Number(all) && Number(vulnerable) >= 1, `${all} -> ${vulnerable}`);
     const firstItem = async () => (await manager.locator('body').innerText()).split(/Top-level packages \(\d+\)\s*/)[1]?.split('\n')[0] ?? '';
     check('only Newtonsoft.Json is left', Number(vulnerable) === 1 && /^Newtonsoft\.Json/.test(await firstItem()), await firstItem());
     await manager.getByText('Vulnerable', { exact: true }).click();
     await manager.getByText('Deprecated', { exact: true }).click();
-    await win.waitForTimeout(1000);
-    const deprecatedRows = await manager.locator('[role=option]').allInnerTexts();
-    check('Deprecated narrows the list to the deprecated ones, WindowsAzure.Storage among them', Number(await countItems()) < Number(all) && deprecatedRows.some(row => row.startsWith('WindowsAzure.Storage')), `${await countItems()} ${JSON.stringify(deprecatedRows.map(row => row.split('\n')[0]))}`);
+    const deprecatedRows = () => manager.locator('[role=option]').allInnerTexts();
+    check('Deprecated narrows the list to the deprecated ones, WindowsAzure.Storage among them',
+        await until(win, async () => Number(await countItems()) < Number(all) && (await deprecatedRows()).some(row => row.startsWith('WindowsAzure.Storage')), 10),
+        `${await countItems()} ${JSON.stringify((await deprecatedRows()).map(row => row.split('\n')[0]))}`);
     await manager.getByText('Deprecated', { exact: true }).click();
     await win.waitForTimeout(500);
 
@@ -166,12 +165,14 @@ try {
         // A narrow editor: the window made narrow. The version moves below the text, so the id and the description wrap within the row
         // (the version kept its width and left the text a column of 13 px, out of which the description and the id ran: run 50849233668)
         await setWindowSize(760, 900);
-        await win.waitForTimeout(1500);
+        const narrowFits = m => descriptionFits(m) && m.idOverflow <= 1 && m.rowBox <= m.list + 1 && m.row <= m.list + 1;
         for (const tab of ['Installed', 'Updates']) {
             await openTab(win, manager, tab);
-            const m = await measure();
+            // the layout follows the new window size a moment later
+            let m;
+            await until(win, async () => narrowFits(m = await measure()), 10);
             check(`${tab} in a narrow window (list ${m.list} px): the id and the description wrap within the row, the description two lines at most`,
-                descriptionFits(m) && m.idOverflow <= 1 && m.rowBox <= m.list + 1 && m.row <= m.list + 1, JSON.stringify(m));
+                narrowFits(m), JSON.stringify(m));
         }
     });
 
@@ -189,8 +190,8 @@ try {
             const box = await row.boundingBox();
             await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
             await win.mouse.wheel(0, 300);
-            await win.waitForTimeout(800);
-            const after = await listScroll(row);
+            let after;
+            await until(win, async () => (after = await listScroll(row)).top > 0, 5);
             check(`${tab}: the mouse wheel scrolls the list, the page stays`, after.top > 0 && after.page === 0 && before.page === 0, JSON.stringify({ before, after }));
         }
         await setWindowSize(1600, 1000);
@@ -207,7 +208,7 @@ try {
         await manager.getByRole('button', { name: 'Install', exact: true }).click();
         const project = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
         check('the install went through', await until(win, async () => readFileSync(project, 'utf8').includes('Humanizer.Core'), 120), readFileSync(project, 'utf8'));
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: no violation may come within 3 s of the install (there is no state to wait for)
         const seen = [...cspMessages];
         const violations = await cspViolations();
         check('no content security policy message in the console', seen.length === 0, JSON.stringify(seen));
@@ -215,7 +216,7 @@ try {
         // The listeners hear a violation: an inline script without the page's nonce is refused (Playwright's own evaluate is not subject to
         // the policy, a script element it adds is)
         await manager.evaluate(() => { const script = document.createElement('script'); script.textContent = 'window.__ran = 1'; document.body.appendChild(script); });
-        await win.waitForTimeout(1000);
+        await until(win, async () => (await cspViolations()).length > 0, 10);
         const heard = (await cspViolations()).length > 0;
         const logged = cspMessages.length > seen.length;
         check('a violation made on purpose is heard (so none were missed)', heard, `event ${heard}, console ${logged}`);

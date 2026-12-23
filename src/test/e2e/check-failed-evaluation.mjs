@@ -5,6 +5,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, openSolutionExplorer, expandPath, rowInfo, sh, repo, tempRoot, check } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 // The retry delays (5 s, 30 s, 2 min) are scaled down so the check takes about a minute. The first start uses 0.3 (1.5 s, 9 s, 36 s):
 // on a busy machine (CI) each failing MSBuild run takes seconds and the log that tells the check about the failure reaches the disk late,
@@ -32,8 +33,7 @@ if (!process.env.SKIP_FIRST) {
     try {
         const tree = await openSolutionExplorer(win);
         await expandPath(win, tree, ['Items', 'ItemsApp', 'Legacy']);
-        await win.waitForTimeout(1500);
-        check('Old.cs shows while the evaluation fails (the disk listing)', !!await rowInfo(tree, 'Old.cs'));
+        await checkEventually('Old.cs shows while the evaluation fails (the disk listing)', () => rowInfo(tree, 'Old.cs'), Boolean, { timeout: 10000 });
         check('the log says it could not evaluate the items', await waitUntil(win, async () => failures() > 0, 20));
         rmSync(pin);
         const gone = await waitUntil(win, async () => !(await rowInfo(tree, 'Old.cs')), 60);
@@ -56,7 +56,7 @@ pinSdk();
         check('ItemsApp starts collapsed (as the first start left it)', !await rowInfo(tree, 'Legacy'));
         // The first attempt and its three retries have failed (the retries stop there); the last one holds the next try back for its delay
         await waitUntil(win, async () => failures() - before >= 4, 40);
-        await win.waitForTimeout(5000);
+        await win.waitForTimeout(5000); // deliberate: time has to pass (the long collapse past the last retry's delay) before global.json goes
         rmSync(pin);
         await expandPath(win, tree, ['Items', 'ItemsApp', 'Legacy']);
         // the disk listing may show Old.cs for a moment; it goes once the evaluation succeeds

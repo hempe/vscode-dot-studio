@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, findFrame, isolateHome, check, part, editorTabs, repo } from './lib.mjs';
 import { prepareCpm, launch as launchCpm, closeEditors } from './cpm-lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const csproj = 'src/Shop.Core/Shop.Core.csproj';
 const original = readFileSync(join(repo, 'scripts/screenshots/sample', csproj), 'utf8');
@@ -42,6 +43,14 @@ const suggestions = async () => {
     }
     return [];
 };
+/** The rows of the open quick fix menu (Ctrl+.) */
+const quickFixes = async () => (await win.locator('.action-widget .monaco-list-row').allTextContents()).map(text => text.trim());
+/** "<selected tab> / <selected row>" of the NuGet manager */
+const landedOn = async manager => {
+    const tab = (await manager?.locator('[role="tab"][aria-selected="true"]').first().innerText().catch(() => '') ?? '').trim();
+    const row = (await manager?.locator('[role="option"][aria-selected="true"]').first().innerText().catch(() => '') ?? '').trim();
+    return `${tab} / ${row}`;
+};
 
 try {
     await win.locator('.monaco-workbench').waitFor({ timeout: 60000 });
@@ -64,7 +73,8 @@ try {
             .filter(span => !span.querySelector('span') && span.textContent === '4.1.0').map(span => getComputedStyle(span).textDecorationColor)[0]);
         check('in the warning colour (not the text\'s)', !!color && color !== 'rgba(0, 0, 0, 0)', color);
         await win.keyboard.press('Control+Shift+m');
-        await win.waitForTimeout(800);
+        await win.locator('.markers-panel').first().waitFor({ timeout: 10000 }).catch(() => undefined);
+        await win.waitForTimeout(800); // deliberate: no entry may show (the panel is open; there is no state to wait for)
         const problems = (await win.locator('.markers-panel .monaco-list-row').allTextContents()).join(' | ');
         check('no Problems entry for it', !/Serilog|4\.1\.0/.test(problems), problems);
         await win.keyboard.press('Control+Shift+m');
@@ -114,21 +124,11 @@ try {
         await win.keyboard.press('Control+.');
         const widget = win.locator('.action-widget');
         await widget.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined);
-        await win.waitForTimeout(800);
-        const actions = (await widget.locator('.monaco-list-row').allTextContents()).map(text => text.trim());
-        check('the quick fixes: the NuGet manager and Update to', actions.some(a => /Update Serilog in NuGet Package Manager/.test(a)) && actions.some(a => /^Update to \d+\.\d+\.\d+/.test(a)), JSON.stringify(actions));
+        await checkEventually('the quick fixes: the NuGet manager and Update to', quickFixes, actions => actions.some(a => /Update Serilog in NuGet Package Manager/.test(a)) && actions.some(a => /^Update to \d+\.\d+\.\d+/.test(a)));
         await widget.locator('.monaco-list-row', { hasText: 'Update Serilog in NuGet Package Manager' }).first().click();
         const manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 60);
         check('the NuGet manager opens', !!manager);
-        let landed = '';
-        for (let i = 0; manager && i < 90; i++) {
-            const tab = (await manager.locator('[role="tab"][aria-selected="true"]').first().innerText().catch(() => '')).trim();
-            const row = (await manager.locator('[role="option"][aria-selected="true"]').first().innerText().catch(() => '')).trim();
-            landed = `${tab} / ${row}`;
-            if (/^Updates/.test(tab) && /^Serilog/.test(row)) break;
-            await win.waitForTimeout(1000);
-        }
-        check('on the Updates tab with Serilog selected', /^Updates.* \/ Serilog/s.test(landed), landed);
+        await checkEventually('on the Updates tab with Serilog selected', () => landedOn(manager), landed => /^Updates.* \/ Serilog/s.test(landed), { timeout: 90000 });
         const tabs = (await editorTabs(win)).filter(tab => /NuGet/.test(tab));
         check('as the manager of Shop.Core', tabs.some(tab => /Shop\.Core/.test(tab)), JSON.stringify(tabs));
     });
@@ -192,7 +192,7 @@ const cpm = await prepareCpm({ settings: { 'shinobi.solutionExplorer.previewSele
 ({ app, win } = await launchCpm(cpm.ws));
 try {
     await win.locator('.monaco-workbench').waitFor({ timeout: 60000 });
-    await win.waitForTimeout(3000);
+    await win.waitForTimeout(3000); // deliberate: lets the window settle before Ctrl+P (input, not a check: underlined() below waits for its state)
     await open('Directory.Packages.props');
 
     await part('Directory.Packages.props: underline and hover', async () => {
@@ -209,22 +209,12 @@ try {
         await win.keyboard.press('Control+.');
         const widget = win.locator('.action-widget');
         await widget.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined);
-        await win.waitForTimeout(800);
-        const actions = (await widget.locator('.monaco-list-row').allTextContents()).map(text => text.trim());
-        check('the quick fixes: the NuGet manager and Update to 4.0.0', actions.some(a => /Update Serilog in NuGet Package Manager/.test(a)) && actions.some(a => /^Update to 4\.0\.0/.test(a)), JSON.stringify(actions));
+        await checkEventually('the quick fixes: the NuGet manager and Update to 4.0.0', quickFixes, actions => actions.some(a => /Update Serilog in NuGet Package Manager/.test(a)) && actions.some(a => /^Update to 4\.0\.0/.test(a)));
         await widget.locator('.monaco-list-row', { hasText: 'Update Serilog in NuGet Package Manager' }).first().click();
         const manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 60);
         check('the NuGet manager opens', !!manager);
-        let landed = '';
-        for (let i = 0; manager && i < 90; i++) {
-            const tab = (await manager.locator('[role="tab"][aria-selected="true"]').first().innerText().catch(() => '')).trim();
-            const row = (await manager.locator('[role="option"][aria-selected="true"]').first().innerText().catch(() => '')).trim();
-            landed = `${tab} / ${row}`;
-            if (/^Updates/.test(tab) && /^\W*Serilog/u.test(row)) break;
-            await win.waitForTimeout(1000);
-        }
         // the row starts with the package's icon (📦 when it has none)
-        check('on the Updates tab with Serilog selected', /^Updates.* \/ \W*Serilog/su.test(landed), landed);
+        await checkEventually('on the Updates tab with Serilog selected', () => landedOn(manager), landed => /^Updates.* \/ \W*Serilog/su.test(landed), { timeout: 90000 });
         const tabs = (await editorTabs(win)).filter(tab => /NuGet/.test(tab));
         check('as the solution\'s manager (Central), not a project\'s', tabs.some(tab => /Central/.test(tab)) && !tabs.some(tab => /\b(App|OptOut|Legacy|Override|GlobalOnly)\b/.test(tab)), JSON.stringify(tabs));
     });
@@ -240,7 +230,7 @@ try {
         check('turned off: the .csproj\'s underline goes', after.length === 0, JSON.stringify(after));
         await closeEditors(win);
         await open('Directory.Packages.props');
-        await win.waitForTimeout(15000);
+        await win.waitForTimeout(15000); // deliberate: no underline may come (with the setting on one shows within a few seconds); nothing to wait for
         const opened = await wavy();
         check('Directory.Packages.props opened afterwards has no underline', opened.length === 0, JSON.stringify(opened));
         const shown = await hoverOn('3.1.1', /Serilog/);

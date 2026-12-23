@@ -75,7 +75,7 @@ async function run(ws, { ionide }) {
         // Opened with a double-click on its row (Quick Open picked .vscode/settings.json on the Windows runner, before the search knew Lib.fs)
         await el.locator('tbody tr.row', { hasText: 'Lib.fs' }).dblclick();
         await win.locator('.tab.active', { hasText: 'Lib.fs' }).waitFor({ timeout: 15000 });
-        await win.waitForTimeout(ionide ? 15000 : 8000);
+        await win.waitForTimeout(ionide ? 15000 : 8000); // deliberate: Lib.fs must stay listed while the language server reports on the opened file (nothing changes to wait for)
         check('opened: Lib.fs is still listed', (await lib()).length === 1, JSON.stringify(await rows()));
 
         // Fix it: delete line 4, `1 + 1`, not saved, no build
@@ -90,7 +90,7 @@ async function run(ws, { ionide }) {
             check('fixed in the open file: Ionide\'s live results replace the build\'s, FS0020 leaves without a build', await waitFor(async () => (await lib()).length === 0, 180),
                 JSON.stringify(await rows()));
         } else {
-            await win.waitForTimeout(8000);
+            await win.waitForTimeout(8000); // deliberate: without a language server the build's FS0020 must stay (nothing changes to wait for)
             check('fixed in the open file, no F# language server: the build\'s FS0020 stays until the next build', (await lib()).length === 1, JSON.stringify(await rows()));
         }
         check('Other.fs (not open) keeps the build\'s FS0025', (await other()).length === 1, JSON.stringify(await rows()));
@@ -98,7 +98,7 @@ async function run(ws, { ionide }) {
         await win.keyboard.press('Control+s');
         await win.waitForTimeout(1000);
         await runCommand(win, 'View: Close All Editors');
-        await win.waitForTimeout(6000);
+        await win.waitForTimeout(6000); // deliberate: what the list shows must not change once the file is closed (nothing to wait for)
         check(ionide ? 'saved and closed: FS0020 does not come back' : 'saved and closed: the build\'s FS0020 is still listed',
             (await lib()).length === (ionide ? 0 : 1), JSON.stringify(await rows()));
 

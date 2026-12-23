@@ -52,8 +52,10 @@ try {
     let items = [];
     for (let attempt = 0; attempt < 12 && !items.some(item => /Extract superclass/.test(item)); attempt++) {
         await win.keyboard.press('Control+.');
-        await win.waitForTimeout(4000);
-        items = (await win.locator('.action-widget .monaco-list-row').allInnerTexts().catch(() => [])).map(item => item.trim());
+        // up to 4 s for ours in the list, then Escape and Ctrl+. again
+        const listed = async () => (await win.locator('.action-widget .monaco-list-row').allInnerTexts().catch(() => [])).map(item => item.trim());
+        items = await listed();
+        for (let i = 0; i < 16 && !items.some(item => /Extract superclass/.test(item)); i++) { await win.waitForTimeout(250); items = await listed(); }
         await win.keyboard.press('Escape');
     }
     check('Ctrl+. on the class lists our refactorings (Extract superclass, Extract class, Pull members up...)',
