@@ -16,7 +16,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText } from './lib.mjs';
-import { treeMatchesDisk, openErrorList } from './lib-external-changes.mjs';
+import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 
 const FILES = Number(process.env.FILES ?? 300);
@@ -141,12 +141,35 @@ const appStarted = async (urls, seconds) => until(async () => {
 
 let tree;
 const button = () => tree.getByRole('button', { name: 'Show All Files' });
+// On a narrow side bar the toolbar moves Show All Files into its `...` menu (#141; on Windows CI, Segoe UI being wider, run 51428063327)
+const moreItem = () => tree.getByRole('menuitemcheckbox', { name: /Show All Files/ });
+const openMore = async () => {
+    await tree.getByRole('button', { name: 'More', exact: true }).click({ timeout: 5000 });
+    await moreItem().waitFor({ timeout: 5000 });
+};
+/** Show All Files' state, 'true' or 'false', from the button or the `...` menu ('' when neither shows it) */
+const pressed = async () => {
+    if (await button().isVisible().catch(() => false)) return button().getAttribute('aria-pressed', { timeout: 1000 }).catch(() => '');
+    try {
+        await openMore();
+        return await moreItem().getAttribute('aria-checked', { timeout: 1000 });
+    } catch {
+        return '';
+    } finally {
+        await win.keyboard.press('Escape');
+    }
+};
+const toggleShowAllFiles = async () => {
+    if (await button().isVisible().catch(() => false)) return button().click({ timeout: 5000 });
+    await openMore();
+    await moreItem().click({ timeout: 5000 });
+};
 
 /** The rounds while the app runs, and what the tree, the window and the app do after them */
 async function rounds(mode, { showAllFiles }) {
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'wwwroot', 'css']);
-    if ((await button().getAttribute('aria-pressed')) !== String(showAllFiles)) await button().click();
-    await checkEventually(`[${mode}] Show All Files is ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed', { timeout: 1000 }), pressed => pressed === String(showAllFiles));
+    if ((await pressed()) !== String(showAllFiles)) await toggleShowAllFiles();
+    await checkEventually(`[${mode}] Show All Files is ${showAllFiles ? 'on' : 'off'}`, pressed, state => state === String(showAllFiles));
     const first = await page();
     const statuses = [];
     // The app's answers during the rounds: a status per request, every 200 ms
@@ -176,7 +199,7 @@ async function rounds(mode, { showAllFiles }) {
     // The new wwwroot is watched: a file written into it afterwards shows
     writeFileSync(join(wwwroot, 'late.txt'), 'late\n');
     await treeMatchesDisk(tree, `[${mode}] a file written into the new wwwroot afterwards shows`, ['Shop.Web', 'wwwroot'], wwwroot, 30000);
-    await checkEventually(`[${mode}] Show All Files is still ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed', { timeout: 1000 }), pressed => pressed === String(showAllFiles));
+    await checkEventually(`[${mode}] Show All Files is still ${showAllFiles ? 'on' : 'off'}`, pressed, state => state === String(showAllFiles));
     // The window answers (the extension host did: it showed late.txt); and how long the rounds took it to answer
     const asked = Date.now();
     const answered = await Promise.race([win.evaluate(() => document.title).then(() => true), sleep(10000).then(() => false)]); // deliberate: a deadline for the answer, not a wait
@@ -225,6 +248,15 @@ try {
             await rounds('dotnet watch', { showAllFiles: false });
             const output = await terminalText(win);
             console.log(`NOTE  [dotnet watch] its last lines: ${output.trim().split('\n').slice(-6).join(' | ').slice(0, 600)}`);
+            if (/exited with code|Exception/.test(output)) {
+                // dotnet watch ended: its whole buffer (the rows on the screen are only the end of the stack trace), from the exception on
+                await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
+                await runCommand(win, 'Terminal: Select All').catch(() => {});
+                await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+                const all = (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')).split(/\r?\n/);
+                const first = all.findIndex(line => /Exception|Unhandled|error/i.test(line));
+                console.log(`NOTE  [dotnet watch] it ended; its output from the first error on:\n${all.slice(Math.max(0, first - 5), first + 40).map(line => `        ${line}`).join('\n')}`);
+            }
         } finally {
             await clearToasts(win);
             const tab = win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first();
@@ -243,7 +275,8 @@ try {
         writeFileSync(broken, 'namespace Shop.Web.Services;\n\npublic class Broken\n{\n    public int Value = 42;\n}\n');
         const dll = join(web, 'bin/Debug/net10.0/Shop.Web.dll');
         const before = existsSync(dll) ? statSync(dll).mtimeMs : 0;
-        await win.keyboard.press('Control+Shift+b');
+        // the first build may still run (it lists its errors before it ends): startBuild presses again until it builds
+        if (!await startBuild(win, 240)) throw new Error('the build before did not end within 240 s: Ctrl+Shift+B asks which instance to terminate');
         await checkEventually('the build after the fix succeeds (Shop.Web.dll written)', () => existsSync(dll) && statSync(dll).mtimeMs > before, Boolean, { timeout: 240000 });
         // (Shop.Core is up to date, so its two warnings may or may not be listed again)
         await checkEventually('and the Error List lists no error, nothing of Broken.cs', listed, rows => !rows.some(r => /^CS0029|Broken\.cs/.test(r)), { timeout: 60000 });
