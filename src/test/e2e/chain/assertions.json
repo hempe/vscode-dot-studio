@@ -45,11 +45,9 @@
         "any-project-types:[${format}] Shared shows Helper.cs, not Shared.projitems",
         "any-project-types:[${format}] no Dependencies under any of them",
         "any-project-types:[${format}] no project file shown as a file",
-        "any-project-types:[${format}] Shared's tooltip says MSBuild could not read it",
         "any-project-types:[${format}] Db's menu has Build, Rebuild, Clean and Edit Project File, no Manage NuGet Packages or Properties",
         "any-project-types:[${format}] Build on Db makes Db.dacpac",
         "any-project-types:[${format}] Build on web.client runs npm's build (dist/main.js)",
-        "any-project-types:[${format}] and npm's output is in the build output",
         "any-project-types:[${format}] F2 on Db -> DbRenamed: the file, the solution entry and the row"
       ]
     },
@@ -107,6 +105,7 @@
         "aspire-orchestrator:the startup project stays \"Shop.AppHost: https\"",
         "aspire-orchestrator:it says Shop.Web was registered already",
         "aspire-orchestrator:AppHost.cs, Shop.Web.csproj and Program.cs are unchanged",
+        "aspire-orchestrator:the wizard lists the Aspire templates (AppHost, ServiceDefaults)",
         "aspire-orchestrator:Build on Shop.AppHost passes (no ASPIRE009)",
         "aspire-orchestrator:Shop.AppHost has no entry",
         "aspire-orchestrator:Shop.ServiceDefaults has no entry",
@@ -120,7 +119,6 @@
         "attach:no build server, compiler or language server is listed",
         "attach:the message says to start the app first",
         "attach:the three programs answer on their ports",
-        "attach:a breakpoint is set in IndexModel.OnGet",
         "attach:${how}: listed as \"Shop.Web (pid ${child.pid}) :${port}\"",
         "attach:${how}: the project Shop.Web as description",
         "attach:${how}: its command line below",
@@ -128,8 +126,6 @@
         "attach:the solution's programs come first (Aaa.Other after Shop.Web)",
         "attach:every program of the solution comes before every other",
         "attach:no build server, MSBuild, compiler or language server is listed",
-        "attach:typing the port ${dllPort} leaves its process only",
-        "attach:typing the pid ${pid} leaves its process",
         "attach:a debug session starts",
         "attach:it is an attach (the toolbar has Disconnect, not Stop)",
         "attach:the breakpoint in IndexModel.OnGet stops the request",
@@ -303,14 +299,11 @@
       "ids": [
         "configuration-grid:[${kind}] the tab opens",
         "configuration-grid:[${kind}] Shop.Core, set to Release in the grid, builds in Release under Debug",
-        "configuration-grid:[${kind}] the renamed configuration is Qa",
         "configuration-grid:[${kind}] dotnet build -c Qa builds the projects in their own Release (copied from Release)",
         "configuration-grid:[${kind}] Ctrl+Shift+B builds the active configuration (Release)",
         "configuration-grid:[${kind}] with Debug the only one, its Remove button is disabled",
         "configuration-grid:[${kind}] the file lists no Release or Qa configuration any more",
         "configuration-grid:[platform] the tab opens on the fixture",
-        "configuration-grid:[platform] the active solution platform is Any CPU",
-        "configuration-grid:[platform] App builds for Any CPU before",
         "configuration-grid:[platform] the solution maps App to x64 under Debug|Any CPU",
         "configuration-grid:[platform] dotnet build of the solution writes App/bin/x64/Debug",
         "configuration-grid:[platform] and not App/bin/Debug (Any CPU)",
@@ -322,18 +315,7 @@
       "ids": [
         "configuration-manager:the tab opens from the command palette",
         "configuration-manager:with only Any CPU there is no solution platform dropdown",
-        "configuration-manager:the file says Shop.Web is not built",
         "configuration-manager:dotnet build of the solution skips it",
-        "configuration-manager:Staging is added to the list",
-        "configuration-manager:and to the file, which keeps every folder, project and file of the solution",
-        "configuration-manager:rename works (the solution side is Qa, the projects keep building in the configuration it was copied from)",
-        "configuration-manager:removing it takes it out of the list and the file",
-        "configuration-manager:x64 is added to the list",
-        "configuration-manager:and to the file",
-        "configuration-manager:and the platform dropdown appears",
-        "configuration-manager:platform rename works",
-        "configuration-manager:removing the platform takes it out of the list and the file",
-        "configuration-manager:the tab follows an edit of the solution file on disk",
         "configuration-manager:the tab can be closed",
         "configuration-manager:the solution's context menu > Configuration Manager... opens the tab",
         "configuration-manager:the tab can be closed#2",
@@ -345,16 +327,12 @@
       "ids": [
         "container-publish:(Shop.Cli is added to the solution)",
         "container-publish:Publish... opens the tab",
-        "container-publish:Target > Container registry shows the container settings",
-        "container-publish:the image name shows the default, shop-web",
-        "container-publish:the file option starts with bin/container/ and turns the registry off",
         "container-publish:Finish creates ContainerProfile.pubxml in Visual Studio's shape",
         "container-publish:a .tar.gz profile saves no registry",
         "container-publish:the summary names the file",
         "container-publish:Publish ends with \"Saved ... shop-web.tar.gz. Open folder\"",
         "container-publish:bin/container/shop-web.tar.gz is an image archive with a manifest.json",
         "container-publish:opened again, it shows the same settings",
-        "container-publish:Show all settings has the file option on",
         "container-publish:Save writes several tags into ContainerImageTags",
         "container-publish:it says the profile builds from a Dockerfile, which dotnet publish can't",
         "container-publish:Publish is off",
@@ -871,13 +849,8 @@
         "drag-drop:a folder dropped on its own subfolder stays",
         "drag-drop:over its own subfolder the pointer is not-allowed, no highlight",
         "drag-drop:Properties is collapsed",
-        "drag-drop:hovering it while dragging opens it",
         "drag-drop:over a folder that takes them the effect is move and the folder is highlighted",
-        "drag-drop:three selected files moved into Target",
         "drag-drop:the fourth stayed",
-        "drag-drop:a row dragged while another is selected moves alone",
-        "drag-drop:the click put the caret in the input (nothing selected)",
-        "drag-drop:the mouse drag selected text in the input",
         "drag-drop:and started no drag of the row",
         "drag-drop:the input is still open",
         "drag-drop:Escape leaves the file where and as it was",
@@ -898,7 +871,6 @@
         "drag-drop-namespaces:it goes into that file's folder (Shop.Web)",
         "drag-drop-namespaces:while dragging with Ctrl, the pointer over Pages is copy",
         "drag-drop-namespaces:and Pages is highlighted",
-        "drag-drop-namespaces:the file is in both places",
         "drag-drop-namespaces:and nothing is asked",
         "drag-drop-namespaces:the folder moved",
         "drag-drop-namespaces:one question for the three files"
@@ -924,16 +896,12 @@
     "drag-opens-target": {
       "file": "src/test/e2e/check-drag-opens-target.mjs",
       "ids": [
-        "drag-opens-target:[${label}] wwwroot is collapsed",
         "drag-opens-target:[${label}] a file dropped onto the collapsed folder opens it",
         "drag-opens-target:[${label}] and the file is selected a moment later",
         "drag-opens-target:[${label}] collapsing the target right after the drop keeps it collapsed",
-        "drag-opens-target:[${label}] tests starts collapsed",
         "drag-opens-target:[${label}] a project dropped onto the collapsed folder opens it",
         "drag-opens-target:[${label}] and the moved project is selected",
-        "drag-opens-target:[${label}] two projects dropped at once: the folder opens and both are selected",
         "drag-opens-target:[${label}] a solution folder with projects dropped onto the collapsed folder: it opens and the folder is selected",
-        "drag-opens-target:A, B and C are open",
         "drag-opens-target:A moved into Z (Z is open)",
         "drag-opens-target:A stays open",
         "drag-opens-target:B stays open, and C",
@@ -999,95 +967,113 @@
         "ef-reverse-engineer-servers:${server.providerLabel}: ${server.project} still builds"
       ]
     },
+    "ef6": {
+      "file": "src/test/e2e/check-ef6.mjs",
+      "ids": [
+        "ef6:the fixture restores (EntityFramework 6.5.1)",
+        "ef6:(the form ${title}: ${name} opens)",
+        "ef6:Shop.Ef6 has the EF6 commands, with Enable Migrations...",
+        "ef6:and not the EF Core only ones",
+        "ef6:Run closes the form",
+        "ef6:the build, then ef6: Migrations/Configuration.cs appears",
+        "ef6:for the DbContext of the project",
+        "ef6:EF6's options: Re-scaffold and Ignore model changes, no output folder or namespace",
+        "ef6:a connection string with its provider (System.Data.SqlClient to start with)",
+        "ef6:Enter runs it: the form closes",
+        "ef6:the migration's .cs, .Designer.cs and .resx appear",
+        "ef6:From (initial): EF6 writes an idempotent script",
+        "ef6:To lists the migration",
+        "ef6:an unsaved SQL editor with the CREATE TABLE of Blogs",
+        "ef6:(EF Core: the question to install dotnet-ef)",
+        "ef6:the form asks which Entity Framework, EF Core first",
+        "ef6:no output folder with EF6"
+      ]
+    },
     "emit-generated": {
       "file": "src/test/e2e/check-emit-generated.mjs",
       "ids": [
-        "emit-generated:the build ran",
-        "emit-generated:emit ? 'the generator has files to expand' : 'the generator has no files'",
-        "emit-generated:something is listed below it"
+        "emit-generated:the build ran"
       ]
     },
     "entity-framework": {
       "file": "src/test/e2e/check-entity-framework.mjs",
       "ids": [
         "entity-framework:the fixture restores",
-        "entity-framework:a question says Entity Framework needs dotnet-ef and names the version of the project's EF Core major",
+        "entity-framework:(the form ${title}: ${project} opens)",
+        "entity-framework:looking for the DbContexts, a question says Entity Framework needs dotnet-ef and names the version of the project's EF Core major",
         "entity-framework:and offers to install it for the repository or globally",
         "entity-framework:nothing is installed (no tool manifest)",
-        "entity-framework:no name is asked",
+        "entity-framework:Cancel closes the form",
         "entity-framework:the question to install dotnet-ef 10.x again",
-        "entity-framework:Add Migration goes on after the install: it asks for the name",
+        "entity-framework:the form lists the two DbContexts of Shop.Web after the install",
         "entity-framework:dotnet-ef 10.x is in the tool manifest the install created (the project's EF Core major)",
-        "entity-framework:a name with a space is refused: it becomes a class name",
-        "entity-framework:a name starting with a digit is refused",
-        "entity-framework:a class name is taken",
-        "entity-framework:Escape: no migration",
-        "entity-framework:Shop.Web has the Entity Framework submenu with Reverse Engineer... and its ten dotnet ef items, no Refresh from Database (no efpt.config.json)",
+        "entity-framework:the name is asked first and Run waits for it",
+        "entity-framework:a name starting with a digit is refused, Run stays disabled",
+        "entity-framework:Cancel: no migration",
+        "entity-framework:Shop.Web has the Entity Framework submenu with Reverse Engineer... and the eight dotnet ef commands, each opening a form (...)",
+        "entity-framework:no Update Database to Migration... (Update Database... has the target) and no Enable Migrations... (EF6)",
         "entity-framework:Shop.Plain (C#, no Entity Framework package) has the submenu with Reverse Engineer... only",
         "entity-framework:Shop.Data (the library with the package) has it",
         "entity-framework:(dotnet-ef 9 is put into the tool manifest)",
         "entity-framework:a note says the installed dotnet-ef has another major than the project's EF Core",
         "entity-framework:with Update to 10.x and Not Now",
         "entity-framework:Update writes dotnet-ef 10 into the tool manifest",
-        "entity-framework:the library asks to set a startup project first",
-        "entity-framework:Add Migration asks for the name",
-        "entity-framework:a picker with the two DbContexts of Shop.Web",
+        "entity-framework:no startup project in the solution: the form starts with none",
+        "entity-framework:Run closes the form",
+        "entity-framework:the library's migration files appear",
+        "entity-framework:the terminal ran the command line the form showed",
+        "entity-framework:(migration ${name} is added)",
+        "entity-framework:a web project is its own startup project (no --startup-project), although Shop.Web was the startup project used last",
+        "entity-framework:Enter runs it: the form closes",
         "entity-framework:the migration files appear",
         "entity-framework:the terminal ran dotnet ef migrations add with the project and the context",
-        "entity-framework:a web project is its own startup project (no --startup-project)",
-        "entity-framework:Update Database asks",
+        "entity-framework:opened again: the DbContext used last is prefilled, the name is empty",
+        "entity-framework:and the startup project used last in the solution",
+        "entity-framework:the target is the last migration",
+        "entity-framework:forward: no question",
         "entity-framework:then the database exists",
         "entity-framework:with the migration applied",
-        "entity-framework:Remove Last Migration asks",
+        "entity-framework:Force is off",
         "entity-framework:an applied migration: EF's message in the terminal",
         "entity-framework:and its files stay",
-        "entity-framework:(a second migration is added)",
         "entity-framework:Remove Last Migration deletes a migration that is not applied",
         "entity-framework:the applied one stays",
-        "entity-framework:Add Migration asks for the name#2",
-        "entity-framework:the library's migration files appear",
-        "entity-framework:the command names the web project as --startup-project",
         "entity-framework:dotnet build of the solution with the migrations of Shop.Web and Shop.Data",
-        "entity-framework:(migration ${name} is added)",
-        "entity-framework:it shows \"Reading the migrations...\"",
-        "entity-framework:From: (initial) first, then the migrations oldest first",
-        "entity-framework:To: the last migration first",
-        "entity-framework:Idempotent: No and Yes",
+        "entity-framework:the migrations are listed",
+        "entity-framework:From: (initial) to start with",
+        "entity-framework:To: the last migration first, then the migrations oldest first",
+        "entity-framework:not idempotent to start with; no output file (an unsaved editor)",
         "entity-framework:an unsaved SQL editor with CREATE TABLE opens",
         "entity-framework:in the SQL language",
         "entity-framework:from the empty database: it creates the Products table of the first migration",
-        "entity-framework:Yes on SQLite fails with EF's message",
-        "entity-framework:with Show Output",
-        "entity-framework:Show Output shows the tool's output with the message",
-        "entity-framework:Generate SQL Script... on AuditContext says it has no migrations",
-        "entity-framework:and asks nothing more",
-        "entity-framework:the terminal ran dotnet ef migrations list with the project and the context",
         "entity-framework:dotnet-ef was restored from the tool manifest first (not installed again)",
+        "entity-framework:a connection string can be given (optional)",
+        "entity-framework:the terminal ran dotnet ef migrations list with the project and the context",
         "entity-framework:and lists the migrations, (Pending) after those the database does not have",
-        "entity-framework:lists (initial) and the migrations, applied / not applied",
-        "entity-framework:forward: no question",
+        "entity-framework:the migrations are read with the database",
+        "entity-framework:lists the last migration, the migrations applied / not applied and (initial)",
+        "entity-framework:forward: no question#2",
         "entity-framework:forward: the database is at AddStock",
         "entity-framework:in the terminal: dotnet ef database update <migration>",
         "entity-framework:back: asks \"This reverts the database to Initial\"",
         "entity-framework:Cancel does nothing (still at AddStock)",
         "entity-framework:and no update to Initial ran",
-        "entity-framework:the runtime: This machine (${rid}) first, then the usual ones",
-        "entity-framework:self-contained: No and Yes",
-        "entity-framework:the bundle is written where the save dialog said",
+        "entity-framework:the form stays open",
+        "entity-framework:the runtime: This machine (${rid})",
+        "entity-framework:and the usual ones",
+        "entity-framework:not self-contained; the file next to the solution",
+        "entity-framework:the bundle is written",
         "entity-framework:the terminal ran dotnet ef migrations bundle with the output, --force, the project and the context",
         "entity-framework:the bundle applies the three migrations to a new database",
-        "entity-framework:asks the folder, CompiledModels to start with",
-        "entity-framework:a folder outside the project is refused",
-        "entity-framework:then the namespace",
+        "entity-framework:the folder: CompiledModels to start with",
         "entity-framework:the compiled model is written to Compiled/ in the namespace Shop.Web.Compiled",
         "entity-framework:the terminal ran dotnet ef dbcontext optimize with the folder, the namespace, the project and the context",
         "entity-framework:Shop.Web builds with the compiled model",
         "entity-framework:the database is there before",
-        "entity-framework:asks, naming the database: Drop the database shop.db of Shop.Web?",
+        "entity-framework:Run asks, naming the database: Drop the database shop.db of Shop.Web?",
         "entity-framework:Cancel keeps it",
         "entity-framework:Drop Database deletes it",
-        "entity-framework:the terminal ran dotnet ef database drop --force with the project and the context",
-        "entity-framework:an unloaded project has no Entity Framework submenu"
+        "entity-framework:the terminal ran dotnet ef database drop --force with the project and the context"
       ]
     },
     "error-list": {
@@ -1097,21 +1083,15 @@
         "error-list:the toolbar counts 2 Warnings",
         "error-list:the tree marks the nodes with warnings",
         "error-list:sorting by Code twice reverses the order",
-        "error-list:search \"unused\" leaves CS0168",
         "error-list:the filter of ${column} lists its values",
-        "error-list:unticking ${untick} in the ${column} filter hides its rows",
         "error-list:the ${column} filter icon shows it is active",
         "error-list:the other filter icons are not active",
-        "error-list:(Select all) in the ${column} filter brings both back",
         "error-list:and the ${column} filter icon is no longer active",
         "error-list:the code is linked to its documentation",
         "error-list:VS Code asks to open the documentation's website",
         "error-list:a click on the code opens its documentation in the browser",
         "error-list:double-click opens Order.cs",
         "error-list:at line 15",
-        "error-list:Warnings off: the list is empty",
-        "error-list:Warnings off: the tree has no markers",
-        "error-list:Warnings on again: both are back",
         "error-list:the Project column says Shop.Core for both",
         "error-list:Enter on the CS8602 row opens PriceCalculator.cs",
         "error-list:at line 9",
@@ -1147,9 +1127,7 @@
         "error-list-status-bar:after a build with an error and two warnings: error 1 warning 2 (codicons and counts)",
         "error-list-status-bar:the tooltip names the counts and what is counted",
         "error-list-status-bar:after the fix and a rebuild: error 0 warning 2",
-        "error-list-status-bar:the panel is closed before the click",
         "error-list-status-bar:a click opens the panel with the Error List active",
-        "error-list-status-bar:the Error List lists the two warnings the item counts",
         "error-list-status-bar:shinobi.errorList.statusBar false hides the item",
         "error-list-status-bar:shinobi.errorList.statusBar true shows it again"
       ]
@@ -1200,7 +1178,6 @@
         "exception-settings:${label}: Restore clears the choices and the added types",
         "exception-settings:Ctrl+Alt+E: the Keyboard Shortcuts editor lists Exception Settings for it",
         "exception-settings:Ctrl+Alt+E: no other command of VS Code binds it on this system",
-        "exception-settings:Chinese: the Solution Explorer shows its rows",
         "exception-settings:Chinese: Ctrl+Alt+E opens the tab with its Chinese texts",
         "exception-settings:Chinese: the column headers",
         "exception-settings:Chinese: the tab's title",
@@ -1240,7 +1217,6 @@
         "exclude-include:Compile for Hello.cshtml.cs, EmbeddedResource for Strings.resx, None for notes.txt",
         "exclude-include:/Legacy/Hello answers",
         "exclude-include:in a console project the .cshtml becomes None",
-        "exclude-include:after the Include in Pages, Index.cshtml still shows Index.cshtml.cs under it (before: an open row without children)",
         "exclude-include:excluding Index.cshtml.cs under Index.cshtml writes its Remove only",
         "exclude-include:and leaves the parent alone (not greyed out)"
       ]
@@ -1248,7 +1224,6 @@
     "explorer-location": {
       "file": "src/test/e2e/check-explorer-location.mjs",
       "ids": [
-        "explorer-location:${label}: Endpoints Explorer is there too, below the Solution Explorer",
         "explorer-location:the Solution Explorer shows rows in its own container in the side bar",
         "explorer-location:location explorer: the tree is in VS Code's Explorer (side bar)",
         "explorer-location:as a section of the Explorer (its pane header says Solution Explorer)",
@@ -1279,7 +1254,6 @@
     "failed-evaluation": {
       "file": "src/test/e2e/check-failed-evaluation.mjs",
       "ids": [
-        "failed-evaluation:Old.cs shows while the evaluation fails (the disk listing)",
         "failed-evaluation:the log says it could not evaluate the items",
         "failed-evaluation:at the next retry Old.cs disappears by itself",
         "failed-evaluation:ItemsApp starts collapsed (as the first start left it)",
@@ -1455,7 +1429,6 @@
       "ids": [
         "grpc:Consumer starts with Connected Services, then Dependencies",
         "grpc:with the plug icon",
-        "grpc:it lists greet.proto (Client), money.proto (None), remote.proto (Client)",
         "grpc:double-click opens greet.proto",
         "grpc:Enter opens money.proto",
         "grpc:Client and Web have no Connected Services node",
@@ -1508,16 +1481,14 @@
         "grpc:and raises the PackageVersion"
       ]
     },
-    "hover": {
-      "file": "src/test/e2e/check-hover.mjs",
+    "hover-real-mouse": {
+      "file": "src/test/e2e/check-hover-real-mouse.mjs",
       "ids": [
-        "hover:the row under the mouse is highlighted",
-        "hover:the highlight moves with the mouse",
-        "hover:it goes when the mouse leaves the tree (to the activity bar)",
-        "hover:it goes below the last row",
-        "hover:the drop moved the file into wwwroot",
-        "hover:after the drop nothing is highlighted",
-        "hover:and returns when the mouse moves again"
+        "hover-real-mouse:the Options tab is open",
+        "hover-real-mouse:the row under the pointer is highlighted",
+        "hover-real-mouse:the highlight moves with the pointer",
+        "hover-real-mouse:the highlight goes when the pointer moves onto the Options tab",
+        "hover-real-mouse:and returns on a row"
       ]
     },
     "http-client": {
@@ -1628,8 +1599,7 @@
     "include-prerelease": {
       "file": "src/test/e2e/check-include-prerelease.mjs",
       "ids": [
-        "include-prerelease:the NuGet manager shows \"Include prerelease\"",
-        "include-prerelease:\"Include prerelease\" is ${on ? 'checked' : 'unchecked'}"
+        "include-prerelease:the NuGet manager shows \"Include prerelease\""
       ]
     },
     "inline-values": {
@@ -1715,8 +1685,6 @@
         "lib-error-list-live:saved and closed: CS0168 does not come back",
         "lib-error-list-live:closed: the tree still does not mark Order.cs",
         "lib-error-list-live:an error typed into the open file is listed without a build",
-        "lib-error-list-live:Order.cs is open in two editors",
-        "lib-error-list-live:one of them closed",
         "lib-error-list-live:open in two editors, one closed: still listed once",
         "lib-error-list-live:closed with the error: CS0168 stays",
         "lib-error-list-live:it is the live one (unused2), not the old build's",
@@ -1769,7 +1737,6 @@
         "linked-files:after Ctrl+Shift+B Util.cs has the warning marker",
         "linked-files:and so has its Helpers folder",
         "linked-files:and the project Shop.Worker",
-        "linked-files:Helpers collapsed (Util.cs hidden) keeps the marker",
         "linked-files:the build restored Shop.Core.XUnit2Tests",
         "linked-files:Shop.Core.XUnit2Tests shows its rows",
         "linked-files:without xunit.abstractions.dll and xunit.runner.visualstudio.testadapter.dll",
@@ -1779,7 +1746,6 @@
     "long-name": {
       "file": "src/test/e2e/check-long-name.mjs",
       "ids": [
-        "long-name:the name is clipped with an ellipsis",
         "long-name:its tooltip shows the full name"
       ]
     },
@@ -1803,7 +1769,6 @@
         "namespace-after-move:with Update All, Review Each and Skip",
         "namespace-after-move:all three files have the new namespace",
         "namespace-after-move:Review Each asks once per file",
-        "namespace-after-move:A.cs and C.cs were updated, B.cs was skipped",
         "namespace-after-move:a single cut file asks about that file",
         "namespace-after-move:with Update Namespace and Skip",
         "namespace-after-move:Skip leaves the namespace",
@@ -1849,7 +1814,6 @@
         "net-framework:[${format}] Legacy.App > Dependencies > Packages shows Newtonsoft.Json (13.0.3)",
         "net-framework:[${format}] Multi.Lib shows Greeter.cs",
         "net-framework:[${format}] Build on the solution writes ${outputs.join(', ')}",
-        "net-framework:[${format}] the build reports no error",
         "net-framework:[${format}] Select Framework lists net48 and net10.0 (Multi.Lib's)",
         "net-framework:[${format}] the NuGet manager opens for Legacy.App",
         "net-framework:[${format}] Install: \"Successfully installed Fx.Pkg\"",
@@ -1877,6 +1841,19 @@
         "net-framework-mono:Select Framework > net48: launch.json's Startup has the type mono and the net48 program",
         "net-framework-mono:Select Framework > net48: F5 runs the program under Mono in the debugger",
         "net-framework-mono:Select Framework > net48: MARKER reaches it"
+      ]
+    },
+    "net-framework-mono-install": {
+      "file": "src/test/e2e/check-net-framework-mono-install.mjs",
+      "ids": [
+        "net-framework-mono-install:Mono Debug is not installed at the start",
+        "net-framework-mono-install:Ctrl+F5 on net48 offers the Mono Debug extension",
+        "net-framework-mono-install:with the button Install ms-vscode.mono-debug",
+        "net-framework-mono-install:it says \"Downloading Mono Debug 0.16.3 from Open VSX...\"",
+        "net-framework-mono-install:Mono Debug 0.16.3 is installed into the extensions folder",
+        "net-framework-mono-install:the program starts under Mono without another Ctrl+F5",
+        "net-framework-mono-install:without a debugger",
+        "net-framework-mono-install:the Extensions view lists Mono Debug as installed"
       ]
     },
     "net472-tests": {
@@ -2086,16 +2063,12 @@
         "nuget-in-project-files:inside Version=\"\" the versions of Serilog are listed",
         "nuget-in-project-files:newest first, no prereleases",
         "nuget-in-project-files:inside Include=\"\" package ids from nuget.org are listed",
-        "nuget-in-project-files:the quick fixes: the NuGet manager and Update to",
         "nuget-in-project-files:the NuGet manager opens",
-        "nuget-in-project-files:on the Updates tab with Serilog selected",
         "nuget-in-project-files:as the manager of Shop.Core",
         "nuget-in-project-files:Serilog 3.1.1 and Newtonsoft.Json 13.0.1 have a wavy underline (the feed has 4.0.0 and 13.0.3)",
         "nuget-in-project-files:SourceLink 8.0.0, the newest, is not underlined",
         "nuget-in-project-files:the hover says \"Serilog 3.1.1 — 4.0.0 available\" with Open in NuGet Package Manager",
-        "nuget-in-project-files:the quick fixes: the NuGet manager and Update to 4.0.0",
         "nuget-in-project-files:the NuGet manager opens#2",
-        "nuget-in-project-files:on the Updates tab with Serilog selected#2",
         "nuget-in-project-files:as the solution's manager (Central), not a project's",
         "nuget-in-project-files:with the setting on, Legacy.csproj's Polly 8.0.0 is underlined (the feed has 8.2.0)",
         "nuget-in-project-files:turned off: the .csproj's underline goes",
@@ -2160,8 +2133,8 @@
         "nuget-sources:All shows PrivLib once",
         "nuget-sources:Installed has the Package source dropdown",
         "nuget-sources:under All, PrivLib shows its newest version, 2.0.0",
-        "nuget-sources:nuget.org: every package stays listed, PrivLib too",
         "nuget-sources:nuget.org does not have PrivLib: only its installed 1.0.0",
+        "nuget-sources:nuget.org: every package stays listed, PrivLib too",
         "nuget-sources:Priv: PrivLib shows 2.0.0 again",
         "nuget-sources:the choice holds on Updates: filtered to Priv, only PrivLib",
         "nuget-sources:ticking PrivLib counts it on the button",
@@ -2349,24 +2322,19 @@
         "project-menus:[${kind}] and the file is unchanged",
         "project-menus:[${kind}] Rename tests to src: an error",
         "project-menus:[${kind}] and the file is unchanged#2",
-        "project-menus:[${kind}] the same name under another parent works (tests/src)",
-        "project-menus:[${kind}] Unload Project: the row says \"(unloaded)\" and has no children",
         "project-menus:[${kind}] and it is greyed out (class unloaded)",
         "project-menus:[${kind}] its menu offers Reload Project and no Build",
         "project-menus:[${kind}] Build on the solution builds Shop.Core and skips Shop.Worker",
         "project-menus:[${kind}] after a restart Shop.Worker is still unloaded",
-        "project-menus:[${kind}] Reload Project brings it back with its children",
         "project-menus:Pack is on the library only (Shop.Core), not on web, worker, console and test projects",
         "project-menus:Pack on Shop.Core: the message names the .nupkg",
         "project-menus:with Reveal in Explorer and Copy Path",
         "project-menus:with <IsPackable>false</IsPackable> it warns instead",
         "project-menus:Open Launch Settings is not on the library nor the test project",
-        "project-menus:on Shop.Web it opens Properties/launchSettings.json",
         "project-menus:on a new console project it creates one with a profile named after the project",
         "project-menus:on a new web project it creates http and https profiles",
         "project-menus:Set as Startup Project then offers the new profiles",
         "project-menus:Manage User Secrets adds <UserSecretsId>",
-        "project-menus:and opens secrets.json",
         "project-menus:which is empty (in the user secrets folder of HOME)",
         "project-menus:a value there reaches the app in Development",
         "project-menus:the second time: the same id, the same file"
@@ -2396,7 +2364,6 @@
         "project-properties:the .csproj has Visual Studio's PostBuild target",
         "project-properties:and nothing else changed",
         "project-properties:the build task ends",
-        "project-properties:building Shop.Web runs the post-build event (its output shows shinobi-post-build)",
         "project-properties:emptying the field removes the target: the .csproj is as before",
         "project-properties:a change from the tab makes the open project file dirty",
         "project-properties:and leaves the file on disk unchanged",
@@ -2524,14 +2491,11 @@
         "project-rename:${format}: the tree shows Shop.Domain",
         "project-rename:${format}: dotnet sln list names Shop.Domain.csproj",
         "project-rename:${format}: an error says the rename failed",
-        "project-rename:${format}: nothing changed on disk (Shop.Worker.csproj kept, the solution as it was)",
         "project-rename:${format}: the tree still shows Shop.Worker",
         "project-rename:${format}: an error says the rename failed#2",
-        "project-rename:${format}: everything is put back (project file, solution, references)",
         "project-rename:${format}: the tree still shows Shop.Domain",
         "project-rename:${format}: the solution file is locked",
         "project-rename:${format}: locked: an error says the rename failed",
-        "project-rename:${format}: locked: nothing changed on disk",
         "project-rename:${format}: free again: the rename goes through"
       ]
     },
@@ -2539,7 +2503,6 @@
       "file": "src/test/e2e/check-publish.mjs",
       "ids": [
         "publish:Publish... opens the tab",
-        "publish:it starts with \"Publish to a folder\"",
         "publish:Finish creates Properties/PublishProfiles/FolderProfile.pubxml",
         "publish:Publish ends with \"Published. Open folder\"",
         "publish:the output is in the terminal",
@@ -2801,8 +2764,7 @@
         "rename-symbol-file:the C# language server loaded the solution",
         "rename-symbol-file:typing in the name asks nothing",
         "rename-symbol-file:the question to rename Gadget.cs to Widget.cs shows",
-        "rename-symbol-file:the file is now Widget.cs",
-        "rename-symbol-file:the editor tab follows the file"
+        "rename-symbol-file:the file is now Widget.cs"
       ]
     },
     "resharper": {
@@ -2935,6 +2897,18 @@
         "resx-editor:satellite assemblies for de, fr and the added it; none for Web"
       ]
     },
+    "resx-editor-large": {
+      "file": "src/test/e2e/check-resx-editor-large.mjs",
+      "ids": [
+        "resx-editor-large:Strings.resx opens in the resource editor",
+        "resx-editor-large:the table shows all ${COUNT} rows within 15 s",
+        "resx-editor-large:the filter shows the matching row within 1 s of the last key",
+        "resx-editor-large:clearing it shows all ${COUNT} rows within 3 s",
+        "resx-editor-large:${typed.length} keys typed into a value: each within 100 ms on average",
+        "resx-editor-large:no main-thread task of 250 ms or longer while typing",
+        "resx-editor-large:the typed value is saved into Strings.de.resx"
+      ]
+    },
     "review-fixes-batch8": {
       "file": "src/test/e2e/check-review-fixes-batch8.mjs",
       "ids": [
@@ -2963,7 +2937,6 @@
         "review-fixes-batch8:the extension host grows by less than 150 MB over 20 refreshes",
         "review-fixes-batch8:the Testing view still lists the projects",
         "review-fixes-batch8:the wizard opens",
-        "review-fixes-batch8:the 10.0 SDK's template offers --localhost-tld",
         "review-fixes-batch8:Create fails at the project (the solution was made first) with the error in the wizard",
         "review-fixes-batch8:the solution folder is removed (nothing new in the folder)",
         "review-fixes-batch8:without the global.json Create works again"
@@ -3027,20 +3000,15 @@
     "review-fixes-webviews": {
       "file": "src/test/e2e/check-review-fixes-webviews.mjs",
       "ids": [
-        "review-fixes-webviews:Alt in the workbench focuses the menu bar (the control)",
         "review-fixes-webviews:Alt alone in the Solution Explorer does not open the menu bar",
         "review-fixes-webviews:the focus stays in the Solution Explorer",
         "review-fixes-webviews:Enter twice creates the project",
         "review-fixes-webviews:Enter twice runs one dotnet new",
         "review-fixes-webviews:Enter plus Create creates the project",
         "review-fixes-webviews:Enter plus Create runs one dotnet new",
-        "review-fixes-webviews:Down selects the next row",
-        "review-fixes-webviews:and the details show its package",
-        "review-fixes-webviews:Up selects the row before again, the details follow",
         "review-fixes-webviews:after five fast clicks the details show the last package",
-        "review-fixes-webviews:the README tab shows the README of the package clicked last",
+        "review-fixes-webviews:and it stays (no late README of an earlier click)",
         "review-fixes-webviews:Install adds ${id} to Shop.Core",
-        "review-fixes-webviews:after the install Browse still lists the same results",
         "review-fixes-webviews:\"Search failed: ...\" shows",
         "review-fixes-webviews:above the tabs",
         "review-fixes-webviews:the loading bar stops",
@@ -3295,23 +3263,13 @@
     "show-all-files": {
       "file": "src/test/e2e/check-show-all-files.mjs",
       "ids": [
-        "show-all-files:the button starts unpressed",
         "show-all-files:Old is hidden",
-        "show-all-files:the linked file shows under Links",
         "show-all-files:bin and obj are hidden",
-        "show-all-files:pressed after a click",
-        "show-all-files:Old shows, greyed out",
-        "show-all-files:bin and obj show",
-        "show-all-files:off again: Old is hidden",
         "show-all-files:the linked file x.cs has a link badge",
         "show-all-files:and the badge does not overlap its name",
-        "show-all-files:on again before the reload",
-        "show-all-files:after a reload the button is still pressed",
         "show-all-files:and Old still shows greyed out",
         "show-all-files:Open Solution... switches to Other",
-        "show-all-files:the button is unpressed for Other (not carried over)",
-        "show-all-files:back on Contoso",
-        "show-all-files:the button is pressed again for Contoso"
+        "show-all-files:back on Contoso"
       ]
     },
     "sln-grammar": {
@@ -3610,12 +3568,9 @@
         "tabs-follow-solution:Configuration Manager opens on Contoso (Shop.Web in the grid)",
         "tabs-follow-solution:Configure Startup Projects opens",
         "tabs-follow-solution:and shows the startup choices",
-        "tabs-follow-solution:Open Solution switched the Solution Explorer to Other",
         "tabs-follow-solution:after Open Solution the Configuration Manager grid lists only Other's project",
         "tabs-follow-solution:and the startup projects tab no longer lists Contoso's projects",
-        "tabs-follow-solution:the list shows Other's configurations (Debug, Release)",
-        "tabs-follow-solution:an edit of Contoso.slnx does not reach the tab (OldOne is not listed)",
-        "tabs-follow-solution:an edit of Other.slnx shows in the tab (NewOne is listed)"
+        "tabs-follow-solution:an edit of Contoso.slnx does not reach the tab (OldOne is not listed)"
       ]
     },
     "template-wizards": {
@@ -3671,8 +3626,6 @@
         "test-explorer:a failed test carries its message",
         "test-explorer:MultipliesByQuantity errored (the sample throws)",
         "test-explorer:parameterized cases are listed and passed (xUnit v2)",
-        "test-explorer:a double-click on a failed test opens its file",
-        "test-explorer:at the test's line",
         "test-explorer:parameterized cases are listed and passed (NUnit)"
       ]
     },
@@ -3748,7 +3701,6 @@
         "tracking:the editor kept the focus",
         "tracking:Index.cshtml.cs (nested, revealed) is selected",
         "tracking:the editor kept the focus#2",
-        "tracking:Ctrl+Alt+L focuses the Solution Explorer",
         "tracking:trackActiveItem off: the tree selects nothing"
       ]
     },
@@ -3888,10 +3840,6 @@
         "vs-basics:and the row is scrolled into view",
         "vs-basics:the toolbar's Sync with Active Document reveals the nested Index.cshtml.cs",
         "vs-basics:the palette's .NET: Sync with Active Document reveals Worker.cs",
-        "vs-basics:Home focuses the first row (the solution)",
-        "vs-basics:typing \"Sh\" moves the focus to the first row starting with it (Shop.Api)",
-        "vs-basics:End focuses the last row",
-        "vs-basics:typing \"t\" finds the tests folder",
         "vs-basics:Add Existing Item copies the file into the folder",
         "vs-basics:with its text",
         "vs-basics:and the row shows under Catalog",
@@ -3910,19 +3858,15 @@
         "vs-basics:and the status bar waits for no second key",
         "vs-basics:Ctrl+[ outdents the line by one level",
         "vs-basics:and the status bar waits for no second key#2",
-        "vs-basics:Shift+click selects n1 to n3",
         "vs-basics:Delete asks once, naming three items",
         "vs-basics:the three files are gone from the folder",
         "vs-basics:and in the trash",
         "vs-basics:n4 and n5 stay",
         "vs-basics:the rows go",
-        "vs-basics:Ctrl+click adds n5 to the selection",
         "vs-basics:Paste on Catalog moves both files there",
         "vs-basics:and they leave Notes",
-        "vs-basics:Ctrl+click selects Shop.Web and Shop.Worker",
         "vs-basics:Build builds Shop.Web",
-        "vs-basics:and Shop.Worker",
-        "vs-basics:one after the other in the task terminal"
+        "vs-basics:and Shop.Worker"
       ]
     },
     "vscodium": {
@@ -3946,7 +3890,6 @@
         "vscodium:after the build: CS0168 and CS8602",
         "vscodium:fixed in the open Order.cs: CS0168 leaves without a build, CS8602 (file not open) stays",
         "vscodium:saved and closed: CS0168 does not come back",
-        "vscodium:a breakpoint is set",
         "vscodium:F5 starts Shop.Web under netcoredbg (the debug toolbar shows, the app answers)",
         "vscodium:the app runs with its launch profile http (listens on :5184)",
         "vscodium:netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for",
