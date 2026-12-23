@@ -129,6 +129,7 @@ Stretch:
 4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks
 5. [ ] **Code Cleanup like Visual Studio** (S-M): cleanup profiles and sorting usings (today `dotnet format` with `.editorconfig`)
 6. [ ] **One build for all selected tests** (S-M) instead of one per test project
+7. [ ] **Jest to Vitest** (M, 2.3 or 2.5; decided 2026-12-23): the unit tests (about 1,100, the per-file `jest.mock('vscode')`) on Vitest, which Angular moved to as well; it brings a per-test `signal` (an `AbortSignal` aborted at the test's timeout, like xUnit v3's `TestContext.Current.CancellationToken`), so the tests that start `dotnet` or MSBuild pass it on and a timed-out test leaves no process behind. Until then a test that times out can leave its process running (Jest only reports open handles)
 
 Later:
 
