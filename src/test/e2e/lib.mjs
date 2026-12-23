@@ -51,8 +51,17 @@ setInterval(async () => {
     process.exit(1);
 }, 10000).unref();
 
+/** What a check ends itself when run-check.mjs ends it over its budget (async, done within BUDGET_CLEANUP_MS): processes that are not
+ *  below the check's own process, which run-check.mjs kills, e.g. Aspire's DCP, which detaches from the AppHost that starts it */
+const budgetCleanups = [];
+export const BUDGET_CLEANUP_MS = 40000;
+export function onBudget(cleanup) {
+    budgetCleanups.push(cleanup);
+}
+
 // run-check.mjs: the check's time budget (budgets.json) is used up. Say the part and the Playwright calls still waiting, take a
-// screenshot and exit; run-check.mjs then kills VS Code and what else the check started
+// screenshot, run the check's own cleanups (onBudget) and exit; run-check.mjs then kills VS Code and what else the check started
+// (it waits up to 60 s for this)
 if (process.send) {
     process.on('message', async message => {
         if (message?.type !== 'budget') return;
@@ -61,6 +70,11 @@ if (process.send) {
         console.log(`FAIL  time budget of ${message.minutes} min used up${currentPart ? ` in the part "${currentPart}"` : ''}; ${calls.length ? `waiting on ${calls.join(', ')}` : 'no Playwright call running'}`);
         const shot = join(shotsDir, `pw-budget-${(process.argv[1] ?? 'check').replace(/^.*[\\/]/, '').replace(/[^\w]+/g, '-')}.png`);
         await Promise.race([lastWindow?.screenshot({ path: shot, timeout: 15000 }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 20000))]).catch(() => {});
+        if (budgetCleanups.length) {
+            const done = Promise.allSettled(budgetCleanups.map(cleanup => Promise.resolve().then(cleanup)))
+                .then(results => results.filter(r => r.status === 'rejected').forEach(r => console.log(`      cleanup failed: ${r.reason?.message ?? r.reason}`)));
+            if (await Promise.race([done.then(() => true), new Promise(r => setTimeout(r, BUDGET_CLEANUP_MS))]) !== true) console.log(`      the cleanup did not finish in ${BUDGET_CLEANUP_MS / 1000} s`);
+        }
         process.exit(1);
     });
     process.channel?.unref(); // the channel must not keep a finished check running

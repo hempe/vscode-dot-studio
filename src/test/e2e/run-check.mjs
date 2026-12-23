@@ -98,12 +98,13 @@ const timer = setTimeout(async () => {
     console.log(`      last line it wrote (${Math.round((Date.now() - lastAt) / 1000)} s before): ${lastLine || '(none)'}`);
     // Taken now: a process whose parent is gone is no longer below the check
     const tree = descendants(child.pid);
-    // lib.mjs answers at once, says the part and the Playwright call it waits on and takes a screenshot, then exits (30 s at most);
-    // a check without lib.mjs does not answer
+    // lib.mjs answers at once, says the part and the Playwright call it waits on, takes a screenshot (20 s at most) and runs the check's
+    // own cleanup (onBudget, 40 s at most: check-aspire.mjs ends DCP, which is not below the check), then exits; a check without
+    // lib.mjs does not answer
     const answered = new Promise(resolve => child.on('message', message => message?.type === 'budget-taken' && resolve()));
     try { child.send({ type: 'budget', minutes }); } catch { /* channel gone */ }
     if (await Promise.race([answered.then(() => true), exited, new Promise(resolve => setTimeout(resolve, 3000))]) === true) {
-        await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 30000))]);
+        await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 65000))]);
     }
     kill([...new Set([...tree, ...descendants(child.pid)]), child.pid]);
     let left = tree;
