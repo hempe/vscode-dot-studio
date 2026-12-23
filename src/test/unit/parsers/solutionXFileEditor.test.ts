@@ -218,6 +218,32 @@ describe('SolutionXFileEditor', () => {
         });
     });
 
+    describe('removeProject (#130)', () => {
+        test('keeps every folder, also the one the project leaves empty (self-closing)', () => {
+            expect(SolutionXFileEditor.removeProject(sample, 'src/nested/Inner/Inner.csproj')).toBe(`<Solution>
+  <Folder Name="/Deep/" />
+  <Folder Name="/Deep/Deeper/" />
+  <Folder Name="/src/">
+    <File Path="src/README.md" />
+    <Project Path="src/Lib/Lib.csproj" />
+  </Folder>
+  <Project Path="App/App.csproj" />
+</Solution>
+`);
+        });
+        test('removes the build dependencies on it; a project left without children becomes self-closing', () => {
+            const crlf = '<Solution>\r\n  <Project Path="A\\A.csproj" />\r\n  <Project Path="B/B.csproj">\r\n    <BuildDependency Project="a/A.csproj" />\r\n  </Project>\r\n'
+                + '  <Project Path="C/C.csproj">\r\n    <BuildDependency Project="B/B.csproj" />\r\n    <BuildDependency Project="A/A.csproj"></BuildDependency>\r\n  </Project>\r\n</Solution>\r\n';
+            expect(SolutionXFileEditor.removeProject(crlf, 'A/A.csproj')).toBe('<Solution>\r\n  <Project Path="B/B.csproj" />\r\n'
+                + '  <Project Path="C/C.csproj">\r\n    <BuildDependency Project="B/B.csproj" />\r\n  </Project>\r\n</Solution>\r\n');
+        });
+        test('leaves a project in a comment alone and refuses a project that is not there', () => {
+            const commented = '<Solution>\n  <!-- <Project Path="A/A.csproj" /> -->\n  <Project Path="A/A.csproj" />\n</Solution>\n';
+            expect(SolutionXFileEditor.removeProject(commented, 'A/A.csproj')).toBe('<Solution>\n  <!-- <Project Path="A/A.csproj" /> -->\n</Solution>\n');
+            expect(() => SolutionXFileEditor.removeProject(sample, 'Missing/Missing.csproj')).toThrow('not found');
+        });
+    });
+
     describe('moveProject', () => {
         test('moves a root project to the end of a folder', () => {
             expect(SolutionXFileEditor.moveProject(sample, 'App/App.csproj', ['src'])).toBe(`<Solution>

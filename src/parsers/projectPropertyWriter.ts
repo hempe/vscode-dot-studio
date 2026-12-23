@@ -205,6 +205,19 @@ export function setTargetFrameworks(csprojText: string, frameworks: string[]): C
         }
     }
 
+    // Only the other tag declared: rename it on its own line (as Visual Studio does), instead of adding the new
+    // tag at the end of the group and removing the old one, which moved the line
+    const declared = (tag: string) => findOccurrences(scan, tag).filter(o => !o.inItemBlock && !o.conditioned && o.groupIndex !== -1);
+    const others = declared(otherTag);
+    if (declared(targetTag).length === 0 && others.length > 0) {
+        const last = others[others.length - 1];
+        const attributes = last.attributes.replace(/\s+$/, '');
+        const renamed = applyEdits(csprojText, [{ range: last.range, replacement: `<${targetTag}${attributes}>${escapeXmlText(values.join(';'))}</${targetTag}>` }]);
+        // Earlier duplicates of the other tag would still be declared
+        const cleaned = others.length > 1 ? removeProperty(renamed, otherTag) : undefined;
+        return { outcome: 'updated', text: cleaned && !isRefusal(cleaned.outcome) ? cleaned.text : renamed, line: last.line };
+    }
+
     const written = setProperty(csprojText, targetTag, values.join(';'));
     if (isRefusal(written.outcome)) {
         return written;

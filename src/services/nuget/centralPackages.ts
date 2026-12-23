@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { parseMsbuildJson, pathKey } from '../project/items/projectItems';
-import { PackageVersionSource } from './types';
+import { PackageVersionSource } from '../../types/nuget';
 
 /** Asked of MSBuild together with the project items: one evaluation per project answers both */
 export const PACKAGE_PROPERTIES = ['ManagePackageVersionsCentrally', 'DirectoryPackagesPropsPath', 'CentralPackageVersionOverrideEnabled', 'DirectoryBuildPropsPath'] as const;

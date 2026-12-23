@@ -39,6 +39,7 @@ jest.mock('../../../core/constants', () => ({
     isSystemPath: () => false,
 }));
 
+import { waitFor } from '@testing-library/react';
 import { Solution } from '../../../core/Solution';
 import { BuildConfiguration } from '../../../services/build/buildConfiguration';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
@@ -71,43 +72,42 @@ describe('Solution and the active configuration', () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+    // The projects' first evaluation is through
+    const loaded = () => waitFor(() => expect(evaluate).toHaveBeenCalledWith(api));
 
     it('evaluates the projects again when the configuration changes', async () => {
         solution = new Solution(file);
         await solution.ready;
-        await settle();
+        await loaded();
         evaluate.mockClear();
 
         await BuildConfiguration.set('Release');
-        await settle();
-        expect(evaluate).toHaveBeenCalledWith(api);
+        await waitFor(() => expect(evaluate).toHaveBeenCalledWith(api));
     });
 
     it('evaluates the projects again when the solution file changes their mapping (Configuration Manager mapped them anew)', async () => {
         solution = new Solution(file);
         await solution.ready;
-        await settle();
+        await loaded();
         evaluate.mockClear();
 
         fs.writeFileSync(file, '<Solution>\n  <Project Path="Api/Api.csproj">\n    <BuildType Solution="Debug|*" Project="Release" />\n  </Project>\n</Solution>\n');
         for (const handler of watchers.find(entry => watchesFile(entry.pattern, file))!.change) {
             await handler();
         }
-        await settle();
-        expect(evaluate).toHaveBeenCalledWith(api);
+        await waitFor(() => expect(evaluate).toHaveBeenCalledWith(api));
     });
 
     it('stops following the configuration when disposed', async () => {
         solution = new Solution(file);
         await solution.ready;
-        await settle();
+        await loaded();
         solution.dispose();
         solution = undefined;
         evaluate.mockClear();
 
         await BuildConfiguration.set('Release');
-        await settle();
+        await new Promise(resolve => setTimeout(resolve, 20)); // deliberate: checks that nothing is evaluated
         expect(evaluate).not.toHaveBeenCalled();
     });
 });

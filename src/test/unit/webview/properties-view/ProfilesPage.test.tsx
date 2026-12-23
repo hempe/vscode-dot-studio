@@ -175,6 +175,22 @@ describe('Debug page (launch profiles)', () => {
         expect(sent).toContainEqual({ type: 'setProfileFields', name: 'https', fields: { ...web.fields, environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Staging', FEATURE: 'on' } } });
     });
 
+    it('a value written and put back before the state comes is written back (#104)', () => {
+        const sent = setup();
+        const args = screen.getByLabelText('Command line arguments');
+        fireEvent.focus(args);
+        type(args, '--quiet', 'Enter');
+        type(args, '--verbose', 'Enter');
+        const env = screen.getByLabelText('Environment variables');
+        fireEvent.focus(env);
+        type(env, 'A=1');
+        fireEvent.blur(env);
+        fireEvent.focus(env);
+        type(env, 'ASPNETCORE_ENVIRONMENT=Development');
+        fireEvent.blur(env);
+        expect(requests(sent, 'setProfileFields').pop()).toEqual({ type: 'setProfileFields', name: 'https', fields: web.fields });
+    });
+
     it('two quick edits before the state comes back are both sent', () => {
         const sent = setup();
         fireEvent.click(screen.getByLabelText('Launch browser'));

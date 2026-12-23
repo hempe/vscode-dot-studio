@@ -2,10 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 import { cannotRun } from '../../testSupport/cannotRun';
 import { analyzerAssemblies, generatedFiles, parseAnalyzerQuery, queryAnalyzers, sourceGenerators } from '../../../../services/diagnostics/analyzers';
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
 describe('analyzers', () => {
     const msbuildOutput = JSON.stringify({

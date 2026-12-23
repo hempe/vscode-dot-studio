@@ -11,63 +11,23 @@ Before every pull request into master this page is brought up to date: finished 
 
 ## Next
 
-The small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)); automating the remaining entries of [manual-testing.md](manual-testing.md) is part of 1.6's tests:
+The small improvements (the rest are [issues labelled enhancement](https://github.com/hempe/vscode-dot-studio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)); the three entries of [manual-testing.md](manual-testing.md) a check could do are part of 1.8's tests:
 
 - [ ] NuGet manager: Update and Consolidate restore the whole solution once when more than one project changed; a project of the solution that cannot restore for its own reasons then shows as a failed update. To check on Acme.Core, and restore only the projects that changed if it gets in the way
-
-## 1.4.0 (stable, 2026-12-19)
-
-Done: 1.3 plus the fixes for the bugs found in it, see the [history](history.md#released-in-140-2026-12-19) and the [changelog](../CHANGELOG.md).
 
 ## Versions
 
 Odd minor versions bring features and go out as pre-releases; even ones are bug fixes only and go out as stable (decided 2026-12-17). Each feature passes the ship gate (its Playwright check on Linux and Windows, docs and image, zh-cn) before the next starts; what is not through the gate does not ship. 1.5 and 1.7 became one release, 1.5 (decided 2026-12-18); 1.7 was planned again on 2026-12-20 (below); 1.6 is bug fixes, like 1.4.
 
-Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release: architecture and tests) → 1.10 (stable) → 2.0 (stable, the public release) → features again from 2.1. Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
+Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one or two days for bug reports, then the even stable release with the fixes, then again one or two days before the next pre-release. So: 1.5 (pre-release) → wait → 1.6 (stable: 1.5's fixes) → wait → 1.7 (pre-release) → wait → 1.8 (stable) → 1.9 (pre-release: architecture and tests) → 1.10 (stable) → 2.0 (stable, the public release) → 2.1 (pre-release: .NET 11 support and the upstream fixes) → 2.2 (stable) → features again from 2.3 (decided 2026-12-22). Work on the next odd version goes on in parallel on its own branch; it only ships after the even release before it.
 
-## 1.5.0 (pre-release)
+## 1.6.0 (stable): left before it ships
 
-Every feature and every step before the release is done, see the [history](history.md#released-in-150-pre-release-done-2026-12-22). Left before it ships:
+Everything planned for 1.6 is done or moved (checked 2026-12-22 against the commits of `1.6`, the CHANGELOG and the issues), see the [history](history.md#released-in-160-stable-done-2026-12-22). What moved went to 1.8 below with the reason. Left before the release:
 
-- [ ] Manual checks only a person can do: the 1.5 entries of [manual-testing.md](manual-testing.md) (Visual Studio opening our container profiles, container publish to Docker Hub and with Podman only, the Aspire install command on Windows, Blazor WebAssembly in Edge or Chrome on Windows and macOS, ReSharper set up with a JetBrains account, ...); they don't hold the pre-release, a person ticks or removes them
-- [x] Screenshots and GIFs, last (done 2026-12-22: the full capture run, 55 images; the website's own images stay as in 1.4 for this pre-release, they come with 1.6): `capture.sh` has the 1.5 scenes `resx-editor`, `http-files`, `dotnet-tools`, `scaffolding`, `publish-container`, `nuget-block-updates` and `inline-values` (`tests-missing-runtime.png` exists too). No scene yet for Blazor WebAssembly debugging (run-and-debug.md "Blazor WebAssembly"), Aspire (the dashboard, F5 through the Aspire extension), the `.editorconfig` hint (code-analysis.md "From Ctrl+.") and the Testing view's "not built yet" after a project change (tests.md "When a test project changes")
-- [ ] The release: the PR into master, the GitHub release (pre-release), Open VSX, the Marketplace
-
-## 1.6 (stable: 1.5's fixes and tests, planned 2026-12-20)
-
-Like 1.4 after 1.3: no new features. 1.6.0 is 1.5 plus the fixes for what comes up in it, and the tests that make the next fix cheaper. The `1.6` branch is made from the `v1.5.0` tag when the first fix for a released bug comes; until 1.5.0 is out, fixes go into 1.5. Released one or two days after 1.5.0 at the earliest, once its reports are in.
-
-**First, before any other 1.6 branch** (asked 2026-12-21; every open branch touches these files, so right after 1.5.0 is merged)
-
-- [ ] **No more `scripts/spikes/`**: the Playwright checks are no spike any more (129 checks, `lib.mjs`, budgets, the runner, CI) and move with `git mv` to `src/test/e2e/`, next to `src/test/unit/`; the finished Roslyn spike's `lsp.mjs` (an LSP client for probing the C# server) moves to `scripts/tools/lsp-probe.mjs`, its README's result is in `docs/history.md` already. Every reference follows: the Playwright workflows, `.gitignore`, `capture.sh`, CLAUDE.md, DEVELOPER.md, the docs pages, the website, the fixture READMEs, comments in `src/`. Spikes from now on live on `probe/...` branches only, their results in `docs/`
-
-**Fixes**
-
-- [ ] **Every bug reported on 1.5.0** (GitHub issues labelled bug, "affects 1.5.0"): fixed test first, a check where the bug was in the UI, its CHANGELOG line with the issue link
-- [ ] **What the 1.5 round left open**: findings of the audits and the code review that were not fixed before 1.5.0, and the open bug issues it didn't reach (#68 VSTest Debug Test on Ubuntu, #70 Windows build tasks' cut paths, #86, #100, #101, #103, #104, #106, and the CI flakes #105, #114)
-- [ ] **What you find in the Contoso tour** (scripts/screenshots/sample/TOUR.md) that wasn't fixed before 1.5.0
-
-**Tests (the larger part, as in 1.4)**
-
-- [ ] **No flaky check**: the full Playwright run green three times in a row on Linux and Windows (debug-console on Linux and run-settings on Windows failed now and then in 1.5); a check that fails now and then gets its cause found, not a retry
-- [ ] **Full-surface audits for every area not audited in 1.5**: Solution Explorer, NuGet manager, refactorings, project Properties, Publish, Configuration Manager, Error List, Test Explorer, templates: every menu entry, button, option, message and error path driven through the UI and its result asserted (the 1.5 audit rules)
-- [ ] **docs/manual-testing.md down to what really needs a person** (another account, real hardware, Visual Studio on Windows): every entry a check can do becomes one
-- [ ] **Coverage of the 1.5 code**: line and branch coverage measured for what 1.5 added (whole project at 1.4: 88% lines, 81% branches), the gaps in error paths closed with unit tests
-- [ ] **A time budget per screenshot scene** (asked 2026-12-22): `scripts/screenshots/capture.sh` has only the queue's overall limit, so one hanging scene holds the whole 90-minute run; give each scene a budget (like the Playwright checks' `budgets.json`), and on expiry a screenshot of the window, the scene's last step, kill it and go on with the next scene, listing the failed ones at the end so only they are taken again
-- [ ] **Faster CI** ([#74](https://github.com/hempe/vscode-dot-studio/issues/74)): Jest sharded across runners and the slowest tests found, so a push gets its unit results in a few minutes
-
-**The architecture review's quick wins** (report: `docs/superpowers/plans/2026-12-20-architecture-review.md` on branch `docs/architecture-review`; a day or less each; the larger steps stay in 1.9)
-
-- [ ] **CI that means something**: of 381 runs since 2026-11-20, 66 failed, almost all on three unstable tests (`findAspireCli` mixing the host's path delimiter with a simulated Linux on Windows, fixed in 1.5 on 2026-12-22; the `centralPackageFiles` EBUSY test, the macOS machine-wide NuGet config tests); fixed so a red run is a real failure
-- [ ] **Tests that need dotnet are named so**, so a fast run (`npm run test:fast`) can leave them out
-- [ ] **Fewer merge conflicts in lists**: the l10n bundles kept sorted (a test checks it), `merge=union` for `CHANGELOG.md`
-- [ ] **A dependency-rule test** that only lets today's forbidden imports shrink (seeded with the current ones), like the webview-bundle test
-- [ ] **A first feature map** (`features.json`: which files belong to which feature) and `npm run affected`: the jest files and Playwright checks a diff needs, plus a small smoke set for the hub files
-- [ ] **Two cycles cut**: the message contract and `webview/nuget-view/shared.ts`, and `typeRefactoring` → `RefactoringPanel`
-
-**Release**
-
-- [ ] The same steps as every release: CHANGELOG, docs, screenshots last, the PR into master, the GitHub release (stable), Open VSX, the Marketplace
+- [x] **The website's `hotreload.gif`** (done 2026-12-22): retaken with Microsoft's .NET SDK 11.0.101 (Arch's source-built SDK crashes Hot Reload of net10 apps, #132); the edit now goes in front of the heading's `@Texts` and shows in the editor. Also retaken for #125's Update button: `nuget.gif`, `central-packages.gif`, `nuget-block-updates.png`
+- [ ] **CI on the pull request** (release branches run no CI since 2026-12-22): the unit tests on Linux, Windows and macOS, which is also the proof for [#74](https://github.com/hempe/vscode-dot-studio/issues/74) (Jest in three time-balanced shards per system, b0769b14: the run's Jest jobs should take a few minutes each), and the full Playwright run on Linux and Windows
+- [ ] The release: the PR into master, the GitHub release (stable), Open VSX, the Marketplace; at the release the bug issues fixed in 1.6 are closed with "fixed in 1.6.0"
 
 ## 1.7: the next Visual Studio parity step (decided 2026-12-20)
 
@@ -92,6 +52,21 @@ Stretch-stretch goal:
 5. [ ] **Packages per target framework** (L, hard and error prone, see "Per-framework packages" under On request): evaluate every framework of a multi-targeted project and show each framework's packages in the tree, the NuGet manager and the update confirmation; edits respect the conditions
 
 Before 1.7.0 ships: the same steps as for 1.5 (docs, every feature's whole surface in a check through the UI, the UI polish check in the default themes and Fili.VSCode2026 Dark, full Playwright run on Linux and Windows, code review, manual checks, screenshots last).
+
+## 1.8 (stable: 1.7's fixes, and what 1.6 left)
+
+Like 1.6 after 1.5: no new features, the fixes for what comes up in 1.7 and the tests that make the next fix cheaper. Moved here from 1.6 on 2026-12-22 (not done there; none of it held 1.6 back):
+
+- [ ] **What you find in the Contoso tour** (`scripts/screenshots/sample/TOUR.md`): the person's walk through the tour on 1.6 had not happened by 2026-12-22. If it happens before 1.6.0 ships, its findings are fixed there; otherwise the walk is done on 1.7 and its findings fixed here
+- [ ] **check-dotnet-watch on Windows CI** ([#114](https://github.com/hempe/vscode-dot-studio/issues/114), CI only, needs a repro): measured 2026-12-22, the rude edit's restart takes 4-5 s on Windows CI (9-11 s on Linux), so it is not slowness; in 2 of 6 Windows runs dotnet watch's rebuild failed with 2 errors in Shop.Generators (the sample's source generator; the line ends "...process.", likely a file in use) and then waited for "Fix the error to continue". The check now prints the whole terminal's error lines when it happens; next: read them in a failing run and report to dotnet/sdk if dotnet watch holds the generator's assembly
+- [ ] **Debug Test (VSTest) on GitHub's Ubuntu runner** ([#68](https://github.com/hempe/vscode-dot-studio/issues/68), CI only, needs a repro): the test host doesn't wait for the debugger; an expected failure in CI on Linux since 1.4, not reproduced elsewhere
+- [ ] **Windows build tasks' cut paths, the rest** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70)): 1.6 resolves `\Order.cs` when the file is directly in the project folder MSBuild names; a cut that also lost a subfolder (`Orders\Order.cs`) is still not found, the output doesn't say which subfolder. Needs a capture of the task's terminal output on Windows, or the fix upstream
+- [ ] **The code review's nit 19** (`docs/superpowers/plans/2026-12-22-review-1.5.md`): `turnedOffCSharpExtension` in `csharpExtensionCheck.ts` reads the default profile's `extensions.json`, so in another VS Code profile "installed but turned off" can be wrong. (Nit 17 stays as it is on purpose: `request` / `response` are `.http` syntax words.)
+- [ ] **The audits 1.6 did not reach**: Configuration Manager and Test Explorer, every menu entry, button, option, message and error path through the UI (1.6 audited the Solution Explorer, Configure Startup Projects, project Properties, Options, the NuGet manager, refactorings, Publish, the Error List and the templates)
+- [ ] **Three entries of manual-testing.md a check could do** (its section "A check could do it, not written yet"): Microsoft's Aspire extension's Install and Don't Ask Again in a variant of `check-aspire.mjs`; a new DbContext with PostgreSQL and SQL Server and a `net8.0` web project in `check-scaffolding.mjs`; Positron (a check like `check-vscodium.mjs`, or the keyword dropped)
+- [ ] **No flaky check**: the full Playwright run green three times in a row on Linux and Windows. Not measured in 1.6: release branches run no CI since 2026-12-22, so 1.6 gets one full run with its pull request; a check that fails now and then gets its cause found, not a retry (2.0 asks for the same)
+- [ ] **CI that means something**: a red run is a real failure. In 1.5 and 1.6: `findAspireCli` fixed (1.5), the central package files EBUSY test runs in real time (043b28bc), `captureScenes.test.ts` skipped on Windows like `capture.sh` (it failed in run 51138561664). Still to show: the share of red runs that are real failures, counted over the runs of 1.7 and 1.8 (macOS runs only for pull requests now)
+- [ ] **[#129](https://github.com/hempe/vscode-dot-studio/issues/129)** (an older Solution Explorer view's disposal drops the newer one's active-editor listener; not seen by a user): fixed on the `1.9` branch (c982b8d1), not in 1.6; ships with 1.9, or is picked into 1.8 if a user meets it
 
 ## 1.9: architecture and tests (decided 2026-12-20)
 
@@ -118,15 +93,16 @@ A big testing pre-release, no new features: the architecture review's plan and a
 - [ ] The test pyramid after 1.9: what the review found only Playwright or users caught (about 28 of 38 bugs could have been unit or contract tests) has fast tests; Playwright keeps what needs the real editor, SDK or C# extension
 - [ ] **Chained Playwright checks, one run per system** (asked 2026-12-21; design 2026-12-22: `docs/superpowers/plans/2026-12-22-chained-e2e-design.md` on branch `docs/architecture-review`, a main chain in 11 chapters from an empty folder to the UI sweep, side tours for other VS Code starts, checkpoints, assertion IDs so nothing is lost): today each of the 129 checks starts from nothing (copy the sample, start VS Code, wait for the C# server, restore and build) in its own CI job, 258 jobs that take about an hour behind GitHub's ~20 parallel jobs, most of it setup. Instead one VS Code per system works through the steps like a working day (open the solution, build, packages, refactorings, debugging, publish...), each step building on the one before. Needed so it doesn't become a row of dominoes: a failed step is recorded, the workspace goes back to a known point (a git reset of the copy) and the chain goes on; steps that change the machine (trusting the dev certificate, Docker, tool installs, another C# extension) are placed on purpose or in a short chain of their own; a result per step in the summary; a single step can still run on its own (its prerequisites set up first) for work on one feature. Measured before and after: run time per system and runner minutes
   - The scenario is written once and both are made from it (asked 2026-12-22): the steps (what to click, what should happen) produce `TOUR.md` for people and drive the chained run, so the manual tour is always tested and the test always readable. Starting point: the walk-through of `TOUR.md` the 1.5 tour agent wrote (branch `probe/chained-tour`)
+  - Screenshots and GIFs from the chain (asked 2026-12-22, instead of running `capture.sh` in parallel shards): the chain already reaches every feature in a real state, so it takes the README and docs images on its way (Playwright screenshots, recorded frames for the GIFs), replacing `capture.sh`'s second automation with xdotool and pixel positions (which 1.5's 22 px taller side bar broke for almost every scene); only images that changed need a look
 - [ ] Measured before and after: jest files a change in `Project.ts`/`Solution.ts` selects (131 of 438 today), CI time, the share of red CI runs that are real failures
 
-Bugs the review found go into 1.6: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
+Bugs the review found went into 1.6 and are fixed there: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
 
-## After 2.0: features on the cleaner base
+## 2.3 and later: features on the cleaner base
 
 - [ ] **Docker launch profiles** (moved from 1.7 on 2026-12-22, "we don't ship half features"): started on branch `feature/1.7-docker-profiles` (F5/Ctrl+F5 in the container like Visual Studio's fast mode with netcoredbg, ports, environment, HTTPS, browser; Docker tested). Still to do before it ships: Podman actually run (the team uses it), `.dcproj` docker-compose projects, Stop keeping the container like Visual Studio. Was: **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
 
-The features planned for 1.9 until 2026-12-20, built after the public release (2.1 and later), faster on the new architecture:
+The features planned for 1.9 until 2026-12-20, built after the public release and 2.1 (2.3 and later; moved one step back on 2026-12-22), faster on the new architecture:
 
 1. [ ] **Publish to Azure App Service** (M-L), plus IIS Web Deploy and FTP: Visual Studio's most used publish targets for web apps (today Folder and container registry); the publish profile (`.pubxml`) Visual Studio writes, sign-in through the Azure account VS Code already has (or `az`), the app picked from a list
 2. [ ] **Diagnostic Tools window** (L): what Visual Studio shows beside every F5 session: live CPU, memory, GC and exceptions of the running app (`dotnet-counters`), a memory snapshot (`dotnet-gcdump`) and a CPU trace (`dotnet-trace`) at a click, with a readable view of the result
@@ -187,6 +163,15 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 - [ ] **The Marketplace upload automated** like Open VSX's (today by hand): needs a Marketplace token as a GitHub secret, your decision
 - [ ] **Outreach** with 2.0 (see the reach plan: sharing, not selling; plain and checkable): the drafts need your OK
 
+## 2.1: .NET 11 support and the upstream fixes (decided 2026-12-22)
+
+The first version after 2.0 (pre-release; 2.2 stable follows with its fixes). No new Visual Studio features: everything works on .NET 11 as it does on .NET 10, and the problems our users meet in the tools under us get fixed where they are, with a pull request or an issue upstream ("Upstream fixes we can contribute" below is its work list).
+
+- [ ] **.NET 11 everywhere we test .NET 10**: CI and the Playwright runs install the 11.0 SDK next to 8 and 10; the checks that write their own app target the SDK's own version again (today `check-exception-settings.mjs` prefers `net10.0` while a .NET 10 runtime is installed, because netcoredbg crashes on Arch's .NET 11 runtime); the templates, scaffolders, EF, Aspire, Blazor and test checks run on .NET 11 projects
+- [ ] **Debugging .NET 11 apps with netcoredbg**: the crash on Arch's source-built runtime 11 (its DAC, `libmscordaccore.so`; issue for Arch's `dotnet-core` package, netcoredbg [#165](https://github.com/Samsung/netcoredbg/issues/165)); runtime async: `next` over a suspending `await` stops in the caller (netcoredbg [#266](https://github.com/Samsung/netcoredbg/issues/266))
+- [ ] **dotnet watch and Blazor on .NET 11**: the SDK 11 watch crash outside Debug and the Blazor Gateway left running (both in the list below)
+- [ ] **The upstream list worked through**: each entry below gets its pull request or issue upstream, with our workaround removed once a fixed version ships; the posts need your OK
+
 ## Upstream fixes we can contribute
 
 Problems in the C# extensions, their debuggers or the language server that our users meet. Not ours to fix in this repository, but ours to fix upstream with a pull request (decided 2026-12-17: "it can be our problem, and a nice one to fix for the project"). Each starts with a reproduction and an issue; posting needs the user's OK.
@@ -194,6 +179,7 @@ Problems in the C# extensions, their debuggers or the language server that our u
 - [ ] **vscrui's tab panels colour all their text with the badge foreground** (found 2026-12-20, [#82](https://github.com/hempe/vscode-dot-studio/issues/82)): themes with dark badge text make the whole tab area black on dark; we override it in our webview shell (1.5) — an upstream fix would use `--vscode-foreground` for the panel and keep the badge colour for the count badge only
 
 - [ ] **dotnet watch (SDK 11.0.101) crashes in any configuration but Debug** ([dotnet/sdk#57358](https://github.com/dotnet/sdk/issues/57358), open; found by the 1.4 gate, 2026-12-19): it logs "browser tools not supported" (`LogEvents.BrowserToolsNotSupportedByProjectSettings`, event id 1021) without a `MessageDescriptor` for it, and `MessageDescriptor.GetDescriptor` throws KeyNotFoundException. Start with dotnet watch in Release ends at once (docs/run-and-debug.md). The fix upstream: a descriptor for the event (or a lookup that falls back). The extension works around it since 1.4.0 ([#72](https://github.com/hempe/vscode-dot-studio/issues/72): `-property:EnableHotReloadInRuntimeConfigDevFile=true` outside Debug, `BROWSER_TOOLS_PROPERTY` in `hotReloadCommand.ts`); take that out when dotnet/sdk#57358 is fixed
+- [ ] **dotnet watch of a source-built SDK 11.0.101 crashes every `net10.0` app at start** ([#132](https://github.com/hempe/vscode-dot-studio/issues/132), dotnet/sdk, found 2026-12-22 on Arch's `dotnet-sdk 11.0.1.sdk101`; no upstream issue yet, draft in `docs/superpowers/upstream/dotnet-sdk-watch-agent-net10-source-build.md`): the startup hook `hotreload/net10.0/Microsoft.Extensions.DotNetDeltaApplier.dll` references `System.Runtime 11.0.0.0`, which a .NET 10 runtime can't load ("Exited with error code 134"). In source build only the agent's `net6.0` build is pinned to an old targeting pack; the `net10.0` one (`AgentTargetFrameworkV10`, since dotnet/sdk#52517) gets the live 11.0 pack. The fix upstream: pin it to the 10.0.0 targeting pack too (source-build-reference-packages has it). Microsoft's SDK is fine; documented in docs/run-and-debug.md (Hot Reload) with the workarounds
 - [ ] **.NET 11's Blazor Gateway outlives `dotnet run`** (dotnet/aspnetcore, package `Microsoft.AspNetCore.Components.Gateway` 11.0.1; [#80](https://github.com/hempe/vscode-dot-studio/issues/80), 2026-12-19): on Linux, when `dotnet run` is killed (Stop under Microsoft's C# extension's WebAssembly debugger), `blazor-gateway.dll` keeps running with the app's port; .NET 10's `blazor-devserver.dll` exits with it. The fix upstream: the Gateway exits with its parent, as the DevServer does. Check for an open issue first. Our workaround since 1.5: `orphanedDevServer.ts` stops it when the debugging session ends
 - [ ] **netcoredbg ignores `console`** (Samsung/netcoredbg, used by the Open VSX C# extension `muhammad-sammy.csharp`; found for [#20](https://github.com/hempe/vscode-dot-studio/issues/20), 2026-12-17): with `shinobi.debug.console` set to `externalTerminal` or `integratedTerminal` the app's input and output still go to the Debug Console and no console window opens, on Windows and Linux (Microsoft's debugger honours it). Likely needs DAP `runInTerminal` support in netcoredbg's launch, or the fork passing it through; `check-debug-console-open-vsx.mjs` asserts today's behaviour and flips when it is fixed
 - [ ] **netcoredbg: exception filters do not announce `supportsCondition`** (Samsung/netcoredbg `vscodeprotocol.cpp`; probe 2026-12-17): its "all" and "user-unhandled" filters take a condition (types, `!Type`) but VS Code greys out Edit Condition... because the filters don't say so; also readable labels ("All Exceptions", "User-Unhandled Exceptions"). Check for an open issue first; small
@@ -212,7 +198,7 @@ Problems in the C# extensions, their debuggers or the language server that our u
 Ideas and small things, one line each. Those with an issue: 👍 or comment there if you want it; we build what is asked for.
 
 - [ ] [#88](https://github.com/hempe/vscode-dot-studio/issues/88) Azure Functions in .NET Aspire Orchestrator Support (S-M; decided 2026-12-20): Visual Studio offers it on Functions projects too; registered with `builder.AddAzureFunctionsProject<...>()`, the `Aspire.Hosting.Azure.Functions` package and an Azure Storage resource
-- [ ] **Parked (decided 2026-12-17; not in 1.5, see After 2.0):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
+- [ ] **Parked (decided 2026-12-17; not in 1.5, see 2.3 and later):** [DotRush](https://github.com/JaneySprings/DotRush) (MIT: its own Roslyn language server and an open-source debugger, clrdbg) as a third choice next to the two C# extensions, before any language server or debugger of our own ([#27](https://github.com/hempe/vscode-dot-studio/issues/27), branch `dotrush`, nothing of it in releases yet):
   - **Probe done 2026-12-16** (results in `docs/superpowers/plans/2026-12-11-dotrush-dropin-check.md` on the `dotrush` branch): with small fixes on that branch it works as a backend in VS Code and VSCodium (the solution loads, errors in the tree and the Error List, F5 with the launch profile and breakpoints, Ctrl+F5, Attach to Process, debugging tests). In the way for C# web apps: no Razor (its owner declined it), our refactorings cannot run in its server, Sync Namespaces gets no edits, its own Test Explorer cannot be turned off (every test twice)
   - Not posted yet: the upstream asks listed in the probe's results (an extension-message request so our refactorings can run, a setting to turn off its Test Explorer, Sync Namespaces, project file watching, launch profile variables, its own picker and status bar item, and a setting to hide code actions as `dotnet.codeActions.exclude` does in the other two; posting needs the user's OK)
   - Soft dependency only, never `extensionDependencies` (decided 2026-12-11): each feature asks which C# extension is active what it can do, and menus hide what is missing
@@ -270,7 +256,7 @@ The extension needs a C# extension for the language server and the debugger (`co
 - Code navigation features that the C# extension already provides (Go to Definition, Find References, symbol search)
 - Task List (`// TODO` comments)
 - Visual Studio's Git integration (also git status in the Solution Explorer): VS Code's Source Control view and Explorer cover it
-- Publish targets other than a folder and a container registry (the container registry came in 1.5): Azure App Service, IIS Web Deploy and FTP are planned after 2.0 (above); profiles for them are listed but publish from Visual Studio
+- Publish targets other than a folder and a container registry (the container registry came in 1.5): Azure App Service, IIS Web Deploy and FTP are planned for 2.3 and later (above); profiles for them are listed but publish from Visual Studio
 - `dotnet-svcutil` limits, not ours to fix: updating a reference Visual Studio created changes the generator version in every type of `Reference.cs` (svcutil 8.0.0 instead of Visual Studio's 2.0.2), and it cannot read .NET Framework assembly references (`<Reference Include="System.ServiceModel" />`; remove them when porting before updating a reference)
 - Exclude From Project and Include In Project on old-style (non-SDK) projects, and Exclude for linked files: SDK-style projects only
 - Drag & drop from VS Code's Explorer or the file manager into the Solution Explorer: a webview gets no file paths from such drops

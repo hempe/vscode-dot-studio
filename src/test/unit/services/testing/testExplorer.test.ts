@@ -87,6 +87,7 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 import * as vscode from 'vscode';
+import { waitFor } from '@testing-library/react';
 import { NOT_BUILT, TestExplorer } from '../../../../services/testing/testExplorer';
 import { frame, MessageReader } from '../../../../services/testing/testingPlatformClient';
 import { replay as replayVsTest } from './vstestReplay';
@@ -342,18 +343,21 @@ describe('TestExplorer', () => {
 
         it('waits for the refresh in progress, so every test project runs', async () => {
             const other = '/repo/Y3/Y3.csproj';
+            const evaluating: string[] = [];
             const tests = explorer({
                 projects: () => [projectPath, other],
                 readProject: () => '<Project><ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup></Project>',
                 evaluate: async (p: string) => {
+                    evaluating.push(p);
                     if (p === other) {
-                        await new Promise(resolve => setTimeout(resolve, 50));
+                        await new Promise(resolve => setTimeout(resolve, 50)); // deliberate: the slow evaluation the run has to wait for
                     }
                     return { projectPath: p, targetPath: p.replace('.csproj', '.dll'), testingPlatform: true };
                 },
             });
             void tests.refresh(false);
-            await new Promise(resolve => setTimeout(resolve, 10));
+            // the refresh is under way: it evaluates the slow project
+            await waitFor(() => expect(evaluating).toContain(other));
 
             const [run] = mock.controller.profiles;
             await run.handler({ include: undefined, exclude: [] }, token);
@@ -930,7 +934,7 @@ describe('TestExplorer', () => {
             const tests = explorer({
                 projects: () => ['/repo/A/A.csproj', '/repo/B/B.csproj', '/repo/C/C.csproj'],
                 readProject: () => '<Project><ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup></Project>',
-                build: async () => { most = Math.max(most, ++running); await new Promise(resolve => setTimeout(resolve, 20)); running--; return true; },
+                build: async () => { most = Math.max(most, ++running); await new Promise(resolve => setTimeout(resolve, 20)); running--; return true; }, // deliberate: a build that takes a moment
             });
             await tests.refresh(true);
             expect(most).toBe(1);
@@ -968,7 +972,7 @@ describe('TestExplorer follows changes to test project files without a build', (
     const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) };
     /** Waits for the debounce (10 ms here) and the refresh it starts */
     const settle = async (tests: TestExplorer) => {
-        await new Promise(resolve => setTimeout(resolve, 60));
+        await new Promise(resolve => setTimeout(resolve, 60)); // deliberate: timers fire in order, so the 10 ms debounce has started its refresh before this one ends
         await (tests as any).refreshing;
     };
     const labels = () => {
@@ -1091,6 +1095,19 @@ describe('TestExplorer follows changes to test project files without a build', (
         expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
     });
 
+    // 1.5 review nit 20: the folder of a props file at a drive root (C:\) already ends with the separator; C:\\ matched nothing
+    it('a Directory.Build.props at the root of the drive re-evaluates every project', async () => {
+        const solution = changing();
+        solution.setProjects([projectPath, other]);
+        solution.setText(other, testPackage);
+        await solution.tests.refresh(false);
+        solution.evaluated.length = 0;
+
+        solution.tests.projectFilesChanged([path.join(path.parse(projectPath).root, 'Directory.Build.props')]);
+        await settle(solution.tests);
+        expect(solution.evaluated.sort()).toEqual(['Other', 'X3']);
+    });
+
     it('lists a project that got a test package, and drops one that lost it', async () => {
         const solution = changing();
         await solution.tests.refresh(false);
@@ -1140,12 +1157,12 @@ describe('TestExplorer follows changes to test project files without a build', (
     describe('a project file MSBuild cannot read (#77)', () => {
         const msbuildError = '/repo/X3/X3.csproj(3,3): error MSB4025: The project file could not be loaded. Line 3, position 3.\nsecond line';
         /** A test project whose file reads, then not (a saved typo), then again */
-        const breaking = (frameworks: string[] = []) => {
+        const breaking = (frameworks: string[] = [], cause?: 'timeout' | 'noDotnet') => {
             let broken = false;
             const solution = changing({
-                frameworks: async () => { if (broken) throw new ProjectReadError(msbuildError); return frameworks; },
+                frameworks: async () => { if (broken) throw new ProjectReadError(msbuildError, cause); return frameworks; },
                 evaluate: async (p: string, _configuration: string, framework?: string) => {
-                    if (broken) throw new ProjectReadError(msbuildError);
+                    if (broken) throw new ProjectReadError(msbuildError, cause);
                     return { projectPath: p, targetPath: `/repo/X3/bin/Debug/${framework ?? 'net10.0'}/X3.dll`, testingPlatform: true, ...(framework ? { targetFramework: framework } : {}) };
                 },
             });
@@ -1169,6 +1186,19 @@ describe('TestExplorer follows changes to test project files without a build', (
             expect(item.description).toBe(reason);
             expect(outline(item.children)).toEqual(tests);
             expect(solution.built).toEqual([]);
+        });
+
+        // 1.5 review nit 21: not "The project file cannot be read" when MSBuild timed out or dotnet is missing
+        it.each([
+            ['timeout', 'MSBuild did not answer within 60 seconds.'],
+            ['noDotnet', 'dotnet was not found: is the .NET SDK installed and on the PATH?'],
+        ] as const)('%s: says what happened', async (cause, reason) => {
+            const solution = breaking([], cause);
+            await solution.tests.refresh(false);
+            solution.setBroken(true);
+            solution.tests.projectFilesChanged([projectPath]);
+            await settle(solution.tests);
+            expect(mock.controller.items.get(projectPath).error).toBe(reason);
         });
 
         it('keeps every framework of a multi-targeted project', async () => {

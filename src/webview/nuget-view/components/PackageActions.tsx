@@ -1,8 +1,9 @@
 import React from 'react';
-import { LocalNuGetPackage } from '../shared';
+import { LocalNuGetPackage, ProjectInfo } from '../../../types/nuget';
 import { Button, Dropdown } from 'vscrui';
 import { logger } from '../../shared/logger';
 import { t } from '../../shared/i18n';
+import { installAction } from '../versionLabels';
 
 const log = logger('PackageActions');
 
@@ -16,7 +17,8 @@ interface PackageActionsProps {
     onInstallUpdate: (packageData: LocalNuGetPackage, projects: string[], version: string) => void;
     onUninstall: (packageData: LocalNuGetPackage, projects: string[]) => void;
     getVersionOptions: (pkg: LocalNuGetPackage) => Array<{ value: string; label: string }>;
-    installButtonText?: string;
+    /** The projects with their packages: Install or Update (#125) */
+    projects?: readonly ProjectInfo[] | null;
     totalProjects?: number; // To determine if we should show "from selected projects" text
     /** False for transitive packages: only the package that brings them in can be removed */
     canUninstall?: boolean;
@@ -34,11 +36,13 @@ export const PackageActions: React.FC<PackageActionsProps> = ({
     onInstallUpdate,
     onUninstall,
     getVersionOptions,
-    installButtonText = t('Install'),
+    projects,
     totalProjects = 1,
     canUninstall = true,
     onSetForProjectOnly
 }) => {
+    const version = selectedVersion || selectedPackage.currentVersion;
+    const action = installAction(selectedPackage, projects, selectedProjects, version);
     return (
         <div style={{
             background: 'var(--vscode-panel-background)',
@@ -74,11 +78,11 @@ export const PackageActions: React.FC<PackageActionsProps> = ({
                 <Button
                     style={{ width: '120px', justifyContent: 'center' }}
                     appearance="primary"
-                    disabled={selectedProjects.size === 0 || initializing || loading}
+                    disabled={selectedProjects.size === 0 || initializing || loading || action.disabled}
                     onClick={() => {
-                        if (!initializing && !loading) {
+                        if (!initializing && !loading && !action.disabled) {
                             const projectsList = Array.from(selectedProjects);
-                            const versionToInstall = selectedVersion || selectedPackage.currentVersion;
+                            const versionToInstall = version;
                             log.debug('Install/Update action:', {
                                 package: selectedPackage.id,
                                 version: versionToInstall,
@@ -88,7 +92,7 @@ export const PackageActions: React.FC<PackageActionsProps> = ({
                         }
                     }}
                 >
-                    {loading ? t('Installing...') : installButtonText}
+                    {action.update ? (loading ? t('Updating...') : t('Update')) : (loading ? t('Installing...') : t('Install'))}
                 </Button>
             </div>
 

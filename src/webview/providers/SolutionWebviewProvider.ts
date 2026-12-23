@@ -13,7 +13,7 @@ import { logger } from '../../core/logger';
 import { SolutionWebView } from './views/SolutionWebview';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 import { NodeIdString } from '../../types/nodeId';
-import { sendToUi } from '../nuget-view/shared';
+import { sendToUi } from './post';
 import { BackendCmd } from '../../types/commands/backend';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
@@ -84,6 +84,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     /** Solution folders to open again once the tree is rebuilt after a drop moved them (their ids changed with their path) */
     private _reopenFolders?: { readonly paths: string[][]; readonly until: number };
     private _dropToReveal?: { readonly drop: DropResult; readonly until: number; opened: boolean };
+    /** A file Add New Item created: selected once the tree has it (#124) */
+    private _createdToReveal?: { readonly path: string; readonly until: number };
     private get webview(): vscode.Webview | undefined {
         return this._view?.webview;
     }
@@ -114,11 +116,15 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                     }
                 }
                 const dropped = await this._revealDrop(solutionData);
+                const created = await this._findCreated(solutionData);
                 await this._sendSolutionData(solutionData);
 
                 this._cachedSolutionData = solutionData;
                 if (dropped.length > 0) {
                     sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false } });
+                }
+                if (created) {
+                    sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });
                 }
                 // Note: hideLoading is not needed here - the solutionData message handler
                 // will automatically set loading=false in useVsCodeApi.ts (line 388-389)
@@ -393,9 +399,9 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                             await vscode.commands.executeCommand('shinobi.internal.errorList.showScope', node.name, scope);
                         }
                     } else if (message.payload.action === 'addNewItem') {
-                        await handleAddNewItemAction(message.payload.nodeId);
+                        await handleAddNewItemAction(message.payload.nodeId, undefined, file => this._revealCreated(file));
                     } else if (message.payload.action === 'addNewItemAbove' || message.payload.action === 'addNewItemBelow') {
-                        await handleAddNewItemAction(message.payload.nodeId, message.payload.action === 'addNewItemAbove' ? 'above' : 'below');
+                        await handleAddNewItemAction(message.payload.nodeId, message.payload.action === 'addNewItemAbove' ? 'above' : 'below', file => this._revealCreated(file));
 
                     } else if (message.payload.action === 'addFolder') {
                         if (message.payload.data?.confirmed) {
@@ -780,6 +786,31 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             this._dropToReveal = undefined;
         }
         return revealed;
+    }
+
+    /**
+     * After Add New Item, like Visual Studio: the new file's folders open and the file gets selected (the editor keeps the
+     * focus). The file shows once its project has picked it up, so later rebuilds look for it, for a while.
+     */
+    private _revealCreated(file: string): void {
+        this._createdToReveal = { path: file, until: Date.now() + DROP_REVEAL_MS };
+        void this._triggerImmediateTreeRefresh('new item');
+    }
+
+    private async _findCreated(tree: ProjectNode[]): Promise<NodeIdString | undefined> {
+        const pending = this._createdToReveal;
+        if (!pending) {
+            return undefined;
+        }
+        if (Date.now() > pending.until) {
+            this._createdToReveal = undefined;
+            return undefined;
+        }
+        const nodeId = await SolutionExpansionService.revealPath(pending.path, tree, this._context);
+        if (nodeId) {
+            this._createdToReveal = undefined;
+        }
+        return nodeId;
     }
 
     /**

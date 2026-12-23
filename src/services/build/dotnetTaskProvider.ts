@@ -53,7 +53,7 @@ export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configu
         case 'clean': return ['clean', target, ...config, ...QUIET];
         case 'restore': return ['restore', target];
         case 'pack': return ['pack', target, ...config, ...QUIET, '-property:GenerateFullPaths=true'];
-        // The configuration only when the profile names it as Visual Studio's LastUsedBuildConfiguration (else the profile's own)
+        // The profile's configuration (Configuration, else LastUsedBuildConfiguration): without it dotnet publish takes Release (#123)
         case 'publish': return ['publish', target, `-property:PublishProfile=${profile}`, ...(container ? ['-target:PublishContainer'] : []), ...(configuration ? ['--configuration', configuration] : []), ...buildOptions, ...(publishDir ? [`-property:PublishDir=${publishDir}${publishDir.endsWith(path.sep) ? '' : path.sep}`] : []), ...QUIET, '-property:GenerateFullPaths=true'];
     }
 }
@@ -68,7 +68,7 @@ export function createDotnetTask(
     const projectBuild = sln(target) ? undefined : activeProjectBuild(target);
     const configuration = definition.configuration ?? projectBuild?.configuration ?? BuildConfiguration.active;
     const platform = projectBuild ? projectBuild.platform : BuildConfiguration.activePlatform;
-    const targetName = path.basename(target, sln(target) ?? path.extname(target));
+    const targetName = path.basename(target, path.extname(target));
     // Unloaded projects are left out of solution builds through a solution filter
     const buildTarget = sln(target) ? UnloadedProjects.buildTarget(target, SolutionService.getActiveSolution()?.projects.keys() ?? []) : target;
     const task = new vscode.Task(

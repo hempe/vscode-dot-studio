@@ -103,7 +103,7 @@ Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses 
 |---|---|
 | F2 | Rename |
 | Delete (macOS: Cmd+Backspace) | Delete or remove the node |
-| Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut and paste files and folders; a copy pasted into its own folder is named like in Visual Studio (`Program - Copy.cs`, then `Program - Copy (2).cs`) |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut and paste files and folders; a copy pasted into its own folder is named like in Visual Studio (`Program - Copy.cs`, then `Program - Copy (2).cs`); a folder cannot be pasted into itself or a folder inside it (a message says so, as in Visual Studio) |
 | Ctrl+[, S | Sync with Active Document (not while the cursor is in a text editor or the terminal, where Ctrl+[ is VS Code's Outdent Line and Escape; use the ⇄ button or the command palette there) |
 | Ctrl+K, Ctrl+E | [Code Cleanup](code-cleanup.md) of the open C# file (in the editor; the tree menu has it on solution, project, folder and file) |
 | Alt+Up / Alt+Down | Move Up / Move Down in the [F# compile order](#f-compile-order) (F# projects) |
@@ -181,7 +181,7 @@ A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens l
 
 ### Opening a solution or project file
 
-A `.sln`, `.slnx` or project file opened in VS Code without a folder (a double-click in your file manager, or `code App.slnx`) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project.
+A `.sln`, `.slnx`, `.slnf` or project file opened in VS Code without a folder (a double-click in your file manager, `code App.slnx`, or File > Open File... in an empty window) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project. Reopening the window closes its editors: when one has unsaved changes, you are asked first. The setting `shinobi.solution.openFolderOfFile` turns this off (the file then opens as text); without a folder, **Show Error List** and **Focus Solution Explorer** then say they need one, with a button that opens the file's folder.
 
 In a window that is already open, right-click a `.sln`, `.slnx` or project file in VS Code's Explorer > **Open in Solution Explorer**: the Solution Explorer switches to it the same way (a project with the solution that lists it, else as a temporary solution), without reloading the window.
 
@@ -244,6 +244,8 @@ Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the
 - **Not Now** asks again next time; **Don't Ask Again** never asks again for this solution in this workspace.
 
 There is no offer when a `.slnx` of the same name already exists.
+
+**Remove from Solution** edits either file as Visual Studio does: the project's entry, its configuration lines and the other projects' build dependencies on it go; solution folders stay, also empty ones and the one the project leaves empty. The rest of the file keeps its text, line ends and byte order mark.
 
 ## Unload and reload projects
 

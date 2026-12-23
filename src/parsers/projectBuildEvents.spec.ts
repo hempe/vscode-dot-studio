@@ -97,6 +97,14 @@ describe('setBuildEvent', () => {
         expect(result.text).toContain('<Exec Command="echo x" />\r\n');
     });
 
+    it('indents the Exec one level of the file deeper: a tab-indented file gets tabs, not two spaces after a tab', () => {
+        const tabs = none.replace(/^ {4}/mg, '\t\t').replace(/^ {2}/mg, '\t');
+        const result = setBuildEvent(tabs, 'pre', 'echo x');
+        expect(result.text).toContain('\n\t<Target Name="PreBuild" BeforeTargets="PreBuildEvent">\n\t\t<Exec Command="echo x" />\n\t</Target>\n');
+        const four = none.replace(/^ {4}/mg, '        ').replace(/^ {2}(?=<)/mg, '    ');
+        expect(setBuildEvent(four, 'pre', 'echo x').text).toContain('\n    <Target Name="PreBuild" BeforeTargets="PreBuildEvent">\n        <Exec Command="echo x" />\n    </Target>\n');
+    });
+
     it('changes only the Command of an existing target', () => {
         const text = project(`  <Target AfterTargets='PostBuildEvent' Name='PostBuild'>\n    <Exec Command='echo hi' WorkingDirectory="$(OutDir)" />\n  </Target>\n`);
         const result = setBuildEvent(text, 'post', "echo 'bye'");

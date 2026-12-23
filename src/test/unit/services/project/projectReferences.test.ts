@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -37,8 +37,6 @@ describe('project references', () => {
         await addProjectReferences(at('Web', 'Web.csproj'), [at('Web', 'Web.csproj')], run, of);
         expect(run).not.toHaveBeenCalled();
     });
-
-    const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? test : test.skip;
     withDotnet('real dotnet: adds the reference, and says why when the target frameworks do not fit', async () => {
         const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'project-references-')));
         try {

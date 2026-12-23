@@ -1,0 +1,9 @@
+{
+  "name": "shinobi-e2e",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@playwright/test": "1.64.1",
+    "playwright-core": "1.64.1"
+  }
+}

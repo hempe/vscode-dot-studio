@@ -12,6 +12,7 @@ jest.mock('vscode', () => {
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { waitFor } from '@testing-library/react';
 import { Project } from '../../../core/Project';
 import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { parseMsbuildItems } from '../../../services/project/items/projectItems';
@@ -395,7 +396,7 @@ describe('Project file tree with the item overlay', () => {
 
     const evaluatedAt = (at: number) => jest.spyOn(ProjectItemsService.instance, 'evaluatedAt').mockReturnValue(at);
     const scheduled = (project: Project) => jest.spyOn(project as unknown as { scheduleReevaluation(): void }, 'scheduleReevaluation');
-    const afterDebounce = () => new Promise(resolve => setTimeout(resolve, 500));
+    const afterDebounce = () => new Promise(resolve => setTimeout(resolve, 500)); // deliberate: only before checks that nothing (more) happens
 
     test('a folder read from disk with a file the item list lacks, newer than the evaluation, evaluates again (collapsed project opened)', async () => {
         withItems();
@@ -408,9 +409,10 @@ describe('Project file tree with the item overlay', () => {
         const names = (await project.getRootChildren()).map(child => child.name);
         // the cached list meanwhile: no flicker
         expect(names).not.toContain('Coupon.cs');
-        await afterDebounce();
-        expect(invalidate).toHaveBeenCalledWith(projectPath);
-        expect(evaluate).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+            expect(invalidate).toHaveBeenCalledWith(projectPath);
+            expect(evaluate).toHaveBeenCalledTimes(1);
+        });
     });
 
     test('a subfolder read from disk with a new folder of new files evaluates again', async () => {
@@ -473,9 +475,10 @@ describe('Project file tree with the item overlay', () => {
         fs.writeFileSync(path.join(dir, 'Coupon.cs'), '');
         expect((await project.getRootChildren()).map(child => child.name)).not.toContain('Coupon.cs');
         fired(project).mockClear();
-        await afterDebounce();
-        expect(run).toHaveBeenCalledTimes(2);
-        expect(fired(project)).toHaveBeenCalled();
+        await waitFor(() => {
+            expect(run).toHaveBeenCalledTimes(2);
+            expect(fired(project)).toHaveBeenCalled();
+        });
         expect((await project.getRootChildren()).map(child => child.name)).toContain('Coupon.cs');
         // Reading the root again after the new list (Old.cs is still unlisted and within the margin) evaluates no more
         await afterDebounce();
@@ -502,17 +505,17 @@ describe('Project file tree with the item overlay', () => {
         jest.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(300).mockReturnValue(undefined);
         const project = await newProject();
         await project.getRootChildren();
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(evaluate).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(evaluate).toHaveBeenCalledTimes(1));
         let version = 0;
         jest.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
         evaluate.mockImplementation(async () => { version = 1; return undefined; });
         fired(project).mockClear();
-        await new Promise(resolve => setTimeout(resolve, 600));
-        expect(evaluate).toHaveBeenCalledTimes(2);
-        expect(fired(project)).toHaveBeenCalled();
+        await waitFor(() => {
+            expect(evaluate).toHaveBeenCalledTimes(2);
+            expect(fired(project)).toHaveBeenCalled();
+        }, { timeout: 5000 });
         // no failure any more: no further retry
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise(resolve => setTimeout(resolve, 100)); // deliberate: checks that no retry follows
         expect(evaluate).toHaveBeenCalledTimes(2);
     });
 
@@ -545,11 +548,11 @@ describe('Project file tree with the item overlay', () => {
     test('dispose cancels a pending retry', async () => {
         jest.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(20).mockReturnValue(undefined);
         const project = await newProject();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: lets the first evaluation fail and schedule its retry
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
         project.dispose();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise(resolve => setTimeout(resolve, 100)); // deliberate: past the retry's 20 ms, checks that it does not run
         expect(evaluate).not.toHaveBeenCalled();
     });
 

@@ -1,7 +1,27 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { findProjectFolder, parseDotenv, environmentNames, environmentValues, findEnvironmentFile, flattenSecrets, loadEnvironments, userSecretsFile } from './environments';
+import { findProjectFolder, parseDotenv, environmentNames, environmentValues, findEnvironmentFile, flattenSecrets, loadEnvironments, userSecretsFile, userSecretsIdOf } from './environments';
+
+// 1.5 review nit 16: an unreadable folder or project next to http-client.env.json failed Send Request with a raw error
+describe('userSecretsIdOf', () => {
+    let root: string;
+    beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'usersecrets-')); });
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    it('the UserSecretsId of the project in the folder', () => {
+        fs.writeFileSync(path.join(root, 'Api.csproj'), '<Project><PropertyGroup><UserSecretsId> abc-123 </UserSecretsId></PropertyGroup></Project>');
+        expect(userSecretsIdOf(root)).toBe('abc-123');
+    });
+
+    it('none without a project, without the property, or when the folder or project cannot be read', () => {
+        expect(userSecretsIdOf(root)).toBeUndefined();
+        expect(userSecretsIdOf(path.join(root, 'missing'))).toBeUndefined();
+        // a folder named like a project: reading it fails (EISDIR)
+        fs.mkdirSync(path.join(root, 'Api.csproj'));
+        expect(userSecretsIdOf(root)).toBeUndefined();
+    });
+});
 
 describe('environments (http-client.env.json)', () => {
     const shared = JSON.stringify({

@@ -116,6 +116,53 @@ describe('Properties tab', () => {
         expect(sent.filter(r => r.type === 'setProperty')).toEqual([{ type: 'setProperty', tag: 'AssemblyName', value: 'Other' }]);
     });
 
+    it('a value written and cleared before the new state comes is written as cleared (#104)', () => {
+        const sent = setup(state({ properties: [{ tag: 'AssemblyName', origin: 'default', value: '', editable: true, canOverride: false }] }));
+        const field = screen.getByLabelText('Assembly name');
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Typed' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        // The extension's new state (AssemblyName = Typed) has not come yet
+        fireEvent.change(field, { target: { value: '' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(sent.filter(r => r.type === 'setProperty')).toEqual([
+            { type: 'setProperty', tag: 'AssemblyName', value: 'Typed' },
+            { type: 'setProperty', tag: 'AssemblyName', value: '' },
+        ]);
+    });
+
+    it('a value typed while MSBuild evaluates again (the field locked meanwhile) is written once it can be (#119)', () => {
+        const editable = { tag: 'PackageLicenseExpression', origin: 'default' as const, value: '', editable: true, canOverride: false };
+        const sent = setup(state({ properties: [editable] }));
+        page('Package');
+        const field = screen.getByLabelText('License expression') as HTMLInputElement;
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'MIT' } });
+        // Another field's change made the extension ask MSBuild again: undeclared fields are not verified until it answers
+        send({ type: 'state', state: state({ evaluation: 'pending', properties: [{ tag: 'PackageLicenseExpression', origin: 'unknown', value: '', editable: false, canOverride: true }] }) });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(field.value).toBe('MIT');
+        expect(sent.filter(r => r.type === 'setProperty' || r.type === 'overrideProperty')).toEqual([]);
+        // MSBuild answers: the field is the SDK's default again, and the typed value is written
+        send({ type: 'state', state: state({ properties: [editable] }) });
+        expect(sent.filter(r => r.type === 'setProperty')).toEqual([{ type: 'setProperty', tag: 'PackageLicenseExpression', value: 'MIT' }]);
+        fireEvent.blur(field);
+        expect(sent.filter(r => r.type === 'setProperty')).toHaveLength(1);
+    });
+
+    it('a value typed while MSBuild evaluates is dropped when the answer locks the field (inherited)', () => {
+        const editable = { tag: 'PackageLicenseExpression', origin: 'default' as const, value: '', editable: true, canOverride: false };
+        const sent = setup(state({ properties: [editable] }));
+        page('Package');
+        const field = screen.getByLabelText('License expression') as HTMLInputElement;
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'MIT' } });
+        send({ type: 'state', state: state({ evaluation: 'pending', properties: [{ tag: 'PackageLicenseExpression', origin: 'unknown', value: '', editable: false, canOverride: true }] }) });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        send({ type: 'state', state: state({ properties: [{ tag: 'PackageLicenseExpression', origin: 'inherited', value: 'Apache-2.0', editable: false, canOverride: true, inheritedFrom: { file: '/repo/Directory.Build.props', line: 3 } }] }) });
+        expect(sent.filter(r => r.type === 'setProperty' || r.type === 'overrideProperty')).toEqual([]);
+    });
+
     it('a new state does not overwrite what is being typed', () => {
         setup();
         const field = screen.getByLabelText('Assembly name') as HTMLInputElement;
@@ -260,6 +307,22 @@ describe('Properties tab', () => {
             fireEvent.change(field, { target: { value: '' } });
             fireEvent.blur(field);
             expect(sent).toContainEqual({ type: 'setBuildEvent', event: 'post', command: '' });
+        });
+
+        it('an event written and emptied before the new state comes is written as empty (#104)', () => {
+            const sent = setup();
+            page('Build');
+            const field = screen.getByLabelText('Pre-build event');
+            fireEvent.focus(field);
+            fireEvent.change(field, { target: { value: 'echo one' } });
+            fireEvent.blur(field);
+            fireEvent.focus(field);
+            fireEvent.change(field, { target: { value: '' } });
+            fireEvent.blur(field);
+            expect(sent.filter(r => r.type === 'setBuildEvent')).toEqual([
+                { type: 'setBuildEvent', event: 'pre', command: 'echo one' },
+                { type: 'setBuildEvent', event: 'pre', command: '' },
+            ]);
         });
 
         it('a conditioned event is read only, with its condition and the line in the project file', () => {

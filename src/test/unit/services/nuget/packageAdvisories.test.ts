@@ -3,7 +3,7 @@ jest.mock('../../../../services/nuget/dotnetCli', () => ({ ...jest.requireActual
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { advisorySourceArgs, mergeAdvisories, parseAdvisories, readProjectAdvisories, readTargetAdvisories } from '../../../../services/nuget/packageAdvisories';
-import { advisoryKey } from '../../../../services/nuget/types';
+import { advisoryKey } from '../../../../types/nuget';
 
 // As `dotnet list package --vulnerable|--deprecated --include-transitive --format json` writes them (SDK 10)
 const vulnerable = JSON.stringify({ version: 1, projects: [{ path: '/w/A.csproj', frameworks: [{ framework: 'net8.0',

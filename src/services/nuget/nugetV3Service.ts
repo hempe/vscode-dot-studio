@@ -1,6 +1,6 @@
 import { UnreachableWarnings } from './unreachableWarnings';
 import { logger } from '../../core/logger';
-import { NuGetPackage, PackageDependency, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from './types';
+import { NuGetPackage, PackageDependency, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
 import { VersionUtils } from '../shared/versionUtils';
 import { pickRegistrationUrl } from './httpBody';
 import { httpGet } from './httpGet';
@@ -191,7 +191,9 @@ export class NuGetV3Service {
         packageSource: PackageSource[],
     ): Promise<NuGetPackage | null> {
         const now = Date.now();
-        const cacheKey = `${packageId}`;
+        // Package ids are case-insensitive; the answer depends on the sources asked and their order (the first that has the
+        // package gives the details), so a lookup with other sources (another nuget.config, one feed only) is its own entry (#100)
+        const cacheKey = JSON.stringify([packageId.toLowerCase(), ...packageSource.map(source => [source.name, source.url, source.enabled, !!source.isLocal])]);
         const cached = this.packageCache.get(cacheKey);
         if (cached && (now - cached.timestamp) < 10 * 60 * 1000) { // 10 minutes cache
             log.debug(`Using cached package details for ${packageId}`);

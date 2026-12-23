@@ -74,27 +74,18 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
 
         clearClickTimeout();
 
-        // Set up debounced single click action
-        const timeout = setTimeout(() => {
-            log.debug(`Executing single click action for: ${node.name}`);
+        // Select and focus at once, as Visual Studio does: a key pressed right after the click (Ctrl+C, F2, Delete) acts on this
+        // row (#121; it waited 250 ms for a possible double click and acted on the row focused before)
+        onNodeClick(nodeIdentifier);
 
-            // If has children, expand/collapse AND focus the item
-            if (node.children?.length || node.hasChildren) {
+        // Expanding waits for a possible double click (which opens the file instead); folders open at once
+        if (node.children?.length || node.hasChildren) {
+            clickTimeout.current = setTimeout(() => {
                 log.debug(`Toggling expansion for: ${node.name}`);
                 onToggleExpand(nodeIdentifier, node.type);
-                // Also focus the item so it gets the blue border
-                log.debug(`Focusing expanded node: ${node.name}`);
-                onNodeClick(nodeIdentifier);
-            } else {
-                // If no children, select and focus the item
-                log.debug(`Node ${node.name} has no children, selecting it`);
-                onNodeClick(nodeIdentifier);
-            }
-
-            clickTimeout.current = null;
-        }, ['folder', 'solutionFolder', 'dependencyCategory', 'dependencies'].includes(node.type) ? 0 : 250); // 250ms delay to detect double clicks
-
-        clickTimeout.current = timeout;
+                clickTimeout.current = null;
+            }, ['folder', 'solutionFolder', 'dependencyCategory', 'dependencies'].includes(node.type) ? 0 : 250);
+        }
     };
 
     const handleDoubleClick = () => {

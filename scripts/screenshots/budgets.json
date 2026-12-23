@@ -1,0 +1,12 @@
+{
+  "default": 6,
+  "tests": 10,
+  "gif-central-packages": 15,
+  "gif-grpc": 10,
+  "gif-convert-cpm": 8,
+  "gif-entity-framework": 15,
+  "gif-fsharp-order": 8,
+  "gif-code-coverage": 12,
+  "site-hotreload": 8,
+  "site-coverage": 12
+}

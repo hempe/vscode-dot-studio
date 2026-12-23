@@ -38,12 +38,16 @@ To try your changes, press **F5** in VS Code with this launch configuration in `
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint (`eslint.config.mjs`): unawaited promises, hooks rules, `var`, `prefer-const`; CI runs it |
 | `npm test` | All Jest tests; `npx jest path/to/file.test.ts` or `npx jest -t "name"` for one |
+| `npm run test:fast` | The Jest tests without the ones that run the real dotnet CLI or MSBuild (minutes faster; CI runs all). A file of only such tests is named `*.dotnet.test.ts` or `*.msbuild.test.ts`; a single one in another file is `withDotnet(...)` (or `describeWithDotnet`) from `src/test/unit/testSupport/dotnet.ts`, never an own `dotnet --version` probe (`src/test/unit/build/dotnetTestNames.test.ts` checks it) |
 | `npm run build:server-extension` | Builds the refactorings that run inside the C# extension's language server, twice: `server-extension/Shinobi.Refactorings` (servers up to Roslyn 5.12) and `Shinobi.Refactorings.Roslyn513` (the same sources for Roslyn 5.13 and later, which changed the extension API); part of every build |
 | `npm run test:server-extension` | The xunit tests of the refactorings' C# code (`server-extension/Shinobi.Refactorings.Tests`, an in-memory workspace; CI runs it on all three systems) |
 | `npm run check:server-extension` | Loads the refactorings (`out/server-extension/Shinobi.Refactorings.dll` and the build for Roslyn 5.13 and later in `roslyn-5.13/`) into the real language server of the installed C# extension and asks every refactoring's handler on a small solution; prints the Roslyn version the server binds. Run `npm run build:server-extension` first; skipped when no C# extension is installed (`ROSLYN_SERVER` names a server). The workflow *C# extension check* runs it every night against the newest Microsoft C# extension (stable and pre-release) and the Open VSX one (`scripts/ci/fetch-csharp-server.mjs` downloads them) |
 | `npm run test:coverage` | The tests with a coverage report in `coverage/` (ignored by git) |
 | `npm run generate:menus` | Writes the context menus from `src/core/contextMenus.ts` into `package.json` and `docs/context-menus.md` (a test fails if you forget) |
+| `npm run affected [base]` | The jest test files and Playwright checks a change needs, from `features.json` (see "Which tests a change needs" below); `-- --fast` without the dotnet/MSBuild tests, `-- --files a.ts b.ts` for given files |
+| `npm run sort:l10n` | Sorts the translation files (`l10n/bundle.l10n*.json`, `package.nls*.json`) by key; kept sorted so that branches adding strings seldom conflict (a test fails when one is not sorted) |
 | `scripts/screenshots/capture.sh` | Captures the screenshots in `docs/images/` (see below) |
+| `node scripts/tools/lsp-probe.mjs <copy of the sample> [extension.dll]` | A minimal LSP client: starts the C# extension's Roslyn language server (`ROSLYN_SERVER`) on a copy of `scripts/screenshots/sample` and prints the code actions it offers in a file (`FILE`); see its header |
 
 ## Project structure
 
@@ -70,9 +74,9 @@ src/
 │   └── shared/             #   settings, single-flight, debounce, versions, own-write tracking, extension checks
 ├── types/                  # Webview ⇄ extension message types
 ├── webview/                # React UIs (Solution Explorer, NuGet manager, Error List, template wizard, Publish, Configuration Manager) and their providers
-└── test/unit/              # Jest tests; test/unit/services mirrors the services folders (a few sit next to sources as *.spec.ts)
+├── test/unit/              # Jest tests; test/unit/services mirrors the services folders (a few sit next to sources as *.spec.ts)
+└── test/e2e/               # Playwright checks that drive the real VS Code (see below)
 server-extension/           # C# refactorings loaded into the C# extension's Roslyn language server, their xunit tests
-scripts/spikes/playwright/  # checks that drive the real VS Code (see below)
 ```
 
 There are two webpack bundles: the extension (Node) and the webviews (browser). Webview code must not import `vscode` or Node modules, not even through shared files; a test builds the webview bundles to catch it. [CLAUDE.md](CLAUDE.md) describes the architecture in more detail.
@@ -81,11 +85,11 @@ There are two webpack bundles: the extension (Node) and the webviews (browser). 
 
 The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the split): the Solution Explorer's tree, the solution model, the build and F5 wiring, and the registration of every command, view and editor. The features used now and then are chunks of their own in `out/chunks/` (the panels, the NuGet manager and the NuGet client, the Test Explorer, the refactorings, the `.resx` editor, Manage .NET Tools, Entity Framework, service references, code cleanup, attach, Hot Reload, the `.http` client and Endpoints Explorer), loaded by webpack's `import()` the first time they are used. `src/features/loaders.ts` has one loader per feature (the `.http` client and Endpoints Explorer load from their own `entry.ts` in `src/features/`); on its first load a feature gets what it needs of the extension's context there (its `extensionUri`, the workspace state).
 
-- **Use a feature through `src/features/loaders.ts`,** never through a static `import` from the startup code: one static import puts the feature, and everything it imports, back into `extension.js`. `src/test/unit/build/webviewBundle.test.ts` builds the bundle and fails when a listed feature is in `extension.js`; add a new feature to its list.
+- **Use a feature through `src/features/loaders.ts`,** never through a static `import` from the startup code: one static import puts the feature, and everything it imports, back into `extension.js`. `src/test/unit/build/webviewBundle.test.ts` builds the bundle and fails when a listed feature is in `extension.js`, `dependencyRules.test.ts` names the import that pulls it in; add a new feature to the list in `src/test/unit/build/lazyFeatures.ts`.
 - **Commands register at activation, their code loads on the call:** an active extension whose contributed command is not registered answers "command not found". The refactorings' command ids are in `services/refactoring/refactoringCommands.ts` for that (a test compares them with the refactorings). The custom editors and the refactorings' code action provider are registered as small stand-ins that load the real one on the first call; the Test Explorer loads right after the activation in a workspace with .NET files (not inside it); NuGet in project files when a project or `Directory.*` file opens in an editor.
 - **Packaging:** `.vscodeignore` lets `out/chunks/*.js` into the `.vsix` (a test checks it); without them every lazily loaded feature fails.
 - The extension activates where .NET is: `workspaceContains` for solution and project files, the language of a solution or project file opened without a folder (`sln`, our `slnf` for solution filters, VS Code's `xml` for `.slnx` and project files), a `coreclr` or `dotnet-run` launch, and VS Code's implicit events for our commands, views, editors and task type. Not `onStartupFinished`: a window without .NET does not load the extension until one of its commands, views or editors is used.
-- `scripts/spikes/playwright/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory, in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
+- `src/test/e2e/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory, in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
 
 ## Conventions
 
@@ -93,20 +97,41 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 - **Documentation with the change.** A change users can notice updates its page in `docs/` in the same commit. Tests check that `docs/keyboard-shortcuts.md` lists every key binding and `docs/settings.md` every setting.
 - **Manual checks.** What unit tests can't cover goes into [docs/manual-testing.md](docs/manual-testing.md); an entry leaves the list once a Playwright check covers it or someone tried it in VS Code.
 - TypeScript is strict, with `noUnusedLocals`/`noUnusedParameters`: unused variables break the build.
+- **Import directions.** `src/test/unit/build/dependencyRules.test.ts` reads the imports of `src/` and fails on one that breaks a rule: webviews import no `vscode`/Node, no extension-host folders and no other webview; the host imports no webview code; `types/` imports only `types/`; services, the model, parsers and handlers import no panel; `core/` and `services/shared/` import no feature services; nothing the activation loads statically imports a feature of `lazyFeatures.ts`. The imports that broke a rule when the test came (1.6) are in `dependencyRules.baseline.json`, which may only shrink: fixing one fails the test until its line is taken out (`UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules` rewrites the file; check that the diff only removes lines).
+
+## Which tests a change needs
+
+`features.json` maps the repository to features (the Solution Explorer, NuGet, debug, refactorings, publish, ...; `core` for the model, shared code and types): for each one the files that belong to it (globs), its jest test files and its Playwright checks with their helper libraries. A file may be in several features. `npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files and prints the jest files and checks to run, with the command lines:
+
+- a changed source file selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources;
+- a changed test file or check selects itself; a helper of the checks (`lib-testing.mjs`) the checks of its feature;
+- a hub file (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs`, `package.json`, ...) adds a small smoke set (the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`);
+- a file of no feature is listed as such.
+
+`src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a jest test or a check belongs to no feature, or when a glob matches nothing (a renamed folder): put a new file into its feature, or into `core`. The full suite stays CI's job; `affected` is what to run before pushing.
 
 ## Checks in the real VS Code
 
-`scripts/spikes/playwright` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Each check has a time budget (`budgets.json`, about twice its slowest passing run): a check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit; `PW_BUDGET=<minutes>` overrides it for one run. Its [README](scripts/spikes/playwright/README.md) lists what each check covers.
+`src/test/e2e` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Each check has a time budget (`budgets.json`, about twice its slowest passing run): a check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit; `PW_BUDGET=<minutes>` overrides it for one run. Its [README](src/test/e2e/README.md) lists what each check covers.
 
 ## CI
 
-- **CI** (every push and pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux, Windows and macOS, then a `.vsix`.
+- **CI** (only three reasons, decided 2026-12-22: a push to master, a pull request into master, and by hand for a system we don't have locally before that pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux, Windows and macOS (by hand: the systems you pick), then a `.vsix`. On Linux and Windows, Jest runs as three parallel jobs (`Jest 1/3` .. `Jest 3/3`, `jest --shard=i/3`), on macOS as one (`Jest 1/1`: GitHub's hosted macOS runners are scarce, and three macOS shards per run often got none), next to a `Build` job per system (typecheck, lint, xunit, production build). The shards are split by running time, not by count: `scripts/ci/jestSequencer.js` reads the seconds of the slow files from `scripts/ci/jest-durations.json`; when the shards of a run drift apart by more than a minute, rewrite it from a full run (`npx jest --json --outputFile=jest.json`, then `node scripts/ci/jest-durations.js jest.json`). `npx jest --listTests --shard=1/3` shows a shard's files. Jest transpiles without type checking (`isolatedModules` in `jest.config.js`): type errors in tests show in `npm run typecheck`. A test that reaches `dotnet` through the code under test (not only through its own calls) is slow too: a launch.json test mocks MSBuild's `TargetPath` with `src/test/unit/testSupport/targetPath.ts`. Release branches (1.6, 1.7, ...) have no build of their own: a merge into one is gated locally (typecheck, lint, the tests `npm run affected` selects, the affected checks on Linux; Windows checks through Playwright CI only when the change can behave differently there).
 - **C# extension check** (every night): the refactorings in the language server of the newest Microsoft C# extension (stable and pre-release) and the Open VSX one.
 - **Playwright checks** (started by hand): every check above as its own job on Ubuntu and Windows.
 
 ## Screenshots
 
-`scripts/screenshots/capture.sh ["Theme"]` captures every image in `docs/images/` in a virtual display, so it doesn't disturb your desktop. Rerun it after UI or theme changes. It needs Linux with Xvfb, xdotool and ImageMagick (Arch: `pacman -S xorg-server-xvfb xdotool imagemagick`), `code-oss` or `code` (`CODE=code`), a C# extension and a built extension. `SCENES="nuget publish"` captures only some. The script describes each scene; it steers VS Code with clicks at fixed positions, so a layout change may need its coordinates adjusted.
+`scripts/screenshots/capture.sh ["Theme"]` captures every image in `docs/images/` in a virtual display, so it doesn't disturb your desktop. Rerun it after UI or theme changes. It needs Linux with Xvfb, xdotool and ImageMagick (Arch: `pacman -S xorg-server-xvfb xdotool imagemagick`), `code-oss` or `code` (`CODE=code`), a C# extension and a built extension. `SCENES="nuget publish"` captures only some. Each scene has a time budget (`scripts/screenshots/budgets.json`, minutes; `SCENE_BUDGET=<minutes>` or `SCENE_BUDGET="name=minutes ..."` overrides it for a run): a scene over it, or one whose command fails, gets a screenshot and its last steps in the log, is ended, and the run goes on with the next scene; at the end the log lists the failed scenes with the `SCENES=` to take only them again, and the run exits with 1. The log says after each scene how long it took (`(name: N s of B min)`), from which the budgets are set (about three times that). The script describes each scene; it steers VS Code with clicks at fixed positions, so a layout change may need its coordinates adjusted.
+
+## Merging
+
+Release and feature branches merge into each other often (1.5 into 1.6, master into both), and most conflicts are two branches adding lines at the same place of a list. Two things keep these away:
+
+- **`CHANGELOG.md` merges as a union** (`.gitattributes`): when both sides added entries to the same section, git keeps both sides' lines instead of stopping with a conflict. Look at the result once: when both sides changed the *same* entry, both versions stay, one under the other, and one has to go by hand.
+- **The translation files are sorted by key** (`npm run sort:l10n`, see above): a new key goes in its place, so two branches seldom add at the same spot.
+
+Union is only for the changelog. It never reports a conflict, it just keeps every line of both sides; in code that means a silently wrong file (a statement twice, both versions of a changed line). In the JSON files (`package.json`, the l10n bundles, `budgets.json`) it also breaks the file: two entries added at the end both lose or both get the comma the last entry needs, and a key changed on both sides is there twice, which `JSON.parse` takes without a word (the last one wins). `docs/roadmap.md` and `docs/history.md` are edited in place (ticks, entries moved between sections), so a union would keep both the old and the new version of a line. There a real conflict is the better outcome.
 
 ## Releasing
 

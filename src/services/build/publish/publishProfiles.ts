@@ -112,11 +112,12 @@ function targetOf(xml: string): PublishTarget {
 const configurationOf = (xml: string) => property(xml, 'Configuration') || property(xml, 'LastUsedBuildConfiguration') || 'Release';
 
 /**
- * The configuration `dotnet publish` must be told: a profile that names it only as LastUsedBuildConfiguration (Visual Studio
- * passes it to its build); undefined when the profile sets Configuration, which the command line reads itself
+ * The configuration `dotnet publish` must be told, as Visual Studio passes it to its build: the profile's Configuration, else its
+ * LastUsedBuildConfiguration; undefined when it names neither. The profile's Configuration alone is not enough: since .NET 8
+ * `dotnet publish` sets Release (PublishRelease) before it reads the profile, so a Debug profile published in Release (#123)
  */
 export function publishConfiguration(xml: string): string | undefined {
-    return property(xml, 'Configuration') ? undefined : property(xml, 'LastUsedBuildConfiguration') || undefined;
+    return property(xml, 'Configuration') || property(xml, 'LastUsedBuildConfiguration') || undefined;
 }
 
 /** The registry the SDK pushes to: RegistryUrl wins over ContainerRegistry (the SDK maps Visual Studio's RegistryUrl onto it) */

@@ -1,11 +1,11 @@
 import React from 'react';
 import { LoadingMessage } from '../../shared/LoadingBar';
-import { LocalNuGetPackage, ensureArray, formatAuthors } from '../shared';
+import { ensureArray, formatAuthors } from '../shared';
+import { LocalNuGetPackage, PackageAdvisory } from '../../../types/nuget';
 import { Checkbox } from 'vscrui';
 import { VersionUtils } from '../../../services/shared/versionUtils';
 import { isGlobal, versionLabel } from '../versionLabels';
 import { advisoryBadges } from '../advisoryView';
-import { PackageAdvisory } from '../../../services/nuget/types';
 import { t } from '../../shared/i18n';
 
 

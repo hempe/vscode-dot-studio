@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { withDotnet } from '../../testSupport/dotnet';
 
 const env = {
     workspacePath: '',
@@ -16,14 +16,14 @@ const env = {
     installed: { microsoftCSharp: false, aspireExtension: false },
     /** The AppHosts the Aspire hints were shown for */
     hintsShown: [] as string[],
+    /** VS Code's view of launch.json (configuration `launch`); undefined: not readable, nothing to wait for */
+    launchConfigurations: undefined as unknown,
 };
-
-const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 
 jest.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
-        getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : fallback }),
+        getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : key === 'configurations' ? env.launchConfigurations : fallback }),
     },
     window: {
         showWarningMessage: async (message: string) => { env.warnings.push(message); },
@@ -43,6 +43,12 @@ jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
     showAppHostHints: (projectPath: string) => { env.hintsShown.push(projectPath); },
 }));
 
+// The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
+jest.mock('../../../../services/debug/launch/targetFramework', () =>
+    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+
+import { waitFor } from '@testing-library/react';
+import { targetPathFromMsbuild } from '../../testSupport/targetPath';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 import { parseJsonc } from '../../../../core/jsonc';
 
@@ -58,6 +64,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         env.pickItems = undefined;
         env.configuration = 'Debug';
         env.console = undefined;
+        env.launchConfigurations = undefined;
         fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
         fs.mkdirSync(path.join(env.workspacePath, 'App'));
         projectPath = path.join(env.workspacePath, 'App', 'App.csproj');
@@ -106,6 +113,22 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         expect(fs.existsSync(`${launchJsonPath}.backup`)).toBe(false);
         expect(DebugConfigService.getStartupProject()).toBe(projectPath);
         expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+    });
+
+    // #105: F5 right after Set as Startup Project, before VS Code had read the new launch.json, got the C# extension's "Required assets" question
+    it('resolves only once VS Code has read the Startup configuration, after launch.json and tasks.json are written', async () => {
+        env.launchConfigurations = [];
+        let done = false;
+        const update = DebugConfigService.updateStartupConfiguration(projectPath).then(result => { done = true; return result; });
+        const deadline = Date.now() + 10000;
+        while (!(fs.existsSync(launchJsonPath) && /"Startup"/.test(fs.readFileSync(launchJsonPath, 'utf8'))) && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        expect(fs.readFileSync(tasksJsonPath, 'utf8')).toContain('StartupPreBuild');
+        await new Promise(resolve => setTimeout(resolve, 300)); // deliberate: checks that the update keeps waiting while VS Code has not read the Startup configuration
+        expect(done).toBe(false);
+        env.launchConfigurations = [{ name: 'Startup' }];
+        expect(await update).toBe(true);
     });
 
     it.each([
@@ -201,7 +224,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10));
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
 
@@ -216,15 +239,15 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
-        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10));
+        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+            await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
         await DebugConfigService.updateStartupConfiguration(projectPath);
 
         // Set as Startup Project waits for MSBuild before it writes; a refresh (the solution file changed) comes meanwhile
         const chosen = DebugConfigService.updateStartupConfiguration(other);
-        await new Promise(resolve => setTimeout(resolve, 20));
+        await waitFor(() => expect(asked.mock.calls.map(call => call[0])).toContain(other));
         await Promise.all([chosen, DebugConfigService.refreshStartupConfiguration()]);
 
         expect(DebugConfigService.getStartupProject()).toBe(other);
@@ -237,8 +260,8 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         let slow = false;
-        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
-            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10));
+        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+            await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
         // Other's files, as a git checkout or another editor writes them later
@@ -248,8 +271,9 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         // A refresh (the solution file was parsed) reads App and waits for MSBuild; the files are switched to Other meanwhile
         slow = true;
+        const before = asked.mock.calls.length;
         const refresh = DebugConfigService.refreshStartupConfiguration();
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(before));
         fs.writeFileSync(tasksJsonPath, otherFiles.tasks);
         fs.writeFileSync(launchJsonPath, otherFiles.launch);
         await refresh;
@@ -275,7 +299,12 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.writeFileSync(path.join(env.workspacePath, 'Directory.Build.props'),
             '<Project><PropertyGroup><UseArtifactsOutput>true</UseArtifactsOutput><AssemblyName>Renamed</AssemblyName></PropertyGroup></Project>');
 
-        await DebugConfigService.updateStartupConfiguration(projectPath);
+        targetPathFromMsbuild.enabled = true;
+        try {
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+        } finally {
+            targetPathFromMsbuild.enabled = false;
+        }
 
         const [config] = parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations;
         expect(config.program).toBe('${workspaceFolder}/artifacts/bin/App/debug/Renamed.dll');

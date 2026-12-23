@@ -1,6 +1,16 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { maskComments, scanEndpoints } from './endpointScanner';
+import { isBuildOutput, maskComments, scanEndpoints } from './endpointScanner';
+
+// 1.5 review nit 18: every build rewrote obj/*.cs and so refreshed the Endpoints tree
+describe('isBuildOutput', () => {
+    it.each(['/s/Api/obj/Debug/net10.0/Api.AssemblyInfo.cs', '/s/Api/bin/Debug/x.cs', 'C:\\s\\Api\\OBJ\\Api.GlobalUsings.g.cs'])('%s: yes', file => {
+        expect(isBuildOutput(file)).toBe(true);
+    });
+    it.each(['/s/Api/Controllers/TodoController.cs', '/s/Api/Api.csproj', '/s/objects/Item.cs', '/s/Api/Binders/X.cs'])('%s: no', file => {
+        expect(isBuildOutput(file)).toBe(false);
+    });
+});
 
 const fixture = path.join(__dirname, '../../__fixtures__/endpoints/TodoApi');
 const read = (file: string) => fs.readFileSync(path.join(fixture, file), 'utf8');
@@ -84,5 +94,52 @@ describe('scanEndpoints: controllers', () => {
     it('the line of an action is its method\'s', () => {
         const [endpoint] = scanEndpoints('[Route("r")]\npublic class AController : ControllerBase\n{\n    [HttpGet]\n    public int Get() => 1;\n}');
         expect(endpoint).toEqual({ method: 'GET', route: '/r', line: 4 });
+    });
+});
+
+describe('scanEndpoints: odd source', () => {
+    it('comments and strings that do not end, raw strings and escaped quotes do not hide or invent endpoints', () => {
+        // A /* in a raw string or after an escaped quote is text, not a comment that hides what follows
+        expect(short('var s = """\n /* "quoted" \n""";\napp.MapGet("/after-raw", () => 1);')).toEqual(['GET /after-raw']);
+        expect(short('var s = "a \\" /* b";\napp.MapGet("/after-escape", () => 1);')).toEqual(['GET /after-escape']);
+        expect(short('app.MapGet("/before", () => 1);\n/* app.MapGet("/open-comment")')).toEqual(['GET /before']);
+        expect(short('app.MapGet("/before", () => 1);\n// last line without a newline')).toEqual(['GET /before']);
+        // A raw string that never closes runs to the end: a // in it stays
+        expect(maskComments('x """ never // closed')).toBe('x """ never // closed');
+        expect(maskComments('"no end')).toBe('"no end');
+    });
+
+    it('a chain over several lines keeps its group prefix', () => {
+        expect(short('var api = app.MapGroup("/api");\napi\n    .MapGet("/a", () => 1);\napi.MapGroup("/v1")\n    .WithTags("x")\n    .MapPost("/b", () => 1);')).toEqual(['GET /api/a', 'POST /api/v1/b']);
+    });
+
+    it('a group route of "/" with an empty route is "/"', () => {
+        expect(short('app.MapGroup("/").MapGet("", () => 1);')).toEqual(['GET /']);
+    });
+});
+
+describe('scanEndpoints: controllers, the rest', () => {
+    it('[NonAction] is skipped; a class route with a leading / and [Route] on an action; an abstract controller has none', () => {
+        expect(short([
+            '[Route("/api/[controller]")]',
+            '[ApiController]',
+            'public class Things : ControllerBase {',
+            '  [NonAction] [HttpGet] public IActionResult Helper() => Ok();',
+            '  [HttpGet] [Route("all")] [Route("every")] public IActionResult List() => Ok();',
+            '  [HttpDelete("{id}")] public IActionResult Delete(int id) { var s = "}"; return Ok(); }',
+            '}',
+            'public abstract class BaseController : ControllerBase {',
+            '  [HttpGet("base")] public IActionResult Base() => Ok();',
+            '}',
+        ].join('\n'))).toEqual(['GET /api/Things/all', 'GET /api/Things/every', 'DELETE /api/Things/{id}']);
+    });
+
+    it('AcceptVerbs without a Route uses the action\'s [Route]; unknown verbs are skipped', () => {
+        expect(short([
+            '[Route("r")]',
+            'public class AController : ControllerBase {',
+            '  [AcceptVerbs("GET", "PROPFIND")] [Route("x")] public IActionResult X() => Ok();',
+            '}',
+        ].join('\n'))).toEqual(['GET /r/x']);
     });
 });

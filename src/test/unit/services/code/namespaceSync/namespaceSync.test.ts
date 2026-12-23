@@ -97,7 +97,7 @@ describe('syncNamespaces', () => {
         const { deps } = makeDeps({
             codeActions: async file => {
                 order.push(`start ${file}`);
-                await new Promise(r => setTimeout(r, file === '/a.cs' ? 20 : 0));
+                await new Promise(r => setTimeout(r, file === '/a.cs' ? 20 : 0)); // deliberate: the first file takes longer, the order must hold anyway
                 order.push(`end ${file}`);
                 return [];
             },

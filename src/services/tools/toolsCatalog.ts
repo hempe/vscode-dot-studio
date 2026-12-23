@@ -1,4 +1,4 @@
-import { isNuGetOrgUrl, NuGetPackage, PackageSearchOptions, PackageSource } from '../nuget/types';
+import { isNuGetOrgUrl, NuGetPackage, PackageSearchOptions, PackageSource } from '../../types/nuget';
 import { DotnetToolsState, ToolRow } from '../../types/dotnetTools';
 import { findToolManifests, InstalledTool, localToolsFromManifests } from './dotnetTools';
 import { toolCommandsFromNupkg } from './nupkgCommands';
@@ -85,4 +85,32 @@ export async function readToolCommands(id: string, version: string, sourceName: 
         }
     }
     return [];
+}
+
+/**
+ * The commands of tool versions, read once per id and version for a tab's life. A failed read (an error, or no commands: every tool
+ * has one, so the package was not downloaded) is not kept: the next question reads again. `clear` (Refresh) forgets them all.
+ */
+export class ToolCommandsCache {
+    private readonly entries = new Map<string, Promise<string[]>>();
+
+    get(id: string, version: string, load: () => Promise<string[]>): Promise<string[]> {
+        const key = `${id.toLowerCase()}@${version.toLowerCase()}`;
+        let commands = this.entries.get(key);
+        if (!commands) {
+            const read: Promise<string[]> = load().catch(() => []).then(result => {
+                if (result.length === 0 && this.entries.get(key) === read) {
+                    this.entries.delete(key);
+                }
+                return result;
+            });
+            commands = read;
+            this.entries.set(key, commands);
+        }
+        return commands;
+    }
+
+    clear(): void {
+        this.entries.clear();
+    }
 }

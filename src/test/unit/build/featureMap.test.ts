@@ -1,0 +1,121 @@
+// features.json maps every source file, jest test and Playwright check to a feature, so `npm run affected` (scripts/affected.js)
+// can pick the tests a change needs. A new file outside every feature's globs fails here: add it to its feature (or to core).
+import * as path from 'path';
+
+interface Feature { files?: string[]; jest?: string[]; checks?: string[] }
+interface FeatureMap { hubs: { files: string[]; smoke: { jest: string[]; checks: string[] } }; features: Record<string, Feature> }
+interface Selection { features: string[]; jest: string[]; checks: string[]; smoke: boolean; unmapped: string[] }
+
+const affected = require(path.join(__dirname, '../../../../scripts/affected.js')) as {
+    loadMap(): FeatureMap;
+    repoFiles(): string[];
+    select(changed: string[], map: FeatureMap, files: string[], options?: { fast?: boolean }): Selection;
+    isJestTest(file: string): boolean;
+    isCheck(file: string): boolean;
+    matches(file: string, globs: string[] | undefined): boolean;
+};
+
+describe('features.json', () => {
+    const map = affected.loadMap();
+    const files = affected.repoFiles();
+    const features = Object.values(map.features);
+    const inAnyFeature = (file: string, key: keyof Feature) => features.some(feature => affected.matches(file, feature[key]));
+
+    it('has a core feature and the repository files', () => {
+        expect(map.features.core).toBeDefined();
+        expect(files).toContain('src/extension.ts');
+    });
+
+    it('every source file belongs to a feature (or core)', () => {
+        const source = files.filter(file => file.startsWith('src/') && !file.startsWith('src/test/') && !file.startsWith('src/__fixtures__/') && !affected.isJestTest(file));
+        expect(source.length).toBeGreaterThan(300);
+        expect(source.filter(file => !inAnyFeature(file, 'files'))).toEqual([]);
+    });
+
+    it('every jest test file is a test of a feature', () => {
+        const tests = files.filter(affected.isJestTest);
+        expect(tests.length).toBeGreaterThan(300);
+        expect(tests.filter(test => !inAnyFeature(test, 'jest') && !inAnyFeature(test, 'files'))).toEqual([]);
+    });
+
+    it('every Playwright check is a check of a feature', () => {
+        const checks = files.filter(affected.isCheck);
+        expect(checks.length).toBeGreaterThan(50);
+        expect(checks.filter(check => !inAnyFeature(check, 'checks'))).toEqual([]);
+    });
+
+    it('every other file of the tests (helpers, check libraries, the runner) belongs to a feature or is a hub', () => {
+        const helpers = files.filter(file => file.startsWith('src/test/') && !affected.isJestTest(file) && !affected.isCheck(file) && !file.includes('/node_modules/'));
+        expect(helpers.filter(file => !inAnyFeature(file, 'files') && !inAnyFeature(file, 'jest') && !inAnyFeature(file, 'checks')
+            && !affected.matches(file, map.hubs.files))).toEqual([]);
+    });
+
+    it('every glob matches a file (no entry left behind by a rename)', () => {
+        const stale: string[] = [];
+        const check = (where: string, globs: string[] | undefined) => (globs ?? []).forEach(glob => {
+            if (!files.some(file => affected.matches(file, [glob]))) stale.push(`${where}: ${glob}`);
+        });
+        Object.entries(map.features).forEach(([name, feature]) => {
+            check(`${name}.files`, feature.files);
+            check(`${name}.jest`, feature.jest);
+            check(`${name}.checks`, feature.checks);
+        });
+        check('hubs.files', map.hubs.files);
+        check('hubs.smoke.jest', map.hubs.smoke.jest);
+        check('hubs.smoke.checks', map.hubs.smoke.checks);
+        expect(stale).toEqual([]);
+    });
+});
+
+describe('npm run affected', () => {
+    const map = affected.loadMap();
+    const files = affected.repoFiles();
+    const select = (...changed: string[]) => affected.select(changed, map, files);
+
+    it('a change in one feature selects that feature\'s tests and checks, not others', () => {
+        const result = select('src/services/resx/resxDocument.ts');
+        expect(result.features).toEqual(['resx']);
+        expect(result.jest).toContain('src/test/unit/webview/providers/ResxEditorProvider.test.ts');
+        expect(result.jest.filter(test => test.includes('/nuget'))).toEqual([]);
+        expect(result.checks).toEqual(['src/test/e2e/check-resx-editor-large.mjs', 'src/test/e2e/check-resx-editor.mjs']);
+        expect(result.smoke).toBe(false);
+    });
+
+    it('a co-located spec belongs to the feature of its folder', () => {
+        expect(select('src/features/httpClient/send.ts').jest).toContain('src/features/httpClient/send.spec.ts');
+    });
+
+    it('a changed test file or check selects itself', () => {
+        const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-grpc.mjs');
+        expect(result.jest).toEqual(['src/test/unit/services/resx/resxErrors.test.ts']);
+        expect(result.checks).toEqual(['src/test/e2e/check-grpc.mjs']);
+    });
+
+    it('a helper of the checks selects the checks of its feature', () => {
+        const result = select('src/test/e2e/lib-testing.mjs');
+        expect(result.checks).toContain('src/test/e2e/check-test-explorer.mjs');
+        expect(result.jest).toEqual([]);
+    });
+
+    it('a hub file adds the smoke set', () => {
+        const result = select('src/core/Solution.ts');
+        expect(result.smoke).toBe(true);
+        expect(result.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-activation.mjs', 'src/test/e2e/check-vs-basics.mjs']));
+        expect(result.jest).toContain('src/test/unit/build/webviewBundle.test.ts');
+    });
+
+    it('a translation selects the core tests that check translations', () => {
+        expect(select('l10n/bundle.l10n.zh-cn.json').jest).toContain('src/test/unit/core/i18nCoverage.test.ts');
+    });
+
+    it('--fast leaves out the tests that run dotnet', () => {
+        const all = affected.select(['src/services/project/items/projectItems.ts'], map, files);
+        const fast = affected.select(['src/services/project/items/projectItems.ts'], map, files, { fast: true });
+        expect(all.jest.some(test => test.endsWith('.msbuild.test.ts'))).toBe(true);
+        expect(fast.jest.some(test => test.endsWith('.msbuild.test.ts'))).toBe(false);
+    });
+
+    it('lists a file of no feature', () => {
+        expect(select('some/new/place.txt').unmapped).toEqual(['some/new/place.txt']);
+    });
+});

@@ -53,9 +53,9 @@ const formatEnvironment = (variables: Readonly<Record<string, string>>) =>
     Object.entries(variables).map(([key, value]) => `${key}=${value}`).join('\n');
 
 /** A text field of the profile: written on blur or Enter when it changed, Escape puts the value back */
-const ProfileText: React.FC<{ id: string; label: string; value: string; placeholder?: string; multiline?: boolean; refusal?: string; onCommit(value: string): void }> =
-    ({ id, label, value, placeholder, multiline, refusal, onCommit }) => {
-        const draft = useDraft(value, onCommit, multiline, refusal);
+const ProfileText: React.FC<{ id: string; label: string; value: string; placeholder?: string; multiline?: boolean; refusal?: string; normalize?(text: string): string; onCommit(value: string): void }> =
+    ({ id, label, value, placeholder, multiline, refusal, normalize, onCommit }) => {
+        const draft = useDraft(value, onCommit, multiline, refusal, normalize);
         const common = { id, placeholder, spellCheck: false, ...draft };
         return (
             <div className="pp-field">
@@ -111,12 +111,8 @@ const ProfileDetails: React.FC<{ profile: LaunchProfileEntry; fields: EditablePr
             {text('applicationUrl', t('App URL'), 'https://localhost:7001;http://localhost:5001')}
             <ProfileText id="profile-environment" label={t('Environment variables')} multiline refusal={refusal} placeholder="ASPNETCORE_ENVIRONMENT=Development"
                 value={formatEnvironment(fields.environmentVariables)}
-                onCommit={value => {
-                    const environmentVariables = parseEnvironment(value);
-                    if (formatEnvironment(environmentVariables) !== formatEnvironment(fields.environmentVariables)) {
-                        write({ ...fields, environmentVariables });
-                    }
-                }} />
+                normalize={value => formatEnvironment(parseEnvironment(value))}
+                onCommit={value => write({ ...fields, environmentVariables: parseEnvironment(value) })} />
             <ProfileCheck id="profile-dotnetRunMessages" label={t('Show dotnet run messages')} checked={fields.dotnetRunMessages}
                 onChange={dotnetRunMessages => write({ ...fields, dotnetRunMessages })} />
         </section>

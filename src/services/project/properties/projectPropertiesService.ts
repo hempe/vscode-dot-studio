@@ -441,13 +441,23 @@ export class ProjectPropertiesService {
         if (value !== undefined && /[\r\n]/.test(value)) {
             return fail('The value cannot contain line breaks.');
         }
-        const text = await this.readProject();
+        let text = await this.readProject();
         if (typeof text !== 'string') {
             return text;
         }
 
         // Classified again from the file as it is now: the page's copy can be stale
-        const status = this.classifyAll(text, this.currentEvaluation()).find(entry => entry.tag === tag)!;
+        let status = this.classifyAll(text, this.currentEvaluation()).find(entry => entry.tag === tag)!;
+        // Not verified because a write just before made MSBuild's answer stale (the page still showed the field editable):
+        // asked again, and decided on its answer instead of refusing
+        if (mode === 'set' && status.origin === 'unknown' && !this.io.isDirty(this.projectPath) && !this.evaluations.has(this.key())) {
+            await this.evaluate();
+            text = await this.readProject();
+            if (typeof text !== 'string') {
+                return text;
+            }
+            status = this.classifyAll(text, this.currentEvaluation()).find(entry => entry.tag === tag)!;
+        }
         const declared = this.declarationOf(text, tag).state !== 'none';
         if (mode === 'override' && declared) {
             return fail('{0} is already set in this project.', tag);

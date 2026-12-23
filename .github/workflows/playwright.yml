@@ -1,6 +1,6 @@
 name: Playwright checks
 
-# The Playwright checks of scripts/spikes/playwright (the real VS Code driven through its UI) on Linux and Windows, one job per check
+# The Playwright checks of src/test/e2e (the real VS Code driven through its UI) on Linux and Windows, one job per check
 # and system. Started by hand (Actions > Playwright checks > Run workflow); each check takes a few minutes.
 on:
   workflow_dispatch:
@@ -14,6 +14,10 @@ on:
         type: choice
         options: [both, ubuntu-latest, windows-latest]
         default: both
+      log:
+        description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace": the logs of every window are kept as an artifact (empty: none)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -33,11 +37,11 @@ jobs:
           CHECKS: ${{ inputs.checks }}
           OS: ${{ inputs.os }}
         run: |
-          if [ -z "$CHECKS" ]; then CHECKS=$(cd scripts/spikes/playwright && ls check-*.mjs); fi
+          if [ -z "$CHECKS" ]; then CHECKS=$(cd src/test/e2e && ls check-*.mjs); fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
           # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 8 minutes for the setup
           # (up to 5 min on Windows) and the screenshots; a hang in the setup then also ends early
-          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b scripts/spikes/playwright/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 8)}) | from_entries')" >> "$GITHUB_OUTPUT"
+          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b src/test/e2e/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 8)}) | from_entries')" >> "$GITHUB_OUTPUT"
           if [ "$OS" != windows-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
           if [ "$OS" != ubuntu-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
 
@@ -51,6 +55,7 @@ jobs:
       os: ubuntu-latest
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
+      log: ${{ inputs.log }}
 
   windows:
     needs: list
@@ -60,3 +65,4 @@ jobs:
       os: windows-latest
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
+      log: ${{ inputs.log }}
