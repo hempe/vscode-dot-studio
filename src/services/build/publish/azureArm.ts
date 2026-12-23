@@ -1,3 +1,4 @@
+import { t } from '../../../core/i18n';
 import { AzureWebApp, parseResourceId } from './azureProfiles';
 
 /** The part of a fetch Response the Azure calls read */
@@ -45,7 +46,7 @@ export function azureErrorMessage(body: string, status: number): string {
     } catch {
         // not JSON
     }
-    return body.trim().slice(0, 300) || `HTTP ${status}`;
+    return body.trim().slice(0, 300) || t('Azure answered HTTP {0}.', status);
 }
 
 async function armGet(client: AzureClient, url: string): Promise<any> {
