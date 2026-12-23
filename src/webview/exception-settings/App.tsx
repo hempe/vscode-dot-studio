@@ -246,7 +246,8 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                     <tr>
                         <th style={{ width: 1, whiteSpace: 'nowrap' }}>{t('Break When Thrown')}</th>
                         <th>{t('Exception')}</th>
-                        <th style={{ width: 1, whiteSpace: 'nowrap' }}>{t('Additional Actions')}</th>
+                        {/* not squeezed to its narrowest (width 1): its text then took three lines in a wide tab; it still wraps in a narrow one */}
+                        <th style={{ whiteSpace: 'nowrap' }}>{t('Additional Actions')}</th>
                     </tr>
                 </thead>
                 <tbody>

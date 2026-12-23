@@ -224,6 +224,16 @@ describe('activateHttpClient: Send request', () => {
         expect(await lastResponse()).toBe('# GET http://localhost:1/x\n# No response: connect ECONNREFUSED\n');
     });
 
+    it('a refused connection to localhost names the reason, not an empty one (Node reports an AggregateError without a message)', async () => {
+        const document = httpDocument(path.join(folder, 'a.http'), 'GET https://localhost:7280/x\n');
+        const refused = (address: string) => Object.assign(new Error(`connect ECONNREFUSED ${address}`), { code: 'ECONNREFUSED' });
+        // What Node's AggregateError carries (this build's lib has no AggregateError type): no message, the attempts in errors
+        mockSend.mockRejectedValue(Object.assign(new Error(''), { name: 'AggregateError', code: 'ECONNREFUSED', errors: [refused('::1:7280'), refused('127.0.0.1:7280')] }));
+        const feature = activateHttpClient(makeContext());
+        await feature.sendRequest(document.uri, 0);
+        expect(await lastResponse()).toBe('# GET https://localhost:7280/x\n# No response: ECONNREFUSED\n');
+    });
+
     it('a cancelled request aborts the send and shows nothing', async () => {
         const document = httpDocument(path.join(folder, 'a.http'), 'GET http://localhost/slow\n');
         mockSend.mockImplementation((_request, options: { signal: AbortSignal }) => new Promise((_resolve, reject) => {

@@ -990,7 +990,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredPackages}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No packages installed')}
                     loadingMessage={t('Loading installed packages...')}
                     selectedIndex={selectedIndex}
@@ -1127,7 +1128,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredUpdates}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No updates available')}
                     loadingMessage={t('Checking for updates...')}
                     selectedIndex={selectedIndex}
