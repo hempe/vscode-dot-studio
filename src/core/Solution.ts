@@ -3,9 +3,9 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
 import { SolutionFolderEditor, SolutionEditHost } from './solutionFolderEditor';
-import { renameProjectInSln, renameProjectInSlnx, retargetProjectReferences } from '../parsers/projectRename';
+import { retargetProjectReferences } from '../parsers/projectRename';
 import { SolutionFile, SolutionProject } from '../types/solution';
-import { ISolutionFileHandler, createSolutionFileHandler } from '../handlers';
+import { ISolutionEditor, ISolutionFileHandler, createSolutionFileHandler } from '../handlers';
 import { configurationProjectsOf, readConfigurationModel } from '../services/build/configurationManager/configurationManager';
 import { ConfigurationModel } from '../services/build/configurationManager/model';
 import { BuildConfiguration } from '../services/build/buildConfiguration';
@@ -20,9 +20,7 @@ import { FILE_GONE_MS } from './fileGone';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
 import { keepSolutionTextStyle } from '../services/shared/keepSolutionTextStyle';
-import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
-import { SolutionFileEditor } from '../parsers/solutionFileEditor';
-import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
+import { dotnetSlnAddHandles, projectFileKind } from '../parsers/projectKind';
 import * as crypto from 'crypto';
 
 /** A reload that read the solution file empty or half written (#32) reads it again after this long when no further event comes */
@@ -41,9 +39,6 @@ export interface SolutionFileItem {
     path: string;
     relativePath: string;
 }
-
-/** Line ending used by the file, so line-based edits don't mix CRLF and LF */
-const eolOf = (content: string) => content.includes('\r\n') ? '\r\n' : '\n';
 
 const log = logger('Solution');
 
@@ -135,13 +130,9 @@ export class Solution {
     /** What the folder editor needs of this solution */
     private editHost(): SolutionEditHost {
         return {
-            handler: () => this._handler,
             solutionFile: () => this._solutionFile,
             solutionPath: () => this._solutionPath,
-            isSlnx: () => this.isSlnx,
-            parse: () => this.parseSolutionFile(),
-            editSlnx: edit => this.editSlnx(edit),
-            editSlnLines: edit => this.editSlnLines(edit),
+            edit: change => this.edit(change),
             getSolutionItems: project => this.getSolutionItems(project),
         };
     }
@@ -390,7 +381,7 @@ export class Solution {
      * without its root does not parse), or no project at all while the solution has some (taken on the retry: every project removed)
      */
     private incompleteReason(text: string, file: SolutionFile): 'no header' | 'no projects' | undefined {
-        if (!this.isSlnx && !text.includes('Microsoft Visual Studio Solution File')) {
+        if (this._handler.missingHeader(text)) {
             return 'no header';
         }
         if (this._projects.size > 0 && !file.projects.some(project => SolutionFileParser.isProject(project))) {
@@ -549,9 +540,8 @@ export class Solution {
 
                     this._projects.set(absolutePath, project);
 
-                    // Wait for project initialization
-                    const projectInitPromise = this.waitForProjectInitialization(project, solutionProject.name);
-                    projectPromises.push(projectInitPromise);
+                    // Its `ready` settles when its initialization ended (never rejects)
+                    projectPromises.push(project.ready);
                 } catch (error) {
                     log.error(`Failed to initialize project ${solutionProject.name}:`, error);
                 }
@@ -563,23 +553,6 @@ export class Solution {
         log.debug(`All ${projectPromises.length} projects initialized`);
         // The unloaded projects and an open filter's session follow the solution's projects
         UnloadedProjects.syncProjects(this._solutionPath, [...this._projects.keys()], this._isInitialized);
-    }
-
-    /**
-     * Waits for a project to finish initializing
-     */
-    private async waitForProjectInitialization(project: Project, projectName: string): Promise<void> {
-        let retries = 0;
-        while (!project.isInitialized && retries < 50) { // Wait up to 5 seconds
-            await new Promise(resolve => setTimeout(resolve, 100));
-            retries++;
-        }
-
-        if (project.isInitialized) {
-            log.debug(`Project ${projectName} initialized successfully`);
-        } else {
-            log.warn(`Project ${projectName} initialization timed out`);
-        }
     }
 
     /** The length of `dir` when `target` is `dir` or inside it (compared whole path segments, case-insensitive where the file system is), else undefined */
@@ -668,15 +641,22 @@ export class Solution {
         return SolutionFileParser.isDotNetProject(project);
     }
 
-    private get isSlnx(): boolean {
-        return this._handler.fileType === '.slnx';
+    /** The solution file's format, for the configuration code */
+    private get format(): 'sln' | 'slnx' {
+        return this._handler.fileType === '.slnx' ? 'slnx' : 'sln';
     }
 
     /**
-     * Applies a text edit to the .slnx file and re-parses it
+     * Changes the solution file with one of its format's edits (`ISolutionEditor`): reads its text, writes what `change` returns and
+     * re-parses it, one edit at a time. `file` is the model of the last parse, for edits that need the folders' hierarchy.
      */
-    private async editSlnx(edit: (content: string) => string): Promise<void> {
-        await this.editSolutionText(edit);
+    private async edit(change: (content: string, file: SolutionFile, editor: ISolutionEditor) => string): Promise<void> {
+        await this.ensureSaved();
+        await this.queueEdit(async () => {
+            const content = await this._handler.read();
+            await this._handler.write(change(content, this._solutionFile ?? emptySolutionFile, this._handler.editor));
+            await this.parseSolutionFile();
+        });
     }
 
     /**
@@ -686,7 +666,7 @@ export class Solution {
         await this.ensureSaved();
         await this.queueEdit(async () => {
             const content = await this._handler.read();
-            await this._handler.write(edit(content, this.isSlnx ? 'slnx' : 'sln'));
+            await this._handler.write(edit(content, this.format));
             await this.parseSolutionFile();
         });
     }
@@ -711,18 +691,8 @@ export class Solution {
      * The solution's configurations, platforms and project mappings, read from the text of the last parse
      */
     get configurationModel(): ConfigurationModel {
-        this._configurationModel ??= readConfigurationModel(this.isSlnx ? 'slnx' : 'sln', this._solutionText, this.configurationProjects);
+        this._configurationModel ??= readConfigurationModel(this.format, this._solutionText, this.configurationProjects);
         return this._configurationModel;
-    }
-
-    /** Reads the .sln, applies a line edit, writes it with the file's line endings and re-parses */
-    private async editSlnLines(edit: (lines: string[]) => string[]): Promise<void> {
-        await this.ensureSaved();
-        await this.queueEdit(async () => {
-            const content = await this._handler.read();
-            await this._handler.write(edit(content.split(/\r?\n/)).join(eolOf(content)));
-            await this.parseSolutionFile();
-        });
     }
 
     /**
@@ -785,29 +755,13 @@ export class Solution {
     private async writeProjectEntry(projectPath: string, solutionFolderPath?: string): Promise<void> {
         const solutionDir = path.dirname(this._solutionPath);
         const relativePath = path.relative(solutionDir, projectPath).split(path.sep).join('/');
-        const segments = solutionFolderPath ? solutionFolderPath.split(/[\\/]/).filter(Boolean) : [];
-        if (this.isSlnx) {
-            await this.editSlnx(content => SolutionXFileEditor.addProject(content, segments, relativePath, slnxProjectType(projectPath)));
-            return;
-        }
-        const parentGuid = solutionFolderPath
-            ? this.getSolutionFolders().find(folder => this.getSolutionFolderPath(folder.guid) === segments.join('/'))?.guid
-            : undefined;
-        if (solutionFolderPath && !parentGuid) {
-            throw new Error(t('Solution folder \'{0}\' not found.', solutionFolderPath));
-        }
         const xml = await fs.promises.readFile(projectPath, 'utf8').catch(() => '');
         const ownGuid = /<ProjectGuid>\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*<\/ProjectGuid>/i.exec(xml)?.[1];
         // A copied project keeps the GUID of its original: that one is taken, it gets a new one
         const taken = (guid: string) => (this._solutionFile?.projects ?? []).some(project => project.guid.toUpperCase() === guid);
         const own = ownGuid && `{${ownGuid.toUpperCase()}}`;
         const guid = own && !taken(own) ? own : `{${crypto.randomUUID().toUpperCase()}}`;
-        await this.editSlnLines(lines => SolutionFileEditor.addProjectEntry(lines, {
-            typeGuid: slnProjectTypeGuid(projectPath),
-            name: path.basename(projectPath, path.extname(projectPath)),
-            relativePath,
-            guid,
-        }, parentGuid));
+        await this.edit((content, file, editor) => editor.addProject(content, file, { projectPath, relativePath, guid, folderPath: solutionFolderPath }));
     }
 
     /**
@@ -838,9 +792,7 @@ export class Solution {
         try {
             await this.queueEdit(async () => {
                 const content = await this._handler.read();
-                await this._handler.write(this.isSlnx
-                    ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
-                    : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
+                await this._handler.write(this._handler.editor.renameProject(content, relative(projectPath), relative(newPath), name));
                 solutionBefore = content;
             });
 
@@ -892,11 +844,7 @@ export class Solution {
             if (!entry) {
                 throw new Error(t('{0} is not in the solution', path.basename(projectPath)));
             }
-            if (this.isSlnx) {
-                await this.editSlnx(content => SolutionXFileEditor.removeProject(content, entry.path));
-            } else {
-                await this.editSlnLines(lines => SolutionFileEditor.removeProject(lines, entry.guid));
-            }
+            await this.edit((content, _file, editor) => editor.removeProject(content, entry));
 
             log.debug(`Successfully removed project from solution: ${projectPath}`);
 
@@ -1023,6 +971,9 @@ export class Solution {
         log.debug('All project file trees refreshed');
     }
 }
+
+/** The model an edit gets before the solution file was ever parsed */
+const emptySolutionFile: SolutionFile = { formatVersion: '', projects: [], globalSections: [], nestedProjects: [] };
 
 /** Disposes each and empties the list (it can be filled again) */
 function disposeAll(disposables: vscode.Disposable[]): void {

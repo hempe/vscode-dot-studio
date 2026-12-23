@@ -112,11 +112,11 @@ describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fs
         fs.writeFileSync(at('Order.slnx'), '<Solution>\n  <Project Path="FsOrder/FsOrder.fsproj" />\n  <Project Path="FsOther/FsOther.fsproj" />\n  <Project Path="CsLib/CsLib.csproj" />\n</Solution>\n');
         solution = new Solution(at('Order.slnx'));
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });

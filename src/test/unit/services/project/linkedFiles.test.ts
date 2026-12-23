@@ -85,11 +85,11 @@ describe('linked files: Delete and Remove Link', () => {
         items = new Map();
         projects = new Map();
         jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(projectPath => items.get(projectPath));
-        (SolutionService as any).activeSolution = { projects };
+        (SolutionService.current as any).activeSolution = { projects };
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         jest.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });

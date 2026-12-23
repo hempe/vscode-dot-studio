@@ -88,7 +88,7 @@ describe('namespaces after a move', () => {
         project = path.join(dir, 'App');
         write('App.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
         // NamespaceService finds a file's project through the active solution
-        (SolutionService as any).activeSolution = {
+        (SolutionService.current as any).activeSolution = {
             getDotNetProjects: () => [{ projectPath: path.join(project, 'App.csproj'), name: 'App' }],
             // A paste looks up the projects of the files (an F# project's items follow, #26)
             projects: new Map([[path.join(project, 'App.csproj'), {}]]),
@@ -97,7 +97,7 @@ describe('namespaces after a move', () => {
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         fs.rmSync(dir, { recursive: true, force: true });
     });
 

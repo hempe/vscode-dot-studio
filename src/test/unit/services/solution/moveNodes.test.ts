@@ -99,11 +99,11 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
         fs.cpSync(fixture, dir, { recursive: true });
         solution = new Solution(at('TestHierarchy.sln'));
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });
@@ -253,7 +253,7 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
     test('.slnx: the rebuilt tree opens the collapsed solution folder of a drop and finds the moved nodes, also a solution folder whose id changed', async () => {
         const slnx = new Solution(at('TestHierarchy.slnx'));
         for (let i = 0; i < 100 && !slnx.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = slnx;
+        (SolutionService.current as any).activeSolution = slnx;
         let saved: string[] = [];
         const ctx = { workspaceState: { get: (_key: string, fallback: string[]) => saved.length ? saved : fallback, update: (_key: string, value: string[]) => { saved = value; } } } as any;
         const all = (nodes: ProjectNode[]): ProjectNode[] => nodes.flatMap(node => [node, ...all(node.children ?? [])]);

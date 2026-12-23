@@ -148,7 +148,7 @@ describe.each(variants)('solution folders and items (%s)', (_, fileName, initial
 
         solution = new Solution(file);
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {

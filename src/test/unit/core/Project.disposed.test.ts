@@ -138,4 +138,22 @@ describe('a disposed project', () => {
         project.createFolderWatcher(dir);
         expect(watchers).toHaveLength(before);
     });
+
+    it('ready settles when the initialization ends, also for a project disposed meanwhile', async () => {
+        const { project } = create();
+        await project.ready;
+        expect(project.isInitialized).toBe(true);
+
+        const { project: disposed } = create();
+        disposed.dispose();
+        await expect(disposed.ready).resolves.toBeUndefined();
+        expect(disposed.isInitialized).toBe(false);
+    });
+
+    it('ready settles (does not reject) when the initialization failed', async () => {
+        jest.spyOn(Project.prototype as unknown as { initializeFileTree(): Promise<void> }, 'initializeFileTree').mockRejectedValue(new Error('unreadable'));
+        const { project } = create();
+        await expect(project.ready).resolves.toBeUndefined();
+        expect(project.isInitialized).toBe(false);
+    });
 });

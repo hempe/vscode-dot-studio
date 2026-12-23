@@ -50,11 +50,11 @@ describe('Exclude/Include on a file of a nested project\'s folder, from the oute
         fs.writeFileSync(at('Nest.slnx'), '<Solution>\n  <Project Path="Outer/Outer.csproj" />\n  <Project Path="Outer/Inner/Inner.csproj" />\n</Solution>\n');
         solution = new Solution(at('Nest.slnx'));
         for (let i = 0; i < 300 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });

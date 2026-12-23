@@ -104,7 +104,8 @@ export class Project {
     /** Disposed: what was still running (initialization, an evaluation, a timer, a late watcher event) does nothing more */
     private _disposed = false;
     private _collapsedState: Map<string, boolean> = new Map(); // Track expanded/collapsed state
-    private _folderWatchers: Map<string, vscode.FileSystemWatcher> = new Map(); // Lazy folder watchers
+    /** Lazy folder watchers, per folder: the watcher and its three listeners, released together */
+    private _folderWatchers: Map<string, vscode.Disposable[]> = new Map();
     private _reevaluateTimer?: ReturnType<typeof setTimeout>; // New files: evaluate once a burst is over
     private _retryTimer?: ReturnType<typeof setTimeout>; // A failed evaluation: try again after its delay
     private _goneTimer?: ReturnType<typeof setTimeout>; // The project file was deleted: waits for it to come back (a replaced file)
@@ -130,8 +131,14 @@ export class Project {
         private readonly _solutionProjects: () => readonly string[] = () => [],
         private readonly _activeFramework?: () => string | null
     ) {
-        void this.initialize();
+        this.ready = this.initialize().catch(error => log.error(`Failed to initialize project ${this.name}:`, error));
     }
+
+    /**
+     * Settles when the project's initialization ended: it is initialized then, unless it failed (logged; the tree shows it as it
+     * could read it) or the project was disposed meanwhile. Never rejects.
+     */
+    readonly ready: Promise<void>;
 
     get projectPath(): string {
         return this._projectPath;
@@ -219,26 +226,21 @@ export class Project {
     }
 
     private async initialize(): Promise<void> {
-        try {
-            // Set up file watcher for the project folder
-            this.setupFileWatcher();
+        // Set up file watcher for the project folder
+        this.setupFileWatcher();
 
-            // Parse project file to get dependencies and frameworks
-            await this.parseProjectFile();
+        // Parse project file to get dependencies and frameworks
+        await this.parseProjectFile();
 
-            // Initialize root file tree structure (but don't load all files yet)
-            await this.initializeFileTree();
+        // Initialize root file tree structure (but don't load all files yet)
+        await this.initializeFileTree();
 
-            if (this._disposed) {
-                return;
-            }
-            this._isInitialized = true;
-            void this.evaluateItems();
-            log.debug(`Initialized project: ${this.name}`);
-        } catch (error) {
-            log.error(`Failed to initialize project ${this.name}:`, error);
-            throw error;
+        if (this._disposed) {
+            return;
         }
+        this._isInitialized = true;
+        void this.evaluateItems();
+        log.debug(`Initialized project: ${this.name}`);
     }
 
     private setupFileWatcher(): void {
@@ -1146,25 +1148,26 @@ export class Project {
                 new vscode.RelativePattern(folderPath, '*')
             );
 
-            // Set up event handlers
+            // Set up event handlers (kept with the watcher, not in the project's list)
+            const own: vscode.Disposable[] = [];
             watcher.onDidCreate((uri) => {
                 log.debug(`File created in watched folder: ${uri.fsPath}`);
                 void this.handleFileCreated(uri);
-            }, this, this._disposables);
+            }, this, own);
 
             watcher.onDidChange((uri) => {
                 log.debug(`File changed in watched folder: ${uri.fsPath}`);
                 void this.handleFileChanged(uri);
-            }, this, this._disposables);
+            }, this, own);
 
             watcher.onDidDelete((uri) => {
                 log.debug(`File deleted in watched folder: ${uri.fsPath}`);
                 void this.handleFileDeleted(uri);
-            }, this, this._disposables);
+            }, this, own);
 
-            // Store the watcher
-            this._folderWatchers.set(folderPath, watcher);
-            this._disposables.push(watcher);
+            // Store the watcher with its listeners
+            own.push(watcher);
+            this._folderWatchers.set(folderPath, own);
 
             log.debug(`Folder watcher created for: ${folderPath}`);
         } catch (error) {
@@ -1178,9 +1181,9 @@ export class Project {
     private _disposeAllFolderWatchers(): void {
         log.debug(`Disposing ${this._folderWatchers.size} folder watchers`);
 
-        for (const [folderPath, watcher] of this._folderWatchers) {
+        for (const [folderPath, disposables] of this._folderWatchers) {
             log.debug(`Disposing folder watcher: ${folderPath}`);
-            watcher.dispose();
+            disposables.forEach(disposable => disposable.dispose());
         }
 
         this._folderWatchers.clear();

@@ -82,7 +82,7 @@ describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the 
         solution.dispose();
         solution = new Solution(solutionFile);
         await solution.ready;
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     };
 
     beforeEach(async () => {
@@ -96,12 +96,12 @@ describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the 
         solutionFile = path.join(dir, fileName);
         solution = new Solution(solutionFile);
         await solution.ready;
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {
         solution.dispose();
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
     });
 
