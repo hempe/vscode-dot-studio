@@ -272,7 +272,16 @@ try {
             await runCommand(win, 'Terminal: Select All').catch(() => {});
             await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
             const all = await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
-            console.log(`      the terminal's error lines:\n${all.split(/\r?\n/).filter(line => /error|warn.*(lock|used by)/i.test(line)).slice(-12).map(line => `        ${line}`).join('\n')}`);
+            // The terminal breaks a long line at its width (ConPTY: a hard line break, Select All keeps it): the last 40 lines as they are,
+            // then the errors joined into one line each, and the processes MSBuild names as holding the file ("The file is locked by: ...")
+            const lines = all.split(/\r?\n/);
+            console.log(`      the terminal's last lines:\n${lines.slice(-40).map(line => `        ${line}`).join('\n')}`);
+            const joined = lines.join('');
+            console.log(`      the errors:\n${[...joined.matchAll(/error MSB\d+:.*?(?=error MSB\d+:|\d+ Warning\(s\)|\d+ Error\(s\)|$)/g)].map(m => `        ${m[0]}`).join('\n')}`);
+            const holders = [...new Set([...joined.matchAll(/locked by:\s*"([^"]+)"/g)].flatMap(m => [...m[1].matchAll(/\((\d+)\)/g)].map(p => Number(p[1]))))];
+            const everything = (() => { try { return windows ? JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 })).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, cmd: `${p.CommandLine ?? ''}` })) : []; } catch { return []; } })();
+            for (const pid of holders) console.log(`      holds the file: ${pid} ${JSON.stringify(everything.find(p => p.pid === pid) ?? 'gone')}`);
+            console.log(`      the .NET processes:\n${everything.filter(p => /dotnet|VBCSCompiler|MSBuild|Shop\./i.test(p.cmd)).map(p => `        ${p.pid} (parent ${p.ppid}) ${p.cmd.slice(0, 400)}`).join('\n')}`);
         }
         check('a new process serves the page', restarted, `${before} -> ${now?.pid}; the terminal: ${(await terminalText(win)).slice(-2500)}`);
         check('it still shows the edits', now?.razor === 'Razor two' && now?.code === 'Code two', JSON.stringify(now));
