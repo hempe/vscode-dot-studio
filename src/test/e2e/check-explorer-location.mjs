@@ -1,4 +1,6 @@
 // shinobi.solutionExplorer.location in the real VS Code (docs/settings.md, docs/solution-explorer.md "Moving the Solution Explorer"):
+// - narrow side bar (#141): the sash dragged to the minimum, to about 260 px and back: the toolbar stays one line, the buttons that do not fit
+//   are in the ... menu (and work from there), and come back when it is wider
 // - explorer: the Solution Explorer is a section of VS Code's Explorer (under the files), its tree shows rows, Ctrl+Alt+L focuses it there
 // - sidebar: back in its own activity bar container (also after the Explorer)
 // - secondary-sidebar: in the secondary side bar (the auxiliary bar)
@@ -10,7 +12,7 @@
 // (side bar, secondary side bar, panel) under the iframe's center and that part's visible view container.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, rowByName, check, part, settle } from './lib.mjs';
+import { prepareWorkspace, launch, rowByName, check, part, settle, expandPath } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
@@ -125,6 +127,96 @@ try {
         const { frame, where } = await showTree(win, ownContainer);
         check('location sidebar: back from the secondary side bar to its own container', !!frame && where?.part === 'sidebar' && where?.container === ownContainer, JSON.stringify(where));
         await checkEndpointsWith(win, ownContainer, 'sidebar after secondary-sidebar');
+    });
+
+    await part('narrow side bar: the toolbar stays one line (#141)', async () => {
+        const { frame } = await showTree(win, ownContainer);
+        if (!frame) throw new Error('no Solution Explorer frame');
+        await settle(win, frame);
+        const toolbar = frame.locator('[role=toolbar]');
+        const height = async () => (await toolbar.boundingBox({ timeout: 2000 }))?.height ?? -1;
+        const inRow = label => toolbar.locator(`button[aria-label="${label}"]`).count();
+        const rowButtons = ['Start Debugging', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All'];
+        const shownButtons = async () => { const shown = []; for (const label of rowButtons) if (await inRow(label) > 0) shown.push(label); return shown; };
+        /** The `...` menu's entries (opened and closed again; a check mark as ✓) */
+        const moreMenu = async () => {
+            await toolbar.locator('button[aria-label="More"]').click({ timeout: 5000 });
+            const menu = frame.locator('[role=menu]');
+            await menu.waitFor({ timeout: 5000 });
+            const entries = await menu.locator('[role^=menuitem]').evaluateAll(items => items.map(item => `${item.getAttribute('aria-checked') === 'true' ? '✓ ' : ''}${item.textContent}`));
+            await win.keyboard.press('Escape');
+            await menu.waitFor({ state: 'detached', timeout: 5000 });
+            return entries;
+        };
+        const pickMore = async entry => {
+            await toolbar.locator('button[aria-label="More"]').click({ timeout: 5000 });
+            await frame.locator('[role=menu] [role^=menuitem]', { hasText: new RegExp(`^${entry}$`) }).click({ timeout: 5000 });
+        };
+        /** Drags the sash between the side bar and the editor to x (the side bar's right edge goes there, within its limits) */
+        const sidebarWidth = () => win.locator('.part.sidebar').evaluate(element => element.getBoundingClientRect().width);
+        const dragSideBarTo = async x => {
+            const sash = await win.evaluate(() => {
+                const right = document.querySelector('.part.sidebar').getBoundingClientRect().right;
+                const found = [...document.querySelectorAll('.monaco-sash.vertical')].map(element => element.getBoundingClientRect())
+                    .find(r => r.height > 100 && Math.abs(r.left + r.width / 2 - right) < 6);
+                return found && { x: found.left + found.width / 2, y: found.top + found.height / 2 };
+            });
+            if (!sash) throw new Error('no sash at the side bar\'s right edge');
+            await win.mouse.move(sash.x, sash.y);
+            await win.mouse.down();
+            await win.mouse.move((sash.x + x) / 2, sash.y, { steps: 5 });
+            await win.mouse.move(x, sash.y, { steps: 5 });
+            await win.mouse.up();
+        };
+        const left = await win.locator('.part.sidebar').evaluate(element => element.getBoundingClientRect().left);
+        const wide = await height();
+        check('the toolbar is one line at the start', wide > 0 && wide <= 32, `${wide}px`);
+
+        // At its minimum (VS Code stops the side bar at 170 px; dragged much further it snaps closed)
+        await dragSideBarTo(left + 140);
+        await checkEventually('the side bar is at its minimum width', sidebarWidth, width => width >= 160 && width < 200, { timeout: 5000, detail: width => `${width}px` });
+        await checkEventually('narrowest: the toolbar is still one line', height, h => h > 0 && h <= wide + 0.5, { timeout: 5000, detail: h => `${h}px, was ${wide}px` });
+        const narrowest = await shownButtons();
+        console.log(`narrowest (${await sidebarWidth()}px): row ${JSON.stringify(narrowest)}`);
+        check('narrowest: buttons moved out of the row (least used first: Preview Selected Items first, Start last)',
+            !narrowest.includes('Preview Selected Items') && narrowest.length < rowButtons.length, JSON.stringify(narrowest));
+        const menu = await moreMenu();
+        const moved = rowButtons.filter(label => !narrowest.includes(label));
+        check('narrowest: the moved buttons are in the ... menu with their names, before its own entries',
+            moved.every(label => menu.some(entry => entry.replace(/^✓ /, '') === label)) && menu.indexOf('Open Solution...') > 0, JSON.stringify(menu));
+        check('narrowest: the dropdowns are still in the row', await toolbar.locator('button[aria-label="Solution Configuration"]').isVisible({ timeout: 2000 })
+            && await toolbar.locator('button[aria-label="Target Framework or Startup Profile"]').isVisible({ timeout: 2000 }));
+
+        // A moved switch works from the menu: Preview Selected Items off and on again (its check mark follows)
+        const previewOn = menu.includes('✓ Preview Selected Items');
+        await pickMore('Preview Selected Items');
+        await checkEventually('Preview Selected Items from the ... menu switches it', moreMenu, entries => entries.includes(previewOn ? 'Preview Selected Items' : '✓ Preview Selected Items'), { timeout: 10000 });
+        await pickMore('Preview Selected Items');
+        await checkEventually('and back', moreMenu, entries => entries.includes(previewOn ? '✓ Preview Selected Items' : 'Preview Selected Items'), { timeout: 10000 });
+        // Collapse All from the menu (when it moved): Contoso opened, then collapsed
+        if (moved.includes('Collapse All')) {
+            await expandPath(win, frame, ['Contoso', 'tests', 'Shop.Core.Tests']);
+            await rowByName(frame, 'Shop.Core.Tests').waitFor({ timeout: 10000 });
+            await pickMore('Collapse All');
+            await checkEventually('Collapse All from the ... menu collapses the tree (Shop.Core.Tests hidden)', () => rowByName(frame, 'Shop.Core.Tests').isVisible(), visible => !visible, { timeout: 10000 });
+        }
+
+        // About 260 px
+        await dragSideBarTo(left + 260);
+        await checkEventually('the side bar is about 260 px wide', sidebarWidth, width => Math.abs(width - 260) < 15, { timeout: 5000, detail: width => `${width}px` });
+        await checkEventually('260 px: the toolbar is one line', height, h => h > 0 && h <= wide + 0.5, { timeout: 5000, detail: h => `${h}px, was ${wide}px` });
+        const at260 = await shownButtons();
+        console.log(`${await sidebarWidth()}px: row ${JSON.stringify(at260)}`);
+        const menu260 = await moreMenu();
+        check('260 px: every button is in the row or in the ... menu', rowButtons.every(label => at260.includes(label) || menu260.some(entry => entry.replace(/^✓ /, '') === label)),
+            `row ${JSON.stringify(at260)}, menu ${JSON.stringify(menu260)}`);
+        check('260 px: more buttons than at the narrowest', at260.length > narrowest.length, `${JSON.stringify(narrowest)} -> ${JSON.stringify(at260)}`);
+
+        // Wide again: everything back in the row, the menu has only its own entries
+        await dragSideBarTo(left + 520);
+        await checkEventually('wide again: every button is back in the row', shownButtons, shown => shown.length === rowButtons.length, { timeout: 5000 });
+        check('wide again: the ... menu has only its own entries', JSON.stringify(await moreMenu()) === JSON.stringify(['Open Solution...', 'Create New Project...', 'Options...']));
+        check('wide again: one line', await height() <= wide + 0.5, `${await height()}px`);
     });
 } finally {
     await app.close();

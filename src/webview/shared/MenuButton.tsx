@@ -6,12 +6,16 @@ export interface MenuItem {
     readonly label: string;
     /** Marks the current choice (a check in front of the label) */
     readonly checked?: boolean;
+    /** A switch (on or off, `checked`) rather than one choice of several */
+    readonly toggle?: boolean;
     readonly separatorBefore?: boolean;
 }
 
 interface MenuButtonProps {
     /** The accessible name and the tooltip of the button */
     label: string;
+    /** A tooltip other than the label (a dropdown whose text may be cut: the label and the whole value) */
+    title?: string;
     items: readonly MenuItem[];
     onSelect: (id: string) => void;
     /** What the button shows (text, an icon, an arrow) */
@@ -21,6 +25,8 @@ interface MenuButtonProps {
     style?: React.CSSProperties;
     /** Which edge of the button the menu lines up with */
     align?: 'left' | 'right';
+    /** The look of the element around the button and its menu (how it sizes in a flex row) */
+    wrapperStyle?: React.CSSProperties;
 }
 
 // One copy of the menu's look for every webview that uses it, drawn like VS Code's own menus: the theme's menu colours,
@@ -72,7 +78,7 @@ const STYLES = `
 `;
 
 /** A button that opens a menu below it; the menu closes on a pick, Escape or a click elsewhere, and works with the arrow keys */
-export const MenuButton: React.FC<MenuButtonProps> = ({ label, items, onSelect, children, className, style, align = 'right' }) => {
+export const MenuButton: React.FC<MenuButtonProps> = ({ label, items, onSelect, children, className, style, align = 'right', title, wrapperStyle }) => {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLSpanElement>(null);
     const menu = useRef<HTMLDivElement>(null);
@@ -106,9 +112,9 @@ export const MenuButton: React.FC<MenuButtonProps> = ({ label, items, onSelect, 
     };
 
     return (
-        <span ref={root} style={{ position: 'relative', display: 'inline-flex' }}>
+        <span ref={root} style={{ position: 'relative', display: 'inline-flex', ...wrapperStyle }}>
             <style>{STYLES}</style>
-            <button type="button" className={className} title={label} aria-label={label} aria-haspopup="menu" aria-expanded={open}
+            <button type="button" className={className} title={title ?? label} aria-label={label} aria-haspopup="menu" aria-expanded={open}
                 style={style} onClick={() => setOpen(!open)}>
                 {children}
             </button>
@@ -118,7 +124,7 @@ export const MenuButton: React.FC<MenuButtonProps> = ({ label, items, onSelect, 
                     {items.map(item => (
                         <React.Fragment key={item.id}>
                             {item.separatorBefore && <div role="separator" className="shinobi-menu-separator" />}
-                            <button type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} className="shinobi-menu-item"
+                            <button type="button" role={item.checked === undefined ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={item.checked} className="shinobi-menu-item"
                                 onClick={() => { setOpen(false); onSelect(item.id); }}>
                                 {item.checked && <span className="codicon codicon-check shinobi-menu-check" aria-hidden="true" />}
                                 {item.label}
