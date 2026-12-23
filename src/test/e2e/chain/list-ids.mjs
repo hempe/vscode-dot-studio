@@ -1,6 +1,6 @@
 // Prints the step and assertion IDs of the chain's scenario (scenario/*.mjs, side/*.mjs) as JSON: { steps: [...], assertions: [...] }.
 // The assertions include the runner's own `<step>/run` (the step ran through within its budget) and, for a step with `capture`,
-// `<step>/capture`. An empty or missing folder prints none. src/test/unit/build/e2eAssertionCoverage.test.ts checks the `step:`
+// `<step>/pose` and `<step>/capture`. An empty or missing folder prints none. src/test/unit/build/e2eAssertionCoverage.test.ts checks the `step:`
 // targets of coverage/*.json against it. `node list-ids.mjs [dir]` (default: this folder, or CHAIN_SCENARIO_DIR).
 // Chapter modules are imported here without VS Code: they reach Playwright and lib.mjs through `ctx`, not by a top-level import.
 import { resolve } from 'node:path';
@@ -15,7 +15,7 @@ export async function listIds(dir) {
         for (const step of chapter.steps) {
             steps.push(step.id);
             assertions.push(`${step.id}/run`, ...(step.expect ?? []).map(e => e.id));
-            if (step.capture) assertions.push(`${step.id}/capture`);
+            if (step.capture) assertions.push(`${step.id}/pose`, `${step.id}/capture`);
         }
     }
     return { steps, assertions };
