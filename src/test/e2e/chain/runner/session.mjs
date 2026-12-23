@@ -46,7 +46,7 @@ export class Session {
     /**
      * ws: { work, folder } (the workspace copy, a git repository); launchOptions: launch()'s (MSBUILDDISABLENODEREUSE=1 is added);
      * capture: { vsix } for a capture run: the extension installed from the .vsix (no Extension Development Host in the title), the
-     * window at 0,0 and 1600x1000, the side bar 422 px wide
+     * window at 0,0 and 1600x1000, the side bar 423 px wide
      */
     constructor(ws, launchOptions = {}, { capture } = {}) {
         this.ws = ws;

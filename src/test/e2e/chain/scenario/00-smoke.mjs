@@ -14,6 +14,14 @@ const names = async tree => (await tree.locator('[data-vscode-context]').allText
 const rowNames = async tree => (await tree.locator('.tree-node .node-name').allTextContents()).map(t => t.trim());
 const focusedRow = async tree => (await tree.locator('.tree-node.focused .node-name').first().textContent({ timeout: 2000 }).catch(() => ''))?.trim();
 const propertiesPage = ctx => ctx.L.findFrame(ctx.win, /Shop\.Web\s+Configuration: Debug/, 30);
+/** capture.sh's start of a scene: the tree collapsed (the toolbar's Collapse All), then the solution and src opened */
+async function openToSrc(ctx, tree) {
+    await tree.getByRole('button', { name: 'Collapse All' }).click();
+    // (the tree's own element is the first with a context: the solution row is the second)
+    await ctx.waitFor(async () => (await names(tree)).length === 2, 15, 200);
+    await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+}
+
 const DIRECTORY_BUILD_PROPS = '<Project>\n  <PropertyGroup>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n</Project>\n';
 
 /**
@@ -173,8 +181,9 @@ export default {
             run: async ctx => {
                 writeFileSync(ctx.at('Directory.Build.props'), DIRECTORY_BUILD_PROPS);
                 const tree = await ctx.tree();
-                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
-                await ctx.L.rowByName(tree, 'Shop.Web').locator('.node-name').click();
+                await openToSrc(ctx, tree);
+                // focused by type-to-find, as a person with the keyboard (a click on the row would also open it)
+                await typeToFind(ctx, tree, 'Shop.Web');
                 await ctx.win.keyboard.press('Alt+Enter');
                 const page = await propertiesPage(ctx);
                 if (!page) throw new Error('the Properties tab did not open');
@@ -210,11 +219,7 @@ export default {
                 doc: 'docs/context-menus.md',
             },
             run: async ctx => {
-                // capture.sh's scene: from the collapsed tree, the solution and src opened
-                const tree = await ctx.tree();
-                await tree.getByRole('button', { name: 'Collapse All' }).click();
-                await ctx.waitFor(async () => (await names(tree)).length === 2, 15, 200);
-                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await openToSrc(ctx, await ctx.tree());
                 await ctx.pose({ panel: 'closed', toasts: 'clear', menu: { row: 'Shop.Web', path: ['Add'] } });
             },
             expect: [{

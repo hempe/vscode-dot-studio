@@ -161,17 +161,28 @@ export async function takePng(win, capture, ctx, file) {
 
 /** The window at 0,0 and the capture size (no window manager in Xvfb: Electron's own bounds) */
 export async function sizeWindow(app, win) {
-    await app.evaluate(({ BrowserWindow }, size) => {
+    const bounds = how => app.evaluate(({ BrowserWindow }, { size, how }) => {
         const [window] = BrowserWindow.getAllWindows();
-        window?.setBounds({ x: 0, y: 0, ...size });
-    }, CAPTURE_SIZE);
-    const deadline = Date.now() + 10000;
-    for (;;) {
-        const size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-        if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return size;
-        if (Date.now() > deadline) throw new Error(`the window stayed ${size.width}x${size.height}`);
-        await sleep(0.2);
+        if (!window) return 'no window';
+        if (how === 'bounds') window.setBounds({ x: 0, y: 0, ...size });
+        if (how === 'content') { window.setPosition(0, 0); window.setContentSize(size.width, size.height); }
+        if (how === 'maximize') window.maximize();
+        return JSON.stringify({ bounds: window.getBounds(), content: window.getContentBounds() });
+    }, { size: CAPTURE_SIZE, how });
+    const said = [];
+    // setBounds first; Electron on X11 without a window manager may keep a pixel of frame: then the content size, then maximized
+    // (the Xvfb screen is the capture size, as capture.sh's xdotool windowsize)
+    for (const how of ['bounds', 'content', 'maximize']) {
+        said.push(`${how}: ${await bounds(how)}`);
+        const deadline = Date.now() + 5000;
+        for (;;) {
+            const size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+            if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return size;
+            if (Date.now() > deadline) { said.push(`page ${size.width}x${size.height}`); break; }
+            await sleep(0.2);
+        }
     }
+    throw new Error(`the window is not ${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}: ${said.join('; ')}`);
 }
 
 /** The side bar `width` px wide, by dragging its sash (as a person does; the layout keeps it in the profile) */
@@ -389,7 +400,7 @@ export class Recorder {
         const cuts = deadIntervals(this.waits);
         mkdirSync(dirname(gif), { recursive: true });
         await run('ffmpeg', ['-loglevel', 'error', '-y', '-i', this.mp4, '-vf', gifFilter({ cuts, crop, width }), gif], { maxBuffer: 16 * 1024 * 1024 });
-        return { seconds: Math.round(seconds * 10) / 10, kept: keptSeconds(seconds, cuts), cuts, paced: this.paced };
+        return { seconds: Math.round(seconds * 10) / 10, kept: Math.round(keptSeconds(seconds, cuts) * 10) / 10, cuts, paced: this.paced };
     }
 }
 
@@ -421,7 +432,7 @@ export class Captures {
         const recorder = new Recorder({ work: this.work });
         Recorder.pace(session.win, () => this.recorder);
         await recorder.start(join(this.work, `${step.id}.mp4`));
-        this.recording = { recorder, step, until: step.capture.gif.until ?? step.id };
+        this.recording = { recorder, step, until: step.capture.gif?.until ?? step.id };
         console.log(`      recording ${step.capture.file} from ${step.id} to ${this.recording.until} (first frame after ${recorder.startedIn.toFixed(1)} s)`);
     }
 

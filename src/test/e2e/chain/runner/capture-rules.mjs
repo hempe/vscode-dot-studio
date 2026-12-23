@@ -4,8 +4,8 @@
 
 /** The capture size of the window (capture.sh's Xvfb screen) */
 export const CAPTURE_SIZE = { width: 1600, height: 1000 };
-/** The side bar's width in a capture run (capture.sh dragged the sash to x 470: 422 px beside the 48 px activity bar) */
-export const SIDEBAR_WIDTH = 422;
+/** The side bar's width in a capture run (capture.sh dragged the sash to x 470: its border column is at 470 in the committed images) */
+export const SIDEBAR_WIDTH = 423;
 /** capture.sh's GIF encoding: 15 fps recorded, 8 fps and 960 px written, a palette of 128 colours with bayer dither */
 export const GIF = { recordFps: 15, fps: 8, width: 960, colors: 128 };
 /** The diff: share of changed pixels (fuzz 3%) over which an image is CHANGED (probe, section 1: retakes 0.02-0.31%, changes 1-2%) */

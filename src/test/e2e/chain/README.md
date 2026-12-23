@@ -128,7 +128,7 @@ capture: {
 A failed pose fails the step in every run, CI too: a change that would spoil an image shows when it is made.
 
 **A capture run** (both modes, Linux in Xvfb, as `capture.sh`): the window at 0,0 and 1600x1000 (`run.sh`'s screen), the extension
-installed from a `.vsix` (no "Extension Development Host" in the title), the C# extension loaded, the side bar 422 px wide. Every chain
+installed from a `.vsix` (no "Extension Development Host" in the title), the C# extension loaded, the side bar 423 px wide. Every chain
 run uses `capture.sh`'s profile (`chainProfile` in `runner/session.mjs`: no minimap, a solid cursor, no git, `window.title`
 `${rootName}`, no tips, test results not opened, `THEME`). The workspace is under `/tmp` (no home folder in any image): run it with
 `TMPDIR` unset or `/tmp`.
