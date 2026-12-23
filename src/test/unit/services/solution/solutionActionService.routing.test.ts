@@ -6,6 +6,10 @@ const mockCalls: unknown[][] = [];
 function mockRecord(name: string) {
     return (...args: unknown[]) => { mockCalls.push([name, ...args]); return Promise.resolve(); };
 }
+/** A panel's entry point, called by its loader with the extension context first (features/loaders.ts): recorded without it */
+function mockRecordWithContext(name: string) {
+    return (_context: unknown, ...args: unknown[]) => mockRecord(name)(...args);
+}
 const mockSolution = { current: undefined as { isTemporary?: boolean; solutionPath: string } | undefined };
 const mockUi = { errors: [] as string[], infos: [] as string[], terminals: [] as any[], clipboard: [] as string[], tasks: [] as any[], commands: [] as unknown[][] };
 
@@ -46,12 +50,12 @@ jest.mock('../../../../services/solution/actions/loadActions', () => ({
 }));
 jest.mock('../../../../services/solution/unloadedVisibility', () => ({ UnloadedVisibility: { set: mockRecord('UnloadedVisibility.set') } }));
 jest.mock('../../../../services/build/pack', () => ({ packStarted: mockRecord('packStarted') }));
-jest.mock('../../../../webview/providers/ConfigurationManagerPanel', () => ({ ConfigurationManagerPanel: { show: mockRecord('ConfigurationManagerPanel.show') } }));
-jest.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupProjectsPanel: { show: mockRecord('StartupProjectsPanel.show') } }));
-jest.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecord('PublishPanel.show') } }));
-jest.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecord('ProjectPropertiesPanel.show') } }));
-jest.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecord('FilePropertiesPanel.show') } }));
-jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecord('openNewProjectWizard') }));
+jest.mock('../../../../webview/providers/ConfigurationManagerPanel', () => ({ ConfigurationManagerPanel: { show: mockRecordWithContext('ConfigurationManagerPanel.show') } }));
+jest.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupProjectsPanel: { show: mockRecordWithContext('StartupProjectsPanel.show') } }));
+jest.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecordWithContext('PublishPanel.show') } }));
+jest.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecordWithContext('ProjectPropertiesPanel.show') } }));
+jest.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecordWithContext('FilePropertiesPanel.show') } }));
+jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecordWithContext('openNewProjectWizard') }));
 jest.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
 jest.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
 jest.mock('../../../../services/templates/templateService', () => ({
@@ -116,6 +120,10 @@ jest.mock('../../../../services/solution/actions/dragDrop', () => ({ moveNodes: 
 jest.mock('../../../../services/solution/actions/multiSelect', () => ({ handleMultiAction: mockRecord('handleMultiAction'), multiSelectActions: mockRecord('multiSelectActions') }));
 
 import { SolutionActionService, solutionClipboard } from '../../../../services/solution/solutionActionService';
+import { initFeatures } from '../../../../features/loaders';
+
+// The panels' loaders need the context activate() hands over
+beforeAll(() => initFeatures({} as never));
 import { NodeId } from '../../../../services/solution/nodeIdService';
 import { ProjectActionCmd } from '../../../../types/commands/project-action';
 import { NodeIdString } from '../../../../types/nodeId';

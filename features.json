@@ -52,7 +52,12 @@
         "src/webview/providers/views/**",
         "src/webview/tsconfig.json",
         "src/test/unit/testSupport/**",
-        "src/__fixtures__/**"
+        "src/__fixtures__/**",
+        "src/activation/*.ts",
+        "src/activation/contributions/index.ts",
+        "src/activation/contributions/types.ts",
+        "src/activation/contributions/other.ts",
+        "src/features/featureContext.ts"
       ],
       "jest": [
         "src/test/unit/core/**",
@@ -63,7 +68,8 @@
         "src/test/unit/webview/providers/views/**",
         "src/test/unit/webview/*.test.ts",
         "src/test/unit/features/loaders.test.ts",
-        "src/test/unit/features/featureEntries.test.ts"
+        "src/test/unit/features/featureEntries.test.ts",
+        "src/test/unit/activation/**"
       ],
       "checks": [
         "src/test/e2e/check-activation.mjs",
@@ -74,6 +80,33 @@
         "src/test/e2e/check-review-fixes-webviews.mjs",
         "src/test/e2e/probe-activation.mjs",
         "src/test/e2e/spike.mjs"
+      ]
+    },
+    "panels": {
+      "files": [
+        "src/webview/providers/panelHost.ts"
+      ],
+      "jest": [
+        "src/test/unit/webview/providers/panelHost.test.ts",
+        "src/test/unit/webview/providers/*Panel.test.ts",
+        "src/test/unit/webview/providers/*Panel.*.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-configuration-manager.mjs",
+        "src/test/e2e/check-startup-projects-tab.mjs",
+        "src/test/e2e/check-options-tab.mjs",
+        "src/test/e2e/check-dotnet-tools.mjs",
+        "src/test/e2e/check-exception-settings.mjs",
+        "src/test/e2e/check-project-properties.mjs",
+        "src/test/e2e/check-file-properties.mjs",
+        "src/test/e2e/check-publish.mjs",
+        "src/test/e2e/check-refactor-forms.mjs",
+        "src/test/e2e/check-scaffolding.mjs",
+        "src/test/e2e/check-service-reference-config.mjs",
+        "src/test/e2e/check-entity-framework.mjs",
+        "src/test/e2e/check-ef-reverse-engineer.mjs",
+        "src/test/e2e/check-tabs-follow-solution.mjs",
+        "src/test/e2e/check-template-wizards.mjs"
       ]
     },
     "build-and-tests-infrastructure": {
@@ -99,7 +132,7 @@
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
         "src/test/e2e/files.mjs",
-      "src/test/e2e/expect.mjs"
+        "src/test/e2e/expect.mjs"
       ],
       "jest": [
         "src/test/unit/build/**",
@@ -152,7 +185,8 @@
         "src/types/nodeId.ts",
         "src/types/toolbar.ts",
         "src/types/iconTheme.ts",
-        "src/services/shared/iconThemeService.ts"
+        "src/services/shared/iconThemeService.ts",
+        "src/activation/contributions/solution.ts"
       ],
       "jest": [
         "src/test/unit/services/solution/**",
@@ -168,7 +202,8 @@
         "src/test/unit/core/dependencyNodes.test.ts",
         "src/test/unit/core/SolutionActionService.projects.test.ts",
         "src/test/unit/handlers/**",
-        "src/test/unit/parsers/solution*.test.ts"
+        "src/test/unit/parsers/solution*.test.ts",
+        "src/test/unit/activation/contributions.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-port-tree-basics.mjs",
@@ -251,14 +286,16 @@
         "src/services/build/**",
         "src/webview/configuration-view/**",
         "src/webview/providers/ConfigurationManagerPanel.ts",
-        "src/types/configurationManager.ts"
+        "src/types/configurationManager.ts",
+        "src/activation/contributions/build.ts"
       ],
       "jest": [
         "src/test/unit/services/build/**",
         "src/test/unit/webview/configuration-view/**",
         "src/test/unit/webview/providers/ConfigurationManagerPanel.test.ts",
         "src/test/unit/core/Solution.configuration.test.ts",
-        "src/test/unit/core/Solution.reloadConfiguration.test.ts"
+        "src/test/unit/core/Solution.reloadConfiguration.test.ts",
+        "src/test/unit/activation/contributions.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-configuration-*.mjs",
@@ -294,13 +331,15 @@
         "src/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
         "src/webview/startup-view/**",
         "src/webview/providers/StartupProjectsPanel.ts",
-        "src/types/startupProjects.ts"
+        "src/types/startupProjects.ts",
+        "src/activation/contributions/debug.ts"
       ],
       "jest": [
         "src/test/unit/services/debug/*.test.ts",
         "src/test/unit/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
         "src/test/unit/webview/startup-view/**",
-        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts"
+        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
+        "src/test/unit/activation/contributions.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-blazor-wasm-debug.mjs",
@@ -324,12 +363,14 @@
         "src/webview/exception-settings/**",
         "src/webview/providers/ExceptionSettingsPanel.ts",
         "src/types/exceptionSettings.ts",
-        "src/types/exceptionFilters.ts"
+        "src/types/exceptionFilters.ts",
+        "src/activation/contributions/debug.ts"
       ],
       "jest": [
         "src/test/unit/services/debug/{attach,exceptionSettings,inlineValues}/**",
         "src/test/unit/webview/exception-settings/**",
-        "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts"
+        "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts",
+        "src/test/unit/activation/contributions.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-attach*.mjs",
@@ -419,7 +460,8 @@
         "src/webview/shared/useHostMessages.ts",
         "src/test/unit/helpers/contractTest.ts",
         "src/types/nuget.ts",
-        "src/core/dependencyNodes.ts"
+        "src/core/dependencyNodes.ts",
+        "src/activation/contributions/nuget.ts"
       ],
       "jest": [
         "src/test/unit/services/nuget/**",
@@ -427,7 +469,8 @@
         "src/test/unit/webview/providers/NuGet*.test.ts",
         "src/test/unit/webview/providers/nuget*.test.ts",
         "src/test/unit/core/Project.packages.test.ts",
-        "src/test/unit/core/dependencyNodes.test.ts"
+        "src/test/unit/core/dependencyNodes.test.ts",
+        "src/test/unit/activation/contributions.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-nuget-*.mjs",
@@ -447,13 +490,15 @@
         "src/webview/nuget-view/ToolsApp.tsx",
         "src/webview/nuget-view/components/TabPanels.tsx",
         "src/webview/nuget-view/toolsView.ts",
-        "src/types/dotnetTools.ts"
+        "src/types/dotnetTools.ts",
+        "src/activation/contributions/tools.ts"
       ],
       "jest": [
         "src/test/unit/services/tools/**",
         "src/test/unit/webview/nuget-view/Tools*.test.tsx",
         "src/test/unit/webview/nuget-view/toolsView.test.ts",
-        "src/test/unit/webview/providers/DotnetToolsPanel.test.ts"
+        "src/test/unit/webview/providers/DotnetToolsPanel.test.ts",
+        "src/test/unit/activation/contributions.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-dotnet-tools.mjs"
@@ -482,7 +527,7 @@
         "src/services/templates/**",
         "src/webview/template-wizard/**",
         "src/webview/providers/TemplateWizardPanel.ts",
-        "src/webview/providers/views/TemplateWizardWebview.ts",
+        "src/webview/providers/views/PanelWebview.ts",
         "src/types/templateWizard.ts"
       ],
       "jest": [

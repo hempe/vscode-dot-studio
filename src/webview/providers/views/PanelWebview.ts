@@ -3,10 +3,10 @@ import { allScrollbarsCss } from './scrollbar';
 import { getNonce } from './nonce';
 import { webviewL10n, webviewLanguage } from '../../../core/i18n';
 
-export class TemplateWizardWebview {
+export class PanelWebview {
 
     /**
-     * The HTML of a form-like editor tab (the template wizards, the scaffolding wizard, the Publish tab), running the webview bundle
+     * The HTML of every editor tab of ours (panelHost.ts: the wizards, Publish, Properties, Options, ...), running the webview bundle
      * `bundle`; `codicons`: the page shows VS Code's icons (the scaffolding wizard's list)
      */
     public static getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webview, title: string, bundle = 'template-wizard', codicons = false): string {

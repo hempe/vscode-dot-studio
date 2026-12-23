@@ -2,7 +2,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { WizardInit, WizardMessage, WizardRequest } from '../../types/templateWizard';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 import { createItem, createNewSolution, createProject, newItemWizard, newProjectWizard, newSolutionWizard } from '../../services/templates/templateService';
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
@@ -18,24 +19,14 @@ type CreateRequest = Extract<WizardRequest, { type: 'create' }>;
 
 /** The Add New Project / Add New Item wizard: a webview in an editor tab, like Visual Studio's dialogs */
 export class TemplateWizardPanel {
-    static extensionUri: vscode.Uri | undefined;
 
     /** Opens the wizard; `create` returns an error message, which keeps the wizard open */
-    static open(title: string, init: () => Promise<WizardInit>, create: (request: CreateRequest) => Promise<string | undefined>): void {
-        if (!this.extensionUri) {
-            log.error('TemplateWizardPanel.extensionUri is not set');
-            return;
-        }
-        const panel = vscode.window.createWebviewPanel('shinobi.templateWizard', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'out', 'webview')],
-        });
-        panel.webview.html = TemplateWizardWebview.getHtmlForWebview(this.extensionUri, panel.webview, title);
-        const post = (message: WizardMessage) => panel.webview.postMessage(message);
+    static open(ctx: FeatureContext, title: string, init: () => Promise<WizardInit>, create: (request: CreateRequest) => Promise<string | undefined>): void {
+        const panel = new PanelHost<WizardMessage>({ viewType: 'shinobi.templateWizard', title, extensionUri: ctx.extensionUri, bundle: 'template-wizard', log });
+        const post = (message: WizardMessage) => panel.post(message);
 
         let creating = false;
-        panel.webview.onDidReceiveMessage(async (request: WizardRequest) => {
+        panel.onRequest(async (request: WizardRequest) => {
             switch (request.type) {
                 case 'ready':
                     try {
@@ -87,7 +78,7 @@ export class TemplateWizardPanel {
 }
 
 /** "Add New Project...": into the solution root, or a solution folder ("a/b") */
-export async function openNewProjectWizard(solutionFolderPath?: string): Promise<void> {
+export async function openNewProjectWizard(ctx: FeatureContext, solutionFolderPath?: string): Promise<void> {
     // A temporary solution is saved first: the new project's location is relative to the solution's folder
     const solution = SolutionService.getActiveSolution();
     if (solution?.isTemporary) {
@@ -100,7 +91,7 @@ export async function openNewProjectWizard(solutionFolderPath?: string): Promise
             throw error;
         }
     }
-    TemplateWizardPanel.open(
+    TemplateWizardPanel.open(ctx,
         t('Add New Project'),
         () => newProjectWizard(solutionFolderPath),
         async request => {
@@ -110,8 +101,8 @@ export async function openNewProjectWizard(solutionFolderPath?: string): Promise
 }
 
 /** "Add New Item..." in `folder` of `projectPath`; the new file opens and goes to `onCreated` (the Solution Explorer selects it, #124) */
-export function openNewItemWizard(folder: string, projectPath: string, placement?: Placement, onCreated?: (file: string) => void): void {
-    TemplateWizardPanel.open(
+export function openNewItemWizard(ctx: FeatureContext, folder: string, projectPath: string, placement?: Placement, onCreated?: (file: string) => void): void {
+    TemplateWizardPanel.open(ctx,
         t('Add New Item: {0}', path.basename(folder)),
         () => newItemWizard(folder, projectPath),
         async request => {
@@ -127,7 +118,7 @@ export function openNewItemWizard(folder: string, projectPath: string, placement
 }
 
 /** "Add New Item..." on the solution or a solution folder: a file next to the solution, added as a solution item and opened */
-export async function openNewSolutionItemWizard(nodeId: NodeIdString): Promise<void> {
+export async function openNewSolutionItemWizard(ctx: FeatureContext, nodeId: NodeIdString): Promise<void> {
     // A temporary solution is saved first: the file goes in the solution's folder
     const solution = SolutionService.getActiveSolution();
     if (solution?.isTemporary) {
@@ -140,14 +131,14 @@ export async function openNewSolutionItemWizard(nodeId: NodeIdString): Promise<v
             throw error;
         }
     }
-    TemplateWizardPanel.open(
+    TemplateWizardPanel.open(ctx,
         t('Add New Item: {0}', newSolutionItemTarget(nodeId)),
         () => newSolutionItemWizard(nodeId),
         async request => (await createSolutionItem(nodeId, request.templateId, request.name, request.values)).error);
 }
 
 /** Visual Studio's "Create a new project": a new solution with its first project, which then opens */
-export function openNewSolutionWizard(): void {
-    TemplateWizardPanel.open(t('Create a New Project'), newSolutionWizard, request => createNewSolution(request));
+export function openNewSolutionWizard(ctx: FeatureContext): void {
+    TemplateWizardPanel.open(ctx, t('Create a New Project'), newSolutionWizard, request => createNewSolution(request));
 }
 

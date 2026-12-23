@@ -1,59 +1,39 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import * as fs from 'fs';
 import { FrameworkDropdownService } from './services/debug/frameworkDropdownService';
-import { selectFramework } from './services/debug/selectFramework';
 import { SolutionService } from './services/solution/solutionService';
 import { SolutionWebviewProvider } from './webview/providers/SolutionWebviewProvider';
 import { DiagnosticsService } from './services/diagnostics/diagnosticsService';
 import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
-import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
-import { watchFiles } from './services/shared/watchFiles';
-import { isExcludedProjectFile } from './core/constants';
-import { logger as loggerFn, setLogSink } from './core/logger';
+import { logger as loggerFn } from './core/logger';
 import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
-import { BuildConfiguration } from './services/build/buildConfiguration';
-import { activeProjectBuild } from './services/build/activeBuild';
-import { SlnxMigration } from './services/solution/slnxMigration';
-import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
-import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
+import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
-import { SolutionDiscovery } from './services/solution/solutionDiscovery';
-import { lastAppliedLocation, runSolutionExplorerPlan, solutionExplorerLocationPlan, solutionExplorerStartupPlan } from './services/solution/solutionExplorerLocation';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
-import { ShowAllFiles } from './services/solution/showAllFiles';
-import { DebugConfigService } from './services/debug/debugConfigService';
-import { initializeTemplates } from './services/templates/templateService';
-import { offerToolRestore, restoreToolsCommand } from './services/tools/toolRestoreOffer';
+import { offerToolRestore } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { setFeedSources } from './services/nuget/feedAuth';
-import { setExtensionStoragePath } from './core/extensionStorage';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
-import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
-import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
+import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
 import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
-import type { ExceptionRowContext } from './types/exceptionSettings';
 import { EditorConfigHint } from './services/code/editorConfigHint';
 import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
 import { isAspireAppHostFile } from './services/debug/aspire/aspireAppHost';
-import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
-import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
+import { startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { startupState } from './services/debug/startupState';
-import { t } from './core/i18n';
-import { staleTempFolders } from './services/solution/tempSolution';
-import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
+import { registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { Settings } from './services/shared/settings';
@@ -62,15 +42,16 @@ import { RatingPrompt } from './services/shared/ratingPromptVsCode';
 import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
 import { setPackageUpdateNotes } from './services/nuget/packageNodes';
 import { isPackageFile } from './services/nuget/projectFilePackages';
-import { whatToOpen } from './services/solution/openInSolutionExplorer';
-import type { Solution } from './core/Solution';
-import { applyUnloadedToLanguageServer, offerLanguageServerSolution, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
-import { PROJECT_FILE_GLOB } from './parsers/projectKind';
+import { applyUnloadedToLanguageServer, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { registerHttpClient } from './features/httpClient/entry';
-import { ENDPOINTS_VIEW, registerEndpointsExplorer } from './features/endpoints/entry';
+import { registerEndpointsExplorer } from './features/endpoints/entry';
 import * as features from './features/loaders';
-import { REFACTORING_COMMANDS } from './services/refactoring/refactoringCommands';
 import type { TestExplorer } from './services/testing/testExplorer';
+import { registerLogging } from './activation/logging';
+import { initState } from './activation/state';
+import { registerFeatureCommands } from './activation/contributions';
+import { registerWatchers } from './activation/watchers';
+import { registerSolutionExplorerLocation } from './activation/solutionExplorerLocation';
 
 const logger = loggerFn('Extensions');
 
@@ -82,37 +63,19 @@ const REFACTORING_METADATA: vscode.CodeActionProviderMetadata = {
     providedCodeActionKinds: [vscode.CodeActionKind.RefactorExtract, vscode.CodeActionKind.RefactorRewrite, vscode.CodeActionKind.RefactorMove],
 };
 
-async function startDebugWithStartupProject(): Promise<void> {
-    try {
-        // Just use the standard debug start command - launch.json should be configured
-        await vscode.commands.executeCommand('workbench.action.debug.start');
-    } catch (error) {
-        logger.error('Error starting debug:', error);
-        vscode.window.showErrorMessage(t('Error starting debug: {0}', error instanceof Error ? error.message : t('Unknown error')));
-    }
-}
-
+/**
+ * The activation: each part is a registration with its dependencies handed in (src/activation/), in this order. The features'
+ * commands are registered from their contributions (src/activation/contributions/), not here; src/test/unit/activation/activate.test.ts
+ * runs this with a fake VS Code.
+ */
 export function activate(context: vscode.ExtensionContext) {
-    // All logs go to Output > "Shinobi .NET Studio"; "Developer: Set Log Level" picks how much
-    const logChannel = vscode.window.createOutputChannel('Shinobi .NET Studio', { log: true });
-    // Messages below the channel's level are dropped before they are built: an object in a debug line is not dumped for nothing
-    const levels = { trace: vscode.LogLevel.Trace, debug: vscode.LogLevel.Debug, info: vscode.LogLevel.Info, warn: vscode.LogLevel.Warning, error: vscode.LogLevel.Error };
-    setLogSink({
-        enabled: level => logChannel.logLevel !== vscode.LogLevel.Off && logChannel.logLevel <= levels[level],
-        trace: message => logChannel.trace(message),
-        debug: message => logChannel.debug(message),
-        info: message => logChannel.info(message),
-        warn: message => logChannel.warn(message),
-        error: message => logChannel.error(message),
-    });
+    registerLogging(context);
     // What the C# language server opens at its start, read before anything of ours writes dotnet.defaultSolution (#64)
     rememberLanguageServerStart();
-    context.subscriptions.push(
-        logChannel,
-        { dispose: () => setLogSink(undefined) },
-        vscode.commands.registerCommand('shinobi.showLog', () => logChannel.show())
-    );
     logger.info('.NET Extension is now active!');
+
+    // The state stores and storage folders, before anything below uses them
+    initState(context);
 
     void checkCSharpExtension(context);
     initDevCertCheck(context);
@@ -135,79 +98,12 @@ export function activate(context: vscode.ExtensionContext) {
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;
 
-    // Handle specific file changes for targeted updates
-    const handleFileChange = (uri: vscode.Uri, changeType: 'created' | 'changed' | 'deleted') => {
-        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath)))
-            return;
-
-        const filePath = uri.fsPath;
-        const fileName = filePath.split('/').pop() || '';
-        logger.debug(`File ${changeType}: ${fileName}`);
-
-        // The solution watcher (**/*.sln*, any case) also sees the startup profiles (.slnLaunch, .slnLaunch.user)
-        void startupProfilesChanged(filePath).then(changed => changed && solutionWebviewProvider.refresh());
-
-        // A solution or project file that appears turns the .NET features on (a solution created into an open folder)
-        if (changeType === 'created') {
-            void updateDotnetContext();
-        }
-
-        // Let the solution provider handle the specific file change
-        solutionWebviewProvider.handleFileChange(filePath, changeType);
-        // A test project file changed (TargetFrameworks, its test packages): the Test Explorer looks at it again, without a build
-        testExplorer?.projectFilesChanged([filePath]);
-    };
-
-    // Context for when the workspace has .NET files: this extension also activates for its commands in other workspaces
-    // (Create New Project... in a Node folder), where F5 and Ctrl+F5 have to stay VS Code's own
-    const updateDotnetContext = async () => {
-        const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
-        await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
-        // The Error List's counts in the status bar: where the Error List view is (after the await: made by then, see below)
-        errorListStatusBar.setDotnetWorkspace(has);
-        // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
-        // (after the await above: activate() has made loadTestExplorer by then)
-        if (has) {
-            loadTestExplorer().catch(error => logger.error('Loading the Test Explorer failed:', error));
-        }
-    };
-    void updateDotnetContext();
-
-    BuildConfiguration.initialize(context.workspaceState);
-    // The tree evaluates each project in the configuration it builds in for the toolbar's solution configuration
-    ProjectItemsService.instance.useBuild(activeProjectBuild);
-    StartupChoice.initialize(context.workspaceState);
-    SlnxMigration.initialize(context.workspaceState);
-    LegacyConfigOffer.initialize(context.workspaceState);
-    NuGetV3Offer.initialize(context.workspaceState);
-    FrameworkChoice.initialize(context.workspaceState);
-    SolutionDiscovery.initialize(context.workspaceState, context.globalState);
-    // Visual Studio's temporary solutions (a folder or project without a solution); those not opened for 30 days go
-    const temporaryRoot = path.join(context.globalStorageUri.fsPath, 'temp-solutions');
-    SolutionService.setTemporaryRoot(temporaryRoot);
-    // The startup project has one owner (startupState): it caches what launch.json and tasks.json say, reads them again when they
-    // change, and an invalidation writes the Startup configuration again (refreshStartup). The solution model reads it without
-    // importing debug; the tree and the status bar follow its one change event (see registerStartupStatusBar below).
-    startupState.useRewrite(refreshStartup);
-    SolutionService.setStartupReader(startupState);
-    watchFiles('**/.vscode/{launch,tasks}.json', () => startupState.filesChanged(), context.subscriptions);
-    context.subscriptions.push({ dispose: () => startupState.dispose() });
-    for (const stale of staleTempFolders(temporaryRoot, Date.now())) {
-        fs.promises.rm(stale, { recursive: true, force: true }).catch(error => logger.warn(`Could not delete ${stale}:`, error));
-    }
     // A solution or project file opened without a folder reopens the window on its folder (#103)
     registerOpenWithoutFolder(context);
-    UnloadedProjects.initialize(context.workspaceState);
-    ShowAllFiles.initialize(context.workspaceState);
-    initializeTemplates(context.globalState);
-    // The NuGet client's cache (it loads with the first feature that asks a feed)
-    setExtensionStoragePath(context.globalStorageUri.fsPath);
-    initializeMonoVsTest(context.globalStorageUri.fsPath);
-    // The features loaded when first used (src/features/loaders.ts) take what they need of the context from here
-    features.initFeatures(context);
     registerRenameSync(context);
     // The expired-token message needs the configured sources to know which feed a request went to
     setFeedSources(async () => (await features.packageBrowse()).PackageBrowseService.getPackageSources());
+
     // The Test Explorer loads after the activation in a .NET workspace (updateDotnetContext), or with the first request for tests
     let testExplorer: TestExplorer | undefined;
     // features.lazy: a failed load is tried again on the next request, not kept for the session
@@ -216,12 +112,6 @@ export function activate(context: vscode.ExtensionContext) {
         context.subscriptions.push(testExplorer);
         return testExplorer;
     }));
-    context.subscriptions.push(
-        // The Solution Explorer calls this once the solution is loaded: tests of built projects show right away
-        vscode.commands.registerCommand('shinobi.internal.refreshTests', async () => (await loadTestExplorer()).refresh(false)),
-        // "Run Tests" / "Debug Tests" in the Solution Explorer context menu
-        vscode.commands.registerCommand('shinobi.internal.runTests', async (fsPath: string, debug: boolean) => (await loadTestExplorer()).runTestsAt(fsPath, debug))
-    );
     // Test projects added to or removed from the solution come and go in the Test Explorer
     let solutionParseListener: vscode.Disposable | undefined;
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
@@ -229,7 +119,6 @@ export function activate(context: vscode.ExtensionContext) {
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
 
-    // Initialize framework dropdown service
     const frameworkDropdownService = new FrameworkDropdownService();
 
     // Create and register webview providers
@@ -246,6 +135,20 @@ export function activate(context: vscode.ExtensionContext) {
     );
     const errorListStatusBar = new ErrorListStatusBar(diagnosticsService);
     context.subscriptions.push(errorListStatusBar);
+
+    // Context for when the workspace has .NET files: this extension also activates for its commands in other workspaces
+    // (Create New Project... in a Node folder), where F5 and Ctrl+F5 have to stay VS Code's own
+    const updateDotnetContext = async () => {
+        const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
+        await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
+        // The Error List's counts in the status bar: where the Error List view is
+        errorListStatusBar.setDotnetWorkspace(has);
+        // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
+        if (has) {
+            loadTestExplorer().catch(error => logger.error('Loading the Test Explorer failed:', error));
+        }
+    };
+    void updateDotnetContext();
 
     const iconThemeService = new IconThemeService();
     context.subscriptions.push(iconThemeService);
@@ -295,11 +198,6 @@ export function activate(context: vscode.ExtensionContext) {
     projectFileNuGetFor(vscode.workspace.textDocuments);
     context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => projectFileNuGetFor([document])));
 
-    // Directory.Build.props/targets change what projects contain: every project is evaluated again
-    const reevaluateAllProjects = async () => {
-        const solution = SolutionService.getActiveSolution();
-        await Promise.all([...(solution?.projects.values() ?? [])].map(project => project.reevaluateItems()));
-    };
     // Files Directory.Packages.props imports (and props outside the workspace, re-checked when the NuGet editor gets focus)
     const centralPackageWatchers = new CentralPackageWatchers(reevaluateProjectsUsing);
     context.subscriptions.push(centralPackageWatchers);
@@ -317,50 +215,10 @@ export function activate(context: vscode.ExtensionContext) {
             solutionWebviewProvider
         )
     );
-
-    // The view is contributed once, to the activity bar container; "vscode.moveViews" puts it in the secondary sidebar or VS Code's
-    // Explorer (hosts whose VS Code core has no secondary-sidebar containers, e.g. Trae, would otherwise warn about the view's
-    // container not existing and fall back to the Explorer), and back into its own container for "sidebar".
-    // Where a view container sits is workbench state, not something the manifest sets: a container can be left in the
-    // panel (moved there once), which hides it away from the left and right sidebars. "sidebar" also resets it to its
-    // default place, the activity bar, i.e. the left sidebar. The commands: services/solution/solutionExplorerLocation.ts
-    // At startup the location only when the setting differs from the one applied last in this profile: its commands take the focus
-    // even when the view is already in place, and closed a Quick Open opened meanwhile (#67). Otherwise the view is shown without the
-    // focus, as the plan run at every start used to show it (a folder opened for the first time shows VS Code's Explorer)
-    // Endpoints Explorer, below the Solution Explorer in our container, goes with it wherever the location puts it: our container is left
-    // empty and its activity bar icon goes away. The views moved are stored with the location: one applied before a view joined is
-    // applied again, once
-    const appliedLocationKey = 'shinobi.solutionExplorer.appliedLocation';
-    const appliedViewsKey = 'shinobi.solutionExplorer.appliedViews';
-    const movedWith = [ENDPOINTS_VIEW];
-    const movedViews = [SolutionWebviewProvider.viewType, ...movedWith];
-    const execute = (command: string, ...args: unknown[]) => vscode.commands.executeCommand(command, ...args);
-    const applySolutionExplorerLocation = (startup: boolean) => {
-        const setting = vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<string>('location', 'sidebar');
-        const lastApplied = lastAppliedLocation(context.globalState.get<string>(appliedLocationKey), context.globalState.get<string>(appliedViewsKey), movedViews);
-        const plan = startup
-            ? solutionExplorerStartupPlan(setting, lastApplied, SolutionWebviewProvider.viewType, movedWith)
-            : solutionExplorerLocationPlan(setting, SolutionWebviewProvider.viewType, movedWith);
-        // manual is remembered too: a value chosen after it moves the view again, wherever it was dragged
-        void context.globalState.update(appliedLocationKey, setting);
-        void context.globalState.update(appliedViewsKey, movedViews.join(','));
-        void runSolutionExplorerPlan(plan, execute)
-            .catch(() => { /* host without these commands: the view stays where it is */ });
-    };
-    applySolutionExplorerLocation(true);
-    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-        if (event.affectsConfiguration('shinobi.solutionExplorer.location')) {
-            applySolutionExplorerLocation(false);
-        }
-    }));
+    registerSolutionExplorerLocation(context);
 
     // The custom editors: their code loads with the first editor of their kind
     context.subscriptions.push(
-        // Block updates / Allow updates on a package row of the NuGet manager (the manager is open, so its code is loaded)
-        vscode.commands.registerCommand('shinobi.nuget.blockUpdates', async (row?: { nugetPackageId?: string }) =>
-            (await features.nugetEditor()).NuGetCustomEditorProvider.setUpdatesBlocked(row, true)),
-        vscode.commands.registerCommand('shinobi.nuget.allowUpdates', async (row?: { nugetPackageId?: string }) =>
-            (await features.nugetEditor()).NuGetCustomEditorProvider.setUpdatesBlocked(row, false)),
         vscode.window.registerCustomEditorProvider(NUGET_EDITOR_VIEW_TYPE, {
             resolveCustomTextEditor: async (document, panel, token) => (await nugetEditorProvider()).resolveCustomTextEditor(document, panel, token),
         }),
@@ -381,18 +239,21 @@ export function activate(context: vscode.ExtensionContext) {
         return applyPickedFramework(documents, solution, solutionPath => FrameworkChoice.get(solutionPath), (command, ...args) => vscode.commands.executeCommand(command, ...args));
     };
 
-    // Register commands
+    // The features' commands (src/activation/contributions/) and the Solution Explorer's context menu commands (core/contextMenus.ts)
     context.subscriptions.push(
-        vscode.commands.registerCommand('shinobi.openNuGetManager', async (projectPath?: string, openAt?: { packageId: string }) => {
-            // the provider first: the editor that opens needs it
-            await nugetEditorProvider();
-            void (await features.nugetEditor()).NuGetCustomEditorProvider.openNuGetManager(projectPath, openAt);
+        ...registerFeatureCommands({
+            context,
+            solutionExplorer: solutionWebviewProvider,
+            errorList,
+            frameworkDropdown: frameworkDropdownService,
+            testExplorer: loadTestExplorer,
+            nugetEditorProvider,
+            rootOf,
         }),
-        vscode.commands.registerCommand('shinobi.openNuGetManagerForSolution', async (solutionPath?: string, openAt?: { packageId: string }) => {
-            // the provider first: the editor that opens needs it
-            await nugetEditorProvider();
-            void (await features.nugetEditor()).NuGetCustomEditorProvider.openNuGetManagerForSolution(solutionPath, openAt);
-        }),
+        ...registerNativeContextMenuCommands(solutionWebviewProvider),
+    );
+
+    context.subscriptions.push(
         // The framework chosen for the solution is also the C# language context of the files of every project that targets it: of the open
         // files when it is chosen, and of each file as its editor comes to the front (the C# extension starts a file on its first framework)
         FrameworkChoice.onDidChange(() => {
@@ -405,81 +266,6 @@ export function activate(context: vscode.ExtensionContext) {
                 void applyChosenFramework([editor.document]);
             }
         }),
-        vscode.commands.registerCommand('shinobi.solution.selectFramework', () => selectFramework(frameworkDropdownService)),
-        vscode.commands.registerCommand('shinobi.solution.configuration.debug', () => BuildConfiguration.set('Debug')),
-        vscode.commands.registerCommand('shinobi.solution.configuration.release', () => BuildConfiguration.set('Release')),
-        // The checked entries of the configuration menu; choosing the active configuration again does nothing
-        vscode.commands.registerCommand('shinobi.solution.configuration.debug.active', () => { }),
-        vscode.commands.registerCommand('shinobi.solution.configuration.release.active', () => { }),
-        vscode.commands.registerCommand('shinobi.solution.selectConfiguration', async () => {
-            const active = BuildConfiguration.active;
-            const picked = await vscode.window.showQuickPick(
-                BuildConfiguration.available.map(name => ({ label: name, description: name === active ? t('(current)') : undefined })),
-                { placeHolder: t('Solution configuration') }
-            );
-            if (picked) {
-                await BuildConfiguration.set(picked.label);
-            }
-        }),
-        vscode.commands.registerCommand('shinobi.solution.selectPlatform', async () => {
-            const active = BuildConfiguration.activePlatform;
-            const picked = await vscode.window.showQuickPick(
-                BuildConfiguration.availablePlatforms.map(name => ({ label: name, description: name === active ? t('(current)') : undefined })),
-                { placeHolder: t('Solution platform') }
-            );
-            if (picked) {
-                await BuildConfiguration.setPlatform(picked.label);
-            }
-        }),
-        // The toolbar's configuration button: one menu for what the title bar's configuration menu offers
-        vscode.commands.registerCommand('shinobi.solution.configurationMenu', async () => {
-            const active = BuildConfiguration.active;
-            const items: Array<vscode.QuickPickItem & { run?: string }> = [
-                { label: t('Solution configuration'), kind: vscode.QuickPickItemKind.Separator },
-                ...BuildConfiguration.available.map(name => ({ label: name, description: name === active ? t('(current)') : undefined, run: `configuration:${name}` })),
-            ];
-            if (BuildConfiguration.availablePlatforms.length > 1) {
-                items.push({ label: t('Platform'), kind: vscode.QuickPickItemKind.Separator },
-                    ...BuildConfiguration.availablePlatforms.map(name => ({ label: name, description: name === BuildConfiguration.activePlatform ? t('(current)') : undefined, run: `platform:${name}` })));
-            }
-            items.push({ label: '', kind: vscode.QuickPickItemKind.Separator },
-                { label: `$(symbol-event) ${t('Startup Profile...')}`, run: 'command:shinobi.solution.selectStartupProfile' },
-                { label: `$(settings-gear) ${t('Configuration Manager...')}`, run: 'command:shinobi.configurationManager.open' });
-            const picked = await vscode.window.showQuickPick(items, { placeHolder: t('Solution configuration: {0}', active) });
-            const [kind, ...rest] = (picked?.run ?? '').split(':');
-            const value = rest.join(':');
-            if (kind === 'configuration') {
-                await BuildConfiguration.set(value);
-            } else if (kind === 'platform') {
-                await BuildConfiguration.setPlatform(value);
-            } else if (kind === 'command') {
-                await vscode.commands.executeCommand(value);
-            }
-        }),
-        BuildConfiguration.onDidChange(() => startupState.invalidate('solution configuration')),
-        vscode.commands.registerCommand('shinobi.debug.attachToProcess', async () => (await features.attach()).attachToProcess()),
-        vscode.commands.registerCommand('shinobi.debug.exceptionSettings', async () => (await features.exceptionSettings()).ExceptionSettingsPanel.show()),
-        // The Exception Settings tab's context menu (the tab is open, so its code is loaded)
-        vscode.commands.registerCommand('shinobi.debug.exceptionSettings.continueWhenUnhandled', async (row?: Partial<ExceptionRowContext>) =>
-            (await features.exceptionSettings()).ExceptionSettingsPanel.continueWhenUnhandled(row)),
-        vscode.commands.registerCommand('shinobi.debug.exceptionSettings.delete', async (row?: Partial<ExceptionRowContext>) =>
-            (await features.exceptionSettings()).ExceptionSettingsPanel.deleteTypes(row)),
-        vscode.commands.registerCommand('shinobi.debug.breakWhenThrown', async () => (await features.exceptionSettings()).breakWhenThrown()),
-        vscode.commands.registerCommand('shinobi.debug.dontBreakOnType', async () => (await features.exceptionSettings()).dontBreakOnType()),
-        vscode.commands.registerCommand('shinobi.debug.startWithHotReload', async () => (await features.hotReload()).startWithHotReload()),
-        vscode.commands.registerCommand('shinobi.debug.trustDevCertificate', () => trustDevCertificate()),
-        vscode.commands.registerCommand('shinobi.solution.selectStartupProfile', () => selectStartupProfile()),
-        StartupChoice.onDidChange(() => startupState.invalidate('startup choice')),
-        vscode.commands.registerCommand('shinobi.solution.debug', async () => {
-            await startDebugWithStartupProject();
-        }),
-        vscode.commands.registerCommand('shinobi.solution.startWithoutDebugging', () => DebugConfigService.startStartupProject(true)),
-        vscode.commands.registerCommand('shinobi.solution.syncWithActiveDocument', () => solutionWebviewProvider.syncWithActiveDocument()),
-        vscode.commands.registerCommand('shinobi.solution.collapseAll', () => solutionWebviewProvider.collapseAll()),
-        vscode.commands.registerCommand('shinobi.solution.showAllFiles', () => solutionWebviewProvider.toggleShowAllFiles()),
-        vscode.commands.registerCommand('shinobi.solution.previewSelectedItems', () => solutionWebviewProvider.togglePreviewSelectedItems()),
-        vscode.commands.registerCommand('shinobi.solution.refresh', () => solutionWebviewProvider.refreshFromDisk()),
-        // Visual Studio's View > Solution Explorer (Ctrl+Alt+L) and View > Error List
         // Start without debugging where the debugger would attach anyway (netcoredbg of the Open VSX C# extension)
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
@@ -487,92 +273,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
-        vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', async () => {
-            await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
-            // Without a folder the view stays empty: say why (#103)
-            await explainNoFolder('solutionExplorer', context.globalState);
-        }),
-        // Visual Studio's File > Open > Solution: another solution or solution filter of the workspace, or any solution file
-        vscode.commands.registerCommand('shinobi.solution.open', async () => {
-            const folders = vscode.workspace.workspaceFolders ?? [];
-            const found = (await Promise.all(folders.map(async folder => [
-                ...await SolutionDiscovery.findSolutionFiles(folder.uri.fsPath, 6),
-                ...await SolutionDiscovery.findSolutionFilters(folder.uri.fsPath, 6),
-            ]))).flat();
-            const activeSolution = SolutionService.getActiveSolution()?.solutionPath;
-            // With a filter open, the filter is what is open now
-            const active = activeSolution && (UnloadedProjects.activeFilter(activeSolution)?.filterPath ?? activeSolution);
-            const browse = { label: `$(folder-opened) ${t('Browse...')}`, description: t('Any .sln, .slnx or .slnf file'), solutionPath: undefined as string | undefined };
-            const picked = await vscode.window.showQuickPick([
-                ...found.map(solutionPath => ({
-                    label: path.basename(solutionPath),
-                    description: path.relative(path.dirname(rootOf(solutionPath) ?? ''), path.dirname(solutionPath)) || undefined,
-                    detail: solutionPath === active ? t('Open now') : undefined,
-                    solutionPath: solutionPath as string | undefined,
-                })),
-                browse,
-            ], { title: t('Open Solution'), placeHolder: t('Pick a solution') });
-            let solutionPath = picked?.solutionPath;
-            if (picked === browse) {
-                const [file] = await vscode.window.showOpenDialog({
-                    canSelectMany: false,
-                    filters: { [t('Solutions')]: ['sln', 'slnx', 'slnf'] },
-                    openLabel: t('Open Solution'),
-                }) ?? [];
-                solutionPath = file?.fsPath;
-            }
-            if (solutionPath) {
-                const opened = await SolutionService.openSolution(solutionPath);
-                await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                offerLanguageServer(opened);
-            }
-        }),
-        // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
-        vscode.commands.registerCommand('shinobi.solution.openInSolutionExplorer', async (uri?: vscode.Uri) => {
-            const target = uri?.scheme === 'file' ? await whatToOpen(uri.fsPath) : undefined;
-            if (!target) {
-                return;
-            }
-            const opened = target.kind === 'solution'
-                ? await SolutionService.openSolution(target.solutionPath)
-                : await SolutionService.openTemporary(target.key, target.name, target.projects);
-            if (opened) {
-                await vscode.commands.executeCommand('shinobi.internal.refreshSolution');
-                await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
-                if (target.kind === 'solution') {
-                    offerLanguageServer(opened);
-                }
-            }
-        }),
-        vscode.commands.registerCommand('shinobi.configurationManager.open', async () => (await features.configurationManagerPanel()).show()),
-        vscode.commands.registerCommand('shinobi.dotnetTools.open', async () => (await features.dotnetToolsPanel()).show()),
-        vscode.commands.registerCommand('shinobi.dotnetTools.restore', async () => {
-            const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
-            const folder = solutionPath ? path.dirname(solutionPath) : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            if (folder) {
-                await restoreToolsCommand(folder);
-            }
-        }),
-        vscode.commands.registerCommand('shinobi.options.open', async () => (await features.optionsPanel()).show()),
-        vscode.commands.registerCommand('shinobi.startupProjects.open', async () => (await features.startupProjectsPanel()).show()),
-        vscode.commands.registerCommand('shinobi.projectProperties.open', async () => (await features.projectPropertiesPanel()).showForActiveEditorOrPick()),
         // The refactorings of our server extension: their code loads with the first question for code actions in a C# file
         vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, {
             provideCodeActions: async (document, range, actionContext, token) => (await features.refactorings()).provideCodeActions(document, range, actionContext, token),
         }, REFACTORING_METADATA),
-        ...REFACTORING_COMMANDS.map(command => vscode.commands.registerCommand(command, async (...args: unknown[]) => (await features.refactorings()).run(command, args))),
-        vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
-        vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
-        vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
-        // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
-        vscode.commands.registerCommand('shinobi.errorList.show', async () => await explainNoFolder('errorList', context.globalState)
-            || await explainNoDotnetFiles()
-            || vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`)),
-        vscode.commands.registerCommand('shinobi.internal.refreshSolution', () => {
-            // Clear cache to force fresh data rebuild (needed for startup project changes)
-            solutionWebviewProvider.refresh();
-        }),
-        ...registerNativeContextMenuCommands(solutionWebviewProvider),
         // Another file nesting mode regroups the files of every project
         vscode.workspace.onDidChangeConfiguration(async event => {
             if (event.affectsConfiguration('shinobi.solutionExplorer.fileNesting')) {
@@ -626,49 +330,33 @@ export function activate(context: vscode.ExtensionContext) {
     // Show/Hide Unloaded Projects: only the tree changes (what is loaded stays)
     context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
 
-    // Watch only solution and project files (any MSBuild project: `*.*proj`) to reduce load
-    // App.SLN too (#101: Windows file systems ignore case, the glob does not everywhere)
-    // The watchers and their listeners are released with the extension (watchFiles adds them to the subscriptions)
-    watchFiles('**/*.[sS][lL][nN]*', handleFileChange, context.subscriptions);
-    watchFiles(PROJECT_FILE_GLOB, handleFileChange, context.subscriptions);
-
-    // Launch profiles: the startup configuration follows its launchSettings.json, and the tree shows
-    // "Set Launch Profile..." only while the startup project has several profiles
     // The startup project (and launch profile) in the status bar, like Visual Studio's start button
     const startupStatusBar = registerStartupStatusBar();
     context.subscriptions.push(startupStatusBar);
-    // The one "startup changed" event: the tree shows the startup project in bold (the status bar listens itself)
-    const startupChanges = startupState.onDidChange(() => solutionWebviewProvider.refresh());
-    context.subscriptions.push(startupChanges);
-    const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
-        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
-            return;
-        }
-        const startup = startupState.snapshot;
-        if ((startup.projectPath && path.dirname(path.dirname(uri.fsPath)) === path.dirname(startup.projectPath))
-            || startup.profileCompound) {
-            await startupState.invalidate('launchSettings.json');
-        }
-        solutionWebviewProvider.refresh();
-        startupStatusBar.refresh();
-    };
-    watchFiles('**/Properties/launchSettings.json', handleLaunchSettingsChange, context.subscriptions);
+    // The one "startup changed" event (startupState, set up in activation/state.ts): the tree shows the startup project in bold
+    // (the status bar listens itself)
+    context.subscriptions.push(startupState.onDidChange(() => solutionWebviewProvider.refresh()));
 
-    // Directory.Build.props/targets change what every project below contains, Directory.Packages.props its package versions
-    const handleBuildPropsChange = async (uri: vscode.Uri) => {
-        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
-            return;
-        }
-        // Test packages or target frameworks set for the test projects below (Directory.Build.props/targets only)
-        testExplorer?.projectFilesChanged([uri.fsPath]);
-        // A version the NuGet manager wrote: it evaluates the projects itself, after the restore
-        if (OwnWrites.isOwn(uri.fsPath)) {
-            return;
-        }
-        // Directory.Packages.props: only the projects it applies to (#59); Directory.Build.props/targets: every project
-        await (/^Directory\.Packages\.props$/i.test(path.basename(uri.fsPath)) ? reevaluateProjectsUsing([uri.fsPath]) : reevaluateAllProjects());
-    };
-    watchFiles('**/Directory.{Build.props,Build.targets,Packages.props}', handleBuildPropsChange, context.subscriptions);
+    // Solution and project files, launchSettings.json, Directory.Build.props/targets and Directory.Packages.props
+    registerWatchers(context.subscriptions, {
+        rootOf,
+        refreshTree: () => solutionWebviewProvider.refresh(),
+        refreshStatusBar: () => startupStatusBar.refresh(),
+        updateDotnetContext,
+        solutionFileChanged: (filePath, changeType) => solutionWebviewProvider.handleFileChange(filePath, changeType),
+        testProjectFilesChanged: files => testExplorer?.projectFilesChanged(files),
+        startupProfilesChanged,
+        startup: () => startupState.snapshot,
+        invalidateStartup: reason => startupState.invalidate(reason),
+        startupFilesChanged: () => startupState.filesChanged(),
+        isOwnWrite: filePath => OwnWrites.isOwn(filePath),
+        reevaluateProjectsUsing,
+        // Directory.Build.props/targets change what projects contain: every project is evaluated again
+        reevaluateAllProjects: async () => {
+            const solution = SolutionService.getActiveSolution();
+            await Promise.all([...(solution?.projects.values() ?? [])].map(project => project.reevaluateItems()));
+        },
+    });
 
     logger.info('.NET Extension activation complete!');
 }
@@ -678,14 +366,4 @@ export function deactivate() {
 
     // Dispose the solution service to clean up active solution
     SolutionService.dispose();
-}
-
-/**
- * After Open Solution / Open in Solution Explorer: offers the solution (never the .slnf) to the C# language server. Not while projects
- * are unloaded (a filter): then the unloaded-projects listener has already handed the server a filter of the loaded ones.
- */
-function offerLanguageServer(opened: Solution | null): void {
-    if (opened && UnloadedProjects.list(opened.solutionPath).length === 0) {
-        void offerLanguageServerSolution(opened.solutionPath, [...opened.projects.keys()]);
-    }
 }

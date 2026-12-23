@@ -56,7 +56,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
 jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
 const mockTasks: any[] = [];
@@ -68,6 +68,9 @@ jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
 jest.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
 
 import { PublishPanel } from '../../../../webview/providers/PublishPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {}, workspaceState: { get: (key: string) => stateStore[key], update: async (key: string, value: unknown) => { stateStore[key] = value; } } } as never;
 import { folderProfileXml, defaultFolderSettings, containerProfileXml, defaultContainerSettings } from '../../../../services/build/publish/publishProfiles';
 
 let root: string;
@@ -84,7 +87,7 @@ const writeProfile = (name: string, settings: Partial<ReturnType<typeof defaultF
     return file;
 };
 const open = async () => {
-    PublishPanel.show(project);
+    PublishPanel.show(ctx, project);
     await panel().receive({ type: 'ready' });
 };
 
@@ -96,8 +99,7 @@ beforeEach(() => {
     fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
     profiles = path.join(root, 'App', 'Properties', 'PublishProfiles');
     stateStore = {};
-    PublishPanel.extensionUri = {} as any;
-    PublishPanel.state = { get: (key: string) => stateStore[key], update: async (key: string, value: unknown) => { stateStore[key] = value; } } as any;
+
     mockTasks.length = 0;
     jest.clearAllMocks();
 });
@@ -108,20 +110,15 @@ afterEach(() => {
 });
 
 describe('Publish tab', () => {
-    it('does not open without the extension location', () => {
-        PublishPanel.extensionUri = undefined;
-        PublishPanel.show(project);
-        expect(mockPanels).toHaveLength(0);
-    });
 
     it('opens one tab per project, and shows it again instead of a second one', () => {
-        PublishPanel.show(project);
-        PublishPanel.show(project);
+        PublishPanel.show(ctx, project);
+        PublishPanel.show(ctx, project);
         expect(mockPanels).toHaveLength(1);
         expect(panel().title).toBe('Publish: App');
         expect(panel().reveal).toHaveBeenCalledTimes(1);
         panel().dispose();
-        PublishPanel.show(project);
+        PublishPanel.show(ctx, project);
         expect(mockPanels).toHaveLength(2);
     });
 

@@ -92,6 +92,9 @@ jest.mock('../../../../services/tools/toolsCatalog', () => ({
 
 import { DotnetToolsPanel } from '../../../../webview/providers/DotnetToolsPanel';
 
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: { fsPath: '/ext' } } as never;
+
 async function until(condition: () => boolean, ms = 5000): Promise<void> {
     for (const end = Date.now() + ms; !condition(); await new Promise(resolve => setTimeout(resolve, 10))) {
         if (Date.now() > end) {
@@ -106,8 +109,7 @@ beforeEach(() => {
     mockReadCommands.mockReset();
     mockInstallDone = undefined;
     Object.assign(mockState, { solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
-    DotnetToolsPanel.extensionUri = { fsPath: '/ext' } as never;
-    DotnetToolsPanel.show();
+    DotnetToolsPanel.show(ctx);
     panel = mockPanels[0];
 });
 afterEach(() => {
@@ -195,11 +197,11 @@ describe('Manage .NET Tools', () => {
     });
 
     it('a second show reveals the open tab; after it closes, show opens a new one', async () => {
-        DotnetToolsPanel.show();
+        DotnetToolsPanel.show(ctx);
         expect(mockPanels).toHaveLength(1);
         expect(mockState.reveals).toBe(1);
         panel.dispose();
-        DotnetToolsPanel.show();
+        DotnetToolsPanel.show(ctx);
         expect(mockPanels).toHaveLength(2);
         panel = mockPanels[1];
     });
@@ -211,7 +213,7 @@ describe('Manage .NET Tools', () => {
         logged.mockRestore();
         expect(panel.posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);
         panel.dispose();
-        DotnetToolsPanel.show();
+        DotnetToolsPanel.show(ctx);
         expect(mockState.infos).toEqual(['Open a solution to manage its .NET tools.']);
         expect(mockPanels).toHaveLength(1);
     });

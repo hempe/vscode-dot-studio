@@ -28,8 +28,8 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 const wizards: { folder: string; projectPath: string; onCreated?: unknown }[] = [];
 const solutionItemWizards: string[] = [];
 jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
-    openNewItemWizard: (folder: string, projectPath: string, _placement: unknown, onCreated?: unknown) => { wizards.push({ folder, projectPath, ...onCreated ? { onCreated } : {} }); },
-    openNewSolutionItemWizard: async (nodeId: string) => { solutionItemWizards.push(nodeId); },
+    openNewItemWizard: (_context: unknown, folder: string, projectPath: string, _placement: unknown, onCreated?: unknown) => { wizards.push({ folder, projectPath, ...onCreated ? { onCreated } : {} }); },
+    openNewSolutionItemWizard: async (_context: unknown, nodeId: string) => { solutionItemWizards.push(nodeId); },
     openNewProjectWizard: async () => undefined,
 }));
 
@@ -38,6 +38,10 @@ import {
     handleCreateFolderAction, NewItemHost,
 } from '../../../../webview/providers/solution/newItemHandlers';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
+import { initFeatures } from '../../../../features/loaders';
+
+// The wizard's loader needs the context activate() hands over
+beforeAll(() => initFeatures({} as never));
 import { NodeIdString } from '../../../../types/nodeId';
 
 let dir: string;

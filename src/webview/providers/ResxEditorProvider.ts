@@ -10,7 +10,7 @@ import {
     setCommentEdits, setValueEdits, validateResxName, type ResxFile, type ResxTextEdit,
 } from '../../services/resx/resxDocument';
 import type { ResxMessage, ResxRequest, ResxState } from '../../types/resx';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { PanelWebview } from './views/PanelWebview';
 
 const log = logger('ResxEditorProvider');
 
@@ -28,7 +28,7 @@ export class ResxEditorProvider implements vscode.CustomTextEditorProvider {
 
     resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
         panel.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'out', 'webview')] };
-        panel.webview.html = TemplateWizardWebview.getHtmlForWebview(this.extensionUri, panel.webview, path.basename(document.uri.fsPath), 'resx-view');
+        panel.webview.html = PanelWebview.getHtmlForWebview(this.extensionUri, panel.webview, path.basename(document.uri.fsPath), 'resx-view');
         const session = new ResxEditorSession(document, panel);
         panel.onDidDispose(() => session.dispose());
     }

@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { privateTempDir } from '../../core/privateTemp';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { PanelHost } from './panelHost';
 import { ReverseEngineerInit, ReverseEngineerMessage, ReverseEngineerRequest } from '../../types/reverseEngineer';
 import {
     EF_PROVIDERS, EF_PROVIDER_NAMES, EFCPT_COMMAND, EFCPT_TOOL, EfProvider, defaultOptions, optionsFromConfig, selectionFromConfig, sqliteConnectionString, suggestContextName,
@@ -194,15 +194,8 @@ export async function openReverseEngineer(extensionUri: vscode.Uri, project: str
     }
 
     const title = t('Reverse Engineer: {0}', projectName);
-    const panel = vscode.window.createWebviewPanel('shinobi.reverseEngineer', title, vscode.ViewColumn.Active, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-    });
-    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'ef-reverse-engineer', true);
-    // The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false
-    const webview = panel.webview;
-    const post = (message: ReverseEngineerMessage) => webview.postMessage(message);
+    const panel = new PanelHost<ReverseEngineerMessage>({ viewType: 'shinobi.reverseEngineer', title, extensionUri, bundle: 'ef-reverse-engineer', codicons: true, log });
+    const post = (message: ReverseEngineerMessage) => panel.post(message);
     let running = false;
     /** One request at a time (Enter twice would run efcpt twice); errors go to the wizard */
     const busy = async (work: () => Promise<void>) => {
@@ -221,7 +214,7 @@ export async function openReverseEngineer(extensionUri: vscode.Uri, project: str
         await post({ type: 'busy', busy: false });
     };
 
-    panel.webview.onDidReceiveMessage(async (message: ReverseEngineerRequest) => {
+    panel.onRequest(async (message: ReverseEngineerRequest) => {
         switch (message.type) {
             case 'ready':
                 try {

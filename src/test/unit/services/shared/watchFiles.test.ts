@@ -57,8 +57,11 @@ describe('watchFiles', () => {
     });
 
     it('the activation creates its watchers only through it', () => {
-        const source = fs.readFileSync(path.join(__dirname, '../../../../extension.ts'), 'utf8');
-        expect(source).not.toMatch(/createFileSystemWatcher/);
-        expect(source.match(/watchFiles\(/g)).toHaveLength(4);
+        // activate() registers them through activation/watchers.ts
+        const activation = fs.readFileSync(path.join(__dirname, '../../../../extension.ts'), 'utf8');
+        const watchers = fs.readFileSync(path.join(__dirname, '../../../../activation/watchers.ts'), 'utf8');
+        expect(activation).not.toMatch(/createFileSystemWatcher/);
+        expect(watchers).not.toMatch(/createFileSystemWatcher/);
+        expect(watchers.match(/watchFiles\(/g)).toHaveLength(5);
     });
 });

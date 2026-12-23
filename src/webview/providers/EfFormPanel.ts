@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { OpenPanels, PanelHost } from './panelHost';
 import {
     EF_TOOL_COMMANDS, EfFormCommand, EfFormInit, EfFormMessage, EfFormMigration, EfFormRequest, EfFormValues, EfProjectChoice, EfTool, needsMigrations, takesConnection,
 } from '../../types/commands/efForm';
@@ -66,29 +66,18 @@ const TITLES: Readonly<Record<EfFormCommand, () => string>> = {
     dropDatabase: () => t('Drop Database'),
 };
 
-const open = new Map<string, vscode.WebviewPanel>();
+const open = new OpenPanels<PanelHost<EfFormMessage>>();
 
 /** Entity Framework > <command>...: the form of the command for the project, in an editor tab */
 export async function openEfForm(extensionUri: vscode.Uri, command: EfFormCommand, project: string, env: EfFormEnv = vscodeEnv): Promise<void> {
     const key = `${command}|${project}`;
-    const existing = open.get(key);
-    if (existing) {
-        existing.reveal();
+    if (open.reveal(key)) {
         return;
     }
     const projectName = path.basename(project, path.extname(project));
     const title = t('{0}: {1}', TITLES[command](), projectName);
-    const panel = vscode.window.createWebviewPanel('shinobi.efForm', title, vscode.ViewColumn.Active, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-    });
-    open.set(key, panel);
-    panel.onDidDispose(() => open.delete(key));
-    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'ef-command', true);
-    // The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false
-    const webview = panel.webview;
-    const post = (message: EfFormMessage) => Promise.resolve(webview.postMessage(message)).then(() => undefined, () => undefined);
+    const panel = open.add(key, new PanelHost<EfFormMessage>({ viewType: 'shinobi.efForm', title, extensionUri, bundle: 'ef-command', codicons: true, log }));
+    const post = (message: EfFormMessage) => Promise.resolve(panel.post(message)).then(() => undefined, () => undefined);
 
     let values: EfFormValues | undefined;
     let migrations: readonly EfFormMigration[] = [];
@@ -141,7 +130,7 @@ export async function openEfForm(extensionUri: vscode.Uri, command: EfFormComman
         await loadMigrations();
     };
 
-    panel.webview.onDidReceiveMessage(async (message: EfFormRequest) => {
+    panel.onRequest(async (message: EfFormRequest) => {
         try {
             switch (message.type) {
                 case 'ready': {

@@ -73,7 +73,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
 jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
@@ -95,6 +95,9 @@ jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedPro
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
 import { ProjectPropertiesPanel } from '../../../../webview/providers/ProjectPropertiesPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {} } as never;
 import type { ProjectPropertiesState } from '../../../../types/projectProperties';
 
 const state = (projectPath: string, evaluation: ProjectPropertiesState['evaluation']): ProjectPropertiesState => ({
@@ -135,7 +138,6 @@ describe('ProjectPropertiesPanel', () => {
         ProjectPropertiesPanel.evaluationDelay = 0;
         ownFiles.clear();
         services = new Map();
-        ProjectPropertiesPanel.extensionUri = {} as never;
         ProjectPropertiesPanel.createService = (projectPath: string) => {
             const service = fakeService(projectPath);
             services.set(projectPath, service);
@@ -144,32 +146,32 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('opens one tab per project, titled with its name, and reveals it when shown again', () => {
-        ProjectPropertiesPanel.show(project);
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
+        ProjectPropertiesPanel.show(ctx, project);
         expect(panels).toHaveLength(1);
         expect(panels[0].title).toBe('App Properties');
         expect(panels[0].reveal).toHaveBeenCalledTimes(1);
 
-        ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+        ProjectPropertiesPanel.show(ctx, '/repo/Lib/Lib.csproj');
         expect(panels).toHaveLength(2);
         expect(panels[1].title).toBe('Lib Properties');
     });
 
     it('opens a new tab after the old one was closed', () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].dispose();
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         expect(panels).toHaveLength(2);
     });
 
     it('answers ready with the state from the files, then with the evaluated one', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].receive({ type: 'ready' });
         await waitFor(() => expect(states(panels[0])).toEqual(['pending', 'done']));
     });
 
     it('posts a new state when the project file changes on disk, not when the change is its own write', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         const service = services.get(project)!;
         fire(`change:${project}`);
         await waitFor(() => {
@@ -184,7 +186,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('watches launchSettings.json and the files the values come from', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].receive({ type: 'ready' });
         await waitFor(() => expect(watched).toEqual(expect.arrayContaining([project, '/repo/App/Properties/launchSettings.json', '/repo/Directory.Build.props'])));
 
@@ -193,13 +195,13 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('evaluates again when the configuration changes', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         fire('configuration', 'Release');
         await waitFor(() => expect(states(panels[0])).toEqual(['pending', 'done']));
     });
 
     it('shows the unsaved state while the project file is edited and evaluates again on save', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         const service = services.get(project)!;
         fire('edit', { document: { uri: { fsPath: '/repo/Other.cs' } } });
         fire('edit', { document: { uri: { fsPath: project } } });
@@ -213,7 +215,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('writes a property, answers with writeResult under its tag and posts the new state', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].receive({ type: 'setProperty', tag: 'Nullable', value: 'enable' });
         await waitFor(() => {
             expect(services.get(project)!.setProperty).toHaveBeenCalledWith('Nullable', 'enable');
@@ -223,7 +225,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('answers a refused write with its message, and a profile request under profile:<name>', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].receive({ type: 'clearProperty', tag: 'TargetFramework' });
         panels[0].receive({ type: 'renameProfile', name: 'https', newName: 'web' });
         await waitFor(() => {
@@ -233,14 +235,14 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('answers an error thrown by the service instead of letting it escape', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         services.get(project)!.setProperty.mockRejectedValueOnce(new Error('disk full'));
         panels[0].receive({ type: 'setProperty', tag: 'Nullable', value: 'enable' });
         await waitFor(() => expect(panels[0].posted).toContainEqual({ type: 'writeResult', tag: 'Nullable', ok: false, message: 'disk full' }));
     });
 
     it('opens a file at the 0-based line', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].receive({ type: 'openFile', file: '/repo/Directory.Build.props', line: 4 });
         await waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalled());
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith('/repo/Directory.Build.props');
@@ -250,7 +252,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('stops listening when the tab is closed', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         panels[0].dispose();
         fire('configuration', 'Release');
         await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: checks that a closed tab gets nothing
@@ -259,7 +261,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('asks MSBuild once for a save, which VS Code reports both as a save and as a file change', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         const service = services.get(project)!;
         fire('save', { uri: { fsPath: project } });
         fire(`change:${project}`);
@@ -270,7 +272,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('shows unsaved edits of launchSettings.json at once (the profiles are read from the editor)', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         const service = services.get(project)!;
         fire('edit', { document: { uri: { fsPath: '/repo/App/Properties/launchSettings.json' } } });
         await waitFor(() => {
@@ -281,7 +283,7 @@ describe('ProjectPropertiesPanel', () => {
     });
 
     it('shows another framework at once from the files (values locked), then as MSBuild evaluated it', async () => {
-        ProjectPropertiesPanel.show(project);
+        ProjectPropertiesPanel.show(ctx, project);
         const service = services.get(project)!;
         panels[0].receive({ type: 'selectFramework', framework: 'net10.0' });
         await waitFor(() => {
@@ -294,15 +296,15 @@ describe('ProjectPropertiesPanel', () => {
         beforeEach(() => { mockSolution = solutionOf('/repo/App.sln', [project]); });
 
         it('closes the tab when the solution is closed', () => {
-            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show(ctx, project);
             mockSolution = undefined;
             fire('activeSolution');
             expect(panels[0].closed).toBe(true);
         });
 
         it('closes the tab when another solution without the project is opened, keeps it when the project is in it', () => {
-            ProjectPropertiesPanel.show(project);
-            ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+            ProjectPropertiesPanel.show(ctx, project);
+            ProjectPropertiesPanel.show(ctx, '/repo/Lib/Lib.csproj');
             mockSolution = solutionOf('/repo/Other.sln', [project]);
             fire('activeSolution');
             expect(panels.map(panel => panel.closed)).toEqual([false, true]);
@@ -310,8 +312,8 @@ describe('ProjectPropertiesPanel', () => {
 
         // Open Solution disposes the old solution (no active solution) before the new one is loaded
         it('keeps the tab of a project in the solution opened in place of the active one, through the moment without a solution', () => {
-            ProjectPropertiesPanel.show(project);
-            ProjectPropertiesPanel.show('/repo/Lib/Lib.csproj');
+            ProjectPropertiesPanel.show(ctx, project);
+            ProjectPropertiesPanel.show(ctx, '/repo/Lib/Lib.csproj');
             mockSwitching = true;
             mockSolution = undefined;
             fire('activeSolution');
@@ -323,7 +325,7 @@ describe('ProjectPropertiesPanel', () => {
         });
 
         it('closes the tab when the solution opened in place of the active one does not load', () => {
-            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show(ctx, project);
             mockSwitching = true;
             mockSolution = undefined;
             fire('activeSolution');
@@ -334,7 +336,7 @@ describe('ProjectPropertiesPanel', () => {
         });
 
         it('closes the tab when the project is removed from the solution', () => {
-            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show(ctx, project);
             fire('solutionChange:/repo/App.sln');
             expect(panels[0].closed).toBe(false);
             mockSolution!.projects.delete(project);
@@ -343,7 +345,7 @@ describe('ProjectPropertiesPanel', () => {
         });
 
         it('listens to the solution opened later, not to the one before', () => {
-            ProjectPropertiesPanel.show(project);
+            ProjectPropertiesPanel.show(ctx, project);
             const first = mockSolution!;
             mockSolution = solutionOf('/repo/Other.sln', [project]);
             fire('activeSolution');
@@ -362,7 +364,7 @@ describe('ProjectPropertiesPanel', () => {
         it('opens nothing for a file of a SQL or JavaScript project: Properties is for .NET projects only', async () => {
             mockSolution = solutionOf('/repo/App.sln', [project, '/repo/Db/Db.sqlproj', '/repo/web.client/web.client.esproj']);
             editor('/repo/Db/Tables/Customer.sql');
-            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            await ProjectPropertiesPanel.showForActiveEditorOrPick(ctx);
             expect(panels).toHaveLength(0);
             const offered = (vscode.window.showQuickPick as jest.Mock).mock.calls[0][0].map((item: { project: string }) => item.project);
             expect(offered).toEqual([project]);
@@ -371,17 +373,17 @@ describe('ProjectPropertiesPanel', () => {
         it('opens the .NET project of the active file, also with a docker-compose.dcproj next to the .sln', async () => {
             mockSolution = solutionOf('/repo/App.sln', [project, '/repo/docker-compose.dcproj']);
             editor('/repo/App/Program.cs');
-            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            await ProjectPropertiesPanel.showForActiveEditorOrPick(ctx);
             expect(panels.map(panel => panel.title)).toEqual(['App Properties']);
             panels.splice(0).forEach(panel => panel.dispose());
             editor('/repo/docker-compose.dcproj');
-            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            await ProjectPropertiesPanel.showForActiveEditorOrPick(ctx);
             expect(panels).toHaveLength(0);
         });
 
         it('a solution without .NET projects says so instead of listing the others', async () => {
             mockSolution = solutionOf('/repo/App.sln', ['/repo/Db/Db.sqlproj']);
-            await ProjectPropertiesPanel.showForActiveEditorOrPick();
+            await ProjectPropertiesPanel.showForActiveEditorOrPick(ctx);
             expect(vscode.window.showQuickPick).not.toHaveBeenCalled();
             expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('The solution has no C#, Visual Basic or F# projects.');
         });

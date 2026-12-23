@@ -49,8 +49,8 @@ jest.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({
-    TemplateWizardWebview: { getHtmlForWebview: () => '<html></html>' },
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({
+    PanelWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
 jest.mock('../../../../services/tools/toolInstallOffer', () => ({}));
 jest.mock('../../../../services/tools/dotnetTools', () => ({}));

@@ -68,7 +68,7 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 
 import * as path from 'path';
 import * as os from 'os';

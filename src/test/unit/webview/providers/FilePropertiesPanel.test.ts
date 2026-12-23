@@ -68,7 +68,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Beside: -2 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
 jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
@@ -87,6 +87,9 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { FilePropertiesPanel } from '../../../../webview/providers/FilePropertiesPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {} } as never;
 import type { FilePropertiesState } from '../../../../types/fileProperties';
 
 const dir = path.resolve('/repo/App');
@@ -127,7 +130,6 @@ describe('FilePropertiesPanel', () => {
         FilePropertiesPanel.evaluationDelay = 0;
         ownFiles.clear();
         services = [];
-        FilePropertiesPanel.extensionUri = {} as never;
         FilePropertiesPanel.createService = (projectPath, file, projectChanged) => {
             const service = fakeService(projectPath, file, projectChanged);
             services.push(service);
@@ -136,7 +138,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('opens one tab titled with the file name, and answers ready with the state from the file, then MSBuild\'s', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         expect(panels).toHaveLength(1);
         expect(panels[0].title).toBe('data.json Properties');
         panels[0].receive({ type: 'ready' });
@@ -145,13 +147,13 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('F4 on another file shows it in the same tab, with its title; the same file only reveals the tab', async () => {
-        FilePropertiesPanel.show(data, project);
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         expect(panels).toHaveLength(1);
         expect(services).toHaveLength(1);
         expect(panels[0].reveal).toHaveBeenCalledTimes(1);
 
-        FilePropertiesPanel.show(program, project);
+        FilePropertiesPanel.show(ctx, program, project);
         await settle();
         expect(panels).toHaveLength(1);
         expect(services).toHaveLength(2);
@@ -160,12 +162,12 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('drops the states of the file shown before when they arrive after F4 on another file', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         let answer!: (value: FilePropertiesState) => void;
         services[0].evaluate.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
         panels[0].receive({ type: 'ready' });
         await settle();
-        FilePropertiesPanel.show(program, project);
+        FilePropertiesPanel.show(ctx, program, project);
         await settle();
         answer(state(data, 'done'));
         await settle();
@@ -173,7 +175,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('drops a state older than the last one posted', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         let answer!: (value: FilePropertiesState) => void;
         services[0].evaluate.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
         panels[0].receive({ type: 'ready' });
@@ -186,8 +188,8 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('follows the project file of the file shown, not the one before', async () => {
-        FilePropertiesPanel.show(data, project);
-        FilePropertiesPanel.show(path.resolve('/repo/Lib/Class.cs'), lib);
+        FilePropertiesPanel.show(ctx, data, project);
+        FilePropertiesPanel.show(ctx, path.resolve('/repo/Lib/Class.cs'), lib);
         await settle();
         expect(watched).toEqual([lib]);
         fire(`change:${project}`);
@@ -200,7 +202,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('evaluates again when the project file changes on disk, not when the change is its own write', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         fire(`change:${project}`);
         await settle();
         expect(last().invalidate).toHaveBeenCalledTimes(1);
@@ -213,7 +215,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('typing in the project file shows its text at once; a save evaluates again, once with the file change it brings', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         fire('edit', { document: { uri: { fsPath: path.join(dir, 'Other.cs') } } });
         fire('edit', { document: { uri: { fsPath: project } } });
         await settle();
@@ -227,7 +229,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('evaluates again when the configuration changes', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         fire('configuration', 'Release');
         await settle();
         expect(last().invalidate).toHaveBeenCalledTimes(1);
@@ -235,7 +237,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('a write answers with writeResult under its tag (ItemType for the Build Action) and posts the new state', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         panels[0].receive({ type: 'setItemType', itemType: 'Content' });
         panels[0].receive({ type: 'setMetadata', name: 'CopyToOutputDirectory', value: 'Always' });
         await settle();
@@ -247,7 +249,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('answers an error thrown by the service instead of letting it escape', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         last().setMetadata.mockRejectedValueOnce(new Error('disk full'));
         panels[0].receive({ type: 'setMetadata', name: 'Generator', value: 'G' });
         await settle();
@@ -255,7 +257,7 @@ describe('FilePropertiesPanel', () => {
     });
 
     it('opens the project file at the 0-based line', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         panels[0].receive({ type: 'openFile', file: project, line: 7 });
         await settle();
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(project);
@@ -265,19 +267,19 @@ describe('FilePropertiesPanel', () => {
 
     it('after a write on disk, the project in the solution evaluates its items again (tree, Exclude, Include)', async () => {
         mockSolution = solutionOf('/repo/App.sln', [project]);
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         await last().projectChanged();
         expect(mockSolution.projects.get(project)!.reevaluateItems).toHaveBeenCalledTimes(1);
     });
 
     it('stops listening when the tab is closed, and opens a new one after', async () => {
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         panels[0].dispose();
         fire('configuration', 'Release');
         await settle();
         expect(states(panels[0])).toEqual([]);
         expect(watched).toEqual([]);
-        FilePropertiesPanel.show(data, project);
+        FilePropertiesPanel.show(ctx, data, project);
         expect(panels).toHaveLength(2);
     });
 
@@ -285,14 +287,14 @@ describe('FilePropertiesPanel', () => {
         beforeEach(() => { mockSolution = solutionOf('/repo/App.sln', [project]); });
 
         it('closes when the solution is closed', () => {
-            FilePropertiesPanel.show(data, project);
+            FilePropertiesPanel.show(ctx, data, project);
             mockSolution = undefined;
             fire('activeSolution');
             expect(panels[0].closed).toBe(true);
         });
 
         it('stays while another solution is opened in place of the active one, then closes when the project is not in it', () => {
-            FilePropertiesPanel.show(data, project);
+            FilePropertiesPanel.show(ctx, data, project);
             mockSwitching = true;
             mockSolution = undefined;
             fire('activeSolution');
@@ -305,7 +307,7 @@ describe('FilePropertiesPanel', () => {
         });
 
         it('stays when the solution opened in place has the project', () => {
-            FilePropertiesPanel.show(data, project);
+            FilePropertiesPanel.show(ctx, data, project);
             mockSwitching = true;
             mockSolution = undefined;
             fire('activeSolution');
@@ -317,7 +319,7 @@ describe('FilePropertiesPanel', () => {
         });
 
         it('closes when the project is removed from the solution', () => {
-            FilePropertiesPanel.show(data, project);
+            FilePropertiesPanel.show(ctx, data, project);
             fire('solutionChange:/repo/App.sln');
             expect(panels[0].closed).toBe(false);
             mockSolution!.projects.delete(project);

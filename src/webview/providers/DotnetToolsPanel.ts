@@ -13,6 +13,8 @@ import { restoreWithProgress, showFailure, toolsOutput } from '../../services/to
 import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
 import { DotnetToolsMessage, DotnetToolsRequest } from '../../types/dotnetTools';
 import { NuGetWebview } from './views/NuGetWebview';
+import { OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 
 const log = logger('DotnetToolsPanel');
 
@@ -31,56 +33,38 @@ const catalogDeps: ToolsCatalogDeps = {
  * NuGet packages of type DotnetTool; installed into the repository's tool manifest or globally
  */
 export class DotnetToolsPanel {
-    static extensionUri: vscode.Uri | undefined;
-    private static current: DotnetToolsPanel | undefined;
+    private static readonly open = new OpenPanels<DotnetToolsPanel>();
 
-    static show(): void {
+    static show(ctx: FeatureContext): void {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {
             void vscode.window.showInformationMessage(t('Open a solution to manage its .NET tools.'));
             return;
         }
-        if (this.current) {
-            this.current.panel.reveal();
-            void this.current.postState();
+        const existing = this.open.reveal();
+        if (existing) {
+            void existing.postState();
             return;
         }
-        if (!this.extensionUri) {
-            log.error('DotnetToolsPanel.extensionUri is not set');
-            return;
-        }
-        this.current = new DotnetToolsPanel(this.extensionUri);
+        this.open.add(undefined, new DotnetToolsPanel(ctx.extensionUri));
     }
 
-    private readonly panel: vscode.WebviewPanel;
-    private readonly subscriptions: vscode.Disposable[] = [];
+    readonly host: PanelHost<DotnetToolsMessage>;
     private readonly commandCache = new ToolCommandsCache();
-    /** The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false */
-    private readonly webview: vscode.Webview;
 
     private constructor(extensionUri: vscode.Uri) {
-        this.panel = vscode.window.createWebviewPanel('shinobi.dotnetTools', t('.NET Tools'), vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
+        this.host = new PanelHost({
+            viewType: 'shinobi.dotnetTools', title: t('.NET Tools'), extensionUri, log,
+            html: webview => NuGetWebview.getHtmlForWebview(extensionUri, webview, false, 'tools'),
         });
-        this.webview = this.panel.webview;
-        this.webview.html = NuGetWebview.getHtmlForWebview(extensionUri, this.webview, false, 'tools');
-        this.subscriptions.push(
-            this.webview.onDidReceiveMessage((request: DotnetToolsRequest) => this.handle(request).catch(error => {
-                log.error(`${request.type} failed:`, error);
-                void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-            })),
-            SolutionService.onDidChangeActiveSolution(() => void this.postState()),
-        );
+        this.host.onRequest((request: DotnetToolsRequest) => this.handle(request));
         // The manifest edited by hand, or by `dotnet tool` in a terminal
         const watcher = vscode.workspace.createFileSystemWatcher('**/dotnet-tools.json');
         const changed = () => void this.postState();
-        this.subscriptions.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
-        this.panel.onDidDispose(() => {
-            DotnetToolsPanel.current = undefined;
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
+        this.host.register(
+            SolutionService.onDidChangeActiveSolution(() => void this.postState()),
+            watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed),
+        );
     }
 
     /** The solution's folder (the CLI finds the manifest from there) and the repository's (a new manifest goes there) */
@@ -94,7 +78,7 @@ export class DotnetToolsPanel {
     }
 
     private post(message: DotnetToolsMessage): Thenable<boolean> {
-        return this.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private stateRequest = 0;

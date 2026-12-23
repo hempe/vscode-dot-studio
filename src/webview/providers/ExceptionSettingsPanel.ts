@@ -6,7 +6,8 @@ import { DEFAULT_SETTINGS, ExceptionSettings, isValidTypeName, withAll, withChoi
 import { ExceptionBreakpoints } from '../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { ExceptionSettingsStore } from '../../services/debug/exceptionSettings/exceptionSettingsStore';
 import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 
 const log = logger('ExceptionSettingsPanel');
 
@@ -17,21 +18,16 @@ const log = logger('ExceptionSettingsPanel');
  * (exceptionBreakpointsTracker.ts) to the next and the running .NET debug sessions.
  */
 export class ExceptionSettingsPanel {
-    static extensionUri: vscode.Uri | undefined;
-    private static current: ExceptionSettingsPanel | undefined;
+    private static readonly open = new OpenPanels<ExceptionSettingsPanel>();
 
     /** Opens (or shows) the Exception Settings tab */
-    static show(): void {
-        if (this.current) {
-            this.current.panel.reveal();
-            void this.current.postState();
+    static show(ctx: FeatureContext): void {
+        const existing = this.open.reveal();
+        if (existing) {
+            void existing.postState();
             return;
         }
-        if (!this.extensionUri) {
-            log.error('ExceptionSettingsPanel.extensionUri is not set');
-            return;
-        }
-        this.current = new ExceptionSettingsPanel(this.extensionUri);
+        this.open.add(undefined, new ExceptionSettingsPanel(ctx.extensionUri));
     }
 
     /** Continue When Unhandled in User Code (a row's context menu): on the selected rows when opened on one of them */
@@ -61,41 +57,24 @@ export class ExceptionSettingsPanel {
 
     /** The row a context menu was opened on, or every selected row when it is one of them */
     private static namesFor(row: Partial<ExceptionRowContext>): string[] {
-        const selection = this.current?.selection ?? [];
+        const selection = this.open.get()?.selection ?? [];
         return row.exceptionType && selection.includes(row.exceptionType) ? selection : row.exceptionType ? [row.exceptionType] : [];
     }
 
-    private readonly panel: vscode.WebviewPanel;
-    /** The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false */
-    private readonly webview: vscode.Webview;
-    private readonly subscriptions: vscode.Disposable[] = [];
+    readonly host: PanelHost<ExceptionSettingsMessage>;
     private selection: string[] = [];
 
     private constructor(extensionUri: vscode.Uri) {
-        const title = t('Exception Settings');
-        this.panel = vscode.window.createWebviewPanel('shinobi.exceptionSettings', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.webview = this.panel.webview;
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'exception-settings');
-        this.subscriptions.push(
-            this.panel.webview.onDidReceiveMessage((request: ExceptionSettingsRequest) => this.handle(request).catch(error => {
-                log.error(`${request.type} failed:`, error);
-                void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-            })),
+        this.host = new PanelHost({ viewType: 'shinobi.exceptionSettings', title: t('Exception Settings'), extensionUri, bundle: 'exception-settings', log });
+        this.host.onRequest((request: ExceptionSettingsRequest) => this.handle(request));
+        this.host.register(
             ExceptionSettingsStore.onDidChange(() => void this.postState()),
             ExceptionBreakpoints.onDidChangeStoppedException(() => void this.postState()),
         );
-        this.panel.onDidDispose(() => {
-            ExceptionSettingsPanel.current = undefined;
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
     }
 
     private post(message: ExceptionSettingsMessage): Thenable<boolean> {
-        return this.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private state(): ExceptionSettingsState {

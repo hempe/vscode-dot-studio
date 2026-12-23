@@ -50,7 +50,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn() };
 jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
@@ -71,6 +71,9 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 
 import { waitFor } from '@testing-library/react';
 import { ConfigurationManagerPanel } from '../../../../webview/providers/ConfigurationManagerPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {} } as never;
 import { readConfigurationModel } from '../../../../services/build/configurationManager/configurationManager';
 import { SaveCancelledError } from '../../../../core/saveCancelled';
 
@@ -115,7 +118,6 @@ beforeEach(() => {
     mockSolution = fakeSolution('Shop');
     mockBuild.active = 'Debug';
     mockBuild.activePlatform = 'Any CPU';
-    ConfigurationManagerPanel.extensionUri = {} as any;
     jest.clearAllMocks();
 });
 afterEach(() => {
@@ -127,27 +129,22 @@ afterEach(() => {
 describe('Configuration Manager tab', () => {
     it('asks to open a solution first', () => {
         mockSolution = undefined;
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         expect(mockPanels).toHaveLength(0);
         expect(mockShowInformationMessage).toHaveBeenCalledWith('Open a solution to use the Configuration Manager.');
     });
 
-    it('does not open without the extension location', () => {
-        ConfigurationManagerPanel.extensionUri = undefined;
-        ConfigurationManagerPanel.show();
-        expect(mockPanels).toHaveLength(0);
-    });
 
     it('opens once, and shows the open tab again', () => {
-        ConfigurationManagerPanel.show();
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
+        ConfigurationManagerPanel.show(ctx);
         expect(mockPanels).toHaveLength(1);
         expect(panel().title).toBe('Configuration Manager');
         expect(panel().reveal).toHaveBeenCalledTimes(1);
     });
 
     it('sends the solution configurations, the active one and each project with what its project file declares', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         expect(lastState()).toEqual({
             configurations: ['Debug', 'Release'],
@@ -161,13 +158,13 @@ describe('Configuration Manager tab', () => {
 
     it('still lists a project whose file cannot be read', async () => {
         fs.rmSync(path.join(root, 'App', 'App.csproj'));
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         expect(lastState().projects).toEqual([expect.objectContaining({ path: 'App/App.csproj', name: 'App' })]);
     });
 
     it('sets the active configuration and platform', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'setActive', configuration: 'Release', platform: 'x64' });
         expect(mockBuild.set).toHaveBeenCalledWith('Release');
         expect(mockBuild.setPlatform).toHaveBeenCalledWith('x64');
@@ -175,14 +172,14 @@ describe('Configuration Manager tab', () => {
     });
 
     it('writes a new solution configuration into the solution file and sends the new grid', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'Staging', copyFrom: 'Release' });
         expect(mockSolution.text).toContain('Staging');
         expect(lastState().configurations).toEqual(expect.arrayContaining(['Debug', 'Release', 'Staging']));
     });
 
     it('shows the error and writes nothing for a request the solution cannot take', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'debug' });
         expect(panel().posted).toContainEqual({ type: 'error', message: expect.any(String) });
         expect(mockSolution.text).toBe(SLNX);
@@ -190,20 +187,20 @@ describe('Configuration Manager tab', () => {
 
     it('shows the unchanged grid without an error when saving a temporary solution is cancelled', async () => {
         mockSolution.editSolutionText = jest.fn(async () => { throw new SaveCancelledError(); });
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'Staging' });
         await waitFor(() => expect(types()).toEqual(['state']));
     });
 
     it('reports that no solution is open when it was closed meanwhile', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         mockSolution = undefined;
         await panel().receive({ type: 'ready' });
         expect(panel().posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);
     });
 
     it('refreshes when the solution, the active configuration or the open solution changes', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await fire('solution:Shop');
         await fire('configuration');
         await waitFor(() => expect(types()).toEqual(['state', 'state']));
@@ -219,7 +216,7 @@ describe('Configuration Manager tab', () => {
     });
 
     it('sends the grid once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         for (let i = 0; i < 500; i++) {
             void fire('solution:Shop');
         }
@@ -229,12 +226,12 @@ describe('Configuration Manager tab', () => {
     });
 
     it('stops listening when the tab is closed, and opens a new one afterwards', () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         panel().dispose();
         expect(listening('solution:Shop')).toBe(0);
         expect(listening('configuration')).toBe(0);
         expect(listening('activeSolution')).toBe(0);
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         expect(mockPanels).toHaveLength(2);
     });
 });

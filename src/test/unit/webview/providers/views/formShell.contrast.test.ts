@@ -36,8 +36,8 @@ function page(): string {
     let result = '';
     jest.isolateModules(() => {
         jest.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
-        const { TemplateWizardWebview } = require('../../../../../webview/providers/views/TemplateWizardWebview');
-        result = TemplateWizardWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T') as string;
+        const { PanelWebview } = require('../../../../../webview/providers/views/PanelWebview');
+        result = PanelWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T') as string;
     });
     return result.replace(/\/\*[\s\S]*?\*\//g, '');
 }

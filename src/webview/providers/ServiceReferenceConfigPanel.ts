@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { OpenPanels, PanelHost } from './panelHost';
 import { isUrl, readServiceReference, ServiceReference } from '../../services/serviceReferences/connectedService';
 import {
     applySettings, isHttpUrl, isValidNamespace, packageIdentity, referenceLabel, ReusableReference, ServiceReferenceSettings, settingsFromOptions,
@@ -167,7 +167,7 @@ export function configuredReference(reference: ServiceReference, settings: Servi
     return { ...reference, options: { ...applySettings(reference.options, { ...settings, address }) } as ServiceReference['options'] };
 }
 
-const open = new Map<string, vscode.WebviewPanel>();
+const open = new OpenPanels<PanelHost<ServiceReferenceConfigMessage>>();
 
 /** Builds the project when its build output is missing or old (reuse reads it); false when the build failed. Shown in the output. */
 async function buildFirst(projectPath: string, outputDir: string): Promise<boolean> {
@@ -186,9 +186,7 @@ async function buildFirst(projectPath: string, outputDir: string): Promise<boole
 
 /** Visual Studio's Configure Service Reference on a WCF reference in Connected Services: a form in an editor tab */
 export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: string): void {
-    const existing = open.get(folder);
-    if (existing) {
-        existing.reveal();
+    if (open.reveal(folder)) {
         return;
     }
     const projectPath = projectFor(folder);
@@ -205,22 +203,15 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
     }
 
     const title = t('Configure Service Reference: {0}', reference.name);
-    const panel = vscode.window.createWebviewPanel('shinobi.serviceReferenceConfig', title, vscode.ViewColumn.Active, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-    });
-    open.set(folder, panel);
-    panel.onDidDispose(() => open.delete(folder));
-    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'service-reference-view');
-    // The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false
-    const webview = panel.webview;
-    const post = (message: ServiceReferenceConfigMessage) => webview.postMessage(message);
+    const panel = open.add(folder, new PanelHost<ServiceReferenceConfigMessage>({
+        viewType: 'shinobi.serviceReferenceConfig', title, extensionUri, bundle: 'service-reference-view', log,
+    }));
+    const post = (message: ServiceReferenceConfigMessage) => panel.post(message);
     let running = false;
     let outputDir: string | undefined;
     const projectName = path.basename(projectPath, path.extname(projectPath));
 
-    panel.webview.onDidReceiveMessage(async (message: ServiceReferenceConfigRequest) => {
+    panel.onRequest(async (message: ServiceReferenceConfigRequest) => {
         switch (message.type) {
             case 'ready': {
                 try {

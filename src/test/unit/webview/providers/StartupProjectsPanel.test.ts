@@ -60,7 +60,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 let mockSolution: any;
 jest.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
@@ -119,6 +119,9 @@ jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({
 import { waitFor } from '@testing-library/react';
 import { StartupProjectsPanel } from '../../../../webview/providers/StartupProjectsPanel';
 
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {} } as never;
+
 const ROOT = path.resolve('/repo');
 
 function fakeSolution(name: string) {
@@ -149,7 +152,6 @@ beforeEach(() => {
     mockStartupProject.path = undefined;
     mockUnloaded.clear();
     mockWrites.length = 0;
-    StartupProjectsPanel.extensionUri = {} as any;
     jest.clearAllMocks();
 });
 afterEach(() => {
@@ -160,20 +162,15 @@ afterEach(() => {
 describe('Configure Startup Projects tab', () => {
     it('asks to open a solution first', () => {
         mockSolution = undefined;
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         expect(mockPanels).toHaveLength(0);
         expect(mockShowInformationMessage).toHaveBeenCalledWith('Open a solution to configure its startup projects.');
     });
 
-    it('does not open without the extension location', () => {
-        StartupProjectsPanel.extensionUri = undefined;
-        StartupProjectsPanel.show();
-        expect(mockPanels).toHaveLength(0);
-    });
 
     it('opens once, and shows the open tab again', () => {
-        StartupProjectsPanel.show();
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
+        StartupProjectsPanel.show(ctx);
         expect(mockPanels).toHaveLength(1);
         expect(panel().title).toBe('Configure Startup Projects');
         expect(panel().reveal).toHaveBeenCalledTimes(1);
@@ -182,7 +179,7 @@ describe('Configure Startup Projects tab', () => {
     it('lists the projects with their launch profiles, and offers only loaded startable ones as single startup project', async () => {
         mockUnloaded.add(path.join(ROOT, 'Worker', 'Worker.csproj'));
         mockStartupProject.path = path.join(ROOT, 'Web', 'Web.csproj');
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         expect(lastState()).toEqual({
             projects: [
@@ -203,7 +200,7 @@ describe('Configure Startup Projects tab', () => {
         mockFiles.user = { profiles: [profile('Mine', [['Web/Web.csproj', 'Start']])] };
         mockChoice.active = { name: 'Both', source: 'shared' };
         mockChoice.remembered = path.join(ROOT, 'Worker', 'Worker.csproj');
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         const state = lastState();
         expect(state.singleProject).toBe('Worker/Worker.csproj');
@@ -216,26 +213,26 @@ describe('Configure Startup Projects tab', () => {
 
     it('says which profile file cannot be read', async () => {
         mockFiles.user = { profiles: [], error: 'Unexpected token' };
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         expect(lastState().unreadable).toEqual(['Shop.slnLaunch.user cannot be read: Unexpected token']);
     });
 
     it('goes back to the single startup project', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'useSingle' });
         expect(mockChooseSingle).toHaveBeenCalledWith(mockSolution.solutionPath);
     });
 
     it('sets the single startup project like "Set as Startup Project"', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'setSingle', project: 'Web/Web.csproj' });
         expect(mockSetStartupProject).toHaveBeenCalledWith(mockSolution, path.join(ROOT, 'Web', 'Web.csproj'));
         expect(lastState()).toBeDefined();
     });
 
     it('writes an applied profile, makes it active and refreshes the launches', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'applyProfile', profile: { name: ' Both ', shared: true, projects: [{ path: 'Web/Web.csproj', action: 'Start' }] } });
         expect(mockWrites).toEqual([{ source: 'shared', names: ['Both'] }]);
         expect(mockChooseProfile).toHaveBeenCalledWith(mockSolution.solutionPath, { name: 'Both', source: 'shared' }, { projectPath: 'single' });
@@ -244,7 +241,7 @@ describe('Configure Startup Projects tab', () => {
     });
 
     it('writes nothing and shows the error for a profile without a name', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'applyProfile', profile: { name: ' ', shared: false, projects: [] } });
         expect(mockWrites).toEqual([]);
         expect(panel().posted).toEqual([{ type: 'error', message: 'Give the profile a name.' }]);
@@ -253,7 +250,7 @@ describe('Configure Startup Projects tab', () => {
     it('goes back to the single startup project when the active profile is deleted', async () => {
         mockFiles.user = { profiles: [profile('Mine', [['Web/Web.csproj', 'Start']])] };
         mockChoice.active = { name: 'Mine', source: 'user' };
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'deleteProfile', name: 'Mine', shared: false });
         expect(mockWrites).toEqual([{ source: 'user', names: [] }]);
         expect(mockChooseSingle).toHaveBeenCalled();
@@ -264,7 +261,7 @@ describe('Configure Startup Projects tab', () => {
         mockFiles.shared = { profiles: [profile('Mine', [['Web/Web.csproj', 'Start']])] };
         mockFiles.user = { profiles: [profile('Mine', [['Web/Web.csproj', 'Start']])] };
         mockChoice.active = { name: 'Mine', source: 'user' };
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         await panel().receive({ type: 'deleteProfile', name: 'Mine', shared: true });
         expect(mockWrites).toEqual([{ source: 'shared', names: [] }]);
         expect(mockChooseSingle).not.toHaveBeenCalled();
@@ -272,14 +269,14 @@ describe('Configure Startup Projects tab', () => {
     });
 
     it('reports that no solution is open when it was closed meanwhile', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         mockSolution = undefined;
         await panel().receive({ type: 'ready' });
         expect(panel().posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);
     });
 
     it('refreshes when the solution, its profile files or the startup choice change', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         expect(mockWatched).toEqual([`${ROOT}/Shop.slnLaunch*`]);
         fire('solution:Shop');
         fire(`create:${ROOT}/Shop.slnLaunch*`);
@@ -290,7 +287,7 @@ describe('Configure Startup Projects tab', () => {
     });
 
     it('sends the state once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         for (let i = 0; i < 500; i++) {
             fire('solution:Shop');
         }
@@ -300,7 +297,7 @@ describe('Configure Startup Projects tab', () => {
     });
 
     it('follows a solution opened instead, and stops watching the old one', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         mockSolution = fakeSolution('Other');
         fire('activeSolution');
         await waitFor(() => {
@@ -312,7 +309,7 @@ describe('Configure Startup Projects tab', () => {
     });
 
     it('sends nothing when the solution is closed, and stops listening when the tab is closed', async () => {
-        StartupProjectsPanel.show();
+        StartupProjectsPanel.show(ctx);
         mockSolution = undefined;
         fire('activeSolution');
         await waitFor(() => expect(mockWatched).toEqual([]));

@@ -25,14 +25,16 @@ jest.mock('vscode', () => ({
 
 let palette = { keyword: '#569cd6' };
 jest.mock('../../../../services/refactoring/themeColors', () => ({ activeSyntaxPalette: () => palette }));
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '<html></html>' } }));
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '<html></html>' } }));
 
 import { RefactoringPanel } from '../../../../webview/providers/RefactoringPanel';
 
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: 'ext' } as never;
+
 describe('RefactoringPanel: the colour theme changes while the form is open', () => {
     it('sends the new theme\'s code colours, and stops listening when the form closes', async () => {
-        RefactoringPanel.extensionUri = 'ext' as any;
-        const choice = RefactoringPanel.pick('Extract Interface', { kind: 'extractInterface' } as any);
+        const choice = RefactoringPanel.pick(ctx, 'Extract Interface', { kind: 'extractInterface' } as any);
         receive({ type: 'ready' });
         expect(posted[0]).toMatchObject({ type: 'form', palette: { keyword: '#569cd6' } });
 

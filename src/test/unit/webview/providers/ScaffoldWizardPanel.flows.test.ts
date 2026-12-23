@@ -27,7 +27,9 @@ jest.mock('vscode', () => ({
                     onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
                 },
                 receive: async (request: unknown) => { await Promise.all(received.map(listener => listener(request))); },
-                dispose: () => { panel.disposed = true; },
+                onDidDispose: (listener: () => void) => { panel.closeListeners.push(listener); return { dispose: () => undefined }; },
+                closeListeners: [] as Array<() => void>,
+                dispose: () => { panel.disposed = true; panel.closeListeners.splice(0).forEach(listener => listener()); },
             };
             mockPanels.push(panel);
             return panel;
@@ -45,8 +47,8 @@ jest.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({
-    TemplateWizardWebview: { getHtmlForWebview: () => '<html></html>' },
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({
+    PanelWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
 const mockEnsureTool = jest.fn();
 jest.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: (...args: unknown[]) => mockEnsureTool(...args) }));

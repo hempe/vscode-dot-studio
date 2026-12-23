@@ -3,7 +3,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { PublishInit, PublishMessage, PublishRequest } from '../../types/publish';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 import {
     applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder,
     applyContainerSettings, containerArchiveFile, containerImageName, containerProfileName, containerProfileXml, CONTAINER_RUNTIMES, defaultContainerRepository,
@@ -30,46 +31,28 @@ function hostRuntime(): string {
 
 /** Visual Studio's Publish page for a project, in an editor tab */
 export class PublishPanel {
-    static extensionUri: vscode.Uri | undefined;
-    /** Workspace state: when each profile was last published */
-    static state: vscode.Memento | undefined;
-    private static readonly open = new Map<string, PublishPanel>();
+    private static readonly open = new OpenPanels<PublishPanel>();
 
     /** Opens (or shows) the Publish tab of a project */
-    static show(projectPath: string): void {
-        const existing = this.open.get(projectPath);
-        if (existing) {
-            existing.panel.reveal();
+    static show(ctx: FeatureContext, projectPath: string): void {
+        if (this.open.reveal(projectPath)) {
             return;
         }
-        if (!this.extensionUri) {
-            log.error('PublishPanel.extensionUri is not set');
-            return;
-        }
-        this.open.set(projectPath, new PublishPanel(projectPath, this.extensionUri));
+        this.open.add(projectPath, new PublishPanel(projectPath, ctx.extensionUri, ctx.workspaceState));
     }
 
-    private readonly panel: vscode.WebviewPanel;
+    readonly host: PanelHost<PublishMessage>;
     private readonly projectName: string;
 
-    private constructor(private readonly projectPath: string, extensionUri: vscode.Uri) {
+    /** `state`: the workspace's, when each profile was last published */
+    private constructor(private readonly projectPath: string, extensionUri: vscode.Uri, private readonly state: vscode.Memento) {
         this.projectName = path.basename(projectPath, path.extname(projectPath));
-        const title = t('Publish: {0}', this.projectName);
-        this.panel = vscode.window.createWebviewPanel('shinobi.publish', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'publish-view');
-        this.panel.onDidDispose(() => PublishPanel.open.delete(projectPath));
-        this.panel.webview.onDidReceiveMessage((request: PublishRequest) => this.handle(request).catch(error => {
-            log.error(`${request.type} failed:`, error);
-            void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-        }));
+        this.host = new PanelHost({ viewType: 'shinobi.publish', title: t('Publish: {0}', this.projectName), extensionUri, bundle: 'publish-view', log });
+        this.host.onRequest((request: PublishRequest) => this.handle(request));
     }
 
     private post(message: PublishMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private profile(name: string): PublishProfile {
@@ -146,7 +129,7 @@ export class PublishPanel {
     }
 
     private lastPublished(): Record<string, string> {
-        return PublishPanel.state?.get<Record<string, string>>(LAST_PUBLISHED_KEY) ?? {};
+        return this.state.get<Record<string, string>>(LAST_PUBLISHED_KEY) ?? {};
     }
 
     private async init(selected?: string): Promise<void> {
@@ -208,7 +191,7 @@ export class PublishPanel {
                 const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;
                 if (succeeded) {
-                    await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
+                    await this.state.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
                 }
                 await this.init(profile.name);
                 await this.post({ type: 'published', profile: profile.name, succeeded });

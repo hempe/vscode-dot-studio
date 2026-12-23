@@ -4,7 +4,7 @@ import { Codicon } from './Codicon';
 import { t } from './i18n';
 
 // The pieces of the wizard tabs (Add New Item, Add New Project, Add New Scaffolded Item): one look for all of them.
-// Their CSS classes are in the form shell (providers/views/TemplateWizardWebview.ts).
+// Their CSS classes are in the form shell (providers/views/PanelWebview.ts).
 
 /** The first page: a search box and the category above, the list and the selected entry's details below */
 export const WizardChooser: React.FC<{

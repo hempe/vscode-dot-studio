@@ -4,7 +4,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { PanelHost } from './panelHost';
 import { CODEGENERATOR_TOOL, IDENTITY_FILES, availableScaffolders, providerOf } from '../../services/scaffolding/scaffolders';
 import { folderNamespace, newDbContextName, projectFeatures, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
 import { NamespaceService } from '../../services/code/namespaceService';
@@ -154,17 +154,10 @@ async function wizardInit(projectPath: string, folder: string): Promise<Scaffold
 export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string, folder: string): void {
     const projectName = path.basename(projectPath, path.extname(projectPath));
     const title = t('Add New Scaffolded Item: {0}', path.basename(folder) || projectName);
-    const panel = vscode.window.createWebviewPanel('shinobi.scaffoldWizard', title, vscode.ViewColumn.Active, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-    });
-    // The webview itself: `panel.webview` throws once the tab is closed (during a run), `postMessage` on it answers false
-    const webview = panel.webview;
-    webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, webview, title, 'scaffold-wizard', true);
-    const post = (message: ScaffoldWizardMessage) => webview.postMessage(message);
+    const panel = new PanelHost<ScaffoldWizardMessage>({ viewType: 'shinobi.scaffoldWizard', title, extensionUri, bundle: 'scaffold-wizard', codicons: true, log });
+    const post = (message: ScaffoldWizardMessage) => panel.post(message);
     let running = false;
-    webview.onDidReceiveMessage(async (message: ScaffoldWizardRequest) => {
+    panel.onRequest(async (message: ScaffoldWizardRequest) => {
         switch (message.type) {
             case 'ready':
                 try {
