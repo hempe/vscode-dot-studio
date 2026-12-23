@@ -7,7 +7,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow } from './lib.mjs';
-import { checkEventually } from './expect.mjs';
+import { checkEventually, expect, passes } from './expect.mjs';
 
 const files = {};
 for (const n of ['a', 'b', 'c', 'd']) files[`src/Shop.Web/Docs/${n}.txt`] = n;
@@ -62,14 +62,21 @@ await part('refusals, auto-expand, selection', async () => {
         await win.mouse.up();
         await win.waitForTimeout(1500);
 
-        // A selection moves together: Ctrl+click three, drag one of them
-        await row('a.txt').click();
-        await win.waitForTimeout(500);
-        if ((await tree.locator('.tree-node.selected').count()) !== 1) { await row('a.txt').click(); await win.waitForTimeout(500); }
+        // A selection moves together: Ctrl+click three, drag one of them.
+        // The click on a.txt must have selected it (and only it) before Control goes down: on the Windows runner (runs 51203784118,
+        // 51205485618) Pages/Shared, which no step clicks, moved into Target with b and c, a.txt stayed; Ctrl+click only adds to the
+        // selection, so Shared was still the selection, and "one row selected" passed on it. The rows selected before are printed.
+        const selected = async () => (await tree.locator('.tree-node.selected').allTextContents()).map(text => text.replace(/[^\x20-\x7E]/g, '').trim()); // without the icon font's glyph
+        console.log(`  (selected before the click on a.txt: ${JSON.stringify(await selected())})`);
+        await passes('a click on a.txt selects it alone', async () => {
+            if (JSON.stringify(await selected()) !== '["a.txt"]') await row('a.txt').click();
+            expect(await selected()).toEqual(['a.txt']);
+        }, { timeout: 10000, intervals: [700] });
         await win.keyboard.down('Control');
         await row('b.txt').click();
         await row('c.txt').click();
         await win.keyboard.up('Control');
+        await checkEventually('Ctrl+click adds b.txt and c.txt to the selection', selected, rows => JSON.stringify(rows) === '["a.txt","b.txt","c.txt"]');
         await takeDragEvents(tree);
         let targetHighlighted;
         await drag('b.txt', 'Target', { atTarget: async () => { targetHighlighted = await row('Target').evaluate(e => e.classList.contains('drop-target')); } });
