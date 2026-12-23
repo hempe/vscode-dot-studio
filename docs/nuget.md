@@ -62,6 +62,8 @@ A package source can be a folder on your disk or a network share instead of a fe
 
 A relative path is resolved against the folder of the `NuGet.Config` that names it, as NuGet does. `dotnet nuget add source <folder> --name Local` writes the same. With the setting `shinobi.nuget.packageSources` on, the **Sources** tab adds one too: **Browse...** next to the address picks the folder (Visual Studio's **...** button on its Package Sources page); it takes a full path in any form (`C:\packages`, `\\server\share`, `/srv/packages`), also on another system than the one you are on, since a `nuget.config` in the repository is shared.
 
+![The Sources tab: nuget.org and Contoso Packages (a folder), each with the nuget.config that defines it and Remove; below, Add a package source with Name, the address, Browse... for a folder, where to save it and Add](images/nuget-sources.png)
+
 **The folder's layout:** either the `.nupkg` files directly in the folder (`Contoso.Core.1.2.0.nupkg`), or the layout that `nuget add` and `nuget init` create, one folder per package and version (`contoso.core/1.2.0/contoso.core.1.2.0.nupkg`). Not both in one folder: as soon as `.nupkg` files lie directly in the folder, NuGet reads it as flat and restore does not find the packages in `<id>/<version>/` folders, so the manager does not list them either. In the `<id>/<version>/` layout a package counts once its `.nupkg.sha512` is next to it (`nuget add` writes it, with the `.nuspec`), as for restore. `dotnet nuget push <package> --source <folder>` adds to a folder in the layout it already has (an empty folder gets the flat one). Symbol packages (`.symbols.nupkg`, `.snupkg`) are skipped. Id, version, description and the rest come from the package's `.nuspec`, not from the file name.
 
 **What the manager shows of it:**
@@ -71,6 +73,8 @@ A relative path is resolved against the folder of the `NuGet.Config` that names 
 - **Install** and **Update** run `dotnet add package` as for any source: restore takes the package from the folder.
 - A package you put into the folder while the manager is open shows after **Refresh** (the folder is read again; a package file that did not change is not).
 - A **disabled** folder (the checkbox on the Sources tab, or `<disabledPackageSources>`) is not searched or read, and Package Source Mapping applies to a folder by its name like to a feed.
+
+![Shop.Web's NuGet manager on Browse with the Package source Contoso Packages, a local folder: Contoso.Pricing, Contoso.Telemetry and Contoso.Testing.Fakes with the icons from their packages, and the details of Contoso.Pricing](images/nuget-local-folder.png)
 
 A folder has no vulnerability or deprecation data and no download counts; the .NET Tools tab searches feeds only.
 

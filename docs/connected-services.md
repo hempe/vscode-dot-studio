@@ -90,6 +90,8 @@ Right-click a project > **Add** > **Service Reference...** (or its **Connected S
 - **Code generation language**: C# (`NSwagCSharp`) or TypeScript (`NSwagTypeScript`).
 - **Additional options for code generation**: NSwag's options, such as `/GenerateClientInterfaces:true` or `/JsonLibrary:SystemTextJson`.
 
+![Add OpenAPI Reference: Shop.Web: From a URL, http://localhost:5280/openapi/catalog.json, namespace Shop.Web.Catalog, class name CatalogClient, language C#, the options empty, Cancel and Finish](images/openapi-add.png)
+
 **Finish** writes the item Visual Studio writes, formatting kept, after the last `<OpenApiReference>` that is in an ItemGroup without a Condition (or in a new ItemGroup):
 
 ```xml
@@ -113,6 +115,8 @@ The client is not written by the extension: NSwag generates it into `obj/` when 
 Every `<OpenApiReference>` item of a project is an OpenAPI reference: Connected Services lists one node per document, e.g. `petstore.json (OpenAPI)`, after the gRPC references. A project without a `Connected Services` folder gets the node anyway, at the top as in Visual Studio. References made by Visual Studio (`<SourceUri>`) or `dotnet openapi` (`SourceUrl="..."`), and those written by hand, show the same way. Double-click (or Enter) opens the document.
 
 ### Update, configure and remove
+
+![Shop.Web's Connected Services with catalog.json (OpenAPI) and its menu: Open, Update OpenAPI Reference, Configure OpenAPI Reference..., View Generated Code, Remove OpenAPI Reference](images/openapi-connected-services.png)
 
 Right-click the reference in Connected Services:
 - **Update OpenAPI Reference** (references added from a URL; Visual Studio's Refresh) downloads the document again from its `SourceUri` (or `SourceUrl`), exactly as written in the project file, and replaces the local copy only when the content changed. The message says what changed in a JSON document: the operations (`POST /pets`) and schemas added, removed or changed; **Show Changes** opens VS Code's diff of the document before and after. The client follows with the next build. A web page or an empty answer leaves the local file as it was.

@@ -31,7 +31,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values}"
+SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values configuration-manager-project-platforms publish-azure openapi nuget-local-folder}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
@@ -46,10 +46,12 @@ APP_PID=""
 # Stops the sample web app of the attach scene (it runs in its own process group, apphost child included)
 stop_app() { [ -n "$APP_PID" ] && { kill -- "-$APP_PID" 2>/dev/null || true; APP_PID=""; }; return 0; }
 FIREFOX_PID=""
+FAKE_AZURE_PID=""
 cleanup() {
     stop_app
     [ -n "$FIREFOX_PID" ] && kill "$FIREFOX_PID" 2>/dev/null || true
     [ -n "$FFMPEG_PID" ] && kill "$FFMPEG_PID" 2>/dev/null || true
+    [ -n "$FAKE_AZURE_PID" ] && kill "$FAKE_AZURE_PID" 2>/dev/null || true
     [ -n "$CODE_PID" ] && kill "$CODE_PID" 2>/dev/null || true
     [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true
     # VS Code's helper processes can still write to the profile for a moment
@@ -309,6 +311,71 @@ EOF
 echo "Packaging and installing the extension"
 (cd "$REPO" && npx --no-install vsce package --no-dependencies --skip-license -o "$WORK/shinobi.vsix" >"$WORK/vsce.log" 2>&1) || { cat "$WORK/vsce.log"; exit 1; }
 "${NO_DESKTOP[@]}" "$CODE" --password-store=basic --user-data-dir="$WORK/profile" --extensions-dir="$WORK/extensions" --install-extension "$WORK/shinobi.vsix" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; exit 1; }
+
+# The Azure App Service scene publishes to a local stand-in for Azure Resource Manager and the apps' Kudu (as check-publish.mjs
+# does: SHINOBI_AZURE_ARM_URL, SHINOBI_AZURE_KUDU_URL) with invented subscriptions and apps, signed in through a stand-in `az`
+# first in PATH; a stand-in xdg-open keeps the site from opening a browser. Set before VS Code starts, which passes them on
+if wants publish-azure; then  # (not a scene: VS Code gets these from its start)
+    mkdir -p "$WORK/fake-bin"
+    cat > "$WORK/fake-azure.mjs" <<'JS'
+import { createServer } from 'node:http';
+import { writeFileSync } from 'node:fs';
+const PROD = 'b3f6a1c2-4d5e-4f60-9a7b-1c2d3e4f5a6b', DEV = 'e7c1d2b3-8a9f-4e10-b2c3-d4e5f6a7b8c9';
+const site = (sub, group, name, kind) => ({
+    id: `/subscriptions/${sub}/resourceGroups/${group}/providers/Microsoft.Web/sites/${name}`, name, kind, location: 'West Europe',
+    properties: { resourceGroup: group, defaultHostName: `${name}.azurewebsites.net`, hostNameSslStates: [
+        { name: `${name}.azurewebsites.net`, hostType: 'Standard' }, { name: `${name}.scm.azurewebsites.net`, hostType: 'Repository' }] },
+});
+const sites = {
+    [PROD]: [site(PROD, 'contoso-shop-rg', 'contoso-shop', 'app,linux'), site(PROD, 'contoso-shop-rg', 'contoso-shop-staging', 'app,linux'),
+        site(PROD, 'contoso-shop-rg', 'contoso-shop-jobs', 'functionapp,linux'), site(PROD, 'contoso-tools-rg', 'contoso-status', 'app,linux'),
+        site(PROD, 'contoso-legacy-rg', 'contoso-intranet', 'app')],
+    [DEV]: [site(DEV, 'contoso-dev-rg', 'contoso-shop-dev', 'app,linux')],
+};
+let polls = 0;
+const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const json = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
+    if (url.pathname === '/arm/subscriptions') return json(200, { value: [
+        { subscriptionId: PROD, displayName: 'Contoso Production', state: 'Enabled', tenantId: 't' },
+        { subscriptionId: DEV, displayName: 'Contoso Sandbox', state: 'Enabled', tenantId: 't' }] });
+    const list = /^\/arm\/subscriptions\/([^/]+)\/providers\/Microsoft\.Web\/sites$/.exec(url.pathname);
+    if (list) return json(200, { value: sites[list[1]] ?? [] });
+    const found = Object.values(sites).flat().find(s => url.pathname === `/arm${s.id}`);
+    if (found) return json(200, found);
+    const deploy = /^\/kudu\/([^/]+)\/api\/zipdeploy$/.exec(url.pathname);
+    if (deploy && req.method === 'POST') {
+        req.resume();
+        req.on('end', () => { polls = 0; json(202, {}, { Location: `http://127.0.0.1:${server.address().port}/kudu/${deploy[1]}/api/deployments/latest` }); });
+        return;
+    }
+    if (/^\/kudu\/[^/]+\/api\/deployments\/latest$/.test(url.pathname)) {
+        if (++polls < 3) return json(202, { complete: false, status: 1, progress: 'Extracting the zip' });
+        writeFileSync(process.argv[3], 'deployed\n');
+        return json(200, { complete: true, status: 4, status_text: '' });
+    }
+    json(404, { error: { code: 'NotFound', message: `no ${url.pathname}` } });
+});
+server.listen(0, '127.0.0.1', () => writeFileSync(process.argv[2], `http://127.0.0.1:${server.address().port}`));
+JS
+    node "$WORK/fake-azure.mjs" "$WORK/fake-azure.url" "$WORK/fake-azure.deployed" &
+    FAKE_AZURE_PID=$!
+    for _ in $(seq 50); do [ -s "$WORK/fake-azure.url" ] && break; sleep 0.2; done
+    SHINOBI_AZURE_ARM_URL="$(cat "$WORK/fake-azure.url")/arm"
+    SHINOBI_AZURE_KUDU_URL="$(cat "$WORK/fake-azure.url")/kudu/{host}"
+    # az account get-access-token: a token whose upn names the (invented) account
+    AZ_TOKEN="eyJhbGciOiJub25lIn0.$(printf '{"upn":"alex.morgan@contoso.com"}' | base64 -w0 | tr '+/' '-_' | tr -d '=').sig"
+    cat > "$WORK/fake-bin/az" <<EOF
+#!/bin/sh
+echo '{"accessToken":"$AZ_TOKEN","subscription":"b3f6a1c2-4d5e-4f60-9a7b-1c2d3e4f5a6b","tenant":"t","tokenType":"Bearer"}'
+EOF
+    cat > "$WORK/fake-bin/xdg-open" <<EOF
+#!/bin/sh
+echo "\$@" >> "$WORK/opened-urls.log"
+EOF
+    chmod +x "$WORK/fake-bin/az" "$WORK/fake-bin/xdg-open"
+    export SHINOBI_AZURE_ARM_URL SHINOBI_AZURE_KUDU_URL PATH="$WORK/fake-bin:$PATH" BROWSER="$WORK/fake-bin/xdg-open"
+fi
 
 echo "Starting VS Code ($THEME)"
 Xvfb "$DISPLAY" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp >/dev/null 2>&1 &
@@ -1961,6 +2028,250 @@ if wants inline-values; then (
     # The side bar back on the Solution Explorer (the debugger showed Run and Debug)
     key ctrl+alt+l; pause 1
 ) & scene_wait inline-values; fi
+
+if wants configuration-manager-project-platforms; then (
+    scene_start configuration-manager-project-platforms
+    reset
+    # A project's own platforms (#143): Shop.Worker's Platform dropdown with <New...> and <Edit...>, New Project Platform (x64 from
+    # Any CPU, Create new solution platforms), Edit Project Platforms after it, and the solution's Edit Platforms... with Create new
+    # project platforms. The solution and project files are put back afterwards
+    cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
+    cp "$SOLUTION/src/Shop.Worker/Shop.Worker.csproj" "$WORK/Shop.Worker.csproj.orig"
+    command "Configuration Manager..." 4
+    close_panel
+    debug_shot cm-1
+    # Shop.Worker's Platform dropdown (the sixth project row, see gif-configuration-manager): Any CPU, <New...>, <Edit...>
+    click 1317 435; pause 1
+    xdotool mousemove 1000 900; pause 1
+    shot configuration-manager-project-platform 1600x600+0+0
+    # <New...> with the keys (the list is open on Any CPU): New Project Platform
+    key Down; key Return; pause 1.5
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot cm-2
+    shot configuration-manager-new-project-platform 1600x760+0+0
+    # OK (the dialog below the grid): the project file gets x64 and the solution the platform x64, so the Active solution
+    # platform dropdown appears and the grid moves down a row
+    click 958 712; pause 3
+    debug_shot cm-3
+    # The dropdown again (Any CPU, x64, <New...>, <Edit...>): <Edit...> opens Edit Project Platforms
+    click 1317 469; pause 1
+    key Down; key Down; key Down; key Return; pause 1.5
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot cm-4
+    shot configuration-manager-edit-project-platforms 1600x760+0+0
+    # Close
+    click 1031 715; pause 1
+    # The solution's Edit Platforms...: the list with Copy settings from and Create new project platforms
+    click 720 211; pause 1.5
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot cm-5
+    shot configuration-manager-edit-platforms 1600x480+0+0
+    command "View: Close All Editors" 1
+    cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
+    cp "$WORK/Shop.Worker.csproj.orig" "$SOLUTION/src/Shop.Worker/Shop.Worker.csproj"
+    sleep 3
+) & scene_wait configuration-manager-project-platforms; fi
+
+if wants publish-azure; then (
+    scene_start publish-azure
+    reset
+    # Publish..., New profile, Target: Azure App Service against the stand-in for Azure (see the setup before VS Code starts):
+    # signed in through az, the subscription's Linux apps by resource group, the App list open. Finish writes the profile and
+    # Publish builds and zip-deploys it: "Published to https://contoso-shop.azurewebsites.net." The profile is deleted afterwards
+    profiles="$SOLUTION/src/Shop.Web/Properties/PublishProfiles"
+    shop_web_menu 503
+    wait_editor publish-azure || exit 1
+    pause 5
+    close_panel
+    # Target (the tab starts on Publish to a folder when the project has no profile): Azure App Service, the third entry
+    click 1118 137; pause 1
+    click 722 209; pause 2
+    # The sign-in and the apps
+    sleep 8
+    debug_shot azure-1
+    # The App list open
+    click 1118 376; pause 1
+    xdotool mousemove 1000 990; pause 0.5
+    shot publish-azure 1600x600+0+0
+    key Escape; pause 0.5
+    debug_shot azure-2
+    # Finish (below the form, at the right): the profile is written and selected with its summary
+    click 1546 456; pause 4
+    debug_shot azure-3
+    # Publish: dotnet publish into a temporary folder, the zip to the stand-in's Kudu
+    click 766 137; pause 2
+    for _ in $(seq 180); do [ -s "$WORK/fake-azure.deployed" ] && break; sleep 1; done
+    sleep 3
+    debug_shot azure-4
+    # VS Code's question before it opens the site (LaunchSiteAfterPublish): Cancel
+    key Escape; pause 1
+    command "Notifications: Clear All Notifications" 1
+    close_panel
+    xdotool mousemove 1000 990; pause 1
+    debug_shot azure-5
+    shot publish-azure-published 1600x520+0+0
+    command "View: Close All Editors" 1
+    command "Terminal: Kill All Terminals" 2
+    rm -f "$profiles"/*Zip\ Deploy.pubxml
+) & scene_wait publish-azure; fi
+
+if wants openapi; then (
+    scene_start openapi
+    # Shop.Web gets an OpenAPI reference to the catalog of Shop.Api, served on Shop.Api's port by a stand-in (its document in the
+    # work folder): the form, then Connected Services with the reference and its menu. The project file is put back, OpenAPIs
+    # deleted and the packages restored afterwards
+    cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
+    mkdir -p "$WORK/openapi-site/openapi"
+    cat > "$WORK/openapi-site/openapi/catalog.json" <<'JSON'
+{
+  "openapi": "3.0.1",
+  "info": { "title": "Shop.Api | catalog", "version": "1.0.0" },
+  "paths": {
+    "/api/products": {
+      "get": { "tags": ["Products"], "operationId": "GetProducts",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } } } } } }
+    },
+    "/api/prices/{product}": {
+      "get": { "tags": ["Prices"], "operationId": "GetPrice",
+        "parameters": [
+          { "name": "product", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "quantity", "in": "query", "schema": { "type": "integer", "format": "int32", "default": 1 } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Quote" } } } } } }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Product": { "type": "object", "properties": { "name": { "type": "string" }, "price": { "type": "number", "format": "double" } } },
+      "Quote": { "type": "object", "properties": { "net": { "type": "number", "format": "double" }, "discount": { "type": "number", "format": "double" }, "total": { "type": "number", "format": "double" } } }
+    }
+  }
+}
+JSON
+    python3 -m http.server 5280 --bind 127.0.0.1 --directory "$WORK/openapi-site" >/dev/null 2>&1 &
+    server=$!
+    reset
+    command "Notifications: Clear All Notifications" 1
+    tree_focus; tree_open Contoso src
+    y="$(shop_web_y)"
+    # Add > Service Reference... (see gif-grpc), then OpenAPI in the list of kinds
+    click 165 "$y" 3; pause 1.5; click 280 $(( y + 77 )); pause 1.2; click 520 $(( y + 77 + 6 * 24 + 11 ))
+    xdotool mousemove 1000 600; pause 1.5
+    type_text "OpenAPI"; pause 0.8; key Return
+    wait_editor openapi || { kill "$server"; exit 1; }
+    pause 4
+    close_panel
+    debug_shot openapi-1
+    # The URL field has the focus; the namespace starts as the project's
+    click 1000 202
+    type_text "http://localhost:5280/openapi/catalog.json"; pause 0.5
+    click 1000 282; key ctrl+a; type_text "Shop.Web.Catalog"
+    click 1000 340; type_text "CatalogClient"; pause 1
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot openapi-2
+    shot openapi-add 1600x540+0+0
+    # Finish: the document is downloaded into OpenAPIs, the item and NSwag's packages are added (restore: left to wait for)
+    click 1546 505
+    for _ in $(seq 180); do grep -q 'NSwag.ApiDescription.Client' "$SOLUTION/src/Shop.Web/Shop.Web.csproj" && break; sleep 1; done
+    sleep 15
+    command "View: Close All Editors" 1
+    command "Notifications: Clear All Notifications" 1
+    close_panel
+    debug_shot openapi-3
+    # Shop.Web open: Connected Services is its first row, catalog.json (OpenAPI) the first row in it; its menu
+    click 200 "$y"; key Right; pause 1.5
+    click 200 $(( y + 20 )); key Right; pause 1.5
+    click 200 $(( y + 40 )); pause 1
+    # (at the right end of the row: the menu opens beside the name, not over it)
+    click 400 $(( y + 40 )) 3; pause 1.5
+    debug_shot openapi-4
+    shot openapi-connected-services 1600x600+0+0
+    key Escape
+    kill "$server" 2>/dev/null || true
+    cp "$WORK/Shop.Web.csproj.orig" "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
+    rm -rf "$SOLUTION/src/Shop.Web/OpenAPIs"
+    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
+    sleep 5
+) & scene_wait openapi; fi
+
+if wants nuget-local-folder; then (
+    scene_start nuget-local-folder
+    # A folder of packages as a source: three Contoso packages (icon, README) packed into the work copy's packages/, named by a
+    # nuget.config next to the solution (<clear />: only nuget.org and the folder, nothing of this machine's NuGet config shows),
+    # the Sources tab on (shinobi.nuget.packageSources in the workspace settings). Shop.Web's manager on Browse with the folder
+    # chosen, then the Sources tab with Browse.... All of it is deleted afterwards
+    pkgsrc="$WORK/nuget-packages-src"
+    mkdir -p "$pkgsrc" "$SOLUTION/packages"
+    pack_one() {
+        local id="$1" version="$2" letter="$3" colour="$4" description="$5" dir="$pkgsrc/$1"
+        mkdir -p "$dir"
+        magick -size 128x128 xc:none -fill "$colour" -draw 'roundrectangle 0,0 127,127 22,22' -fill white -font DejaVu-Sans-Bold -pointsize 76 \
+            -gravity center -annotate +0+4 "$letter" "$dir/icon.png"
+        printf '# %s\n\n%s\n\n## Usage\n\n```csharp\nservices.Add%s();\n```\n' "$id" "$description" "${id#Contoso.}" > "$dir/README.md"
+        cat > "$dir/$id.csproj" <<XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>$id</PackageId>
+    <Version>$version</Version>
+    <Authors>Contoso Platform Team</Authors>
+    <Description>$description</Description>
+    <PackageTags>contoso internal</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="icon.png" Pack="true" PackagePath="\\" />
+    <None Include="README.md" Pack="true" PackagePath="\\" />
+  </ItemGroup>
+</Project>
+XML
+        echo "namespace ${id}; public static class Marker { }" > "$dir/Marker.cs"
+        (cd "$dir" && dotnet pack -c Release -nologo -v q -o "$SOLUTION/packages" >/dev/null)
+    }
+    pack_one Contoso.Pricing 2.0.0 P '#2f6fdf' 'Price rules, bulk discounts and currency rounding shared by the Contoso shop services.'
+    pack_one Contoso.Pricing 2.1.0 P '#2f6fdf' 'Price rules, bulk discounts and currency rounding shared by the Contoso shop services.'
+    pack_one Contoso.Telemetry 1.4.2 T '#1f9d6b' 'OpenTelemetry setup and log enrichment for the Contoso services.'
+    pack_one Contoso.Testing.Fakes 1.0.0 F '#c7622a' 'Test data builders and in-memory fakes for the Contoso domain types.'
+    cat > "$SOLUTION/nuget.config" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+    <add key="Contoso Packages" value="packages" />
+  </packageSources>
+</configuration>
+XML
+    printf '{\n  "shinobi.nuget.packageSources": true\n}\n' > "$SOLUTION/.vscode/settings.json"
+    sleep 3
+    reset
+    shop_web_menu 254
+    wait_editor nuget-local-folder || exit 1
+    pause 12
+    close_panel
+    # Browse, Package source: the folder (the last entry: All, nuget.org, Contoso Packages)
+    click 519 88; pause 3
+    click 655 160; pause 1; key End; key Return; pause 2
+    # The search (an empty one lists nothing): Contoso
+    click 1000 126; type_text "Contoso"; key Return; pause 6
+    debug_shot nuget-folder-1
+    # The first package (Contoso.Pricing): its details from the package
+    click 700 240; pause 4
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot nuget-folder-2
+    shot nuget-local-folder
+    # The Sources tab: the sources with the file that adds each, Add with Browse... for a folder
+    click 772 88; pause 4
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot nuget-folder-3
+    shot nuget-sources 1600x340+0+0
+    command "View: Close All Editors" 1
+    rm -f "$SOLUTION/nuget.config" "$SOLUTION/.vscode/settings.json"
+    rm -rf "$SOLUTION/packages"
+    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
+    sleep 3
+) & scene_wait nuget-local-folder; fi
 
 # --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
 # Each scene: SHOT_DIR points shot and record_stop at the website's folder; crops are WxH+X+Y of the 1600x1000 screen
