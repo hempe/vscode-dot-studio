@@ -114,16 +114,6 @@ describe('runEfForm with EF Core', () => {
         await runEfForm('bundleMigrations', values({ output: '/w/efbundle', selfContained: true }), [], deps());
         expect(calls).toEqual(['run Bundle Migrations (Data) in /w/Data: dotnet ef migrations bundle --output /w/efbundle --force --self-contained --target-runtime linux-x64 --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
     });
-
-    it('does nothing when no migration is picked', async () => {
-        const asked: string[] = [];
-        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({
-            pickItem: async () => undefined,
-            confirm: async message => { asked.push(message); return true; },
-        }));
-        expect(asked).toEqual([]);
-        expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
-    });
 });
 
 describe('runEfForm with EF6', () => {

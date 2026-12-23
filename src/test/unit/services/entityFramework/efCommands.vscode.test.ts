@@ -46,7 +46,8 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
-import { runEfAction } from '../../../../services/entityFramework/efCommands';
+import { runEfForm } from '../../../../services/entityFramework/efCommands';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
@@ -113,68 +114,50 @@ afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-describe('Entity Framework commands in VS Code', () => {
-    it('asks the migration name with a check that it can be a class name, then runs dotnet ef in a task of the solution', async () => {
-        window.showInputBox.mockResolvedValue('AddOrders');
-        await runEfAction('addMigration', data);
+const form = (over: Partial<EfFormValues> = {}): EfFormValues => ({ ...EMPTY_VALUES, project: data, startupProject: web, ...over });
 
-        const validate = window.showInputBox.mock.calls[0][0].validateInput as (value: string) => string | undefined;
-        expect(validate('')).toBe('Enter a name');
-        expect(validate('1st')).toMatch(/^Use letters, digits and underscores/);
-        expect(validate('AddOrders')).toBeUndefined();
-
-        expect(exec).toHaveBeenCalledWith(['ef', 'dbcontext', 'list', '--project', data, '--startup-project', web], { cwd: path.dirname(data), timeout: 180000 });
+describe('Entity Framework commands in VS Code (Run of the form)', () => {
+    it('runs dotnet ef in a task of the solution, with the $msCompile matcher', async () => {
+        expect(await runEfForm('addMigration', form({ name: 'AddOrders' }), [])).toEqual({ kind: 'started' });
         expect(lastTask()).toEqual({
             name: 'Add Migration AddOrders (Data)', source: 'shinobi-dotnet', matcher: '$msCompile',
             process: 'dotnet', args: ['ef', 'migrations', 'add', 'AddOrders', '--project', data, '--startup-project', web], cwd: path.dirname(data),
         });
     });
 
-    it('takes the project kind, the startup project and the frameworks from the solution', async () => {
+    it('takes the project kind and the frameworks from the solution', async () => {
         solution({ Data: ['net8.0', 'net10.0'], Web: ['net10.0'] });
-        await runEfAction('listMigrations', data);
+        await runEfForm('listMigrations', form(), []);
         expect(lastTask()?.args).toEqual(['ef', 'migrations', 'list', '--project', data, '--startup-project', web, '--framework', 'net10.0']);
 
-        // Without a startup project a library cannot run Entity Framework: a warning, no task
-        (DebugConfigService.getStartupProject as jest.Mock).mockReturnValue(null);
+        // Without a startup project a library cannot run Entity Framework: the reason, no task
         executeTask.mockClear();
-        await runEfAction('listMigrations', data);
-        expect(window.showWarningMessage).toHaveBeenCalledWith(expect.stringMatching(/^Entity Framework runs the startup project's configuration/));
+        expect(await runEfForm('listMigrations', form({ startupProject: '' }), [])).toMatchObject({ kind: 'error', message: expect.stringMatching(/^Entity Framework runs the startup project's configuration/) });
         expect(executeTask).not.toHaveBeenCalled();
     });
 
     it('treats a project the solution does not know as a library', async () => {
         (SolutionService.getActiveSolution as jest.Mock).mockReturnValue(undefined);
-        (DebugConfigService.getStartupProject as jest.Mock).mockReturnValue(null);
-        await runEfAction('listMigrations', web);
-        expect(window.showWarningMessage).toHaveBeenCalledWith(expect.stringMatching(/Web cannot start/));
+        expect(await runEfForm('listMigrations', form({ project: web, startupProject: '' }), [])).toMatchObject({ kind: 'error', message: expect.stringMatching(/Web cannot start/) });
         expect(executeTask).not.toHaveBeenCalled();
     });
 
-    it('picks the DbContext in a quick pick when the project has several', async () => {
-        exec.mockResolvedValue({ stdout: 'Shop.ShopContext\nShop.AuditContext\n', stderr: '' });
-        window.showQuickPick.mockResolvedValue('Shop.AuditContext');
-        await runEfAction('optimizeDbContext', web);
-        expect(window.showQuickPick).toHaveBeenCalledWith(['Shop.ShopContext', 'Shop.AuditContext'], { placeHolder: 'Which DbContext of Web?' });
-        expect(lastTask()?.args).toContain('Shop.AuditContext');
-    });
-
-    it('asks in a modal before updating the database and runs nothing when it is not confirmed', async () => {
+    it('asks in a modal before going back to an earlier migration and runs nothing when it is not confirmed', async () => {
+        const migrations = [{ id: '1_A', name: 'A', applied: true }, { id: '2_B', name: 'B', applied: true }];
         window.showWarningMessage.mockResolvedValue(undefined);
-        await runEfAction('updateDatabase', data);
-        expect(window.showWarningMessage).toHaveBeenCalledWith('Apply the pending migrations of Data to the database with the configuration of Web?', { modal: true }, 'Update Database');
+        await runEfForm('updateDatabase', form({ target: '1_A' }), migrations);
+        expect(window.showWarningMessage).toHaveBeenCalledWith('This reverts the database to A; the data of later migrations may be lost. Continue?', { modal: true }, 'Update Database');
         expect(executeTask).not.toHaveBeenCalled();
 
         window.showWarningMessage.mockResolvedValue('Update Database');
-        await runEfAction('updateDatabase', data);
-        expect(lastTask()?.name).toBe('Update Database (Data)');
+        await runEfForm('updateDatabase', form({ target: '1_A' }), migrations);
+        expect(lastTask()?.name).toBe('Update Database to A (Data)');
     });
 
     it('restores a project that was never restored, then goes on', async () => {
         const fresh = project('Fresh', false);
-        (DebugConfigService.getStartupProject as jest.Mock).mockReturnValue(null);
         (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({ getProject: () => ({ isExecutable: true, frameworks: [] }), getActiveFramework: () => undefined });
-        await runEfAction('listMigrations', fresh);
+        await runEfForm('listMigrations', form({ project: fresh, startupProject: '' }), []);
         expect(exec.mock.calls[0]).toEqual([['restore', fresh], { cwd: path.dirname(fresh), timeout: 300000 }]);
         expect(window.withProgress.mock.calls[0][0]).toMatchObject({ title: 'Restoring packages...' });
         expect(lastTask()?.name).toBe('List Migrations (Fresh)');
@@ -186,7 +169,7 @@ describe('Entity Framework commands in VS Code', () => {
         exec.mockRejectedValue(Object.assign(new Error('Command failed'), { stdout: 'error NU1101: Unable to find package Foo.\n', stderr: '' }));
         window.showErrorMessage.mockResolvedValue('Show Output');
 
-        await runEfAction('listMigrations', fresh);
+        await runEfForm('listMigrations', form({ project: fresh, startupProject: '' }), []);
 
         expect(executeTask).not.toHaveBeenCalled();
         expect(window.createOutputChannel).toHaveBeenCalledWith('Shinobi .NET Studio: Entity Framework');
@@ -196,22 +179,14 @@ describe('Entity Framework commands in VS Code', () => {
     });
 
     it('opens the generated SQL script as an unsaved editor and removes the temporary file', async () => {
-        const migrations = 'data:    [ { "id": "1_Initial", "name": "Initial", "safeName": "Initial", "applied": null } ]';
         let written = '';
         exec.mockImplementation(async (args: string[]) => {
-            if (args[1] === 'dbcontext') {
-                return { stdout: 'Shop.ShopContext\n', stderr: '' };
-            }
-            if (args[2] === 'list') {
-                return { stdout: migrations, stderr: '' };
-            }
             written = args[args.indexOf('--output') + 1];
-            fs.writeFileSync(written, '\uFEFFCREATE TABLE Orders;');
+            fs.writeFileSync(written, '﻿CREATE TABLE Orders;');
             return { stdout: '', stderr: '' };
         });
-        window.showQuickPick.mockImplementation(async (items: { value: string }[]) => items[0]);
 
-        await runEfAction('generateScript', web);
+        await runEfForm('generateScript', form({ project: web, startupProject: '', to: '1_Initial' }), []);
 
         expect(written).toMatch(/Web-0-1_Initial\.sql$/);
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith({ language: 'sql', content: 'CREATE TABLE Orders;' });
@@ -219,50 +194,38 @@ describe('Entity Framework commands in VS Code', () => {
         expect(fs.existsSync(path.dirname(written))).toBe(false);
     });
 
-    it('removes the temporary folder also when the script fails, and reports the failure', async () => {
+    it('writes the script into the file asked for and opens it', async () => {
+        const file = path.join(root, 'deploy.sql');
+        exec.mockImplementation(async (args: string[]) => { fs.writeFileSync(args[args.indexOf('--output') + 1], 'CREATE TABLE Orders;'); return { stdout: '', stderr: '' }; });
+        await runEfForm('generateScript', form({ project: web, startupProject: '', output: file }), []);
+        expect(fs.readFileSync(file, 'utf8')).toBe('CREATE TABLE Orders;');
+        expect(window.showTextDocument).toHaveBeenCalledWith(expect.objectContaining({ fsPath: file }));
+    });
+
+    it('removes the temporary folder also when the script fails, and gives the reason to the form', async () => {
         let written = '';
         exec.mockImplementation(async (args: string[]) => {
-            if (args[1] === 'dbcontext') {
-                return { stdout: 'Shop.ShopContext\n', stderr: '' };
-            }
-            if (args[2] === 'list') {
-                return { stdout: 'data:    [ { "id": "1_Initial", "name": "Initial", "safeName": "Initial" } ]', stderr: '' };
-            }
             written = args[args.indexOf('--output') + 1];
             throw Object.assign(new Error('Command failed'), { stdout: '', stderr: 'error: No DbContext was found.' });
         });
-        window.showQuickPick.mockImplementation(async (items: { value: string }[]) => items[0]);
-        window.showErrorMessage.mockResolvedValue(undefined);
 
-        await runEfAction('generateScript', web);
+        const outcome = await runEfForm('generateScript', form({ project: web, startupProject: '' }), []);
 
         expect(fs.existsSync(path.dirname(written))).toBe(false);
-        expect(window.showErrorMessage).toHaveBeenCalledWith('Generate SQL Script failed for Web. No DbContext was found.', 'Show Output');
-        expect(output.appendLine).toHaveBeenCalledWith('error: No DbContext was found.');
-        expect(output.show).not.toHaveBeenCalled();
+        expect(outcome).toEqual({ kind: 'error', message: 'Generate SQL Script failed for Web. No DbContext was found.' });
     });
 
-    it('asks where to save the bundle, next to the solution, and bundles there', async () => {
-        window.showQuickPick.mockImplementation(async (items: { value: string }[]) => items[0]);
-        window.showSaveDialog.mockResolvedValue({ fsPath: '/out/efbundle' });
-        await runEfAction('bundleMigrations', web);
-
-        expect(window.showSaveDialog).toHaveBeenCalledWith({ title: 'Bundle Migrations', saveLabel: 'Create Bundle', defaultUri: expect.objectContaining({ fsPath: `${root}/${process.platform === 'win32' ? 'efbundle.exe' : 'efbundle'}` }) });
+    it('bundles into the file of the form', async () => {
+        await runEfForm('bundleMigrations', form({ project: web, startupProject: '', output: '/out/efbundle' }), []);
         expect(lastTask()?.args.slice(0, 6)).toEqual(['ef', 'migrations', 'bundle', '--output', '/out/efbundle', '--force']);
-
-        // Cancelled: no bundle
-        executeTask.mockClear();
-        window.showSaveDialog.mockResolvedValue(undefined);
-        await runEfAction('bundleMigrations', web);
-        expect(executeTask).not.toHaveBeenCalled();
     });
 });
 
 describe('dotnet-ef for the Entity Framework commands (efToolDeps)', () => {
-    /** The deps runEfAction hands ensureEfTool */
+    /** The deps Run hands ensureEfTool */
     async function toolDeps(): Promise<EfToolDeps> {
         (ensureEfTool as jest.Mock).mockResolvedValueOnce(false);
-        await runEfAction('listMigrations', web);
+        await runEfForm('listMigrations', { ...EMPTY_VALUES, project: web, startupProject: '' }, []);
         return (ensureEfTool as jest.Mock).mock.calls[0][2];
     }
 

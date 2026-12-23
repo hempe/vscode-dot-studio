@@ -50,6 +50,7 @@ jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefin
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
 
+import { waitFor } from '@testing-library/react';
 import { EfFormEnv, openEfForm } from '../../../../webview/providers/EfFormPanel';
 import { EfFormMemory } from '../../../../services/entityFramework/efFormMemory';
 import { EfFormValues } from '../../../../types/commands/efForm';
@@ -90,7 +91,11 @@ beforeEach(() => {
 // The tabs a test left open would be revealed by the next one
 afterEach(() => mockPanels.filter(panel => !panel.disposed).forEach(panel => panel.dispose()));
 
-const flush = () => new Promise(resolve => setImmediate(resolve));
+/** Until the DbContexts (and for Update Database and the script, the migrations) are listed */
+const listed = (panel: FakePanel) => waitFor(() => {
+    expect(lastOf(panel, 'contexts')?.loading).toBe(false);
+    expect(lastOf(panel, 'commandLine')).toBeDefined();
+});
 const lastOf = (panel: FakePanel, type: string) => [...panel.posted].reverse().find(message => message.type === type);
 
 describe('the Entity Framework form', () => {
@@ -99,7 +104,7 @@ describe('the Entity Framework form', () => {
         const panel = mockPanels[0];
         expect(panel.title).toBe('Add Migration: Data');
         await panel.receive({ type: 'ready' });
-        await flush();
+        await listed(panel);
         const init = lastOf(panel, 'init').payload;
         expect(init).toMatchObject({
             command: 'addMigration', projectName: 'Data', tools: ['core', 'ef6'],
@@ -130,9 +135,9 @@ describe('the Entity Framework form', () => {
         await openEfForm({ fsPath: '/ext' } as any, 'updateDatabase', '/w/Data/Data.csproj', env());
         const panel = mockPanels[0];
         await panel.receive({ type: 'ready' });
-        await flush();
+        await listed(panel);
         expect(lastOf(panel, 'contexts').context).toBe('Shop.AuditContext');
-        expect(lastOf(panel, 'migrations')).toEqual({ type: 'migrations', loading: false, migrations: [{ id: '1_Initial', name: 'Initial', applied: true }] });
+        await waitFor(() => expect(lastOf(panel, 'migrations')).toEqual({ type: 'migrations', loading: false, migrations: [{ id: '1_Initial', name: 'Initial', applied: true }] }));
         expect(calls).toContain('migrations updateDatabase Shop.AuditContext');
     });
 
@@ -140,15 +145,15 @@ describe('the Entity Framework form', () => {
         await openEfForm({ fsPath: '/ext' } as any, 'addMigration', '/w/Data/Data.csproj', env());
         const panel = mockPanels[0];
         await panel.receive({ type: 'ready' });
-        await flush();
+        await listed(panel);
         const values: EfFormValues = lastOf(panel, 'init').payload.values;
         calls.length = 0;
         await panel.receive({ type: 'change', values: { ...values, context: 'Shop.ShopContext', name: 'X' } });
-        await flush();
+        await listed(panel);
         expect(calls).toEqual([]);
         contexts = ['Shop.Data.Migrations.Configuration'];
         await panel.receive({ type: 'change', values: { ...values, tool: 'ef6', context: 'Shop.ShopContext' } });
-        await flush();
+        await listed(panel);
         expect(calls).toEqual(['contexts ef6 /w/Data/Data.csproj /w/Web/Web.csproj']);
         // a single one: no --context needed
         expect(lastOf(panel, 'contexts')).toMatchObject({ contexts: ['Shop.Data.Migrations.Configuration'], context: '' });
@@ -159,7 +164,7 @@ describe('the Entity Framework form', () => {
         await openEfForm({ fsPath: '/ext' } as any, 'updateDatabase', '/w/Data/Data.csproj', env());
         const panel = mockPanels[0];
         await panel.receive({ type: 'ready' });
-        await flush();
+        await listed(panel);
         const values: EfFormValues = lastOf(panel, 'init').payload.values;
         await panel.receive({ type: 'run', values: { ...values, connection: 'Data Source=x.db', context: 'Shop.AuditContext' } });
         expect(calls.slice(-3)).toEqual(['run updateDatabase ', 'saveMemory', 'saveConnection /w/Data/Data.csproj Data Source=x.db']);
@@ -199,7 +204,7 @@ describe('the Entity Framework form', () => {
         await openEfForm({ fsPath: '/ext' } as any, 'addMigration', '/w/Data/Data.csproj', env({ listContexts: async () => ({ contexts: [], error: 'Build failed.' }) }));
         const panel = mockPanels[0];
         await panel.receive({ type: 'ready' });
-        await flush();
+        await listed(panel);
         expect(lastOf(panel, 'contexts')).toEqual({ type: 'contexts', loading: false, contexts: [], context: '', error: 'Build failed.' });
     });
 });

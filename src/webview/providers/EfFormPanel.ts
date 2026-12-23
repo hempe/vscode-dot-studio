@@ -211,6 +211,14 @@ export async function openEfForm(extensionUri: vscode.Uri, command: EfFormComman
     });
 }
 
+/** The menu's way in: the extension's folder from the activation */
+export async function openEfFormFromMenu(command: EfFormCommand, project: string): Promise<void> {
+    const extensionUri = featureContext()?.extensionUri;
+    if (extensionUri) {
+        await openEfForm(extensionUri, command, project);
+    }
+}
+
 /** What the form starts with: the tools of the project that have the command, the projects, the remembered values */
 async function formInit(command: EfFormCommand, project: string, env: EfFormEnv): Promise<EfFormInit> {
     const projects = env.projects();
