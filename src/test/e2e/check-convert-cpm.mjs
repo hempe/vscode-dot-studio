@@ -32,7 +32,7 @@ async function run(ws, body) {
     } finally { await app.close(); }
 }
 
-const until = async (win, fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+const until = async (win, fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
 
 /** The NuGet manager for the solution, Installed tab, the details of a package: the text of the manager */
 async function managerDetails(win, id) {
@@ -41,7 +41,7 @@ async function managerDetails(win, id) {
     await manager.getByText(/Top-level packages \(\d+\)/).waitFor({ timeout: 90000 });
     await manager.getByText(id, { exact: true }).first().click();
     let text = '';
-    await until(win, async () => /Version set centrally|override/i.test(text = await manager.locator('body').innerText()), 30);
+    await until(win, async () => /Version set centrally|override/i.test(text = await manager.locator('body').innerText({ timeout: 1000 })), 30);
     return text;
 }
 

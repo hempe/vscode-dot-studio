@@ -39,7 +39,7 @@ for (const format of ['slnx', 'sln']) {
             check(`[${format}] no project file shown as a file`, !await rowInfo(tree, 'Db.sqlproj') && !await rowInfo(tree, 'web.client.esproj'));
             // The shared project's evaluation fails (Visual Studio's CodeSharing targets): its tooltip says the folder's files are shown
             await checkEventually(`[${format}] Shared's tooltip says MSBuild could not read it`,
-                async () => await rowByName(tree, 'Shared').locator('.node-name').getAttribute('title').catch(() => '') ?? '',
+                async () => await rowByName(tree, 'Shared').locator('.node-name').getAttribute('title', { timeout: 1000 }).catch(() => '') ?? '',
                 title => /MSBuild could not read this project here/.test(title), { timeout: 30000 });
         });
         await part(`[${format}] the MSBuild project menu`, async () => {

@@ -27,7 +27,7 @@ const { app, win } = await launch(ws);
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
-        value = await condition();
+        value = await Promise.resolve().then(condition).catch(() => undefined); // a read that timed out: not yet
         if (value) return value;
         await win.waitForTimeout(250);
     }
@@ -85,18 +85,18 @@ try {
     await part('inherited Authors', async () => {
         await page.getByRole('tab', { name: 'Package' }).click();
         const input = page.locator('#property-Authors');
-        check('Authors shows Contoso from Directory.Build.props', await until(async () => await input.inputValue().catch(() => '') === 'Contoso'), await input.inputValue().catch(() => ''));
+        check('Authors shows Contoso from Directory.Build.props', await until(async () => await input.inputValue({ timeout: 1000 }).catch(() => '') === 'Contoso'), await input.inputValue().catch(() => ''));
         check('read only, marked Inherited', await input.evaluate(e => e.readOnly) && /Inherited/.test(await authorsField().innerText()), await authorsField().innerText());
         check('with its file name', await authorsField().getByRole('button', { name: 'Directory.Build.props' }).count() === 1, await authorsField().innerText());
         await authorsField().getByRole('button', { name: 'Override here' }).click();
         check('Override here adds Authors to the project file', await until(() => /<Authors>Contoso<\/Authors>/.test(csproj())), csproj());
-        check('then the field is editable and marked Set here', await until(async () => !await input.evaluate(e => e.readOnly) && /Set here/.test(await authorsField().innerText())), await authorsField().innerText());
+        check('then the field is editable and marked Set here', await until(async () => !await input.evaluate(e => e.readOnly, undefined, { timeout: 1000 }) && /Set here/.test(await authorsField().innerText({ timeout: 1000 }))), await authorsField().innerText());
     });
 
     await part('Clear', async () => {
         await authorsField().getByRole('button', { name: 'Clear Authors' }).click();
         check('Clear removes Authors from the project file', await until(() => !/<Authors>/.test(csproj())), csproj());
-        check('and the field is inherited again', await until(async () => /Inherited/.test(await authorsField().innerText())), await authorsField().innerText());
+        check('and the field is inherited again', await until(async () => /Inherited/.test(await authorsField().innerText({ timeout: 1000 }))), await authorsField().innerText());
     });
 
     // #104: a value confirmed with Enter and cleared at once (before the tab's new state comes) is written as cleared
@@ -120,7 +120,7 @@ try {
         check('Build > Events shows Pre-build event, Post-build event and When to run the post-build event',
             await until(async () => await postBuild.count() === 1) && await page.getByLabel('Pre-build event', { exact: true }).count() === 1 && await page.locator('#property-RunPostBuildEvent').count() === 1);
         check('When to run the post-build event shows On successful build (not set)',
-            await until(async () => /On successful build/.test(await page.locator('#property-RunPostBuildEvent').innerText().catch(() => ''))), await page.locator('#property-RunPostBuildEvent').innerText().catch(() => ''));
+            await until(async () => /On successful build/.test(await page.locator('#property-RunPostBuildEvent').innerText({ timeout: 1000 }).catch(() => ''))), await page.locator('#property-RunPostBuildEvent').innerText().catch(() => ''));
         await postBuild.click();
         await postBuild.fill('echo shinobi-post-build');
         // Written when the field is left (Enter adds a line)
@@ -163,7 +163,7 @@ try {
         await page.getByRole('tab', { name: 'Build' }).click();
         await pick('property-Nullable', 'warnings');
         const csprojTab = win.locator('.tabs-container .tab').filter({ hasText: 'Shop.Web.csproj' });
-        check('a change from the tab makes the open project file dirty', await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class') ?? '')), await csprojTab.getAttribute('class'));
+        check('a change from the tab makes the open project file dirty', await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class', { timeout: 1000 }) ?? '')), await csprojTab.getAttribute('class'));
         check('and leaves the file on disk unchanged', csproj() === onDisk);
         const outdated = page.getByText('The project file has unsaved changes', { exact: false });
         check('the tab says the project file has unsaved changes', await until(async () => await outdated.count() > 0));
@@ -173,13 +173,13 @@ try {
         await csprojTab.click();
         await win.waitForTimeout(500);
         await win.keyboard.press('Control+z');
-        check('Ctrl+Z in the editor undoes it (no longer dirty)', await until(async () => !/\bdirty\b/.test(await csprojTab.getAttribute('class') ?? ''), 10), await csprojTab.getAttribute('class'));
+        check('Ctrl+Z in the editor undoes it (no longer dirty)', await until(async () => !/\bdirty\b/.test(await csprojTab.getAttribute('class', { timeout: 1000 }) ?? ''), 10), await csprojTab.getAttribute('class'));
         await win.locator('.tabs-container .tab').filter({ hasText: TAB }).click();
         check('and the tab shows the value of the file again', await until(async () => (await nullableShown()).trim() === 'disable', 10), await nullableShown());
 
         // Again, then Ctrl+S: on disk, and MSBuild evaluates the saved file
         await pick('property-Nullable', 'warnings');
-        await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class') ?? ''));
+        await until(async () => /\bdirty\b/.test(await csprojTab.getAttribute('class', { timeout: 1000 }) ?? ''));
         // A watcher in the page: the 'Asking MSBuild' line must show up after the save (a new evaluation), not only the
         // unsaved line go away
         await page.evaluate(() => {

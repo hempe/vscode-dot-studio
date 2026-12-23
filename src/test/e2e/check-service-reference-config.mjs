@@ -50,7 +50,7 @@ const server = await startServer((req, res) => {
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
-    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
     const toastText = async () => JSON.stringify(await win.locator('.notification-toast').allInnerTexts());
     await expandPath(win, tree, ['Shop', 'Client', 'Connected Services']);
     await settle(win, tree);
@@ -120,7 +120,7 @@ try {
         await f.locator('#address').fill('Missing.wsdl');
         await finishButton(f).click();
         const alert = f.locator('.error[role=alert]');
-        check('a file that does not exist in the reference\'s folder: Finish says so', await until(async () => /Missing\.wsdl does not exist/.test(await alert.innerText().catch(() => '')), 10),
+        check('a file that does not exist in the reference\'s folder: Finish says so', await until(async () => /Missing\.wsdl does not exist/.test(await alert.innerText({ timeout: 1000 }).catch(() => '')), 10),
             await alert.innerText().catch(() => ''));
         await f.locator('#address').fill('Catalog.wsdl');
         await f.locator('#namespace').fill('Client.1Catalog');
@@ -138,7 +138,7 @@ try {
         check('Finish asks to install dotnet-svcutil', !!ask && /need dotnet-svcutil/.test(ask.text), ask?.text);
         await ask?.press('Cancel');
         check('declined: the tab stays, without an error, and Finish works again',
-            await until(async () => await finishButton(f).isEnabled() && /Finish/.test(await finishButton(f).innerText()), 20)
+            await until(async () => await finishButton(f).isEnabled({ timeout: 1000 }) && /Finish/.test(await finishButton(f).innerText({ timeout: 1000 })), 20)
             && await f.locator('.error[role=alert]').count() === 0 && await tabOpen('Catalog'), await f.locator('body').innerText());
         await finishButton(f).click();
         ask = await modal(win, 60);
@@ -210,10 +210,10 @@ try {
         await clearToasts(win);
         await finishButton(f).click();
         const alert = f.locator('.error[role=alert]');
-        check('reuse on, a source changed and does not compile: Finish builds, fails and says so', await until(async () => /Building Client failed; nothing was generated/.test(await alert.innerText().catch(() => '')), 240),
+        check('reuse on, a source changed and does not compile: Finish builds, fails and says so', await until(async () => /Building Client failed; nothing was generated/.test(await alert.innerText({ timeout: 1000 }).catch(() => '')), 240),
             await alert.innerText().catch(() => ''));
         check('nothing generated, the tab stays usable', read(`${ref}/ConnectedService.json`) === beforeFailed.meta && read(`${ref}/Reference.cs`) === beforeFailed.code
-            && await tabOpen('Catalog') && await until(async () => await finishButton(f).isEnabled(), 10));
+            && await tabOpen('Catalog') && await until(async () => await finishButton(f).isEnabled({ timeout: 1000 }), 10));
         await clearToasts(win);
         await f.getByRole('button', { name: 'Cancel' }).click();
         await until(async () => !await tabOpen('Catalog'), 10);
@@ -289,8 +289,8 @@ try {
         done = await finish(f);
         check('the stored ObservableCollection<T> (outside the core library): svcutil fails', !!done && /failed/.test(await done.innerText()), await toastText());
         const alert = f.locator('.error[role=alert]');
-        check('the tab stays open and says so', await until(async () => /failed/.test(await alert.innerText().catch(() => '')), 20) && await tabOpen('Catalog'), await alert.innerText().catch(() => ''));
-        check('Finish works again', await until(async () => await finishButton(f).isEnabled(), 10));
+        check('the tab stays open and says so', await until(async () => /failed/.test(await alert.innerText({ timeout: 1000 }).catch(() => '')), 20) && await tabOpen('Catalog'), await alert.innerText().catch(() => ''));
+        check('Finish works again', await until(async () => await finishButton(f).isEnabled({ timeout: 1000 }), 10));
         check('the files and the project are unchanged', read(`${ref}/ConnectedService.json`) === before.meta && read(`${ref}/Reference.cs`) === before.code
             && read('Client/Client.csproj') === before.project && readdirSync(file(ref)).sort().join() === before.files);
         // the failure's message stays until closed and covers Cancel in a small window (Windows CI)
@@ -321,7 +321,7 @@ try {
         const f = await openConfig('Catalog');
         await f.getByRole('button', { name: 'Browse...' }).click();
         await answerFileDialog(win, join(ws.folder, 'wsdl', 'Catalog2.wsdl'));
-        check('the picked file fills the address', await until(async () => /Catalog2\.wsdl$/.test(await f.locator('#address').inputValue()), 10), await f.locator('#address').inputValue());
+        check('the picked file fills the address', await until(async () => /Catalog2\.wsdl$/.test(await f.locator('#address').inputValue({ timeout: 1000 })), 10), await f.locator('#address').inputValue());
         const done = await finish(f);
         check('updated from it', !!done && /updated/.test(await done.innerText()), await toastText());
         await waitFile(`${ref}/ConnectedService.json`, t => /"Catalog2\.wsdl"/.test(t));

@@ -54,7 +54,7 @@ const { app, win } = await launch(ws, { userSettings: { 'editor.autoClosingBrack
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
-        value = await condition();
+        value = await Promise.resolve().then(condition).catch(() => undefined); // a read that timed out: not yet
         if (value) return value;
         await win.waitForTimeout(250);
     }
@@ -198,13 +198,13 @@ try {
         await win.locator('.editor-instance .view-lines').first().click();
         await win.keyboard.press('Control+End');
         await win.keyboard.type('// typed');
-        check('the editor is dirty', await until(async () => /\bdirty\b/.test(await tab.getAttribute('class') ?? ''), 5));
+        check('the editor is dirty', await until(async () => /\bdirty\b/.test(await tab.getAttribute('class', { timeout: 1000 }) ?? ''), 5));
         await win.keyboard.press('Control+k');
         await win.keyboard.press('Control+e');
         const done = await finished();
         check('Ctrl+K, Ctrl+E in a C# file runs Code Cleanup (1 file)', !!done && /1 file changed/.test(await done.innerText()), await toastText());
         check('the change typed was saved first (on disk, cleaned)', /\/\/ typed/.test(read('src/Shop.Core/Catalog/Messy2.cs')) && cleaned(read('src/Shop.Core/Catalog/Messy2.cs')), read('src/Shop.Core/Catalog/Messy2.cs'));
-        check('the editor shows the cleaned text, not dirty', await until(async () => !/System\.Text/.test(await editorText()) && !/\bdirty\b/.test(await tab.getAttribute('class') ?? '')), await editorText());
+        check('the editor shows the cleaned text, not dirty', await until(async () => !/System\.Text/.test(await editorText()) && !/\bdirty\b/.test(await tab.getAttribute('class', { timeout: 1000 }) ?? '')), await editorText());
         await clearToasts(win);
 
         writeFileSync(path('src/Shop.Core/Catalog/Messy2.cs'), files['src/Shop.Core/Catalog/Messy2.cs']);

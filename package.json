@@ -997,6 +997,26 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.updateOpenApiReference",
+        "title": "%command.shinobi.solutionExplorer.updateOpenApiReference.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.configureOpenApiReference",
+        "title": "%command.shinobi.solutionExplorer.configureOpenApiReference.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.viewOpenApiGeneratedCode",
+        "title": "%command.shinobi.solutionExplorer.viewOpenApiGeneratedCode.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.removeOpenApiReference",
+        "title": "%command.shinobi.solutionExplorer.removeOpenApiReference.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.startNewInstance",
         "title": "%command.shinobi.solutionExplorer.startNewInstance.title%",
         "category": ".NET"
@@ -1699,6 +1719,31 @@
           "group": "02_group@1"
         },
         {
+          "command": "shinobi.solutionExplorer.openFile",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.configureOpenApiReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "03_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.viewOpenApiGeneratedCode",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "03_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeOpenApiReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "04_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.updateOpenApiReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference' && contextValue == 'url'",
+          "group": "02_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.excludeFromProject",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue == 'included'",
           "group": "04_group@1"
@@ -2367,6 +2412,22 @@
         },
         {
           "command": "shinobi.solutionExplorer.removeGrpcReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.updateOpenApiReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.configureOpenApiReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.viewOpenApiGeneratedCode",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeOpenApiReference",
           "when": "false"
         },
         {
