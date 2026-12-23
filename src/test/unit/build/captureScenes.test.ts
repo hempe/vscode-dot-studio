@@ -65,7 +65,7 @@ SCENE_BUDGET=3 scene_budget gif-entity-framework; SCENE_BUDGET="a=0.5 b=2" scene
         const plain = [...capture.matchAll(/^if wants ([\w-]+); then$/gm)].map(m => m[1]);
         const waited = [...capture.matchAll(/^\) & scene_wait ([\w-]+); fi$/gm)].map(m => m[1]);
         expect(plain).toEqual([]);
-        expect(opened.length).toBeGreaterThan(50);
+        expect(opened.length).toBeGreaterThan(30);
         expect(waited).toEqual(opened);
         const budgets = JSON.parse(readFileSync(join(screenshots, 'budgets.json'), 'utf8'));
         expect(typeof budgets.default).toBe('number');

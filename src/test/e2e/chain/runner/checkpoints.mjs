@@ -21,6 +21,11 @@ const chainDir = dir => join(dir, '.git', 'chain');
 /** Makes the workspace a repository with everything in it committed (a folder that is one already keeps its history) */
 export function initRepo(dir) {
     if (!existsSync(join(dir, '.git'))) git(dir, ['init', '-q']);
+    // build outputs are never part of a mark, also in a folder without a .gitignore (chapter 1 starts in an empty one)
+    mkdirSync(join(dir, '.git', 'info'), { recursive: true });
+    const exclude = join(dir, '.git', 'info', 'exclude');
+    const listed = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+    if (!/^bin\/$/m.test(listed)) writeFileSync(exclude, `${listed}${listed && !listed.endsWith('\n') ? '\n' : ''}bin/\nobj/\n`);
     git(dir, ['add', '-A']);
     git(dir, ['commit', '-q', '--allow-empty', '-m', 'chain: start']);
 }

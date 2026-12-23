@@ -116,12 +116,33 @@ describe('chain runner: scenario validation', () => {
         expect(text).toMatch(/assertion ID 2\.4\/pose: the runner writes/);
     });
 
+    it("checks a capture's box: a fixed part of the window in whole pixels, not together with crop", async () => {
+        const ok = await run(`const c = ${chapter()};
+            c.steps[0].capture = { file: 'site/assets/images/hero.png', box: { x: 48, y: 36, width: 1130, height: 964 } };
+            return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
+        expect(ok).toEqual([]);
+        const r = await run(`const c = ${chapter()};
+            c.steps[0].capture = { file: 'docs/images/a.png', crop: 'tree', box: { x: 0, y: 0, width: 10.5, height: 0 } };
+            return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
+        expect(r.join('\n')).toMatch(/capture: box is \{ x, y, width, height \} in whole pixels of the window/);
+        expect(r.join('\n')).toMatch(/capture: box or crop, not both/);
+    });
+
+    it('starts side tours from their own fixtures (a folder of their own: the window title and the images show its name)', async () => {
+        const r = await run(`const fixtures = await import(${JSON.stringify(url('fixtures.mjs'))});
+            const c = ${chapter()}; c.id = 'S-fsharp-order'; c.from = 'fsharp-order'; c.steps = [{ id: 'S-fsharp-order.1', title: 'x', budget: 5, run: async () => {} }];
+            return { errors: scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: 'side/fsharp-order.mjs', chapter: c }]).errors,
+                folders: Object.fromEntries(Object.entries(fixtures.FIXTURES).map(([name, f]) => [name, f.folder])) };`);
+        expect(r.errors).toEqual([]);
+        expect(r.folders).toEqual({ empty: 'Start', contoso: 'Contoso', 'any-project-types': 'AnyProjectTypes', 'fsharp-order': 'FsOrder', 'shop-folder': 'Shop' });
+    });
+
     it('checks that a chapter starts from a fixture or the checkpoint of an earlier chapter', async () => {
         const r = await run(`
             const c = ${chapter()}; c.from = 'checkpoint-7';
             const d = ${one}; d.from = 'somewhere';
             return scenario.validateScenario([{ file: '01-a.mjs', chapter: d }, { file: '02-b.mjs', chapter: c }]).errors;`);
-        expect(r.join('\n')).toMatch(/chapter 1: from "somewhere" is not empty, contoso or checkpoint-<id>/);
+        expect(r.join('\n')).toMatch(/chapter 1: from "somewhere" is not empty, contoso, any-project-types, fsharp-order, shop-folder or checkpoint-<id>/);
         expect(r.join('\n')).toMatch(/chapter 2: from checkpoint-7, but no earlier chapter 7/);
     });
 

@@ -4,17 +4,18 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OVERLAYS } from './capture-rules.mjs';
+import { FIXTURE_NAMES } from './fixtures.mjs';
 
 const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'leaves', 'steps', 'launch', 'editors']);
 const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour']);
 const TOUR_KEYS = new Set(['do', 'expect', 'doc']);
 const EXPECT_KEYS = new Set(['id', 'check']);
-const CAPTURE_KEYS = new Set(['file', 'crop', 'gif', 'shows', 'volatile', 'allow', 'panel', 'scale']);
+const CAPTURE_KEYS = new Set(['file', 'crop', 'box', 'gif', 'shows', 'volatile', 'allow', 'panel', 'scale']);
 const GIF_KEYS = new Set(['until']);
 /** The crop regions a capture can name (capture.mjs maps them to parts of the window); joined with + for their union */
 export const REGIONS = ['window', 'tree', 'sidebar', 'editor', 'panel', 'statusbar', 'activitybar', 'quickinput', 'dialog', 'notifications'];
-/** Where a chapter can start: a fixture (a fresh workspace) or the checkpoint an earlier chapter left */
-export const FIXTURES = ['empty', 'contoso'];
+/** Where a chapter can start: a fixture (a fresh workspace, fixtures.mjs) or the checkpoint an earlier chapter left */
+export const FIXTURES = FIXTURE_NAMES;
 
 /** The runner's own result IDs of a step: <step>/run (ran through within its budget), <step>/pose (the view a capture shows), <step>/capture (its image) */
 const RESERVED = new Set(['run', 'pose', 'capture']);
@@ -100,6 +101,11 @@ export function validateScenario(parts) {
                 if (typeof capture?.file !== 'string' || !/\.(png|gif)$/.test(capture.file)) errors.push(`${at}: capture: file must be a .png or .gif path`);
                 if (typeof capture?.file === 'string' && !/^(docs\/images|site\/assets\/images)\/[^/]+\.(png|gif)$/.test(capture.file)) errors.push(`${at}: capture: file must be in docs/images/ or site/assets/images/`);
                 for (const region of String(capture?.crop ?? 'window').split('+')) if (!REGIONS.includes(region)) errors.push(`${at}: capture: unknown region "${region}"`);
+                if (capture?.box !== undefined) {
+                    const box = capture.box;
+                    if (!(box && ['x', 'y', 'width', 'height'].every(k => Number.isInteger(box[k]) && box[k] >= 0) && box.width > 0 && box.height > 0)) errors.push(`${at}: capture: box is { x, y, width, height } in whole pixels of the window`);
+                    if (capture.crop !== undefined) errors.push(`${at}: capture: box or crop, not both`);
+                }
                 for (const key of ['shows', 'volatile']) if (capture?.[key] !== undefined && typeof capture[key] !== 'function') errors.push(`${at}: capture: ${key} must be a function ctx => [locators]`);
                 if (capture?.allow !== undefined && !(Array.isArray(capture.allow) && capture.allow.every(a => OVERLAYS.includes(a)))) errors.push(`${at}: capture: allow lists overlays of ${OVERLAYS.join(', ')}`);
                 if (capture?.panel !== undefined && !['open', 'closed'].includes(capture.panel)) errors.push(`${at}: capture: panel is open or closed`);

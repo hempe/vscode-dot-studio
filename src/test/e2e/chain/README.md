@@ -43,7 +43,7 @@ module shape is checked by `runner/scenario.mjs` (and its jest test, `src/test/u
 ```js
 export default {
     id: 2, title: 'Solution Explorer',
-    from: 'checkpoint-1',          // 'empty', 'contoso' (a fresh workspace) or the checkpoint of an earlier chapter
+    from: 'checkpoint-1',          // a fixture (a fresh workspace, runner/fixtures.mjs) or the checkpoint of an earlier chapter
     leaves: 'Contoso built, Debug|Any CPU, no CPM',   // what the next chapter may rely on
     launch: { csharp: true },      // optional: launch()'s options (lib.mjs); a chapter with other options restarts VS Code
     editors: ['src/Shop.Core/Order.cs'],              // optional: reopened after a reset
@@ -58,6 +58,10 @@ export default {
 };
 ```
 
+- Fixtures (`runner/fixtures.mjs`): `empty` (a folder Start), `contoso` (the sample), and for side tours that need a folder of their
+  own `any-project-types`, `fsharp-order` and `shop-folder` (Shop.Core and Shop.Web without a solution). The folder's name is the one
+  capture.sh used (it shows in the title bar and the images). Build outputs are never part of a mark (`.git/info/exclude`).
+- Helpers the chapters share (rows, Collapse All, capture.sh's start of a scene, Quick Open) are in `steps-lib.mjs`, through `ctx` only.
 - IDs: steps `<chapter>.<n>`, side tours `S-<name>.<n>`, assertions `<step>/<slug>`. Never renumber; a deleted ID is not reused.
   The slugs `run`, `pose` and `capture` belong to the runner (`2.4/run`: the step ran through within its budget; `2.4/pose` and
   `2.4/capture`: see "Captures").
@@ -110,6 +114,7 @@ chapter). A step's image is a photograph of the state its assertions have just p
 capture: {
     file: 'docs/images/context-menu.png',   // docs/images/ or site/assets/images/, .png or .gif
     crop: 'tree+editor',                     // named regions (element boxes, their union); default the whole window
+    box: { x: 48, y: 36, width: 1130, height: 964 },   // or a fixed part of the window where no element box fits (not with crop)
     shows: async ctx => [{ name: 'the Add submenu', locator: ctx.win.locator('.context-view .monaco-menu').nth(1) }],
     allow: ['menu'],                         // overlays the image may show: toast, hover, menu, quickinput, dialog, debug
     panel: 'closed',                         // or 'open'; unchecked when left out
@@ -144,8 +149,9 @@ last frame. The output ends with a `CAPTURES` list, `summary.json` has `capture.
 it is the list a person looks at.
 
 **`ctx.pose(options)`** arranges what an image shows, by locators instead of capture.sh's pixel positions: `pointer: 'away'` (off the
-Solution Explorer first, so its rows get their mouseleave, then to 1000,900), `hover: locator`, `menu: { row, path }` (a tree row's
-context menu opened on its name and left open, the pointer on each label of `path` so the submenu opens), `panel: 'closed'` (by the
+Solution Explorer first, so its rows get their mouseleave, then to 1000,900), `hover: locator`, `menu: { row, path, x }` (a tree row's
+context menu opened on its name, or at window x `x` on the row's line, and left open, the pointer on each label of `path` so the submenu
+opens), `panel: 'closed'` (by the
 panel's own button), `sidebarWidth: n`, `toasts: 'clear'` (a notification the image does not show, such as the C# extension's hint in a
 run without one).
 
@@ -160,6 +166,23 @@ pointer), written as `capture.sh` did (8 fps, 960 px, 128 colours, bayer). While
 
 A step with a GIF must reach its state by the visible path (menus, clicks, keys), not a command that skips what the viewer should see.
 
+## Chapters 1 and 2 and their side tours (CM1)
+
+`scenario/01-from-nothing.mjs` starts in an empty folder: the empty state, Create New Project... (a console project), Add New Item on
+the solution. `scenario/02-solution-explorer.mjs` starts from a fresh Contoso (not checkpoint-1: its images show the sample) with the
+C# extension, and carries the images of capture.sh's chapter 2 scenes: add-new-item-solution.png (2.3), new-project.gif (2.6),
+context-menu.png (2.8), solution-explorer.gif (2.10), the site's hero.png (2.11), sync-namespaces.gif (2.13), show-all-files.gif
+(2.16), drag-and-drop.gif (2.19), explorer-location.png (2.21). A scene that changed the sample has a setup step before its image and a
+clean-up step after it, so later steps see the plain sample. The side tours `side/any-project-types.mjs`, `side/temporary-solution.mjs`
+and `side/fsharp-order.mjs` take the images of a folder of their own. A release run of these:
+
+```bash
+CAPTURE=1 CHAPTERS=1-2,S-any-project-types,S-temporary-solution,S-fsharp-order PW_DISPLAY=97 PW_BUDGET=90 ./run.sh chain/run.mjs
+```
+
+`src/test/unit/build/docsImagesCaptured.test.ts` checks that every image of the README, the docs and the site has exactly one source:
+one step's `capture.file` (the smoke chapter does not count) or a scene still in capture.sh.
+
 ## The smoke chapter
 
 `scenario/00-smoke.mjs` is the runner's own check on Contoso (`scripts/screenshots/sample`): the tree shows the solution and its
@@ -169,6 +192,5 @@ unsaved editor, a process in a terminal) and fails on purpose; 0.5 checks that t
 `0.6/run`, the budget used up), one `RESET` that kills the terminal's shell and the sleeper, one `RESTART`, and every assertion of
 0.5 and 0.7 passing.
 
-Steps 0.8-0.11 are the captures' own check: `project-properties.png` (a webview: the Build page with a value from
-Directory.Build.props, a detour), `context-menu.png` (Shop.Web's menu with its Add submenu open) and `solution-explorer.gif` (Collapse
-All in 0.10, then type-to-find and Right down to Pages/Index.cshtml.cs in 0.11), the states of capture.sh's scenes of those names.
+Step 0.8 is the captures' own check of a webview: `project-properties.png` (the Build page with a value from Directory.Build.props, a
+detour). CM0's 0.9-0.11 (context-menu.png, solution-explorer.gif) moved to chapter 2 (2.8-2.10).

@@ -52,6 +52,8 @@ const visibleCount = async locator => {
 
 /** The crop of the capture's regions, or undefined for the whole window */
 async function cropBox(win, capture) {
+    // a fixed part of the window where no element box fits (the site's zoomed crops: capture.sh's WxH+X+Y)
+    if (capture.box) return { ...capture.box };
     const regions = String(capture.crop ?? 'window').split('+');
     if (regions.includes('window')) return undefined;
     const boxes = [];
@@ -212,8 +214,9 @@ export async function sidebarWidth(win, width = SIDEBAR_WIDTH) {
  * Arranges what a capture shows between the steps' own actions, by locators:
  *   pointer: 'away'                the mouse off everything (no hover, no tooltip)
  *   hover: locator                 the mouse on an element
- *   menu: { row, path }            the context menu of a Solution Explorer row, opened on its name and left open, with the pointer on
- *                                  each label of `path` in turn (a submenu opens)
+ *   menu: { row, path, x }         the context menu of a Solution Explorer row, opened on its name (or at window x `x` on its line)
+ *                                  and left open, with the pointer on each label of `path` in turn (a submenu opens, or an entry is
+ *                                  highlighted)
  *   panel: 'closed'                the panel closed by its own button (not the palette: "View: Hide Panel" matched Toggle, c97ad94d)
  *   sidebarWidth: n                the side bar n px wide
  *   toasts: 'clear'                the notifications closed (one the capture does not show, such as the C# extension's hint)
@@ -247,7 +250,15 @@ export async function pose(ctx, options = {}) {
         const tree = await ctx.tree();
         const row = L.rowByName(tree, options.menu.row);
         await L.closeHint(win, tree);
-        await L.openContextMenu(win, row.locator('.node-name').first());
+        if (options.menu.x === undefined) await L.openContextMenu(win, row.locator('.node-name').first());
+        else {
+            // right-clicked at a window x on the row's line (the site's hero: right of the name, so the menu leaves the tree readable)
+            // (a row's boundingBox is in the window's pixels; the click's position is within the row)
+            const box = await row.boundingBox();
+            // (a narrower side bar than a capture run's, such as CI's: as far right as the row goes)
+            const position = { x: Math.max(1, Math.min(options.menu.x - box.x, box.width - 20)), y: box.height / 2 };
+            await L.openContextMenu(win, { click: clickOptions => row.click({ ...clickOptions, position }) });
+        }
         const menus = win.locator('.context-view .monaco-menu:visible');
         for (const [i, label] of (options.menu.path ?? []).entries()) {
             const exact = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);

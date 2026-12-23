@@ -34,8 +34,9 @@ const byId = id => chapters.find(c => String(c.id) === String(id));
 const checkpointOf = chapter => /^checkpoint-(.+)$/.exec(String(chapter.from))?.[1];
 /** The fixture the chain to a chapter starts from */
 const rootFixture = id => { let c = byId(id); while (c && checkpointOf(c)) c = byId(checkpointOf(c)); return c?.from; };
-const FOLDERS = { contoso: 'Contoso', empty: 'Start' };
-const fixtureHashes = { contoso: C.hashTree(join(L.repo, 'scripts/screenshots/sample')), empty: 'empty' };
+const { FIXTURES } = await import('./runner/fixtures.mjs');
+const FOLDERS = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.folder]));
+const fixtureHashes = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.source ? C.hashTree(join(L.repo, f.source)) : name]));
 const store = process.env.CHAIN_CHECKPOINTS ?? join(L.tempRoot, 'shinobi-chain-checkpoints');
 const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), fixtureHashes[rootFixture(id)])));
 
@@ -110,8 +111,7 @@ async function prepare(chapter) {
     const from = checkpointOf(chapter);
     if (!from) {
         if (session) await session.stop();
-        if (chapter.from === 'contoso') ws = L.prepareWorkspace();
-        else { const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-')); ws = { work, folder: join(work, FOLDERS.empty) }; mkdirSync(ws.folder); }
+        ws = FIXTURES[chapter.from].prepare(L);
         C.initRepo(ws.folder);
         session = undefined;
         await startSession(chapter);

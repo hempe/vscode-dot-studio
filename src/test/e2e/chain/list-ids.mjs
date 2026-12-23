@@ -1,4 +1,5 @@
-// Prints the step and assertion IDs of the chain's scenario (scenario/*.mjs, side/*.mjs) as JSON: { steps: [...], assertions: [...] }.
+// Prints the step and assertion IDs of the chain's scenario (scenario/*.mjs, side/*.mjs) as JSON: { steps: [...], assertions: [...],
+// captures: [{ chapter, step, file }] } (captures: the image each step with `capture` writes; docsImagesCaptured.test.ts checks them).
 // The assertions include the runner's own `<step>/run` (the step ran through within its budget) and, for a step with `capture`,
 // `<step>/pose` and `<step>/capture`. An empty or missing folder prints none. src/test/unit/build/e2eAssertionCoverage.test.ts checks the `step:`
 // targets of coverage/*.json against it. `node list-ids.mjs [dir]` (default: this folder, or CHAIN_SCENARIO_DIR).
@@ -11,14 +12,18 @@ import { loadScenario } from './runner/scenario.mjs';
 export async function listIds(dir) {
     const steps = [];
     const assertions = [];
+    const captures = [];
     for (const chapter of await loadScenario(dir)) {
         for (const step of chapter.steps) {
             steps.push(step.id);
             assertions.push(`${step.id}/run`, ...(step.expect ?? []).map(e => e.id));
-            if (step.capture) assertions.push(`${step.id}/pose`, `${step.id}/capture`);
+            if (step.capture) {
+                assertions.push(`${step.id}/pose`, `${step.id}/capture`);
+                captures.push({ chapter: chapter.id, step: step.id, file: step.capture.file });
+            }
         }
     }
-    return { steps, assertions };
+    return { steps, assertions, captures };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
