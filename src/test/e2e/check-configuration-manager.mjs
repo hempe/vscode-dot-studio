@@ -49,7 +49,7 @@ try {
     await cm.getByLabel('New name for Staging').press('Enter');
     // the projects keep their own configuration name (Project="Debug", copied from the active one), only the solution side changes, as in Visual Studio
     const { ok: renamed } = await checkEventually('rename works (the solution side is Qa, the projects keep building in the configuration it was copied from)',
-        async () => ({ rows: await cm.getByLabel('Rename Qa').count(), names: await cm.locator('.names').innerText().catch(() => ''), text: slnx() }),
+        async () => ({ rows: await cm.getByLabel('Rename Qa').count(), names: await cm.locator('.names').innerText({ timeout: 1000 }).catch(() => ''), text: slnx() }),
         ({ rows, text }) => rows === 1 && /Solution="Qa\|/.test(text) && !/Solution="Staging\|/.test(text), { detail: ({ names, text }) => `${names} | ${text.slice(-300)}` });
     await cm.getByLabel(renamed ? 'Remove Qa' : 'Remove Staging').click();
     await win.waitForTimeout(800);
@@ -78,7 +78,7 @@ try {
 
     // The tab follows an edit of the file on disk
     writeFileSync(slnxPath, original.replace('<Solution>', '<Solution>\n  <Configurations>\n    <BuildType Name="Debug" />\n    <BuildType Name="Disk" />\n  </Configurations>'));
-    await checkEventually('the tab follows an edit of the solution file on disk', async () => ({ rows: await cm.getByLabel('Rename Disk').count(), names: await cm.locator('.names').first().innerText().catch(() => '') }),
+    await checkEventually('the tab follows an edit of the solution file on disk', async () => ({ rows: await cm.getByLabel('Rename Disk').count(), names: await cm.locator('.names').first().innerText({ timeout: 1000 }).catch(() => '') }),
         ({ rows }) => rows === 1, { timeout: 15000, detail: ({ names }) => `${names.replace(/\s+/g, ' ')} | file has Disk: ${/Disk/.test(slnx())}` });
 
     // The other two ways to open it: the solution's context menu and the toolbar's configuration menu (each with the tab closed before)

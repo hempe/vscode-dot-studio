@@ -146,7 +146,7 @@ const button = () => tree.getByRole('button', { name: 'Show All Files' });
 async function rounds(mode, { showAllFiles }) {
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'wwwroot', 'css']);
     if ((await button().getAttribute('aria-pressed')) !== String(showAllFiles)) await button().click();
-    await checkEventually(`[${mode}] Show All Files is ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed'), pressed => pressed === String(showAllFiles));
+    await checkEventually(`[${mode}] Show All Files is ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed', { timeout: 1000 }), pressed => pressed === String(showAllFiles));
     const first = await page();
     const statuses = [];
     // The app's answers during the rounds: a status per request, every 200 ms
@@ -176,7 +176,7 @@ async function rounds(mode, { showAllFiles }) {
     // The new wwwroot is watched: a file written into it afterwards shows
     writeFileSync(join(wwwroot, 'late.txt'), 'late\n');
     await treeMatchesDisk(tree, `[${mode}] a file written into the new wwwroot afterwards shows`, ['Shop.Web', 'wwwroot'], wwwroot, 30000);
-    await checkEventually(`[${mode}] Show All Files is still ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed'), pressed => pressed === String(showAllFiles));
+    await checkEventually(`[${mode}] Show All Files is still ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed', { timeout: 1000 }), pressed => pressed === String(showAllFiles));
     // The window answers (the extension host did: it showed late.txt); and how long the rounds took it to answer
     const asked = Date.now();
     const answered = await Promise.race([win.evaluate(() => document.title).then(() => true), sleep(10000).then(() => false)]); // deliberate: a deadline for the answer, not a wait

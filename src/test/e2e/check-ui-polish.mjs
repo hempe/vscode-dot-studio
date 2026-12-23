@@ -178,7 +178,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
                 if (await button.count()) await button.click(); else await f.getByText(tab, { exact: true }).first().click().catch(() => {});
                 await win.waitForTimeout(tab === 'Browse' ? 4000 : 1500);
                 // the lists are loaded (a small window's run reached the tab while it still said Initializing...)
-                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText().catch(() => '')); i++) await win.waitForTimeout(500);
+                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText({ timeout: 1000 }).catch(() => '')); i++) await win.waitForTimeout(500);
                 // the first package: its details
                 await f.locator('.package-item, [role=option]').first().click({ timeout: 3000 }).catch(() => {});
                 await win.waitForTimeout(800);
@@ -194,7 +194,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
                 const button = f.getByRole('tab', { name: new RegExp(`^${tab}`) }).first();
                 if (await button.count()) await button.click(); else await f.getByText(tab, { exact: true }).first().click().catch(() => {});
                 await win.waitForTimeout(tab === 'Browse' ? 4000 : 1500);
-                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText().catch(() => '')); i++) await win.waitForTimeout(500);
+                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText({ timeout: 1000 }).catch(() => '')); i++) await win.waitForTimeout(500);
                 await f.locator('.package-item, [role=option]').first().click({ timeout: 3000 }).catch(() => {});
                 await win.waitForTimeout(800);
             }]),

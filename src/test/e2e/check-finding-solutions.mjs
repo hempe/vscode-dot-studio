@@ -273,7 +273,7 @@ await part('multi-root workspace: the solution in the second folder', async () =
         check('no launch.json before F5', !existsSync(launchJson));
         // No startup project yet: the status bar's "Set Startup Project" lists the startable projects
         const item = win.locator('.statusbar-item[id$="shinobi.startupProject"]');
-        check('the status bar offers Set Startup Project', await until(async () => /Set Startup Project/.test(await item.innerText()), 30), await item.innerText().catch(() => ''));
+        check('the status bar offers Set Startup Project', await until(async () => /Set Startup Project/.test(await item.innerText({ timeout: 1000 })), 30), await item.innerText().catch(() => ''));
         await item.click();
         await pickQuick(win, /^Tool/, 60);
         check('choosing Tool writes .vscode/launch.json in the solution\'s folder (the second)', await until(() => existsSync(launchJson), 60));
