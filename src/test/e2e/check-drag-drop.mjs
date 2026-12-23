@@ -75,7 +75,9 @@ await part('refusals, auto-expand, selection', async () => {
         await drag('b.txt', 'Target', { atTarget: async () => { targetHighlighted = await row('Target').evaluate(e => e.classList.contains('drop-target')); } });
         events = await takeDragEvents(tree);
         check('over a folder that takes them the effect is move and the folder is highlighted', JSON.stringify(effectsOver(events, 'Target')) === '["move"]' && targetHighlighted === true, `${JSON.stringify(effectsOver(events, 'Target'))} highlighted ${targetHighlighted}`);
-        check('three selected files moved into Target', at('Target/a.txt') && at('Target/b.txt') && at('Target/c.txt') && !at('Docs/a.txt') && !at('Docs/b.txt') && !at('Docs/c.txt'));
+        // the three moves are one workspace edit, which the Windows runner can take longer than the drag's settle time to finish
+        await checkEventually('three selected files moved into Target', async () => ['a', 'b', 'c'].map(n => `${n}: ${at(`Target/${n}.txt`) && !at(`Docs/${n}.txt`) ? 'Target' : at(`Docs/${n}.txt`) ? 'Docs' : '-'}`),
+            places => places.every(place => place.endsWith('Target')), { timeout: 15000 });
         check('the fourth stayed', at('Docs/d.txt'));
     } finally { await app.close(); }
 });
