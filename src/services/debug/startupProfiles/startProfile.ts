@@ -9,6 +9,7 @@ import { UnloadedProjects } from '../../solution/unloadedProjects';
 import { StartupProfile } from './slnLaunch';
 import { ActiveProfileRef, ProfileFile, ProfileSource, readStartupProfiles, StartupChoice } from './startupChoice';
 import { t } from '../../../core/i18n';
+import { startupState } from '../startupState';
 
 const log = logger('StartupProfiles');
 
@@ -198,6 +199,7 @@ let refreshing: Promise<void> = Promise.resolve();
 /**
  * Brings the "Startup" entry of launch.json in line with the active startup choice: the single startup project's
  * configuration, or the active profile's compound. Refreshes run one after the other, they write the same files.
+ * The rewrite of `startupState.invalidate` (set at activation); the features call that, not this.
  */
 export function refreshStartup(): Promise<void> {
     refreshing = refreshing.then(doRefreshStartup, doRefreshStartup);
@@ -211,16 +213,14 @@ export async function startupProfilesChanged(filePath: string): Promise<boolean>
         return false;
     }
     StartupChoice.updateContext(solutionPath);
-    await refreshStartup();
+    await startupState.invalidate('startup profiles');
     return true;
 }
 
 /** The startup project before a profile replaces it, to come back to with "Single: ..." */
 export function currentSingle() {
-    const projectPath = DebugConfigService.getStartupProject();
-    return projectPath
-        ? { projectPath, framework: DebugConfigService.getActiveFramework() ?? undefined, launchProfile: DebugConfigService.getStartupLaunchProfile() }
-        : undefined;
+    const { projectPath, framework, launchProfile } = startupState.snapshot;
+    return projectPath ? { projectPath, framework: framework ?? undefined, launchProfile } : undefined;
 }
 
 /** "Select Startup Profile...": the single startup project or one of the solution's multi-project launch profiles */
@@ -240,7 +240,7 @@ export async function selectStartupProfile(): Promise<void> {
     const resolved = StartupChoice.resolve(solutionPath);
     const active = resolved.kind === 'profile' ? { name: resolved.profile.name, source: resolved.source }
         : resolved.kind === 'unreadable' ? resolved.ref : undefined;
-    const singleProject = DebugConfigService.getStartupProject() ?? StartupChoice.rememberedSingle(solutionPath)?.projectPath;
+    const singleProject = startupState.project() ?? StartupChoice.rememberedSingle(solutionPath)?.projectPath;
     const items = startupPickItems(singleProject, files, active);
     if (items.length === 0) {
         vscode.window.showInformationMessage(t('There is no startup project and no startup profile yet.'));

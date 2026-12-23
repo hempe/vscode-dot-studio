@@ -15,7 +15,7 @@ import { Ef6Invocation, commandLine, ef6Args, efCoreArgs } from '../../services/
 import { ef6Migrations, findClasses } from '../../services/entityFramework/ef6Tool';
 import { cliFailureReason, execDotnet } from '../../services/nuget/dotnetCli';
 import { SolutionService } from '../../services/solution/solutionService';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { startupState } from '../../services/debug/startupState';
 import { featureContext } from '../../features/loaders';
 
 const log = logger('EfForm');
@@ -280,7 +280,7 @@ const vscodeEnv: EfFormEnv = {
     projects: () => [...(SolutionService.getActiveSolution()?.projects.values() ?? [])]
         .filter(p => p.kind === 'dotnet')
         .map(p => ({ path: p.projectPath, name: p.name, isExecutable: p.isExecutable, core: p.usesEntityFramework, ef6: p.usesEntityFramework6 })),
-    solutionStartup: () => DebugConfigService.getStartupProject(),
+    solutionStartup: () => startupState.project(),
     memory: () => featureContext()?.workspaceState.get<Record<string, EfFormMemory>>(MEMORY_KEY)?.[solutionPath()] ?? {},
     saveMemory: memory => {
         const state = featureContext()?.workspaceState;

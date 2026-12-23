@@ -3,11 +3,12 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { Solution } from '../../core/Solution';
 import { SolutionService } from '../../services/solution/solutionService';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { StartupChoice, readStartupProfiles, writeStartupProfiles } from '../../services/debug/startupProfiles/startupChoice';
 import { slnLaunchPaths } from '../../services/debug/startupProfiles/slnLaunch';
-import { currentSingle, refreshStartup } from '../../services/debug/startupProfiles/startProfile';
+import { currentSingle } from '../../services/debug/startupProfiles/startProfile';
+import { startupState } from '../../services/debug/startupState';
+import { launchProfileNames } from '../../services/debug/launch/launchProfiles';
 import { planRequest, toEntry } from '../../services/debug/startupProfiles/requests';
 import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, StartupProjectsState } from '../../types/startupProjects';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
@@ -110,7 +111,7 @@ export class StartupProjectsPanel {
             return {
                 path: ref.path,
                 name: path.basename(ref.path, path.extname(ref.path)),
-                launchProfiles: DebugConfigService.launchProfileNames(absolute),
+                launchProfiles: launchProfileNames(absolute),
                 unloaded: UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
                 // The projects "Set as Startup Project" is offered on: the ones that can be started and are loaded
                 startable: !!solution.getProject(absolute)?.isExecutable && !UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
@@ -118,7 +119,7 @@ export class StartupProjectsPanel {
         });
         const files = readStartupProfiles(solution.solutionPath);
         const resolved = StartupChoice.resolve(solution.solutionPath);
-        const single = DebugConfigService.getStartupProject() ?? StartupChoice.rememberedSingle(solution.solutionPath)?.projectPath;
+        const single = startupState.project() ?? StartupChoice.rememberedSingle(solution.solutionPath)?.projectPath;
         const profiles: StartupProfileEntry[] = [
             ...files.shared.profiles.map(profile => toEntry(profile, 'shared')),
             ...files.user.profiles.map(profile => toEntry(profile, 'user')),
@@ -172,7 +173,7 @@ export class StartupProjectsPanel {
                         await StartupChoice.chooseSingle(solutionPath);
                     }
                 }
-                await refreshStartup();
+                await startupState.invalidate('startup projects');
                 break;
             }
         }

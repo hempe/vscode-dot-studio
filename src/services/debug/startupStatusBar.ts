@@ -7,6 +7,8 @@ import { readStartupProfiles, StartupChoice } from './startupProfiles/startupCho
 import { selectStartupProfile, startableProjects } from './startupProfiles/startProfile';
 import { startupProjectPickItems, startupStatusBarState } from './startupStatusBarModel';
 import { setStartupProject } from './startupProject';
+import { startupState } from './startupState';
+import { hasLaunchProfileChoice } from './launch/launchProfiles';
 
 export const SELECT_STARTUP_PROJECT_COMMAND = 'shinobi.internal.selectStartupProject';
 
@@ -17,11 +19,12 @@ function hasStartupProfiles(solutionPath: string): boolean {
 
 /** What F5 starts, now: the single startup project and its launch profile, or the active startup profile */
 function currentStartup(solution: Solution) {
-    const startupProject = DebugConfigService.getStartupProject() ?? undefined;
+    const startup = startupState.snapshot;
+    const startupProject = startup.projectPath ?? undefined;
     return {
         startupProject,
-        launchProfile: startupProject ? DebugConfigService.getStartupLaunchProfile() : undefined,
-        hasProfileChoice: !!startupProject && DebugConfigService.hasLaunchProfileChoice(startupProject),
+        launchProfile: startupProject ? startup.launchProfile : undefined,
+        hasProfileChoice: !!startupProject && hasLaunchProfileChoice(startupProject),
         startupProfile: StartupChoice.activeProfileName(solution.solutionPath),
     };
 }
@@ -98,6 +101,7 @@ export function registerStartupStatusBar(): vscode.Disposable & { refresh(): voi
     const subscriptions = [
         SolutionService.onDidChangeActiveSolution(listenToSolution),
         StartupChoice.onDidChange(scheduleUpdate),
+        startupState.onDidChange(scheduleUpdate),
         vscode.commands.registerCommand(SELECT_STARTUP_PROJECT_COMMAND, () => selectStartupProject()),
     ];
     return {

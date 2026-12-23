@@ -10,6 +10,7 @@ import { updateNamespacesAfterMove } from '../../code/namespaceAfterMove';
 import { renameFileAndType } from '../../code/typeRename';
 import { itemNameProblem } from '../../project/itemNames';
 import { DebugConfigService } from '../../debug/debugConfigService';
+import { startupState } from '../../debug/startupState';
 import { dependentRenames } from '../../templates/dependentRenames';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
@@ -24,8 +25,8 @@ export async function renameProject(projectPath: string, newName: string): Promi
     if (!solution) {
         return;
     }
-    const wasStartup = DebugConfigService.getStartupProject() === projectPath;
-    const framework = DebugConfigService.getActiveFramework() ?? undefined;
+    const wasStartup = startupState.project() === projectPath;
+    const framework = startupState.framework() ?? undefined;
     const newPath = await solution.renameProject(projectPath, newName);
     if (wasStartup && newPath !== projectPath) {
         await DebugConfigService.updateStartupConfiguration(newPath, framework);

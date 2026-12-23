@@ -29,7 +29,7 @@ jest.mock('../../../../services/nuget/dotnetCli', () => ({
     execDotnet: jest.fn(),
 }));
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: jest.fn(() => null) } }));
+jest.mock('../../../../services/debug/startupState', () => ({ startupState: { project: jest.fn(() => null) } }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: jest.fn(() => undefined) }));
 jest.mock('../../../../services/entityFramework/efToolVersion', () => ({
     ...jest.requireActual('../../../../services/entityFramework/efToolVersion'),
@@ -50,7 +50,7 @@ import { runEfForm } from '../../../../services/entityFramework/efCommands';
 import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { SolutionService } from '../../../../services/solution/solutionService';
-import { DebugConfigService } from '../../../../services/debug/debugConfigService';
+import { startupState } from '../../../../services/debug/startupState';
 import { EfToolDeps, ensureEfTool } from '../../../../services/entityFramework/efToolVersion';
 import { ensureTool, showFailure, toolsOutput } from '../../../../services/tools/toolInstallOffer';
 import { findTool, updateTool } from '../../../../services/tools/dotnetTools';
@@ -104,7 +104,7 @@ beforeEach(() => {
     data = project('Data', true);
     web = project('Web', true);
     solution();
-    (DebugConfigService.getStartupProject as jest.Mock).mockReturnValue(web);
+    (startupState.project as jest.Mock).mockReturnValue(web);
     window.createOutputChannel.mockReturnValue(output);
     window.withProgress.mockImplementation((_options: unknown, task: () => unknown) => task());
     exec.mockImplementation(async (args: string[]) => ({ stdout: args[1] === 'dbcontext' ? 'Build succeeded.\nShop.ShopContext\n' : '', stderr: '' }));

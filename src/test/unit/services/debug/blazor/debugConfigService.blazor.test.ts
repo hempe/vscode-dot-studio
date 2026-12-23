@@ -57,6 +57,7 @@ jest.mock('../../../../../services/debug/launch/targetFramework', () =>
     require('../../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
+import { startupState } from '../../../../../services/debug/startupState';
 import { parseJsonc } from '../../../../../core/jsonc';
 
 const PROFILES = {
@@ -113,9 +114,9 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
             dotNetConfig: { args: ['run', '--launch-profile', 'other'], preLaunchTask: 'StartupPreBuild' },
         });
         // Everything that reads the startup project's entry accepts it
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
-        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
-        expect(DebugConfigService.getStartupLaunchProfile()).toBe('other');
+        expect(startupState.project()).toBe(projectPath);
+        expect(startupState.framework()).toBe('net10.0');
+        expect(startupState.snapshot.launchProfile).toBe('other');
         expect(DebugConfigService.startLaunchProfile(projectPath)?.name).toBe('other');
         expect(env.warnings).toEqual([]);
     });
@@ -131,7 +132,7 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
             env: { ASPNETCORE_URLS: 'http://localhost:5266', ASPNETCORE_ENVIRONMENT: 'Development' },
             dotNetConfig: { preLaunchTask: 'StartupPreBuild' },
         });
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+        expect(startupState.project()).toBe(projectPath);
     });
 
     it('the client of a Blazor Web App gets no blazorwasm entry of its own', async () => {
@@ -161,7 +162,7 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         env.browser = undefined;
         await DebugConfigService.updateStartupConfiguration(standalone());
         expect(startup()).toMatchObject({ type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'http'], cwd: '${workspaceFolder}/WasmApp' });
-        expect(DebugConfigService.getStartupProject()).toBe(path.join(env.workspacePath, 'WasmApp', 'WasmApp.csproj'));
+        expect(startupState.project()).toBe(path.join(env.workspacePath, 'WasmApp', 'WasmApp.csproj'));
     });
 
     it('Ctrl+F5 starts the app without the browser debugger, built first', async () => {

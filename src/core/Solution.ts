@@ -12,8 +12,6 @@ import { BuildConfiguration } from '../services/build/buildConfiguration';
 import { Project } from './Project';
 import { logger } from './logger';
 import { globLiteral } from '../services/shared/globLiteral';
-import { SimpleDebounceManager } from '../services/shared/debounceManager';
-import { workspaceFolderOf } from '../services/solution/workspaceFolders';
 import { UnloadedProjects } from '../services/solution/unloadedProjects';
 import { pathKey } from '../services/project/items/projectItems';
 import { FrameworkChoice } from '../services/project/frameworkChoice';
@@ -51,11 +49,13 @@ const log = logger('Solution');
 
 /**
  * Where the solution reads the startup project and the framework of the Startup configuration (launch.json): handed in by
- * `SolutionService.setStartupReader` (wired in extension.ts to DebugConfigService), so the model does not import debug
+ * `SolutionService.setStartupReader` (wired in extension.ts to debug's `startupState`, which caches them and watches the files),
+ * so the model does not import debug. `onDidChange`: the startup state changed; the solution fires its own `onDidChange` then.
  */
 export interface StartupReader {
     project(): string | null;
     framework(): string | null;
+    onDidChange?(listener: () => void): { dispose(): void };
 }
 
 /** No startup state: a solution nobody gave a reader (the tests) */
@@ -68,7 +68,6 @@ export class Solution {
     private _fileWatch: vscode.Disposable[] = [];
     /** Per project: the forwarding of its events, released when the project is */
     private _projectSubscriptions = new Map<string, vscode.Disposable[]>();
-    private _launchJsonWatcher?: vscode.FileSystemWatcher;
     private _solutionFile?: SolutionFile;
     private _solutionText = '';
     private _configurationModel?: ConfigurationModel;
@@ -79,13 +78,6 @@ export class Solution {
     private _fileTree: Record<string, SolutionFileTreeNode> = {}; // Solution files tree structure
     private _isInitialized = false;
     private _handler: ISolutionFileHandler;
-
-    // Cached startup project and framework from launch.json
-    private _cachedStartupProject: string | null = null;
-    private _cachedFramework: string | null = null;
-
-    // Debounce manager for launch.json changes
-    private _launchJsonDebouncer: SimpleDebounceManager;
 
     public readonly onDidChange = this._changeEmitter.event;
 
@@ -127,26 +119,13 @@ export class Solution {
     private _reloadAgain = false;
     private _disposed = false;
     private readonly _startupReader: StartupReader;
+    private _startupFrameworkRead = false;
 
     constructor(private _solutionPath: string, options: { temporary?: boolean; startupReader?: StartupReader } = {}) {
         this._temporary = !!options.temporary;
         this._startupReader = options.startupReader ?? noStartup;
         // Create the appropriate file handler based on file extension
         this._handler = createSolutionFileHandler(_solutionPath);
-        // Initialize debouncer for launch.json changes
-        this._launchJsonDebouncer = new SimpleDebounceManager(async () => {
-            log.debug('launch.json changed, refreshing startup project and framework cache...');
-
-            try {
-                await this.refreshLaunchJsonCache();
-
-                // Notify UI that solution has changed (this will trigger tree refresh)
-                log.debug('Firing solution change event to notify UI...');
-                this._changeEmitter.fire();
-            } catch (error) {
-                log.error('Error handling launch.json change:', error);
-            }
-        }, 100);
 
         this.ready = this.initialize();
         // Callers that need the outcome await `ready`; don't report an unhandled rejection meanwhile
@@ -230,8 +209,16 @@ export class Solution {
             // Set up file watcher for the solution file
             this.setupFileWatcher();
 
-            // Set up file watcher for launch.json
-            this.setupLaunchJsonWatcher();
+            // The startup state (launch.json, tasks.json) is watched and cached by its owner (debug's startupState): what shows
+            // the solution hears of its changes through the solution's onDidChange
+            const startupChanges = this._startupReader.onDidChange?.(() => {
+                if (!this._disposed) {
+                    this._changeEmitter.fire();
+                }
+            });
+            if (startupChanges) {
+                this._disposables.push(startupChanges);
+            }
 
             // A reloaded project was not evaluated by MSBuild while unloaded (the others return their cached list)
             this._disposables.push(UnloadedProjects.onDidChange(() => this.evaluateProjects()));
@@ -246,8 +233,8 @@ export class Solution {
             // Initialize projects
             await this.initializeProjects();
 
-            // Load initial startup project and framework from launch.json
-            await this.refreshLaunchJsonCache();
+            // The framework of the Startup configuration counts from now on (the projects were set up without it, as before)
+            this._startupFrameworkRead = true;
 
             this._isInitialized = true;
             log.info(`Initialized solution: ${path.basename(this._solutionPath)}`);
@@ -281,64 +268,6 @@ export class Solution {
             this._projectSubscriptions.delete(projectPath);
         }
         project.dispose();
-    }
-
-    private setupLaunchJsonWatcher(): void {
-        // Get workspace folder to watch launch.json
-        const workspaceFolder = workspaceFolderOf(this._solutionPath);
-        if (!workspaceFolder) {
-            log.warn('No workspace folder found, cannot watch launch.json');
-            return;
-        }
-
-        // Watch the launch.json file for changes (a pattern on the folder, as for the solution file)
-        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(vscode.Uri.file(workspaceFolder.uri.fsPath), '.vscode/launch.json'));
-
-        this._launchJsonWatcher.onDidChange(this.handleLaunchJsonChanged, this, this._disposables);
-        this._launchJsonWatcher.onDidCreate(this.handleLaunchJsonChanged, this, this._disposables);
-        this._launchJsonWatcher.onDidDelete(this.handleLaunchJsonDeleted, this, this._disposables);
-
-        this._disposables.push(this._launchJsonWatcher);
-    }
-
-    private async handleLaunchJsonChanged(): Promise<void> {
-        log.debug('launch.json change detected, debouncing...');
-        this._launchJsonDebouncer.trigger();
-    }
-
-    private handleLaunchJsonDeleted(): void {
-        log.debug('launch.json deleted, clearing cache');
-        this._cachedStartupProject = null;
-        this._cachedFramework = null;
-
-        // Notify UI that solution has changed
-        this._changeEmitter.fire();
-    }
-
-    /** Reads the startup project and the Startup configuration's framework again (`setStartupProject` after its write) */
-    async refreshStartup(): Promise<void> {
-        await this.refreshLaunchJsonCache();
-    }
-
-    private async refreshLaunchJsonCache(): Promise<void> {
-        try {
-            const startupProject = this._startupReader.project();
-            log.debug(`Startup reader returned startup project: ${startupProject}`);
-
-            const framework = this._startupReader.framework();
-            log.debug(`Startup reader returned framework: ${framework}`);
-
-            this._cachedStartupProject = startupProject;
-            this._cachedFramework = framework;
-
-            log.debug(`Refreshed launch.json cache - startup project: ${startupProject}, framework: ${framework}`);
-            log.debug(`Cached startup project is now: ${this._cachedStartupProject}`);
-        } catch (error) {
-            log.error('Error refreshing launch.json cache:', error);
-            this._cachedStartupProject = null;
-            this._cachedFramework = null;
-        }
     }
 
     /** Asks each project for its items again: those already evaluated for what they are asked now return their cached list */
@@ -1037,9 +966,6 @@ export class Solution {
         this.cancelGoneTimer();
         this.cancelIncompleteTimer();
 
-        // Dispose debounce manager
-        this._launchJsonDebouncer.dispose();
-
         // Dispose all projects
         for (const [projectPath, project] of this._projects) {
             this.disposeProject(projectPath, project);
@@ -1072,29 +998,14 @@ export class Solution {
         return this._solutionFile?.projects.find(p => p.path.replace(/\\/g, '/') === normalizedProjectPath);
     }
 
-    /**
-     * Gets the current startup project from cache, refreshing if needed
-     */
+    /** The startup project, from the startup reader (which caches it) */
     getStartupProject(): string | null {
-        log.debug(`getStartupProject() called, cached value: ${this._cachedStartupProject}`);
-
-        // Check if we need to refresh the cache synchronously
-        const freshStartupProject = this._startupReader.project();
-        if (freshStartupProject !== this._cachedStartupProject) {
-            log.debug(`Cache is stale (${this._cachedStartupProject} vs ${freshStartupProject}), updating...`);
-            this._cachedStartupProject = freshStartupProject;
-        }
-
-        log.debug(`getStartupProject() returning: ${this._cachedStartupProject}`);
-        return this._cachedStartupProject;
+        return this._startupReader.project();
     }
 
-    /**
-     * Gets the current active framework from cache
-     */
+    /** The framework F5 runs: the solution-wide choice of Select Framework, else the Startup configuration's once the solution is loaded */
     getActiveFramework(): string | null {
-        // The solution-wide choice of Select Framework; else the framework of the Startup configuration
-        return FrameworkChoice.get(this._solutionPath) ?? this._cachedFramework;
+        return FrameworkChoice.get(this._solutionPath) ?? (this._startupFrameworkRead ? this._startupReader.framework() : null);
     }
 
     /**

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { DebugConfigService } from '../debugConfigService';
+import { startupState } from '../startupState';
 import { activeProjectBuild } from '../../build/activeBuild';
 import { platformProperty } from '../../build/configurationManager/configurationManager';
 import { checkDevCertificateBeforeStart } from '../devCert/devCertCheck';
@@ -96,7 +97,7 @@ async function closeTerminals(name: string): Promise<void> {
 
 /** The startup project, else the user's choice among the loaded projects that can be started */
 async function pickProject(): Promise<string | undefined> {
-    const startup = DebugConfigService.getStartupProject();
+    const startup = startupState.project();
     if (startup) {
         return startup;
     }

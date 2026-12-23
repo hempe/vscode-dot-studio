@@ -69,11 +69,11 @@ jest.mock('../../../../services/solution/solutionService', () => ({
     },
 }));
 const mockStartupProject: { path?: string } = {};
-jest.mock('../../../../services/debug/debugConfigService', () => ({
-    DebugConfigService: {
-        launchProfileNames: (project: string) => project.endsWith('Web.csproj') ? ['https', 'http'] : [],
-        getStartupProject: () => mockStartupProject.path,
-    },
+jest.mock('../../../../services/debug/launch/launchProfiles', () => ({
+    launchProfileNames: (project: string) => project.endsWith('Web.csproj') ? ['https', 'http'] : [],
+}));
+jest.mock('../../../../services/debug/startupState', () => ({
+    startupState: { project: () => mockStartupProject.path ?? null, invalidate: (reason: string) => mockInvalidateStartup(reason) },
 }));
 const mockUnloaded = new Set<string>();
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (_sln: string, project: string) => mockUnloaded.has(project) } }));
@@ -111,10 +111,9 @@ jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
 }));
 const mockSetStartupProject = jest.fn(async (_solution: unknown, _project: string) => undefined);
 jest.mock('../../../../services/debug/startupProject', () => ({ setStartupProject: (solution: unknown, project: string) => mockSetStartupProject(solution, project) }));
-const mockRefreshStartup = jest.fn(async () => undefined);
+const mockInvalidateStartup = jest.fn(async (_reason: string) => undefined);
 jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({
     currentSingle: () => ({ projectPath: 'single' }),
-    refreshStartup: () => mockRefreshStartup(),
 }));
 
 import { waitFor } from '@testing-library/react';
@@ -240,7 +239,7 @@ describe('Configure Startup Projects tab', () => {
         await panel().receive({ type: 'applyProfile', profile: { name: ' Both ', shared: true, projects: [{ path: 'Web/Web.csproj', action: 'Start' }] } });
         expect(mockWrites).toEqual([{ source: 'shared', names: ['Both'] }]);
         expect(mockChooseProfile).toHaveBeenCalledWith(mockSolution.solutionPath, { name: 'Both', source: 'shared' }, { projectPath: 'single' });
-        expect(mockRefreshStartup).toHaveBeenCalled();
+        expect(mockInvalidateStartup).toHaveBeenCalledWith('startup projects');
         expect(lastState().active).toEqual({ name: 'Both', shared: true });
     });
 

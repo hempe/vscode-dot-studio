@@ -145,8 +145,10 @@ jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
         activeProfileName: (...args: unknown[]) => mockStartup.activeProfileName(...args),
     },
 }));
-const mockRefreshStartup = jest.fn(async () => undefined);
-jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({ refreshStartup: () => mockRefreshStartup() }));
+const mockInvalidateStartup = jest.fn(async (_reason: string) => undefined);
+jest.mock('../../../../services/debug/startupState', () => ({
+    startupState: { invalidate: (reason: string) => mockInvalidateStartup(reason), snapshot: { projectPath: null, framework: null, profileCompound: false } },
+}));
 
 import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
@@ -317,7 +319,7 @@ describe('loading the tree', () => {
         await rebuild();
         expect(view.ofType('solutionData')).toHaveLength(1);
         fire('solutionParse:/repo/Shop.sln');
-        expect(mockRefreshStartup).toHaveBeenCalledTimes(2);
+        expect(mockInvalidateStartup.mock.calls.map(([reason]) => reason)).toEqual(['solution opened', 'project list']);
     });
 
     it('listens to the new solution instead after it was replaced', async () => {

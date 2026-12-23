@@ -11,7 +11,7 @@ import { addProjectReferences, projectReferencesOf } from '../project/projectRef
 import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
 import { centralAppHostVersion, isAspireAppHost } from '../debug/aspire/aspireAppHost';
 import { showAppHostHints } from '../debug/aspire/aspireHints';
-import { DebugConfigService } from '../debug/debugConfigService';
+import { launchProfileNames } from '../debug/launch/launchProfiles';
 import { SolutionService } from '../solution/solutionService';
 import { setStartupProject } from '../debug/startupProject';
 import {
@@ -62,7 +62,7 @@ const defaultDeps: OrchestrationDeps = {
         const result = await addProjectReferences(project, [reference]);
         return result.error ?? (result.added.length === 0 ? result.refused[0] : undefined);
     },
-    launchProfileNames: projectPath => DebugConfigService.launchProfileNames(projectPath),
+    launchProfileNames: projectPath => launchProfileNames(projectPath),
     appHostCreated: showAppHostHints,
 };
 

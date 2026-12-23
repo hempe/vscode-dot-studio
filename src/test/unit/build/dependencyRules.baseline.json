@@ -28,7 +28,6 @@
   "core-to-features: core/Solution.ts -> services/project/items/projectItems.ts",
   "core-to-features: core/Solution.ts -> services/solution/dotnetSlnAdd.ts",
   "core-to-features: core/Solution.ts -> services/solution/unloadedProjects.ts",
-  "core-to-features: core/Solution.ts -> services/solution/workspaceFolders.ts",
   "core-to-features: core/dependencyNodes.ts -> services/solution/nodeIdService.ts",
   "core-to-features: core/solutionFolderEditor.ts -> services/solution/nodeIdService.ts",
   "shared-to-features: services/shared/languageServerProjects.ts -> services/project/items/projectItems.ts",

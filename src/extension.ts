@@ -32,7 +32,6 @@ import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { ShowAllFiles } from './services/solution/showAllFiles';
 import { DebugConfigService } from './services/debug/debugConfigService';
-import { hasStartupProfileConfiguration } from './services/debug/launch/launchFiles';
 import { initializeTemplates } from './services/templates/templateService';
 import { offerToolRestore, restoreToolsCommand } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
@@ -51,6 +50,7 @@ import { isAspireAppHostFile } from './services/debug/aspire/aspireAppHost';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 import { refreshStartup, selectStartupProfile, startupProfilesChanged } from './services/debug/startupProfiles/startProfile';
 import { registerStartupStatusBar } from './services/debug/startupStatusBar';
+import { startupState } from './services/debug/startupState';
 import { t } from './core/i18n';
 import { staleTempFolders } from './services/solution/tempSolution';
 import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
@@ -126,9 +126,9 @@ export function activate(context: vscode.ExtensionContext) {
     initAspireHints(context);
     // An AppHost starts through Microsoft's Aspire extension once it is installed (and as a coreclr program again without it)
     context.subscriptions.push(vscode.extensions.onDidChange(() => {
-        const startup = DebugConfigService.getStartupProject();
+        const startup = startupState.project();
         if (startup && isAspireAppHostFile(startup)) {
-            void DebugConfigService.refreshStartupConfiguration();
+            void startupState.invalidate('extensions changed');
         }
     }));
 
@@ -185,8 +185,13 @@ export function activate(context: vscode.ExtensionContext) {
     // Visual Studio's temporary solutions (a folder or project without a solution); those not opened for 30 days go
     const temporaryRoot = path.join(context.globalStorageUri.fsPath, 'temp-solutions');
     SolutionService.setTemporaryRoot(temporaryRoot);
-    // The solution model reads the startup project and framework from launch.json through debug, without importing it
-    SolutionService.setStartupReader({ project: () => DebugConfigService.getStartupProject(), framework: () => DebugConfigService.getActiveFramework() });
+    // The startup project has one owner (startupState): it caches what launch.json and tasks.json say, reads them again when they
+    // change, and an invalidation writes the Startup configuration again (refreshStartup). The solution model reads it without
+    // importing debug; the tree and the status bar follow its one change event (see registerStartupStatusBar below).
+    startupState.useRewrite(refreshStartup);
+    SolutionService.setStartupReader(startupState);
+    watchFiles('**/.vscode/{launch,tasks}.json', () => startupState.filesChanged(), context.subscriptions);
+    context.subscriptions.push({ dispose: () => startupState.dispose() });
     for (const stale of staleTempFolders(temporaryRoot, Date.now())) {
         fs.promises.rm(stale, { recursive: true, force: true }).catch(error => logger.warn(`Could not delete ${stale}:`, error));
     }
@@ -451,10 +456,7 @@ export function activate(context: vscode.ExtensionContext) {
                 await vscode.commands.executeCommand(value);
             }
         }),
-        BuildConfiguration.onDidChange(async () => {
-            await refreshStartup();
-            solutionWebviewProvider.refresh();
-        }),
+        BuildConfiguration.onDidChange(() => startupState.invalidate('solution configuration')),
         vscode.commands.registerCommand('shinobi.debug.attachToProcess', async () => (await features.attach()).attachToProcess()),
         vscode.commands.registerCommand('shinobi.debug.exceptionSettings', async () => (await features.exceptionSettings()).ExceptionSettingsPanel.show()),
         // The Exception Settings tab's context menu (the tab is open, so its code is loaded)
@@ -467,10 +469,7 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('shinobi.debug.startWithHotReload', async () => (await features.hotReload()).startWithHotReload()),
         vscode.commands.registerCommand('shinobi.debug.trustDevCertificate', () => trustDevCertificate()),
         vscode.commands.registerCommand('shinobi.solution.selectStartupProfile', () => selectStartupProfile()),
-        StartupChoice.onDidChange(async () => {
-            await refreshStartup();
-            solutionWebviewProvider.refresh();
-        }),
+        StartupChoice.onDidChange(() => startupState.invalidate('startup choice')),
         vscode.commands.registerCommand('shinobi.solution.debug', async () => {
             await startDebugWithStartupProject();
         }),
@@ -582,7 +581,7 @@ export function activate(context: vscode.ExtensionContext) {
             }
             // The Startup configuration in launch.json carries the console: write it again
             if (event.affectsConfiguration('shinobi.debug.console') || event.affectsConfiguration('shinobi.build.maxCpuCount') || event.affectsConfiguration('shinobi.build.reuseNodes')) {
-                await DebugConfigService.refreshStartupConfiguration();
+                await startupState.invalidate('settings');
             }
             // The toolbar button follows the setting, also when it is changed in the Settings editor
             if (event.affectsConfiguration('shinobi.solutionExplorer.previewSelectedItems')) {
@@ -603,7 +602,7 @@ export function activate(context: vscode.ExtensionContext) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install
-            const startupProject = task.name === 'StartupPreBuild' && event.exitCode ? DebugConfigService.getStartupProject() : null;
+            const startupProject = task.name === 'StartupPreBuild' && event.exitCode ? startupState.project() : null;
             if (startupProject) {
                 showMissingCliAfterFailedBuild(startupProject);
             }
@@ -615,7 +614,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Unloaded projects are left out of the build and of the startup profile's launches
     context.subscriptions.push(UnloadedProjects.onDidChange(() => {
-        void refreshStartup();
+        // The startup configuration leaves them out (its change refreshes the tree); the tree shows them unloaded
+        void startupState.invalidate('unloaded projects');
         solutionWebviewProvider.refresh();
         // As in Visual Studio, an unloaded project is gone for IntelliSense too: the C# language server opens a filter of the others
         const solution = SolutionService.getActiveSolution();
@@ -637,14 +637,17 @@ export function activate(context: vscode.ExtensionContext) {
     // The startup project (and launch profile) in the status bar, like Visual Studio's start button
     const startupStatusBar = registerStartupStatusBar();
     context.subscriptions.push(startupStatusBar);
+    // The one "startup changed" event: the tree shows the startup project in bold (the status bar listens itself)
+    const startupChanges = startupState.onDidChange(() => solutionWebviewProvider.refresh());
+    context.subscriptions.push(startupChanges);
     const handleLaunchSettingsChange = async (uri: vscode.Uri) => {
         if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath))) {
             return;
         }
-        const startupProject = DebugConfigService.getStartupProject();
-        if ((startupProject && path.dirname(path.dirname(uri.fsPath)) === path.dirname(startupProject))
-            || hasStartupProfileConfiguration()) {
-            await refreshStartup();
+        const startup = startupState.snapshot;
+        if ((startup.projectPath && path.dirname(path.dirname(uri.fsPath)) === path.dirname(startup.projectPath))
+            || startup.profileCompound) {
+            await startupState.invalidate('launchSettings.json');
         }
         solutionWebviewProvider.refresh();
         startupStatusBar.refresh();

@@ -1,5 +1,5 @@
 // Set as Startup Project lives in services/debug, not in the model: it writes the Startup configuration, ends a
-// multi-project startup profile, then has the solution read its startup state again (architecture findings #1)
+// multi-project startup profile; the write reads the startup state back itself (architecture findings #1, #2)
 jest.mock('vscode', () => ({}), { virtual: true });
 
 const mockUpdate = jest.fn<Promise<boolean>, [string, string | undefined, boolean, string | undefined]>();
@@ -18,7 +18,6 @@ describe('setStartupProject', () => {
     const solution = (known = true): StartupSolution => ({
         solutionPath: '/work/App.slnx',
         findSolutionProject: projectPath => (known ? { name: 'Web', path: projectPath } as never : undefined),
-        refreshStartup: async () => { calls.push('refreshStartup'); },
     });
 
     beforeEach(() => {
@@ -37,17 +36,17 @@ describe('setStartupProject', () => {
         expect(mockUpdate).toHaveBeenCalledWith('/work/AppHost/AppHost.csproj', undefined, false, 'https');
     });
 
-    it('a written configuration ends a multi-project startup profile, then the solution reads its startup state again', async () => {
+    it('a written configuration ends a multi-project startup profile', async () => {
         await setStartupProject(solution(), '/work/Web/Web.csproj');
         expect(mockChooseSingle).toHaveBeenCalledWith('/work/App.slnx');
-        expect(calls).toEqual(['update', 'chooseSingle', 'refreshStartup']);
+        expect(calls).toEqual(['update', 'chooseSingle']);
     });
 
     it('nothing written (the profile pick was cancelled): the startup profile stays', async () => {
         mockUpdate.mockImplementation(async () => { calls.push('update'); return false; });
         await setStartupProject(solution(), '/work/Web/Web.csproj');
         expect(mockChooseSingle).not.toHaveBeenCalled();
-        expect(calls).toEqual(['update', 'refreshStartup']);
+        expect(calls).toEqual(['update']);
     });
 
     it('a project that is not in the solution: throws and writes nothing', async () => {

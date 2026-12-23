@@ -50,6 +50,8 @@ jest.mock('../../../../services/debug/launch/targetFramework', () =>
 import { waitFor } from '@testing-library/react';
 import { targetPathFromMsbuild } from '../../testSupport/targetPath';
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
+import { startupState } from '../../../../services/debug/startupState';
+import { hasLaunchProfileChoice } from '../../../../services/debug/launch/launchProfiles';
 import { parseJsonc } from '../../../../core/jsonc';
 
 describe('DebugConfigService.updateStartupConfiguration', () => {
@@ -111,8 +113,8 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         expect(parseJsonc(tasksText).value.tasks.map((t: any) => t.label)).toEqual(['build', 'StartupPreBuild']);
 
         expect(fs.existsSync(`${launchJsonPath}.backup`)).toBe(false);
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
-        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        expect(startupState.project()).toBe(projectPath);
+        expect(startupState.framework()).toBe('net10.0');
     });
 
     // #105: F5 right after Set as Startup Project, before VS Code had read the new launch.json, got the C# extension's "Required assets" question
@@ -231,7 +233,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         await Promise.all([DebugConfigService.updateStartupConfiguration(projectPath), DebugConfigService.updateStartupConfiguration(other)]);
 
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
-        expect(DebugConfigService.getStartupProject()).toBe(other);
+        expect(startupState.project()).toBe(other);
         jest.restoreAllMocks();
     });
 
@@ -250,7 +252,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         await waitFor(() => expect(asked.mock.calls.map(call => call[0])).toContain(other));
         await Promise.all([chosen, DebugConfigService.refreshStartupConfiguration()]);
 
-        expect(DebugConfigService.getStartupProject()).toBe(other);
+        expect(startupState.project()).toBe(other);
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
         jest.restoreAllMocks();
     });
@@ -278,7 +280,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.writeFileSync(launchJsonPath, otherFiles.launch);
         await refresh;
 
-        expect(DebugConfigService.getStartupProject()).toBe(other);
+        expect(startupState.project()).toBe(other);
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
         jest.restoreAllMocks();
     });
@@ -291,8 +293,8 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         expect(config.program).toBe('${workspaceFolder}/App/bin/Release/net10.0/App.dll');
         const [task] = parseJsonc(fs.readFileSync(tasksJsonPath, 'utf8')).value.tasks;
         expect(task.args.slice(0, 6)).toEqual(['build', path.join('App', 'App.csproj'), '--framework', 'net10.0', '--configuration', 'Release']);
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
-        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        expect(startupState.project()).toBe(projectPath);
+        expect(startupState.framework()).toBe('net10.0');
     });
 
     withDotnet('takes the output path from MSBuild, e.g. the artifacts layout', async () => {
@@ -308,7 +310,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         const [config] = parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations;
         expect(config.program).toBe('${workspaceFolder}/artifacts/bin/App/debug/Renamed.dll');
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+        expect(startupState.project()).toBe(projectPath);
     });
 
     it('refreshing rewrites the startup configuration for the current configuration', async () => {
@@ -330,8 +332,8 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.writeFileSync(launchJsonPath, JSON.stringify({ configurations: [{ name: 'Startup', type: 'coreclr', program: '${workspaceFolder}/App/bin/Debug/net10.0/App.dll' }] }));
         fs.writeFileSync(tasksJsonPath, JSON.stringify({ tasks: [{ label: 'StartupPreBuild', args: ['build', 'App/App.csproj', '--framework', 'net10.0', '/property:GenerateFullPaths=true'] }] }));
 
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
-        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+        expect(startupState.project()).toBe(projectPath);
+        expect(startupState.framework()).toBe('net10.0');
     });
 
     it('leaves a launch.json with syntax errors untouched and warns', async () => {
@@ -377,12 +379,12 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         it('F5 moves to the newest framework when no framework was chosen (a single net48 project made net48;net10.0)', async () => {
             writeFrameworks('net48');
             await DebugConfigService.updateStartupConfiguration(projectPath);
-            expect(DebugConfigService.getActiveFramework()).toBe('net48');
+            expect(startupState.framework()).toBe('net48');
 
             writeFrameworks('net48;net10.0');
             await DebugConfigService.startupFrameworksChanged(projectPath, undefined);
 
-            expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+            expect(startupState.framework()).toBe('net10.0');
             expect(startup().type).toBe('coreclr');
             expect(startup().program).toBe('${workspaceFolder}/App/bin/Debug/net10.0/App.dll');
         });
@@ -394,7 +396,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
             writeFrameworks('net10.0;net8.0;net9.0');
             await DebugConfigService.startupFrameworksChanged(projectPath, 'net8.0');
 
-            expect(DebugConfigService.getActiveFramework()).toBe('net8.0');
+            expect(startupState.framework()).toBe('net8.0');
         });
 
         it('a chosen framework the project no longer targets gives way to the newest', async () => {
@@ -404,7 +406,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
             writeFrameworks('net10.0;net9.0');
             await DebugConfigService.startupFrameworksChanged(projectPath, 'net8.0');
 
-            expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
+            expect(startupState.framework()).toBe('net10.0');
         });
 
         it('another project than the startup project changes nothing', async () => {
@@ -494,11 +496,11 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         });
 
         it('offers a profile choice only for several Project profiles', () => {
-            expect(DebugConfigService.hasLaunchProfileChoice(projectPath)).toBe(true);
+            expect(hasLaunchProfileChoice(projectPath)).toBe(true);
 
             fs.rmSync(path.join(env.workspacePath, 'App', 'Properties'), { recursive: true });
             writeLaunchSettings({ App: { commandName: 'Project' }, Docker: { commandName: 'Docker' } });
-            expect(DebugConfigService.hasLaunchProfileChoice(projectPath)).toBe(false);
+            expect(hasLaunchProfileChoice(projectPath)).toBe(false);
         });
 
         it('changing the profile of the startup project marks the current one and keeps the framework', async () => {
@@ -639,9 +641,9 @@ describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
             launchProfile: 'https', dashboardBrowser: 'openExternalBrowser', preLaunchTask: 'StartupPreBuild',
         });
         // The rest of the extension still sees the startup project, its framework and its profile
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
-        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
-        expect(DebugConfigService.getStartupLaunchProfile()).toBe('https');
+        expect(startupState.project()).toBe(projectPath);
+        expect(startupState.framework()).toBe('net10.0');
+        expect(startupState.snapshot.launchProfile).toBe('https');
         expect(DebugConfigService.startLaunchProfile(projectPath)?.name).toBe('https');
     });
 

@@ -49,3 +49,51 @@ export function parseStartupBuild(launchText: string | undefined, tasksText: str
         framework: typeof framework === 'string' ? framework : undefined,
     };
 }
+
+/** The launch profile a launch configuration names: `launchSettingsProfile` (C# debugger), `launchProfile` (Aspire extension) */
+export function configurationProfileName(config: unknown): string | undefined {
+    if (!isObject(config)) {
+        return undefined;
+    }
+    const name = config.type === 'aspire' ? config.launchProfile : config.launchSettingsProfile;
+    return typeof name === 'string' ? name : undefined;
+}
+
+/** What F5 starts, as launch.json and tasks.json say it: the one startup state the features read (`StartupState`) */
+export interface StartupSnapshot {
+    /** The startup project (absolute); null without one */
+    readonly projectPath: string | null;
+    /** The framework of the StartupPreBuild task; null when it names none */
+    readonly framework: string | null;
+    /** The launch profile of the "Startup" configuration, if it names one */
+    readonly launchProfile: string | undefined;
+    /** launch.json has the "Startup" compound of a multi-project startup profile */
+    readonly profileCompound: boolean;
+}
+
+export const NO_STARTUP: StartupSnapshot = { projectPath: null, framework: null, launchProfile: undefined, profileCompound: false };
+
+/**
+ * The startup state in the two files' texts (undefined: the file does not exist): project and framework as `parseStartupBuild`
+ * reads them, the "Startup" configuration's launch profile (also when launch.json has syntax errors: VS Code reads it tolerantly)
+ * and whether launch.json has the "Startup" compound (not with syntax errors: the extension does not edit the file then)
+ */
+export function parseStartupState(launchText: string | undefined, tasksText: string | undefined, workspacePath: string): StartupSnapshot {
+    if (launchText === undefined) {
+        return NO_STARTUP;
+    }
+    const build = parseStartupBuild(launchText, tasksText, workspacePath);
+    const { value, errors } = parseJsonc(launchText);
+    const launch: unknown = value;
+    return {
+        projectPath: build?.projectPath ?? null,
+        framework: build?.framework ?? null,
+        launchProfile: configurationProfileName(findNamed(isObject(launch) ? launch.configurations : undefined, 'name', 'Startup')),
+        profileCompound: errors.length === 0 && isObject(launch) && !!findNamed(launch.compounds, 'name', 'Startup'),
+    };
+}
+
+/** Whether two snapshots say the same */
+export function sameStartup(a: StartupSnapshot, b: StartupSnapshot): boolean {
+    return a.projectPath === b.projectPath && a.framework === b.framework && a.launchProfile === b.launchProfile && a.profileCompound === b.profileCompound;
+}

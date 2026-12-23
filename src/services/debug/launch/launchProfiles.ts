@@ -40,6 +40,16 @@ export function readLaunchProfiles(projectDir: string): LaunchProfile[] {
         }));
 }
 
+/** The names of the launch profiles of the project that `dotnet run` can use, in the order of its launchSettings.json */
+export function launchProfileNames(projectPath: string): string[] {
+    return readLaunchProfiles(path.dirname(projectPath)).map(profile => profile.name);
+}
+
+/** Whether the project has several launch profiles to choose from */
+export function hasLaunchProfileChoice(projectPath: string): boolean {
+    return readLaunchProfiles(path.dirname(projectPath)).length > 1;
+}
+
 /**
  * Opens the browser once the app logs its first URL, like Visual Studio's launchBrowser:
  * at `launchUrl` relative to that URL, or at `launchUrl` itself when it is absolute

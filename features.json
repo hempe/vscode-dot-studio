@@ -7,7 +7,6 @@
       "src/extension.ts",
       "src/services/solution/solutionService.ts",
       "src/services/solution/solutionTreeService.ts",
-      "src/services/debug/debugConfigService.ts",
       "src/webview/providers/SolutionWebviewProvider.ts",
       "src/types/commands/*.ts",
       "src/types/index.ts",
@@ -289,38 +288,52 @@
       ]
     },
     "debug": {
+      "$comment": "Startup project, launch configurations and starting (F5, Ctrl+F5, Start New Instance, dotnet watch); the debugger's own tools (attach, exception settings, inline values) are debug-tools",
       "files": [
-        "src/services/debug/**",
+        "src/services/debug/*.ts",
+        "src/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
         "src/webview/startup-view/**",
         "src/webview/providers/StartupProjectsPanel.ts",
-        "src/types/startupProjects.ts",
-        "src/webview/exception-settings/**",
-        "src/webview/providers/ExceptionSettingsPanel.ts",
-        "src/types/exceptionSettings.ts",
-        "src/types/exceptionFilters.ts"
+        "src/types/startupProjects.ts"
       ],
       "jest": [
-        "src/test/unit/services/debug/**",
+        "src/test/unit/services/debug/*.test.ts",
+        "src/test/unit/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
         "src/test/unit/webview/startup-view/**",
-        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
-        "src/test/unit/webview/exception-settings/**",
-        "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts"
+        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-attach*.mjs",
         "src/test/e2e/check-blazor-wasm-debug.mjs",
         "src/test/e2e/check-debug-console*.mjs",
         "src/test/e2e/lib-debug-console.mjs",
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
         "src/test/e2e/check-f5-web-profile.mjs",
-        "src/test/e2e/check-inline-values.mjs",
         "src/test/e2e/check-startup-profiles.mjs",
         "src/test/e2e/check-startup-projects-tab.mjs",
         "src/test/e2e/check-status-bar-startup.mjs",
         "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/check-framework-context.mjs",
-        "src/test/e2e/probe-blazor-wasm.mjs",
+        "src/test/e2e/probe-blazor-wasm.mjs"
+      ]
+    },
+    "debug-tools": {
+      "$comment": "The debugger's own tools, independent of the startup project: Attach to Process, Exception Settings, inline values",
+      "files": [
+        "src/services/debug/{attach,exceptionSettings,inlineValues}/**",
+        "src/webview/exception-settings/**",
+        "src/webview/providers/ExceptionSettingsPanel.ts",
+        "src/types/exceptionSettings.ts",
+        "src/types/exceptionFilters.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/debug/{attach,exceptionSettings,inlineValues}/**",
+        "src/test/unit/webview/exception-settings/**",
+        "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-attach*.mjs",
+        "src/test/e2e/check-inline-values.mjs",
         "src/test/e2e/probe-severity-inline-values.mjs",
         "src/test/e2e/check-exception-settings.mjs"
       ]

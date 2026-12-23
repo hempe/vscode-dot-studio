@@ -46,9 +46,9 @@ jest.mock('../../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: {
         startFramework: async () => env.framework,
         startLaunchProfile: () => env.profile,
-        getStartupProject: () => env.startupProject,
     },
 }));
+jest.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
 
 // The shell that runs dotnet watch (its own tests: watchShell.spec.ts; sh on Linux and macOS, PowerShell on Windows; #66)
 jest.mock('../../../../../services/debug/hotReload/watchShell', () => ({

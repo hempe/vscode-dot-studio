@@ -10,12 +10,11 @@ const log = logger('StartupProject');
 export interface StartupSolution {
     readonly solutionPath: string;
     findSolutionProject(projectPath: string): SolutionProject | undefined;
-    refreshStartup(): Promise<void>;
 }
 
 /**
  * Set as Startup Project: writes the `Startup` configuration to launch.json (the source of truth) and, like Visual Studio, ends a
- * multi-project startup profile; then the solution reads its startup state again. `askForProfile`: pick the launch profile when
+ * multi-project startup profile; the write reads the startup state back (`startupState`), which tells the solution and the UI. `askForProfile`: pick the launch profile when
  * the project has several; otherwise `launchProfile` or the configured one. Throws for a project that is not in the solution.
  */
 export async function setStartupProject(solution: StartupSolution, projectPath: string, askForProfile = true, launchProfile?: string): Promise<void> {
@@ -30,9 +29,6 @@ export async function setStartupProject(solution: StartupSolution, projectPath: 
             // Like Visual Studio, a single startup project replaces a multi-project startup profile
             await StartupChoice.chooseSingle(solution.solutionPath);
         }
-        // The launch.json watcher updates the UI; the solution's own copy is read now
-        await solution.refreshStartup();
-
         log.debug(`Set startup project: ${projectPath} (${project.guid})`);
     } catch (error) {
         log.error('Error setting startup project:', error);

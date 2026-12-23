@@ -1,6 +1,6 @@
 jest.mock('vscode', () => ({}), { virtual: true });
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
+jest.mock('../../../../services/debug/startupState', () => ({ startupState: { project: () => null } }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
 
 import * as fs from 'fs';

@@ -48,7 +48,7 @@ jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ 
 jest.mock('../../../../services/entityFramework/efCommands', () => ({}));
 jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
+jest.mock('../../../../services/debug/startupState', () => ({ startupState: { project: () => null } }));
 
 import { waitFor } from '@testing-library/react';
 import { EfFormEnv, openEfForm } from '../../../../webview/providers/EfFormPanel';

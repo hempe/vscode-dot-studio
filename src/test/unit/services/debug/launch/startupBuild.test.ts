@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { parseStartupBuild, STARTUP_DEBUG_TYPES } from '../../../../../services/debug/launch/startupBuild';
+import { configurationProfileName, NO_STARTUP, parseStartupBuild, parseStartupState, sameStartup, STARTUP_DEBUG_TYPES } from '../../../../../services/debug/launch/startupBuild';
 
 const workspacePath = path.resolve('/ws');
 const app = path.resolve(workspacePath, 'App/App.csproj');
@@ -89,5 +89,42 @@ describe('parseStartupBuild', () => {
         expect(parseStartupBuild(twoStartups, prebuild, workspacePath)).toBeUndefined();
         const twoTasks = JSON.stringify({ tasks: [{ label: 'StartupPreBuild', args: ['build', 'A/A.csproj'] }, { label: 'StartupPreBuild', args: ['build', 'B/B.csproj'] }] });
         expect(parseStartupBuild(coreclr, twoTasks, workspacePath)?.projectPath).toBe(path.resolve(workspacePath, 'A/A.csproj'));
+    });
+});
+
+describe('parseStartupState', () => {
+    it('the startup project and framework of parseStartupBuild, with the launch profile of the Startup configuration', () => {
+        const withProfile = launch({ type: 'coreclr', request: 'launch', launchSettingsProfile: 'https' });
+        expect(parseStartupState(withProfile, prebuild, workspacePath)).toEqual({ projectPath: app, framework: 'net10.0', launchProfile: 'https', profileCompound: false });
+    });
+
+    it("an aspire configuration's profile is its launchProfile", () => {
+        expect(parseStartupState(launch({ type: 'aspire', launchProfile: 'http', launchSettingsProfile: 'no' }), prebuild, workspacePath).launchProfile).toBe('http');
+        expect(configurationProfileName({ type: 'coreclr', launchProfile: 'http' })).toBeUndefined();
+        expect(configurationProfileName(undefined)).toBeUndefined();
+    });
+
+    it('without launch.json: no startup state, tasks.json is not looked at', () => {
+        expect(parseStartupState(undefined, prebuild, workspacePath)).toEqual(NO_STARTUP);
+    });
+
+    it('a launch profile is read from a Startup of another debug type too (as the status bar did), the project is not', () => {
+        expect(parseStartupState(launch({ type: 'node', launchSettingsProfile: 'https' }), prebuild, workspacePath))
+            .toEqual({ ...NO_STARTUP, launchProfile: 'https' });
+    });
+
+    it('the Startup compound of a startup profile, not when launch.json has syntax errors', () => {
+        const compound = JSON.stringify({ configurations: [{ name: 'P: App', type: 'coreclr' }], compounds: [{ name: 'Startup', configurations: ['P: App'] }] });
+        expect(parseStartupState(compound, prebuild, workspacePath)).toEqual({ ...NO_STARTUP, profileCompound: true });
+        expect(parseStartupState(compound.slice(0, -1), prebuild, workspacePath).profileCompound).toBe(false);
+    });
+
+    it('sameStartup compares every part', () => {
+        const base = parseStartupState(coreclr, prebuild, workspacePath);
+        expect(sameStartup(base, { ...base })).toBe(true);
+        expect(sameStartup(base, { ...base, framework: 'net9.0' })).toBe(false);
+        expect(sameStartup(base, { ...base, launchProfile: 'x' })).toBe(false);
+        expect(sameStartup(base, { ...base, profileCompound: true })).toBe(false);
+        expect(sameStartup(base, { ...base, projectPath: null })).toBe(false);
     });
 });

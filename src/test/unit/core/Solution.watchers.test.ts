@@ -1,4 +1,4 @@
-// The Solution watches its own file and the workspace's .vscode/launch.json (review A1-12). An absolute path given to
+// The Solution watches its own file (review A1-12; launch.json and tasks.json are watched by the startup state). An absolute path given to
 // createFileSystemWatcher as a string is a glob: a folder named "Contoso [v2]" or "{copy}" never matches it (seen in VS Code with
 // check-watchers-paths.mjs), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
 // matches the file name only, whatever the folder is called.
@@ -90,11 +90,11 @@ describe('the Solution watches its files by folder and name', () => {
         }
     });
 
-    it('launch.json: a pattern on the workspace folder', async () => {
+    it('launch.json is not the solution\'s to watch: the startup state (debug\'s startupState) owns it', async () => {
         const solution = new Solution(path.join(dir, 'Contoso.slnx'));
         await solution.ready;
         try {
-            expect(patterns.map(target)).toContainEqual({ folder: dir, glob: '.vscode/launch.json' });
+            expect(patterns.map(target).filter(watched => /launch\.json/.test(String(watched.glob)))).toEqual([]);
         } finally {
             solution.dispose();
         }

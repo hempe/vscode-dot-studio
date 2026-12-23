@@ -58,6 +58,7 @@ jest.mock('../../../../../services/debug/launch/targetFramework', () =>
     require('../../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
+import { startupState } from '../../../../../services/debug/startupState';
 import { hasStartupProfileConfiguration } from '../../../../../services/debug/launch/launchFiles';
 import { StartupChoice } from '../../../../../services/debug/startupProfiles/startupChoice';
 import { defaultStartupProject, refreshStartup, selectStartupProfile } from '../../../../../services/debug/startupProfiles/startProfile';
@@ -175,7 +176,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
             options: { env: { MSBUILDTERMINALLOGGER: 'off' } },
         })]);
         expect(hasStartupProfileConfiguration()).toBe(true);
-        expect(DebugConfigService.getStartupProject()).toBeNull();
+        expect(startupState.project()).toBeNull();
 
         // Once, not on every refresh
         await refreshStartup();
@@ -255,7 +256,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         expect(text).toContain('// mine');
         expect(launchJson().compounds).toEqual([]);
         expect(launchJson().configurations).toEqual([{ ...single, launchSettingsProfile: 'https' }, expect.objectContaining({ name: 'Mine' })]);
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(tasksJson().tasks[0].args[1]).toBe(path.join('Api', 'Api.csproj'));
     }, 60000);
 
@@ -267,7 +268,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
 
         expect(launchJson().compounds).toEqual([]);
         expect(launchJson().configurations.map((config: any) => config.name)).toEqual(['Startup']);
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(StartupChoice.profileRef(solutionPath)).toEqual({ name: 'Both', source: 'shared' });
     }, 60000);
 
@@ -339,7 +340,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
             ['Single: Api', undefined], ['Both', '(current)'], ['Nothing', undefined],
         ]);
         expect(StartupChoice.activeProfileName(solutionPath)).toBeUndefined();
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(launchJson().configurations[0].launchSettingsProfile).toBe('http');
     }, 60000);
     it('a profile that goes away when no startup project was set before it: the first project that can start becomes the startup project', async () => {
@@ -363,7 +364,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
 
         expect(launchJson().compounds).toEqual([]);
         expect(launchJson().configurations.map((config: any) => config.name)).toEqual(['Startup']);
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(env.messages).toEqual([expect.stringContaining('F5 starts Api, the first project of the solution that can be started')]);
     }, 60000);
 

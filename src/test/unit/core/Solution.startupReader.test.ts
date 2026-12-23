@@ -1,5 +1,5 @@
 // The solution reads the startup project and the Startup configuration's framework through the reader SolutionService
-// hands it (wired in extension.ts to DebugConfigService): the model does not import debug (architecture findings #1)
+// hands it (wired in extension.ts to debug's startupState, which caches it): the model does not import debug (architecture findings #1)
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -80,20 +80,34 @@ describe('Solution with an injected startup reader', () => {
         return solution;
     };
 
-    it('getStartupProject returns what the reader says, read again on every call', async () => {
+    it('getStartupProject returns what the reader says, asked on every call (the reader caches it)', async () => {
         const opened = await open();
         expect(opened.getStartupProject()).toBe(path.join(dir, 'Web', 'Web.csproj'));
         startup.project = null;
         expect(opened.getStartupProject()).toBeNull();
     });
 
-    it('the active framework is the reader\'s once the solution is ready, and again after refreshStartup', async () => {
-        const opened = await open();
-        expect(opened.getActiveFramework()).toBe('net9.0');
+    it("the active framework is the reader's once the solution is ready", async () => {
+        const loading = new Solution(path.join(dir, 'App.slnx'), { startupReader: reader });
+        solution = loading;
+        const frameworkDuringLoad = loading.getActiveFramework();
+        await loading.ready;
+        expect(frameworkDuringLoad).toBeNull();
+        expect(loading.getActiveFramework()).toBe('net9.0');
         startup.framework = 'net8.0';
-        expect(opened.getActiveFramework()).toBe('net9.0');
-        await opened.refreshStartup();
-        expect(opened.getActiveFramework()).toBe('net8.0');
+        expect(loading.getActiveFramework()).toBe('net8.0');
+    });
+
+    it("a change of the reader's startup state is a change of the solution (the tree and panels listening to it look again)", async () => {
+        const listeners = new Set<() => void>();
+        const opened = await open({ startupReader: { ...reader, onDidChange: listener => { listeners.add(listener); return { dispose: () => listeners.delete(listener) }; } } });
+        let changes = 0;
+        opened.onDidChange(() => changes++);
+        listeners.forEach(listener => listener());
+        expect(changes).toBe(1);
+        opened.dispose();
+        solution = undefined;
+        expect(listeners.size).toBe(0);
     });
 
     it('its projects show the shared frameworks of the active framework', async () => {

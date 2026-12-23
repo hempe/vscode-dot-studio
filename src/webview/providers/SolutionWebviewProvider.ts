@@ -30,9 +30,8 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 import { IconThemeService } from '../../services/shared/iconThemeService';
 import { BuildConfiguration, solutionConfigurations, solutionPlatforms } from '../../services/build/buildConfiguration';
 import { StartupChoice } from '../../services/debug/startupProfiles/startupChoice';
-import { refreshStartup } from '../../services/debug/startupProfiles/startProfile';
 import { DebugConfigService } from '../../services/debug/debugConfigService';
-import { hasStartupProfileConfiguration } from '../../services/debug/launch/launchFiles';
+import { startupState } from '../../services/debug/startupState';
 import { FrameworkChoice } from '../../services/project/frameworkChoice';
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
@@ -547,14 +546,14 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             // Bring the startup configuration in line with the active configuration and the MSBuild
             // output path once per solution, e.g. when the configuration changed in another session
             StartupChoice.updateContext(solution.solutionPath);
-            void refreshStartup();
+            void startupState.invalidate('solution opened');
             void vscode.commands.executeCommand('shinobi.internal.refreshTests');
             // A project the startup profile names was added or removed: its launches follow (refreshes run one after another;
             // a refresh does not touch the solution file, so this does not loop)
-            this._solutionParseListener = solution.onDidParse(() => void refreshStartup());
+            this._solutionParseListener = solution.onDidParse(() => void startupState.invalidate('project list'));
             // TargetFrameworks of the startup project edited: F5 follows without a reload (GitHub issue #57)
-            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (hasStartupProfileConfiguration()
-                ? refreshStartup()
+            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (startupState.snapshot.profileCompound
+                ? startupState.invalidate('target frameworks')
                 : DebugConfigService.startupFrameworksChanged(projectPath, FrameworkChoice.get(solution.solutionPath))));
             this._solutionChangeListener = solution.onDidChange(() => {
                 log.debug('Solution changed (including launch.json), updating tree...');
