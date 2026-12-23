@@ -136,7 +136,7 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] project platforms`, as
         const cm = await findFrame(win, /Configuration Manager[\s\S]*App/, 40);
         check(`[${kind}] the tab opens on the fixture`, !!cm);
         if (!cm) return;
-        await checkEventually(`[${kind}] App's platform is Any CPU under Debug|Any CPU`, () => cm.getByLabel('App platform', { exact: true }).innerText(), value => /Any CPU/.test(value));
+        await checkEventually(`[${kind}] App's platform is Any CPU under Debug|Any CPU`, () => cm.getByLabel('App platform', { exact: true }).innerText({ timeout: 1000 }), value => /Any CPU/.test(value));
         check(`[${kind}] the solution builds App as Any CPU under Debug|x64 before`, appUnderDebugX64() === 'Any CPU', text());
 
         // <New...>: x64, copied from Any CPU, with "Create new solution platforms"
@@ -179,7 +179,7 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] project platforms`, as
         const removed = await waitForFileContent(csproj, /<Platforms>AnyCPU<\/Platforms>/, { seconds: 15 });
         check(`[${kind}] Remove leaves <Platforms>AnyCPU</Platforms> and drops the ARM64 property group`, removed.ok && !/ARM64/.test(removed.text) && /FROM_ANYCPU/.test(removed.text), removed.text);
         await checkEventually(`[${kind}] the solution builds App as Any CPU under Debug|x64 again`, appUnderDebugX64, value => value === 'Any CPU', { detail: () => text() });
-        await checkEventually(`[${kind}] the last platform cannot be removed`, () => edit.getByRole('button', { name: 'Remove Any CPU' }).isDisabled(), Boolean);
+        await checkEventually(`[${kind}] the last platform cannot be removed`, () => edit.getByRole('button', { name: 'Remove Any CPU' }).isDisabled({ timeout: 1000 }), Boolean);
         await edit.getByRole('button', { name: 'Close', exact: true }).click();
         await checkEventually(`[${kind}] Close closes the dialog`, () => edit.count(), n => n === 0);
     } finally { await vscode.close(); }
