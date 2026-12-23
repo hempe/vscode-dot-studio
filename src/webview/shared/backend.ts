@@ -1,4 +1,5 @@
-import { NuGetBackendCmd, SolutionBackendCmd } from '../../types/commands/backend';
+import { SolutionBackendCmd } from '../../types/commands/backend';
+import { NuGetBackendCmd } from '../../types/nugetManager';
 
 declare global {
     interface Window {

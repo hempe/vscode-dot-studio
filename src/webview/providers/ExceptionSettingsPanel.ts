@@ -5,9 +5,10 @@ import { CLR_EXCEPTIONS } from '../../services/debug/exceptionSettings/exception
 import { DEFAULT_SETTINGS, ExceptionSettings, isValidTypeName, withAll, withChoice } from '../../types/exceptionFilters';
 import { ExceptionBreakpoints } from '../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { ExceptionSettingsStore } from '../../services/debug/exceptionSettings/exceptionSettingsStore';
-import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
+import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState, exceptionSettingsRequests } from '../../types/exceptionSettings';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ExceptionSettingsPanel');
 
@@ -66,7 +67,7 @@ export class ExceptionSettingsPanel {
 
     private constructor(extensionUri: vscode.Uri) {
         this.host = new PanelHost({ viewType: 'shinobi.exceptionSettings', title: t('Exception Settings'), extensionUri, bundle: 'exception-settings', log });
-        this.host.onRequest((request: ExceptionSettingsRequest) => this.handle(request));
+        this.host.onRequest(exceptionSettingsRequests, (request: ExceptionSettingsRequest) => this.handle(request));
         this.host.register(
             ExceptionSettingsStore.onDidChange(() => void this.postState()),
             ExceptionBreakpoints.onDidChangeStoppedException(() => void this.postState()),
@@ -139,6 +140,9 @@ export class ExceptionSettingsPanel {
             case 'openBreakpoints':
                 await vscode.commands.executeCommand('workbench.debug.action.focusBreakpointsView');
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
         if (next) {
             await ExceptionSettingsStore.update(next);

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App, visibleRows } from '../../../../webview/error-list/App';
 import { ErrorListMessage, ErrorListRequest, ErrorListRow } from '../../../../types/errorList';
+import { errorListRequests } from '../../../../types/errorList';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const row = (severity: ErrorListRow['severity'], code: string, project: string, file: string, line: number, message = `${code} message`): ErrorListRow => ({
     id: `${file}:${line}:${code}`, severity, code, message, project, file, filePath: `/repo/${project}/${file}`, line, column: 1,
@@ -126,4 +128,17 @@ describe('visibleRows', () => {
         fireEvent.doubleClick(handle);
         expect(width()).toBe('110px');
     });
+});
+
+describe('the contract with ErrorListViewProvider', () => {
+    requestContract(errorListRequests, {
+        ready: { type: 'ready' },
+        clearScope: { type: 'clearScope' },
+        open: { type: 'open', filePath: '/repo/Api/Program.cs', line: 3, column: 7 },
+        toggle: { type: 'toggle', severity: 'warnings' },
+        openUrl: { type: 'openUrl', url: 'https://learn.microsoft.com/dotnet/csharp/misc/cs0103' },
+    });
+    pageContract<ErrorListMessage>({
+        rows: { type: 'rows', rows, filter: allShown, summary: { errors: 1, warnings: 2, infos: 1 }, hasSolution: true, scope: 'Api' },
+    }, () => { renderList(); });
 });

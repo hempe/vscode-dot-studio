@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/scaffold-wizard/App';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../../../types/scaffolding';
 import { IDENTITY_FILES, SCAFFOLDERS } from '../../../../services/scaffolding/scaffolders';
+import { scaffoldWizardRequests } from '../../../../types/scaffolding';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const init: ScaffoldInit = {
     projectName: 'Shop.Web',
@@ -243,4 +245,17 @@ describe('scaffold wizard', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(sent.pop()).toEqual({ type: 'cancel' });
     });
+});
+
+describe('the contract with ScaffoldWizardPanel', () => {
+    requestContract(scaffoldWizardRequests, {
+        ready: { type: 'ready' },
+        create: { type: 'create', request: { scaffolder: SCAFFOLDERS[0].id, name: 'OrdersController' } },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<ScaffoldWizardMessage>({
+        init: { type: 'init', payload: init },
+        busy: { type: 'busy', busy: true },
+        error: { type: 'error', message: 'The model is missing.' },
+    }, () => { renderWizard(); });
 });

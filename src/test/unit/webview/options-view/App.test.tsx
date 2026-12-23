@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/options-view/App';
 import type { OptionSetting, OptionsRequest, OptionsState } from '../../../../types/options';
+import { optionsRequests, OptionsMessage } from '../../../../types/options';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const SETTINGS: OptionSetting[] = [
     {
@@ -165,4 +167,18 @@ describe('Options App', () => {
         send({ type: 'state', state: state(SETTINGS.map(setting => setting.key.endsWith('location') ? { ...setting, inspect: { defaultValue: 'sidebar', globalValue: 'explorer', workspaceValue: 'sidebar' } } : setting)) });
         expect(screen.getByText('The workspace settings override this value.')).toBeTruthy();
     });
+});
+
+describe('the contract with OptionsPanel', () => {
+    requestContract(optionsRequests, {
+        ready: { type: 'ready' },
+        set: { type: 'set', key: 'shinobi.nuget.includePrerelease', value: true, scope: 'user' },
+        reset: { type: 'reset', key: 'shinobi.nuget.includePrerelease', scope: 'workspace' },
+        openSettings: { type: 'openSettings', key: 'shinobi.nuget.packageSources' },
+        openSettingsJson: { type: 'openSettingsJson', scope: 'user' },
+    });
+    pageContract<OptionsMessage>({
+        state: { type: 'state', state: state() },
+        error: { type: 'error', message: 'The setting could not be written.' },
+    }, () => { setup(); send({ type: 'state', state: state() }); });
 });

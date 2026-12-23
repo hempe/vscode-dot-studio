@@ -1,5 +1,7 @@
 // The contract between a webview and its provider: every message type of the webview's union reaches a handler (finding #15)
+import { act } from '@testing-library/react';
 import { setLogSink } from '../../../core/logger';
+import { MessageSchema, parseMessage } from '../../../types/messageSchema';
 
 type Message = { readonly type: string };
 
@@ -70,5 +72,62 @@ export function contractTest<M extends Message, Receiver>(options: ContractOptio
         const lines = await logged(() => send(options.foreign));
         expect(lines.some(line => unknown.test(line) && line.includes(options.foreign.type))).toBe(true);
         expect(posted().slice(before)).toEqual([]);
+    });
+}
+
+/** One message per type of the union `M`: a type missing here is a compile error */
+export type Samples<M extends Message> = { readonly [K in M['type']]: Extract<M, { readonly type: K }> };
+
+/** The messages of a provider's contract, for `requestContract` */
+export function samplesOf<M extends Message, Receiver>(contract: Contract<M, Receiver>): Samples<M> {
+    return Object.fromEntries(Object.entries(contract).map(([type, entry]) => [type, (entry as { message: unknown }).message])) as Samples<M>;
+}
+
+/**
+ * Webview → extension: the contract's schema (what the provider lets through to its switch, whose `assertNever` makes a
+ * missing case a compile error) takes every message of the page's union, and refuses an unknown type or a field of the
+ * wrong kind. Call it inside a `describe`.
+ */
+export function requestContract<M extends Message>(schema: MessageSchema<M>, samples: Samples<M>): void {
+    const types = Object.keys(samples) as M['type'][];
+
+    it.each(types)('%s passes the contract', type => {
+        expect(parseMessage(samples[type], schema)).toEqual({ message: samples[type] });
+    });
+
+    it('a field of the wrong kind, a missing one or a type the page does not send is refused', () => {
+        const wrong = Symbol('wrong kind');
+        for (const type of types) {
+            const sample = samples[type] as unknown as Record<string, unknown>;
+            for (const field of Object.keys(sample).filter(key => key !== 'type')) {
+                const check = (schema[type] as Record<string, (value: unknown) => boolean>)[field];
+                if (check(wrong)) {
+                    continue; // a field the contract leaves to the handler (is.unknown)
+                }
+                expect(parseMessage({ ...sample, [field]: wrong }, schema).problem).toContain(`field ${field} `);
+                if (!check(undefined)) {
+                    const { [field]: _left, ...without } = sample;
+                    expect(parseMessage(without, schema).problem).toContain(`field ${field} `);
+                }
+            }
+        }
+        expect(parseMessage({ type: 'sentByNoPage', payload: {} }, schema).problem).toBe('Unknown message type: sentByNoPage');
+    });
+}
+
+/**
+ * Extension → webview: the page (`open` renders it) takes every message of its union without an error. That it has a
+ * handler for each type is checked by the compiler (useHostMessages); this sees that the handlers run on what the host sends.
+ */
+export function pageContract<M extends Message>(samples: Samples<M>, open: () => void): void {
+    it.each(Object.keys(samples))('%s is taken by the page', type => {
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            open();
+            act(() => { window.dispatchEvent(new MessageEvent('message', { data: samples[type as M['type']] })); });
+            expect(errors).not.toHaveBeenCalled();
+        } finally {
+            errors.mockRestore();
+        }
     });
 }

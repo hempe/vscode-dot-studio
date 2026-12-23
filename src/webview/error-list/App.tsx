@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListSummary } from '../../types/errorList';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ErrorListApi {
     postMessage(message: ErrorListRequest): void;
@@ -108,16 +109,11 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     const [widths, setWidths] = useState<Partial<Record<Column, number>>>({});
     const [excluded, setExcluded] = useState<Partial<Record<FilterColumn, Set<string>>>>({});
 
+    useHostMessages<ErrorListMessage>({
+        rows: ({ rows, filter, summary, hasSolution, scope }) => setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) }),
+    });
     useEffect(() => {
-        const listener = (event: MessageEvent<ErrorListMessage>) => {
-            if (event.data.type === 'rows') {
-                const { rows, filter, summary, hasSolution, scope } = event.data;
-                setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) });
-            }
-        };
-        window.addEventListener('message', listener);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     const rows = useMemo(() => data ? visibleRows(data.rows, data.filter, search, excluded, sort) : [], [data, search, excluded, sort]);

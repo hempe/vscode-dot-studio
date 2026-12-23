@@ -47,7 +47,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
 import { runEfForm } from '../../../../services/entityFramework/efCommands';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { startupState } from '../../../../services/debug/startupState';

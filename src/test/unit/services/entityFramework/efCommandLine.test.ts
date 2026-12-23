@@ -1,5 +1,5 @@
 import { commandLine, efCoreArgs, ef6Args, Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
 const core = (values: Partial<EfFormValues>): EfFormValues => ({ ...EMPTY_VALUES, project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', ...values });
 const target = ['--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj'];

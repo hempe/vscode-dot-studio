@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 /** Messages of the Configure Startup Projects tab; browser-safe (no vscode, no Node imports) */
 
 export type StartupProjectAction = 'None' | 'Start' | 'StartWithoutDebugging';
@@ -54,3 +56,15 @@ export type StartupProjectsRequest =
 export type StartupProjectsMessage =
     | { type: 'state'; state: StartupProjectsState }
     | { type: 'error'; message: string };
+
+/** The tab's requests as `StartupProjectsPanel` checks them where they arrive (see messageSchema.ts); the rows of a profile are checked by the panel */
+export const startupProjectsRequests: MessageSchema<StartupProjectsRequest> = {
+    ready: {},
+    useSingle: {},
+    setSingle: { project: is.string },
+    applyProfile: {
+        original: is.optional(is.object<{ name: string; shared: boolean }>({ name: is.string, shared: is.boolean })),
+        profile: is.object<{ name: string; shared: boolean; projects: readonly unknown[] }>({ name: is.string, shared: is.boolean, projects: is.array(is.unknown) }),
+    },
+    deleteProfile: { name: is.string, shared: is.boolean },
+};

@@ -159,8 +159,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
 import { filterHash } from '../../../../services/solution/solutionFilter';
-import { SolutionBackendCmd } from '../../../../types/commands/backend';
-import { Contract, contractTest } from '../../helpers/contractTest';
+import { SolutionBackendCmd, solutionBackendSchema } from '../../../../types/commands/backend';
+import { Contract, contractTest, logged, requestContract, samplesOf } from '../../helpers/contractTest';
 
 const fileA = NodeIdService.generateFileId('/repo/App/A.cs', '/repo/App/App.csproj');
 const fileB = NodeIdService.generateFileId('/repo/App/B.cs', '/repo/App/App.csproj');
@@ -894,6 +894,28 @@ describe('the contract with the tree (every message of SolutionBackendCmd has a 
             return { receiver: opened, send: message => opened.view.send(message), posted: () => opened.view.posted };
         },
         foreign: { type: 'installPackage' },
+    });
+
+    describe('checked where it arrives', () => {
+        requestContract(solutionBackendSchema, samplesOf(contract));
+
+        it('a message with a payload the contract does not allow is logged and reaches no handler', async () => {
+            const { view } = await loaded();
+            const before = view.posted.length;
+            const lines = await logged(async () => {
+                await view.send({ type: 'projectAction', payload: { action: 'formatDisk', nodeId: projectId } });
+                await view.send({ type: 'projectAction', payload: { action: 'build' } });
+                await view.send({ type: 'expandNode', payload: { nodeId: 42 } });
+                await view.send({ type: 'moveNodes', payload: { nodeIds: fileA, targetNodeId: projectId } });
+                await view.send({ type: 'toolbarAction', payload: { action: 'rm -rf' } });
+            });
+            expect(lines.filter(line => /ignored: its field payload/.test(line))).toHaveLength(5);
+            expect(mockActions.handleProjectAction).not.toHaveBeenCalled();
+            expect(mockExpansion.handleExpandNode).not.toHaveBeenCalled();
+            expect(mockActions.moveNodes).not.toHaveBeenCalled();
+            expect(mockExecuted.filter(args => String(args[0]).startsWith('shinobi.solution.'))).toEqual([]);
+            expect(view.posted.slice(before)).toEqual([]);
+        });
     });
 });
 

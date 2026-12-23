@@ -1,5 +1,5 @@
 import { LateSources, LocalNuGetPackage, ManagedSource, PackageAdvisories, ProjectInfo } from '../../types/nuget';
-import { NuGetUiCmd, NuGetViewData } from '../../types/commands/ui';
+import { NuGetUiCmd, NuGetViewData } from '../../types/nugetManager';
 import { t } from '../shared/i18n';
 import { ensureArray } from './shared';
 import { OpenAt } from './openAt';

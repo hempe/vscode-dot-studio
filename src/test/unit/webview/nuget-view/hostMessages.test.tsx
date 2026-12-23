@@ -1,6 +1,6 @@
 // The NuGet manager webview fed the messages the extension sends: every type of NuGetUiCmd shows in the manager
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { NuGetUiCmd } from '../../../../types/commands/ui';
+import { NuGetUiCmd } from '../../../../types/nugetManager';
 
 // vscrui is ESM only: plain stand-ins
 jest.mock('vscrui', () => {

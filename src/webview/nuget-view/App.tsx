@@ -20,7 +20,7 @@ import { LocalNuGetPackage, PackageAdvisory } from '../../types/nuget';
 import { advisoryAcrossVersions, passesAdvisoryFilter } from './advisoryView';
 import { mappedSources } from '../../services/nuget/packageSourceMapping';
 import { VersionUtils } from '../../services/shared/versionUtils';
-import { NuGetUiCmd } from '../../types/commands/ui';
+import { NuGetUiCmd } from '../../types/nugetManager';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
 import { openAtTarget } from './openAt';
 import { withSourceVersions } from './sourceVersions';
@@ -119,7 +119,7 @@ export const App: React.FC = () => {
 
     // The extension's messages go to the reducer (dependencyPaths goes to ProjectList)
     const toReducer = (message: NuGetUiCmd) => dispatch({ type: 'host', message });
-    useHostMessages<NuGetUiCmd>({
+    useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths'>>({
         nugetOpenAt: toReducer,
         nugetData: message => {
             // One request for the advisories for a burst of data messages (an install sends several)

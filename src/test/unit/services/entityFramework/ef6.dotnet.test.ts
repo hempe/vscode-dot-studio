@@ -14,7 +14,7 @@ jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefin
 import { ef6InvocationFor } from '../../../../services/entityFramework/efCommands';
 import { ef6Args } from '../../../../services/entityFramework/efCommandLine';
 import { parseEf6Script } from '../../../../services/entityFramework/ef6Tool';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
 jest.setTimeout(600_000);
 

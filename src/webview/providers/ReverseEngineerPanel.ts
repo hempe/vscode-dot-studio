@@ -7,7 +7,7 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { privateTempDir } from '../../core/privateTemp';
 import { PanelHost } from './panelHost';
-import { ReverseEngineerInit, ReverseEngineerMessage, ReverseEngineerRequest } from '../../types/reverseEngineer';
+import { ReverseEngineerInit, ReverseEngineerMessage, ReverseEngineerRequest, reverseEngineerRequests } from '../../types/reverseEngineer';
 import {
     EF_PROVIDERS, EF_PROVIDER_NAMES, EFCPT_COMMAND, EFCPT_TOOL, EfProvider, defaultOptions, optionsFromConfig, selectionFromConfig, sqliteConnectionString, suggestContextName,
 } from '../../types/efptConfig';
@@ -23,6 +23,7 @@ import { NamespaceService } from '../../services/code/namespaceService';
 import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
 import { featureContext } from '../../features/loaders';
 import { scaffoldDeps } from './ScaffoldWizardPanel';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ReverseEngineer');
 
@@ -214,7 +215,7 @@ export async function openReverseEngineer(extensionUri: vscode.Uri, project: str
         await post({ type: 'busy', busy: false });
     };
 
-    panel.onRequest(async (message: ReverseEngineerRequest) => {
+    panel.onRequest(reverseEngineerRequests, async (message: ReverseEngineerRequest) => {
         switch (message.type) {
             case 'ready':
                 try {
@@ -263,6 +264,9 @@ export async function openReverseEngineer(extensionUri: vscode.Uri, project: str
             case 'cancel':
                 panel.dispose();
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(message, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     });
 }

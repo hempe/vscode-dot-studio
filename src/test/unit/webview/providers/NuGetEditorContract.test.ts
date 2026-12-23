@@ -50,11 +50,11 @@ jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new 
 }));
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
-import { NuGetBackendCmd } from '../../../../types/commands/backend';
+import { NuGetBackendCmd, nugetBackendSchema } from '../../../../types/nugetManager';
 import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { readPackageGraphs } from '../../../../services/nuget/packageGraph';
-import { Contract, contractTest } from '../../helpers/contractTest';
+import { Contract, contractTest, logged, requestContract, samplesOf } from '../../helpers/contractTest';
 
 /** An editor of the solution's manager; its listeners are counted on channels named after it */
 async function openEditor(provider: NuGetCustomEditorProvider, name = 'editor') {
@@ -127,6 +127,22 @@ describe('the contract with the manager (every message of NuGetBackendCmd has a 
             return { receiver: undefined, send, posted: () => webview.postMessage.mock.calls.map(([message]: unknown[]) => message) };
         },
         foreign: { type: 'moveNodes' },
+    });
+
+    describe('checked where it arrives', () => {
+        requestContract(nugetBackendSchema, samplesOf(contract));
+
+        it('a message with a payload the contract does not allow is logged and reaches no handler', async () => {
+            const { send } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
+            jest.clearAllMocks();
+            const lines = await logged(async () => {
+                await send({ type: 'installPackage', payload: { package: 'Serilog', projects: [], version: '1.0.0', includePrerelease: false } });
+                await send({ type: 'searchPackages', payload: { query: 7 } });
+                await send({ type: 'removeSource' });
+            });
+            expect(lines.filter(line => /ignored: its field payload/.test(line))).toHaveLength(3);
+            expect(Object.values(mockHandlers).filter(handler => handler.mock.calls.length > 0)).toEqual([]);
+        });
     });
 });
 

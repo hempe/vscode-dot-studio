@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 /** A template option (template.json parameter) under its `dotnet new` CLI name */
 export interface TemplateOption {
     /** CLI name without dashes, e.g. `use-controllers` */
@@ -71,3 +73,14 @@ export type WizardMessage =
     | { readonly type: 'busy'; readonly busy: boolean }
     | { readonly type: 'folderPicked'; readonly path: string }
     | { readonly type: 'error'; readonly message: string };
+
+/** The wizard's requests as `TemplateWizardPanel` checks them where they arrive (see messageSchema.ts) */
+export const wizardRequests: MessageSchema<WizardRequest> = {
+    ready: {},
+    create: {
+        templateId: is.string, name: is.string, location: is.optional(is.string), values: is.record(is.either(is.string, is.boolean)),
+        solutionName: is.optional(is.string), sameDirectory: is.optional(is.boolean),
+    },
+    browseFolder: { current: is.string },
+    cancel: {},
+};

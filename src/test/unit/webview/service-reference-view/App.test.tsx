@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/service-reference-view/App';
 import { ServiceReferenceConfigInit, ServiceReferenceConfigRequest } from '../../../../types/serviceReferenceConfig';
 import { ServiceReferenceSettings } from '../../../../types/serviceReferenceOptions';
+import { serviceReferenceConfigRequests, ServiceReferenceConfigMessage } from '../../../../types/serviceReferenceConfig';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const settings = (change: Partial<ServiceReferenceSettings> = {}): ServiceReferenceSettings => ({
     address: 'Cards.wsdl', namespace: 'Client.Cards', internalAccess: false, sync: false, messageContract: false,
@@ -185,4 +187,19 @@ describe('Configure Service Reference App', () => {
         send({ type: 'error', message: 'ConnectedService.json could not be read' });
         expect(screen.getByRole('alert').textContent).toBe('ConnectedService.json could not be read');
     });
+});
+
+describe('the contract with ServiceReferenceConfigPanel', () => {
+    requestContract(serviceReferenceConfigRequests, {
+        ready: { type: 'ready' },
+        browse: { type: 'browse' },
+        save: { type: 'save', settings: settings() },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<ServiceReferenceConfigMessage>({
+        init: { type: 'init', payload: init() },
+        browsed: { type: 'browsed', path: '/repo/Service.wsdl' },
+        busy: { type: 'busy', busy: true },
+        error: { type: 'error', message: 'dotnet-svcutil failed.' },
+    }, () => { setup(); });
 });

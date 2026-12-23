@@ -12,15 +12,16 @@ import { logger } from '../../core/logger';
 import { NuGetWebview } from './views/NuGetWebview';
 import { sendToNuGetUi } from './post';
 import { dependencyPaths, readPackageGraphs } from '../../services/nuget/packageGraph';
-import { NuGetBackendCmd } from '../../types/commands/backend';
+import { NuGetBackendCmd, nugetBackendSchema } from '../../types/nugetManager';
+import { receive } from '../../types/messageSchema';
 import { assertNever } from '../../core/assertNever';
-import type { NuGetViewData } from '../../types/commands/ui';
+import type { NuGetViewData } from '../../types/nugetManager';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
 import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
-import type { NugetOpenAtCmd } from '../../types/commands/ui';
+import type { NugetOpenAtCmd } from '../../types/nugetManager';
 import { setUpdatesBlocked, solutionProjectStates } from '../../services/nuget/centralPackageOperations';
 
 type OpenAt = NugetOpenAtCmd['payload'];
@@ -158,8 +159,8 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
 
         webviewPanel.webview.html = NuGetWebview.getHtmlForWebview(this._extensionUri, webviewPanel.webview, Settings.nugetIncludePrerelease());
 
-        // Handle messages from the webview
-        listeners.push(webviewPanel.webview.onDidReceiveMessage(
+        // Handle messages from the webview (a message its contract does not allow is logged and dropped)
+        listeners.push(webviewPanel.webview.onDidReceiveMessage(receive(nugetBackendSchema, problem => log.warn(problem),
             (message: NuGetBackendCmd) => {
                 if (message.type === 'getNuGetData') {
                     entry.includePrerelease = message.payload.includePrerelease;
@@ -171,7 +172,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                 }
                 return this._handleMessage(message, context, webviewPanel.webview);
             }
-        ));
+        )));
 
         // Send initial data when webview is ready
         void this._updateWebview(webviewPanel.webview, context, false);

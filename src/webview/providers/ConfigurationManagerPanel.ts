@@ -8,7 +8,7 @@ import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { parseProjectConfigurations } from '../../parsers/projectConfigurations';
 import { readConfigurationModel, renderConfigurationModel } from '../../services/build/configurationManager/configurationManager';
 import { applyRequest } from '../../services/build/configurationManager/requests';
-import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState } from '../../types/configurationManager';
+import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState, configurationManagerRequests } from '../../types/configurationManager';
 import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import { t } from '../../core/i18n';
@@ -46,7 +46,7 @@ export class ConfigurationManagerPanel {
 
     private constructor(extensionUri: vscode.Uri) {
         this.host = new PanelHost({ viewType: 'shinobi.configurationManager', title: t('Configuration Manager'), extensionUri, bundle: 'configuration-view', log });
-        this.host.onRequest((request: ConfigurationManagerRequest) => this.handle(request), (request, error) => {
+        this.host.onRequest(configurationManagerRequests, (request: ConfigurationManagerRequest) => this.handle(request), (request, error) => {
             // The temporary solution was not saved: the grid shows the unchanged solution again
             if (isSaveCancelled(error)) {
                 void this.postState();

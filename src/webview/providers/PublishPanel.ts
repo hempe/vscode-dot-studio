@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
-import { PublishInit, PublishMessage, PublishRequest } from '../../types/publish';
+import { PublishInit, PublishMessage, PublishRequest, publishRequests } from '../../types/publish';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import {
@@ -16,6 +16,7 @@ import { extractTargetFrameworks } from '../../services/debug/launch/targetFrame
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
 import { runTask } from '../../services/build/runTask';
 import { t } from '../../core/i18n';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('PublishPanel');
 
@@ -48,7 +49,7 @@ export class PublishPanel {
     private constructor(private readonly projectPath: string, extensionUri: vscode.Uri, private readonly state: vscode.Memento) {
         this.projectName = path.basename(projectPath, path.extname(projectPath));
         this.host = new PanelHost({ viewType: 'shinobi.publish', title: t('Publish: {0}', this.projectName), extensionUri, bundle: 'publish-view', log });
-        this.host.onRequest((request: PublishRequest) => this.handle(request));
+        this.host.onRequest(publishRequests, (request: PublishRequest) => this.handle(request));
     }
 
     private post(message: PublishMessage): Thenable<boolean> {
@@ -310,6 +311,9 @@ export class PublishPanel {
                 }
                 break;
             }
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     }
 }

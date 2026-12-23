@@ -53,12 +53,12 @@ The extension bundle is split: activation loads only `out/extension.js` (tree, s
 
 ### Webview ⇄ extension messaging
 
-Messages are discriminated unions keyed by `type` with a `payload`:
-- `src/types/commands/backend.ts` — webview → extension, one union per webview: `SolutionBackendCmd` (e.g. `getSolutionData`, `projectAction`, `expandNode`) and `NuGetBackendCmd`; the webviews send with `sendToSolutionBackend` / `sendToNuGetBackend` (`webview/shared/backend.ts`).
-- `src/types/commands/ui.ts` — extension → webview: `SolutionUiCmd` and `NuGetUiCmd`, posted with `sendToSolutionUi` / `sendToNuGetUi` (`providers/post.ts`) and received in the React apps with `useHostMessages` (`webview/shared/useHostMessages.ts`).
-- `src/types/commands/project-action.ts` — `projectAction` sub-actions.
+Each webview has one contract file in `src/types/`: a union of what its page sends, a union of what it is sent (discriminated by `type`), and the schema of the first:
+- Solution Explorer: `types/commands/backend.ts` (`SolutionBackendCmd`, `solutionBackendSchema`; the `projectAction` sub-actions and their schema in `commands/project-action.ts`) and `types/commands/ui.ts` (`SolutionUiCmd`); sent with `sendToSolutionBackend` (`webview/shared/backend.ts`) and `sendToSolutionUi` (`providers/post.ts`).
+- NuGet manager: `types/nugetManager.ts` (`NuGetBackendCmd`, `NuGetUiCmd`, `nugetBackendSchema`); `sendToNuGetBackend` / `sendToNuGetUi`.
+- The tabs, the Error List and the resource editor: `types/<feature>.ts` (`XRequest`, `XMessage`, `xRequests`), e.g. `types/publish.ts`, `types/efForm.ts`.
 
-Providers in `src/webview/providers/` (`SolutionWebviewProvider`, `NuGetCustomEditorProvider`) switch on `message.type` with `default: assertNever(message, ...)`, so a message type without a case does not compile; HTML shells are in `providers/views/`. When adding a message, add the type to its webview's union and handle it on both sides; the contract tests (`src/test/unit/helpers/contractTest.ts`) send one message of every type.
+What a page sends is checked where it arrives: the schema (`types/messageSchema.ts`, `MessageSchema<XRequest>`, an entry per type and a check per field, both compile errors when missing) drops an unknown type or a field of the wrong kind with a log line, so a handler never sees one. The tabs pass it to `PanelHost.onRequest(schema, handle)`, the others wrap their listener in `receive(schema, ...)`. Providers switch on `type` with `default: assertNever(message, ...)`, so a type without a case does not compile. Pages receive through `useHostMessages<XMessage>({...})` (`webview/shared/useHostMessages.ts`), which needs a handler for every type. HTML shells are in `providers/views/`. When adding a message, add it to the union, the schema and both sides; the contract tests (`src/test/unit/helpers/contractTest.ts`: `contractTest` for the two providers, `requestContract` and `pageContract` in each page's App test) take one message of every type.
 
 The editor tabs (`providers/*Panel.ts`: Properties, Publish, Options, the wizards, ...) are built on `providers/panelHost.ts`: `PanelHost` makes the tab in the form shell (`views/PanelWebview.ts`), answers its requests (`onRequest`; a failure is shown on the page) and disposes what is `register`ed when the tab closes; `OpenPanels` keeps one tab per key, `followActiveSolution` follows Open Solution. `panelHost.test.ts` fails when a panel makes its tab by hand.
 

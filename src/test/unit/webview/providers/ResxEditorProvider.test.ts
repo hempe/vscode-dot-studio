@@ -273,7 +273,7 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
 
     it('an edit of the opened file itself is not touched twice', async () => {
         const g = group();
-        g.receive({ type: 'setValue', name: 'Hello', value: 'Hi' });
+        g.receive({ type: 'setValue', name: 'Hello', culture: '', value: 'Hi' });
         await edited(g);
 
         expect(g.edits[0].replaces.every(replace => replace.uri === g.opened.uri)).toBe(true);

@@ -14,7 +14,8 @@ import { SolutionWebView } from './views/SolutionWebview';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 import { NodeIdString } from '../../types/nodeId';
 import { sendToSolutionUi } from './post';
-import { SolutionBackendCmd } from '../../types/commands/backend';
+import { SolutionBackendCmd, solutionBackendSchema } from '../../types/commands/backend';
+import { receive } from '../../types/messageSchema';
 import { assertNever } from '../../core/assertNever';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
@@ -165,7 +166,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         // The listeners of this view go with it: the view is resolved twice (sidebar and secondary sidebar) and again after
         // a move, and disposing an older view must not drop the listeners of one resolved after it (#129)
         const listeners: vscode.Disposable[] = [];
-        listeners.push(webviewView.webview.onDidReceiveMessage((message: SolutionBackendCmd) => this._handleMessage(message)));
+        listeners.push(webviewView.webview.onDidReceiveMessage(receive(solutionBackendSchema, problem => log.warn(problem), message => this._handleMessage(message))));
 
         // A hidden view can't have focus, so stop keyboard shortcuts from targeting it
         listeners.push(webviewView.onDidChangeVisibility(() => {

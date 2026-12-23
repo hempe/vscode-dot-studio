@@ -1,4 +1,4 @@
-import { EMPTY_VALUES, EfFormCommand, EfFormValues, EfTool, INITIAL } from '../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormCommand, EfFormValues, EfTool, INITIAL } from '../../types/efForm';
 
 // What the Entity Framework form starts with and what it keeps for next time (workspace state, per solution). The connection
 // string is kept apart, in VS Code's secret storage (it can hold a password).

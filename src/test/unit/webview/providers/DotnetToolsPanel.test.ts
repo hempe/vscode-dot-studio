@@ -177,8 +177,8 @@ describe('Manage .NET Tools', () => {
     });
 
     it('search answers with the results or with the error, under the request\'s id', async () => {
-        await panel.receive({ type: 'search', query: 'ef', requestId: 1 });
-        await panel.receive({ type: 'search', query: 'bad', requestId: 2 });
+        await panel.receive({ type: 'search', query: 'ef', source: '', requestId: 1 });
+        await panel.receive({ type: 'search', query: 'bad', source: '', requestId: 2 });
         expect(panel.posted).toEqual([
             { type: 'searchResults', requestId: 1, results: [{ id: 'ef' }] },
             { type: 'searchResults', requestId: 2, results: [], error: 'feed down' },

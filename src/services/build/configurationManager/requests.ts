@@ -1,4 +1,5 @@
 import { ConfigurationManagerRequest } from '../../../types/configurationManager';
+import { assertNever } from '../../../core/assertNever';
 import {
     addConfiguration, addPlatform, ConfigurationModel, removeConfiguration, removePlatform, renameConfiguration, renamePlatform, setMapping,
 } from './model';
@@ -13,6 +14,13 @@ export function applyRequest(model: ConfigurationModel, request: ConfigurationMa
         case 'addPlatform': return addPlatform(model, request.name, request.copyFrom, projects);
         case 'renamePlatform': return renamePlatform(model, request.from, request.to, projects);
         case 'removePlatform': return removePlatform(model, request.name);
-        default: return model;
+        // Not edits of the solution file
+        case 'ready':
+        case 'setActive':
+            return model;
+        default:
+            // A new request without its case does not compile
+            assertNever(request, () => undefined);
+            return model;
     }
 }

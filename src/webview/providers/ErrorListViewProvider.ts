@@ -5,9 +5,14 @@ import { DiagnosticScope, inScope } from '../../services/diagnostics/diagnostics
 import { buildErrorRows, summarizeErrorList } from '../../services/diagnostics/errorList';
 import { affectsSeverityFilter, readSeverityFilter, toggleSeverity } from '../../services/diagnostics/diagnosticsFilter';
 import { SolutionService } from '../../services/solution/solutionService';
-import { ErrorListMessage, ErrorListRequest } from '../../types/errorList';
+import { ErrorListMessage, ErrorListRequest, errorListRequests } from '../../types/errorList';
+import { receive } from '../../types/messageSchema';
 import { ErrorListWebview } from './views/ErrorListWebview';
 import { t } from '../../core/i18n';
+import { logger } from '../../core/logger';
+import { assertNever } from '../../core/assertNever';
+
+const log = logger('ErrorListViewProvider');
 
 export const ERROR_LIST_VIEW = 'shinobi.errorList';
 
@@ -35,7 +40,7 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
         this._view = view;
         view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this._extensionUri, 'out', 'webview')] };
         view.webview.html = ErrorListWebview.getHtmlForWebview(this._extensionUri, view.webview);
-        view.webview.onDidReceiveMessage((request: ErrorListRequest) => this._handle(request), undefined, this._disposables);
+        view.webview.onDidReceiveMessage(receive(errorListRequests, problem => log.warn(problem), (request: ErrorListRequest) => this._handle(request)), undefined, this._disposables);
         this._updateBadge();
     }
 
@@ -87,6 +92,9 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
                     await vscode.env.openExternal(vscode.Uri.parse(request.url));
                 }
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     }
 

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TemplateOption, WizardInit, WizardMessage, WizardRequest, WizardTemplate } from '../../types/templateWizard';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { ButtonBar, WizardChooser, WizardRow } from '../shared/Wizard';
 
 export interface WizardApi {
@@ -125,32 +126,27 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
     // Set when a create request is sent, before the host's `busy` message arrives: Enter and the button can fire again until then
     const submitted = useRef(false);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<WizardMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    setInit(message.payload);
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    if (!message.busy) {
-                        submitted.current = false;
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    submitted.current = false;
-                    break;
-                case 'folderPicked':
-                    setLocation(message.path);
-                    setLocationEdited(true);
-                    break;
+    useHostMessages<WizardMessage>({
+        init: message => {
+            setInit(message.payload);
+        },
+        busy: message => {
+            setBusy(message.busy);
+            if (!message.busy) {
+                submitted.current = false;
             }
-        };
-        window.addEventListener('message', listener);
+        },
+        error: message => {
+            setError(message.message);
+            submitted.current = false;
+        },
+        folderPicked: message => {
+            setLocation(message.path);
+            setLocationEdited(true);
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     const projectLocation = (projectName: string) => init?.newSolution ? init.location

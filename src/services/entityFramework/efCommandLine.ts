@@ -1,5 +1,5 @@
 import { upperCaseDrive } from '../../core/windowsPath';
-import { EfFormCommand, EfFormValues, takesConnection } from '../../types/commands/efForm';
+import { EfFormCommand, EfFormValues, takesConnection } from '../../types/efForm';
 
 // The command lines of the Entity Framework form: what Run starts (a process, no shell) and what the form shows to copy.
 

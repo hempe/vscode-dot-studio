@@ -9,9 +9,10 @@ import { globLiteral } from '../../services/shared/globLiteral';
 import { FilePropertiesService } from '../../services/project/items/filePropertiesService';
 import { sameFile } from '../../services/project/items/itemPaths';
 import type { WriteResult } from '../../services/project/properties/projectPropertiesService';
-import { ITEM_TYPE_TAG, type FilePropertiesMessage, type FilePropertiesRequest, type FilePropertiesState } from '../../types/fileProperties';
+import { ITEM_TYPE_TAG, type FilePropertiesMessage, type FilePropertiesRequest, type FilePropertiesState, filePropertiesRequests } from '../../types/fileProperties';
 import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('FilePropertiesPanel');
 
@@ -53,7 +54,8 @@ export class FilePropertiesPanel {
             column: vscode.ViewColumn.Beside,
         });
         // The handler answers its own failures (writeResult)
-        this.host.onRequest((request: FilePropertiesRequest) => this.handle(request));
+        // handle() answers a failure itself (writeResult); the page has no error message
+        this.host.onRequest(filePropertiesRequests, (request: FilePropertiesRequest) => this.handle(request), 'log');
         this.host.register(
             BuildConfiguration.onDidChange(() => this.reevaluate()),
             { dispose: () => clearTimeout(this.evaluationTimer) },
@@ -174,6 +176,10 @@ export class FilePropertiesPanel {
                 return this.service.setItemType(request.itemType);
             case 'setMetadata':
                 return this.service.setMetadata(request.name, request.value);
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
+                return undefined;
         }
     }
 }

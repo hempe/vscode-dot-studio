@@ -4,6 +4,7 @@ import { TabPanels } from './components/TabPanels';
 import { Select } from '../shared/Select';
 import { LoadingBar } from '../shared/LoadingBar';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { VersionUtils } from '../../services/shared/versionUtils';
 import { toolCommandLine } from '../../services/tools/toolCommandLine';
 import type { DotnetToolsMessage, DotnetToolsState, ToolRow, ToolScope } from '../../types/dotnetTools';
@@ -52,37 +53,26 @@ export const ToolsApp: React.FC = () => {
     const [commands, setCommands] = useState<Map<string, string[]>>(new Map());
     const requestedCommands = useRef(new Set<string>());
 
-    useEffect(() => {
-        const onMessage = (event: MessageEvent) => {
-            const message = event.data as DotnetToolsMessage;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    break;
-                case 'searchResults':
-                    // The answer of an older search must not replace the newer one's
-                    if (message.requestId === searchRequest.current) {
-                        setResults(message.results);
-                        setSearching(false);
-                        setError(message.error ?? null);
-                    }
-                    break;
-                case 'commands':
-                    setCommands(previous => new Map(previous).set(commandsKey(message.id, message.version), message.commands));
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    setBusy(false);
-                    setSearching(false);
-                    break;
+    useHostMessages<DotnetToolsMessage>({
+        state: message => setState(message.state),
+        searchResults: message => {
+            // The answer of an older search must not replace the newer one's
+            if (message.requestId === searchRequest.current) {
+                setResults(message.results);
+                setSearching(false);
+                setError(message.error ?? null);
             }
-        };
-        window.addEventListener('message', onMessage);
+        },
+        commands: message => setCommands(previous => new Map(previous).set(commandsKey(message.id, message.version), message.commands)),
+        busy: message => setBusy(message.busy),
+        error: message => {
+            setError(message.message);
+            setBusy(false);
+            setSearching(false);
+        },
+    });
+    useEffect(() => {
         sendToolsRequest({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, []);
 
     const search = (query = searchTerm, from = source) => {

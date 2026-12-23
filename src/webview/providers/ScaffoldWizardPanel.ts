@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
-import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
+import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest, scaffoldWizardRequests } from '../../types/scaffolding';
 import { PanelHost } from './panelHost';
 import { CODEGENERATOR_TOOL, IDENTITY_FILES, availableScaffolders, providerOf } from '../../services/scaffolding/scaffolders';
 import { folderNamespace, newDbContextName, projectFeatures, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
@@ -17,6 +17,7 @@ import { PackageBrowseService } from '../../services/nuget/packageBrowseService'
 import { PackageOperationsService } from '../../services/nuget/packageOperationsService';
 import { changePackageVersions } from '../../services/nuget/centralPackageOperations';
 import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ScaffoldWizard');
 
@@ -157,7 +158,7 @@ export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string
     const panel = new PanelHost<ScaffoldWizardMessage>({ viewType: 'shinobi.scaffoldWizard', title, extensionUri, bundle: 'scaffold-wizard', codicons: true, log });
     const post = (message: ScaffoldWizardMessage) => panel.post(message);
     let running = false;
-    panel.onRequest(async (message: ScaffoldWizardRequest) => {
+    panel.onRequest(scaffoldWizardRequests, async (message: ScaffoldWizardRequest) => {
         switch (message.type) {
             case 'ready':
                 try {
@@ -193,6 +194,9 @@ export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string
             case 'cancel':
                 panel.dispose();
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(message, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     });
 }

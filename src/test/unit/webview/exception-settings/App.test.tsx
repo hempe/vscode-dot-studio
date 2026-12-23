@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/exception-settings/App';
 import type { ExceptionRowContext, ExceptionSettingsRequest, ExceptionSettingsState } from '../../../../types/exceptionSettings';
 import { ALL_TYPES, NO_TYPES } from '../../../../types/exceptionFilters';
+import { exceptionSettingsRequests, ExceptionSettingsMessage } from '../../../../types/exceptionSettings';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const IOE = 'System.InvalidOperationException';
 const ANE = 'System.ArgumentNullException';
@@ -361,5 +363,25 @@ describe('Exception Settings page: stopped on an exception', () => {
         expect(row(KNF).className).toContain('stopped');
         expect(scrolled.some(text => text.includes(KNF))).toBe(true);
         expect(lastSelection()).toEqual([KNF]);
+    });
+});
+
+describe('the contract with ExceptionSettingsPanel', () => {
+    requestContract(exceptionSettingsRequests, {
+        ready: { type: 'ready' },
+        setChoice: { type: 'setChoice', column: 'thrown', names: [IOE], value: true },
+        setAll: { type: 'setAll', column: 'userUnhandled', value: false },
+        add: { type: 'add', name: MINE },
+        remove: { type: 'remove', names: [MINE] },
+        restoreDefaults: { type: 'restoreDefaults' },
+        openBreakpoints: { type: 'openBreakpoints' },
+        select: { type: 'select', names: [ANE, AOE] },
+    });
+    pageContract<ExceptionSettingsMessage>({
+        state: { type: 'state', state: baseState() },
+        error: { type: 'error', message: 'The settings could not be written.' },
+    }, () => {
+        render(<App api={{ postMessage: () => undefined }} />);
+        send({ type: 'state', state: baseState() });
     });
 });

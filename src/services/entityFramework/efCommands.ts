@@ -17,7 +17,7 @@ import { PackageBrowseService } from '../nuget/packageBrowseService';
 import { featureContext } from '../../features/loaders';
 import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
 import { Ef6Invocation, ef6Args, efCoreArgs } from './efCommandLine';
-import { EfFormCommand, EfFormValues, INITIAL, efFormProblems } from '../../types/commands/efForm';
+import { EfFormCommand, EfFormValues, INITIAL, efFormProblems } from '../../types/efForm';
 import { EF6_PROPERTIES, Ef6Properties, ef6Errors, ef6Invocation, ef6PackageFolder, ef6Tool, packageFolders, parseEf6Script, runtimeConfigText, startupConfigFile } from './ef6Tool';
 import { queryProperties } from '../project/properties/msbuildProperties';
 import { runTask } from '../build/runTask';

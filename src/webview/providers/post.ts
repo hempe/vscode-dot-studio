@@ -1,5 +1,6 @@
 import type * as vscode from 'vscode';
-import { NuGetUiCmd, SolutionUiCmd } from '../../types/commands/ui';
+import { SolutionUiCmd } from '../../types/commands/ui';
+import { NuGetUiCmd } from '../../types/nugetManager';
 
 /** Posts a message to the Solution Explorer webview */
 export function sendToSolutionUi(webview: vscode.Webview | undefined, cmd: SolutionUiCmd) {

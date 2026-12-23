@@ -11,8 +11,10 @@ import { projectForPath } from '../../services/templates/templateService';
 import { projectFileKind } from '../../parsers/projectKind';
 import { ProjectPropertiesService, type WriteResult } from '../../services/project/properties/projectPropertiesService';
 import type { ProjectPropertiesMessage, ProjectPropertiesRequest, ProjectPropertiesState } from '../../types/projectProperties';
+import { projectPropertiesRequests } from '../../types/projectProperties';
 import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ProjectPropertiesPanel');
 
@@ -119,7 +121,8 @@ export class ProjectPropertiesPanel {
         // The profiles are read from the editor, unsaved edits included
         const isReadFromEditor = (file: vscode.Uri) => isProject(file) || sameFile(file.fsPath, this.service.launchSettingsPath);
         // The handler answers its own failures (writeResult)
-        this.host.onRequest((request: ProjectPropertiesRequest) => this.handle(request));
+        // handle() answers a failure itself (writeResult); the page has no error message
+        this.host.onRequest(projectPropertiesRequests, (request: ProjectPropertiesRequest) => this.handle(request), 'log');
         this.host.register(
             { dispose: () => clearTimeout(this.evaluationTimer) },
             { dispose: () => this.originWatchers.forEach(watcher => watcher.dispose()) },
@@ -267,6 +270,10 @@ export class ProjectPropertiesPanel {
                 return this.service.deleteProfile(request.name);
             case 'setProfileFields':
                 return this.service.setProfileFields(request.name, request.fields);
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
+                return undefined;
         }
     }
 }

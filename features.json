@@ -1,5 +1,5 @@
 {
-  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. `hubs`: files nearly everything depends on; a change there adds `smoke`.",
+  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`.",
   "hubs": {
     "files": [
       "src/core/Solution.ts",
@@ -46,7 +46,8 @@
         "src/features/loaders.ts",
         "src/handlers/**",
         "src/parsers/**",
-        "src/types/**",
+        "src/types/commands/**",
+        "src/types/{index,solution,nodeId,nuget,framework,launchSettings,propertyStatus,iconTheme,toolbar,efptConfig,efptConfigFiles,exceptionFilters,fileMetadataCatalog,serviceReferenceOptions,messageSchema}.ts",
         "src/services/shared/**",
         "src/webview/shared/**",
         "src/webview/providers/views/**",
@@ -92,12 +93,18 @@
     },
     "panels": {
       "files": [
-        "src/webview/providers/panelHost.ts"
+        "src/webview/providers/panelHost.ts",
+        "src/webview/shared/useHostMessages.ts",
+        "src/types/messageSchema.ts",
+        "src/test/unit/helpers/contractTest.ts"
       ],
       "jest": [
         "src/test/unit/webview/providers/panelHost.test.ts",
         "src/test/unit/webview/providers/*Panel.test.ts",
-        "src/test/unit/webview/providers/*Panel.*.test.ts"
+        "src/test/unit/webview/providers/*Panel.*.test.ts",
+        "src/test/unit/webview/*/App.test.tsx",
+        "src/test/unit/webview/nuget-view/ToolsApp.test.tsx",
+        "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
         "src/test/e2e/check-configuration-manager.mjs",
@@ -510,6 +517,7 @@
         "src/webview/shared/useHostMessages.ts",
         "src/test/unit/helpers/contractTest.ts",
         "src/types/nuget.ts",
+        "src/types/nugetManager.ts",
         "src/core/dependencyNodes.ts",
         "src/activation/contributions/nuget.ts"
       ],
@@ -648,6 +656,7 @@
         "src/webview/providers/ReverseEngineerPanel.ts",
         "src/webview/providers/EfFormPanel.ts",
         "src/types/reverseEngineer.ts",
+        "src/types/efForm.ts",
         "src/types/efptConfig*.ts"
       ],
       "jest": [
@@ -655,6 +664,7 @@
         "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
         "src/test/unit/webview/providers/EfFormPanel.test.ts",
         "src/test/unit/webview/ef-command/**",
+        "src/test/unit/webview/ef-reverse-engineer/**",
         "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [

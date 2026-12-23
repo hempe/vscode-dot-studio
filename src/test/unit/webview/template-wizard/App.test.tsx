@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App, initialValues } from '../../../../webview/template-wizard/App';
 import { WizardInit, WizardMessage, WizardRequest, WizardTemplate } from '../../../../types/templateWizard';
+import { wizardRequests } from '../../../../types/templateWizard';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const webapi: WizardTemplate = {
     id: 'Microsoft.Web.WebApi.CSharp.10.0', name: 'ASP.NET Core Web API', shortName: 'webapi', language: 'C#',
@@ -130,3 +132,17 @@ describe('initialValues', () => {
     });
 });
 
+describe('the contract with TemplateWizardPanel', () => {
+    requestContract(wizardRequests, {
+        ready: { type: 'ready' },
+        create: { type: 'create', templateId: 'classlib', name: 'Lib', location: 'src', values: { framework: 'net8.0', 'use-program-main': true }, solutionName: 'App', sameDirectory: false },
+        browseFolder: { type: 'browseFolder', current: 'src' },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<WizardMessage>({
+        init: { type: 'init', payload: projectInit },
+        busy: { type: 'busy', busy: true },
+        folderPicked: { type: 'folderPicked', path: '/repo/src' },
+        error: { type: 'error', message: 'dotnet new failed.' },
+    }, () => { renderWizard(projectInit); });
+});

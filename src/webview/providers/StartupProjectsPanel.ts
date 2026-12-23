@@ -10,12 +10,13 @@ import { currentSingle } from '../../services/debug/startupProfiles/startProfile
 import { startupState } from '../../services/debug/startupState';
 import { launchProfileNames } from '../../services/debug/launch/launchProfiles';
 import { planRequest, toEntry } from '../../services/debug/startupProfiles/requests';
-import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, StartupProjectsState } from '../../types/startupProjects';
+import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, StartupProjectsState, startupProjectsRequests } from '../../types/startupProjects';
 import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import { t } from '../../core/i18n';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 import { setStartupProject } from '../../services/debug/startupProject';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('StartupProjectsPanel');
 
@@ -48,7 +49,7 @@ export class StartupProjectsPanel {
 
     private constructor(extensionUri: vscode.Uri) {
         this.host = new PanelHost({ viewType: 'shinobi.startupProjects', title: t('Configure Startup Projects'), extensionUri, bundle: 'startup-view', log });
-        this.host.onRequest((request: StartupProjectsRequest) => this.handle(request));
+        this.host.onRequest(startupProjectsRequests, (request: StartupProjectsRequest) => this.handle(request));
         this.host.register(StartupChoice.onDidChange(() => void this.postState()), this.solutionChanged);
         // Open Solution replaces the solution: follow the new one
         followActiveSolution(this.host, SolutionService, solution => this.watchSolution(solution), () => void this.postState());
@@ -140,6 +141,9 @@ export class StartupProjectsPanel {
                 await startupState.invalidate('startup projects');
                 break;
             }
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
         await this.postState();
     }

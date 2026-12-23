@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { Logger } from '../../core/logger';
 import { PanelWebview } from './views/PanelWebview';
+import { MessageSchema, parseMessage } from '../../types/messageSchema';
 
 /**
  * The lifecycle every editor tab of ours shares (the forms, wizards and windows in src/webview/providers/*Panel.ts): the tab is made
@@ -28,6 +29,10 @@ export interface PanelOptions {
 
 /** What happens to a request that failed: `reply` logs it and shows the error on the page (`{ type: 'error', message }`), `log` only logs it */
 export type RequestFailure<Request> = 'reply' | 'log' | ((request: Request, error: unknown) => void);
+
+/** The page's error message 'reply' posts; a tab whose page has none must say what happens to a failure ('log' or its own) */
+export type ErrorReply = { type: 'error'; message: string };
+type FailureArgument<Request, Message> = ErrorReply extends Message ? [failure?: RequestFailure<Request>] : [failure: Exclude<RequestFailure<Request>, 'reply'>];
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
@@ -77,8 +82,11 @@ export class PanelHost<Message = unknown> {
         }
     }
 
-    /** The page's requests; the listener returns the handling (a test's fake page can wait for it) */
-    onRequest<Request extends { type: string }>(handle: (request: Request) => Promise<unknown> | unknown, failure: RequestFailure<Request> = 'reply'): void {
+    /**
+     * The page's requests; the listener returns the handling (a test's fake page can wait for it). `schema` is the contract's
+     * (types/<feature>.ts): a request it does not allow (an unknown type, a field of the wrong kind) is logged and dropped.
+     */
+    onRequest<Request extends { type: string }>(schema: MessageSchema<Request>, handle: (request: Request) => Promise<unknown> | unknown, ...[failure = 'reply']: FailureArgument<Request, Message>): void {
         const failed = (request: Request, error: unknown) => {
             if (typeof failure === 'function') {
                 failure(request, error);
@@ -89,7 +97,13 @@ export class PanelHost<Message = unknown> {
                 void this.post({ type: 'error', message: errorText(error) } as Message);
             }
         };
-        this.register(this.webview.onDidReceiveMessage((request: Request) => {
+        this.register(this.webview.onDidReceiveMessage((value: unknown) => {
+            const parsed = parseMessage(value, schema);
+            if (parsed.problem !== undefined) {
+                this.log.warn(parsed.problem);
+                return Promise.resolve();
+            }
+            const request = parsed.message;
             try {
                 return Promise.resolve(handle(request)).then(() => undefined, error => failed(request, error));
             } catch (error) {

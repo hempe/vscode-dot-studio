@@ -107,13 +107,20 @@ describe('.vscodeignore', () => {
     });
 });
 
-// Types the Project Properties webview shares with the extension host: kept in files without runtime imports, so
-// importing them can never pull Node (`util`, `fs`) or `vscode` into a webview bundle
+// Types the Project Properties webview shares with the extension host: kept in files without runtime imports (but the
+// message schema helper, which imports nothing), so importing them can never pull Node (`util`, `fs`) or `vscode` into a webview bundle
 describe('webview-shared type files', () => {
-    it.each(['types/launchSettings.ts', 'types/propertyStatus.ts', 'types/projectProperties.ts'])('%s has no runtime imports', file => {
+    const importsOf = (file: string) => {
         const fs = require('fs') as typeof import('fs');
         const text = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
-        const imports = text.split('\n').filter(line => /^\s*(import|export)\b.*\bfrom\s/.test(line));
-        expect(imports.filter(line => !/^\s*(import|export)\s+type\b/.test(line))).toEqual([]);
+        return text.split('\n').filter(line => /^\s*(import|export)\b.*\bfrom\s/.test(line));
+    };
+
+    it.each(['types/launchSettings.ts', 'types/propertyStatus.ts', 'types/projectProperties.ts'])('%s has no runtime imports', file => {
+        expect(importsOf(file).filter(line => !/^\s*(import|export)\s+type\b/.test(line) && !/from '\.\/messageSchema';$/.test(line))).toEqual([]);
+    });
+
+    it('types/messageSchema.ts (the contracts\' schemas) imports nothing', () => {
+        expect(importsOf('types/messageSchema.ts')).toEqual([]);
     });
 });

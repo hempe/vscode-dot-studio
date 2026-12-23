@@ -5,6 +5,8 @@ import { App } from '../../../../webview/file-properties-view/App';
 import { resetTranslations } from '../../../../webview/shared/i18n';
 import { FILE_METADATA } from '../../../../types/fileMetadataCatalog';
 import type { FileMetadataStatus, FilePropertiesRequest, FilePropertiesState } from '../../../../types/fileProperties';
+import { filePropertiesRequests, FilePropertiesMessage } from '../../../../types/fileProperties';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const root = path.join(__dirname, '../../../../..');
 const text = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -218,5 +220,21 @@ describe('file Properties tab translations', () => {
             ...FILE_METADATA.flatMap(d => [d.label, d.description, ...Object.values(d.valueLabels ?? {})]),
             ...messages, ...app,
         ])).toEqual([]);
+    });
+});
+
+describe('the contract with FilePropertiesPanel', () => {
+    requestContract(filePropertiesRequests, {
+        ready: { type: 'ready' },
+        setItemType: { type: 'setItemType', itemType: 'Content' },
+        setMetadata: { type: 'setMetadata', name: 'CopyToOutputDirectory', value: 'PreserveNewest' },
+        openFile: { type: 'openFile', file: '/repo/App/App.csproj', line: 12 },
+    });
+    pageContract<FilePropertiesMessage>({
+        state: { type: 'state', state: state() },
+        writeResult: { type: 'writeResult', tag: 'CopyToOutputDirectory', ok: false, message: 'The change was not written.', line: 4 },
+    }, () => {
+        render(<App api={{ postMessage: () => undefined }} />);
+        send({ type: 'state', state: state() });
     });
 });

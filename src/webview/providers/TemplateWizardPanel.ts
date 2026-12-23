@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { logger } from '../../core/logger';
-import { WizardInit, WizardMessage, WizardRequest } from '../../types/templateWizard';
+import { WizardInit, WizardMessage, WizardRequest, wizardRequests } from '../../types/templateWizard';
 import { PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import { createItem, createNewSolution, createProject, newItemWizard, newProjectWizard, newSolutionWizard } from '../../services/templates/templateService';
@@ -12,6 +12,7 @@ import { createSolutionItem, newSolutionItemTarget, newSolutionItemWizard } from
 import { NodeIdString } from '../../types/nodeId';
 import { Placement } from '../../services/project/items/fsharpOrder';
 import { addToFsharpProject } from '../../services/solution/actions/compileOrderActions';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('TemplateWizard');
 
@@ -26,7 +27,7 @@ export class TemplateWizardPanel {
         const post = (message: WizardMessage) => panel.post(message);
 
         let creating = false;
-        panel.onRequest(async (request: WizardRequest) => {
+        panel.onRequest(wizardRequests, async (request: WizardRequest) => {
             switch (request.type) {
                 case 'ready':
                     try {
@@ -72,6 +73,9 @@ export class TemplateWizardPanel {
                 case 'cancel':
                     panel.dispose();
                     break;
+                default:
+                    // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                    assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
             }
         });
     }

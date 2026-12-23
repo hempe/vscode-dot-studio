@@ -5,8 +5,8 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { OpenPanels, PanelHost } from './panelHost';
 import {
-    EF_TOOL_COMMANDS, EfFormCommand, EfFormInit, EfFormMessage, EfFormMigration, EfFormRequest, EfFormValues, EfProjectChoice, EfTool, needsMigrations, takesConnection,
-} from '../../types/commands/efForm';
+    EF_TOOL_COMMANDS, EfFormCommand, EfFormInit, EfFormMessage, EfFormMigration, EfFormRequest, EfFormValues, EfProjectChoice, EfTool, needsMigrations, takesConnection, efFormRequests,
+} from '../../types/efForm';
 import { EfFormMemory, contextKey, formDefaults, rememberForm } from '../../services/entityFramework/efFormMemory';
 import * as efCommands from '../../services/entityFramework/efCommands';
 import type { EfRunOutcome } from '../../services/entityFramework/efCommands';
@@ -17,6 +17,7 @@ import { cliFailureReason, execDotnet } from '../../services/nuget/dotnetCli';
 import { SolutionService } from '../../services/solution/solutionService';
 import { startupState } from '../../services/debug/startupState';
 import { featureContext } from '../../features/loaders';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('EfForm');
 
@@ -130,7 +131,7 @@ export async function openEfForm(extensionUri: vscode.Uri, command: EfFormComman
         await loadMigrations();
     };
 
-    panel.onRequest(async (message: EfFormRequest) => {
+    panel.onRequest(efFormRequests, async (message: EfFormRequest) => {
         try {
             switch (message.type) {
                 case 'ready': {
@@ -192,6 +193,9 @@ export async function openEfForm(extensionUri: vscode.Uri, command: EfFormComman
                 case 'cancel':
                     panel.dispose();
                     break;
+                default:
+                    // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                    assertNever(message, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
             }
         } catch (error) {
             log.error('The Entity Framework form failed:', error);

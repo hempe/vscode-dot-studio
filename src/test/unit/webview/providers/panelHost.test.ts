@@ -53,6 +53,10 @@ jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebv
 
 import { followActiveSolution, OpenPanels, PanelHost } from '../../../../webview/providers/panelHost';
 import type { Logger } from '../../../../core/logger';
+import { MessageSchema, is } from '../../../../types/messageSchema';
+
+type Req = { type: 'ready' } | { type: 'save' } | { type: 'go' } | { type: 'set'; key: string };
+const requests: MessageSchema<Req> = { ready: {}, save: {}, go: {}, set: { key: is.string } };
 
 const extensionUri = { path: '/ext' } as never;
 const log = { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn(), trace: jest.fn() } as unknown as Logger & { error: jest.Mock };
@@ -95,7 +99,7 @@ describe('PanelHost', () => {
 
     it('answers a request that failed with an error message on the page, and logs it', async () => {
         const host = new PanelHost({ viewType: 'x', title: 'X', extensionUri, log });
-        host.onRequest(async (request: { type: string }) => { throw new Error(`no ${request.type}`); });
+        host.onRequest(requests, async (request: Req) => { throw new Error(`no ${request.type}`); });
         await last().receive({ type: 'save' });
         expect(last().posted).toEqual([{ type: 'error', message: 'no save' }]);
         expect(log.error).toHaveBeenCalledWith('save failed:', expect.any(Error));
@@ -103,25 +107,51 @@ describe('PanelHost', () => {
 
     it('a handler that throws at once is answered the same way; a non-Error is turned into text', async () => {
         const host = new PanelHost({ viewType: 'x', title: 'X', extensionUri, log });
-        host.onRequest(() => { throw 'broken'; });
+        host.onRequest(requests, () => { throw 'broken'; });
         await last().receive({ type: 'ready' });
         expect(last().posted).toEqual([{ type: 'error', message: 'broken' }]);
     });
 
     it("'log' only logs a failure; a function of its own decides", async () => {
         const own = jest.fn();
-        new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(async () => { throw new Error('a'); }, 'log');
+        new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(requests, async () => { throw new Error('a'); }, 'log');
         await last().receive({ type: 'ready' });
         expect(last().posted).toEqual([]);
         expect(log.error).toHaveBeenCalledWith('ready failed:', expect.any(Error));
-        new PanelHost({ viewType: 'y', title: 'Y', extensionUri, log }).onRequest(async () => { throw new Error('b'); }, own);
+        new PanelHost({ viewType: 'y', title: 'Y', extensionUri, log }).onRequest(requests, async () => { throw new Error('b'); }, own);
         await last().receive({ type: 'go' });
         expect(own).toHaveBeenCalledWith({ type: 'go' }, expect.any(Error));
     });
 
+    it("'reply' needs a page that takes the error message: a tab without one says what happens to a failure", () => {
+        const host = new PanelHost<{ type: 'state' }>({ viewType: 'x', title: 'X', extensionUri, log });
+        // @ts-expect-error the page has no { type: 'error' } message, a reply would go nowhere
+        host.onRequest(requests, () => undefined);
+        // @ts-expect-error the same, said out loud
+        host.onRequest(requests, () => undefined, 'reply');
+        host.onRequest(requests, () => undefined, 'log');
+        new PanelHost<{ type: 'state' } | { type: 'error'; message: string }>({ viewType: 'y', title: 'Y', extensionUri, log }).onRequest(requests, () => undefined);
+        expect(mockPanels).toHaveLength(2);
+    });
+
+    it('a request its contract does not allow is logged and dropped: no handler, no answer, no crash', async () => {
+        const handle = jest.fn();
+        new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(requests, handle);
+        for (const request of [{ type: 'installPackage' }, { type: 'set', key: 7 }, { type: 'set' }, 'ready', null, undefined, { type: 'constructor' }]) {
+            await expect(last().receive(request)).resolves.toBeDefined();
+        }
+        expect(handle).not.toHaveBeenCalled();
+        expect(last().posted).toEqual([]);
+        expect(log.warn).toHaveBeenCalledWith('Unknown message type: installPackage');
+        expect(log.warn).toHaveBeenCalledWith('Message set ignored: its field key is not what the contract says');
+        expect(log.warn).toHaveBeenCalledTimes(7);
+        await last().receive({ type: 'set', key: 'k' });
+        expect(handle).toHaveBeenCalledWith({ type: 'set', key: 'k' });
+    });
+
     it('the listener returns the handling, so whoever sends can wait for it', async () => {
         let done = false;
-        new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(async () => { await Promise.resolve(); done = true; });
+        new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(requests, async () => { await Promise.resolve(); done = true; });
         await last().receive({ type: 'ready' });
         expect(done).toBe(true);
     });
@@ -131,7 +161,7 @@ describe('PanelHost', () => {
         const a = disposable();
         const b = disposable();
         const closed = jest.fn();
-        host.onRequest(async () => undefined);
+        host.onRequest(requests, async () => undefined);
         host.register(a, b);
         host.onDidDispose(closed);
         expect(host.isDisposed).toBe(false);

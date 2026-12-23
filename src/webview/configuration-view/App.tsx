@@ -4,6 +4,7 @@ import { Select } from '../shared/Select';
 import { ConfigurationList } from './ConfigurationList';
 import { ProjectGrid } from './ProjectGrid';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ConfigurationManagerApi {
     postMessage(message: ConfigurationManagerRequest): void;
@@ -15,22 +16,15 @@ export const App: React.FC<{ api: ConfigurationManagerApi }> = ({ api }) => {
     const [error, setError] = useState<string>();
     const [editing, setEditing] = useState({ configurations: false, platforms: false });
 
+    useHostMessages<ConfigurationManagerMessage>({
+        state: message => {
+            setState(message.state);
+            setError(undefined);
+        },
+        error: message => setError(message.message),
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<ConfigurationManagerMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    setError(undefined);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     if (!state) {

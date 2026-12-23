@@ -311,3 +311,6 @@ export interface LateSources {
     readonly sourceNames: readonly string[];
     readonly sourceVersions: Readonly<Record<string, readonly string[]>>;
 }
+
+/** Package Source Mapping (`<packageSourceMapping>` in NuGet.Config): the patterns by source name */
+export type SourceMapping = Readonly<Record<string, readonly string[]>>;

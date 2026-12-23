@@ -17,6 +17,8 @@ import { isCopyDrag } from '../../shared/dragCopyKey';
 import { CLIPBOARD_NODE_TYPES } from './clipboardEvents';
 
 const log = logger('SolutionTree');
+/** The extension's messages the tree handles itself; useVsCodeApi handles the others */
+export type TreeMessage = 'startRename' | 'selectNode';
 /** The drag's data type; the tree keeps the dragged ids itself (a drag's data cannot be read during dragover) */
 export const DRAG_DATA_TYPE = 'application/vnd.shinobi.solution-nodes';
 /** Hovering a collapsed folder this long while dragging expands it, as in Visual Studio */
@@ -90,7 +92,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const [revealFocus, setRevealFocus] = useState(false);
 
     // Rename (menu or F2 key binding) and Sync with Active Document are routed back here by the extension
-    useHostMessages<SolutionUiCmd>({
+    useHostMessages<SolutionUiCmd, TreeMessage>({
         startRename: message => {
             setFocusedNodeId(message.payload.nodeId);
             setRenamingNodeId(message.payload.nodeId);

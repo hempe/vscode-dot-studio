@@ -2,7 +2,7 @@
 // user action is a state change that can be tested without rendering the app
 import { initialNuGetState, nugetReducer, NuGetAction, NuGetState, enhanceWithInstalledInfo } from '../../../../webview/nuget-view/nugetState';
 import { LocalNuGetPackage } from '../../../../types/nuget';
-import { NuGetUiCmd } from '../../../../types/commands/ui';
+import { NuGetUiCmd } from '../../../../types/nugetManager';
 
 const pkg = (id: string, extra: Partial<LocalNuGetPackage> = {}): LocalNuGetPackage & { version: string } =>
     ({ id, currentVersion: '1.0.0', version: '1.0.0', versions: ['1.0.0'], ...extra } as LocalNuGetPackage & { version: string });

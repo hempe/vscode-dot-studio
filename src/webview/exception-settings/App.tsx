@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest, ExceptionSettingsState } from '../../types/exceptionSettings';
 import { breaksOn, effectiveSet, isValidTypeName, rootState } from '../../types/exceptionFilters';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ExceptionSettingsApi {
     postMessage(message: ExceptionSettingsRequest): void;
@@ -60,22 +61,15 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
     const [reveal, setReveal] = useState<string>();
     const rows = useRef(new Map<string, HTMLTableRowElement>());
 
+    useHostMessages<ExceptionSettingsMessage>({
+        state: message => {
+            setState(message.state);
+            setError(undefined);
+        },
+        error: message => setError(message.message),
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<ExceptionSettingsMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    setError(undefined);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     // Stopped on an exception: its row is selected and shown, as when Visual Studio opens the window from the exception helper

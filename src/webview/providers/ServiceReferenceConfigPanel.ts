@@ -13,7 +13,8 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 import { projectOutputDir } from '../../services/serviceReferences/projectOutput';
 import { serviceReferencesOutput } from '../../services/serviceReferences/output';
 import { runDotnet } from '../../services/tools/dotnetTools';
-import { ServiceReferenceConfigInit, ServiceReferenceConfigMessage, ServiceReferenceConfigRequest } from '../../types/serviceReferenceConfig';
+import { ServiceReferenceConfigInit, ServiceReferenceConfigMessage, ServiceReferenceConfigRequest, serviceReferenceConfigRequests } from '../../types/serviceReferenceConfig';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ServiceReferenceConfig');
 
@@ -211,7 +212,7 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
     let outputDir: string | undefined;
     const projectName = path.basename(projectPath, path.extname(projectPath));
 
-    panel.onRequest(async (message: ServiceReferenceConfigRequest) => {
+    panel.onRequest(serviceReferenceConfigRequests, async (message: ServiceReferenceConfigRequest) => {
         switch (message.type) {
             case 'ready': {
                 try {
@@ -282,6 +283,9 @@ export function openServiceReferenceConfig(extensionUri: vscode.Uri, folder: str
             case 'cancel':
                 panel.dispose();
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(message, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     });
 }

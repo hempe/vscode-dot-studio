@@ -134,13 +134,13 @@ describe('the scaffolding wizard tab', () => {
         const panel = mockPanels[0];
 
         mockRun.mockResolvedValueOnce({ kind: 'error', message: 'The model is missing.' });
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         // Logged as an error as well
         const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         mockRun.mockRejectedValueOnce(new Error('boom'));
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         mockRun.mockResolvedValueOnce({ kind: 'cancelled' });
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         expect(panel.posted).toEqual([
             { type: 'busy', busy: true }, { type: 'error', message: 'The model is missing.' }, { type: 'busy', busy: false },
             { type: 'busy', busy: true }, { type: 'error', message: 'Error: boom' }, { type: 'busy', busy: false },
@@ -151,7 +151,7 @@ describe('the scaffolding wizard tab', () => {
         logged.mockRestore();
 
         mockRun.mockResolvedValueOnce({ kind: 'done' });
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         expect(panel.disposed).toBe(true);
     });
 
@@ -161,8 +161,8 @@ describe('the scaffolding wizard tab', () => {
         const panel = mockPanels[0];
         let finish: (value: unknown) => void = () => undefined;
         mockRun.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        const first = panel.receive({ type: 'create', request: {} });
-        await panel.receive({ type: 'create', request: {} });
+        const first = panel.receive({ type: 'create', request: { scaffolder: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         finish({ kind: 'error', message: 'x' });
         await first;
         expect(mockRun).toHaveBeenCalledTimes(1);

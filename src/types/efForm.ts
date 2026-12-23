@@ -1,5 +1,6 @@
 // The Entity Framework form (a tab per command, Visual Studio's Package Manager Console parameters): what the webview and the
 // extension send each other, and the field rules both use. Browser-safe: no vscode, no Node.
+import { MessageSchema, is } from './messageSchema';
 
 /** The commands of the Entity Framework submenu that open the form (Reverse Engineer keeps its wizard) */
 export type EfFormCommand = 'addMigration' | 'enableMigrations' | 'removeMigration' | 'updateDatabase' | 'generateScript'
@@ -179,3 +180,13 @@ export function takesConnection(command: EfFormCommand, tool: EfTool): boolean {
 export function needsMigrations(command: EfFormCommand): boolean {
     return command === 'updateDatabase' || command === 'generateScript';
 }
+
+/** The form's requests as `EfFormPanel` checks them where they arrive (see messageSchema.ts); the values are checked by efFormProblems */
+export const efFormRequests: MessageSchema<EfFormRequest> = {
+    ready: {},
+    change: { values: is.anyObject },
+    run: { values: is.anyObject },
+    browse: { values: is.anyObject },
+    copy: { text: is.string },
+    cancel: {},
+};

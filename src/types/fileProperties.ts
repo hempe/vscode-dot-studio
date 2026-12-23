@@ -1,5 +1,6 @@
 // Messages and state of the file Properties tab (Visual Studio's Properties window, F4, for a file of a project), shared
-// by the extension host (FilePropertiesPanel) and the file-properties-view webview. Types only, no runtime imports.
+// by the extension host (FilePropertiesPanel) and the file-properties-view webview. Browser-safe; the webview imports only the types.
+import { MessageSchema, is } from './messageSchema';
 
 /** Where a value comes from: the project file's own item for the file, or MSBuild (SDK globs, imports, defaults) */
 export type FileValueOrigin = 'declared' | 'default';
@@ -53,3 +54,11 @@ export type FilePropertiesRequest =
 
 /** The tag of a Build Action write's answer */
 export const ITEM_TYPE_TAG = 'ItemType';
+
+/** The tab's requests as `FilePropertiesPanel` checks them where they arrive (see messageSchema.ts) */
+export const filePropertiesRequests: MessageSchema<FilePropertiesRequest> = {
+    ready: {},
+    setItemType: { itemType: is.string },
+    setMetadata: { name: is.string, value: is.string },
+    openFile: { file: is.string, line: is.optional(is.number) },
+};

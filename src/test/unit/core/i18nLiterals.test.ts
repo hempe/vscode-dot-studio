@@ -25,6 +25,8 @@ const ALLOWED = new Set<string>([
     'src/services/entityFramework/efCommands.ts: dotnet-ef', // a tool's package id, put into "Updating {0}..."
     'src/services/grpc/grpcReferenceService.ts: Client', // the GrpcServices values written to the project file
     'src/services/grpc/grpcReferenceService.ts: Server',
+    // A log line (log.warn), not shown: the file has a warn() of its own that shows a message, the test matches the name
+    'src/webview/providers/ReverseEngineerPanel.ts: Unknown message type:',
     'src/services/grpc/grpcReferenceService.ts: Both',
     'src/services/grpc/grpcReferenceService.ts: Protocol Buffers', // a product name (file dialog filter)
     'src/services/serviceReferences/serviceReferenceService.ts: gRPC', // a product name

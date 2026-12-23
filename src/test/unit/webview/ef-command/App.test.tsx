@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/ef-command/App';
-import { EMPTY_VALUES, EfFormCommand, EfFormInit, EfFormRequest, EfFormValues, EfTool } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormCommand, EfFormInit, EfFormRequest, EfFormValues, EfTool } from '../../../../types/efForm';
+import { efFormRequests, EfFormMessage } from '../../../../types/efForm';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const init = (command: EfFormCommand, values: Partial<EfFormValues> = {}, tools: EfTool[] = ['core']): EfFormInit => ({
     command,
@@ -148,4 +150,25 @@ describe('the Entity Framework form', () => {
         expect(sent.map(r => r.type)).toContain('cancel');
         expect(ran(sent)).toHaveLength(1);
     });
+});
+
+describe('the contract with EfFormPanel', () => {
+    const values = init('addMigration').values;
+    requestContract(efFormRequests, {
+        ready: { type: 'ready' },
+        change: { type: 'change', values },
+        run: { type: 'run', values },
+        browse: { type: 'browse', values },
+        copy: { type: 'copy', text: 'dotnet ef migrations add Initial' },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<EfFormMessage>({
+        init: { type: 'init', payload: init('updateDatabase') },
+        contexts: { type: 'contexts', loading: false, contexts: ['AppDbContext'], context: 'AppDbContext' },
+        migrations: { type: 'migrations', loading: false, migrations: [] },
+        commandLine: { type: 'commandLine', text: 'dotnet ef database update' },
+        browsed: { type: 'browsed', path: '/repo/script.sql' },
+        busy: { type: 'busy', busy: true },
+        error: { type: 'error', message: 'Build failed.' },
+    }, () => { setup(init('addMigration')); });
 });

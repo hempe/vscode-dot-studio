@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 /** One row of the Error List */
 export interface ErrorListRow {
     readonly id: string;
@@ -39,3 +41,12 @@ export type ErrorListRequest =
     | { readonly type: 'open'; readonly filePath: string; readonly line: number; readonly column: number }
     | { readonly type: 'toggle'; readonly severity: keyof ErrorListFilter }
     | { readonly type: 'openUrl'; readonly url: string };
+
+/** The view's requests as `ErrorListViewProvider` checks them where they arrive (see messageSchema.ts) */
+export const errorListRequests: MessageSchema<ErrorListRequest> = {
+    ready: {},
+    clearScope: {},
+    open: { filePath: is.string, line: is.number, column: is.number },
+    toggle: { severity: is.literal('errors', 'warnings', 'infos') },
+    openUrl: { url: is.string },
+};

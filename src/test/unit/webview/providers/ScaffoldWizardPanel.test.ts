@@ -75,7 +75,7 @@ describe('the scaffolding wizard closed while the generator runs', () => {
     it('its answer goes nowhere, without an error', async () => {
         openScaffoldWizard({ fsPath: '/ext' } as never, '/s/Web/Web.csproj', '/s/Web/Pages');
         const panel = mockPanels[0];
-        const created = panel.receive({ type: 'create', request: {} });
+        const created = panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         await until(() => !!mockFinish);
         expect(panel.posted).toEqual([{ type: 'busy', busy: true }]);
         panel.dispose();

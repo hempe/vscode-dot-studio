@@ -1,4 +1,5 @@
 /** Messages of the refactoring picker tab (a form in the main editor area); browser-safe (no vscode, no Node imports) */
+import { MessageSchema, is } from './messageSchema';
 
 /** A member of the type that a refactoring can take along */
 export interface MemberInfo {
@@ -255,3 +256,10 @@ export type RefactorMessage =
     | { type: 'form'; title: string; form: RefactorForm; palette?: SyntaxPalette }
     // the colour theme changed while the form is open: the code's colours of the new theme
     | { type: 'palette'; palette?: SyntaxPalette };
+
+/** The tab's requests as `RefactoringPanel` checks them where they arrive (see messageSchema.ts); the choice is read by its refactoring */
+export const refactorRequests: MessageSchema<RefactorRequest> = {
+    ready: {},
+    submit: { choice: is.object<{ kind: string }>({ kind: is.string }) },
+    cancel: {},
+};

@@ -5,7 +5,7 @@ jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefin
 
 import { EfDeps, runEfForm, startupOf } from '../../../../services/entityFramework/efCommands';
 import { Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
 const calls: string[] = [];
 const ef6: Ef6Invocation = { file: 'dotnet', prefix: ['exec', 'ef6.dll'], assembly: '/w/Data/bin/Data.dll', projectDir: '/w/Data', language: 'C#', cwd: '/w/Data/bin' };

@@ -11,10 +11,11 @@ import { NuGetCredentialManager } from '../../services/nuget/nugetCredentialMana
 import { installTool, isToolRestored, listGlobalTools, ProcessResult, uninstallTool, updateTool } from '../../services/tools/dotnetTools';
 import { restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
 import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
-import { DotnetToolsMessage, DotnetToolsRequest } from '../../types/dotnetTools';
+import { DotnetToolsMessage, DotnetToolsRequest, dotnetToolsRequests } from '../../types/dotnetTools';
 import { NuGetWebview } from './views/NuGetWebview';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('DotnetToolsPanel');
 
@@ -57,7 +58,7 @@ export class DotnetToolsPanel {
             viewType: 'shinobi.dotnetTools', title: t('.NET Tools'), extensionUri, log,
             html: webview => NuGetWebview.getHtmlForWebview(extensionUri, webview, false, 'tools'),
         });
-        this.host.onRequest((request: DotnetToolsRequest) => this.handle(request));
+        this.host.onRequest(dotnetToolsRequests, (request: DotnetToolsRequest) => this.handle(request));
         // The manifest edited by hand, or by `dotnet tool` in a terminal
         const watcher = vscode.workspace.createFileSystemWatcher('**/dotnet-tools.json');
         const changed = () => void this.postState();
@@ -169,6 +170,9 @@ export class DotnetToolsPanel {
                     await vscode.window.showTextDocument(vscode.Uri.file(request.path));
                 }
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     }
 }

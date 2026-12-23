@@ -5,8 +5,10 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { readOptionDefinitions, valueToWrite } from '../../services/options/optionsCatalog';
 import type { OptionDefinition, OptionScope, OptionsMessage, OptionsRequest, OptionsState } from '../../types/options';
+import { optionsRequests } from '../../types/options';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('OptionsPanel');
 
@@ -82,7 +84,7 @@ export class OptionsPanel {
         const configuration = (manifest as { contributes?: { configuration?: unknown } } | undefined)?.contributes?.configuration;
         this.definitions = readOptionDefinitions(localize(configuration, nls));
         this.host = new PanelHost({ viewType: 'shinobi.options', title: t('Options'), extensionUri, bundle: 'options-view', log });
-        this.host.onRequest((request: OptionsRequest) => this.handle(request));
+        this.host.onRequest(optionsRequests, (request: OptionsRequest) => this.handle(request));
         this.host.register(
             // VS Code's Settings editor, settings.json and the toolbar's toggles change the same settings: the tab follows them
             vscode.workspace.onDidChangeConfiguration(event => {
@@ -157,6 +159,9 @@ export class OptionsPanel {
             case 'openSettingsJson':
                 await vscode.commands.executeCommand(request.scope === 'workspace' ? 'workbench.action.openWorkspaceSettingsFile' : 'workbench.action.openSettingsJson');
                 return;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
         await this.postState();
     }

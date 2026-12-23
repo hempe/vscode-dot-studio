@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
-import { RefactorChoice, RefactorForm, RefactorRequest, RefactorMessage } from '../../types/refactoring';
+import { RefactorChoice, RefactorForm, RefactorRequest, RefactorMessage, refactorRequests } from '../../types/refactoring';
 import { activeSyntaxPalette } from '../../services/refactoring/themeColors';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import { logger } from '../../core/logger';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('RefactoringPanel');
 
@@ -34,14 +35,21 @@ export class RefactoringPanel {
                 this.done(choice);
             }
         };
-        this.host.onRequest((request: RefactorRequest) => {
-            if (request.type === 'ready') {
-                void this.host.post({ type: 'form', title, form, palette: activeSyntaxPalette() });
-            } else if (request.type === 'submit') {
-                settle(request.choice);
-                this.host.dispose();
-            } else {
-                this.host.dispose();
+        this.host.onRequest(refactorRequests, (request: RefactorRequest) => {
+            switch (request.type) {
+                case 'ready':
+                    void this.host.post({ type: 'form', title, form, palette: activeSyntaxPalette() });
+                    break;
+                case 'submit':
+                    settle(request.choice);
+                    this.host.dispose();
+                    break;
+                case 'cancel':
+                    this.host.dispose();
+                    break;
+                default:
+                    // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                    assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
             }
         }, 'log');
         // Another colour theme while the form is open: the code in it takes the new theme's colours (the old ones could be unreadable

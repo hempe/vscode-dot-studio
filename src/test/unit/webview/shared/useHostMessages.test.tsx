@@ -24,7 +24,7 @@ describe('useHostMessages', () => {
 
     it('ignores types without a handler, and data that is not a message', () => {
         const count = jest.fn();
-        renderHook(() => useHostMessages<Message>({ count }));
+        renderHook(() => useHostMessages<Message, 'count'>({ count }));
 
         post({ type: 'reset' });
         post({ type: 'toString' });
@@ -61,7 +61,7 @@ describe('useHostMessages', () => {
         const added = jest.spyOn(window, 'addEventListener');
         const removed = jest.spyOn(window, 'removeEventListener');
         const count = jest.fn();
-        const { rerender, unmount } = renderHook(() => useHostMessages<Message>({ count }));
+        const { rerender, unmount } = renderHook(() => useHostMessages<Message, 'count'>({ count }));
         rerender();
         rerender();
         const listeners = added.mock.calls.filter(([type]) => type === 'message');
@@ -78,12 +78,19 @@ describe('useHostMessages', () => {
     it('takes only the types of the union, each handler typed with its own message', () => {
         renderHook(() => useHostMessages<Message>({
             count: message => { const by: number = message.payload.by; void by; },
+            reset: () => undefined,
             // @ts-expect-error a type the union does not have
             other: () => undefined,
         }));
-        renderHook(() => useHostMessages<Message>({
+        renderHook(() => useHostMessages<Message, 'reset'>({
             // @ts-expect-error `reset` has no payload
             reset: message => message.payload,
         }));
+    });
+
+    it('needs a handler for every type of the union unless the types it handles are named', () => {
+        // @ts-expect-error `reset` has no handler: a message the host adds needs one in the page
+        renderHook(() => useHostMessages<Message>({ count: () => undefined }));
+        renderHook(() => useHostMessages<Message, 'count'>({ count: () => undefined }));
     });
 });

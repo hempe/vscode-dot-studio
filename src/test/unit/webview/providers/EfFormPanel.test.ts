@@ -53,7 +53,7 @@ jest.mock('../../../../services/debug/startupState', () => ({ startupState: { pr
 import { waitFor } from '@testing-library/react';
 import { EfFormEnv, openEfForm } from '../../../../webview/providers/EfFormPanel';
 import { EfFormMemory } from '../../../../services/entityFramework/efFormMemory';
-import { EfFormValues } from '../../../../types/commands/efForm';
+import { EfFormValues } from '../../../../types/efForm';
 
 const calls: string[] = [];
 let memory: EfFormMemory = {};

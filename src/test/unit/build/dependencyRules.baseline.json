@@ -1,5 +1,4 @@
 [
-  "contract-to-implementation: types/commands/ui.ts -> services/nuget/packageSourceMapping.ts",
   "contract-to-implementation: types/index.ts -> parsers/projectFileParser.ts",
   "contract-to-implementation: types/index.ts -> services/solution/nodeIdService.ts",
   "contract-to-implementation: types/publish.ts -> services/build/publish/publishProfiles.ts",

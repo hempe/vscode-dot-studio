@@ -4,6 +4,8 @@ import { ProjectPropertiesRequest, ProjectPropertiesState } from '../../../../ty
 import { PROPERTY_CATALOG, PROPERTY_PAGES } from '../../../../services/project/properties/propertyCatalog';
 import * as fs from 'fs';
 import * as path from 'path';
+import { projectPropertiesRequests, ProjectPropertiesMessage } from '../../../../types/projectProperties';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const root = path.join(__dirname, '../../../../..');
 const text = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -393,4 +395,25 @@ describe('Properties tab translations', () => {
         expect(messages.length).toBeGreaterThan(10);
         expect(missing([...notes, ...messages])).toEqual([]);
     });
+});
+
+describe('the contract with ProjectPropertiesPanel', () => {
+    requestContract(projectPropertiesRequests, {
+        ready: { type: 'ready' },
+        setProperty: { type: 'setProperty', tag: 'Nullable', value: 'enable' },
+        overrideProperty: { type: 'overrideProperty', tag: 'LangVersion', value: 'latest' },
+        clearProperty: { type: 'clearProperty', tag: 'LangVersion' },
+        setBuildEvent: { type: 'setBuildEvent', event: 'post', command: 'echo done' },
+        selectFramework: { type: 'selectFramework', framework: 'net8.0' },
+        openFile: { type: 'openFile', file: '/repo/App/App.csproj', line: 3 },
+        addProfile: { type: 'addProfile', name: 'Staging' },
+        renameProfile: { type: 'renameProfile', name: 'Staging', newName: 'Test' },
+        duplicateProfile: { type: 'duplicateProfile', name: 'Test', newName: 'Test 2' },
+        deleteProfile: { type: 'deleteProfile', name: 'Test 2' },
+        setProfileFields: { type: 'setProfileFields', name: 'Test', fields: { commandName: 'Project', launchBrowser: true, dotnetRunMessages: true } as never },
+    });
+    pageContract<ProjectPropertiesMessage>({
+        state: { type: 'state', state: state() },
+        writeResult: { type: 'writeResult', tag: 'Nullable', ok: false, message: 'The change was not written.', messageArgs: [], line: 7 },
+    }, () => { setup(); });
 });

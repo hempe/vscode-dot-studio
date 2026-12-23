@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ensureArray } from "../shared";
 import { LocalNuGetPackage, advisoryKey, PackageAdvisories, ProjectInfo as BackendProjectInfo } from "../../../types/nuget";
 import { sendToNuGetBackend } from "../../shared/backend";
-import { NuGetUiCmd } from "../../../types/commands/ui";
+import { NuGetUiCmd } from '../../../types/nugetManager';
 import { useHostMessages } from "../../shared/useHostMessages";
 import { Checkbox } from "vscrui";
 import { logger } from "../../shared/logger";
@@ -39,7 +39,7 @@ export default function ProjectList({
     const [paths, setPaths] = useState<Record<string, { framework: string; hops: string[] }[]>>({});
     // The hovered project and where its version is on the screen (the box is fixed to the window: nothing clips it)
     const [hovered, setHovered] = useState<{ path: string; rect: DOMRect } | undefined>(undefined);
-    useHostMessages<NuGetUiCmd>({
+    useHostMessages<NuGetUiCmd, 'dependencyPaths'>({
         dependencyPaths: message => {
             const { projectPath: path, packageId, paths: found } = message.payload;
             setPaths(current => ({ ...current, [`${path}|${packageId.toLowerCase()}`]: found }));

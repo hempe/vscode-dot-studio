@@ -6,6 +6,7 @@ import { useHostMessages } from '../../shared/useHostMessages';
 import { NodeIdString } from '../../../types/nodeId';
 import { DiagnosticMarkers, NodeType, ProjectNode, SolutionData } from '../../../types';
 import { SolutionUiCmd } from '../../../types/commands/ui';
+import type { TreeMessage } from '../components/SolutionTree';
 import { IconThemePayload } from '../../../types/iconTheme';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
 
@@ -196,7 +197,7 @@ export const useVsCodeApi = () => {
     const [iconTheme, setIconTheme] = useState<IconThemePayload | null>(null);
 
     // The extension's messages (startRename and selectNode go to the tree: SolutionTree)
-    useHostMessages<SolutionUiCmd>({
+    useHostMessages<SolutionUiCmd, Exclude<SolutionUiCmd['type'], TreeMessage>>({
         toolbarState: message => setToolbar(message.payload),
         hideLoading: () => {
             setLoading(false);
@@ -238,7 +239,8 @@ export const useVsCodeApi = () => {
             });
         },
         removeTemporaryNode: message => setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId)),
-        // activeFileChanged: nothing in the tree shows it, so an editor switch does not render the tree
+        // Nothing in the tree shows the active file, so an editor switch does not render the tree
+        activeFileChanged: () => undefined,
         diagnostics: message => setMarkers(message.payload.markers),
         iconTheme: message => setIconTheme(message.payload.theme),
     });

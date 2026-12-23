@@ -102,8 +102,8 @@ describe('NuGet manager messages', () => {
             search: { type: 'searchPackages', payload: { query: 'serilog', includePrerelease: false } },
             sources: { type: 'addSource', payload: { name: 'x', url: 'https://x' } },
             consolidate: { type: 'getConsolidatePackages', payload: { includePrerelease: true } },
-            install: { type: 'installPackage', payload: { package: { id: 'Serilog', version: '4.0.0' } } },
-            uninstall: { type: 'uninstallPackage', payload: { packageId: 'Serilog' } },
+            install: { type: 'installPackage', payload: { package: { id: 'Serilog', version: '4.0.0' }, projects: ['/repo/App/App.csproj'], version: '4.0.0', includePrerelease: false } },
+            uninstall: { type: 'uninstallPackage', payload: { package: { id: 'Serilog' }, projects: ['/repo/App/App.csproj'], includePrerelease: false } },
         };
         for (const message of Object.values(messages)) {
             await editor.send(message);
