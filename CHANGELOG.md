@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+Unreleased.
+### Fixed
+- **Set as Startup Project on every project, as in Visual Studio** ([#135](https://github.com/hempe/vscode-dot-studio/issues/135)): it was offered only on projects that can be started, but the Entity Framework commands need a data-access library as startup project (as Visual Studio's Package Manager Console uses the startup project). Every loaded project now has it, class libraries and test projects too, and so does the Startup Projects tab's single startup project list. F5, Ctrl+F5 and Start with dotnet watch on a class library build nothing and say Visual Studio's message, *A project with an Output Type of Class Library cannot be started directly. In order to debug this project, add an executable project to this solution which references the library project. Set the executable project as the startup project.*; the status bar shows the library as the startup project. The Entity Framework commands now pass the solution's startup project as `--startup-project` for every project, also one that can start itself, as Visual Studio does; a library that is the startup project is its own ([Run & Debug](docs/run-and-debug.md#startup-project), [Entity Framework](docs/entity-framework.md#startup-project)).
+- **Opening a solution file in a window with another folder opens a new window** ([#136](https://github.com/hempe/vscode-dot-studio/issues/136)): a `.sln`, `.slnx`, `.slnf` or project file opened while VS Code runs (a double-click with *Open with Visual Studio Code*, `code App.sln`) went into the window used last, as text. As Visual Studio opens a new instance for each solution, a window with another folder or solution now stays as it is (the file's text tab is closed) and a new window opens on the file's folder with that solution; an empty window still reopens on it, and a file in the window's own folder stays text ([Solution Explorer](docs/solution-explorer.md#opening-a-solution-or-project-file)).
+
 ## 1.6.0
 Unreleased.
 ### Fixed

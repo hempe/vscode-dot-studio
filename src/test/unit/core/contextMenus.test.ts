@@ -59,9 +59,23 @@ describe('contextMenus', () => {
         ]);
     });
 
-    test('Pack is offered on libraries, in its own group below Build', () => {
+    test('Pack is offered on libraries, the startup library too, in its own group below Build', () => {
         const pack = buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.pack');
-        expect(pack).toEqual([expect.objectContaining({ group: '09_group@1', when: expect.stringContaining("nodeType == 'project' && contextValue == 'library'") })]);
+        expect(pack).toEqual([
+            expect.objectContaining({ group: '09_group@1', when: expect.stringContaining("nodeType == 'project' && contextValue == 'library'") }),
+            expect.objectContaining({ group: '09_group@1', when: expect.stringContaining("nodeType == 'project' && contextValue == 'startupLibrary'") }),
+        ]);
+    });
+
+    test('Set as Startup Project is offered on every loaded .NET project but the startup project, libraries and test projects too, as in Visual Studio (#135)', () => {
+        const { webviewContext } = buildMenuContributions();
+        const valuesOf = (command: string) => webviewContext.filter(entry => entry.command === `shinobi.solutionExplorer.${command}`)
+            .map(entry => /contextValue == '([^']+)'$/.exec(entry.when)?.[1]).sort();
+        expect(valuesOf('setStartupProject')).toEqual(['executable', 'library', 'notStartable']);
+        // First in its group, where it was
+        expect(webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.setStartupProject').every(entry => entry.group === '04_group@1')).toBe(true);
+        // Launch settings stay on the projects that can start
+        expect(valuesOf('openLaunchSettings')).toEqual(['executable', 'startup', 'startupWithProfiles']);
     });
 
     test('an unavailable project (its file is missing) offers only Remove and Copy Full Path, as in Visual Studio', () => {

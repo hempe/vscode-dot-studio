@@ -50,6 +50,7 @@ import { t } from './core/i18n';
 import { staleTempFolders } from './services/solution/tempSolution';
 import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
@@ -464,6 +465,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
+        // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
+        vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),

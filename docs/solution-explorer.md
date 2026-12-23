@@ -181,7 +181,13 @@ A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens l
 
 ### Opening a solution or project file
 
-A `.sln`, `.slnx`, `.slnf` or project file opened in VS Code without a folder (a double-click in your file manager, `code App.slnx`, or File > Open File... in an empty window) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project. Reopening the window closes its editors: when one has unsaved changes, you are asked first. The setting `shinobi.solution.openFolderOfFile` turns this off (the file then opens as text); without a folder, **Show Error List** and **Focus Solution Explorer** then say they need one, with a button that opens the file's folder.
+A `.sln`, `.slnx`, `.slnf` or project file opened in VS Code (a double-click in your file manager, `code App.slnx`, or File > Open File...) opens in the Solution Explorer on the file's folder: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project. Where it opens:
+
+- **A window without a folder** reopens on the file's folder. Reopening the window closes its editors: when one has unsaved changes, you are asked first.
+- **A window with another folder or solution** (VS Code puts a file you open into the window you used last) stays as it is, and a new window opens on the file's folder with that solution, as Visual Studio opens a new instance for each solution (since version 1.6.1; before, the file opened there as text). The file's text tab that VS Code opened in the running window is closed.
+- **A file in the window's own folder**, the solution that is open and its projects (Edit Project File of a project outside the folder) open as text, as a click in VS Code's Explorer does; to switch to another solution of the folder, use **Open in Solution Explorer** (below) or **Open Solution**.
+
+The setting `shinobi.solution.openFolderOfFile` turns this off (the file then opens as text); without a folder, **Show Error List** and **Focus Solution Explorer** then say they need one, with a button that opens the file's folder.
 
 In a window that is already open, right-click a `.sln`, `.slnx` or project file in VS Code's Explorer > **Open in Solution Explorer**: the Solution Explorer switches to it the same way (a project with the solution that lists it, else as a temporary solution), without reloading the window.
 
@@ -189,7 +195,7 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
 
 - **Windows**: right-click a `.sln` > Open with > Choose another app > Visual Studio Code, with *Always use this app*; the same for `.slnx` and `.csproj`.
 - **macOS**: select a `.sln` > Get Info > Open with: Visual Studio Code > Change All...; the same for `.slnx` and `.csproj`.
-- **Linux**: file managers see these files as plain text, so give them types of their own: a solution and a C#, Visual Basic and F# project, each with the icon the Solution Explorer shows ([file-icons](file-icons/README.md)), opened in a new window (with an editor already running, a plain `code` would open the file as text in the window you have open). Run this in a terminal, with `codium` or `code-oss` in the first line for VSCodium or Code - OSS:
+- **Linux**: file managers see these files as plain text, so give them types of their own: a solution and a C#, Visual Basic and F# project, each with the icon the Solution Explorer shows ([file-icons](file-icons/README.md)), opened in a new window (with an editor already running, a plain `code` gives the file to the window you have open, which then opens a new window on it). Run this in a terminal, with `codium` or `code-oss` in the first line for VSCodium or Code - OSS:
 
   ```bash
   editor=code

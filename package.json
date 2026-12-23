@@ -1451,9 +1451,24 @@
           "group": "04_group@2"
         },
         {
+          "command": "shinobi.solutionExplorer.setStartupProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'library'",
+          "group": "04_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.pack",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'library'",
           "group": "09_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.pack",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'startupLibrary'",
+          "group": "09_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.setStartupProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'notStartable'",
+          "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.reloadProject",
