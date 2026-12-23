@@ -15,7 +15,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, part, rowByName } from './lib.mjs';
-import { treeMatchesDisk, openErrorList, same, taskEnded } from './lib-external-changes.mjs';
+import { treeMatchesDisk, openErrorList, same, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 
 const BURST = Number(process.env.BURST ?? 40);
@@ -100,10 +100,9 @@ try {
         writeFileSync(join(orders, 'Broken.cs'), classText('Broken', '    public int Value = 42;\n'));
         rmSync(join(orders, 'Doomed.cs'));
         await treeMatchesDisk(tree, 'Doomed.cs leaves the tree', ['Shop.Core', 'Orders'], orders);
-        // the first build lists its errors before it ends: Ctrl+Shift+B while it runs would ask which instance to terminate
-        if (!await taskEnded(win, 240)) throw new Error('the first build did not end within 240 s');
         const before = existsSync(dll) ? statSync(dll).mtimeMs : 0;
-        await win.keyboard.press('Control+Shift+b');
+        // the first build may still run (it lists its errors before it ends): startBuild presses again until it builds
+        if (!await startBuild(win, 240)) throw new Error('the build before did not end within 240 s: Ctrl+Shift+B asks which instance to terminate');
         await checkEventually('the build succeeds (Shop.Core.dll written)', () => existsSync(dll) && statSync(dll).mtimeMs > before, Boolean, { timeout: 240000 });
         await checkEventually('after it: only the two warnings, nothing of the fixed or the deleted file', listed,
             rows => same(rows.map(r => r.split(' ')[0]), ['CS0168', 'CS8602']), { timeout: 60000 });

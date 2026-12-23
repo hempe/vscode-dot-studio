@@ -16,7 +16,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText } from './lib.mjs';
-import { treeMatchesDisk, openErrorList, taskEnded } from './lib-external-changes.mjs';
+import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 
 const FILES = Number(process.env.FILES ?? 300);
@@ -252,9 +252,8 @@ try {
         writeFileSync(broken, 'namespace Shop.Web.Services;\n\npublic class Broken\n{\n    public int Value = 42;\n}\n');
         const dll = join(web, 'bin/Debug/net10.0/Shop.Web.dll');
         const before = existsSync(dll) ? statSync(dll).mtimeMs : 0;
-        // the first build lists its error before it ends: Ctrl+Shift+B while it runs would ask which instance to terminate
-        if (!await taskEnded(win, 240)) throw new Error('the first build did not end within 240 s');
-        await win.keyboard.press('Control+Shift+b');
+        // the first build may still run (it lists its errors before it ends): startBuild presses again until it builds
+        if (!await startBuild(win, 240)) throw new Error('the build before did not end within 240 s: Ctrl+Shift+B asks which instance to terminate');
         await checkEventually('the build after the fix succeeds (Shop.Web.dll written)', () => existsSync(dll) && statSync(dll).mtimeMs > before, Boolean, { timeout: 240000 });
         // (Shop.Core is up to date, so its two warnings may or may not be listed again)
         await checkEventually('and the Error List lists no error, nothing of Broken.cs', listed, rows => !rows.some(r => /^CS0029|Broken\.cs/.test(r)), { timeout: 60000 });

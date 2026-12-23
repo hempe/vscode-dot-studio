@@ -1,7 +1,7 @@
 // Helpers of the checks of changes made outside VS Code (#140): check-external-changes.mjs and check-external-wwwroot.mjs. The tree's rows
 // below a folder against the folder on disk, and the Error List's rows.
 import { readdirSync } from 'node:fs';
-import { runCommand, terminalText } from './lib.mjs';
+import { runCommand } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 /** The tree's rows in order: name and indentation */
@@ -67,16 +67,20 @@ export async function openErrorList(win, seconds = 120) {
 }
 
 /**
- * Waits until the task in the terminal has ended (its last line says so), at most `seconds`; true when it has. The Error List shows a
- * build's errors while `dotnet build` still runs (on Windows several seconds longer, MSBuild's nodes): Ctrl+Shift+B pressed then finds the
- * build task active and VS Code asks "Select an instance to terminate" instead of building (run 51406055635)
+ * Ctrl+Shift+B, and again while the build before still runs: the Error List shows a build's errors while `dotnet build` still runs
+ * (on Windows several seconds longer: MSBuild's nodes), and Ctrl+Shift+B then finds the build task active (instance limit 1) and VS Code
+ * asks "Select an instance to terminate" instead of building (Windows CI, run 51406055635). That question is closed and the key pressed
+ * again until no question comes, at most `seconds`; true when the build started. (The task's terminal can't tell: the Error List
+ * covers the panel.)
  */
-export async function taskEnded(win, seconds = 120) {
-    const deadline = Date.now() + seconds * 1000;
-    while (Date.now() < deadline) {
-        const last = (await terminalText(win)).trim().split('\n').pop() ?? '';
-        if (/Terminal will be reused|press any key to close/i.test(last)) return true;
-        await win.waitForTimeout(500);
+export async function startBuild(win, seconds = 240) {
+    const asked = win.locator('.quick-input-widget input[placeholder="Select an instance to terminate"]');
+    for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
+        await win.keyboard.press('Control+Shift+b');
+        if (!await asked.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) return true;
+        await win.keyboard.press('Escape');
+        await asked.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        await win.waitForTimeout(2000); // the pause of the polling loop: the build before is still running
     }
     return false;
 }
