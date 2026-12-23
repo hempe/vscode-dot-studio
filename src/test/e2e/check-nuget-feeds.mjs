@@ -28,7 +28,7 @@ import { userInfo } from 'node:os';
 import { createHash } from 'node:crypto';
 import { prepareWorkspace, isolateHome, sh, startFeed, startServer, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
     waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath, readText, waitForFileContent, waitForJsonFile,
-    findFrame, answerFileDialog, userNuGetConfig, samePath } from './lib.mjs';
+    findFrame, answerFileDialog, userNuGetConfig, samePath, quickItems, pickQuick } from './lib.mjs';
 import { launch, until, openTab, search, selectPackage, packageRow, text, closeEditors, prepareCpm, FEED, button, projectVersions } from './cpm-lib.mjs';
 
 const basic = (user, password) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
@@ -329,7 +329,8 @@ await part('semver', async () => {
         const tree = await openSolutionExplorer(win);
         // A solution only in a subfolder is not opened by itself since #142: Open Solution... in the empty Solution Explorer, as a user does
         await tree.getByRole('button', { name: 'Open Solution...' }).click({ timeout: 60000 });
-        await answerFileDialog(win, join(src, 'Feeds.slnx'));
+        await until(win, async () => (await quickItems(win)).some(item => /^Feeds\.slnx/.test(item)), 30);
+        await pickQuick(win, /^Feeds\.slnx/);
         await until(win, async () => await tree.locator('[data-vscode-context*="solution"]').count() > 0, 60);
         await settle(win, tree);
         const manager = await openNuGetManager(win);
