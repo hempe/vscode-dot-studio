@@ -23,6 +23,15 @@ function findProject(projects: readonly SolutionProjectRef[], attrs: string): So
     return value === undefined ? undefined : projects.find(project => normalisePath(project.path) === normalisePath(value));
 }
 
+/**
+ * The project platform a .slnx gives a project that has no `<Platform>` rule for the solution platform. The solution format's
+ * built-in project types build a .NET project (.csproj, .vbproj, .fsproj) in Any CPU on every solution platform: `dotnet build
+ * x.slnx -p:Platform=x64` builds it as Any CPU unless a rule says x64 (#143). Other projects get the solution platform's name.
+ */
+function defaultPlatform(projectPath: string, solutionPlatform: string): string {
+    return /\.(cs|vb|fs)proj$/i.test(projectPath) ? DEFAULT_PLATFORM : solutionPlatform;
+}
+
 /** "Debug|x64" -> ['Debug','x64'], "Debug|*" -> ['Debug','*'], "Debug" -> ['Debug','*'] */
 function splitSolutionPair(value: string): [string, string] {
     const [configuration, platform] = value.split('|');
@@ -60,8 +69,9 @@ export function readSlnxModel(content: string, projects: readonly SolutionProjec
     let model: ConfigurationModel = { configurations, platforms, mappings: {} };
     for (const match of maskComments(content).matchAll(PROJECT_RE())) {
         const project = findProject(projects, match[2]);
-        const body = match[3];
-        if (!project || !body) { continue; }
+        // Also a project without rules: a .NET one builds in Any CPU on every solution platform (defaultPlatform)
+        const body = match[3] ?? '';
+        if (!project) { continue; }
         const rules: Array<{ kind: string; solution: [string, string]; project: string }> = [];
         for (const element of body.matchAll(MAPPING_RE())) {
             const solution = attr(element[2], 'Solution');
@@ -77,7 +87,7 @@ export function readSlnxModel(content: string, projects: readonly SolutionProjec
                     .sort((a, b) => specificity(b.solution) - specificity(a.solution))[0]?.project;
                 const mapping: ProjectMapping = {
                     configuration: pick('BuildType') ?? configuration,
-                    platform: pick('Platform') ?? platform,
+                    platform: pick('Platform') ?? defaultPlatform(project.path, platform),
                     build: pick('Build') !== 'false',
                 };
                 model = setMapping(model, project.path, configuration, platform, mapping);
@@ -129,7 +139,7 @@ function renderProject(whole: string, match: RegExpMatchArray, projectPath: stri
             const mapping = resolveMapping(model, projectPath, configuration, platform);
             const solution = `${configuration}|${platform}`;
             if (mapping.configuration !== configuration) { children.push(`<BuildType Solution="${solution}" Project="${mapping.configuration}" />`); }
-            if (mapping.platform !== platform) { children.push(`<Platform Solution="${solution}" Project="${mapping.platform}" />`); }
+            if (mapping.platform !== defaultPlatform(projectPath, platform)) { children.push(`<Platform Solution="${solution}" Project="${mapping.platform}" />`); }
             if (!mapping.build) { children.push(`<Build Solution="${solution}" Project="false" />`); }
         }
     }
