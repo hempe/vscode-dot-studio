@@ -2,6 +2,7 @@
 // The folder's name is what the window's title and the images show (Contoso, AnyProjectTypes, FsOrder, Shop), as capture.sh named
 // them. No Playwright and no lib.mjs here (scenario.mjs and its jest test load the names); `prepare` gets lib.mjs from run.mjs.
 import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
@@ -57,6 +58,34 @@ export const FIXTURES = {
             return { work, folder };
         },
     },
+    /** src/__fixtures__/entity-framework-6 (Shop.Ef6: EF6 on net10.0, Shop.Both) in a folder Shop6, as capture.sh */
+    'entity-framework-6': {
+        folder: 'Shop6', source: 'src/__fixtures__/entity-framework-6',
+        prepare: L => {
+            const ws = L.prepareFixture('entity-framework-6');
+            const renamed = { work: ws.work, folder: join(ws.work, 'Shop6') };
+            renameSync(ws.folder, renamed.folder);
+            return renamed;
+        },
+    },
 };
 
 export const FIXTURE_NAMES = Object.keys(FIXTURES);
+
+/**
+ * A chapter's own HOME (`launch: { ownHome: true }`): VS Code, its terminals and the commands a step runs (steps-lib.mjs `homeEnv`)
+ * see a home folder in the run's work folder, so the user's NuGet.Config (credentials, private feeds) is never read and the NuGet
+ * manager lists nuget.org only. The packages folder is shared by the runs (`<tmp>/shinobi-chain-nuget-packages`): a fresh one would
+ * download every package of the sample again. On Windows NuGet looks at USERPROFILE and APPDATA, not HOME.
+ */
+export function ownHomeEnv({ work }) {
+    const home = join(work, 'home');
+    mkdirSync(home, { recursive: true });
+    const env = { HOME: home, NUGET_PACKAGES: join(tmpdir(), 'shinobi-chain-nuget-packages'), DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' };
+    if (process.platform === 'win32') {
+        Object.assign(env, { USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local') });
+        mkdirSync(env.APPDATA, { recursive: true });
+        mkdirSync(env.LOCALAPPDATA, { recursive: true });
+    }
+    return env;
+}

@@ -31,7 +31,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-dependencies tests publish project-properties gif-nuget gif-dev-cert gif-code-cleanup gif-central-packages gif-grpc gif-change-signature build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class gif-code-coverage resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates}"
+SCENES="${SCENES:-tests project-properties gif-dev-cert gif-code-cleanup gif-change-signature build-events options gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class gif-code-coverage}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
@@ -42,13 +42,7 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/shinobi-shots-XXXX")"
 export DISPLAY=":$DISPLAY_NUMBER"
 XVFB_PID=""
 CODE_PID=""
-APP_PID=""
-# Stops the sample web app of the attach scene (it runs in its own process group, apphost child included)
-stop_app() { [ -n "$APP_PID" ] && { kill -- "-$APP_PID" 2>/dev/null || true; APP_PID=""; }; return 0; }
-FIREFOX_PID=""
 cleanup() {
-    stop_app
-    [ -n "$FIREFOX_PID" ] && kill "$FIREFOX_PID" 2>/dev/null || true
     [ -n "$FFMPEG_PID" ] && kill "$FFMPEG_PID" 2>/dev/null || true
     [ -n "$CODE_PID" ] && kill "$CODE_PID" 2>/dev/null || true
     [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true
@@ -64,7 +58,6 @@ trap cleanup EXIT
 key() { xdotool key --clearmodifiers "$@"; step 0.5; }
 type_text() { xdotool type --delay 30 "$1"; step 0.5; }
 click() { xdotool mousemove "$1" "$2" click "${3:-1}"; step 0.8; }
-double_click() { xdotool mousemove "$1" "$2" click --repeat 2 --delay 80 1; step 0.8; }
 pause() { step "${1:-1}"; }
 # Runs a command from the command palette
 command() { key ctrl+shift+p; pause 0.8; type_text "$1"; pause 1; key Return; pause "${2:-2}"; }
@@ -120,22 +113,12 @@ TREE_TOP=131
 tree_focus() { key ctrl+alt+l; pause 1; click 140 "$TREE_TOP"; }
 tree_open() { for name in "$@"; do type_text "$name"; pause 1.2; key Right; pause 1.5; done; }
 tree_select() { pause 1.2; type_text "$1"; pause 1.2; }
-# Opens Shop.Web's context menu and clicks an entry by its offset below the click (from context-menu.png; since 1.5's Add
-# submenu the menu fits below the row, so the offsets are from the row: an entry added to the project menu moves the ones
-# below it). Entries are 24 px apart, a separator adds 11: Edit Project File 18, Unload Project 42, Add 77, Cut 112,
-# Set Launch Profile... 171, Debug 219, Manage NuGet Packages... 254, Entity Framework 313, Publish... 503.
-# A submenu's first entry is level with its parent entry.
 # After Collapse All and opening the solution and src, rows are 20.6 px apart from TREE_TOP: the solution, Solution Items,
 # src, then src's projects in order.
 project_y() {
     local dir="$1" index
     index="$(ls "$SOLUTION/$dir" | sort -f | grep -n -x "$2" | cut -d: -f1)"
     echo $(( TREE_TOP + (3 + index - 1) * 206 / 10 ))
-}
-shop_web_y() { project_y src Shop.Web; }
-shop_web_menu() {
-    local y; y="$(shop_web_y)"
-    tree_focus; tree_open Contoso src; click 165 "$y" 3; pause 1.5; click 280 $(( y + $1 ))
 }
 # Builds and test runs reopen the panel (at times later in a scene); scenes without it hide it before the shot.
 # panel_shown: the panel's title row is on the screen (its tab names at the left and its action icons at the right are not
@@ -149,25 +132,10 @@ panel_shown() {
 close_panel() { if panel_shown; then close_panel_button; fi; }
 # The panel's close button (the X at the right of its title row); the mouse leaves it again (its tooltip would show)
 close_panel_button() { click 1577 696; xdotool mousemove 1000 900; pause 0.5; }
-# A modal dialog of VS Code: with window.dialogStyle custom it is drawn in the window, in the middle, with the focus on its
-# default button (the last, at the right). center_dialog only gives it a moment to appear (it was a window of its own,
-# moved to the middle); click_dialog_button <n> [count] presses the n-th of its two (or count) buttons, left to right,
-# with Shift+Tab from the default button and Enter
-center_dialog() { pause 0.5; }
-click_dialog_button() {
-    local i; for (( i = $1; i < ${2:-2}; i++ )); do key shift+Tab; pause 0.3; done
-    key Return
-}
 # Every scene starts from the collapsed tree, with no editors and no panel
 # A debug session left by an earlier scene shows its toolbar in every later one
 reset() { key shift+F5; command "Collapse All" 2; command "View: Close All Editors" 1; close_panel; }
-# Gives the tree the keyboard focus without toggling a row (a click on a row opens or closes it): the empty space below
-# the rows. After a modal dialog the keys no longer reach the tree until it is clicked
-tree_click_empty() { click 250 800; }
 # With DEBUG_SHOTS=<folder>, a screenshot of the whole screen at that step (to find positions when writing a scene)
-# A file a scene changes, which may not exist: keep_copy <file> <copy> before, put_back <file> <copy> after (no copy: the file is deleted)
-keep_copy() { if [ -e "$1" ]; then cp "$1" "$2"; else rm -f "$2"; fi; }
-put_back() { if [ -e "$2" ]; then cp "$2" "$1"; else rm -f "$1"; fi; }
 # Puts the C# files of the work copy back as they are in sample/ (a refactoring scene changed some of them, in several
 # projects), and deletes the ones it added
 restore_sources() {
@@ -203,16 +171,6 @@ refactor_ready() {
         command "Developer: Reload Window" 30
         key ctrl+alt+l; pause 2
     fi
-}
-# An editor is open: the tab bar of the editor area is not empty (with no editor it is a single colour). wait_editor <scene>
-# [seconds] waits for one; without, the scene says so and leaves its image as it was (a shot of the empty editor area is no image)
-editor_open() {
-    import -window root "$WORK/check.png"
-    [ "$(magick "$WORK/check.png" -crop 1100x30+480+38 +repage -format %k info:)" -gt 1 ]
-}
-wait_editor() {
-    local i; for (( i = 0; i < ${2:-20}; i++ )); do editor_open && return 0; sleep 1; done
-    echo "  WARNING: $1: no editor opened, image not taken"; return 1
 }
 # scenes.sh's hooks: the screenshot of a scene over its budget, and after a scene that was killed or failed the window back on
 # the sample (the scene may have opened another folder, left a question, a menu or a terminal open) for the next scene
@@ -322,22 +280,6 @@ pause 15
 
 # --- scenes ----------------------------------------------------------------------------------------------------
 
-if wants dependencies; then (
-    scene_start dependencies
-    reset
-    tree_focus
-    tree_open Contoso src Shop.Core Dependencies Analyzers
-    tree_select Shop.Generators; key Right; pause 2
-    tree_select Shop.Generators.B; key Right; pause 2
-    tree_select Product.Describe; key Return; pause 3
-    tree_focus
-    tree_open Contoso src Shop.Web Dependencies Packages Microsoft.EntityFrameworkCore.Sqlite
-    tree_select Microsoft.EntityFrameworkCore.Sqlite.Core; key Right; pause 2
-    close_panel
-    xdotool mousemove 1000 900; pause 1
-    shot dependencies
-) & scene_wait dependencies; fi
-
 if wants tests; then (
     scene_start tests
     reset
@@ -347,18 +289,6 @@ if wants tests; then (
     key ctrl+p; type_text "OrderTests.cs"; pause 1.5; key Return; pause 4
     shot tests
 ) & scene_wait tests; fi
-
-if wants publish; then (
-    scene_start publish
-    reset
-    # Publish...
-    shop_web_menu 503
-    if wait_editor publish; then
-        pause 5
-        close_panel
-        shot publish
-    fi
-) & scene_wait publish; fi
 
 if wants project-properties; then (
     scene_start project-properties
@@ -382,16 +312,6 @@ XML
     command "View: Close All Editors" 1
     rm -f "$SOLUTION/Directory.Build.props"
 ) & scene_wait project-properties; fi
-
-if wants gif-nuget; then (
-    scene_start gif-nuget
-    reset
-    record_start
-    shop_web_menu 254
-    pause 10
-    close_panel
-    record_stop nuget
-) & scene_wait gif-nuget; fi
 
 if wants gif-dev-cert; then (
     scene_start gif-dev-cert
@@ -446,153 +366,6 @@ CS
     rm -f "$SOLUTION/src/Shop.Core/Pricing/Rounding.cs"
     command "View: Close All Editors" 1
 ) & scene_wait gif-code-cleanup; fi
-
-if wants gif-central-packages; then (
-    scene_start gif-central-packages
-    # The work copy moves to Central Package Management: the versions into Directory.Packages.props (an override in
-    # Shop.Core.NUnitTests, a global package), the Version attributes out of the projects. Put back and restored
-    # afterwards: the other scenes don't know it
-    (cd "$SOLUTION" && find src tests -name '*.csproj' -print0 | tar cf "$WORK/csproj.tar" --null -T -)
-    cat > "$SOLUTION/Directory.Packages.props" <<'XML'
-<Project>
-  <PropertyGroup>
-    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.11" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageVersion Include="NUnit" Version="4.3.2" />
-    <PackageVersion Include="NUnit.Analyzers" Version="4.7.0" />
-    <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
-    <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
-    <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
-  </ItemGroup>
-  <ItemGroup>
-    <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" />
-  </ItemGroup>
-</Project>
-XML
-    find "$SOLUTION/src" "$SOLUTION/tests" -name '*.csproj' -exec sed -i -E '/<PackageReference /s/ Version="[^"]*"//' {} \;
-    sed -i 's|<PackageReference Include="Microsoft.NET.Test.Sdk"|& VersionOverride="17.14.0"|' "$SOLUTION/tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj"
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
-    # The project watchers re-evaluate the projects
-    sleep 8
-    reset
-    command "Notifications: Clear All Notifications" 1
-    # The C# extension warns while it reloads the edited projects: do not disturb (warnings and messages stay hidden,
-    # the confirmation is a modal dialog, drawn in the window) until the end of the scene
-    command "Notifications: Toggle Do Not Disturb Mode" 1
-    # The restore's task output reopens the panel, which squeezes the manager: close it with its own button
-    close_panel; pause 1
-    tree_focus
-    xdotool mousemove 1000 600; pause 2
-    record_start
-    # Dependencies > Packages: the override and the global package
-    tree_open Contoso tests Shop.Core.NUnitTests Dependencies Packages
-    pause 2
-    # Installed: Microsoft.SourceLink.GitHub (selected first) carries the global badge and says where it is set
-    command "Open NuGet Package Manager for Solution" 2
-    # The installed packages of the solution take a while to list: left out of the GIF
-    record_pause
-    sleep 40
-    record_start
-    pause 2
-    # Filtered to Microsoft.NET.Test.Sdk and selected: the note names Directory.Packages.props and the override, the
-    # project list shows v17.14.1 and v17.14.0 (override)
-    click 1000 126; type_text "Test.Sdk"; pause 2
-    click 700 235; pause 4
-    # Shop.Core.XUnit2Tests checked (the last of the nine project rows, which start at 347 and are 35 px apart), the newest
-    # version (the dropdown's first entry), Set for This Project Only: a VersionOverride in that project, no question
-    row=$(( 347 + 8 * 35 ))
-    click 965 "$row"; pause 1.5
-    click 1295 $(( row + 65 )); pause 1.5
-    click 1240 $(( row + 89 )); pause 1.5
-    click 1437 $(( row + 99 )); xdotool mousemove 760 750; pause 2
-    # The restore after the edit takes a while: left out of the GIF
-    record_pause
-    sleep 25
-    record_start
-    pause 2
-    # Consolidate (the fourth tab), Select all, the Consolidate button: the confirmation, drawn in the window, lists
-    # the edits; Consolidate is the second of two buttons (Cancel, Consolidate)
-    click 784 88; pause 4
-    click 731 160; pause 1
-    click 1524 126; pause 1
-    # The confirmation lists the edits: read for 2 s once it is there; then the consolidation runs until the list is redrawn
-    center_dialog; settle 4; hold 2
-    debug_shot central-packages-dialog
-    click_dialog_button 2; settle 10
-    xdotool mousemove 1000 700; hold 1.5
-    record_stop central-packages
-    click 1300 52; command "Notifications: Toggle Do Not Disturb Mode" 1
-    command "Notifications: Clear All Notifications" 1
-    rm -f "$SOLUTION/Directory.Packages.props"
-    (cd "$SOLUTION" && tar xf "$WORK/csproj.tar")
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
-    sleep 5
-    command "View: Close All Editors" 1
-) & scene_wait gif-central-packages; fi
-
-if wants gif-grpc; then (
-    scene_start gif-grpc
-    # Shop.Web gets a gRPC reference from a URL in the work copy; the project file is put back, Protos deleted and the
-    # packages restored afterwards
-    cp "$SOLUTION/src/Shop.Web/Shop.Web.csproj" "$WORK/Shop.Web.csproj.orig"
-    reset
-    command "Notifications: Clear All Notifications" 1
-    close_panel
-    tree_focus; tree_open Contoso src
-    y="$(shop_web_y)"
-    xdotool mousemove 1000 600; pause 2
-    record_start
-    pause 0.5
-    # Add > Service Reference...: the submenu's second group, after the six entries of the first (New Item... to New File)
-    click 165 "$y" 3; pause 1.5; click 280 $(( y + 77 )); pause 1.2; click 520 $(( y + 77 + 6 * 24 + 11 ))
-    # (the mouse leaves the menu's place: at the side bar's edge it would keep the edge highlighted)
-    xdotool mousemove 1000 600; pause 1.5
-    # The kind of service, the source, the URL, what to generate (Both comes first in a web project)
-    type_text "gRPC"; pause 0.8; key Return; pause 1.5
-    type_text "Enter URL"; pause 0.8; key Return; pause 1.5
-    type_text "https://raw.githubusercontent.com/grpc/grpc-dotnet/master/examples/Greeter/Proto/greet.proto"; pause 1; key Return; pause 1.5
-    key Return; pause 4
-    # The download, Grpc.AspNetCore with its restore and the evaluation are left out of the GIF
-    record_pause
-    for _ in $(seq 120); do grep -q 'Grpc.AspNetCore' "$SOLUTION/src/Shop.Web/Shop.Web.csproj" && break; sleep 1; done
-    sleep 12
-    # The local copy made older, so Update has something to replace
-    printf '// An older copy\n' >> "$SOLUTION/src/Shop.Web/Protos/greet.proto"
-    record_start
-    # Shop.Web open: Connected Services is its first row, greet.proto (Both) the first row in it
-    click 200 "$y"; key Right; pause 1.5
-    click 200 $(( y + 20 )); key Right; pause 1.5
-    click 200 $(( y + 40 )); pause 1
-    # Update gRPC Reference: second item, below Open and a separator
-    click 200 $(( y + 40 )) 3; pause 1.5
-    click 280 $(( y + 40 + 56 )); pause 4
-    # Remove gRPC Reference: third item; the confirmation, drawn in the window: Remove, the second of two buttons
-    # (Cancel, Remove)
-    click 200 $(( y + 40 )) 3; pause 1.5
-    click 280 $(( y + 40 + 88 )); pause 0.3
-    center_dialog; pause 2.5
-    debug_shot grpc-dialog
-    click_dialog_button 2; pause 6
-    xdotool mousemove 1000 400; pause 1
-    record_stop grpc
-    command "Notifications: Clear All Notifications" 1
-    cp "$WORK/Shop.Web.csproj.orig" "$SOLUTION/src/Shop.Web/Shop.Web.csproj"
-    rm -rf "$SOLUTION/src/Shop.Web/Protos"
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
-    sleep 5
-    command "View: Close All Editors" 1
-) & scene_wait gif-grpc; fi
 
 if wants gif-change-signature; then (
     scene_start gif-change-signature
@@ -668,221 +441,6 @@ if wants options; then (
     cp "$WORK/user-settings.json.orig" "$WORK/profile/User/settings.json"
     pause 2
 ) & scene_wait options; fi
-
-if wants gif-nuget-in-project-files; then (
-    scene_start gif-nuget-in-project-files
-    # An old Serilog in Shop.Core.csproj of the work copy (nuget.org has newer ones); put back afterwards
-    cp "$SOLUTION/src/Shop.Core/Shop.Core.csproj" "$WORK/Shop.Core.csproj.orig"
-    sed -i '0,/<ItemGroup>/s//<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" \/>/' "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
-    sleep 3
-    reset
-    key ctrl+p; type_text "Shop.Core.csproj"; pause 1.5; key Return
-    # The versions come from nuget.org: until the underline is there
-    pause 10
-    # The build's terminal (from the start) has the focus: its own close button, then a click into the editor
-    close_panel; pause 1
-    click 1000 600
-    xdotool mousemove 1000 700
-    record_start
-    pause 2
-    # The hover on the underlined version (line 10)
-    xdotool mousemove 960 272; pause 0.3; xdotool mousemove 975 272; pause 4
-    xdotool mousemove 1000 700; pause 1
-    # Ctrl+Space inside Version="": Serilog's versions, newest first
-    key ctrl+g; type_text "10:50"; key Return; pause 1
-    key ctrl+space; pause 4
-    key Escape; pause 1
-    # Ctrl+.: Update Serilog in NuGet Package Manager... (the first quick fix) opens Shop.Core's manager on Updates
-    key ctrl+period; pause 3
-    key Return; pause 10
-    record_stop nuget-in-project-files
-    command "View: Close All Editors" 1
-    cp "$WORK/Shop.Core.csproj.orig" "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
-    sleep 3
-) & scene_wait gif-nuget-in-project-files; fi
-
-if wants gif-convert-cpm; then (
-    scene_start gif-convert-cpm
-    # The work copy moves to Central Package Management; the project files and the solution are put back, the new file
-    # deleted and the packages restored afterwards
-    (cd "$SOLUTION" && find src tests -name '*.csproj' -print0 | tar cf "$WORK/csproj.tar" --null -T -)
-    cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
-    reset
-    command "Notifications: Clear All Notifications" 1
-    close_panel
-    tree_focus; tree_open Contoso
-    xdotool mousemove 1000 600; pause 2
-    record_start
-    pause 1
-    # Convert to Central Package Management... on the solution's menu (below Manage NuGet Packages... and Manage .NET Tools...)
-    click 300 "$TREE_TOP" 3; pause 1.5
-    click 400 $(( TREE_TOP + 102 )); pause 0.5
-    # The question (Microsoft.NET.Test.Sdk in 17.14.0 and 17.14.1): Use the Highest Version is the default
-    center_dialog; pause 4
-    key Return; pause 0.5
-    # The preview: Convert is the default
-    center_dialog; pause 5
-    key Return; pause 4
-    # Directory.Packages.props in Solution Items, then a project file without versions
-    tree_click_empty
-    tree_select Solution; key Right; pause 2
-    tree_select Directory; key Return; pause 3
-    key ctrl+p; type_text "Shop.Core.NUnitTests.csproj"; pause 1.5; key Return; pause 4
-    record_stop convert-cpm
-    command "Notifications: Clear All Notifications" 1
-    command "View: Close All Editors" 1
-    rm -f "$SOLUTION/Directory.Packages.props"
-    (cd "$SOLUTION" && tar xf "$WORK/csproj.tar")
-    cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
-    sleep 5
-) & scene_wait gif-convert-cpm; fi
-
-# The Entity Framework scenes: Shop.Web's menu > Entity Framework (313 px below the row, see shop_web_menu); the submenu's
-# first entry, Reverse Engineer..., is level with it, then a separator (11 px) and Add Migration..., List Migrations...,
-# Update Database..., Generate SQL Script... (24 px apart). Each command opens its form in an editor tab.
-# ef_form <row y> <entry below the separator: 0 Add Migration..., 2 Update Database...> [offset of Entity Framework]
-ef_form() {
-    local menu=$(( $1 + ${3:-313} ))
-    click 165 "$1" 3; pause 1.5
-    click 260 "$menu"; pause 1.5
-    click 560 $(( menu + 24 + 11 + $2 * 24 )); pause 2
-}
-# Shop.Web's model gets an Orders table (OrderRecord), in the work copy only; ef_put_back puts Shop.Web back and restores it
-ef_model_change() {
-    cp -r "$SOLUTION/src/Shop.Web" "$WORK/Shop.Web.orig"
-    local web="$SOLUTION/src/Shop.Web"
-    (cd "$SOLUTION" && dotnet tool restore >/dev/null)
-    sed -i 's|^    public DbSet<Customer> Customers => Set<Customer>();|&\n    public DbSet<OrderRecord> Orders => Set<OrderRecord>();|' "$web/Data/ShopDbContext.cs"
-    printf '\npublic class OrderRecord\n{\n    public int Id { get; set; }\n    public int CustomerId { get; set; }\n    public decimal Total { get; set; }\n}\n' >> "$web/Data/ShopDbContext.cs"
-    # Built, so the form's search for the DbContexts (dotnet ef dbcontext list builds the project) takes a moment only
-    (cd "$web" && dotnet build -v q -nologo >/dev/null)
-}
-ef_put_back() {
-    command "View: Close All Editors" 1
-    command "Terminal: Kill All Terminals" 2
-    command "Notifications: Clear All Notifications" 1
-    rm -rf "$SOLUTION/src/Shop.Web"
-    cp -r "$WORK/Shop.Web.orig" "$SOLUTION/src/Shop.Web"
-    rm -rf "$WORK/Shop.Web.orig"
-    (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
-    sleep 5
-}
-
-if wants gif-entity-framework; then (
-    scene_start gif-entity-framework
-    # Add Migration... on Shop.Web, whose model has a new table: the form (its DbContext found), a name typed and the command
-    # line following it; Run builds and scaffolds AddOrders in the terminal, and its files appear under Migrations.
-    # Needs nuget.org
-    ef_model_change
-    sleep 3
-    reset
-    command "Notifications: Clear All Notifications" 1
-    close_panel
-    tree_focus; tree_open Contoso src Shop.Web Migrations
-    y="$(shop_web_y)"
-    xdotool mousemove 1000 600; pause 2
-    record_start
-    pause 1
-    ef_form "$y" 0
-    debug_shot ef-gif-1
-    # dotnet ef looks for the DbContexts (it builds Shop.Web): left out of the GIF
-    record_pause; sleep 15; record_start
-    debug_shot ef-gif-2
-    pause 1
-    # The name field has the focus: the command line follows the name
-    type_text "AddOrders"; pause 2
-    hold 2.5
-    debug_shot ef-gif-3
-    # Run (below the command line, at the right): the form closes, the build and dotnet ef run in the terminal (left out
-    # while they run)
-    xdotool mousemove 1552 488; hold 0.8
-    click 1552 488; pause 3
-    record_pause; sleep 25; record_start
-    debug_shot ef-gif-4
-    xdotool mousemove 1000 600
-    hold 4
-    record_stop entity-framework
-    ef_put_back
-) & scene_wait gif-entity-framework; fi
-
-if wants entity-framework-add-migration; then (
-    scene_start entity-framework-add-migration
-    ef_model_change
-    sleep 3
-    reset
-    command "Notifications: Clear All Notifications" 1
-    close_panel
-    tree_focus; tree_open Contoso src
-    ef_form "$(shop_web_y)" 0
-    wait_editor entity-framework-add-migration || exit 1
-    # The DbContext found (dotnet ef dbcontext list), then the name and its command line
-    sleep 15
-    type_text "AddOrders"; pause 5
-    command "Notifications: Clear All Notifications" 1
-    click 1100 278; xdotool mousemove 1000 990; pause 1
-    # The form down to Run
-    shot entity-framework-add-migration 1600x530+0+0
-    ef_put_back
-) & scene_wait entity-framework-add-migration; fi
-
-if wants entity-framework-update-database; then (
-    scene_start entity-framework-update-database
-    # Two migrations, InitialCreate applied to shop.db and AddOrders not: the target list says which
-    ef_model_change
-    (cd "$SOLUTION/src/Shop.Web" && dotnet ef migrations add AddOrders >/dev/null && dotnet ef database update InitialCreate >/dev/null)
-    sleep 3
-    reset
-    command "Notifications: Clear All Notifications" 1
-    close_panel
-    tree_focus; tree_open Contoso src
-    ef_form "$(shop_web_y)" 2
-    wait_editor entity-framework-update-database || exit 1
-    # The DbContext and the migrations (dotnet ef migrations list connects to shop.db)
-    sleep 20
-    debug_shot ef-update-1
-    command "Notifications: Clear All Notifications" 1
-    # The Target migration list open (the pointer leaves it: no option under it is highlighted)
-    click 1100 278; pause 1.5
-    xdotool mousemove 1000 990; pause 1
-    shot entity-framework-update-database 1600x530+0+0
-    key Escape
-    ef_put_back
-) & scene_wait entity-framework-update-database; fi
-
-if wants entity-framework-6; then (
-    scene_start entity-framework-6
-    reset
-    # A copy of src/__fixtures__/entity-framework-6 (Shop.Ef6: EF6 on net10.0) with a NuGet packages folder of its own in the
-    # work folder (the command line names the ef6 of the EntityFramework package, else in the home folder), built
-    # beforehand. Enable Migrations... on Shop.Ef6, then the window goes back to Contoso
-    cp -r "$REPO/src/__fixtures__/entity-framework-6" "$WORK/Shop6"
-    printf '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <config>\n    <add key="globalPackagesFolder" value="%s" />\n  </config>\n</configuration>\n' \
-        "$WORK/packages" > "$WORK/Shop6/nuget.config"
-    (cd "$WORK/Shop6" && dotnet build Shop6.slnx -v q -nologo >/dev/null)
-    open_folder "$WORK/Shop6"
-    pause 5
-    # Rows: 0 Shop6, 1 Shop.Both, 2 Shop.Ef6 (the solution starts closed)
-    click 200 "$TREE_TOP"; pause 3
-    debug_shot ef6-1
-    y="$(row_y 2)"
-    click 165 "$y" 3; pause 1.5
-    debug_shot ef6-2
-    click 260 $(( y + 313 )); pause 1.5
-    debug_shot ef6-3
-    # Enable Migrations... (after Add Migration..., List Migrations..., Update Database..., Generate SQL Script...)
-    click 560 $(( y + 313 + 24 + 11 + 4 * 24 )); pause 2
-    wait_editor entity-framework-6 || exit 1
-    # The DbContext found, then the command line of the package's ef6
-    sleep 15
-    command "Notifications: Clear All Notifications" 1
-    xdotool mousemove 1000 990; pause 1
-    # The form down to Run
-    shot entity-framework-6-enable-migrations 1600x690+0+0
-    command "View: Close All Editors" 1
-    close_panel
-    open_folder "$SOLUTION"
-) & scene_wait entity-framework-6; fi
 
 if wants gif-extract-class; then (
     scene_start gif-extract-class
@@ -1298,180 +856,8 @@ if wants gif-code-coverage; then (
     open_folder "$SOLUTION"
 ) & scene_wait gif-code-coverage; fi
 
-if wants resx-editor; then (
-    scene_start resx-editor
-    reset
-    # Shop.Web's Resources/Labels.resx next to Labels.de.resx: a column per culture, SoldOut has no German value (marked
-    # and counted)
-    tree_focus; tree_open Contoso src Shop.Web Resources
-    key ctrl+p; type_text "Labels.resx"; pause 1.5; key Return
-    if wait_editor resx-editor; then
-        pause 4
-        close_panel
-        xdotool mousemove 1000 960; pause 1
-        shot resx-editor
-    fi
-    command "View: Close All Editors" 1
-) & scene_wait resx-editor; fi
-
-if wants http-files; then (
-    scene_start http-files
-    reset
-    # Shop.Api runs without the debugger on its http profile's port, in its own process group (stop_app ends it)
-    setsid dotnet run --no-build --project "$SOLUTION/src/Shop.Api" --urls http://localhost:5280 >"$WORK/api.log" 2>&1 &
-    APP_PID=$!
-    for _ in $(seq 1 40); do curl -s -o /dev/null http://localhost:5280/api/products/ && break; sleep 1; done
-    key ctrl+p; type_text "Shop.Api.http"; pause 1.5; key Return; pause 4
-    # Endpoints Explorer opens below the Solution Explorer with Shop.Api's minimal API endpoints
-    command "Endpoints Explorer: Focus on Endpoints Explorer View" 3
-    close_panel
-    # Send request above the second request (GET {{Shop_Api_HostAddress}}/api/products/{{product}}, line 11): the
-    # response opens beside the editor
-    click 578 305; pause 5
-    xdotool mousemove 1000 990; pause 1
-    debug_shot http-files
-    shot http-files
-    stop_app
-    command "View: Close All Editors" 1
-    # Endpoints Explorer folded again (its title row), so the tree has its height in the next scenes
-    click 130 847; pause 1
-    debug_shot http-files-after
-) & scene_wait http-files; fi
-
-if wants dotnet-tools; then (
-    scene_start dotnet-tools
-    reset
-    # Installed, filtered to dotnet-ef (the sample's tool manifest has it; the filter also hides the global tools of the
-    # machine that takes the shot) and selected: the details show where it is installed and the command it provides
-    command ".NET: Manage .NET Tools..." 2
-    if wait_editor dotnet-tools; then
-        pause 6
-        close_panel
-        click 1000 153; type_text "dotnet-ef"; pause 2
-        click 700 270; pause 8
-        xdotool mousemove 1000 990; pause 1
-        shot dotnet-tools
-    fi
-    command "View: Close All Editors" 1
-) & scene_wait dotnet-tools; fi
-
-if wants scaffolding; then (
-    scene_start scaffolding
-    reset
-    tree_focus; tree_open Contoso src
-    y="$(shop_web_y)"
-    # Shop.Web > Add > New Scaffolded Item... (the submenu's fourth entry, after New Item..., Existing Item... and
-    # Existing Item As Link...)
-    click 165 "$y" 3; pause 1.5
-    click 280 $(( y + 77 )); pause 1.2
-    debug_shot scaffolding-menu
-    click 520 $(( y + 77 + 3 * 24 ))
-    if wait_editor scaffolding; then
-        pause 5
-        close_panel
-        # Razor Pages using Entity Framework (CRUD), the eighth scaffolder, opened: its page offers the classes of Shop.Web
-        # and the projects it references, and the sample's ShopDbContext
-        click 660 369; pause 1.5
-        debug_shot scaffolding-tab
-        double_click 660 369; pause 5
-        # Model class: Customer, the fourth in the list (BuildInfoGenerator, BulkDiscount, CatalogClient, Customer, ...:
-        # alphabetical, a class added to the sample before it moves it)
-        click 1118 137; pause 1
-        debug_shot scaffolding-list
-        click 760 $(( 163 + 3 * 22 )); pause 1.5
-        xdotool mousemove 1000 960; pause 1
-        shot scaffolding
-    fi
-    command "View: Close All Editors" 1
-) & scene_wait scaffolding; fi
-
-if wants publish-container; then (
-    scene_start publish-container
-    reset
-    # Publish..., New profile, Target: Container registry: the settings of Visual Studio's Docker Container Registry
-    # target with the .NET SDK build. Nothing is written (the tab is closed before Finish)
-    shop_web_menu 503
-    if wait_editor publish-container; then
-        pause 5
-        close_panel
-        # Target (the tab starts on Publish to a folder when the project has no profile): Container registry
-        click 1118 137; pause 1
-        debug_shot publish-container-list
-        click 722 185; pause 2
-        debug_shot publish-container-tab
-        xdotool mousemove 1000 960; pause 1
-        shot publish-container
-    fi
-    command "View: Close All Editors" 1
-) & scene_wait publish-container; fi
-
-if wants nuget-block-updates; then (
-    scene_start nuget-block-updates
-    reset
-    # Shop.Web's manager on Installed, the context menu of a package: Block Updates
-    shop_web_menu 254
-    if wait_editor nuget-block-updates; then
-        pause 15
-        close_panel
-        # The first package (Microsoft.EntityFrameworkCore.Design, a newer version available): its menu
-        click 700 250; pause 2
-        click 700 250 3; pause 1.5
-        debug_shot nuget-block-updates-tab
-        shot nuget-block-updates
-    fi
-    key Escape
-    command "View: Close All Editors" 1
-) & scene_wait nuget-block-updates; fi
-
 # --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
 # Each scene: SHOT_DIR points shot and record_stop at the website's folder; crops are WxH+X+Y of the 1600x1000 screen
-
-if wants site-nuget; then (
-    scene_start site-nuget
-    SHOT_DIR="$SITE_OUT"
-    reset
-    command "Open NuGet Package Manager for Solution" 20
-    close_panel
-    # Updates, filtered to NUnit: its three packages (NUnit, NUnit.Analyzers, NUnit3TestAdapter), the first selected, its
-    # version picker open
-    click 688 88; pause 8
-    click 1000 126; type_text "NUnit"; pause 4
-    click 700 240; pause 5
-    click 1300 636; pause 2
-    xdotool mousemove 1000 990; pause 0.5
-    debug_shot site-nuget
-    shot nuget 1092x720+488+70
-    key Escape
-    command "View: Close All Editors" 1
-    unset SHOT_DIR
-) & scene_wait site-nuget; fi
-
-if wants site-csproj; then (
-    scene_start site-csproj
-    SHOT_DIR="$SITE_OUT"
-    # An old Serilog in Shop.Core.csproj of the work copy (put back afterwards); the hover, then Ctrl+.
-    cp "$SOLUTION/src/Shop.Core/Shop.Core.csproj" "$WORK/Shop.Core.csproj.orig"
-    sed -i '0,/<ItemGroup>/s//<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" \/>/' "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
-    sleep 3
-    reset
-    key ctrl+p; type_text "Shop.Core.csproj"; pause 1.5; key Return
-    pause 10
-    close_panel; pause 1
-    click 1000 600
-    key ctrl+g; type_text "10:50"; key Return; pause 1
-    xdotool mousemove 1000 700; pause 1
-    record_start
-    pause 1.5
-    xdotool mousemove 960 272; pause 0.3; xdotool mousemove 975 272; pause 4
-    xdotool mousemove 1000 700; pause 1
-    key ctrl+period; pause 4
-    record_stop csproj 990x400+470+60
-    key Escape
-    command "View: Close All Editors" 1
-    cp "$WORK/Shop.Core.csproj.orig" "$SOLUTION/src/Shop.Core/Shop.Core.csproj"
-    sleep 3
-    unset SHOT_DIR
-) & scene_wait site-csproj; fi
 
 if wants site-refactor; then (
     scene_start site-refactor
@@ -1536,63 +922,6 @@ XML
     sleep 3
     unset SHOT_DIR
 ) & scene_wait site-properties; fi
-
-if wants site-hotreload; then (
-    scene_start site-hotreload
-    SHOT_DIR="$SITE_OUT"
-    reset
-    # Start with dotnet watch (Hot Reload) on Shop.Web (dotnet watch in the "Shop.Web (watch)" terminal), the page in Firefox (its own
-    # profile in the work folder, no session D-Bus), an edit of Index.cshtml saved, the page reloaded: the app was not
-    # restarted; the page refreshes by itself (dotnet watch's browser refresh)
-    cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
-    # The page's client libraries (Bootstrap, jQuery: wwwroot/lib, 9.5 MB, which the Razor Pages template brings and sample/
-    # leaves out) from the SDK's own template, for the work copy only (removed afterwards); without them the page is unstyled
-    (cd "$WORK" && dotnet new webapp -o webapp-template --no-restore >/dev/null)
-    cp -r "$WORK/webapp-template/wwwroot/lib" "$SOLUTION/src/Shop.Web/wwwroot/"
-    key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
-    tree_focus; tree_open Contoso src
-    # Debug > Start with dotnet watch (Hot Reload): fixed positions (since 1.5, with the Add submenu, the menu opens at the row:
-    # Debug at 495, its third entry 49 px lower)
-    click 165 "$(shop_web_y)" 3; pause 1.5
-    click 280 495; pause 1.5; debug_shot site-hotreload-menu
-    click 560 544; xdotool mousemove 1000 400; pause 18
-    mkdir -p "$WORK/firefox"
-    cat > "$WORK/firefox/user.js" <<'JS'
-user_pref("browser.startup.homepage_override.mstone", "ignore");
-user_pref("startup.homepage_welcome_url", "");
-user_pref("browser.aboutwelcome.enabled", false);
-user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
-user_pref("datareporting.policy.dataSubmissionEnabled", false);
-user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
-user_pref("browser.shell.checkDefaultBrowser", false);
-user_pref("browser.toolbars.bookmarks.visibility", "never");
-user_pref("browser.translations.automaticallyPopup", false);
-JS
-    "${NO_DESKTOP[@]}" MOZ_ENABLE_WAYLAND=0 WAYLAND_DISPLAY= firefox --no-remote --new-instance --profile "$WORK/firefox" \
-        --width 630 --height 420 http://localhost:5184 >"$WORK/firefox.log" 2>&1 &
-    FIREFOX_PID=$!
-    pause 12
-    xdotool windowmove "$(xdotool search --onlyvisible --class firefox | tail -1)" 960 60
-    pause 1
-    xdotool windowfocus "$WINDOW"; click 700 300
-    record_start
-    pause 2
-    # line 8 is <h1 class="display-4">@Texts.Get("Welcome...")</h1> (the heading comes from Texts.resx since 1.5): the edit goes
-    # in front of @Texts, 22 characters after the line's first, where the editor shows it left of the browser
-    key ctrl+g; type_text "8"; key Return; key Home
-    key $(printf "Right %.0s" $(seq 22))
-    # saved: dotnet watch applies the change and refreshes the page in the browser by itself
-    type_text "Hot Reload: "; key ctrl+s; pause 7
-    record_stop hotreload 1130x935+470+40
-    kill "$FIREFOX_PID" 2>/dev/null || true; FIREFOX_PID=""
-    xdotool windowfocus "$WINDOW"; click 1000 300
-    command "Terminal: Kill the Active Terminal Instance" 5
-    cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
-    rm -rf "$SOLUTION/src/Shop.Web/wwwroot/lib" "$WORK/webapp-template"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch|Shop[.]Web/bin" >/dev/null || break; sleep 1; done
-    command "View: Close All Editors" 1
-    unset SHOT_DIR
-) & scene_wait site-hotreload; fi
 
 if wants site-tests; then (
     scene_start site-tests

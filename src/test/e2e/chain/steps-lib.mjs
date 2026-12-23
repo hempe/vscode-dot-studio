@@ -1,8 +1,10 @@
 // Helpers the chapters and side tours share: the Solution Explorer's rows, capture.sh's start of a scene (the tree collapsed, no editor,
 // no question left open), Quick Open, the wizards' template search. Everything through `ctx` (no lib.mjs or Playwright import: list-ids.mjs
 // imports the chapters under jest).
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownHomeEnv } from './runner/fixtures.mjs';
 
 /** The names of the rows with a context (the tree's own element first, then the rows) */
 export const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
@@ -127,4 +129,110 @@ export async function csharpSettled(ctx, seconds = 240) {
         quiet = settled(text) ? quiet + 1 : 0;
         return quiet >= 2;
     }, seconds, 1000);
+}
+
+/** Do Not Disturb is on: the status bar's bell is crossed out (bell-slash, bell-slash-dot). It is kept in the window's storage, so a reset
+ *  of the workspace does not turn it off */
+export const doNotDisturb = async ctx => await ctx.win.locator('.part.statusbar [class*="codicon-bell-slash"]').count() > 0;
+
+/** Contoso's outputs of a Debug build, one per project */
+export const CONTOSO_OUTPUTS = [
+    'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Generators/bin/Debug/netstandard2.0/Shop.Generators.dll',
+    'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll',
+];
+
+/**
+ * Build Solution (Ctrl+Shift+B, the default build task) of Contoso with the projects' bin folders deleted first: a chapter that goes on
+ * from chapter 2 in the same run has its outputs already, and only new ones show that this build ran. True once every output is there.
+ */
+export async function buildContoso(ctx, seconds = 780) {
+    for (const dir of ['src', 'tests']) {
+        for (const project of existsSync(ctx.at(dir)) ? readdirSync(ctx.at(dir)) : []) rmSync(ctx.at(dir, project, 'bin'), { recursive: true, force: true });
+    }
+    // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
+    if (!await csharpSettled(ctx, 480)) ctx.note('the C# server did not finish loading and restoring the solution');
+    await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
+    await ctx.win.keyboard.press('Control+Shift+b');
+    return ctx.waitFor(() => CONTOSO_OUTPUTS.every(p => existsSync(ctx.at(p))), seconds, 1000);
+}
+
+/** A row's name without the file icon theme's glyphs (private use characters) */
+const plainName = text => (text ?? '').replace(/[\ue000-\uf8ff]/g, '').replace(/\s+/g, ' ').trim();
+/** The visible rows: { name, depth } in tree order */
+const rowList = tree => tree.locator('.tree-node').evaluateAll(l => l.map(e => ({
+    name: (e.querySelector('.node-name')?.textContent ?? '').replace(/[\ue000-\uf8ff]/g, '').replace(/\s+/g, ' ').trim(),
+    depth: parseFloat(getComputedStyle(e).paddingLeft) || 0,
+})));
+/** Whether a row's name matches: exactly, or its start for a name ending in * (a package row carries its version) */
+const matches = (name, wanted) => wanted.endsWith('*') ? name.startsWith(wanted.slice(0, -1)) : name === wanted;
+
+/**
+ * Expands a path of rows where names repeat (Dependencies, Packages of several projects): each name is the first row with that name (or
+ * starting with it, a name ending in *) below the row of the name before it; a row open already is left alone
+ */
+export async function expandUnder(ctx, tree, names) {
+    let from = -1;
+    for (const wanted of names) {
+        let index = -1;
+        await ctx.waitFor(async () => { index = (await rowList(tree)).findIndex((r, i) => i > from && matches(r.name, wanted)); return index >= 0; }, 30, 300);
+        if (index < 0) throw new Error(`no row ${wanted} below row ${from}: ${json((await rowList(tree)).map(r => r.name))}`);
+        const row = tree.locator('.tree-node').nth(index);
+        const closed = () => row.locator('.expand-icon').first().evaluate(e => e.style.transform.includes('rotate(0deg)')).catch(() => false);
+        // a row whose children are read later (a generator's files after a build) gets its chevron then
+        const expandable = () => row.locator('.expand-icon').first().evaluate(e => e.style.visibility !== 'hidden').catch(() => false);
+        if (!await ctx.waitFor(expandable, 30, 300)) throw new Error(`the row ${wanted} has nothing to expand`);
+        if (await closed()) {
+            await ctx.L.closeHint(ctx.win, tree);
+            await row.locator('.expand-icon').first().click();
+            await ctx.waitFor(async () => !await closed(), 10, 200);
+        }
+        // its children are read after it opened: until the row after it is one of them (else the next name is found further down)
+        await ctx.waitFor(async () => { const all = await rowList(tree); return all[index + 1] && all[index + 1].depth > all[index].depth; }, 30, 300);
+        from = index;
+    }
+}
+
+/** The names of the rows one level below the first row matching `name` (as expandUnder matches), [] while it has none */
+export async function rowsUnder(tree, name) {
+    const all = await rowList(tree);
+    const at = all.findIndex(r => matches(r.name, name));
+    const out = [];
+    for (let i = at + 1; at >= 0 && i < all.length && all[i].depth > all[at].depth; i++) if (all[i].depth === all[at + 1].depth) out.push(plainName(all[i].name));
+    return out;
+}
+
+/**
+ * The environment of a command a step runs in a chapter with `launch: { ownHome: true }`: the chapter's own HOME (fixtures.mjs), never
+ * the user's NuGet.Config; no display and no browser (an app started from it must not reach the desktop)
+ */
+export function homeEnv(ctx) {
+    const env = { ...process.env, ...ownHomeEnv(ctx.ws), BROWSER: 'true', DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DBUS_SESSION_BUS_ADDRESS: 'disabled:', MSBUILDDISABLENODEREUSE: '1' };
+    delete env.DISPLAY;
+    delete env.WAYLAND_DISPLAY;
+    return env;
+}
+
+/** Runs a command in the workspace (or `cwd` below it) with homeEnv; { code, out } once it ended (at most `seconds`, then killed) */
+export function runIn(ctx, command, args, { cwd = '', seconds = 300 } = {}) {
+    return new Promise(resolve => {
+        const child = spawn(command, args, { cwd: ctx.at(cwd), env: homeEnv(ctx), stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        child.stdout.on('data', d => { out += d; });
+        child.stderr.on('data', d => { out += d; });
+        const timer = setTimeout(() => { child.kill('SIGKILL'); out += `\n(killed after ${seconds} s)`; }, seconds * 1000);
+        child.on('error', error => { clearTimeout(timer); resolve({ code: -1, out: `${out}${error.message}` }); });
+        child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
+    });
+}
+
+/** A webview's frame whose text matches (the NuGet manager, a form), or undefined after `seconds` */
+export async function frameWith(ctx, pattern, seconds = 60) {
+    let found;
+    await ctx.waitFor(async () => {
+        for (const frame of ctx.win.frames().filter(f => f.url().includes('fake.html'))) {
+            if (pattern.test(await frame.locator('body').innerText({ timeout: 1000 }).catch(() => ''))) { found = frame; return true; }
+        }
+        return false;
+    }, seconds);
+    return found;
 }

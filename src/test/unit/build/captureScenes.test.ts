@@ -55,10 +55,10 @@ scene_summary`, { SCENE_BUDGET: 'slow=0.05' });
     });
 
     it('takes the budget from SCENE_BUDGET, else the scene\'s entry in budgets.json, else its default', async () => {
-        const { out } = await bash(`scene_budget solution-explorer; scene_budget gif-entity-framework; scene_budget not-listed
-SCENE_BUDGET=3 scene_budget gif-entity-framework; SCENE_BUDGET="a=0.5 b=2" scene_budget b`);
+        const { out } = await bash(`scene_budget solution-explorer; scene_budget gif-code-coverage; scene_budget not-listed
+SCENE_BUDGET=3 scene_budget gif-code-coverage; SCENE_BUDGET="a=0.5 b=2" scene_budget b`);
         const budgets = JSON.parse(readFileSync(join(screenshots, 'budgets.json'), 'utf8'));
-        expect(out.trim().split('\n')).toEqual([String(budgets['solution-explorer'] ?? budgets.default), String(budgets['gif-entity-framework']), String(budgets.default), '3', '2']);
+        expect(out.trim().split('\n')).toEqual([String(budgets['solution-explorer'] ?? budgets.default), String(budgets['gif-code-coverage']), String(budgets.default), '3', '2']);
     });
 
     it('capture.sh runs every scene through scene_wait, and budgets.json names only its scenes', () => {
@@ -67,7 +67,7 @@ SCENE_BUDGET=3 scene_budget gif-entity-framework; SCENE_BUDGET="a=0.5 b=2" scene
         const plain = [...capture.matchAll(/^if wants ([\w-]+); then$/gm)].map(m => m[1]);
         const waited = [...capture.matchAll(/^\) & scene_wait ([\w-]+); fi$/gm)].map(m => m[1]);
         expect(plain).toEqual([]);
-        expect(opened.length).toBeGreaterThan(30);
+        expect(opened.length).toBeGreaterThan(5);
         expect(waited).toEqual(opened);
         const budgets = JSON.parse(readFileSync(join(screenshots, 'budgets.json'), 'utf8'));
         expect(typeof budgets.default).toBe('number');

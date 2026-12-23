@@ -189,12 +189,32 @@ one step's `capture.file` (the smoke chapter does not count) or a scene still in
 `scenario/03-building.mjs` and `scenario/07-run-and-debug.mjs` start from chapter 2's checkpoint (Contoso as the sample) with the C#
 extension. Chapter 3 carries error-list.png (3.2), configuration-manager.gif (3.7), solution-filter.png (3.10), the site's solution.png
 (3.11) and unload-reload.gif (3.15); chapter 7 startup-project.png (7.2), the site's startup.png (7.5), startup-projects.gif (7.7),
-attach-to-process.gif (7.10), hot-reload.gif (7.13) and inline-values.png (7.15). The site's hotreload.gif (Firefox beside VS Code) is
-still capture.sh's `site-hotreload`. Chapter 7 starts Shop.Web for Attach to Process outside VS Code (port 5181) and stops it again; the
+attach-to-process.gif (7.10), hot-reload.gif (7.13) and inline-values.png (7.15); the site's hotreload.gif came with CM3 (7.19, see
+below). Chapter 7 starts Shop.Web for Attach to Process outside VS Code (port 5181) and stops it again; the
 apps are net10.0 (netcoredbg cannot debug a .NET 11 app here). A release run of these:
 
 ```bash
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=3,7 PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
+```
+
+## Chapters 4 and 8 (CM3)
+
+`scenario/04-nuget.mjs` and `scenario/08-web-and-data.mjs` start from chapter 2's checkpoint with the C# extension and nuget.org, each
+with a HOME of its own (`launch: { ownHome: true }`, `ownHomeEnv` in `runner/fixtures.mjs`): VS Code, its terminals and the commands a
+step runs (`homeEnv`/`runIn` in `steps-lib.mjs`) never read the user's NuGet.Config, so the NuGet manager lists nuget.org only; the
+packages folder (`<tmp>/shinobi-chain-nuget-packages`) is shared by the runs. Chapter 4 carries dependencies.png (4.2), nuget.gif (4.3),
+nuget-block-updates.png (4.4), the site's nuget.png (4.5), nuget-in-project-files.gif (4.7), the site's csproj.gif (4.8),
+dotnet-tools.png (4.10), convert-cpm.gif (4.11) and central-packages.gif (4.14); chapter 8 publish.png (8.2), publish-container.png
+(8.3), resx-editor.png (8.4), http-files.png (8.5, Shop.Api outside VS Code on port 5280), scaffolding.png (8.7), grpc.gif (8.8, the
+proto file from github.com), entity-framework-add-migration.png (8.11), entity-framework.gif (8.12) and
+entity-framework-update-database.png (8.13). The side tour `side/ef6.mjs` (fixture `entity-framework-6`, the folder Shop6) carries
+entity-framework-6-enable-migrations.png. Chapter 7's 7.18-7.20 carry the site's hotreload.gif: the page in VS Code's own
+browser beside Index.cshtml (Simple Browser: Show, which Code - OSS 1.138 opens in its integrated browser, a page of its own that the
+steps read through Electron; on the desktop the command is not in the Command Palette: the step binds a key to it in the profile). The
+versions nuget.org offers change, so the NuGet images change with them. A release run of these:
+
+```bash
+CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=4,7,8,S-ef6 PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
 
 ## The smoke chapter

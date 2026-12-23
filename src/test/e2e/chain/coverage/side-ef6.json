@@ -1,0 +1,5 @@
+{
+  "ef6:the fixture restores (EntityFramework 6.5.1)": "step:S-ef6.1/builds",
+  "ef6:the form finds the DbContext": "step:S-ef6.2/context-found",
+  "ef6:and shows the ef6 of the EntityFramework package (dotnet exec ... ef6.dll migrations enable)": "step:S-ef6.2/ef6-command-line"
+}

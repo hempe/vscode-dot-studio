@@ -1,0 +1,15 @@
+{
+  "publish:Publish... opens the tab": "step:8.2/folder-target",
+  "publish:it starts with \"Publish to a folder\"": "step:8.2/folder-target",
+  "container-publish:Publish... opens the tab": "step:8.2/folder-target",
+  "container-publish:Target > Container registry shows the container settings": "step:8.3/container-settings",
+  "container-publish:the image name shows the default, shop-web": "step:8.3/container-settings",
+  "resx-editor:Strings.resx opens in the resource editor": "step:8.4/columns",
+  "resx-editor:Bye in fr is marked missing": "step:8.4/missing-marked",
+  "scaffolding:an existing DbContext keeps its provider (SQLite, not changeable)": "step:8.7/provider-fixed",
+  "grpc:in a web project Both is preselected": "step:8.8/added-from-the-url",
+  "grpc:the item has <SourceUrl>": "step:8.8/added-from-the-url",
+  "grpc:Update downloads the file again and says so": "step:8.8/updated",
+  "grpc:Remove on remote.proto asks": "step:8.8/removed",
+  "entity-framework:lists the last migration, the migrations applied / not applied and (initial)": "step:8.13/applied-or-not"
+}

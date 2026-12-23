@@ -3,7 +3,7 @@
 // dotnet watch (Hot Reload), the values of variables in the editor while debugging, and Visual Studio's Exception Settings. Each image of
 // capture.sh's chapter 7 scenes is the `capture` of the step that reaches its state (1.9 plan, section 4; CM2): startup-project.png
 // (7.2), the site's startup.png (7.5), startup-projects.gif (7.7), attach-to-process.gif (7.10), hot-reload.gif (7.13),
-// inline-values.png (7.15). The site's hotreload.gif (Firefox beside VS Code) stays in capture.sh.
+// inline-values.png (7.15), the site's hotreload.gif (7.19: the page in VS Code's own browser, not Firefox as capture.sh had it).
 //
 // The apps are the sample's (net10.0): netcoredbg cannot debug a .NET 11 app on this machine. CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
 // and its terminals use first (PATH and DOTNET_ROOT) in this chapter: dotnet watch of a source-built SDK 11 (Linux distributions) crashes
@@ -13,9 +13,9 @@
 // Code on port 5181 (as capture.sh), started and stopped by the steps. The startup profile of 7.7, the Index.cshtml edit of 7.13 and the
 // breakpoint of 7.15 are taken out again by a clean-up step, so the chapters after this one see the plain sample.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn } from '../steps-lib.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
 const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
@@ -75,6 +75,16 @@ const terminalTabs = ctx => ctx.win.locator('.terminal-tabs-entry').evaluateAll(
 }))).catch(() => []);
 const INDEX = 'src/Shop.Web/Pages/Index.cshtml';
 const HOT_TEXT = 'Fresh fruit every day.';
+const LIB = 'src/Shop.Web/wwwroot/lib';
+/**
+ * The text of Shop.Web's page as VS Code's browser shows it, '' without one. Simple Browser: Show opens VS Code's integrated browser
+ * (Code - OSS 1.138): a page of its own (an Electron web contents), not a frame of the window, so it is read through the app.
+ */
+const pageInBrowser = async ctx => (await ctx.app.evaluate(async ({ webContents }) => {
+    const page = webContents.getAllWebContents().find(wc => wc.getURL().startsWith('http://localhost:5184'));
+    return page ? page.executeJavaScript('document.body.innerText').catch(() => '') : '';
+}).catch(() => '')).replace(/\s+/g, ' ');
+const browserOpen = ctx => ctx.app.evaluate(({ webContents }) => webContents.getAllWebContents().some(wc => wc.getURL().startsWith('http://localhost:5184'))).catch(() => false);
 const QUOTE = 'src/Shop.Api/Catalog/Quote.cs';
 const inlineValues = async ctx => (await ctx.win.locator('.monaco-editor .debug-inline-value').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
 
@@ -454,6 +464,139 @@ export default {
                 check: async ctx => {
                     const ok = await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined, 30);
                     return { ok: ok && read(ctx, INDEX) === sampleFile(ctx, INDEX), detail: `port free ${ok}; ${json(await terminalTabs(ctx))}` };
+                },
+            }],
+        },
+        {
+            id: '7.18', title: "Shop.Web with dotnet watch again, its page in VS Code's browser beside Index.cshtml (the site's hotreload image)", budget: 480,
+            tour: {
+                do: 'Open **Index.cshtml**; right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**; run **Simple Browser: Show** with http://localhost:5184 (VS Code opens its integrated browser) and move it into the right editor group.',
+                expect: 'The page "Welcome to the Contoso shop", styled (Bootstrap from the Razor Pages template\'s wwwroot/lib, which the sample leaves out), beside the editor.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                // the page's client libraries (Bootstrap, jQuery: 9.5 MB the Razor Pages template brings and the sample leaves out), from the
+                // SDK's own template (a HOME of the run's own: dotnet new's template cache), for this copy only (7.20 deletes them)
+                const template = join(ctx.ws.work, 'webapp-template');
+                ctx.state.template = await runIn(ctx, 'dotnet', ['new', 'webapp', '-o', template, '--no-restore'], { seconds: 180 });
+                cpSync(join(template, 'wwwroot', 'lib'), ctx.at(LIB), { recursive: true });
+                await quickOpen(ctx, INDEX);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Debug', 'Start with dotnet watch (Hot Reload)']);
+                await ctx.L.mouseOffTree(ctx.win, tree);
+                ctx.state.started = await ctx.waitFor(async () => (await fetchText('http://localhost:5184/'))?.includes('Learn about'), 300, 1000);
+                // Simple Browser: Show (VS Code's integrated browser in 1.138) is in the Command Palette of VS Code for the Web only; on the
+                // desktop a key runs it (the profile's
+                // keybindings.json, written here)
+                const keys = join(ctx.ws.work, 'profile', 'User', 'keybindings.json');
+                const bindings = existsSync(keys) ? (parse(readFileSync(keys, 'utf8')) ?? []) : [];
+                if (!bindings.some(b => b.command === 'simpleBrowser.show')) writeFileSync(keys, json([...bindings, { key: 'ctrl+alt+shift+f11', command: 'simpleBrowser.show', args: 'http://localhost:5184/' }]));
+                await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ position: { x: 40, y: 10 } });
+                for (let i = 0; i < 3 && !await browserOpen(ctx); i++) {
+                    await ctx.win.keyboard.press('Control+Alt+Shift+F11');
+                    await ctx.waitFor(() => browserOpen(ctx), 15, 250);
+                }
+                if (await ctx.win.locator('.editor-group-container').count() < 2) {
+                    // the browser's page has the keyboard (keys never reach the workbench, run m): its tab first, then the palette
+                    await ctx.win.locator('.tabs-container .tab.active').first().click();
+                    await ctx.L.runCommand(ctx.win, 'View: Move Editor into Right Group');
+                }
+                await ctx.waitFor(async () => /Welcome to the Contoso shop/.test(await pageInBrowser(ctx)), 60);
+                // back to Index.cshtml (the left group) for the edit
+                await ctx.win.locator('.tabs-container .tab', { hasText: 'Index.cshtml' }).first().click();
+                await ctx.win.mouse.move(1000, 600);
+            },
+            expect: [
+                {
+                    id: '7.18/page-in-simple-browser',
+                    check: async ctx => {
+                        const text = await pageInBrowser(ctx);
+                        const groups = await ctx.win.locator('.editor-group-container').count();
+                        const styled = existsSync(ctx.at(LIB, 'bootstrap', 'dist', 'css', 'bootstrap.min.css'));
+                        return { ok: !!ctx.state.started && /Welcome to the Contoso shop/.test(text) && groups === 2 && styled, detail: `started ${ctx.state.started}, ${groups} groups, lib ${styled}: ${text.slice(0, 200)} ${ctx.state.template?.out?.slice(-300) ?? ''}` };
+                    },
+                },
+            ],
+        },
+        {
+            id: '7.19', title: 'An edit of the heading saved: dotnet watch applies it and VS Code\'s browser shows it, without a restart', budget: 180,
+            tour: {
+                do: 'In **Index.cshtml** type `Hot Reload: ` in front of the heading (line 8) and save.',
+                expect: 'The terminal says the change was applied; the page in VS Code\'s browser refreshes by itself and its heading starts with "Hot Reload:".',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                ctx.state.applied = (((await ctx.L.terminalText(ctx.win)).match(/Hot reload succeeded|changes applied in \d+ ?ms/g)) ?? []).length;
+                // a click near the text's start: a click on the lines' middle (they are as wide as the longest line) scrolled the half-width
+                // editor to the right, and the GIF showed line 8 cut off
+                await ctx.win.locator('.editor-group-container').first().locator('.monaco-editor .view-lines').first().click({ position: { x: 40, y: 10 } });
+                await ctx.hold(1.5);
+                // line 8 is <h1 class="display-4">@Texts.Get(...)</h1>: the text goes in front of @Texts, 22 characters after the line's first
+                await ctx.win.keyboard.press('Control+g');
+                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                await ctx.win.keyboard.type('8');
+                await ctx.win.keyboard.press('Enter');
+                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'hidden', timeout: 8000 });
+                await ctx.win.keyboard.press('Home');
+                for (let i = 0; i < 22; i++) await ctx.win.keyboard.press('ArrowRight');
+                await ctx.win.keyboard.type('Hot Reload: ');
+                await ctx.win.keyboard.press('Control+s');
+                await ctx.file(INDEX, text => text.includes('>Hot Reload: @Texts'), 30);
+                // the editor (half the width) scrolled right with the cursor: back to the line's start, so the whole line shows
+                await ctx.win.keyboard.press('Home');
+                await ctx.win.keyboard.press('Home');
+                // dotnet watch's browser refresh reloads the page by itself
+                ctx.state.refreshed = await ctx.waitFor(async () => /Hot Reload: Welcome to the Contoso shop/.test(await pageInBrowser(ctx)), 60);
+                await ctx.win.mouse.move(700, 300);
+                await ctx.hold(3);
+            },
+            expect: [
+                {
+                    id: '7.19/browser-shows-the-edit',
+                    check: async ctx => ({ ok: !!ctx.state.refreshed, detail: (await pageInBrowser(ctx)).slice(0, 300) }),
+                },
+                {
+                    // the GIF shows line 8 from its start (Monaco moves .lines-content left by what it scrolled)
+                    id: '7.19/line-from-its-start',
+                    check: async ctx => {
+                        const left = await ctx.win.locator('.editor-group-container').first().locator('.monaco-editor .lines-content').first().evaluate(e => parseFloat(e.style.left || '0')).catch(() => NaN);
+                        return { ok: left === 0, detail: `scrolled ${-left} px to the right` };
+                    },
+                },
+                {
+                    id: '7.19/applied-without-restart',
+                    check: async ctx => {
+                        const said = await ctx.waitFor(async () => (((await ctx.L.terminalText(ctx.win)).match(/Hot reload succeeded|changes applied in \d+ ?ms/g)) ?? []).length > (ctx.state.applied ?? 0), 20);
+                        const restarted = /Restarting|Shutdown requested/i.test((await ctx.L.terminalText(ctx.win)).slice(-1500));
+                        return { ok: said && !restarted, detail: (await ctx.L.terminalText(ctx.win)).slice(-800) };
+                    },
+                },
+            ],
+            capture: {
+                file: 'site/assets/images/hotreload.gif', box: { x: 470, y: 40, width: 1130, height: 934 }, panel: 'open',
+                shows: async ctx => [{ name: 'Index.cshtml in the editor', locator: ctx.win.locator('.tabs-container .tab', { hasText: 'Index.cshtml' }).first() }],
+            },
+        },
+        {
+            id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90,
+            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await ctx.L.clearToasts(ctx.win);
+                await ctx.win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click().catch(() => {});
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill the Active Terminal Instance');
+                await fresh(ctx);
+                writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
+                rmSync(ctx.at(LIB), { recursive: true, force: true });
+                rmSync(join(ctx.ws.work, 'webapp-template'), { recursive: true, force: true });
+            },
+            expect: [{
+                id: '7.20/stopped',
+                check: async ctx => {
+                    const ok = await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined, 30);
+                    return { ok: ok && read(ctx, INDEX) === sampleFile(ctx, INDEX) && !existsSync(ctx.at(LIB)) && await ctx.win.locator('.tabs-container .tab').count() === 0, detail: `port free ${ok}; ${json(await terminalTabs(ctx))}` };
                 },
             }],
         },

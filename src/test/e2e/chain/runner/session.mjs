@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
+import { ownHomeEnv } from './fixtures.mjs';
 
 /**
  * The profile of every chain run (capture.sh's settings): the tested state and the photographed state are the same. THEME picks the
@@ -63,7 +64,8 @@ export class Session {
     async start(userSettings = {}) {
         const options = this.launchOptions;
         // MSBuild nodes that outlive a build keep files in obj open: on Windows the reset's git clean could not delete them
-        const env = { ...(options.env ?? {}), MSBUILDDISABLENODEREUSE: '1' };
+        // (ownHome: a home folder of the run's own, fixtures.mjs: the user's NuGet.Config is never read)
+        const env = { ...(options.ownHome ? ownHomeEnv(this.ws) : {}), ...(options.env ?? {}), MSBUILDDISABLENODEREUSE: '1' };
         const installed = join(this.ws.work, 'extensions', '.shinobi-from-vsix');
         if (this.capture && !existsSync(installed)) {
             // the C# extension linked first: VS Code registers the folder's extensions once (at the install) and drops a link made after

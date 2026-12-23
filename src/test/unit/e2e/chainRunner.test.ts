@@ -134,7 +134,18 @@ describe('chain runner: scenario validation', () => {
             return { errors: scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: 'side/fsharp-order.mjs', chapter: c }]).errors,
                 folders: Object.fromEntries(Object.entries(fixtures.FIXTURES).map(([name, f]) => [name, f.folder])) };`);
         expect(r.errors).toEqual([]);
-        expect(r.folders).toEqual({ empty: 'Start', contoso: 'Contoso', 'any-project-types': 'AnyProjectTypes', 'fsharp-order': 'FsOrder', 'shop-folder': 'Shop' });
+        expect(r.folders).toEqual({ empty: 'Start', contoso: 'Contoso', 'any-project-types': 'AnyProjectTypes', 'fsharp-order': 'FsOrder', 'shop-folder': 'Shop', 'entity-framework-6': 'Shop6' });
+    });
+
+    it('gives a chapter with ownHome a home folder in the run\'s work folder (never the user\'s NuGet.Config) and the shared packages folder', async () => {
+        const r = await run(`const fixtures = await import(${JSON.stringify(url('fixtures.mjs'))});
+            const os = await import('node:os');
+            const env = fixtures.ownHomeEnv({ work: dir });
+            return { env, dir, home: fs.existsSync(join(dir, 'home')), tmp: os.tmpdir() };`);
+        expect(r.env.HOME).toBe(join(r.dir, 'home'));
+        expect(r.home).toBe(true);
+        expect(r.env.NUGET_PACKAGES).toBe(join(r.tmp, 'shinobi-chain-nuget-packages'));
+        expect(r.env.DOTNET_CLI_TELEMETRY_OPTOUT).toBe('1');
     });
 
     it('checks that a chapter starts from a fixture or the checkpoint of an earlier chapter', async () => {
@@ -142,7 +153,7 @@ describe('chain runner: scenario validation', () => {
             const c = ${chapter()}; c.from = 'checkpoint-7';
             const d = ${one}; d.from = 'somewhere';
             return scenario.validateScenario([{ file: '01-a.mjs', chapter: d }, { file: '02-b.mjs', chapter: c }]).errors;`);
-        expect(r.join('\n')).toMatch(/chapter 1: from "somewhere" is not empty, contoso, any-project-types, fsharp-order, shop-folder or checkpoint-<id>/);
+        expect(r.join('\n')).toMatch(/chapter 1: from "somewhere" is not empty, contoso, any-project-types, fsharp-order, shop-folder, entity-framework-6 or checkpoint-<id>/);
         expect(r.join('\n')).toMatch(/chapter 2: from checkpoint-7, but no earlier chapter 7/);
     });
 
