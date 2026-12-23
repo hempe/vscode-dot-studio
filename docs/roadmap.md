@@ -129,7 +129,6 @@ Stretch:
 4. [ ] **Parallel Stacks** (M): every thread and task as a graph while stopped, built from the debugger's threads and stacks
 5. [ ] **Code Cleanup like Visual Studio** (S-M): cleanup profiles and sorting usings (today `dotnet format` with `.editorconfig`)
 6. [ ] **One build for all selected tests** (S-M) instead of one per test project
-7. [ ] **Jest to Vitest** (M, 2.3 or 2.5; decided 2026-12-23): the unit tests (about 1,100, the per-file `jest.mock('vscode')`) on Vitest, which Angular moved to as well; it brings a per-test `signal` (an `AbortSignal` aborted at the test's timeout, like xUnit v3's `TestContext.Current.CancellationToken`), so the tests that start `dotnet` or MSBuild pass it on and a timed-out test leaves no process behind. Until then a test that times out can leave its process running (Jest only reports open handles)
 
 Later:
 
@@ -187,6 +186,7 @@ The first version after 2.0 (pre-release; 2.2 stable follows with its fixes). No
 - [ ] **Debugging .NET 11 apps with netcoredbg**: the crash on Arch's source-built runtime 11 (its DAC, `libmscordaccore.so`; issue for Arch's `dotnet-core` package, netcoredbg [#165](https://github.com/Samsung/netcoredbg/issues/165)); runtime async: `next` over a suspending `await` stops in the caller (netcoredbg [#266](https://github.com/Samsung/netcoredbg/issues/266))
 - [ ] **dotnet watch and Blazor on .NET 11**: the SDK 11 watch crash outside Debug and the Blazor Gateway left running (both in the list below)
 - [ ] **The upstream list worked through**: each entry below gets its pull request or issue upstream, with our workaround removed once a fixed version ships; the posts need your OK
+- [ ] **Jest to Vitest** (S-M, decided 2026-12-23; tests only, nothing that ships changes): migrated with a codemod (such as codemod.com's `jest/vitest`), not by hand; then what it leaves (`jest.requireActual` to the async `vi.importActual`, fake timers, mock factories that rely on Jest's hoisting), and Jest and Vitest timed on the same run. It brings a per-test `signal` (an `AbortSignal` aborted at the test's timeout, like xUnit v3's `TestContext.Current.CancellationToken`), so the tests that start `dotnet` or MSBuild pass it on and a timed-out test leaves no process behind. Work for the waits of 2.0 (while its checks or CI run); merged only if every test passes and it is faster, otherwise dropped
 
 ## Upstream fixes we can contribute
 
