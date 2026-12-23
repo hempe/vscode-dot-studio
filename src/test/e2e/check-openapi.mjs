@@ -162,7 +162,7 @@ try {
         await f.getByRole('button', { name: 'Browse...' }).click();
         await answerFileDialog(win, file('api/petstore.json'));
         await f.locator('#source').waitFor();
-        check('Browse... puts the chosen file in the form', await until(async () => (await f.locator('#source').inputValue()) === file('api/petstore.json'), 10));
+        check('Browse... puts the chosen file in the form', await until(async () => (await f.locator('#source').inputValue({ timeout: 5000 })) === file('api/petstore.json'), 10));
         await finish(f);
         await f.locator('[role=alert]').waitFor({ timeout: 30000 }).catch(() => {});
         check('a file of the same name as the downloaded one is refused', /already taken/.test(await f.locator('[role=alert]').innerText().catch(() => '')));
