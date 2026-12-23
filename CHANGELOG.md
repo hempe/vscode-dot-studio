@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+Unreleased.
+### Fixed
+- **Opening a folder opens only a solution directly in it** ([#142](https://github.com/hempe/vscode-dot-studio/issues/142)): a folder without a solution at the top was searched three levels down; one solution found there opened, several brought up *Multiple Solution Files Found*, and none showed a *No solution found* notification at every start. Now a folder whose solutions are only in subfolders (a repository root with `src/App.sln`) opens as a plain folder: nothing opens, nothing is asked, and the Solution Explorer offers **Open Solution...** and **Create New Project...**; the solution you open there opens again next time. A solution directly in the folder opens as before (several: picked once), a folder with projects and no solution anywhere still opens them as a temporary solution, and a folder with neither shows no notification. Multi-root workspaces apply this per folder. Opening a project file is unchanged ([Solution Explorer](docs/solution-explorer.md#opening-solutions)).
+
 ## 1.6.0
 Unreleased.
 ### Fixed

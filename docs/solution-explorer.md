@@ -163,9 +163,19 @@ The markers come from the same place as the Error List's entries: the last build
 
 ## Opening solutions
 
-The extension opens the solution of the folder you opened: a `.sln` or `.slnx` directly in it, or else one in its subfolders (up to three levels down, skipping `bin`, `obj`, `node_modules` and hidden folders). With several, you pick one, and the choice is remembered for the workspace.
+The extension opens the solution of the folder you opened: a `.sln` or `.slnx` directly in it. With several there, you pick one, and the choice is remembered for the workspace. A folder whose solutions are all in its subfolders (a repository root with `src/App.sln`, or several solutions side by side) opens as a plain folder: no solution opens, nothing is asked, and the Solution Explorer shows **Open Solution...** and **Create New Project...**. The solution you open from there is the one that opens next time. Such a folder still counts as a .NET folder: the Error List, the Endpoints Explorer and the extension's Ctrl+F5 are on (in a folder with neither solutions nor projects they are not).
 
-In a **multi-root workspace**, every folder is searched; the folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
+| The folder you open has | What opens |
+|---|---|
+| one `.sln` or `.slnx` directly in it | that solution |
+| several directly in it | the one you pick, once; it is remembered |
+| solutions only in its subfolders (up to three levels down) | nothing; the Solution Explorer offers **Open Solution...** |
+| no solution anywhere, but project files in it or its subfolders | the projects as a [temporary solution](#without-a-solution) |
+| neither | nothing, and no notification |
+
+The search below the folder goes three levels down and skips `bin`, `obj`, `node_modules` and hidden folders.
+
+In a **multi-root workspace**, the rule applies to each folder: a solution directly in any of them opens (with several, you pick one); the projects of the folders without any solution open as a temporary solution; a folder with solutions only in its subfolders adds nothing. The folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
 
 **Options...** in the toolbar's `...` menu opens the extension's settings on Visual Studio's Tools > Options pages ([Settings](settings.md#the-options-tab)).
 
@@ -175,7 +185,7 @@ In Visual Studio one solution is open for everything; in VS Code the C# language
 
 ### Without a solution
 
-A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens like Visual Studio's temporary solution: the Solution Explorer shows a solution named after the folder with all of its projects (up to three levels down), marked **(not saved)**. Build, F5, tests and the NuGet manager work as with any solution. Nothing is written into your folder until you change the solution itself (add or remove a project, a solution folder or a solution item, rename a project, Configuration Manager): then it asks to save it first, and **Save...** lets you choose where and whether `.slnx` or `.sln` (next to the projects by default). **Cancel** changes nothing. **Save Solution As...** on the solution's context menu saves it without a change. A folder without any project still offers **Open Solution...** and **Create New Project...**, in a notification and as the Solution Explorer's empty state; a solution created in the folder (by the wizard or `dotnet new sln`) opens by itself, and only then do the Error List and the extension's Ctrl+F5 come on (before, Ctrl+F5 and F5 stay VS Code's).
+A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution, neither in it nor in its subfolders, opens like Visual Studio's temporary solution: the Solution Explorer shows a solution named after the folder with all of its projects (up to three levels down), marked **(not saved)**. Build, F5, tests and the NuGet manager work as with any solution. Nothing is written into your folder until you change the solution itself (add or remove a project, a solution folder or a solution item, rename a project, Configuration Manager): then it asks to save it first, and **Save...** lets you choose where and whether `.slnx` or `.sln` (next to the projects by default). **Cancel** changes nothing. **Save Solution As...** on the solution's context menu saves it without a change. A folder without any project or solution shows no notification; the Solution Explorer's empty state offers **Open Solution...** and **Create New Project...**. A solution made with the wizard opens at once, one made directly in the folder with `dotnet new sln` opens by itself, and only then do the Error List and the extension's Ctrl+F5 come on (before, Ctrl+F5 and F5 stay VS Code's).
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](images/temporary-solution.png)
 

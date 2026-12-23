@@ -299,11 +299,13 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
   Escape (`cat -v` shows `^[`) and in a C# editor outdents the line, both without the status bar waiting for a second key; Shift+click
   and Ctrl+click select several files, Delete asks once ("Delete 3 items?"), moves them to the trash of the isolated home and their rows
   go (#45), Cut and Paste move two files; two projects selected > Build runs both builds one after the other in the task terminal.
-- `check-finding-solutions.mjs`: finding solutions, each part in its own window: a folder with only `src/App.sln` opens it; two
+- `check-finding-solutions.mjs`: finding solutions, each part in its own window: a folder with solutions only in subfolders
+  (`src/App.sln`, `samples/Demo.slnx`) opens nothing, with no pick and no notification, and shows the empty state with Create New
+  Project... and Open Solution..., whose Open Solution... lists both and opens the one picked, again at the next start (#142); projects
+  only in subfolders and no solution open as the temporary solution; an empty folder shows no notification; two
   solutions give the pick "Multiple Solution Files Found", the choice is remembered at the next start of the same workspace, .NET: Open
   Solution... switches (the open one marked "Open now") and its Browse... opens a solution outside the folder; .NET: Create New
-  Project... (Console App) in an open folder, from the palette while the "No solution found" notification stays open (#52) and from
-  its button, in both layouts (a solution folder with the project folder in it; "Place solution and project in the same directory"),
+  Project... (Console App) in an open folder, from the empty state's button and from the palette, in both layouts (a solution folder with the project folder in it; "Place solution and project in the same directory"),
   opens the new solution in the window, and in an empty window it is created in the (isolated) home folder and the window opens its
   folder; a `.code-workspace` with the solution in its second folder: the startup project chosen with the status bar's Set Startup
   Project writes `.vscode/launch.json` and `tasks.json` there (nothing in the first folder), F5 builds it with that folder's task; a generated solution with 100 projects shows, expands its solution folder and a project within bounds (60 s, 20 s, 20 s; the
