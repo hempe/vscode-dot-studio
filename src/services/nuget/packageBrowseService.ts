@@ -2,7 +2,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { NuGetPackage, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
-import { NuGetV3Service } from './nugetV3Service';
+import { NuGetV3Service, PackageDetailsLookup } from './nugetV3Service';
+import { LookupCache } from './lookupCache';
+import { errorReason } from '../../core/errorReason';
 import { VersionUtils } from '../shared/versionUtils';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 import { Mutable } from '../../types';
@@ -100,38 +102,29 @@ export class PackageBrowseService {
     }
 
     /**
-     * Get detailed package information including all versions
+     * Get detailed package information including all versions; null when no source has it or they failed (`lookupPackageDetails` says why)
      */
     static async getPackageDetails(packageId: string, source?: PackageSource): Promise<NuGetPackage | null> {
+        return (await this.lookupPackageDetails(packageId, source)).package;
+    }
+
+    /** The package details from one source or all configured ones (Package Source Mapping applied), with each source that gave none and why */
+    static async lookupPackageDetails(packageId: string, source?: PackageSource): Promise<PackageDetailsLookup> {
         try {
-            const targetSources: PackageSource[] = source
-                // Use specific source
-                ? [source]
-                // Get all configured sources
-                : await this.getPackageSources();
-
-            // Try each source until we find the package
-
-            try {
-                // Upgrade nuget.org V2 URLs to V3 for better functionality
-                const packageDetails = await NuGetV3Service.getPackageDetails(packageId, targetSources);
-                if (packageDetails?.sourceNames) {
-                    const mapping = Settings.nugetPackageSources() ? readSourceMapping(configStartDir()) : {};
-                    const sourceNames = sourcesProviding(mapping, packageId, packageDetails.sourceNames);
-                    const sourceVersions = packageDetails.sourceVersions
-                        && Object.fromEntries(Object.entries(packageDetails.sourceVersions).filter(([name]) => sourceNames.includes(name)));
-                    return { ...packageDetails, sourceNames, ...(sourceVersions ? { sourceVersions } : {}) };
-                }
-                return packageDetails;
-            } catch (error) {
-                log.warn(`Failed to get package details from ${packageId}:`, error);
+            const targetSources: PackageSource[] = source ? [source] : await this.getPackageSources();
+            const result = await NuGetV3Service.lookupPackageDetails(packageId, targetSources);
+            const packageDetails = result.package;
+            if (packageDetails?.sourceNames) {
+                const mapping = Settings.nugetPackageSources() ? readSourceMapping(configStartDir()) : {};
+                const sourceNames = sourcesProviding(mapping, packageId, packageDetails.sourceNames);
+                const sourceVersions = packageDetails.sourceVersions
+                    && Object.fromEntries(Object.entries(packageDetails.sourceVersions).filter(([name]) => sourceNames.includes(name)));
+                return { ...result, package: { ...packageDetails, sourceNames, ...(sourceVersions ? { sourceVersions } : {}) } };
             }
-
-            return null;
-
+            return result;
         } catch (error) {
             log.warn(`Failed to get package details for ${packageId} (network issues during VS Code initialization are common):`, error);
-            return null;
+            return { package: null, failures: [], error: errorReason(error) };
         }
     }
 
@@ -141,20 +134,16 @@ export class PackageBrowseService {
      */
     static async getPackageSources(): Promise<PackageSource[]> {
         // The manager asks for every package it enriches (hundreds per refresh): `dotnet nuget list source` runs once per few seconds, not for each
-        const key = configStartDir();
-        if (this.sourcesCache && this.sourcesCache.key === key && Date.now() - this.sourcesCache.at < SOURCES_SHARE_MS) {
-            return this.sourcesCache.result;
-        }
-        const result = this.readPackageSources();
-        this.sourcesCache = { key, at: Date.now(), result };
-        return result;
+        return (await this.sourcesCache.get(configStartDir()))!;
     }
 
-    private static sourcesCache: { key: string; at: number; result: Promise<PackageSource[]> } | undefined;
+    /** The sources by the folder their nuget.config files are read from (one at a time: the solution's) */
+    private static readonly sourcesCache = new LookupCache<PackageSource[]>(() => PackageBrowseService.readPackageSources(),
+        { foundMs: SOURCES_SHARE_MS, failedMs: SOURCES_SHARE_MS, maxEntries: 1 });
 
-    /** The sources changed (added, removed, enabled, disabled): the next call reads them again */
+    /** The sources changed (added, removed, enabled, disabled) or may have (a nuget.config edited): the next call reads them again */
     static invalidateSources(): void {
-        this.sourcesCache = undefined;
+        this.sourcesCache.clear();
     }
 
     private static async readPackageSources(): Promise<PackageSource[]> {

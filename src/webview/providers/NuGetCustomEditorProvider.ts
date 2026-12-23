@@ -6,6 +6,7 @@ import { configStartDir } from '../../services/nuget/feedAuth';
 import * as path from 'path';
 import { NuGetManagerService } from '../../services/nuget/nugetManagerService';
 import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../services/nuget/nugetCaches';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { logger } from '../../core/logger';
 import { NuGetWebview } from './views/NuGetWebview';
@@ -192,7 +193,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     break;
 
                 case 'refreshNuGet':
-                    await NuGetV3Service.clearCaches();
+                    await invalidateNuGetCaches();
                     await this._updateWebview(webview, context, message.payload.includePrerelease);
                     break;
 

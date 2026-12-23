@@ -6,6 +6,7 @@ import { SolutionService } from '../../services/solution/solutionService';
 import { workspaceFolderOf } from '../../services/solution/workspaceFolders';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../services/nuget/nugetCaches';
 import { NuGetCredentialManager } from '../../services/nuget/nugetCredentialManager';
 import { installTool, isToolRestored, listGlobalTools, ProcessResult, uninstallTool, updateTool } from '../../services/tools/dotnetTools';
 import { restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
@@ -137,8 +138,7 @@ export class DotnetToolsPanel {
             case 'ready':
             case 'refresh':
                 if (request.type === 'refresh') {
-                    await NuGetV3Service.clearCaches();
-                    PackageBrowseService.invalidateSources();
+                    await invalidateNuGetCaches();
                     this.commandCache.clear();
                 }
                 await this.postState();

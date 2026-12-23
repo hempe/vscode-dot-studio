@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Panels, TextField, Button, Icon } from 'vscrui';
+import { TextField, Button, Icon } from 'vscrui';
+import { TabPanels } from './components/TabPanels';
 import { Select } from '../shared/Select';
 import { LoadingBar } from '../shared/LoadingBar';
 import { t } from '../shared/i18n';
@@ -339,14 +340,6 @@ export const ToolsApp: React.FC = () => {
 
     return (
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', color: 'var(--vscode-foreground, var(--vscode-editor-foreground))' }}>
-            <style>{`
-                .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
-                .nuget-panels .vscrui-panels__views { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; min-width: 0; }
-                .nuget-panels [role="tab"] { border-bottom: 2px solid transparent; }
-                .nuget-panels [role="tab"][aria-selected="true"] { border-bottom: 2px solid var(--vscode-focusBorder) !important; }
-            `}</style>
             <LoadingBar visible={busy || !state || searching} />
             {state && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', fontSize: '12px', color: 'var(--vscode-descriptionForeground)' }}>
@@ -372,8 +365,7 @@ export const ToolsApp: React.FC = () => {
                     <Button onClick={() => setError(null)} appearance="secondary">{t('Dismiss')}</Button>
                 </div>
             )}
-            <Panels
-                className="nuget-panels"
+            <TabPanels
                 tabs={[{ id: 'browse', label: t('Browse') }, { id: 'installed', label: t('Installed') }, { id: 'updates', label: t('Updates') }]}
                 views={(['browse', 'installed', 'updates'] as const).map(tab => ({ id: tab, content: tabView(tab) }))}
                 activeTab={activeTab}

@@ -65,7 +65,8 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { clearCaches: async () => undefined } }));
+jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: {} }));
+jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: async () => undefined }));
 jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
 let mockInstallDone: ((result: unknown) => void) | undefined;
 jest.mock('../../../../services/tools/dotnetTools', () => ({

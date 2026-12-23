@@ -445,6 +445,7 @@
         "src/services/tools/**",
         "src/webview/providers/DotnetToolsPanel.ts",
         "src/webview/nuget-view/ToolsApp.tsx",
+        "src/webview/nuget-view/components/TabPanels.tsx",
         "src/webview/nuget-view/toolsView.ts",
         "src/types/dotnetTools.ts"
       ],

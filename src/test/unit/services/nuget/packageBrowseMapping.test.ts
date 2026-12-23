@@ -75,14 +75,39 @@ describe('PackageBrowseService.getPackageDetails with Package Source Mapping', (
 
     it('keeps the versions of the mapped sources only: the Package source of Installed offers no version from a source the mapping refuses', async () => {
         const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
-        jest.spyOn(NuGetV3Service, 'getPackageDetails').mockResolvedValue({
+        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: {
             id: 'Company.Core', currentVersion: '9.9.9', versions: ['9.9.9'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'Company Feed'],
             sourceVersions: { 'nuget.org': ['9.9.9'], 'Company Feed': ['1.0.0'] },
-        });
+        }, failures: [] });
 
         const details = await PackageBrowseService.getPackageDetails('Company.Core', source('x') as any);
 
         expect(details?.sourceNames).toEqual(['Company Feed']);
         expect(details?.sourceVersions).toEqual({ 'Company Feed': ['1.0.0'] });
+    });
+});
+
+describe('PackageBrowseService.lookupPackageDetails: the reason with the answer', () => {
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    it('passes on why each source gave no package', async () => {
+        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
+        const failures = [{ source: 'Company Feed', reason: 'status 401' }];
+        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: null, failures, error: 'No package details for X (Company Feed: status 401)' });
+
+        const result = await PackageBrowseService.lookupPackageDetails('X', source('Company Feed') as any);
+
+        expect(result).toEqual({ package: null, failures, error: 'No package details for X (Company Feed: status 401)' });
+        expect(await PackageBrowseService.getPackageDetails('X', source('Company Feed') as any)).toBeNull();
+    });
+
+    it('a lookup that throws is a failure with its reason, not an exception', async () => {
+        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
+        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockRejectedValue(new Error('boom'));
+
+        const result = await PackageBrowseService.lookupPackageDetails('X', source('a') as any);
+
+        expect(result.package).toBeNull();
+        expect(result.error).toBe('boom');
     });
 });

@@ -23,7 +23,8 @@ jest.mock('../../../../services/nuget/nugetManagerService', () => ({
         getAdvisories: jest.fn(async () => ({})),
     },
 }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { clearCaches: jest.fn(async () => undefined), onLateSources: () => () => undefined } }));
+jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: () => () => undefined } }));
+jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined) }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
 jest.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: jest.fn(() => []), dependencyPaths: () => [] }));
 jest.mock('../../../../services/project/items/projectItemsService', () => ({
@@ -50,7 +51,7 @@ jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new 
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { NuGetBackendCmd } from '../../../../types/commands/backend';
-import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { readPackageGraphs } from '../../../../services/nuget/packageGraph';
 import { Contract, contractTest } from '../../helpers/contractTest';
@@ -87,7 +88,7 @@ const called = (mock: unknown) => () => (mock as jest.Mock).mock.calls.length > 
 const contract: Contract<NuGetBackendCmd, unknown> = {
     getNuGetData: { message: { type: 'getNuGetData', payload: { includePrerelease: false } }, reached: called(mockHandlers.getNuGetData) },
     searchPackages: { message: { type: 'searchPackages', payload: { query: 'serilog' } }, reached: called(mockHandlers.handleSearchPackages) },
-    refreshNuGet: { message: { type: 'refreshNuGet', payload: { includePrerelease: false } }, reached: called(NuGetV3Service.clearCaches) },
+    refreshNuGet: { message: { type: 'refreshNuGet', payload: { includePrerelease: false } }, reached: called(invalidateNuGetCaches) },
     getPackageAdvisories: { message: { type: 'getPackageAdvisories' }, reached: called(NuGetManagerService.getAdvisories) },
     getDependencyPaths: { message: { type: 'getDependencyPaths', payload: { projectPath: '/repo/A/A.csproj', packageId: 'Serilog' } }, reached: called(readPackageGraphs) },
     getSources: { message: { type: 'getSources' }, reached: called(mockHandlers.handleSources) },

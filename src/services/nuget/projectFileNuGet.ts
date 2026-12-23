@@ -92,6 +92,7 @@ export class ProjectFileNuGet implements vscode.CompletionItemProvider, vscode.H
 
     dispose(): void {
         this.subscriptions.forEach(subscription => subscription.dispose());
+        this.details.dispose();
         this.timers.forEach(timer => clearTimeout(timer));
         this.underline.dispose();
     }
