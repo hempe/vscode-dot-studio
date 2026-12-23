@@ -75,7 +75,7 @@ const { app, win } = await launch(ws);
 let registryStarted = false;
 try {
     const tree = await openSolutionExplorer(win);
-    const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+    const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
     await expandPath(win, tree, ['Contoso', 'src']);
     await settle(win, tree);
     let panel;
@@ -103,12 +103,12 @@ try {
         check('Publish... opens the tab', !!await open());
         await pick(panel.locator('#new-target'), 'Container registry');
         await checkEventually('Target > Container registry shows the container settings', body, text => /Publish to a container registry/.test(text), { detail: text => text.slice(0, 300) });
-        await checkEventually('the image name shows the default, shop-web', () => panel.locator('#container-repository').getAttribute('placeholder'), placeholder => placeholder === 'shop-web');
+        await checkEventually('the image name shows the default, shop-web', () => panel.locator('#container-repository').getAttribute('placeholder', { timeout: 1000 }), placeholder => placeholder === 'shop-web');
         // A registry typed before the file option is turned on: greyed out, not saved, not in the image name
         await panel.locator('#container-registry').fill('localhost:5000');
         await panel.locator('#container-archive').check();
         await checkEventually('the file option starts with bin/container/ and turns the registry off',
-            async () => ({ path: await panel.locator('#container-archive-path').inputValue(), registryOff: await panel.locator('#container-registry').isDisabled() }),
+            async () => ({ path: await panel.locator('#container-archive-path').inputValue({ timeout: 1000 }), registryOff: await panel.locator('#container-registry').isDisabled({ timeout: 1000 }) }),
             ({ path, registryOff }) => path === 'bin/container/' && registryOff);
         await pick(panel.locator('#container-runtime'), 'linux-x64');
         await panel.getByRole('button', { name: 'Finish' }).click();
@@ -132,7 +132,7 @@ try {
             && shown['Configuration'] === 'Release', JSON.stringify(shown));
         await panel.getByRole('button', { name: 'Show all settings' }).click();
         await checkEventually('Show all settings has the file option on',
-            async () => ({ on: await panel.locator('#container-archive').isChecked(), path: await panel.locator('#container-archive-path').inputValue() }),
+            async () => ({ on: await panel.locator('#container-archive').isChecked({ timeout: 1000 }), path: await panel.locator('#container-archive-path').inputValue({ timeout: 1000 }) }),
             ({ on, path }) => on && path === 'bin/container/');
         await panel.locator('#container-tag').fill('1.0;latest');
         await panel.getByRole('button', { name: 'Save' }).click();
@@ -183,7 +183,7 @@ try {
         await panel.locator('#container-base-image').fill('mcr.microsoft.com/dotnet/aspnet:10.0');
         await panel.locator('#container-archive').check();
         await pick(panel.locator('#container-runtime'), 'linux-x64');
-        check('with valid values: no problem left, Finish on', await until(async () => !(await problems()) && await finish.isEnabled()), await problems());
+        check('with valid values: no problem left, Finish on', await until(async () => !(await problems()) && await finish.isEnabled({ timeout: 1000 })), await problems());
         await finish.click();
         const file = join(cliDir, 'Properties/PublishProfiles/ContainerProfile.pubxml');
         check('the profile has the image name, the tag and the base image', await until(() => /<ContainerRepository>team\/shop-cli<\/ContainerRepository>/.test(xml(file))

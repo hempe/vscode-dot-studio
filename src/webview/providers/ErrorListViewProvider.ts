@@ -5,17 +5,23 @@ import { DiagnosticScope, inScope } from '../../services/diagnostics/diagnostics
 import { buildErrorRows, summarizeErrorList } from '../../services/diagnostics/errorList';
 import { affectsSeverityFilter, readSeverityFilter, toggleSeverity } from '../../services/diagnostics/diagnosticsFilter';
 import { SolutionService } from '../../services/solution/solutionService';
-import { ErrorListMessage, ErrorListRequest } from '../../types/errorList';
+import { ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext } from '../../types/errorList';
 import { ErrorListWebview } from './views/ErrorListWebview';
 import { t } from '../../core/i18n';
+import { ERROR_LIST_VIEW_ID } from '../../core/contextMenus';
 
-export const ERROR_LIST_VIEW = 'shinobi.errorList';
+export const ERROR_LIST_VIEW = ERROR_LIST_VIEW_ID;
+
+/** Only websites open from the Error List: its help links and the URLs in descriptions */
+const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
 
 /** Visual Studio–style Error List: a table of errors, warnings and messages in the panel */
 export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
     private _view?: vscode.WebviewView;
     private readonly _disposables: vscode.Disposable[] = [];
     private _scope?: { readonly name: string; readonly scope: DiagnosticScope };
+    /** The rows last sent to the webview, by id: what the context menu's commands act on */
+    private _rows = new Map<string, ErrorListRow>();
 
     constructor(
         private readonly _extensionUri: vscode.Uri,
@@ -47,9 +53,11 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
         const projects = [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])]
             .map(projectPath => ({ name: path.basename(projectPath, path.extname(projectPath)), path: projectPath }));
         const files = this._scopedFiles();
+        const rows = buildErrorRows(files, projects);
+        this._rows = new Map(rows.map(row => [row.id, row]));
         const message: ErrorListMessage = {
             type: 'rows',
-            rows: buildErrorRows(files, projects),
+            rows,
             filter: readSeverityFilter(),
             summary: summarizeErrorList(files),
             hasSolution: projects.length > 0,
@@ -65,6 +73,43 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
         await vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`);
     }
 
+    /** Copy of a row's context menu: the webview answers with its selected text, or else the row as Visual Studio copies it */
+    copy(row?: Partial<ErrorListRowContext>): void {
+        const message: ErrorListMessage = row?.errorListRowId ? { type: 'copy', rowId: row.errorListRowId } : { type: 'copy' };
+        void this._view?.webview.postMessage(message);
+    }
+
+    /** Show Error Help: the help page of the row's code, with the link the extension has for it */
+    async showErrorHelp(row?: Partial<ErrorListRowContext>): Promise<void> {
+        const url = this._row(row)?.codeUrl;
+        if (url) {
+            await this._openUrl(url);
+        }
+    }
+
+    /** Go To Location: the row's file at its line and column, as a double-click or Enter does */
+    async goToLocation(row?: Partial<ErrorListRowContext>): Promise<void> {
+        const found = this._row(row);
+        if (found) {
+            await this._open(found.filePath, found.line, found.column);
+        }
+    }
+
+    private _row(row: Partial<ErrorListRowContext> | undefined): ErrorListRow | undefined {
+        return row?.errorListRowId ? this._rows.get(row.errorListRowId) : undefined;
+    }
+
+    private async _open(filePath: string, line: number, column: number): Promise<void> {
+        const position = new vscode.Position(line - 1, column - 1);
+        await vscode.window.showTextDocument(vscode.Uri.file(filePath), { selection: new vscode.Range(position, position) });
+    }
+
+    private async _openUrl(url: string): Promise<void> {
+        if (isWebUrl(url)) {
+            await vscode.env.openExternal(vscode.Uri.parse(url));
+        }
+    }
+
     private async _handle(request: ErrorListRequest): Promise<void> {
         switch (request.type) {
             case 'ready':
@@ -74,18 +119,17 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
                 this._scope = undefined;
                 this.refresh();
                 break;
-            case 'open': {
-                const position = new vscode.Position(request.line - 1, request.column - 1);
-                await vscode.window.showTextDocument(vscode.Uri.file(request.filePath), { selection: new vscode.Range(position, position) });
+            case 'open':
+                await this._open(request.filePath, request.line, request.column);
                 break;
-            }
             case 'toggle':
                 await toggleSeverity(request.severity);
                 break;
             case 'openUrl':
-                if (/^https?:\/\//i.test(request.url)) {
-                    await vscode.env.openExternal(vscode.Uri.parse(request.url));
-                }
+                await this._openUrl(request.url);
+                break;
+            case 'copyText':
+                await vscode.env.clipboard.writeText(request.text);
                 break;
         }
     }

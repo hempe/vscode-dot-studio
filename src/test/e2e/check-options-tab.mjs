@@ -27,7 +27,7 @@ async function optionsFrame(seconds = 30) {
 /** Waits until fn() is true (settings are written and read back asynchronously) */
 async function until(fn, seconds = 10) {
     for (let i = 0; i < seconds * 4; i++) {
-        if (await fn()) return true;
+        if (await Promise.resolve().then(fn).catch(() => false)) return true; // a read that timed out: not yet
         await win.waitForTimeout(250);
     }
     return false;
@@ -57,7 +57,7 @@ try {
         await box.click();
         check('unchecking it writes false to the user settings.json', await until(() => readJson(userSettingsPath)[KEY] === false), JSON.stringify(readJson(userSettingsPath)[KEY]));
         check('the toolbar button is no longer pressed', await until(async () => await toolbarPressed() === 'false'), await toolbarPressed());
-        check('the tab says the value comes from User', await until(async () => (await options.getByTestId(`origin-${KEY}`).innerText()) === 'User'));
+        check('the tab says the value comes from User', await until(async () => (await options.getByTestId(`origin-${KEY}`).innerText({ timeout: 1000 })) === 'User'));
         await box.click();
         check('checking it again (the default) removes the entry', await until(() => !(KEY in readJson(userSettingsPath))), JSON.stringify(readJson(userSettingsPath)));
         check('and the toolbar button is pressed again', await until(async () => await toolbarPressed() === 'true'), await toolbarPressed());
@@ -66,7 +66,7 @@ try {
     await part('a change in settings.json shows in the tab', async () => {
         writeFileSync(userSettingsPath, JSON.stringify({ ...readJson(userSettingsPath), [KEY]: false }, null, 2));
         const box = options.getByLabel('Preview Selected Items', { exact: true });
-        check('the checkbox follows settings.json', await until(async () => !await box.isChecked(), 15));
+        check('the checkbox follows settings.json', await until(async () => !await box.isChecked({ timeout: 1000 }), 15));
         check('with the origin User', (await options.getByTestId(`origin-${KEY}`).innerText()) === 'User');
         check('and the toolbar button too', await until(async () => await toolbarPressed() === 'false'), await toolbarPressed());
     });
@@ -79,7 +79,7 @@ try {
         await box.click();
         check('checking it writes true to the workspace settings', await until(() => readJson(workspaceSettingsPath)[KEY] === true), JSON.stringify(readJson(workspaceSettingsPath)));
         check('the user settings keep false', readJson(userSettingsPath)[KEY] === false);
-        check('the origin is Workspace', await until(async () => (await options.getByTestId(`origin-${KEY}`).innerText()) === 'Workspace'));
+        check('the origin is Workspace', await until(async () => (await options.getByTestId(`origin-${KEY}`).innerText({ timeout: 1000 })) === 'Workspace'));
         check('the toolbar follows the workspace value', await until(async () => await toolbarPressed() === 'true'), await toolbarPressed());
     });
 
@@ -96,7 +96,7 @@ try {
         check('picking web writes it to the user settings.json', await until(() => readJson(userSettingsPath)['shinobi.solutionExplorer.fileNesting'] === 'web'),
             JSON.stringify(readJson(userSettingsPath)));
         check('the list closes and the dropdown shows web', await list.count() === 0 && (await dropdown.innerText()).trim() === 'web', await dropdown.innerText());
-        check('the origin is User', await until(async () => (await options.getByTestId('origin-shinobi.solutionExplorer.fileNesting').innerText()) === 'User'));
+        check('the origin is User', await until(async () => (await options.getByTestId('origin-shinobi.solutionExplorer.fileNesting').innerText({ timeout: 1000 })) === 'User'));
         // The keyboard: Up on the closed dropdown picks the value before
         await dropdown.focus();
         await win.keyboard.press('ArrowUp');
@@ -126,7 +126,7 @@ try {
             await win.keyboard.press('Enter');
             await win.waitForTimeout(1500); // deliberate: a refused value must NOT reach settings.json; a write would come within this
             check(`typing ${typed} is refused: settings.json keeps 4`, readJson(userSettingsPath)[COUNT] === 4, JSON.stringify(readJson(userSettingsPath)[COUNT]));
-            check(`and the box shows 4 again, not ${typed}`, await until(async () => await box.inputValue() === '4', 3), await box.inputValue());
+            check(`and the box shows 4 again, not ${typed}`, await until(async () => await box.inputValue({ timeout: 1000 }) === '4', 3), await box.inputValue());
         }
         // Emptied: the setting has no value
         await box.fill('');
@@ -141,8 +141,8 @@ try {
         check('(Preview Selected Items is false in the user settings)', readJson(userSettingsPath)[KEY] === false, JSON.stringify(readJson(userSettingsPath)));
         await options.getByRole('button', { name: 'Reset Preview Selected Items', exact: true }).click();
         check('Reset removes the entry from the user settings.json', await until(() => !(KEY in readJson(userSettingsPath))), JSON.stringify(readJson(userSettingsPath)));
-        check('and the box shows the default again (checked, Default)', await until(async () => await options.getByLabel('Preview Selected Items', { exact: true }).isChecked()
-            && (await options.getByTestId(`origin-${KEY}`).innerText()) === 'Default'));
+        check('and the box shows the default again (checked, Default)', await until(async () => await options.getByLabel('Preview Selected Items', { exact: true }).isChecked({ timeout: 1000 })
+            && (await options.getByTestId(`origin-${KEY}`).innerText({ timeout: 1000 })) === 'Default'));
         await options.getByRole('treeitem', { name: 'Refactorings' }).click();
         await options.getByRole('button', { name: 'Edit in settings.json' }).first().click();
         // VS Code opens settings.json as a tab, or (newer builds) in a modal editor over the editor area, which has no tab

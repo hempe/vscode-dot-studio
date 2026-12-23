@@ -24,6 +24,15 @@ describe('workspaceHasDotnetFiles', () => {
         expect(await workspaceHasDotnetFiles([dir])).toBe(true);
     });
 
+    // #142: solutions only in subfolders open nothing by themselves, but the user can open one: still a .NET folder
+    it('is true with several solutions only in subfolders, the folder Open Solution... picks from', async () => {
+        fs.mkdirSync(path.join(dir, 'one'));
+        fs.mkdirSync(path.join(dir, 'two'));
+        fs.writeFileSync(path.join(dir, 'one', 'One.sln'), '');
+        fs.writeFileSync(path.join(dir, 'two', 'Two.slnx'), '<Solution />');
+        expect(await workspaceHasDotnetFiles([dir])).toBe(true);
+    });
+
     it('is true with a project file in the folder and no solution', async () => {
         fs.writeFileSync(path.join(dir, 'App.fsproj'), '<Project />');
         expect(await workspaceHasDotnetFiles([dir])).toBe(true);

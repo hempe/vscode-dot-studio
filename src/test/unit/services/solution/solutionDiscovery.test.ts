@@ -84,21 +84,5 @@ describe('SolutionDiscovery', () => {
         });
     });
 
-    describe('offerSolution (no solution found)', () => {
-        it('offers to open a solution or create a new project', async () => {
-            (mockVscode.window.showInformationMessage as jest.Mock).mockResolvedValue('Create New Project...');
-
-            expect(await SolutionDiscovery.offerSolution()).toBeNull();
-
-            expect(mockVscode.window.showInformationMessage).toHaveBeenCalledWith(
-                expect.stringContaining('No solution found'), 'Open Solution...', 'Create New Project...');
-            expect(mockVscode.commands.executeCommand).toHaveBeenCalledWith('shinobi.solution.new');
-        });
-
-        it('does nothing when dismissed', async () => {
-            (mockVscode.window.showInformationMessage as jest.Mock).mockResolvedValue(undefined);
-            await SolutionDiscovery.offerSolution();
-            expect(mockVscode.commands.executeCommand).not.toHaveBeenCalled();
-        });
-    });
+    // No solution: no notification (#142), the tree's own Open Solution... and Create New Project... buttons (solutionDiscovery.temporary.test.ts)
 });

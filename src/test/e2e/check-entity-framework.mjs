@@ -130,7 +130,7 @@ try {
         await form.locator('#name').fill('1Orders');
         check('a name starting with a digit is refused, Run stays disabled', await runButton(form).isDisabled());
         await form.locator('#name').fill('AddOrders');
-        await checkEventually('a class name is taken', () => runButton(form).isEnabled());
+        await checkEventually('a class name is taken', () => runButton(form).isEnabled({ timeout: 1000 }));
         await form.getByRole('button', { name: 'Cancel', exact: true }).click();
         await closed('Add Migration: Shop\\.Web', 15);
         check('Cancel: no migration', migrations().length === 0, JSON.stringify(migrations()));
@@ -400,7 +400,7 @@ try {
         await contextsListed(form);
         check('the folder: CompiledModels to start with', await form.locator('#outputDir').inputValue() === 'CompiledModels', await form.locator('#outputDir').inputValue());
         await form.locator('#outputDir').fill('../Outside');
-        await checkEventually('a folder outside the project is refused, Run waits', async () => /Enter a folder inside the project/.test(await formText(form)) && await runButton(form).isDisabled(), Boolean, { timeout: 10000 });
+        await checkEventually('a folder outside the project is refused, Run waits', async () => /Enter a folder inside the project/.test(await formText(form)) && await runButton(form).isDisabled({ timeout: 1000 }), Boolean, { timeout: 10000 });
         await form.locator('#outputDir').fill('Compiled');
         await form.locator('#namespace').fill('Shop.Web.Compiled');
         if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
@@ -431,7 +431,7 @@ try {
         await ask?.press('Cancel');
         await win.waitForTimeout(3000); // deliberate: after Cancel nothing may drop the database; a wrongly started drop would delete it within this
         check('Cancel keeps it', existsSync(db));
-        await checkEventually('and the form stays, Run usable again', () => runButton(form).isEnabled(), Boolean, { timeout: 10000 });
+        await checkEventually('and the form stays, Run usable again', () => runButton(form).isEnabled({ timeout: 1000 }), Boolean, { timeout: 10000 });
         await runButton(form).click();
         const again = await modal(win, 180);
         const recorded = recordTerminal();
