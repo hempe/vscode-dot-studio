@@ -36,6 +36,8 @@ export const lazyFeatures: string[] = [
     'types/efptConfig.ts',
     'services/serviceReferences/serviceReferenceService.ts',
     'services/grpc/grpcReferenceService.ts',
+    'services/openapi/openApiReferenceService.ts',
+    'webview/providers/OpenApiReferencePanel.ts',
     'webview/providers/ServiceReferenceConfigPanel.ts',
     'services/nuget/convertToCentralCommand.ts',
     'services/debug/attach/attachToProcess.ts',

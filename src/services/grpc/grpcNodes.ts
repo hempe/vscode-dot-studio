@@ -2,7 +2,7 @@ import { NodeId, NodeIdService } from '../solution/nodeIdService';
 import { ProjectChild } from '../../types';
 import { pathKey } from '../project/items/projectItems';
 import { ProjectItemsService } from '../project/items/projectItemsService';
-import { GRPC_URL_REFERENCE } from '../../core/contextMenus';
+import { URL_REFERENCE } from '../../core/contextMenus';
 import { referenceLabel } from './protobufReferences';
 
 /**
@@ -19,7 +19,7 @@ export function grpcReferenceNodes(projectPath: string): ProjectChild[] {
             name: referenceLabel(item),
             nodeId: NodeIdService.generateGrpcReferenceId(projectPath, item.fullPath),
             hasChildren: false,
-            ...(item.sourceUrl ? { contextValue: GRPC_URL_REFERENCE } : {}),
+            ...(item.sourceUrl ? { contextValue: URL_REFERENCE } : {}),
         }));
 }
 

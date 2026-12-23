@@ -101,7 +101,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
         clearClickTimeout();
 
         // Double click opens file for file types, project files, and solution files
-        if (node.type === 'file' || node.type === 'generatedFile' || node.type === 'solutionItem' || node.type === 'project' || node.type === 'solution' || node.type === 'grpcReference') {
+        if (node.type === 'file' || node.type === 'generatedFile' || node.type === 'solutionItem' || node.type === 'project' || node.type === 'solution' || node.type === 'grpcReference' || node.type === 'openApiReference') {
             log.debug(`Opening file: ${node.name}`);
             onProjectAction({
                 action: 'openFile',
@@ -275,6 +275,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
             case 'connectedServices': return { icon: 'plug', color: iconColor('neutral') };
             case 'frameworkReference': return { icon: 'server-environment', color: iconColor('neutral') };
             case 'grpcReference': return { icon: 'radio-tower', color: iconColor('neutral') };
+            case 'openApiReference': return { icon: 'globe', color: iconColor('neutral') };
             default: return { icon: 'file', color: iconColor('neutral') };
         }
     };
