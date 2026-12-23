@@ -4,23 +4,15 @@ import * as path from 'path';
 import { sln } from '../../core/utils';
 import { shouldSkipDirectory } from '../../core/constants';
 import { t } from '../../core/i18n';
-import { logger } from '../../core/logger';
 import { takePendingOpen } from './pendingOpen';
 import { findProjectFiles } from './tempSolution';
 import { isSolutionFilter } from './solutionFilter';
-
-const log = logger('SolutionDiscovery');
 
 /** What the Solution Explorer opens: a solution file, or a temporary solution with these projects */
 export type DiscoveredSolution =
     | { kind: 'solution'; solutionPath: string }
     | { kind: 'temporary'; key: string; name: string; projects: string[] };
 
-export interface SolutionDiscoveryResult {
-    type: 'none' | 'single' | 'multiple';
-    solutionPath?: string;
-    availableSolutions?: string[];
-}
 const SELECTED_KEY = 'shinobi.solution.selected';
 
 export class SolutionDiscovery {
@@ -34,8 +26,10 @@ export class SolutionDiscovery {
     }
 
     /**
-     * What to open in the workspace: a file opened without a folder (the window moved to its folder), else the solution as before,
-     * else Visual Studio's temporary solution with the projects of the folder, else the offer to open or create one.
+     * What to open in the workspace (#142): a file opened without a folder (the window moved to its folder), else the solution chosen
+     * before, else a solution directly in an opened folder (several: asked once, remembered). A folder with solutions only in its
+     * subfolders is a plain folder: nothing opens, nothing is asked or shown, the tree offers Open Solution.... A folder without any
+     * solution but with project files opens them as Visual Studio's temporary solution (#84); with neither, nothing happens either.
      */
     static async discover(workspaceRoots: readonly string[]): Promise<DiscoveredSolution | null> {
         const pending = workspaceRoots[0] && this.globalState ? await takePendingOpen(this.globalState, workspaceRoots[0]) : undefined;
@@ -47,30 +41,23 @@ export class SolutionDiscovery {
             return { kind: 'temporary', key: pending, name: path.parse(pending).name, projects: [pending] };
         }
         let none = false;
-        const solutionPath = await this.discoverAndSelectSolution(workspaceRoots, async () => { none = true; return null; });
+        const solutionPath = await this.discoverAndSelectSolution(workspaceRoots, () => { none = true; });
         if (solutionPath) {
             return { kind: 'solution', solutionPath };
         }
         if (!none) {
             return null; // several solutions and none picked
         }
-        const projects = (await Promise.all(workspaceRoots.map(root => findProjectFiles(root)))).flat();
-        if (projects.length > 0) {
-            return { kind: 'temporary', key: workspaceRoots[0], name: path.basename(workspaceRoots[0]), projects };
+        // Per folder of a multi-root workspace: one with solutions in its subfolders is a plain folder and lends no projects
+        const perRoot = await Promise.all(workspaceRoots.map(async root =>
+            (await this.findSolutionFiles(root)).length > 0 ? { root, projects: [] } : { root, projects: await findProjectFiles(root) }));
+        const withProjects = perRoot.filter(entry => entry.projects.length > 0);
+        if (withProjects.length === 0) {
+            return null;
         }
-        // Not waited for: the tree shows "No solution" meanwhile and must show a solution created or opened while the notification is
-        // still open (#52, #58); one notification at a time, not one per refresh of the tree
-        if (!this.offering) {
-            this.offering = this.offerSolution()
-                // A command started from the notification that fails: nobody awaits this promise
-                .catch(error => { log.warn('The "No solution found" offer failed:', error); return null; })
-                .finally(() => { this.offering = undefined; });
-        }
-        return null;
+        const key = withProjects[0].root;
+        return { kind: 'temporary', key, name: path.basename(key), projects: withProjects.flatMap(entry => entry.projects) };
     }
-
-    /** The "No solution found" notification while it is open */
-    private static offering: Promise<null> | undefined;
 
     /** Nothing remembered: the next discovery looks in the folders again (a remembered filter that no longer opens) */
     static async forget(): Promise<void> {
@@ -146,52 +133,29 @@ export class SolutionDiscovery {
         return selected?.solutionPath || null;
     }
 
-    /** No solution where the extension looked: offers Open Solution... and Create New Project... */
-    static async offerSolution(): Promise<null> {
-        const open = t('Open Solution...');
-        const create = t('Create New Project...');
-        const choice = await vscode.window.showInformationMessage(t('No solution found in this folder or the three folder levels below it.'), open, create);
-        if (choice === open) {
-            await vscode.commands.executeCommand('shinobi.solution.open');
-        } else if (choice === create) {
-            await vscode.commands.executeCommand('shinobi.solution.new');
-        }
-        return null;
-    }
-
     /**
-     * Main entry point for solution discovery and selection
-     * Returns the path to the solution that should be used
+     * The solution to open: the one chosen before (from several, or with Open Solution...) while it exists, else the solutions directly
+     * in the opened folders (all folders of a multi-root workspace): one opens, several are asked for once and remembered. Solutions in
+     * subfolders do not count (#142); `onNone` runs when no folder has one directly in it.
      */
-    static async discoverAndSelectSolution(workspaceRoots: string | readonly string[], onNone: () => Promise<null> = () => this.offerSolution()): Promise<string | null> {
+    static async discoverAndSelectSolution(workspaceRoots: string | readonly string[], onNone: () => void = () => undefined): Promise<string | null> {
         const remembered = this.state?.get<string>(SELECTED_KEY);
         if (remembered && fs.existsSync(remembered)) {
             return remembered;
         }
-        // Multi-root workspaces: the solutions of every folder
         const roots = typeof workspaceRoots === 'string' ? [workspaceRoots] : workspaceRoots;
-        const found = (await Promise.all(roots.map(root => this.findSolutionFiles(root)))).flat();
-        const discovery: SolutionDiscoveryResult = found.length === 0 ? { type: 'none' }
-            : found.length === 1 ? { type: 'single', solutionPath: found[0] }
-                : { type: 'multiple', availableSolutions: found };
-
-        switch (discovery.type) {
-            case 'single':
-                return discovery.solutionPath!;
-
-            case 'multiple': {
-                const selected = await this.selectSolution(discovery.availableSolutions!);
-                if (selected) {
-                    await this.remember(selected);
-                }
-                return selected;
-            }
-
-            case 'none':
-                return await onNone();
-
-            default:
-                return null;
+        const found = (await Promise.all(roots.map(root => this.findSolutionFiles(root, 0)))).flat();
+        if (found.length === 0) {
+            onNone();
+            return null;
         }
+        if (found.length === 1) {
+            return found[0];
+        }
+        const selected = await this.selectSolution(found);
+        if (selected) {
+            await this.remember(selected);
+        }
+        return selected;
     }
 }

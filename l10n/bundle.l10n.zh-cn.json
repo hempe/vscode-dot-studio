@@ -716,7 +716,6 @@
   "No running .NET processes found. Start the app first, then attach.": "未找到正在运行的 .NET 进程。请先启动应用，然后再附加。",
   "No scaffolders match.": "没有匹配的基架。",
   "No solution found": "未找到解决方案",
-  "No solution found in this folder or the three folder levels below it.": "在此文件夹及其下三级文件夹中均未找到解决方案。",
   "No solution in this folder": "此文件夹中没有解决方案",
   "No solution is currently open": "当前未打开任何解决方案",
   "No solution is open.": "没有打开的解决方案。",
