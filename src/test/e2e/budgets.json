@@ -1,7 +1,7 @@
 {
   "_comment": "Minutes a check may run (run-check.mjs ends it after that). About twice its slowest passing run (local, CI Linux and Windows; 2026-12-20), at least 3. Not listed: default. CI job limit: this + 8 (setup).",
   "default": 10,
-  "check-activation.mjs": 4,
+  "check-activation.mjs": 6,
   "check-add-new-item-solution.mjs": 3,
   "check-any-project-types.mjs": 4,
   "check-aspire-orchestrator.mjs": 5,

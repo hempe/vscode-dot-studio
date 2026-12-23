@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+Unreleased.
+### Fixed
+- **A folder without .NET files stays quiet** ([#144](https://github.com/hempe/vscode-dot-studio/issues/144)): an `.xml` or `.http` file starts this extension in any folder, and it then started the C# extension and its language server (and C# Dev Kit's), and without a C# extension it showed *A C# extension is needed to debug projects and update namespaces...*, also in a frontend folder. Both now wait until the workspace has a solution or project file (also one created later or in a folder added to the workspace), a solution is opened, or a C# file opens; the `.http` client and the XML features work as before ([Troubleshooting](docs/troubleshooting.md)).
+
 ## 1.6.0
 Stable, 2026-12-23.
 ### Fixed

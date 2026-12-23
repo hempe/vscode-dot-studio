@@ -15,7 +15,7 @@ import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuge
 import { OwnWrites } from './services/shared/ownWrites';
 import { isExcludedProjectFile } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
-import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
+import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
 import { activeProjectBuild } from './services/build/activeBuild';
 import { SlnxMigration } from './services/solution/slnxMigration';
@@ -36,6 +36,7 @@ import { registerRenameSync } from './services/code/renameSync';
 import { setFeedSources } from './services/nuget/feedAuth';
 import { setExtensionStoragePath } from './core/extensionStorage';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
+import { dotnetFound } from './services/shared/dotnetPresence';
 import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
@@ -109,7 +110,8 @@ export function activate(context: vscode.ExtensionContext) {
     );
     logger.info('.NET Extension is now active!');
 
-    void checkCSharpExtension(context);
+    // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
+    checkCSharpExtensionWhenDotnet(context);
     initDevCertCheck(context);
     registerInlineValues(context);
     // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)
@@ -156,6 +158,10 @@ export function activate(context: vscode.ExtensionContext) {
     const updateDotnetContext = async () => {
         const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
         await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
+        if (has) {
+            // What waits for a .NET window starts now: the C# extension check, the rename relay's wait for the C# server (#144)
+            dotnetFound();
+        }
         // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
         // (after the await above: activate() has made loadTestExplorer by then)
         if (has) {
@@ -163,6 +169,8 @@ export function activate(context: vscode.ExtensionContext) {
         }
     };
     void updateDotnetContext();
+    // A folder added to the workspace may bring the .NET files
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void updateDotnetContext()));
 
     BuildConfiguration.initialize(context.workspaceState);
     // The tree evaluates each project in the configuration it builds in for the toolbar's solution configuration
@@ -209,6 +217,10 @@ export function activate(context: vscode.ExtensionContext) {
     // Test projects added to or removed from the solution come and go in the Test Explorer
     let solutionParseListener: vscode.Disposable | undefined;
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        // A solution opened from outside the folder (Open Solution...) makes this a .NET window too
+        if (SolutionService.getActiveSolution()) {
+            dotnetFound();
+        }
         solutionParseListener?.dispose();
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
