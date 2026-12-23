@@ -63,7 +63,7 @@ describe('OpenAPI references with real MSBuild and NSwag', () => {
         fs.writeFileSync(path.join(root, 'Program.cs'),
             'var client = new Client.Pets.PetsClient("http://localhost:5000", new System.Net.Http.HttpClient());\n'
             + 'System.Collections.Generic.ICollection<Client.Pets.Pet>? pets = null;\n'
-            + 'Console.WriteLine(client.GetType().Name + pets);\n');
+            + 'System.Console.WriteLine(client.GetType().Name + pets);\n');
 
         const restore = spawnSync('dotnet', ['restore', projectPath], { encoding: 'utf8' });
         if (restore.status !== 0 && /NU1301|Unable to load the service index/.test(restore.stdout + restore.stderr)) {
@@ -79,6 +79,11 @@ describe('OpenAPI references with real MSBuild and NSwag', () => {
 
         // Configure: System.Text.Json; the client is generated again and compiles without Newtonsoft.Json's types in it
         fs.writeFileSync(projectPath, setOpenApiMetadata(fs.readFileSync(projectPath, 'utf8'), root, documentPath(), { Options: '/JsonLibrary:SystemTextJson' }));
+        // NSwag's target skips the generation while the client is newer than the document (Inputs/Outputs): Configure deletes the old client
+        const before = spawnSync('dotnet', ['build', projectPath, '--no-restore', '-nologo'], { encoding: 'utf8' });
+        expect(before.stdout).toContain('Build succeeded');
+        expect(fs.readFileSync(path.join(root, 'obj', 'petstoreClient.cs'), 'utf8')).not.toContain('System.Text.Json');
+        fs.rmSync(path.join(root, 'obj', 'petstoreClient.cs'));
         const again = spawnSync('dotnet', ['build', projectPath, '--no-restore', '-nologo'], { encoding: 'utf8' });
         expect(again.stdout).toContain('Build succeeded');
         expect(fs.readFileSync(path.join(root, 'obj', 'petstoreClient.cs'), 'utf8')).toContain('System.Text.Json');

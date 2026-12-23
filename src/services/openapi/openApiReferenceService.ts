@@ -256,6 +256,10 @@ export async function configureOpenApiReference(projectPath: string, documentPat
         if (changed !== content) {
             fs.writeFileSync(projectPath, changed);
             host.log(`Configured the OpenAPI reference ${relative(projectPath, documentPath)} of ${path.basename(projectPath)}`);
+            // NSwag's target regenerates only when the document is newer than the client: the client of the old settings goes
+            for (const metadata of [readOpenApiMetadata(content, projectDir, documentPath), readOpenApiMetadata(changed, projectDir, documentPath)]) {
+                fs.rmSync(generatedCodePath(projectDir, documentPath, metadata ?? {}), { force: true });
+            }
         }
         const added = await addPackages(projectPath, settings, host);
         await host.reevaluate(projectPath);

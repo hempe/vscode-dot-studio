@@ -197,6 +197,8 @@ describe('OpenAPI references', () => {
                 mode: 'configure', projectName: 'Client', documentName: 'petstore.json', source: { kind: 'url', value: URL },
                 settings: { ...settings, options: '/JsonLibrary:SystemTextJson' },
             });
+            fs.mkdirSync(path.join(dir, 'obj'));
+            fs.writeFileSync(path.join(dir, 'obj', 'petstoreClient.cs'), '// generated with the old settings');
             const { fake, calls } = host();
             const result = await configureOpenApiReference(projectPath, doc(), { ...settings, className: '', namespace: 'Other', options: '' }, fake);
             expect(result).toEqual({ ok: true });
@@ -204,6 +206,8 @@ describe('OpenAPI references', () => {
             expect(content).toContain('<OpenApiReference Include="OpenAPIs\\petstore.json" CodeGenerator="NSwagCSharp" Namespace="Other">');
             expect(content).not.toContain('<Options>');
             expect(calls.installed).toEqual(['Newtonsoft.Json 13.0.4']);
+            // NSwag regenerates only when the document is newer than the client: the old client goes, the next build writes it again
+            expect(fs.existsSync(path.join(dir, 'obj', 'petstoreClient.cs'))).toBe(false);
         });
 
         test('a reference the project file does not list by itself cannot be configured', async () => {

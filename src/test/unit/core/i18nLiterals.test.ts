@@ -28,6 +28,7 @@ const ALLOWED = new Set<string>([
     'src/services/grpc/grpcReferenceService.ts: Both',
     'src/services/grpc/grpcReferenceService.ts: Protocol Buffers', // a product name (file dialog filter)
     'src/services/serviceReferences/serviceReferenceService.ts: gRPC', // a product name
+    'src/services/serviceReferences/serviceReferenceService.ts: OpenAPI', // a product name
     'src/services/nuget/feedAuth.ts: 401 Unauthorized', // HTTP status lines
     'src/services/nuget/feedAuth.ts: 403 Forbidden',
     'src/services/shared/ratingPromptVsCode.ts: Visual Studio Marketplace', // store names (product names)
