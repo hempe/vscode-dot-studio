@@ -10,6 +10,10 @@
 //              starts), the dashboard opens with its token; Stop ends everything. Local only (CI does not install the Aspire extension)
 //   ms-nocli   Microsoft's VS Code with Microsoft's C# extension only and no Aspire CLI on PATH: Set as Startup Project offers the Aspire CLI
 //              as a global .NET tool (closed: nothing installed) and suggests the Aspire extension; F5's failed build offers it again
+//   ms-install Microsoft's VS Code with Microsoft's C# extension and the Aspire CLI, without the Aspire extension (Marketplace access needed):
+//              Set as Startup Project suggests the Aspire extension; its Install installs it from the Marketplace and "Startup" turns into
+//              the `aspire` configuration without a reload. In a second profile of its own (no Aspire extension), Don't Ask Again on the
+//              suggestion holds across Developer: Reload Window (Set as Startup Project again suggests nothing). Local only, like ms-aspire
 // Windows: the browser checks are skipped (VS Code opens URLs through the Windows shell, which the check cannot watch; Linux has a fake
 // xdg-open that logs them); the rest runs. The development certificate is created, not trusted, in the isolated home; nothing here runs
 // `aspire run`, whose first run trusts it.
@@ -243,7 +247,110 @@ try {
         }
     });
 
-    if (VARIANT === 'ms-nocli') {
+    if (VARIANT === 'ms-install') {
+        const SUGGESTION = /Aspire extension to debug the services/;
+        /** The suggestion as a toast, or in the notification center once its toast has hidden itself; undefined after `seconds` */
+        const suggestion = async (w, seconds) => {
+            const deadline = Date.now() + seconds * 1000;
+            while (Date.now() < deadline) {
+                const toast = w.locator('.notification-toast').filter({ hasText: SUGGESTION }).first();
+                if (await toast.count()) return toast;
+                await runCommand(w, 'Notifications: Show Notifications').catch(() => {});
+                const item = w.locator('.notifications-center .notification-list-item').filter({ hasText: SUGGESTION }).first();
+                if (await item.isVisible({ timeout: 1000 }).catch(() => false)) return item;
+                await w.keyboard.press('Escape');
+                await w.waitForTimeout(1000);
+            }
+            return undefined;
+        };
+        const buttonsOf = async item => (await item.locator('.monaco-button').allInnerTexts().catch(() => [])).map(label => label.trim()).filter(Boolean);
+        const startupType = () => { try { return launchJson().configurations.find(c => c.name === 'Startup')?.type; } catch { return undefined; } };
+
+        await part('the suggestion\'s Install', async () => {
+            const item = await suggestion(win, 30);
+            const buttons = item ? await buttonsOf(item) : [];
+            check('Set as Startup Project suggests the Aspire extension with Install, Not Now and Don\'t Ask Again',
+                !!item && ['Install', 'Not Now', "Don't Ask Again"].every(label => buttons.includes(label)), JSON.stringify(buttons));
+            if (!item) return;
+            await win.evaluate(() => { window.shinobiBeforeInstall = true; });
+            await item.getByRole('button', { name: 'Install', exact: true }).click();
+            // VS Code asks once whether to trust a publisher that is not in its own list (microsoft-aspire is not): trust it
+            const trust = await modal(win, 15);
+            if (trust) {
+                console.log(`      VS Code asks: ${trust.text}; buttons ${JSON.stringify(trust.buttons)}`);
+                const label = trust.buttons.find(b => /Trust/i.test(b));
+                if (label) await trust.press(label);
+            }
+            const installed = await waitFor(async () => existsSync(join(work, 'extensions')) && readdirSync(join(work, 'extensions')).some(n => n.startsWith('microsoft-aspire.aspire-vscode-')), 240);
+            check('Install puts microsoft-aspire.aspire-vscode into the extensions folder (from the Marketplace)', installed, readdirSync(join(work, 'extensions')).join(', '));
+            check('"Startup" turns into the Aspire extension\'s `aspire` configuration without a reload', await waitFor(async () => startupType() === 'aspire', 120), String(startupType()));
+            check('the window was not reloaded (the mark set before Install is still in the page)', await win.evaluate(() => window.shinobiBeforeInstall === true).catch(() => false));
+        });
+
+        await part('Don\'t Ask Again across a reload', async () => {
+            await app.close().catch(() => {});
+            // A profile of its own without the Aspire extension (the first one has it now); the same solution, its launch.json written again
+            const work2 = mkdtempSync(join(tempRoot, 'aspire-pw-dont-ask-'));
+            const extensions2 = join(work2, 'extensions');
+            mkdirSync(extensions2, { recursive: true });
+            for (const prefix of ['ms-dotnettools.csharp-', 'ms-dotnettools.vscode-dotnet-runtime-']) {
+                const found = readdirSync(EXT_DIR).filter(n => n.startsWith(prefix)).sort().pop();
+                symlinkSync(join(EXT_DIR, found), join(extensions2, found), 'junction');
+            }
+            /** `probe()` until `ok(value)` holds or `seconds` pass (not tied to a window: the first one is closed); the last value */
+            const poll = async (probe, ok, seconds) => {
+                let value;
+                for (let i = 0; i < seconds * 2; i++) {
+                    value = await probe();
+                    if (ok(value)) return value;
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+                return value;
+            };
+            const second = await launch({ work: work2, folder }, { args: ['--password-store=basic'] });
+            let w = second.win;
+            const setStartup = async () => {
+                const tree = await openSolutionExplorer(w);
+                await settle(w, tree);
+                await expandPath(w, tree, ['AspireShop']);
+                // The AppHost is the startup project already (launch.json of the first profile), whose menu has no Set as Startup Project:
+                // AspireShop.Web first
+                const shown = async () => (await w.locator('.statusbar-item[id$="shinobi.startupProject"]').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+                for (const [project, expected] of [['AspireShop.Web', /^AspireShop\.Web\b/], ['AspireShop.AppHost', /^AspireShop\.AppHost: https$/]]) {
+                    await contextMenu(w, tree, project, ['Set as Startup Project']);
+                    if (await quickInput(w, 3)) await pickQuick(w, /^https\b/);
+                    const now = await poll(shown, text => expected.test(text), 30);
+                    check(`the startup project is ${project}`, expected.test(now), now);
+                }
+            };
+            try {
+                await setStartup();
+                const item = await suggestion(w, 30);
+                check('the second profile gets the suggestion', !!item);
+                if (!item) return;
+                await item.getByRole('button', { name: "Don't Ask Again", exact: true }).click();
+                // A mark in the page that the reload takes away: the reloaded window is the one without it (the same page object or a new one)
+                await w.evaluate(() => { window.shinobiBeforeReload = true; });
+                await runCommand(w, 'Developer: Reload Window');
+                const reloaded = async () => {
+                    for (const page of second.app.windows().filter(p => !p.isClosed())) {
+                        if (await page.evaluate(() => !window.shinobiBeforeReload && !!document.querySelector('.monaco-workbench')).catch(() => false)) return page;
+                    }
+                    return undefined;
+                };
+                const page = await poll(reloaded, found => !!found, 60);
+                check('the window reloads', !!page);
+                w = page ?? w;
+                await setStartup();
+                // The suggestion came within a few seconds of Set as Startup Project before the reload; the check is that nothing comes
+                await w.waitForTimeout(15000); // deliberate: nothing must come within 15 s
+                const again = await suggestion(w, 3);
+                check('after Developer: Reload Window, Set as Startup Project suggests nothing (Don\'t Ask Again is kept)', !again, again ? await again.innerText() : '');
+            } finally {
+                await second.app.close().catch(() => {});
+            }
+        });
+    } else if (VARIANT === 'ms-nocli') {
         await part('hints without the Aspire CLI and the Aspire extension', async () => {
             const offer = await modal(win, 20);
             console.log(`      ${offer?.text}`);
