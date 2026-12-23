@@ -3,16 +3,17 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const ui = { offered: 0 };
+const ui = { offered: 0, picks: 0 };
 jest.mock('vscode', () => ({
     window: {
-        showQuickPick: async () => undefined,
+        showQuickPick: async (items: any[]) => { ui.picks++; return items[1]; },
         showInformationMessage: async () => { ui.offered++; return undefined; },
+        showWarningMessage: async () => { ui.offered++; return undefined; },
+        showErrorMessage: async () => { ui.offered++; return undefined; },
     },
     commands: { executeCommand: async () => undefined },
 }), { virtual: true });
 
-import { waitFor } from '@testing-library/react';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { recordPendingOpen } from '../../../../services/solution/pendingOpen';
 
@@ -25,18 +26,31 @@ class Memento {
 describe('SolutionDiscovery.discover', () => {
     let root: string;
     let globalState: Memento;
-    const touch = (relative: string) => {
-        const file = path.join(root, relative);
+    const folders: string[] = [];
+    const newFolder = () => {
+        const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discover-')));
+        folders.push(folder);
+        return folder;
+    };
+    const touchIn = (folder: string, relative: string) => {
+        const file = path.join(folder, relative);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, '<Project />');
         return file;
     };
+    const touch = (relative: string) => touchIn(root, relative);
 
     beforeEach(() => {
-        root = fs.mkdtempSync(path.join(os.tmpdir(), 'discover-'));
+        root = newFolder();
         globalState = new Memento();
         SolutionDiscovery.initialize(new Memento() as never, globalState as never);
         ui.offered = 0;
+        ui.picks = 0;
+    });
+    afterEach(() => {
+        for (const folder of folders.splice(0)) {
+            fs.rmSync(folder, { recursive: true, force: true });
+        }
     });
 
     it('a folder with projects and no solution gives them all as a temporary solution', async () => {
@@ -80,66 +94,85 @@ describe('SolutionDiscovery.discover', () => {
         expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: sln });
     });
 
-    it('a folder without projects still offers Open Solution and Create New Project', async () => {
+    // #142, case 1: several solutions directly in the folder: asked once, then the choice opens without asking
+    it('several solutions directly in the folder are asked for once, then the choice is remembered', async () => {
+        touch('A.sln');
+        const b = touch('B.slnx');
+        touch('src/C.sln');
+        expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: b });
+        expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: b });
+        expect(ui.picks).toBe(1);
+    });
+
+    // #142, case 2: the user opened a folder, not a solution
+    it('a folder with one solution only in a subfolder is a plain folder: nothing opens, nothing is asked or shown', async () => {
+        touch('src/App.sln');
+        touch('src/App/App.csproj');
+        expect(await SolutionDiscovery.discover([root])).toBeNull();
+        expect(ui.picks).toBe(0);
+        expect(ui.offered).toBe(0);
+    });
+
+    it('a folder with several solutions only in subfolders asks nothing and shows nothing', async () => {
+        touch('one/One.sln');
+        touch('two/Two.slnx');
+        touch('two/Two/Two.csproj');
+        expect(await SolutionDiscovery.discover([root])).toBeNull();
+        expect(await SolutionDiscovery.discover([root])).toBeNull();
+        expect(ui.picks).toBe(0);
+        expect(ui.offered).toBe(0);
+    });
+
+    it('a solution chosen with Open Solution in a subfolder opens again next time', async () => {
+        const chosen = touch('src/App.sln');
+        await SolutionDiscovery.remember(chosen);
+        expect(await SolutionDiscovery.discover([root])).toEqual({ kind: 'solution', solutionPath: chosen });
+    });
+
+    // #142, case 4
+    it('a folder without solutions or projects opens nothing and shows no notification', async () => {
         touch('readme.txt');
         expect(await SolutionDiscovery.discover([root])).toBeNull();
-        expect(ui.offered).toBe(1);
+        expect(await SolutionDiscovery.discover([root])).toBeNull();
+        expect(ui.offered).toBe(0);
+        expect(ui.picks).toBe(0);
     });
 
-    // #52: the discovery waited for the answer, and the tree's updates (a solution created or opened meanwhile) waited behind it
-    it('does not wait for the answer to the offer, and offers once while it is open', async () => {
-        touch('readme.txt');
-        const vscode = jest.requireMock('vscode');
-        let answer: (choice: string | undefined) => void = () => undefined;
-        const shown = jest.spyOn(vscode.window, 'showInformationMessage').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
-        try {
-            expect(await SolutionDiscovery.discover([root])).toBeNull();
-            expect(await SolutionDiscovery.discover([root])).toBeNull();
-            expect(shown).toHaveBeenCalledTimes(1);
-            answer(undefined);
-            // once the answer is through, the next discovery offers again (until then it offers nothing)
-            await waitFor(async () => {
-                expect(await SolutionDiscovery.discover([root])).toBeNull();
-                expect(shown).toHaveBeenCalledTimes(2);
-            });
-        } finally {
-            answer(undefined);
-            shown.mockRestore();
-        }
-    });
+    describe('multi-root workspaces (the rule per folder)', () => {
+        it('a solution directly in any folder opens', async () => {
+            const second = newFolder();
+            touch('src/Web.slnx');
+            const api = touchIn(second, 'Api.sln');
+            expect(await SolutionDiscovery.discover([root, second])).toEqual({ kind: 'solution', solutionPath: api });
+            expect(ui.picks).toBe(0);
+        });
 
-    it('a folder without projects does not wait for the offer to be answered (#58)', async () => {
-        touch('package.json');
-        // A notification nobody has answered yet: its promise stays pending until the end of the test
-        let answer: (value: null) => void = () => undefined;
-        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockReturnValue(new Promise<null>(resolve => { answer = resolve; }));
-        try {
-            const result = await Promise.race([SolutionDiscovery.discover([root]), new Promise(resolve => setTimeout(() => resolve('still waiting'), 200))]);
-            expect(result).toBeNull();
-            expect(offer).toHaveBeenCalledTimes(1);
-        } finally {
-            answer(null);
-            await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: lets the answered offer finish before its spy is restored
-            offer.mockRestore();
-        }
-    });
+        it('solutions directly in two folders are asked for once', async () => {
+            const second = newFolder();
+            touch('Web.slnx');
+            const api = touchIn(second, 'Api.sln');
+            expect(await SolutionDiscovery.discover([root, second])).toEqual({ kind: 'solution', solutionPath: api });
+            expect(await SolutionDiscovery.discover([root, second])).toEqual({ kind: 'solution', solutionPath: api });
+            expect(ui.picks).toBe(1);
+        });
 
-    it('a command started from the offer that fails is logged, not an unhandled rejection, and the next discovery offers again', async () => {
-        touch('package.json');
-        const unhandled: unknown[] = [];
-        const listener = (reason: unknown) => unhandled.push(reason);
-        process.on('unhandledRejection', listener);
-        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockRejectedValueOnce(new Error('command failed'));
-        try {
-            expect(await SolutionDiscovery.discover([root])).toBeNull();
-            await new Promise(resolve => setTimeout(resolve, 10)); // deliberate: an unhandled rejection is reported a moment later; checks none comes
-            expect(unhandled).toEqual([]);
-            offer.mockResolvedValueOnce(null);
-            await SolutionDiscovery.discover([root]);
-            expect(offer).toHaveBeenCalledTimes(2);
-        } finally {
-            process.off('unhandledRejection', listener);
-            offer.mockRestore();
-        }
+        it('the projects of folders without any solution open as the temporary solution; a folder with solutions below lends none', async () => {
+            const second = newFolder();
+            touch('src/Web.slnx');
+            touch('src/Web/Web.csproj');
+            const tool = touchIn(second, 'Tool/Tool.csproj');
+            expect(await SolutionDiscovery.discover([root, second]))
+                .toEqual({ kind: 'temporary', key: second, name: path.basename(second), projects: [tool] });
+            expect(ui.offered).toBe(0);
+        });
+
+        it('folders with solutions only below and folders without anything open nothing', async () => {
+            const second = newFolder();
+            touch('src/Web.slnx');
+            touchIn(second, 'readme.txt');
+            expect(await SolutionDiscovery.discover([root, second])).toBeNull();
+            expect(ui.offered).toBe(0);
+            expect(ui.picks).toBe(0);
+        });
     });
 });

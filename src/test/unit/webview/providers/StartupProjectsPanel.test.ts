@@ -125,7 +125,7 @@ function fakeSolution(name: string) {
     return {
         solutionPath,
         configurationProjects: [{ path: 'Web/Web.csproj' }, { path: 'Lib/Lib.csproj' }, { path: 'Worker/Worker.csproj' }],
-        getProject: (absolute: string) => ({ isExecutable: !absolute.endsWith('Lib.csproj') }),
+        getProject: (absolute: string) => ({ kind: 'dotnet', isExecutable: !absolute.endsWith('Lib.csproj') }),
         setStartupProject: jest.fn(async () => undefined),
         onDidChange: (listener: Listener) => mockOn(`solution:${name}`)(listener),
     };
@@ -179,7 +179,7 @@ describe('Configure Startup Projects tab', () => {
         expect(panel().reveal).toHaveBeenCalledTimes(1);
     });
 
-    it('lists the projects with their launch profiles, and offers only loaded startable ones as single startup project', async () => {
+    it('lists the projects with their launch profiles, and offers every loaded one as single startup project, a library too (#135)', async () => {
         mockUnloaded.add(path.join(ROOT, 'Worker', 'Worker.csproj'));
         mockStartupProject.path = path.join(ROOT, 'Web', 'Web.csproj');
         StartupProjectsPanel.show();
@@ -190,7 +190,7 @@ describe('Configure Startup Projects tab', () => {
                 { path: 'Lib/Lib.csproj', name: 'Lib', launchProfiles: [], unloaded: false },
                 { path: 'Worker/Worker.csproj', name: 'Worker', launchProfiles: [], unloaded: true },
             ],
-            startable: ['Web/Web.csproj'],
+            startable: ['Web/Web.csproj', 'Lib/Lib.csproj'],
             singleProject: 'Web/Web.csproj',
             active: undefined,
             profiles: [],

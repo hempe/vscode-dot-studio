@@ -22,6 +22,8 @@ export const COMMAND_PREFIX = 'shinobi.solutionExplorer.';
 
 /** package.nls key of a menu command's title (package.json holds `%key%`) */
 export const commandTitleNlsKey = (action: MenuCommandAction | string) => `command.${COMMAND_PREFIX}${action}.title`;
+/** package.nls key of a command's title by its full id (the Error List's row menu) */
+const titleNlsKeyOf = (command: string) => `command.${command}.title`;
 /** package.nls key of a submenu's label */
 export const submenuLabelNlsKey = (id: SubmenuId | string) => `submenu.${COMMAND_PREFIX}${id}.label`;
 
@@ -34,6 +36,12 @@ export const STARTUP_PROJECT = 'startup';
 export const STARTUP_PROJECT_WITH_PROFILES = 'startupWithProfiles';
 /** `contextValue` of class libraries, which can be packed into a NuGet package */
 export const LIBRARY_PROJECT = 'library';
+/** `contextValue` of a class library that is the startup project (Visual Studio lets any project be it; F5 then refuses to start it) */
+export const STARTUP_LIBRARY = 'startupLibrary';
+/** `contextValue` of a loaded .NET project that is neither an application nor a library (a test project): it can be the startup project */
+export const NOT_STARTABLE_PROJECT = 'notStartable';
+/** `contextValue` of such a project that is the startup project */
+export const STARTUP_NOT_STARTABLE = 'startupNotStartable';
 /** `contextValue` of projects the user unloaded: their menu has no build, add or run items */
 export const UNLOADED_PROJECT = 'unloaded';
 /** A project whose file is missing on disk (Visual Studio: "unavailable") */
@@ -123,7 +131,7 @@ export const menuCommands = {
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
-    setStartupProject: { title: 'Set as Startup Project', description: 'Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`.' },
+    setStartupProject: { title: 'Set as Startup Project', description: "Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing." },
     chooseLaunchProfile: { title: 'Set Launch Profile...', description: 'Picks another launch profile (`Properties/launchSettings.json`) of the startup project.' },
     openLaunchSettings: { title: 'Open Launch Settings', description: "Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none." },
     addAspireOrchestratorSupport: { title: '.NET Aspire Orchestrator Support...', description: "Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project." },
@@ -182,6 +190,37 @@ export const menuCommands = {
 } as const satisfies Partial<Record<MenuActionType, MenuCommand>>;
 
 export type MenuCommandAction = keyof typeof menuCommands;
+
+// The Error List's row menu: its rows carry `data-vscode-context` with this section (see ErrorListRowContext in types/errorList.ts)
+/** The Error List's view id, its `webviewId` */
+export const ERROR_LIST_VIEW_ID = 'shinobi.errorList';
+export const ERROR_LIST_COMMAND_PREFIX = 'shinobi.errorList.';
+export const ERROR_LIST_ROW_SECTION = 'errorListRow';
+/** Key of Error List rows whose code has a help link (Show Error Help) */
+export const ERROR_LIST_HAS_HELP = 'errorListHasHelp';
+
+/** A command of the Error List's row menu; `shownKey` is the key the page handles itself, for the reference only (no key binding) */
+export interface ErrorListMenuCommand {
+    readonly title: string;
+    readonly description: string;
+    readonly shownKey?: string;
+    readonly shownMac?: string;
+    /** Context keys of the row that must hold */
+    readonly flags?: readonly string[];
+}
+
+export const errorListMenuCommands = {
+    copy: { title: 'Copy', description: "Copies the selected text when text is selected; otherwise the row, as Visual Studio copies it: a line with the column names (Severity, Code, Description, Project, File, Line), then the row, separated by tabs, with the file's full path.", shownKey: 'ctrl+c', shownMac: 'cmd+c' },
+    showErrorHelp: { title: 'Show Error Help', description: "Opens the help page of the code in the browser (Microsoft Learn for CS, IDE, CA and NETSDK codes, or the analyzer's own link). Only on rows whose code has one.", flags: [ERROR_LIST_HAS_HELP] },
+    goToLocation: { title: 'Go To Location', description: 'Opens the file at the line and column, as a double-click or Enter does.' },
+} satisfies Record<string, ErrorListMenuCommand>;
+
+export type ErrorListMenuAction = keyof typeof errorListMenuCommands;
+
+/** The Error List's row menu, in groups */
+export const errorListMenu: readonly (readonly ErrorListMenuAction[])[] = [['copy', 'showErrorHelp'], ['goToLocation']];
+
+const errorListCommandIds = () => (Object.keys(errorListMenuCommands) as ErrorListMenuAction[]).map(action => ERROR_LIST_COMMAND_PREFIX + action);
 
 /**
  * An entry of a submenu: a command, or a command shown only while all `flags` of the row's `data-vscode-context` hold, or under
@@ -288,7 +327,8 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
         ['properties'], // last, as in Visual Studio
     ],
-    // Only projects that can be started; libraries and test projects can't be.
+    // Launch settings and Debug only on projects that can be started; libraries and test projects can't be.
+    // Set as Startup Project on every project but the startup project, as in Visual Studio (F5 refuses a library, #135).
     // The empty groups keep the items in their slot in the project menu.
     [`project.${EXECUTABLE_PROJECT}`]: [
         [], [], [],
@@ -304,8 +344,19 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     // Libraries can be packed; the empty groups keep the item in its slot in the project menu
     [`project.${LIBRARY_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
+        [], [], [], [],
+        ['pack'],
+    ],
+    [`project.${STARTUP_LIBRARY}`]: [
         [], [], [], [], [], [], [], [],
         ['pack'],
+    ],
+    // A test project: it can be the startup project (F5 says what Visual Studio says for a library)
+    [`project.${NOT_STARTABLE_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
     ],
     // Only what works without loading the project
     [`project.${UNLOADED_PROJECT}`]: [
@@ -516,6 +567,8 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`solution.${UNSAVED_SOLUTION}`]: 'On a temporary solution (a folder or project opened without a solution, not saved yet)',
     [`project.${EXECUTABLE_PROJECT}`]: 'On projects that can be started',
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
+    [`project.${STARTUP_LIBRARY}`]: 'On a class library that is the startup project',
+    [`project.${NOT_STARTABLE_PROJECT}`]: 'On test projects (neither an application nor a library)',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
     [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
     [`project.${MSBUILD_PROJECT}`]: 'On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above',
@@ -581,13 +634,29 @@ export function buildMenuReference(): string {
         return `## ${nodeTypeNames[nodeType]}\n\n${parts.join('\n\n')}\n`;
     });
 
+    const errorList = [
+        '| Command | Key | What it does |',
+        '|---|---|---|',
+        ...errorListMenu.flat().map(action => {
+            const command: ErrorListMenuCommand = errorListMenuCommands[action];
+            const key = command.shownKey ? keyName(command.shownKey) + (command.shownMac ? ` (macOS: ${keyName(command.shownMac)})` : '') : '';
+            return `| ${command.title} | ${key} | ${command.description} |`;
+        }),
+    ].join('\n');
+
     return [
         '<!-- Generated from src/core/contextMenus.ts by `npm run generate:menus`; edit the descriptions there. -->',
-        '# Solution Explorer Context Menus',
+        '# Context Menus',
         '',
-        'What each right-click menu of the Solution Explorer offers, by node. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.',
+        'What each right-click menu of the Solution Explorer offers, by node, and the menu of the [Error List](error-list.md)\'s rows. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.',
         '',
         ...sections,
+        '## Error List',
+        '',
+        'On a row of the Error List. VS Code\'s own Cut, Copy and Paste are not in it.',
+        '',
+        errorList,
+        '',
     ].join('\n');
 }
 
@@ -718,6 +787,18 @@ export function buildMenuContributions() {
         })),
     ]));
 
+    const errorListWhen = `webviewId == '${ERROR_LIST_VIEW_ID}' && webviewSection == '${ERROR_LIST_ROW_SECTION}'`;
+    const errorListCommands = errorListCommandIds().map(command => ({ command, title: `%${titleNlsKeyOf(command)}%`, category: '.NET' }));
+    const errorListContext = errorListMenu.flatMap((group, groupIndex) => group.map((action, index) => {
+        const { flags = [] } = errorListMenuCommands[action] as ErrorListMenuCommand;
+        return {
+            command: ERROR_LIST_COMMAND_PREFIX + action,
+            when: errorListWhen + flags.map(flag => ` && ${flag}`).join(''),
+            group: `${String(groupIndex + 1).padStart(2, '0')}_group@${index + 1}`,
+        };
+    }));
+    commands.push(...errorListCommands);
+
     const commandPalette = commands.map(({ command }) => ({ command, when: 'false' }));
 
     const keybindings = actions.flatMap(action => {
@@ -733,7 +814,7 @@ export function buildMenuContributions() {
         }];
     });
 
-    return { commands, webviewContext: webviewContextEntries, submenus: generatedSubmenus, submenuItems, commandPalette, keybindings };
+    return { commands, webviewContext: [...webviewContextEntries, ...errorListContext] as WebviewContextEntry[], submenus: generatedSubmenus, submenuItems, commandPalette, keybindings };
 }
 
 /** English strings of the generated command titles and submenu labels, for package.nls.json */
@@ -748,13 +829,18 @@ export function buildMenuNls(): Record<string, string> {
     for (const alias of submenuAliasCommands()) {
         entries[commandTitleNlsKey(alias.command)] = alias.title;
     }
+    for (const action of Object.keys(errorListMenuCommands) as ErrorListMenuAction[]) {
+        entries[titleNlsKeyOf(ERROR_LIST_COMMAND_PREFIX + action)] = errorListMenuCommands[action].title;
+    }
     return entries;
 }
 
 /** Returns a copy of package.json with the context menu contributions replaced by freshly generated ones */
 export function applyMenuContributions<T extends { contributes: any }>(pkg: T): T {
     const generated = buildMenuContributions();
-    const isGenerated = (entry: { command: string }) => entry.command.startsWith(COMMAND_PREFIX);
+    const errorListIds = new Set(errorListCommandIds());
+    const isGeneratedId = (id: string) => id.startsWith(COMMAND_PREFIX) || errorListIds.has(id);
+    const isGenerated = (entry: { command: string }) => isGeneratedId(entry.command);
     const contributes = pkg.contributes;
     const otherMenus = Object.fromEntries(Object.entries(contributes.menus ?? {}).filter(([id]) => !id.startsWith(COMMAND_PREFIX)));
 
@@ -770,7 +856,7 @@ export function applyMenuContributions<T extends { contributes: any }>(pkg: T): 
                 commandPalette: [...(contributes.menus?.commandPalette ?? []).filter((c: any) => !isGenerated(c)), ...generated.commandPalette],
                 // Entries for other webviews (the NuGet manager's package rows) are written in package.json by hand and kept
                 'webview/context': [...generated.webviewContext,
-                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !(entry.command ?? entry.submenu ?? '').startsWith(COMMAND_PREFIX))],
+                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !isGeneratedId(entry.command ?? entry.submenu ?? ''))],
             },
             keybindings: [...(contributes.keybindings ?? []).filter((c: any) => !isGenerated(c)), ...generated.keybindings],
         },
