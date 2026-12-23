@@ -1,5 +1,8 @@
 import { t } from '../../../core/i18n';
-import { AzureWebApp, parseResourceId } from './azureProfiles';
+import { parseResourceId } from './azureProfiles';
+import type { AzureSubscription, AzureWebApp } from '../../../types/publish';
+
+export type { AzureSubscription };
 
 /** The part of a fetch Response the Azure calls read */
 export interface AzureResponse {
@@ -16,12 +19,6 @@ export interface AzureClient {
     readonly arm: string;
     readonly token: string;
     readonly http: AzureHttp;
-}
-
-export interface AzureSubscription {
-    readonly id: string;
-    readonly name: string;
-    readonly tenantId?: string;
 }
 
 /** An Azure call that failed: Azure's message, and the HTTP status */

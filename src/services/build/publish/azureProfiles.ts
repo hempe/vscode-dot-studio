@@ -1,45 +1,7 @@
 import { hasProperty, property, setProperty } from './pubxml';
+import type { AzureBuildSettings, AzureSettings, AzureWebApp } from '../../../types/publish';
 
-/** An App Service web app, as the subscription's list of apps (ARM) gives it */
-export interface AzureWebApp {
-    /** ARM resource id, `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>` */
-    readonly id: string;
-    readonly name: string;
-    readonly subscriptionId: string;
-    readonly resourceGroup: string;
-    readonly linux: boolean;
-    /** `shop.azurewebsites.net` */
-    readonly defaultHostName: string;
-    /** Kudu's host, `shop.scm.azurewebsites.net` */
-    readonly scmHost?: string;
-    readonly location?: string;
-}
-
-/** What an Azure App Service publish profile says about the app (Visual Studio's Zip Deploy or Web Deploy profile of Azure) */
-export interface AzureSettings {
-    readonly resourceId?: string;
-    readonly subscriptionId?: string;
-    readonly resourceGroup?: string;
-    readonly appName: string;
-    /** A deployment slot (`staging`) */
-    readonly slot?: string;
-    readonly linux: boolean;
-    /** Visual Studio's method: ZipDeploy (Linux) or MSDeploy (Web Deploy, Windows); published here with zip deploy either way */
-    readonly method: string;
-    readonly siteUrl?: string;
-    /** LaunchSiteAfterPublish: Visual Studio opens the site after a publish */
-    readonly launchSite: boolean;
-    /** Kudu's host as the profile names it; the ARM resource's own is used when there is a ResourceId */
-    readonly scmHost?: string;
-}
-
-/** The build settings Visual Studio's Azure profile dialog has */
-export interface AzureBuildSettings {
-    readonly configuration: string;
-    readonly targetFramework?: string;
-    readonly selfContained: boolean;
-    readonly runtimeIdentifier?: string;
-}
+export type { AzureBuildSettings, AzureSettings, AzureWebApp };
 
 const isTrue = (value: string | undefined) => value?.toLowerCase() === 'true';
 
