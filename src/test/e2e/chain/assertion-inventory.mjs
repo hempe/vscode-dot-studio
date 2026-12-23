@@ -1,5 +1,5 @@
 // The inventory of the old checks' assertions (1.9 plan, section 2 "Old assertion IDs"): every `check(label, ...)` call in
-// src/test/e2e/check-*.mjs and in the shared helpers (lib*.mjs, *-lib.mjs) gets the ID `<check>:<label>`, where <check> is the file
+// src/test/e2e/check-*.mjs and in the shared helpers (lib*.mjs, *-lib.mjs, expect.mjs) gets the ID `<check>:<label>`, where <check> is the file
 // name without `check-` and `.mjs` (`drag-drop`, `lib-refactor`) and <label> is the first argument as written: a string's text, a
 // template literal's text between the backticks with its `${...}` kept, any other expression's source; runs of white space become
 // one space. A label used again in the same file gets `#2`, `#3`. Calls of a wrapper (a function that passes its parameter on as the
@@ -13,8 +13,8 @@ import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-/** The files whose `check(...)` calls are assertions: the checks and the helpers they share */
-export const SOURCE = /^(check-.+|lib(-.+)?|.+-lib)\.mjs$/;
+/** The files whose `check(...)` calls are assertions: the checks and the helpers they share (expect.mjs: verify, checkEventually) */
+export const SOURCE = /^(check-.+|lib(-.+)?|.+-lib|expect)\.mjs$/;
 
 /** The check name of a file: `check-drag-drop.mjs` → `drag-drop`, `lib-refactor.mjs` → `lib-refactor` */
 export const checkName = file => basename(file, '.mjs').replace(/^check-/, '');

@@ -235,6 +235,13 @@ describe('e2e assertion coverage', () => {
             });
         });
 
+        it('count the calls of expect.mjs\'s wrappers (verify, checkEventually) in the checks', () => {
+            const dir = mkdtempSync(join(tmpdir(), 'e2e-ids-'));
+            writeFileSync(join(dir, 'expect.mjs'), 'export async function verify(name, assertions) { try { await assertions(); check(name, true); } catch (e) { check(name, false); } }\nexport async function checkEventually(name, probe) { check(name, await probe()); }\n');
+            writeFileSync(join(dir, 'check-y.mjs'), 'await verify(\'the button starts unpressed\', () => {});\nawait checkEventually(\'Old shows\', () => true);\n');
+            expect(scan(dir, dir)).toEqual({ y: { file: 'check-y.mjs', ids: ['y:the button starts unpressed', 'y:Old shows'] } });
+        });
+
         it('stop at files that are no checks or helpers', () => {
             expect(ids('check(\'x\', ok);', 'probe-demo.mjs')).toEqual([]);
         });
