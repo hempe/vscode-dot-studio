@@ -130,6 +130,32 @@ export function scanProjectTypes(projectPath: string): { models: TypeChoice[]; d
     };
 }
 
+/** The C# files of the project and the projects it references (directly or through others), with their paths relative to the project's folder */
+export function projectSources(projectPath: string): { file: string; text: string }[] {
+    const root = path.dirname(path.resolve(projectPath));
+    const seen = new Set<string>();
+    const queue = [path.resolve(projectPath)];
+    const sources: { file: string; text: string }[] = [];
+    while (queue.length > 0) {
+        const project = queue.shift()!;
+        if (seen.has(project)) {
+            continue;
+        }
+        seen.add(project);
+        const files: string[] = [];
+        sourceFiles(path.dirname(project), path.dirname(project), files);
+        for (const file of files) {
+            try {
+                sources.push({ file: path.relative(root, file).split(path.sep).join('/'), text: fs.readFileSync(file, 'utf8') });
+            } catch {
+                // unreadable: left out
+            }
+        }
+        queue.push(...referencedProjects(project));
+    }
+    return sources;
+}
+
 /** The project's RootNamespace (default: the project name, invalid characters as `_`) */
 export function rootNamespace(projectPath: string, projectContent: string): string {
     const name = path.basename(projectPath, path.extname(projectPath));

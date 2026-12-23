@@ -27,6 +27,7 @@ function fakeDeps(overrides: Partial<ScaffoldDeps> = {}) {
         exists: file => file.endsWith('ProductsController.cs') && events.some(e => e.startsWith('dotnet')),
         open: async file => { events.push(`open ${file}`); },
         refresh: async () => { events.push('refresh'); },
+        unregisteredIdentityContext: async () => undefined,
         ...overrides,
     };
     return { deps, events };
@@ -108,6 +109,41 @@ describe('runScaffold', () => {
         expect(events.find(e => e.startsWith('packages'))).toBe('packages Microsoft.VisualStudio.Web.CodeGeneration.Design@10.0.3, Microsoft.EntityFrameworkCore.Tools@10.0.20, '
             + 'Microsoft.EntityFrameworkCore.Sqlite@10.0.20, Microsoft.AspNetCore.Identity.UI@10.0.20, Microsoft.AspNetCore.Identity.EntityFrameworkCore@10.0.20');
         expect(events.find(e => e.startsWith('dotnet'))).toBe(`dotnet aspnet-codegenerator -p ${project} identity -dc Shop.Web.Data.IdentityContext -dbProvider sqlite -fi Account.Login`);
+    });
+});
+
+describe('runScaffold after Identity left its DbContext unregistered (#151)', () => {
+    const unregistered = { file: 'Program.cs', context: 'ShopWebContext', line: 'builder.Services.AddDbContext<ShopWebContext>(options => options.UseSqlite(connectionString));' };
+    const reason = 'Program.cs registers Identity with AddEntityFrameworkStores<ShopWebContext>() but does not register ShopWebContext '
+        + "(Identity's scaffolder leaves this line out in a project that has AddDbContext lines). Microsoft's generator cannot start the app "
+        + 'this way and fails for every Entity Framework scaffolder.';
+
+    it('an Entity Framework scaffolder: says what is wrong and which line to add, before the generator, its tool or packages', async () => {
+        const { deps, events } = fakeDeps({ unregisteredIdentityContext: async () => unregistered });
+        let toolAsked = false;
+        deps.ensureTool = async () => { toolAsked = true; return true; };
+        expect(await runScaffold(project, controllers, efRequest, deps)).toEqual({
+            kind: 'error',
+            message: `${reason} Add this line to Program.cs before the Identity registration, then try again:\n\n${unregistered.line}`,
+        });
+        expect(events).toEqual([]);
+        expect(toolAsked).toBe(false);
+    });
+
+    it('a new DbContext too; without a line: what to register', async () => {
+        const { deps, events } = fakeDeps({ unregisteredIdentityContext: async () => ({ ...unregistered, line: undefined }) });
+        expect(await runScaffold(project, controllers, { ...efRequest, dbContext: 'Shop.Web.Data.ShopPgContext', newDbContext: true, provider: 'postgres' }, deps)).toEqual({
+            kind: 'error',
+            message: `${reason} Register ShopWebContext in Program.cs with AddDbContext (its database provider and connection string) before the Identity registration, then try again.`,
+        });
+        expect(events).toEqual([]);
+    });
+
+    it('scaffolders that do not start the app (Identity again, an empty controller) run as before', async () => {
+        const { deps, events } = fakeDeps({ unregisteredIdentityContext: async () => unregistered, exists: () => false });
+        await runScaffold(project, controllers, { scaffolder: 'apiControllerEmpty', name: 'ValuesController' }, deps);
+        await runScaffold(project, path.dirname(project), { scaffolder: 'identity', dbContext: 'Shop.Web.Data.ShopWebContext', provider: 'sqlite', identityFiles: ['Account.Register'] }, deps);
+        expect(events.filter(e => e.startsWith('dotnet'))).toHaveLength(2);
     });
 });
 

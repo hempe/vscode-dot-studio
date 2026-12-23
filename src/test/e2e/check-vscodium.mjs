@@ -16,6 +16,7 @@
 // Nothing of an installed VSCodium is used: its own user data, extensions and portable folder in the temp folder, no CLI hand-over to a running one.
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, runCommand } from './lib.mjs';
@@ -180,7 +181,22 @@ await inWindow('another profile with the C# extension turned off', prepareWorksp
         check('the warning says muhammad-sammy.csharp is installed but turned off', /muhammad-sammy\.csharp is installed but turned off/.test(text), JSON.stringify(await toasts(win)));
     });
 
+// Ports of its own for Shop.Web's launch profiles (#153): with the sample's 5184, held by a Shop.Web of another check running at the same time,
+// Kestrel failed with "address already in use" (netcoredbg stopped on that exception at app.Run() in Program.cs) and the other app answered
+// the request; the check then read "stopped, tab Program.cs" and a request that did not wait
+/** A port nothing listens on now */
+const freePort = () => new Promise(resolve => {
+    const server = createServer().listen(0, 'localhost', () => { const { port } = server.address(); server.close(() => resolve(port)); });
+});
+const appPort = await freePort();
+let appHttpsPort = await freePort();
+while (appHttpsPort === appPort) appHttpsPort = await freePort();
 const ws = prepareWorkspace({});
+const launchSettings = join(ws.folder, 'src/Shop.Web/Properties/launchSettings.json');
+const profiles = JSON.parse(readFileSync(launchSettings, 'utf8'));
+profiles.profiles.http.applicationUrl = `http://localhost:${appPort}`;
+profiles.profiles.https.applicationUrl = `https://localhost:${appHttpsPort};http://localhost:${appPort}`;
+writeFileSync(launchSettings, JSON.stringify(profiles, null, 2));
 execFileSync('dotnet', ['restore', 'Contoso.slnx'], { cwd: ws.folder, stdio: 'ignore' });
 await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
     const tree = await openSolutionExplorer(win);
@@ -299,11 +315,11 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
 
         await win.keyboard.press('F5');
         const toolbar = win.locator('.debug-toolbar');
-        // The build (preLaunchTask) and the start under the debugger. The launch profile http says :5184; without it ASP.NET Core takes :5000.
-        // Asked for a static file, which does not reach the breakpoint.
+        // The build (preLaunchTask) and the start under the debugger. The launch profile http says appPort (a free one, see above); without
+        // it ASP.NET Core takes :5000. Asked for a static file, which does not reach the breakpoint.
         const probe = port => fetch(`http://localhost:${port}/favicon.ico`, { signal: AbortSignal.timeout(2000) }).then(() => port, () => undefined);
         let port;
-        for (let i = 0; i < 180 && !port; i++) { await win.waitForTimeout(1000); port = await probe(5184) ?? await probe(5000); }
+        for (let i = 0; i < 180 && !port; i++) { await win.waitForTimeout(1000); port = await probe(appPort) ?? await probe(5000); }
         const started = !!port && await toolbar.isVisible();
         if (!started) {
             await win.screenshot({ path: join(shotsDir, 'pw-fail-codium-f5-start.png') }).catch(() => {});
@@ -313,7 +329,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         // Known bug (found by this check, 2026-12-13, not fixed here): the configuration names the launch profile with `launchSettingsProfile`, which only
         // Microsoft's debugger (vsdbg) reads; netcoredbg ignores it, so the profile's applicationUrl, environmentVariables
         // (ASPNETCORE_ENVIRONMENT=Development) and commandLineArgs are lost under muhammad-sammy.csharp (Ctrl+F5 applies them, runWithoutDebugger.ts).
-        check('the app runs with its launch profile http (listens on :5184)', port === 5184, `listens on :${port}`);
+        check(`the app runs with its launch profile http (listens on its port, :${appPort})`, port === appPort, `listens on :${port}`);
         if (!started) return;
         // The request that stays at the breakpoint
         let answered = false;
@@ -321,7 +337,11 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         let stopped = false;
         for (let i = 0; i < 60 && !stopped; i++) { await win.waitForTimeout(1000); stopped = await win.locator('.debug-top-stack-frame-line, .debug-top-stack-frame').count() > 0; }
         const tab = await win.locator('.editor-group-container.active .tab.active').first().innerText().catch(() => '');
-        check('netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for', stopped && /Index\.cshtml\.cs/.test(tab), `stopped ${stopped}, tab ${tab}`);
+        // Where it stopped instead (an exception's text, the call stack), for a failure
+        const elsewhere = async () => `${(await win.locator('.exception-widget').first().innerText().catch(() => '')).slice(0, 400)}\n` +
+            (await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ')).slice(0, 8).join(' | ');
+        const atBreakpoint = stopped && /Index\.cshtml\.cs/.test(tab);
+        check('netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for', atBreakpoint, `stopped ${stopped}, tab ${tab}${atBreakpoint ? '' : `\n${await elsewhere()}`}`);
         await win.waitForTimeout(2000); // deliberate: the request must NOT be answered while stopped; an answer would come within this
         check('the request waits at the breakpoint', !answered);
         await win.keyboard.press('F5');

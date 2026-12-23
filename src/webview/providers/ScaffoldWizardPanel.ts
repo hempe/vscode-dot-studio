@@ -6,7 +6,8 @@ import { t } from '../../core/i18n';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
 import { CODEGENERATOR_TOOL, IDENTITY_FILES, SCAFFOLDERS, providerOf } from '../../services/scaffolding/scaffolders';
-import { folderNamespace, newDbContextName, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
+import { folderNamespace, newDbContextName, projectSources, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
+import { findUnregisteredIdentityContext } from '../../services/scaffolding/identityRegistration';
 import { NamespaceService } from '../../services/code/namespaceService';
 import { ScaffoldDeps, relativeFolder, runScaffold } from '../../services/scaffolding/scaffoldService';
 import { ensureTool } from '../../services/tools/toolInstallOffer';
@@ -117,6 +118,14 @@ export const scaffoldDeps: ScaffoldDeps = {
         } else {
             ProjectItemsService.instance.invalidate(projectPath);
         }
+    },
+    unregisteredIdentityContext: async projectPath => {
+        const sources = projectSources(projectPath);
+        if (!sources.some(source => source.text.includes('AddEntityFrameworkStores'))) {
+            return undefined;
+        }
+        const packages = [...await packagesOf(projectPath), ...await scaffoldDeps.referencedProjectPackages(projectPath)];
+        return findUnregisteredIdentityContext(sources, readText(path.join(path.dirname(projectPath), 'appsettings.json')), packages.map(p => p.id));
     },
 };
 

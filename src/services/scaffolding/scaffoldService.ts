@@ -6,6 +6,7 @@ import {
     NameProblem, PROVIDER_PACKAGES, codegeneratorArgs, generatedMainFile, nameProblem, packageVersion, requiredPackages,
     scaffoldFailure, scaffolder,
 } from './scaffolders';
+import { UnregisteredIdentityContext } from './identityRegistration';
 
 /** What scaffolding needs from VS Code, dotnet and NuGet; replaced in tests */
 export interface ScaffoldDeps {
@@ -30,6 +31,8 @@ export interface ScaffoldDeps {
     exists(file: string): boolean;
     open(file: string): Promise<void>;
     refresh(projectPath: string): Promise<void>;
+    /** Identity's DbContext that the project's code does not register (#151: the Identity scaffolder leaves it out) */
+    unregisteredIdentityContext(projectPath: string): Promise<UnregisteredIdentityContext | undefined>;
 }
 
 export type ScaffoldOutcome = { readonly kind: 'done' } | { readonly kind: 'cancelled' } | { readonly kind: 'error'; readonly message: string };
@@ -40,6 +43,13 @@ export function nameProblemText(problem: NameProblem): string {
         case 'identifier': return t('The name must be a valid C# identifier (letters, digits and _, not starting with a digit).');
         case 'controllerSuffix': return t("A controller's name must end with 'Controller'.");
     }
+}
+
+export function unregisteredIdentityText({ file, context, line }: UnregisteredIdentityContext): string {
+    const reason = t("{0} registers Identity with AddEntityFrameworkStores<{1}>() but does not register {1} (Identity's scaffolder leaves this line out in a project that has AddDbContext lines). Microsoft's generator cannot start the app this way and fails for every Entity Framework scaffolder.", file, context);
+    return line
+        ? `${reason} ${t('Add this line to {0} before the Identity registration, then try again:', file)}\n\n${line}`
+        : `${reason} ${t('Register {0} in {1} with AddDbContext (its database provider and connection string) before the Identity registration, then try again.', context, file)}`;
 }
 
 /** The clicked folder relative to the project, with `/` ('' for the project folder) */
@@ -70,6 +80,14 @@ export async function runScaffold(projectPath: string, folder: string, request: 
     }
     if (info.usesEntityFramework && !request.dbContext?.trim()) {
         return error(t('Choose a DbContext class or enter the name of a new one.'));
+    }
+    // The generator gets the DbContexts from the app's services: with Identity's DbContext unregistered the app does not build and every
+    // Entity Framework scaffolder fails with "Unable to resolve service for type DbContextOptions<...>" (#151). Identity itself still runs.
+    if (info.usesEntityFramework && info.id !== 'identity') {
+        const unregistered = await deps.unregisteredIdentityContext(projectPath);
+        if (unregistered) {
+            return error(unregisteredIdentityText(unregistered));
+        }
     }
     const mainFile = generatedMainFile(request, outDir);
     if (info.id !== 'identity' && deps.exists(path.join(projectDir, mainFile))) {

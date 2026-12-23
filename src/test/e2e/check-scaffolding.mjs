@@ -12,6 +12,8 @@
 //   into Pages, Razor Pages using Entity Framework (CRUD) into Pages/Products: each file where Visual Studio puts it, with the folder's namespace
 // - Identity: every page of the generator in one list (checkbox left of its label, readable), the filter, a new DbContext (SQLite), Login and
 //   Register in Areas/Identity, Program.cs registers it
+// - after Identity (its DbContext left unregistered by the generator in a Program.cs with AddDbContext lines, #151) an Entity Framework
+//   scaffolder says so and which line to add, without running the generator; with that line added it works
 // - a new DbContext with PostgreSQL and one with SQL Server (API Controller with EF, in Shop.Api: a web project without EF): the provider's
 //   package asked for and added, Data/<context>.cs written, registered with UseNpgsql / UseSqlServer in Program.cs, its connection string in
 //   appsettings.json, `dotnet build` of Shop.Api succeeds
@@ -275,6 +277,31 @@ try {
             'Shop.Web.Areas.Identity.Pages.Account', 420);
         check('with the new DbContext registered in Program.cs', await until(() => /AddDefaultIdentity/.test(read(join(web, 'Program.cs'))) && /ShopWebContext/.test(read(join(web, 'Program.cs'))), 30),
             read(join(web, 'Program.cs')));
+    });
+
+    // #151: Identity left ShopWebContext unregistered (Program.cs has AddDbContext lines): every Entity Framework scaffolder would fail in
+    // Microsoft's generator. The tab says so and which line to add, before the generator runs; with that line added the scaffolder works
+    await part('after Identity: its DbContext unregistered', async () => {
+        const programFile = join(web, 'Program.cs');
+        const program = read(programFile);
+        check('Identity left ShopWebContext unregistered (the generator\'s bug this part is about)',
+            /AddEntityFrameworkStores<ShopWebContext>/.test(program) && !/AddDbContext<ShopWebContext>/.test(program), program);
+        const wiz = await openScaffolder('Shop.Web', 'API Controller with actions, using Entity Framework');
+        await pick(wiz, '#model', 'AuditEntry (Shop.Web)');
+        await pick(wiz, '#context', 'AuditContext (Shop.Web)');
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        const line = 'builder.Services.AddDbContext<ShopWebContext>(options => options.UseSqlite(connectionString));';
+        const alert = wiz.locator('.error[role=alert]');
+        let text = '';
+        await until(async () => (text = await alert.innerText().catch(() => '')).includes(line), 60);
+        check('the tab says ShopWebContext is not registered and which line to add to Program.cs',
+            /Program\.cs registers Identity with AddEntityFrameworkStores<ShopWebContext>\(\) but does not register ShopWebContext/.test(text) && text.includes(line), text);
+        check('the generator did not run (no controller written)', !existsSync(join(web, 'AuditEntriesController.cs')));
+        // The line as the message says, before the Identity registration; then Add again in the same tab
+        writeFileSync(programFile, program.replace(/^builder\.Services\.AddDefaultIdentity/m, `${line}\n$&`));
+        await waitForFileContent(programFile, text => text.includes(line));
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        await expectFiles('API Controller with actions, using Entity Framework (after Identity, its DbContext registered)', ['AuditEntriesController.cs'], 'Shop.Web');
     });
 
     /** The tool question when a part runs on its own (PARTS=...): the tool for the repository */

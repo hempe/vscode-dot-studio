@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { classesIn, folderNamespace, newDbContextName, scanProjectTypes, usesRazorPages } from '../../../../services/scaffolding/projectTypes';
+import { classesIn, folderNamespace, newDbContextName, projectSources, scanProjectTypes, usesRazorPages } from '../../../../services/scaffolding/projectTypes';
 
 describe('classesIn', () => {
     it('finds classes and records with their namespace (file-scoped and block) and tells DbContexts apart', () => {
@@ -106,6 +106,17 @@ describe('scanProjectTypes', () => {
         write('Shared/Shared.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
         write('Shared/Customer.cs', 'namespace Shared; public class Customer {}');
         expect(scanProjectTypes(path.join(root, 'Web/Web.csproj')).models.map(t => t.fullName).sort()).toEqual(['Core.Product', 'Shared.Customer', 'Web.Page']);
+    });
+    it('projectSources: the C# files of the project and its references, relative to the project folder with /, not bin/obj', () => {
+        write('Web/Web.csproj', '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><ProjectReference Include="..\\Data\\Data.csproj" /></ItemGroup></Project>');
+        write('Web/Program.cs', 'var builder = WebApplication.CreateBuilder(args);');
+        write('Web/obj/Debug/Gen.cs', 'class Generated {}');
+        write('Data/Data.csproj', '<Project Sdk="Microsoft.NET.Sdk" />');
+        write('Data/Registration.cs', 'services.AddDbContext<X>();');
+        expect(projectSources(path.join(root, 'Web/Web.csproj')).sort((a, b) => a.file.localeCompare(b.file))).toEqual([
+            { file: '../Data/Registration.cs', text: 'services.AddDbContext<X>();' },
+            { file: 'Program.cs', text: 'var builder = WebApplication.CreateBuilder(args);' },
+        ]);
     });
 });
 
