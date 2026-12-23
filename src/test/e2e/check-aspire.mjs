@@ -15,10 +15,11 @@
 // `aspire run`, whose first run trusts it.
 //   unset WAYLAND_DISPLAY; TMPDIR=... HEAVY_TIMEOUT=20m ~/.heavy.sh xvfb-run -n 98 -s '-screen 0 1600x1000x24' node check-aspire.mjs
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync, execSync } from 'node:child_process';
+import { execFile, execFileSync, execSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { request } from 'node:https';
 import { delimiter, join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal, onBudget } from './lib.mjs';
 
 const VARIANT = process.env.VARIANT ?? 'open-vsx';
 const EXT_DIR = process.env.EXT_DIR;
@@ -106,16 +107,36 @@ process.env.DBUS_SESSION_BUS_ADDRESS = 'disabled:';
 run(`dotnet restore ${solutionFile}`, folder);
 
 /** All processes (pid, command line): ps on Linux, Win32_Process on Windows */
-const allProcesses = () => windows
-    ? JSON.parse(powershell('Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'))
-        .map(p => ({ pid: p.ProcessId, cmd: `${p.CommandLine ?? p.Name ?? ''}` }))
-    : execSync('ps -eo pid=,args=', { encoding: 'utf8', timeout: 30000 }).split('\n').map(l => l.trim()).filter(Boolean)
-        .map(l => ({ pid: Number(l.split(' ')[0]), cmd: l.slice(l.indexOf(' ') + 1) }));
+const PS_WINDOWS = 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress';
+const parseWindows = json => JSON.parse(json).map(p => ({ pid: p.ProcessId, cmd: `${p.CommandLine ?? p.Name ?? ''}` }));
+const parsePs = text => text.split('\n').map(l => l.trim()).filter(Boolean).map(l => ({ pid: Number(l.split(' ')[0]), cmd: l.slice(l.indexOf(' ') + 1) }));
+const allProcesses = () => windows ? parseWindows(powershell(PS_WINDOWS)) : parsePs(execSync('ps -eo pid=,args=', { encoding: 'utf8', timeout: 30000 }));
 const lower = text => text.toLowerCase().replace(/\\/g, '/');
-/** The processes of this run's solution and of the Aspire CLI's DCP (pid, command), not this script nor the editor */
-const processes = () => allProcesses()
-    .filter(p => p.pid !== process.pid && (lower(p.cmd).includes(lower(folder)) || (lower(p.cmd).includes(lower(ASPIRE_CLI)) && /\bdcp\b|Aspire\.Dashboard|aspire /i.test(p.cmd)))
+/** The processes of this run's solution, of DCP (dcp, dcpctrl: from the Aspire CLI, or from the work folder's package cache, where the
+ *  AppHost takes it) and of the dashboard (pid, command), not this script nor the editor. DCP is matched by its path: its command line
+ *  does not name the solution, and it detaches from the AppHost that starts it */
+const ours = list => list
+    .filter(p => p.pid !== process.pid && (lower(p.cmd).includes(lower(folder))
+        || ([ASPIRE_CLI, work].some(dir => lower(p.cmd).includes(lower(dir))) && /\bdcp(ctrl)?\b|Aspire\.Dashboard|aspire /i.test(p.cmd)))
         && !p.cmd.includes('check-aspire') && !/--extensionDevelopmentPath|--inspect=|[\\/]code(\.exe)?(\s|"|$)|electron|--type=|powershell/i.test(p.cmd));
+const processes = () => ours(allProcesses());
+
+/** Kills what this run left (async, each command with a limit): at the end of the check, and at run-check.mjs's budget kill (onBudget),
+ *  which ends only the processes below the check, so not DCP */
+const endLeftovers = async () => {
+    const exec = promisify(execFile);
+    const list = windows
+        ? parseWindows((await exec('powershell', ['-NoProfile', '-Command', PS_WINDOWS], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 30000, windowsHide: true })).stdout)
+        : parsePs((await exec('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', timeout: 30000 })).stdout);
+    const left = ours(list);
+    console.log(`      ending what this run left: ${left.length ? left.map(p => `${p.pid} ${p.cmd.slice(0, 100)}`).join('; ') : 'nothing'}`);
+    await Promise.all(left.map(async p => {
+        try {
+            if (windows) await exec('taskkill', ['/pid', String(p.pid), '/T', '/F'], { timeout: 10000, windowsHide: true }); else process.kill(p.pid, 'SIGKILL');
+        } catch { /* gone */ }
+    }));
+};
+onBudget(endLeftovers);
 /** The processes whose command line names `name` (slashes either way), without builds and MSBuild evaluations of the project (DCP and the
  *  extension run `dotnet msbuild ... -getProperty:...` on it, which are not the running service) */
 const named = (list, name) => list.filter(p => lower(p.cmd).includes(lower(name)) && !/\bmsbuild\b|MSBuild\.dll|\bdotnet(\.exe)?"?\s+build\b/i.test(p.cmd));
@@ -322,10 +343,6 @@ try {
 } finally {
     await app.close().catch(() => {});
     // Whatever this run started and is still there
-    let left = [];
-    try { left = processes(); } catch (error) { console.log(`      no process list: ${error.message.split('\n')[0]}`); }
-    for (const p of left) {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore', timeout: 30000, windowsHide: true }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
-    }
+    await endLeftovers().catch(error => console.log(`      no process list: ${error.message.split('\n')[0]}`));
     console.log(`work folder: ${work}`);
 }
