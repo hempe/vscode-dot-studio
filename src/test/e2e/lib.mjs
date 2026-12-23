@@ -5,7 +5,7 @@ import { exec, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs
 export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
@@ -98,8 +98,63 @@ export function prepareWorkspace(settings = {}, files = {}) {
 const template = join(tempRoot, 'shinobi-pw-profile-template');
 
 /** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
- *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too) */
-export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
+ *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too).
+ *  The real home folder, read before useHome below moves HOME: the only thing a check takes from it, the installed extensions */
+const realHome = homedir();
+export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? realHome;
+
+/**
+ * Points everything that finds the user's dotnet and NuGet state through the environment at `home`: HOME and DOTNET_CLI_HOME (the
+ * user's NuGet.Config with its feed credentials, global tools, the dev certificate, the template cache), on Windows USERPROFILE,
+ * APPDATA and LOCALAPPDATA (NuGet ignores HOME there), and the package cache at `packages`. NuGet and Azure Artifacts variables of the
+ * environment (NUGET_HTTP_CACHE_PATH, VSS_NUGET_EXTERNAL_FEED_ENDPOINTS with feed tokens, ...) and the XDG folders (NuGet's HTTP
+ * cache, the trash) would still name the user's: they go, and `httpCache` (when given) becomes NuGet's HTTP cache.
+ */
+function useHome(home, packages, httpCache) {
+    for (const name of Object.keys(process.env)) {
+        if (/^(NUGET_|VSS_NUGET_|XDG_(CONFIG|DATA|CACHE)_HOME$)/i.test(name)) delete process.env[name];
+    }
+    process.env.HOME = home;
+    process.env.DOTNET_CLI_HOME = home;
+    process.env.NUGET_PACKAGES = packages;
+    if (httpCache) process.env.NUGET_HTTP_CACHE_PATH = httpCache;
+    if (process.platform === 'win32') {
+        process.env.USERPROFILE = home;
+        process.env.APPDATA = join(home, 'AppData', 'Roaming');
+        process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
+        mkdirSync(process.env.APPDATA, { recursive: true });
+        mkdirSync(process.env.LOCALAPPDATA, { recursive: true });
+    }
+    mkdirSync(home, { recursive: true });
+}
+
+/** NuGet's folders of the checks that keep the HOME of their process (no isolateHome): a package cache and an HTTP cache shared by
+ *  them and the Jest tests (scripts/ci/jestHome.js; a package is downloaded once, not per run), never the user's; on Linux under /var/tmp
+ *  (/tmp is RAM); SHINOBI_TEST_NUGET names another folder */
+export const checksNuGet = process.env.SHINOBI_TEST_NUGET
+    ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-test-nuget' : join(tempRoot, 'shinobi-test-nuget'));
+
+/**
+ * Every check runs with a HOME of its own from the moment it imports this file, before it can start `dotnet` or VS Code: a folder of
+ * this process (deleted when it ends) with the shared package cache of the checks (checksNuGet). Nothing a check, VS Code, the C#
+ * extension or a `dotnet` they start reads or writes is the user's (no NuGet.Config with private feeds, no package cache, no tools).
+ * isolateHome(ws) goes further: a HOME and a package cache of the run's own (a check that writes the user's NuGet.Config or needs an
+ * empty cache). src/test/unit/e2e/checkIsolation.test.ts keeps it so.
+ */
+export const processHome = mkdtempSync(join(tempRoot, `shinobi-pw-home-${process.pid}-`));
+// The HOMEs of ended checks: a process the check started (a dotnet build server, NuGet) can write into it after the exit below deleted it
+for (const name of readdirSync(tempRoot)) {
+    const pid = Number(/^shinobi-pw-home-(\d+)-/.exec(name)?.[1]);
+    if (!pid || pid === process.pid) continue;
+    let alive = true;
+    try { process.kill(pid, 0); } catch (e) { alive = e.code === 'EPERM'; }
+    if (!alive) try { rmSync(join(tempRoot, name), { recursive: true, force: true }); } catch { /* still held (Windows): the next check's turn */ }
+}
+useHome(processHome, join(checksNuGet, 'packages'), join(checksNuGet, 'http-cache'));
+// The user's global .NET tools (~/.dotnet/tools on PATH) are not the check's either: a tool it needs, it installs into its own HOME
+process.env.PATH = (process.env.PATH ?? '').split(delimiter).filter(dir => resolve(dir) !== resolve(realHome, '.dotnet', 'tools')).join(delimiter);
+console.log(`HOME ${processHome}, NUGET_PACKAGES ${process.env.NUGET_PACKAGES} (the check's own, not the user's)`);
+process.on('exit', () => { try { rmSync(processHome, { recursive: true, force: true }); } catch { /* a process of VS Code still holds a file (Windows) */ } });
 
 /** Links the installed C# extension (and the .NET runtime extension it needs) into the run's extensions folder, as capture.sh does
  *  (`csharp` as launch() takes it). Before anything is installed there: VS Code registers a folder's extensions in its extensions.json once
@@ -514,20 +569,11 @@ export function seedRefPacks(packages) {
  *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline. */
 export function isolateHome(ws) {
     const home = join(ws.work, 'home');
-    process.env.HOME = home;
     // The package cache named on every system: an NUGET_PACKAGES of the environment would be the user's own, and on Windows NuGet finds the
     // profile folder through Windows (the known folder), not USERPROFILE: a package a check deleted from home\.nuget\packages stayed in the
     // runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
-    process.env.NUGET_PACKAGES = join(home, '.nuget', 'packages');
-    // Windows: NuGet and .NET look at USERPROFILE and APPDATA (the user's NuGet.Config), not HOME
-    if (process.platform === 'win32') {
-        process.env.USERPROFILE = home;
-        process.env.APPDATA = join(home, 'AppData', 'Roaming');
-        process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
-        mkdirSync(process.env.APPDATA, { recursive: true });
-        mkdirSync(process.env.LOCALAPPDATA, { recursive: true });
-    }
-    mkdirSync(home, { recursive: true });
+    useHome(home, join(home, '.nuget', 'packages'));
+    console.log(`HOME ${home}, NUGET_PACKAGES ${process.env.NUGET_PACKAGES} (isolateHome: the run's own)`);
     seedRefPacks(process.env.NUGET_PACKAGES);
     return home;
 }

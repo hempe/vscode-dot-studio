@@ -17,7 +17,6 @@
 // - `dotnet build Shop.slnx` (with that Aspire CLI on PATH) passes
 // Needs the .NET 10 SDK and nuget.org (templates, the CLI tool, the packages of the new projects). Linux and Windows.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickInput, rowByName, modal, waitForToast,
@@ -112,9 +111,7 @@ try {
         // Where `dotnet tool install -g` put it, and what the extension saw (its log names the folder it put on PATH)
         const listed = await sh(ws, 'dotnet tool list -g 2>&1');
         console.log(`      dotnet tool list -g: ${listed.replace(/\s+/g, ' ').trim()}`);
-        for (const dir of [cliDir, join(userInfo().homedir, '.dotnet', 'tools')]) {
-            console.log(`      ${dir}: ${existsSync(dir) ? JSON.stringify(readdirSync(dir)) : 'missing'}`);
-        }
+        console.log(`      ${cliDir}: ${existsSync(cliDir) ? JSON.stringify(readdirSync(cliDir)) : 'missing'}`);
         const logged = extensionLog().split(/\r?\n/).filter(line => /Aspire CLI|put on PATH/.test(line)).join(' | ');
         console.log(`      the extension: ${logged || '(nothing logged)'}`);
         check('the extension put that folder on PATH (for its terminals and tasks)', logged.toLowerCase().includes(`${cliDir} put on path`.toLowerCase()), logged);
