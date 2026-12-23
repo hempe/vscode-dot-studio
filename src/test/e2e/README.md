@@ -32,6 +32,12 @@ What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with El
   `terminal.integrated.gpuAcceleration: off` (the terminal's text is in the DOM) into the profile. lib.mjs has helpers for them
   (`contextMenu`, `menuLabels`, `openContextMenu` (right-clicks again when no menu shows), `pickQuick`, `answerInput`, `modal`, `waitForToast`, `terminalText`, `editorTabs`). A menu ignores a
   click that comes right after it opened (the mouse-up of the right-click): `pickMenu` waits 0.6 s and hovers first.
+- The Solution Explorer's toolbar stays one line (#141): on a narrow side bar its buttons move into its `...` menu (Windows' wider font
+  moves Show All Files there on CI's side bar). A check uses its buttons only through `solutionToolbar(win, tree)` in lib.mjs:
+  `click(name)`, `pressed(name)` (a switch's state, `'true'`/`'false'`), `where(name)` (`'row'` or `'menu'`), `start(item)` (Start's
+  arrow, or the menu once Start moved), `moreEntries()`, `names()`; `name` is the button's English label. `PW_NARROW_SIDEBAR=1` makes
+  `openSolutionExplorer` drag the side bar to its narrowest (`narrowSideBar`), so a check runs the menu path; `check-explorer-location.mjs`
+  runs the helper both ways.
 - `part(name, fn)` runs a part of a check and turns an exception into a failed check (with a screenshot in `/tmp/pw-fail-<part>.png`), so the rest still runs; `PARTS=a,b ./run.sh check-x.mjs` runs only the parts whose names contain a or b. `prepareFixture(name)` copies `src/__fixtures__/<name>` without its obj folders, `startServer(handler)` is a local HTTP server.
 - Waiting: wait for the thing, never for a fixed time (a check that sleeps 1.5 s and then reads the state once fails on a slow runner as
   soon as the state takes 1.6 s). `expect.mjs` has Playwright's `expect` (default timeout 5 s, set once there) with the checks' reporting:

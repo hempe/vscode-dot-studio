@@ -4,7 +4,7 @@
 // the Workspace scope writes to .vscode/settings.json; Reset removes a user value; a list setting has Edit in settings.json, which opens it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, editorTabs, closeActiveEditor } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, editorTabs, closeActiveEditor, solutionToolbar } from './lib.mjs';
 
 const KEY = 'shinobi.solutionExplorer.previewSelectedItems';
 const ws = prepareWorkspace({});
@@ -35,7 +35,8 @@ async function until(fn, seconds = 10) {
 
 try {
     const explorer = await openSolutionExplorer(win);
-    const toolbarPressed = () => explorer.getByRole('button', { name: 'Preview Selected Items' }).getAttribute('aria-pressed');
+    // In the toolbar's row or its ... menu (#141: Preview Selected Items is the first to move on a narrow side bar)
+    const toolbarPressed = () => solutionToolbar(win, explorer).pressed('Preview Selected Items');
     let options;
 
     await part('opens from the palette', async () => {

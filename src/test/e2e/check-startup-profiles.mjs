@@ -32,7 +32,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, pickQuick, contextMenu, expandPath,
-    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot,
+    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot, solutionToolbar,
 } from './lib.mjs';
 
 // Linux only: the browser stand-in is an xdg-open script, Shop.Web's process is found by its port with `ss`
@@ -439,8 +439,7 @@ const resetRun = (ws, s) => {
 
             resetRun(ws, s);
             tree = await s.showSolutionExplorer();
-            await tree.getByRole('button', { name: 'More ways to start' }).click();
-            await tree.getByRole('menuitem', { name: 'Start Without Debugging' }).click();
+            await solutionToolbar(win, tree).start('Start Without Debugging'); // Start's arrow, or the ... menu when Start moved there (#141)
             check('the toolbar\'s Start arrow > Start Without Debugging runs Shop.Cli without a debugger', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
             await win.waitForTimeout(2000); // deliberate: without the debugger nothing may stop; a stop would come within this
             check('its breakpoint does not stop it', !await s.paused());
