@@ -1,5 +1,6 @@
 // manual-testing.md, "the new settings": `trackActiveItem` follows the editor without stealing the focus; Ctrl+Alt+L focuses the Solution Explorer.
 import { prepareWorkspace, launch, openSolutionExplorer, settle, check } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({ 'shinobi.solutionExplorer.trackActiveItem': true });
 const { app, win } = await launch(ws);
@@ -30,8 +31,8 @@ try {
     check('the editor kept the focus', await editorFocused());
 
     await win.keyboard.press('Control+Alt+l');
-    await win.waitForTimeout(1000);
-    check('Ctrl+Alt+L focuses the Solution Explorer', await f.evaluate(() => document.hasFocus()) && !(await editorFocused()));
+    await checkEventually('Ctrl+Alt+L focuses the Solution Explorer', async () => ({ tree: await f.evaluate(() => document.hasFocus()), editor: await editorFocused() }),
+        ({ tree, editor }) => tree && !editor);
     await win.screenshot({ path: '/tmp/pw-tracking.png' });
 } finally { await app.close(); }
 

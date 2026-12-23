@@ -35,7 +35,19 @@ const home = isolateHome(ws);
 process.env.DOTNET_CLI_HOME = home;
 process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
 process.env.DOTNET_NOLOGO = '1';
-const run = (command, cwd = work) => execSync(command, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+// Each command the check waits for synchronously has a limit and says what it runs and how long it took: run synchronously, it keeps
+// lib.mjs from answering run-check.mjs's budget, and on the Windows runner the check ran into the job's limit twice without a line
+// (runs 51186640461, 51203784118)
+const run = (command, cwd = work, timeout = 300000) => {
+    const started = Date.now();
+    console.log(`      run: ${command}`);
+    const output = execSync(command, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: process.env, timeout, windowsHide: true });
+    console.log(`      done in ${Math.round((Date.now() - started) / 1000)} s`);
+    return output;
+};
+/** PowerShell (Windows: the process list and the ports, through WMI), with a limit */
+const powershell = (command, ms = 60000) => execFileSync('powershell', ['-NoProfile', '-Command', command],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: ms, windowsHide: true });
 
 if (process.env.SOLUTION) {
     cpSync(process.env.SOLUTION, folder, { recursive: true, filter: src => !/[\\/](bin|obj|\.vscode)$/.test(src) });
@@ -60,12 +72,13 @@ if (!ASPIRE_CLI) {
 // so the modal must not appear there (checked); with the Aspire extension's configuration it is answered with Cancel and named in the output.
 run('dotnet dev-certs https');
 if (windows && process.env.GITHUB_ACTIONS === 'true') {
-    execFileSync('powershell', ['-NoProfile', '-Command', [
+    console.log('      trusting the development certificate in LocalMachine\\Root');
+    powershell([
         "$c = Get-ChildItem Cert:\\CurrentUser\\My | Where-Object { $_.Extensions.Oid.Value -contains '1.3.6.1.4.1.311.84.1.1' } | Sort-Object NotAfter | Select-Object -Last 1",
         "$s = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')",
         "$s.Open('ReadWrite'); $s.Add($c); $s.Close()",
-    ].join('; ')], { encoding: 'utf8' });
-    const trusted = (() => { try { run('dotnet dev-certs https --check --trust'); return true; } catch { return false; } })();
+    ].join('; '));
+    const trusted = (() => { try { run('dotnet dev-certs https --check --trust', work, 60000); return true; } catch { return false; } })();
     console.log(`      the runner's HTTPS development certificate trusted in LocalMachine\\Root; dotnet dev-certs https --check --trust: ${trusted ? 'trusted' : 'not trusted'}`);
 }
 
@@ -94,9 +107,9 @@ run(`dotnet restore ${solutionFile}`, folder);
 
 /** All processes (pid, command line): ps on Linux, Win32_Process on Windows */
 const allProcesses = () => windows
-    ? JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).map(p => ({ pid: p.ProcessId, cmd: `${p.CommandLine ?? p.Name ?? ''}` }))
-    : execSync('ps -eo pid=,args=', { encoding: 'utf8' }).split('\n').map(l => l.trim()).filter(Boolean)
+    ? JSON.parse(powershell('Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'))
+        .map(p => ({ pid: p.ProcessId, cmd: `${p.CommandLine ?? p.Name ?? ''}` }))
+    : execSync('ps -eo pid=,args=', { encoding: 'utf8', timeout: 30000 }).split('\n').map(l => l.trim()).filter(Boolean)
         .map(l => ({ pid: Number(l.split(' ')[0]), cmd: l.slice(l.indexOf(' ') + 1) }));
 const lower = text => text.toLowerCase().replace(/\\/g, '/');
 /** The processes of this run's solution and of the Aspire CLI's DCP (pid, command), not this script nor the editor */
@@ -108,9 +121,9 @@ const processes = () => allProcesses()
 const named = (list, name) => list.filter(p => lower(p.cmd).includes(lower(name)) && !/\bmsbuild\b|MSBuild\.dll|\bdotnet(\.exe)?"?\s+build\b/i.test(p.cmd));
 /** The TCP ports a process listens on */
 const portsOf = pid => windows
-    ? execFileSync('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -State Listen -OwningProcess ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort`], { encoding: 'utf8' })
+    ? powershell(`Get-NetTCPConnection -State Listen -OwningProcess ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort`)
         .split(/\r?\n/).map(Number).filter(Boolean)
-    : [...execSync('ss -ltnpH || true', { encoding: 'utf8' }).matchAll(new RegExp(`:(\\d+)\\s+\\S+\\s+users:\\(\\("[^"]*",pid=${pid},`, 'g'))].map(m => Number(m[1]));
+    : [...execSync('ss -ltnpH || true', { encoding: 'utf8', timeout: 30000 }).matchAll(new RegExp(`:(\\d+)\\s+\\S+\\s+users:\\(\\("[^"]*",pid=${pid},`, 'g'))].map(m => Number(m[1]));
 /** GET over https or http, accepting the development certificate; resolves with the status or the error */
 const get = (url, ms = 5000) => new Promise(resolve => {
     if (url.startsWith('http:')) { fetch(url, { signal: AbortSignal.timeout(ms) }).then(r => resolve(r.status), e => resolve(`error ${e.message}`)); return; }
@@ -120,7 +133,8 @@ const get = (url, ms = 5000) => new Promise(resolve => {
     req.end();
 });
 const lineOf = (file, text) => readFileSync(join(folder, file), 'utf8').split('\n').findIndex(l => l.includes(text)) + 1;
-const openedUrls = () => existsSync(opened) ? readFileSync(opened, 'utf8').split('\n').filter(Boolean) : [];
+// Also lib.mjs's stand-in (launch() puts its own xdg-open and `gio open` first on PATH; Code - OSS locally opens through it)
+const openedUrls = () => [opened, join(work, 'opened-urls.log')].flatMap(file => existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
 const launchJson = () => JSON.parse(readFileSync(join(folder, '.vscode/launch.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 
 const { app, win } = await launch(ws, { args: ['--password-store=basic'], ...(VARIANT === 'open-vsx' && { csharp: 'open-vsx' }) });
@@ -308,8 +322,10 @@ try {
 } finally {
     await app.close().catch(() => {});
     // Whatever this run started and is still there
-    for (const p of processes()) {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+    let left = [];
+    try { left = processes(); } catch (error) { console.log(`      no process list: ${error.message.split('\n')[0]}`); }
+    for (const p of left) {
+        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore', timeout: 30000, windowsHide: true }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
     }
     console.log(`work folder: ${work}`);
 }

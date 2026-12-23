@@ -169,14 +169,14 @@ try {
             writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(readFileSync(settingsPath, 'utf8')), 'workbench.colorTheme': name, 'workbench.colorCustomizations': colors ?? {} }, null, 2));
             const workbench = win.locator('.monaco-workbench');
             for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class') ?? ''); i++) await win.waitForTimeout(250);
-            await win.waitForTimeout(1500);
+            await win.waitForTimeout(1500); // deliberate: the webview's colours follow the theme class a moment later, and there is no state that says they did
             const seen = [];
             for (const tab of ['Installed', 'Browse']) {
                 await manager.getByRole('tab', { name: tab, exact: true }).click();
-                await win.waitForTimeout(1000);
-                // the details of a tool too
+                await until(async () => (await texts()).some(t => t.kind === 'list title'), 10);
+                // the details of a tool too (its name outside the list: the details pane is shown)
                 await manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first().click().catch(() => {});
-                await win.waitForTimeout(1000);
+                await until(async () => (await texts()).some(t => t.kind === 'text' && /demo-tool/.test(t.text)), 10);
                 seen.push(...await texts());
             }
             const faint = seen.filter(t => t.contrast < 3);
@@ -425,7 +425,7 @@ try {
 
     await part('palette Manage .NET Tools...', async () => {
         await runCommand(win, 'View: Close All Editors');
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: lets the editors close before the next command (a pause before input; findFrame below waits for the tab)
         await runCommand(win, '.NET: Manage .NET Tools...');
         check('.NET: Manage .NET Tools... in the palette opens the tab', !!await findFrame(win, /Tool manifest:[\s\S]*Browse\s+Installed\s+Updates/, 30));
     });

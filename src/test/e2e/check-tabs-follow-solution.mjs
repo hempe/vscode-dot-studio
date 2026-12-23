@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, findFrame, check } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const other = `<Solution>
   <Configurations>
@@ -41,9 +42,8 @@ try {
 
     // Open Other.slnx
     await palette('.NET: Open Solution...', 'Other');
-    await win.waitForTimeout(6000);
-    const root = (await (await openSolutionExplorer(win)).locator('.tree-node').allTextContents()).map(t => t.trim())[0];
-    check('Open Solution switched the Solution Explorer to Other', root === 'Other', String(root));
+    await checkEventually('Open Solution switched the Solution Explorer to Other',
+        async () => (await (await openSolutionExplorer(win)).locator('.tree-node').allTextContents()).map(t => t.trim())[0], root => root === 'Other', { timeout: 20000 });
     const grid = async () => (await cm.locator('body').innerText());
     let ok = false;
     for (let i = 0; i < 30 && !ok; i++) { ok = !/Shop\.Web/.test(await grid()) && /Shop\.Core/.test(await grid()); if (!ok) await win.waitForTimeout(500); }
@@ -58,13 +58,11 @@ try {
     // Changes: the new solution's file shows, the old one's does not (the list of configurations is the part that shows them)
     await win.getByRole('tab', { name: /Configuration Manager/ }).first().click();
     await cm.getByRole('button', { name: 'Edit Configurations...' }).click();
-    await win.waitForTimeout(800);
-    const names = async () => (await cm.locator('.names').innerText().catch(() => '')).replace(/\s+/g, ' ');
-    check('the list shows Other\'s configurations (Debug, Release)', /Debug/.test(await names()) && /Release/.test(await names()), await names());
+    const names = async () => (await cm.locator('.names').innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ');
+    await checkEventually('the list shows Other\'s configurations (Debug, Release)', names, shown => /Debug/.test(shown) && /Release/.test(shown));
     writeFileSync(join(ws.folder, 'Contoso.slnx'), readFileSync(join(ws.folder, 'Contoso.slnx'), 'utf8').replace('<Solution>', '<Solution>\n  <Configurations>\n    <BuildType Name="Debug" />\n    <BuildType Name="Release" />\n    <BuildType Name="OldOne" />\n  </Configurations>'));
-    await win.waitForTimeout(4000);
+    await win.waitForTimeout(4000); // deliberate: the edit must NOT reach the tab, nothing to wait for
     check('an edit of Contoso.slnx does not reach the tab (OldOne is not listed)', !/OldOne/.test(await names()), await names());
     writeFileSync(join(ws.folder, 'Other.slnx'), other.replace('<BuildType Name="Release" />', '<BuildType Name="Release" />\n    <BuildType Name="NewOne" />'));
-    await win.waitForTimeout(5000);
-    check('an edit of Other.slnx shows in the tab (NewOne is listed)', /NewOne/.test(await names()), await names());
+    await checkEventually('an edit of Other.slnx shows in the tab (NewOne is listed)', names, shown => /NewOne/.test(shown), { timeout: 15000 });
 } finally { await app.close(); }

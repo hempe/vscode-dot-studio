@@ -17,6 +17,7 @@ import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, rowsNamed, contextMenu, contextMenuOn, menuLabels, modal, waitForToast, clearToasts, sh, part, settle, check,
     runAndFetch,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
 const core = readFileSync(join(sample, 'src/Shop.Core/Shop.Core.csproj'), 'utf8').replace('</Project>', `  <PropertyGroup>
@@ -144,7 +145,7 @@ try {
         const ask = await modal(win, 20);
         check('Include on a folder of 210 files asks "Include 210 files?"', !!ask && /Include 210 files\?/.test(ask.text), ask?.text);
         if (ask) await ask.press('Cancel');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: Cancel must write NOTHING, nothing to wait for
         check('Cancel writes nothing', read(coreProj) === before);
         await contextMenu(win, tree, 'Big', ['Include In Project']);
         const again = await modal(win, 20);
@@ -178,8 +179,7 @@ try {
 
     await part('Index.cshtml.cs', async () => {
         await expandPath(win, tree, ['Shop.Web', 'Pages', 'Index.cshtml']);
-        await win.waitForTimeout(1000);
-        check('after the Include in Pages, Index.cshtml still shows Index.cshtml.cs under it (before: an open row without children)', (await rowsNamed(tree, 'Index.cshtml.cs')).length === 1);
+        await checkEventually('after the Include in Pages, Index.cshtml still shows Index.cshtml.cs under it (before: an open row without children)', async () => (await rowsNamed(tree, 'Index.cshtml.cs')).length, count => count === 1);
         await contextMenu(win, tree, 'Index.cshtml.cs', ['Exclude From Project']);
         check('excluding Index.cshtml.cs under Index.cshtml writes its Remove only', await until(() => /<Compile Remove="Pages\\Index\.cshtml\.cs" \/>/.test(read(webProj))) && !/Remove="Pages\\Index\.cshtml"/.test(read(webProj)), read(webProj));
         check('and leaves the parent alone (not greyed out)', !!await rowInfo(tree, 'Index.cshtml') && !await greyed('Index.cshtml'));

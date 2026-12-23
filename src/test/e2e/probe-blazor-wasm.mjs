@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { launch, check, runCommand, tempRoot } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ext = process.env.EXT ?? 'ms';
 const appKind = process.env.APP ?? 'wasm';
@@ -98,7 +99,7 @@ const waitPaused = async (label, file, line, seconds) => {
 const sessions = async () => (await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
 
 try {
-    await win.waitForTimeout(5000);
+    await win.waitForTimeout(5000); // deliberate: the probe lets the C# extension load the projects before it sets breakpoints (input, not a check)
     const clientDir = appKind === 'wasm' ? '' : 'WebApp.Client/';
     check('breakpoint in Counter.razor @code', await setBreakpoint(`${clientDir}Pages/Counter.razor`, appKind === 'wasm' ? 16 : 17));
     check('breakpoint in Greeter.cs', await setBreakpoint(`${clientDir}Greeter.cs`, 7));
@@ -136,10 +137,9 @@ try {
         await win.keyboard.press('F5');
         if (await waitPaused('client .cs', 'Greeter.cs', 7, 30)) await win.keyboard.press('F5');
     }
-    await win.waitForTimeout(2000);
-    const count = await page.locator('[role=status]').innerText({ timeout: 10000 }).catch(e => e.message);
+    const { value: count } = await checkEventually('the click went through after Continue',
+        () => page.locator('[role=status]').innerText({ timeout: 10000 }).catch(e => e.message), count => /Current count: 1/.test(count), { timeout: 15000 });
     console.log(`      page says: ${count}`);
-    check('the click went through after Continue', /Current count: 1/.test(count), count);
     // Which browser ran: the process with our profile dir
     // (Chromium overwrites its /proc/<pid>/environ with its process title: the display is told by the X server's windows instead)
     const ps = execSync(`ps -eo pid,args | grep -F -- "--user-data-dir=${join(work, 'browser-profile')}" | grep -v -e grep -e -type= | head -1 || true`).toString().trim();

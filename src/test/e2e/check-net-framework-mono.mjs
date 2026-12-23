@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, settle, check, part, expandPath, contextMenu, runCommand, pickQuick, sh, screenshotFailure,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 if (process.platform !== 'linux') {
     console.log('SKIP  check-net-framework-mono.mjs runs on Linux only (Mono)');
@@ -108,7 +109,7 @@ try {
     await settle(win, tree);
     await expandPath(win, tree, ['NetFramework']);
     await contextMenu(win, tree, 'Legacy.App', ['Set as Startup Project']);
-    await win.waitForTimeout(2000);
+    await checkEventually('(Set as Startup Project writes launch.json\'s Startup)', startup, Boolean, { timeout: 15000 });
 
     await part('net48: F5 under Mono with the profile', async () => {
         const out = await run('F5');
@@ -143,7 +144,7 @@ try {
     await part('Select Framework > net48: F5 switches to Mono', async () => {
         await runCommand(win, 'Select Framework');
         await pickQuick(win, /^net48\b/);
-        await win.waitForTimeout(2000);
+        await checkEventually('(Select Framework > net48 writes the net48 program into Startup)', startup, s => /net48/.test(s?.program ?? ''), { timeout: 15000 });
         const out = await run('F5');
         console.log(`      F5: ${JSON.stringify(out)}; Startup: ${JSON.stringify(startup())}`);
         check('Select Framework > net48: launch.json\'s Startup has the type mono and the net48 program', startup()?.type === 'mono' && /net48/.test(startup()?.program ?? ''), JSON.stringify(startup()));

@@ -21,19 +21,23 @@ try {
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Dependencies', 'Packages']);
     await win.waitForTimeout(1000);
     await expandPath(win, tree, ['Microsoft.EntityFrameworkCore.Sqlite*']);
-    await win.waitForTimeout(1500);
-    const rows = await tree.locator('.tree-node').evaluateAll(l => l.map(e => ({ name: e.textContent.trim(), depth: parseFloat(getComputedStyle(e).paddingLeft) || 0, expandable: !!e.querySelector('.expand-icon') })));
-    const at = rows.findIndex(r => r.name.startsWith('Microsoft.EntityFrameworkCore.Sqlite'));
-    const below = [];
-    for (let i = at + 1; at >= 0 && i < rows.length && rows[i].depth > rows[at].depth; i++) below.push(rows[i]);
+    const readRows = () => tree.locator('.tree-node').evaluateAll(l => l.map(e => ({ name: e.textContent.trim(), depth: parseFloat(getComputedStyle(e).paddingLeft) || 0, expandable: !!e.querySelector('.expand-icon') })));
+    const rowsBelow = (list, at) => { const below = []; for (let i = at + 1; at >= 0 && i < list.length && list[i].depth > list[at].depth; i++) below.push(list[i]); return below; };
+    const sqliteAt = list => list.findIndex(r => r.name.startsWith('Microsoft.EntityFrameworkCore.Sqlite'));
+    // the packages below it come a moment after it opened
+    await until(win, async () => { const list = await readRows(); return rowsBelow(list, sqliteAt(list)).length > 0; }, 15);
+    const rows = await readRows();
+    const at = sqliteAt(rows);
+    const below = rowsBelow(rows, at);
     check('Sqlite has packages below it', below.length > 0, JSON.stringify(rows.slice(Math.max(at, 0), at + 5)));
     const child = below.find(r => r.expandable);
     check('and one of them expands further', !!child);
     if (child) {
         await expandPath(win, tree, [`${child.name.split(' ')[0]}*`]);
-        await win.waitForTimeout(1000);
-        const after = await tree.locator('.tree-node').evaluateAll(l => l.map(e => ({ name: e.textContent.trim(), depth: parseFloat(getComputedStyle(e).paddingLeft) || 0 })));
-        const ci = after.findIndex(r => r.name === child.name && r.depth > rows[at].depth);
+        const childAt = list => list.findIndex(r => r.name === child.name && r.depth > rows[at].depth);
+        await until(win, async () => { const list = await readRows(); const i = childAt(list); return i >= 0 && list[i + 1]?.depth > list[i].depth; }, 15);
+        const after = await readRows();
+        const ci = childAt(after);
         check('a third level shows', ci >= 0 && after[ci + 1]?.depth > after[ci].depth, JSON.stringify(after.slice(ci, ci + 3)));
     }
 
@@ -43,27 +47,25 @@ try {
     await win.waitForTimeout(1000);
     await win.keyboard.press('Enter');
     let manager, header;
-    for (let i = 0; i < 90 && !header; i++) {
+    await until(win, async () => {
         for (const f of win.frames()) {
             const h = f.getByText(/Transitive packages \(\d+\)/).first();
-            if (await h.count().catch(() => 0)) { manager = f; header = h; break; }
+            if (await h.count().catch(() => 0)) { manager = f; header = h; return true; }
         }
-        if (!header) await win.waitForTimeout(1000);
-    }
+        return false;
+    }, 90);
     check('the manager lists "Transitive packages (N)"', !!header);
     if (header) {
         check('collapsed at first', await header.getAttribute('aria-expanded') === 'false');
         await header.click();
-        await win.waitForTimeout(800);
-        check('a click expands it', await header.getAttribute('aria-expanded') === 'true');
+        check('a click expands it', await until(win, async () => await header.getAttribute('aria-expanded') === 'true', 10));
         // The packages are the divs after the header
         const items = header.locator('xpath=following-sibling::div');
         const count = await items.count();
         check('it lists packages', count > 0, String(count));
         if (count > 0) {
             await items.first().click();
-            await win.waitForTimeout(1500);
-            check('the details say it is only referenced through other packages', await manager.getByText(/Only referenced through other packages/).count() > 0);
+            check('the details say it is only referenced through other packages', await until(win, async () => await manager.getByText(/Only referenced through other packages/).count() > 0, 15));
             check('the list item says it is transitive ("Transitive, in N projects")', await manager.getByText(/Transitive, in \d+ project/).count() > 0);
             check('and offer no uninstall', await manager.getByRole('button', { name: /uninstall|remove/i }).count() === 0 && await manager.getByText(/Remove package from selected projects/).count() === 0);
         }
@@ -84,11 +86,10 @@ try {
         const id = 'Microsoft.Data.Sqlite.Core';
         await packageRow(manager, id).click();
         await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
-        await win.waitForTimeout(1000);
 
         // The project's version: what it gets, marked transitive; the hover names what brings it in
         const version = manager.getByText(/^\d+\.\d+\.\d+\S* \(transitive\)$/).first();
-        check('the project list shows the version Shop.Web gets, "(transitive)"', await version.count() > 0, (await text(manager)).slice(-600));
+        check('the project list shows the version Shop.Web gets, "(transitive)"', await until(win, async () => await version.count() > 0, 15), (await text(manager)).slice(-600));
         await version.hover();
         const tooltip = manager.locator('[role=tooltip]');
         await until(win, async () => !/Loading/.test(await tooltip.first().innerText().catch(() => 'Loading')), 15);

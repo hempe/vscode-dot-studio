@@ -387,7 +387,7 @@ try {
         check('the server has the request', await until(() => !!last('/hang')));
         await progress?.getByRole('button', { name: 'Cancel' }).click();
         check('Cancel ends it', await until(async () => !await waitForToast(win, /Sending GET/, 1), 10));
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: a cancelled request may show NO response; one would come within this
         check('and shows no response for it', !(await responseText()).includes('/hang'), await responseText());
     });
 
@@ -434,7 +434,7 @@ try {
         const before = received.length;
         // the response tab: an http document (its colours), but not a .http file; Send Request there sent the response's text as a request
         await win.locator('.tab', { hasText: 'Response requests.http' }).first().click();
-        await win.waitForTimeout(500);
+        await win.waitForTimeout(500); // deliberate: lets the response tab take the focus before the palette opens (input)
         const offered = await paletteItems('HTTP: ');
         check('the response tab: the Command Palette offers neither Send Request nor Select Environment', !offered.some(item => /HTTP: (Send Request|Select Environment)/.test(item)), JSON.stringify(offered));
         check('nothing sent, no response of a response', received.length === before && await win.locator('.tab', { hasText: 'Response Response' }).count() === 0, JSON.stringify(received.slice(before).map(r => r.url)));
@@ -494,7 +494,7 @@ try {
         await win.keyboard.type('# my note\n');
         const onDisk = fileText('TodoApi/TodoApi.http');
         await generate('/todos/ GET');
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: the edited file on disk must NOT be written; a write would come within this
         check('an edited TodoApi.http: the file on disk is not written', fileText('TodoApi/TodoApi.http') === onDisk);
         await win.locator('.tab.active', { hasText: 'TodoApi.http' }).waitFor({ timeout: 10000 });
         await win.keyboard.press('Control+s');
@@ -548,7 +548,7 @@ try {
         await pickQuick(win, /^other\b/);
         check('the status bar shows other', await until(async () => /\bother$/.test(await envStatusText())), await envStatusText());
         await runCommand(win, 'Developer: Reload Window');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: lets the reload start; waitForLoadState below would return at once on the old page
         // the helpers hold `win`: VS Code reloads the same page
         check('Reload Window keeps the page', app.windows().includes(win), String(app.windows().length));
         await win.waitForLoadState('domcontentloaded');
@@ -595,7 +595,7 @@ await part('a folder without a solution: the .http client and Endpoints Explorer
         for (let i = 0; i < 60; i++) {
             found = await p.locator('.monaco-list-row').evaluateAll(all => all.map(row => [row.querySelector('.label-name'), row.querySelector('.label-description')].map(x => x?.textContent.trim()).filter(Boolean).join(' ')));
             if (found.includes('/ping GET')) break;
-            await w.waitForTimeout(500);
+            await w.waitForTimeout(500); // deliberate: the pause of the polling loop above (until /ping GET is listed)
         }
         check('without a solution: Endpoints Explorer lists the workspace\'s web project', found.includes('Api') && found.includes('/ping GET'), JSON.stringify(found));
     } catch (error) {

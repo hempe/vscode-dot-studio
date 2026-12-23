@@ -110,7 +110,7 @@ for (const server of SERVERS) {
     let ready = false;
     for (let i = 0; i < 90 && !ready; i++) {
         ready = server.ready(server);
-        if (!ready) await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!ready) await new Promise(resolve => setTimeout(resolve, 2000)); // deliberate: the pause of the readiness polling loop above (up to 3 minutes)
     }
     const created = ready && server.create(server);
     check(`${server.providerLabel} runs in its container (${server.name}, port ${server.port}) with the schema`, ready && created?.status === 0, created ? `${created.stdout}${created.stderr}` : 'not ready in 3 minutes');

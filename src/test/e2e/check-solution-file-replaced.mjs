@@ -32,7 +32,7 @@ try {
     const waitFor = async (name, present, seconds = 15) => {
         for (let i = 0; i < seconds * 4; i++) {
             if (await shows(name) === present) return true;
-            await win.waitForTimeout(250);
+            await win.waitForTimeout(250); // deliberate: the pause of this polling loop
         }
         return false;
     };
@@ -77,7 +77,7 @@ try {
 
     await part('file deleted', async () => {
         rmSync(slnx);
-        await win.waitForTimeout(700);
+        await win.waitForTimeout(700); // deliberate: the tree must NOT empty within the grace time, nothing to wait for
         check('deleted: the tree stays during the grace time', await treeRows() > 0, 'emptied at once');
         let rowsLeft = await treeRows();
         for (let i = 0; i < 40 && rowsLeft > 0; i++) { await win.waitForTimeout(250); rowsLeft = await treeRows(); }

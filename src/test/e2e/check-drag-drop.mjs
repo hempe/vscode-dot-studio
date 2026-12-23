@@ -7,6 +7,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow } from './lib.mjs';
+import { checkEventually, expect, passes } from './expect.mjs';
 
 const files = {};
 for (const n of ['a', 'b', 'c', 'd']) files[`src/Shop.Web/Docs/${n}.txt`] = n;
@@ -54,28 +55,36 @@ await part('refusals, auto-expand, selection', async () => {
         const p = await centre('Properties');
         await win.mouse.move(p.x, p.y - 3, { steps: 12 });
         await win.mouse.move(p.x, p.y, { steps: 4 });
-        await win.waitForTimeout(1500);
-        check('hovering it while dragging opens it', await row('launchSettings.json').count() > 0);
+        await checkEventually('hovering it while dragging opens it', async () => await row('launchSettings.json').count() > 0);
         // Cancel: drop on the file's own folder row (Shop.Web), which keeps it where it is
         const w = await centre('Shop.Web');
         await win.mouse.move(w.x, w.y, { steps: 8 });
         await win.mouse.up();
         await win.waitForTimeout(1500);
 
-        // A selection moves together: Ctrl+click three, drag one of them
-        await row('a.txt').click();
-        await win.waitForTimeout(500);
-        if ((await tree.locator('.tree-node.selected').count()) !== 1) { await row('a.txt').click(); await win.waitForTimeout(500); }
+        // A selection moves together: Ctrl+click three, drag one of them.
+        // The click on a.txt must have selected it (and only it) before Control goes down: on the Windows runner (runs 51203784118,
+        // 51205485618) Pages/Shared, which no step clicks, moved into Target with b and c, a.txt stayed; Ctrl+click only adds to the
+        // selection, so Shared was still the selection, and "one row selected" passed on it. The rows selected before are printed.
+        const selected = async () => (await tree.locator('.tree-node.selected').allTextContents()).map(text => text.replace(/[^\x20-\x7E]/g, '').trim()); // without the icon font's glyph
+        console.log(`  (selected before the click on a.txt: ${JSON.stringify(await selected())})`);
+        await passes('a click on a.txt selects it alone', async () => {
+            if (JSON.stringify(await selected()) !== '["a.txt"]') await row('a.txt').click();
+            expect(await selected()).toEqual(['a.txt']);
+        }, { timeout: 10000, intervals: [700] });
         await win.keyboard.down('Control');
         await row('b.txt').click();
         await row('c.txt').click();
         await win.keyboard.up('Control');
+        await checkEventually('Ctrl+click adds b.txt and c.txt to the selection', selected, rows => JSON.stringify(rows) === '["a.txt","b.txt","c.txt"]');
         await takeDragEvents(tree);
         let targetHighlighted;
         await drag('b.txt', 'Target', { atTarget: async () => { targetHighlighted = await row('Target').evaluate(e => e.classList.contains('drop-target')); } });
         events = await takeDragEvents(tree);
         check('over a folder that takes them the effect is move and the folder is highlighted', JSON.stringify(effectsOver(events, 'Target')) === '["move"]' && targetHighlighted === true, `${JSON.stringify(effectsOver(events, 'Target'))} highlighted ${targetHighlighted}`);
-        check('three selected files moved into Target', at('Target/a.txt') && at('Target/b.txt') && at('Target/c.txt') && !at('Docs/a.txt') && !at('Docs/b.txt') && !at('Docs/c.txt'));
+        // the three moves are one workspace edit, which the Windows runner can take longer than the drag's settle time to finish
+        await checkEventually('three selected files moved into Target', async () => ['a', 'b', 'c'].map(n => `${n}: ${at(`Target/${n}.txt`) && !at(`Docs/${n}.txt`) ? 'Target' : at(`Docs/${n}.txt`) ? 'Docs' : '-'}`),
+            places => places.every(place => place.endsWith('Target')), { timeout: 15000 });
         check('the fourth stayed', at('Docs/d.txt'));
     } finally { await app.close(); }
 });
@@ -95,7 +104,7 @@ await part('unselected row, rename', async () => {
         await row('a.txt').click();
         await win.waitForTimeout(500);
         await dragRow(win, row('d.txt'), row('wwwroot'));
-        check('a row dragged while another is selected moves alone', there('wwwroot/d.txt') && there('Docs/a.txt') && !there('wwwroot/a.txt'));
+        await checkEventually('a row dragged while another is selected moves alone', () => there('wwwroot/d.txt') && there('Docs/a.txt') && !there('wwwroot/a.txt'));
 
         // F2 on b.txt, then a click and a mouse drag inside the input
         await row('b.txt').click();
@@ -107,21 +116,17 @@ await part('unselected row, rename', async () => {
         const box = await input.boundingBox();
         const y = box.y + box.height / 2;
         await win.mouse.click(box.x + box.width - 4, y);
-        await win.waitForTimeout(300);
-        const caret = await input.evaluate(e => [e.selectionStart, e.selectionEnd]);
+        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd]), caret => caret[0] === caret[1]);
         await win.mouse.move(box.x + box.width - 4, y);
         await win.mouse.down();
         await win.mouse.move(box.x + 3, y, { steps: 10 });
         await win.mouse.up();
-        await win.waitForTimeout(500);
-        const selected = await input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]);
+        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]), selected => selected[0] !== selected[1] && selected[0] === 0);
         const events = await takeDragEvents(tree);
-        check('the click put the caret in the input (nothing selected)', caret[0] === caret[1], JSON.stringify(caret));
-        check('the mouse drag selected text in the input', selected[0] !== selected[1] && selected[0] === 0, JSON.stringify(selected));
         check('and started no drag of the row', events.starts === 0 && events.over.length === 0, JSON.stringify(events));
         check('the input is still open', await input.isVisible());
         await win.keyboard.press('Escape');
-        await win.waitForTimeout(800);
+        await win.waitForTimeout(800); // deliberate: the file must NOT move or change, nothing to wait for
         check('Escape leaves the file where and as it was', there('Docs/b.txt') && await row('b.txt').count() === 1);
     } finally { await app.close(); }
 });
@@ -169,7 +174,7 @@ for (const theme of ['Default Dark Modern', 'Default Light Modern']) {
             const back = await centre(row('Docs'));
             await win.mouse.move(back.x, back.y, { steps: 8 });
             await win.mouse.up();
-            await win.waitForTimeout(1000);
+            await win.waitForTimeout(1000); // deliberate: lets the drop back on Docs (a no-op) end before the next theme; the checks read what was recorded while hovering
 
             check(`${theme}: Pages is the drop target while hovered`, seen.target === 'Pages', JSON.stringify(seen));
             const target = rgba(seen.targetBg ?? '');

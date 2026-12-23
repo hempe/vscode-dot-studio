@@ -13,6 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check, sh, modal, waitForToast, clearToasts, terminalText } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 /** The names in a tar archive (gzipped or not: the SDK names it .tar.gz but writes a plain tar), read without any tool */
 function tarNames(file) {
@@ -94,20 +95,21 @@ try {
         await open();
     };
     const body = async () => (await panel.locator('body').innerText()).replace(/\s+/g, ' ');
-    const pick = async (locator, option) => { await locator.click(); await panel.getByRole('option', { name: option, exact: true }).click(); await win.waitForTimeout(400); };
+    const pick = async (locator, option) => { await locator.click(); await panel.getByRole('option', { name: option, exact: true }).click(); await win.waitForTimeout(400); }; // deliberate: lets the option list close after a pick (input); the checks after a pick wait for their state
     const summary = async () => Object.fromEntries(await panel.locator('.summary dt').evaluateAll(dts => dts.map(dt => [dt.textContent, dt.nextElementSibling?.textContent])));
     const xml = file => existsSync(file) ? readFileSync(file, 'utf8') : '';
 
     await part('a container image saved as .tar.gz', async () => {
         check('Publish... opens the tab', !!await open());
         await pick(panel.locator('#new-target'), 'Container registry');
-        check('Target > Container registry shows the container settings', /Publish to a container registry/.test(await body()), (await body()).slice(0, 300));
-        check('the image name shows the default, shop-web', await panel.locator('#container-repository').getAttribute('placeholder') === 'shop-web');
+        await checkEventually('Target > Container registry shows the container settings', body, text => /Publish to a container registry/.test(text), { detail: text => text.slice(0, 300) });
+        await checkEventually('the image name shows the default, shop-web', () => panel.locator('#container-repository').getAttribute('placeholder'), placeholder => placeholder === 'shop-web');
         // A registry typed before the file option is turned on: greyed out, not saved, not in the image name
         await panel.locator('#container-registry').fill('localhost:5000');
         await panel.locator('#container-archive').check();
-        check('the file option starts with bin/container/ and turns the registry off',
-            await panel.locator('#container-archive-path').inputValue() === 'bin/container/' && await panel.locator('#container-registry').isDisabled());
+        await checkEventually('the file option starts with bin/container/ and turns the registry off',
+            async () => ({ path: await panel.locator('#container-archive-path').inputValue(), registryOff: await panel.locator('#container-registry').isDisabled() }),
+            ({ path, registryOff }) => path === 'bin/container/' && registryOff);
         await pick(panel.locator('#container-runtime'), 'linux-x64');
         await panel.getByRole('button', { name: 'Finish' }).click();
         const file = join(profiles, 'ContainerProfile.pubxml');
@@ -129,8 +131,9 @@ try {
         check('opened again, it shows the same settings', shown['Target'] === 'Container image file (.tar.gz)' && shown['Image'] === 'shop-web:latest' && shown['Target runtime'] === 'linux-x64'
             && shown['Configuration'] === 'Release', JSON.stringify(shown));
         await panel.getByRole('button', { name: 'Show all settings' }).click();
-        await win.waitForTimeout(600);
-        check('Show all settings has the file option on', await panel.locator('#container-archive').isChecked() && await panel.locator('#container-archive-path').inputValue() === 'bin/container/');
+        await checkEventually('Show all settings has the file option on',
+            async () => ({ on: await panel.locator('#container-archive').isChecked(), path: await panel.locator('#container-archive-path').inputValue() }),
+            ({ on, path }) => on && path === 'bin/container/');
         await panel.locator('#container-tag').fill('1.0;latest');
         await panel.getByRole('button', { name: 'Save' }).click();
         check('Save writes several tags into ContainerImageTags', await until(() => /<ContainerImageTags>1\.0;latest<\/ContainerImageTags>/.test(xml(file)) && !/PublishImageTag/.test(xml(file))), xml(file));
@@ -197,7 +200,7 @@ try {
         let ask = await modal(win, 20);
         check('Publish asks to add EnableSdkContainerSupport (Shop.Cli is not a web project)', !!ask && /Shop\.Cli is not a web project/.test(ask.text) && ask.buttons.includes('Add and Publish'), ask?.text);
         await ask?.press('Cancel');
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: after Cancel nothing may change or publish; a change would come within this
         check('Cancel: the project file is unchanged and nothing publishes', readFileSync(cliFile, 'utf8') === before && !/Publishing\.\.\./.test(await body()), (await body()).slice(0, 300));
         // A read-only project file (Linux/macOS file permissions)
         if (process.platform !== 'win32') {

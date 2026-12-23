@@ -253,7 +253,7 @@ export async function debugConsole(csharp) {
             await win.keyboard.type('Program.cs');
             await win.waitForTimeout(1200);
             await win.keyboard.press('Enter');
-            await win.waitForTimeout(2000);
+            await win.waitForTimeout(2000); // deliberate: the pause of the retry loop above (until Program.cs is open)
         }
         check('Program.cs is open', (await editorTabs(win)).includes('Program.cs'), JSON.stringify(await editorTabs(win)));
         await win.keyboard.press('Control+g');
@@ -284,7 +284,7 @@ export async function debugConsole(csharp) {
             await win.waitForTimeout(1500);
             const info = await startAndStop('externalTerminal');
             if (info) {
-                await win.waitForTimeout(2000);
+                await win.waitForTimeout(2000); // deliberate: the app's output must NOT reach a VS Code terminal; it would within this
                 const text = await allTerminalText();
                 check('externalTerminal: the app\'s output is in no VS Code terminal', !text.includes('HELLO-CONSOLE-MARKER'), text.slice(-1500));
                 const log = existsSync(terminalLog) ? readFileSync(terminalLog, 'utf8') : '';
@@ -322,7 +322,7 @@ export async function debugConsole(csharp) {
             const info = startedInfo();
             if (info) started.push(info.pid);
             if (debugged) check(`${label}: the debugger stops at the breakpoint`, await waitFor(async () => await pausedLine() > 0, 60));
-            else { await win.waitForTimeout(2000); check(`${label}: no debugger stops it`, await pausedLine() === 0); }
+            else { await win.waitForTimeout(2000); check(`${label}: no debugger stops it`, await pausedLine() === 0); } // deliberate: without the debugger nothing may stop; a stop would come within this
             await win.waitForTimeout(1500);
             const text = await allTerminalText();
             const result = { info, newCalls: calls() - before, inTerminal: text.includes('HELLO-CONSOLE-MARKER') };

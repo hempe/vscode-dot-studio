@@ -57,7 +57,8 @@ async function run(label, folderName, lowerDrive, solutionName = 'Contoso') {
             const read = file => existsSync(join(vscodeDir, file)) ? readFileSync(join(vscodeDir, file), 'utf8') : undefined;
             await contextMenu(win, tree, 'Shop.Worker', ['Set as Startup Project']);
             check(`${label}: Set as Startup Project marks Shop.Worker`, await until(async () => (await startup()).includes('Shop.Worker'), 20), JSON.stringify(await startup()));
-            await win.waitForTimeout(1500);
+            await until(() => !!read('launch.json') && !!read('tasks.json'), 15);
+            await win.waitForTimeout(1500); // deliberate: a refresh that read the old project would write Shop.Web's files back within it; the checks below are that none did
             const worker = { launch: read('launch.json'), tasks: read('tasks.json') };
             check(`${label}: it wrote launch.json and tasks.json`, !!worker.launch && !!worker.tasks, JSON.stringify(Object.keys(worker)));
             // Still Shop.Worker's: a refresh of the startup configuration that read the old project while this was written put Shop.Web

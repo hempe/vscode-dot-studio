@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, settle, check, runCommand, waitForToast, toasts } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({}, { 'src/Shop.Core/Gadget.cs': 'namespace Shop.Core;\n\npublic class Gadget\n{\n    public int Size { get; set; }\n}\n' });
 execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
@@ -29,7 +30,7 @@ try {
 
     // Typing into the name is no rename: no question
     await win.keyboard.type('X');
-    await win.waitForTimeout(3000);
+    await win.waitForTimeout(3000); // deliberate: no question may come within 3 s (nothing to wait for)
     check('typing in the name asks nothing', !(await toasts(win)).some(text => /rename the file/.test(text)), JSON.stringify(await toasts(win)));
     await win.keyboard.press('Control+z');
     await win.waitForTimeout(1000);
@@ -43,15 +44,13 @@ try {
         await win.keyboard.type('Widget');
         await win.keyboard.press('Enter');
         question = await waitForToast(win, /rename the file/, 12);
-        if (!question) { await win.keyboard.press('Escape'); await win.waitForTimeout(3000); }
+        if (!question) { await win.keyboard.press('Escape'); await win.waitForTimeout(3000); } // deliberate: the pause of the retry loop above
     }
     check('the question to rename Gadget.cs to Widget.cs shows', !!question && /Gadget\.cs.*Widget\.cs/.test((await question.innerText()).replace(/\s+/g, ' ')), JSON.stringify(await toasts(win)));
     if (question) await question.getByRole('button', { name: 'Yes' }).click();
     for (let i = 0; i < 20 && !existsSync(file('Widget.cs')); i++) await win.waitForTimeout(500);
     check('the file is now Widget.cs', existsSync(file('Widget.cs')) && !existsSync(file('Gadget.cs')));
-    await win.waitForTimeout(1500);
-    const names = (await win.locator('.tab .label-name').allInnerTexts().catch(() => [])).join(' ');
-    check('the editor tab follows the file', /Widget\.cs/.test(names), names);
+    await checkEventually('the editor tab follows the file', async () => (await win.locator('.tab .label-name').allInnerTexts().catch(() => [])).join(' '), names => /Widget\.cs/.test(names));
 } finally {
     await app.close();
 }

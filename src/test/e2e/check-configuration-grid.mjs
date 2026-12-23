@@ -5,7 +5,8 @@
 // Not covered: F5 and Pack using the mapped configuration.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check } from './lib.mjs';
+import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent, runCommand } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async () => {
     const ws = prepareWorkspace({});
@@ -20,14 +21,12 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async
     const { app, win } = await launch(ws);
     try {
         await openSolutionExplorer(win);
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('.NET: Configuration Manager');
-        await win.waitForTimeout(1200);
-        await win.keyboard.press('Enter');
+        // runCommand waits until the palette has the command focused (a fixed pause before Enter missed it now and then)
+        await runCommand(win, '.NET: Configuration Manager...');
         let cm;
         for (let i = 0; i < 40 && !cm; i++) {
             for (const f of win.frames()) if (await f.getByRole('heading', { name: 'Configuration Manager' }).count().catch(() => 0)) cm = f;
-            if (!cm) await win.waitForTimeout(500);
+            if (!cm) await win.waitForTimeout(500); // deliberate: the pause of the polling loop above (until the tab's frame is there)
         }
         check(`[${kind}] the tab opens`, !!cm);
         if (!cm) return;
@@ -51,8 +50,8 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async
         await cm.getByLabel('Rename Staging').click();
         await cm.getByLabel('New name for Staging').fill('Qa');
         await cm.getByLabel('New name for Staging').press('Enter');
-        await settle();
-        check(`[${kind}] the renamed configuration is Qa`, await cm.getByLabel('Rename Qa').count() === 1, text().slice(-500));
+        await checkEventually(`[${kind}] the renamed configuration is Qa`, () => cm.getByLabel('Rename Qa').count(), n => n === 1, { detail: () => text().slice(-500) });
+        await settle(); // the file written before dotnet build reads it
         clean();
         const qaBuild = await sh(ws, `dotnet build ${solution} -c Qa -nologo`);
         check(`[${kind}] dotnet build -c Qa builds the projects in their own Release (copied from Release)`, built('Shop.Core', 'Release') && built('Shop.Web', 'Release') && !built('Shop.Core', 'Qa'), `Core Release ${built('Shop.Core', 'Release')} Qa ${built('Shop.Core', 'Qa')}; Web Release ${built('Shop.Web', 'Release')}\n${qaBuild.slice(-700)}\n${text().slice(0, 1500)}`);
@@ -82,21 +81,16 @@ await part('platform column', async () => {
     const { app, win } = await launch(ws);
     try {
         await openSolutionExplorer(win);
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('.NET: Configuration Manager');
-        await win.waitForTimeout(1200);
-        await win.keyboard.press('Enter');
+        await runCommand(win, '.NET: Configuration Manager...');
         const cm = await findFrame(win, /Configuration Manager[\s\S]*App/, 40);
         check('[platform] the tab opens on the fixture', !!cm);
         if (!cm) return;
-        await win.waitForTimeout(1500);
-        check('[platform] the active solution platform is Any CPU', /Any CPU/.test(await cm.getByLabel('Active solution platform', { exact: true }).innerText()), await cm.getByLabel('Active solution platform', { exact: true }).innerText());
-        check('[platform] App builds for Any CPU before', /Any ?CPU/.test(await cm.getByLabel('App platform', { exact: true }).innerText()), await cm.getByLabel('App platform', { exact: true }).innerText());
+        await checkEventually('[platform] the active solution platform is Any CPU', () => cm.getByLabel('Active solution platform', { exact: true }).innerText(), text => /Any CPU/.test(text));
+        await checkEventually('[platform] App builds for Any CPU before', () => cm.getByLabel('App platform', { exact: true }).innerText(), text => /Any ?CPU/.test(text));
         await cm.getByLabel('App platform', { exact: true }).click();
         await cm.getByRole('option', { name: 'x64', exact: true }).click();
-        await win.waitForTimeout(1800);
-        const slnx = readFileSync(join(ws.folder, 'Sample.slnx'), 'utf8');
-        check('[platform] the solution maps App to x64 under Debug|Any CPU', /Project Path="src\/App\/App\.csproj"[^>]*>[\s\S]*?<Platform[^>]*Project="x64"/.test(slnx), slnx);
+        const slnx = await waitForFileContent(join(ws.folder, 'Sample.slnx'), /Project Path="src\/App\/App\.csproj"[^>]*>[\s\S]*?<Platform[^>]*Project="x64"/, { seconds: 10 });
+        check('[platform] the solution maps App to x64 under Debug|Any CPU', slnx.ok, slnx.text);
         const output = await sh(ws, 'dotnet build Sample.slnx -c Debug -p:Platform="Any CPU" -nologo');
         const x64 = join(ws.folder, 'src/App/bin/x64/Debug/net10.0/App.dll');
         check('[platform] dotnet build of the solution writes App/bin/x64/Debug', existsSync(x64), output.slice(-800));

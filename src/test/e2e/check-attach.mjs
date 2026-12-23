@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prepareWorkspace, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickInput, pickQuick, toasts, waitForToast,
     clearToasts, screenshotFailure } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const windows = process.platform === 'win32';
 const ws = prepareWorkspace({});
@@ -120,8 +121,7 @@ try {
         await win.keyboard.type('11');
         await win.keyboard.press('Enter');
         await win.keyboard.press('F9');
-        await win.waitForTimeout(500);
-        check('a breakpoint is set in IndexModel.OnGet', await win.locator('.codicon-debug-breakpoint, .codicon-debug-breakpoint-unverified').count() > 0);
+        await checkEventually('a breakpoint is set in IndexModel.OnGet', () => win.locator('.codicon-debug-breakpoint, .codicon-debug-breakpoint-unverified').count(), n => n > 0);
     });
 
     await part('the palette lists the programs', async () => {
@@ -148,18 +148,15 @@ try {
         // The first label of each row (the detail line has a label of its own)
         const visible = async () => win.locator('.quick-input-widget .quick-input-list .monaco-list-row').evaluateAll(rows => rows.map(row => row.querySelector('.label-name')?.textContent?.trim() ?? ''));
         await box.fill(String(dllPort));
-        await win.waitForTimeout(800);
-        const byPort = await visible();
-        check(`typing the port ${dllPort} leaves its process only`, byPort.length === 1 && byPort[0].includes(`(pid ${viaDotnet.child.pid})`), JSON.stringify(byPort));
+        await checkEventually(`typing the port ${dllPort} leaves its process only`, visible, byPort => byPort.length === 1 && byPort[0].includes(`(pid ${viaDotnet.child.pid})`));
         await box.fill(String(viaApphost.child.pid));
-        await win.waitForTimeout(800);
-        const byPid = await visible();
         // Like Visual Studio's filter, the typed text is looked for in the command line (the detail line) too: another program whose
         // command line holds the number stays (Windows CI run 50428156798: Runner.Worker for pid 820). Every row left holds the number
-        const rowTexts = await win.locator('.quick-input-widget .quick-input-list .monaco-list-row').evaluateAll(rows => rows.map(row => row.textContent ?? ''));
         const pid = String(viaApphost.child.pid);
-        check(`typing the pid ${pid} leaves its process`, byPid.some(l => l.includes(`(pid ${pid})`)) && rowTexts.every(text => text.includes(pid)),
-            JSON.stringify(rowTexts.map(text => text.slice(0, 200))));
+        const rowTexts = () => win.locator('.quick-input-widget .quick-input-list .monaco-list-row').evaluateAll(rows => rows.map(row => row.textContent ?? ''));
+        await checkEventually(`typing the pid ${pid} leaves its process`, async () => ({ byPid: await visible(), rows: await rowTexts() }),
+            ({ byPid, rows }) => byPid.some(l => l.includes(`(pid ${pid})`)) && rows.every(text => text.includes(pid)),
+            { detail: ({ rows }) => JSON.stringify(rows.map(text => text.slice(0, 200))) });
     });
 
     await part('picking it attaches and the breakpoint stops a request', async () => {

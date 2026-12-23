@@ -187,7 +187,7 @@ await part('v3', async () => {
         const asked = await notification(win, OLD);
         check('a V2 address of nuget.org in the solution\'s NuGet.Config: asked at open', !!asked);
         if (asked) await press(asked, 'Not Now');
-        await win.waitForTimeout(1000);
+        await win.waitForTimeout(1000); // deliberate: Not Now writes nothing, so there is no state to wait for; the file must still be as it was after it
         check('Not Now changes nothing', readFileSync(file, 'utf8') === before);
     });
     await session(ws, async win => {

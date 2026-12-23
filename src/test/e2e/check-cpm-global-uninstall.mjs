@@ -108,7 +108,7 @@ try {
         check('asks whether to remove the unused PackageVersion', !!question && /No project uses Polly any more\. Remove its version from Packages\.Extra\.props\?/.test(question.text), question?.text);
         await question?.press('Cancel');
         check('App.csproj loses Polly', await until(win, async () => !/Polly/.test(cpm.read('App/App.csproj')), 30), cpm.read('App/App.csproj'));
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: Cancel removes nothing from the props file, so there is no state to wait for
         check('Packages.Extra.props keeps Polly', /<PackageVersion Include="Polly" Version="8\.1\.0" \/>/.test(cpm.read('Packages.Extra.props')), cpm.read('Packages.Extra.props'));
         await win.waitForTimeout(2000);
         await clearToasts(win);
@@ -119,7 +119,7 @@ try {
         await uninstall('OptOut', 'Serilog');
         check('no question while App still uses Serilog', !await modal(win, 8));
         check('OptOut.csproj loses Serilog', await until(win, async () => !/Serilog/.test(cpm.read('OptOut/OptOut.csproj')), 30), cpm.read('OptOut/OptOut.csproj'));
-        await win.waitForTimeout(2000);
+        await win.waitForTimeout(2000); // deliberate: lets the uninstall's notification come before the toasts are cleared (input; the checks below wait for theirs)
         await clearToasts(win);
         await closeEditors(win);
         await uninstall('App', 'Serilog');

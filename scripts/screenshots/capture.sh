@@ -38,7 +38,7 @@ DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
 WIDTH=1600
 HEIGHT=1000
 
-WORK="$(mktemp -d /tmp/shinobi-shots-XXXX)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/shinobi-shots-XXXX")"
 export DISPLAY=":$DISPLAY_NUMBER"
 XVFB_PID=""
 CODE_PID=""
@@ -1887,7 +1887,7 @@ if wants site-hero; then (
     xdotool mousemove 1000 600; pause 1.5
     # Shop.Web's menu, opened right of the name so the tree stays readable; the pointer rests on Manage NuGet Packages...
     click 420 "$(shop_web_y)" 3; pause 1.5
-    xdotool mousemove 560 557; pause 1
+    xdotool mousemove 560 530; pause 1
     debug_shot site-hero
     shot hero 1130x964+48+36
     key Escape
@@ -1917,7 +1917,7 @@ JSON
     tree_open Contoso src
     click 400 "$TREE_TOP" 3; pause 2
     # the pointer on Show Unloaded Projects
-    xdotool mousemove 500 473; pause 1
+    xdotool mousemove 500 423; pause 1
     debug_shot site-solution
     shot solution 700x720+40+40
     key Escape
@@ -1938,7 +1938,7 @@ if wants site-nuget; then (
     click 688 88; pause 8
     click 1000 126; type_text "NUnit"; pause 4
     click 700 240; pause 5
-    click 1300 566; pause 2
+    click 1300 636; pause 2
     xdotool mousemove 1000 990; pause 0.5
     debug_shot site-nuget
     shot nuget 1092x720+488+70
@@ -2006,11 +2006,12 @@ if wants site-startup; then (
     SHOT_DIR="$SITE_OUT"
     reset
     # Multiple startup projects, Start for Shop.Web and Shop.Worker; not applied (nothing written)
+    # (rows: Shop.Api 402, Shop.Core 436, Shop.Generators 470, Shop.Storefront 504, Shop.Web 538, Shop.Worker 572; a dropdown's Start is 44-48 px below it)
     command "Configure Startup Projects..." 4
     click 502 195; pause 1.5
     debug_shot startup-projects-table
-    click 965 477; pause 1; click 900 521; pause 1
-    click 965 513; pause 1; click 900 561; pause 1
+    click 965 538; pause 1; click 900 582; pause 1
+    click 965 572; pause 1; click 900 620; pause 1
     xdotool mousemove 1000 900; pause 1
     debug_shot site-startup
     shot startup 860x565+485+82
@@ -2070,10 +2071,11 @@ if wants site-hotreload; then (
     cp -r "$WORK/webapp-template/wwwroot/lib" "$SOLUTION/src/Shop.Web/wwwroot/"
     key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
     tree_focus; tree_open Contoso src
-    # Debug > Start with dotnet watch (Hot Reload) (the long menu is moved up to fit: fixed positions)
+    # Debug > Start with dotnet watch (Hot Reload): fixed positions (since 1.5, with the Add submenu, the menu opens at the row:
+    # Debug at 495, its third entry 49 px lower)
     click 165 "$(shop_web_y)" 3; pause 1.5
-    click 280 522; pause 1.5
-    click 560 571; xdotool mousemove 1000 400; pause 18
+    click 280 495; pause 1.5; debug_shot site-hotreload-menu
+    click 560 544; xdotool mousemove 1000 400; pause 18
     mkdir -p "$WORK/firefox"
     cat > "$WORK/firefox/user.js" <<'JS'
 user_pref("browser.startup.homepage_override.mstone", "ignore");
@@ -2095,9 +2097,12 @@ JS
     xdotool windowfocus "$WINDOW"; click 700 300
     record_start
     pause 2
-    key ctrl+g; type_text "8"; key Return; key End; key Left Left Left Left Left
+    # line 8 is <h1 class="display-4">@Texts.Get("Welcome...")</h1> (the heading comes from Texts.resx since 1.5): the edit goes
+    # in front of @Texts, 22 characters after the line's first, where the editor shows it left of the browser
+    key ctrl+g; type_text "8"; key Return; key Home
+    key $(printf "Right %.0s" $(seq 22))
     # saved: dotnet watch applies the change and refreshes the page in the browser by itself
-    type_text " to Contoso"; key ctrl+s; pause 7
+    type_text "Hot Reload: "; key ctrl+s; pause 7
     record_stop hotreload 1130x935+470+40
     kill "$FIREFOX_PID" 2>/dev/null || true; FIREFOX_PID=""
     xdotool windowfocus "$WINDOW"; click 1000 300

@@ -11,6 +11,7 @@ import {
     tempRoot, launch, openSolutionExplorer, expandPath, check, part, runCommand, answerFileDialog, writeSln, modal, screenshotFailure,
     waitForToast, quickItems, editorTabs,
 } from './lib.mjs';
+import { expect } from './expect.mjs';
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
 
@@ -99,14 +100,14 @@ await part('File > Open File... in an empty window where the extension already r
 
         // An unsaved editor: asked first; Cancel keeps the window (the solution file stays open as text)
         await win.keyboard.press('Control+n');
-        await win.waitForTimeout(800);
+        await expect(win.locator('.tab.active')).toContainText(/Untitled/);
         await win.keyboard.type('unsaved notes');
         await runCommand(win, 'File: Open File...');
         await answerFileDialog(win, join(ws.folder, 'App.sln'));
         const asked = await modal(win, 20);
         check('with an unsaved editor it asks first', !!asked && /unsaved/.test(asked.text), asked?.text);
         if (asked) await asked.press('Cancel');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: the window must NOT switch to the folder, nothing to wait for
         check('Cancel: the window stays without a folder', !/\blater\b/.test(await windowTitle(win)) && app.windows().length === 1, await titles(app));
         check('and App.sln is open as text', (await editorTabs(win)).some(tab => /App\.sln/.test(tab)), JSON.stringify(await editorTabs(win)));
         // The unsaved editor closed without saving
@@ -132,7 +133,7 @@ await part('the setting off: the file stays text, Show Error List says why and o
     const { app, win } = await launch({ work: ws.work, folder: null }, { args: [join(ws.folder, 'App.sln')], userSettings: { ...noRestore, 'shinobi.solution.openFolderOfFile': false } });
     try {
         await until(async () => (await editorTabs(win)).some(tab => /App\.sln/.test(tab)), 20);
-        await win.waitForTimeout(5000);
+        await win.waitForTimeout(5000); // deliberate: the window must NOT open the folder, nothing to wait for
         check('the window stays without a folder', !/\boff\b/.test(await windowTitle(win)), await titles(app));
         check('App.sln is open as text', (await editorTabs(win)).some(tab => /App\.sln/.test(tab)), JSON.stringify(await editorTabs(win)));
         await runCommand(win, '.NET: Show Error List');

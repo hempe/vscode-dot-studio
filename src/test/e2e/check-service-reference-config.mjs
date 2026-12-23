@@ -101,7 +101,7 @@ try {
         check('reuse without a stored mode and without references: All', await f.locator('#reuse').isChecked() && await f.locator('#reuse-all').isChecked());
         check('the reuse list shows the project reference Contracts', await f.getByLabel('Contracts', { exact: true }).count() === 1, await f.locator('ul.names').innerText().catch(() => ''));
         await contextMenu(win, tree, 'Catalog', ['Configure Service Reference...']);
-        await win.waitForTimeout(1500);
+        await win.waitForTimeout(1500); // deliberate: opening it again must NOT add a second tab; one would appear within this
         check('opening it again shows the same tab', (await editorTabs(win)).filter(t => t === tabTitle('Catalog')).length === 1, JSON.stringify(await editorTabs(win)));
         await f.locator('#namespace').fill('Changed.Ns');
         await f.getByRole('button', { name: 'Cancel' }).click();
@@ -311,7 +311,7 @@ try {
         await finishButton(f).click({ timeout: 1000 }).catch(() => {});
         const first = await waitForToast(win, /Service reference Catalog updated|Updating service reference Catalog failed/, 400);
         check('updated', !!first && /updated/.test(await first.innerText()), await toastText());
-        await win.waitForTimeout(8000);
+        await win.waitForTimeout(8000); // deliberate: the second Finish must NOT run svcutil again; its message would come within this
         const count = (await win.locator('.notification-toast').filter({ hasText: /Service reference Catalog updated/ }).count());
         check('one message, one run', count === 1, await toastText());
         await clearToasts(win);

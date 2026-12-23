@@ -11,8 +11,9 @@ import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, contextMenu, menuLabels, answerInput, quickItems, quickInput,
-    waitForToast, clearToasts, editorTabs, isolateHome, sh, part, toSln, renameRow, runAndFetch, check,
+    waitForToast, clearToasts, editorTabs, isolateHome, sh, part, toSln, renameRow, runAndFetch, check, settle,
 } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const solutionText = ws => readFileSync(join(ws.folder, existsSync(join(ws.folder, 'Contoso.slnx')) ? 'Contoso.slnx' : 'Contoso.sln'), 'utf8');
 
@@ -39,17 +40,14 @@ for (const kind of ['slnx', 'sln']) {
             await clearToasts(win);
             await contextMenu(win, tree, 'tests', ['Add', 'New Solution Folder']);
             await answerInput(win, 'src');
-            await win.waitForTimeout(2500);
-            const after = solutionText(ws);
-            check(`[${kind}] the same name under another parent works (tests/src)`, kind === 'slnx' ? /Name="\/tests\/src\/"/.test(after) : (after.match(/= "src", "src"/g) ?? []).length === 2, after.slice(0, 600));
+            await checkEventually(`[${kind}] the same name under another parent works (tests/src)`, () => solutionText(ws),
+                after => kind === 'slnx' ? /Name="\/tests\/src\/"/.test(after) : (after.match(/= "src", "src"/g) ?? []).length === 2, { timeout: 10000, detail: after => after.slice(0, 600) });
         });
 
         await part(`[${kind}] unload project`, async () => {
             await expandPath(win, tree, ['src']);
             await contextMenu(win, tree, 'Shop.Worker', ['Unload Project']);
-            await win.waitForTimeout(2000);
-            const unloaded = await rowInfo(tree, 'Shop.Worker (unloaded)');
-            check(`[${kind}] Unload Project: the row says "(unloaded)" and has no children`, !!unloaded && !unloaded.expandable, JSON.stringify(unloaded));
+            await checkEventually(`[${kind}] Unload Project: the row says "(unloaded)" and has no children`, () => rowInfo(tree, 'Shop.Worker (unloaded)'), unloaded => !!unloaded && !unloaded.expandable, { timeout: 10000 });
             check(`[${kind}] and it is greyed out (class unloaded)`, await tree.locator('.tree-node.unloaded').count() === 1);
             const menu = await menuLabels(win, tree, 'Shop.Worker (unloaded)');
             check(`[${kind}] its menu offers Reload Project and no Build`, menu.includes('Reload Project') && !menu.includes('Build'), JSON.stringify(menu));
@@ -57,7 +55,7 @@ for (const kind of ['slnx', 'sln']) {
             await contextMenu(win, tree, 'Contoso', ['Build']);
             const coreBin = join(ws.folder, 'src/Shop.Core/bin');
             for (let i = 0; i < 90 && !existsSync(coreBin); i++) await win.waitForTimeout(1000);
-            await win.waitForTimeout(8000);
+            await win.waitForTimeout(8000); // deliberate: Shop.Worker must NOT get a bin folder, nothing to wait for; the solution's build finishes meanwhile
             check(`[${kind}] Build on the solution builds Shop.Core and skips Shop.Worker`, existsSync(coreBin) && !existsSync(join(ws.folder, 'src/Shop.Worker/bin')));
         });
 
@@ -69,9 +67,9 @@ for (const kind of ['slnx', 'sln']) {
         await part(`[${kind}] unload survives a restart`, async () => {
             check(`[${kind}] after a restart Shop.Worker is still unloaded`, !!await rowInfo(tree, 'Shop.Worker (unloaded)'));
             await contextMenu(win, tree, 'Shop.Worker (unloaded)', ['Reload Project']);
-            await win.waitForTimeout(2500);
-            const back = await rowInfo(tree, 'Shop.Worker');
-            check(`[${kind}] Reload Project brings it back with its children`, !!back && back.expandable && await tree.locator('.tree-node.unloaded').count() === 0, JSON.stringify(back));
+            await checkEventually(`[${kind}] Reload Project brings it back with its children`,
+                async () => ({ back: await rowInfo(tree, 'Shop.Worker'), unloaded: await tree.locator('.tree-node.unloaded').count() }),
+                ({ back, unloaded }) => !!back && back.expandable && unloaded === 0, { timeout: 10000 });
         });
     } finally { await app.close(); }
 }
@@ -91,7 +89,7 @@ for (const kind of ['slnx', 'sln']) {
     try {
         const tree = await openSolutionExplorer(win);
         await expandPath(win, tree, ['Contoso', 'src', 'tests']);
-        await win.waitForTimeout(1000);
+        await settle(win, tree, 1000);
 
         await part('pack', async () => {
             const packs = {};
@@ -118,8 +116,7 @@ for (const kind of ['slnx', 'sln']) {
             const has = async name => (await menuLabels(win, tree, name)).includes('Open Launch Settings');
             check('Open Launch Settings is not on the library nor the test project', !await has('Shop.Core') && !await has('Shop.Core.Tests'));
             await contextMenu(win, tree, 'Shop.Web', ['Open Launch Settings']);
-            await win.waitForTimeout(2000);
-            check('on Shop.Web it opens Properties/launchSettings.json', (await editorTabs(win)).includes('launchSettings.json'), JSON.stringify(await editorTabs(win)));
+            await checkEventually('on Shop.Web it opens Properties/launchSettings.json', () => editorTabs(win), tabs => tabs.includes('launchSettings.json'), { timeout: 10000 });
             const consoleFile = join(ws.folder, 'src/NewConsole/Properties/launchSettings.json');
             await contextMenu(win, tree, 'NewConsole', ['Open Launch Settings']);
             for (let i = 0; i < 20 && !existsSync(consoleFile); i++) await win.waitForTimeout(500);
@@ -141,8 +138,7 @@ for (const kind of ['slnx', 'sln']) {
             let id;
             for (let i = 0; i < 60 && !id; i++) { id = /<UserSecretsId>([^<]+)<\/UserSecretsId>/.exec(readFileSync(csproj, 'utf8'))?.[1]; if (!id) await win.waitForTimeout(500); }
             check('Manage User Secrets adds <UserSecretsId>', !!id);
-            await win.waitForTimeout(2000);
-            check('and opens secrets.json', (await editorTabs(win)).includes('secrets.json'), JSON.stringify(await editorTabs(win)));
+            await checkEventually('and opens secrets.json', () => editorTabs(win), tabs => tabs.includes('secrets.json'), { timeout: 10000 });
             // Where .NET keeps them: %APPDATA%\Microsoft\UserSecrets on Windows (APPDATA below the isolated home), ~/.microsoft/usersecrets elsewhere
             const secrets = process.platform === 'win32'
                 ? join(home, 'AppData', 'Roaming', 'Microsoft', 'UserSecrets', id ?? 'none', 'secrets.json')
@@ -153,7 +149,7 @@ for (const kind of ['slnx', 'sln']) {
             const run = `answer:${answer}\n${log.slice(-300)}`;
             check('a value there reaches the app in Development', /answer:hi/.test(run), run.slice(-300));
             await contextMenu(win, tree, 'Shop.Web', ['Manage User Secrets']);
-            await win.waitForTimeout(2500);
+            await win.waitForTimeout(2500); // deliberate: the second time must add no second id and keep the file, nothing to wait for
             check('the second time: the same id, the same file', (readFileSync(csproj, 'utf8').match(/<UserSecretsId>/g) ?? []).length === 1 && readFileSync(secrets, 'utf8').includes('hi'));
         });
     } finally { await app.close(); }

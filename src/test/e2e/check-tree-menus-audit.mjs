@@ -195,8 +195,8 @@ for (const kind of kinds) {
                 await rowByName(tree, 'Catalog').click();
                 await win.waitForTimeout(500);
                 await win.keyboard.press('Control+v');
-                check('Ctrl+C on Discounts, Ctrl+V on Catalog copies the folder with its files',
-                    await until(() => existsSync(join(core, 'Catalog/Discounts/BulkDiscount.cs')) && existsSync(join(core, 'Catalog/Discounts/IDiscount.cs'))));
+                const copied = await until(() => existsSync(join(core, 'Catalog/Discounts/BulkDiscount.cs')) && existsSync(join(core, 'Catalog/Discounts/IDiscount.cs')));
+                check('Ctrl+C on Discounts, Ctrl+V on Catalog copies the folder with its files', copied);
                 check('the originals stay', existsSync(join(core, 'Pricing/Discounts/BulkDiscount.cs')));
                 await clearToasts(win);
                 await settle(win, tree);
@@ -227,8 +227,8 @@ for (const kind of kinds) {
                 await rowByName(tree, 'Pricing').click();
                 await win.waitForTimeout(800);
                 await win.keyboard.press('Control+v');
-                check('Ctrl+C right after a click on the folder Orders copies Orders, not Catalog focused before (#121)',
-                    await until(() => existsSync(join(core, 'Pricing/Orders/Order.cs')), 10) && !existsSync(join(core, 'Pricing/Catalog')));
+                const orders = await until(() => existsSync(join(core, 'Pricing/Orders/Order.cs')), 10);
+                check('Ctrl+C right after a click on the folder Orders copies Orders, not Catalog focused before (#121)', orders && !existsSync(join(core, 'Pricing/Catalog')));
 
                 await expandPath(win, tree, ['Catalog']);
                 await rowByName(tree, 'Order.cs').click();
@@ -239,8 +239,8 @@ for (const kind of kinds) {
                 await rowByName(tree, 'Pricing').click();
                 await win.waitForTimeout(800);
                 await win.keyboard.press('Control+v');
-                check('Ctrl+C right after a click on the file Product.cs copies Product.cs, not Order.cs focused before (#121)',
-                    await until(() => existsSync(join(core, 'Pricing/Product.cs')), 10) && !existsSync(join(core, 'Pricing/Order.cs')));
+                const product = await until(() => existsSync(join(core, 'Pricing/Product.cs')), 10);
+                check('Ctrl+C right after a click on the file Product.cs copies Product.cs, not Order.cs focused before (#121)', product && !existsSync(join(core, 'Pricing/Order.cs')));
             });
         }
     } finally {
