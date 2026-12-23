@@ -327,6 +327,10 @@ await part('semver', async () => {
     try {
         ({ app, win } = await launch({ work: ws.work, folder: root }));
         const tree = await openSolutionExplorer(win);
+        // A solution only in a subfolder is not opened by itself since #142: Open Solution... in the empty Solution Explorer, as a user does
+        await tree.getByRole('button', { name: 'Open Solution...' }).click({ timeout: 60000 });
+        await answerFileDialog(win, join(src, 'Feeds.slnx'));
+        await until(win, async () => await tree.locator('[data-vscode-context*="solution"]').count() > 0, 60);
         await settle(win, tree);
         const manager = await openNuGetManager(win);
         await openTab(win, manager, 'Updates');
