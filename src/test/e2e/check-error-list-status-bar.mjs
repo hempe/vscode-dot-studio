@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, check, runCommand } from './lib.mjs';
+import { checkEventually } from './expect.mjs';
 
 const broken = 'src/Shop.Core/Broken.cs';
 const ws = prepareWorkspace({}, { [broken]: 'namespace Shop.Core;\n\npublic class Broken\n{\n    public int Value() { int x = "text"; return x; }\n}\n' });
@@ -55,21 +56,20 @@ try {
 
     // A click opens the Error List: the panel closed first
     await runCommand(win, 'View: Close Panel');
-    await win.waitForTimeout(800);
     const errorListTab = win.locator('.part.panel .composite-bar .action-item.checked', { hasText: /Error List/ });
     const panelOpen = () => win.locator('.part.panel').isVisible().catch(() => false);
-    check('the panel is closed before the click', !await panelOpen());
+    await checkEventually('the panel is closed before the click', async () => !await panelOpen());
     await item.click();
     let open = false;
     for (let i = 0; i < 20 && !open; i++) { await win.waitForTimeout(500); open = await panelOpen() && await errorListTab.count() > 0; }
     const tabs = await win.locator('.part.panel .composite-bar .action-item').evaluateAll(l => l.map(e => `${e.textContent?.trim() || e.getAttribute('aria-label')}${e.classList.contains('checked') ? '*' : ''}`)).catch(() => []);
     check('a click opens the panel with the Error List active', open, JSON.stringify(tabs));
-    let rowCount = 0;
-    for (let i = 0; i < 20 && rowCount !== 2; i++) {
-        for (const f of win.frames()) rowCount = Math.max(rowCount, await f.locator('table tbody tr.row').count().catch(() => 0));
-        if (rowCount !== 2) await win.waitForTimeout(500);
-    }
-    check('the Error List lists the two warnings the item counts', rowCount === 2, String(rowCount));
+    const rowCount = async () => {
+        let count = 0;
+        for (const f of win.frames()) count = Math.max(count, await f.locator('table tbody tr.row').count().catch(() => 0));
+        return count;
+    };
+    await checkEventually('the Error List lists the two warnings the item counts', rowCount, count => count === 2, { timeout: 10000 });
 
     // The setting turns the item off and on, without a reload
     const settingsFile = join(ws.folder, '.vscode/settings.json');

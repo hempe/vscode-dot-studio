@@ -390,9 +390,8 @@ try {
         check('asks the folder, CompiledModels to start with', await waitForInputPrompt(win, /Folder of the compiled model/, 30)
             && await win.locator('.quick-input-box input').inputValue() === 'CompiledModels', await win.locator('.quick-input-widget').innerText().catch(() => ''));
         await answerInput(win, '../Outside');
-        await win.waitForTimeout(800);
-        check('a folder outside the project is refused', /Enter a folder inside the project/.test(await win.locator('.quick-input-widget').innerText().catch(() => '')),
-            await win.locator('.quick-input-widget').innerText().catch(() => ''));
+        await checkEventually('a folder outside the project is refused', () => win.locator('.quick-input-widget').innerText({ timeout: 1000 }).catch(() => ''),
+            text => /Enter a folder inside the project/.test(text), { timeout: 10000 });
         await answerInput(win, 'Compiled');
         check('then the namespace', await waitForInputPrompt(win, /Namespace of the compiled model/, 15), await win.locator('.quick-input-widget').innerText().catch(() => ''));
         await answerInput(win, 'Shop.Web.Compiled');
@@ -417,7 +416,7 @@ try {
         check('asks, naming the database: Drop the database shop.db of Shop.Web?', !!ask && /Drop the database \S*shop\.db of Shop\.Web\? All its data is lost\./.test(ask.text)
             && ask.buttons.includes('Drop Database'), JSON.stringify(ask));
         await ask?.press('Cancel');
-        await win.waitForTimeout(3000);
+        await win.waitForTimeout(3000); // deliberate: after Cancel nothing may drop the database; a wrongly started drop would delete it within this
         check('Cancel keeps it', existsSync(db));
 
         await contextMenu(win, tree, 'Shop.Web', ef(['Drop Database...']));
