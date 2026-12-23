@@ -66,6 +66,10 @@ export class Session {
         const env = { ...(options.env ?? {}), MSBUILDDISABLENODEREUSE: '1' };
         const installed = join(this.ws.work, 'extensions', '.shinobi-from-vsix');
         if (this.capture && !existsSync(installed)) {
+            // the C# extension linked first: VS Code registers the folder's extensions once (at the install) and drops a link made after
+            // that (lib.mjs linkCSharp), so a link made by launch() after the install never loaded C# in a capture run
+            const csharp = options.csharp ?? true;
+            if (csharp) L.linkCSharp(this.ws, csharp, { microsoftOnly: options.microsoftOnly });
             await L.installExtension(this.ws, this.capture.vsix);
             writeFileSync(installed, this.capture.vsix);
         }
