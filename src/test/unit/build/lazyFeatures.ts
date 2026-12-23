@@ -3,6 +3,11 @@
 // extension.js: webviewBundle.test.ts checks the built bundle, dependencyRules.test.ts the imports. Add new ones here.
 export const lazyFeatures: string[] = [
     'webview/providers/PublishPanel.ts',
+    // Publish to Azure App Service: sign-in, ARM, the zip and Kudu
+    'services/build/publish/azureServices.ts',
+    'services/build/publish/azureArm.ts',
+    'services/build/publish/kuduDeploy.ts',
+    'services/build/publish/zipFolder.ts',
     'webview/providers/ProjectPropertiesPanel.ts',
     'webview/providers/FilePropertiesPanel.ts',
     'webview/providers/ConfigurationManagerPanel.ts',

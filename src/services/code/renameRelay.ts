@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { logger } from '../../core/logger';
 import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
+import { whenDotnet } from '../shared/dotnetPresence';
 
 const log = logger('RenameRelay');
 
@@ -72,6 +73,7 @@ export function renameRelay(skip: () => boolean = () => false): vscode.RenamePro
 /**
  * Registers the relay for C# files when a C# extension is installed. VS Code asks the newest of equally matching providers first, so it is
  * registered again once the C# extension's server is up (it registers its provider then) and whenever a C# editor comes up (after a server restart).
+ * The C# extension is started for that only once the window is a .NET one (`whenDotnet`).
  */
 export function registerRenameRelay(context: vscode.ExtensionContext, skip?: () => boolean): void {
     const ids = Object.values(CSHARP_EXTENSIONS).filter(id => vscode.extensions.getExtension(id));
@@ -96,9 +98,13 @@ export function registerRenameRelay(context: vscode.ExtensionContext, skip?: () 
             }
         })
     );
-    for (const id of ids) {
-        void Promise.resolve(vscode.extensions.getExtension(id)?.activate())
-            .then(api => (api as { initializationFinished?: () => Promise<void> } | undefined)?.initializationFinished?.())
-            .then(register, error => log.debug(`${id} did not start: ${error instanceof Error ? error.message : String(error)}`));
-    }
+    // Waiting for the server means starting the C# extension: only in a .NET window, not in a frontend folder whose .xml or .http
+    // file activated us (#144). Until then there is no C# provider the relay would have to come before
+    context.subscriptions.push(whenDotnet(() => {
+        for (const id of ids) {
+            void Promise.resolve(vscode.extensions.getExtension(id)?.activate())
+                .then(api => (api as { initializationFinished?: () => Promise<void> } | undefined)?.initializationFinished?.())
+                .then(register, error => log.debug(`${id} did not start: ${error instanceof Error ? error.message : String(error)}`));
+        }
+    }));
 }

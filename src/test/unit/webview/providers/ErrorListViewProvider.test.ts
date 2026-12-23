@@ -1,11 +1,25 @@
 const settings: Record<string, boolean> = {};
+const clipboard: string[] = [];
+const opened: string[] = [];
+const shown: { file: string; line: number; character: number }[] = [];
 jest.mock('vscode', () => ({
+    env: {
+        clipboard: { writeText: async (text: string) => { clipboard.push(text); } },
+        openExternal: async (uri: { toString(): string }) => { opened.push(uri.toString()); return true; },
+    },
+    window: {
+        showTextDocument: async (uri: { fsPath: string }, options: { selection: { start: { line: number; character: number } } }) => {
+            shown.push({ file: uri.fsPath, line: options.selection.start.line, character: options.selection.start.character });
+        },
+    },
+    Position: class { constructor(readonly line: number, readonly character: number) { } },
+    Range: class { constructor(readonly start: unknown, readonly end: unknown) { } },
     workspace: {
         getConfiguration: () => ({ get: (key: string, fallback: boolean) => settings[key] ?? fallback, inspect: () => undefined }),
         onDidChangeConfiguration: () => ({ dispose: () => undefined }),
     },
     commands: { executeCommand: async () => undefined },
-    Uri: { joinPath: () => ({}) },
+    Uri: { joinPath: () => ({}), parse: (value: string) => ({ toString: () => value }), file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
 jest.mock('../../../../webview/providers/views/ErrorListWebview', () => ({ ErrorListWebview: { getHtmlForWebview: () => '' } }));
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
@@ -43,5 +57,77 @@ describe('Error List badge', () => {
         settings['shinobi.diagnostics.showErrors'] = false;
         provider.refresh();
         expect(view.badge).toBeUndefined();
+    });
+});
+
+describe('Error List context menu and links (issues #137, #138)', () => {
+    const file = '/repo/a/x.cs';
+    const diagnostics = (codeUrl?: string) => new Map([[file, {
+        uri: { fsPath: file },
+        diagnostics: [{ severity: 'error', message: 'broken', code: 'CS0029', ...(codeUrl ? { codeUrl } : {}), range: { start: { line: 4, character: 2 } } }],
+    }]]);
+    let handle: (request: unknown) => Promise<void>;
+    let posted: unknown[];
+
+    const setUp = (codeUrl?: string) => {
+        posted = [];
+        clipboard.length = 0;
+        opened.length = 0;
+        shown.length = 0;
+        const view = {
+            badge: undefined, webview: {
+                options: {}, html: '',
+                onDidReceiveMessage: (listener: (request: unknown) => Promise<void>) => { handle = listener; return { dispose: () => undefined }; },
+                postMessage: async (message: unknown) => { posted.push(message); return true; },
+            },
+        };
+        const provider = new ErrorListViewProvider({} as never, { files: diagnostics(codeUrl), onDidChange: () => ({ dispose: () => undefined }) } as never);
+        provider.resolveWebviewView(view as never);
+        provider.refresh();
+        const rows = (posted.find((m: any) => m.type === 'rows') as { rows: { id: string }[] }).rows;
+        return { provider, rowId: rows[0].id };
+    };
+
+    test('Copy asks the webview for the text (its selection or the row), and the text it sends goes onto the clipboard', async () => {
+        const { provider, rowId } = setUp();
+        provider.copy({ errorListRowId: rowId });
+        expect(posted[posted.length - 1]).toEqual({ type: 'copy', rowId });
+        provider.copy();
+        expect(posted[posted.length - 1]).toEqual({ type: 'copy' });
+        await handle({ type: 'copyText', text: 'Severity\tCode\nError\tCS0029' });
+        expect(clipboard).toEqual(['Severity\tCode\nError\tCS0029']);
+    });
+
+    test('Show Error Help opens the help link of the row, known to the extension (not taken from the page)', async () => {
+        const { provider, rowId } = setUp('https://learn.microsoft.com/cs0029');
+        await provider.showErrorHelp({ errorListRowId: rowId });
+        expect(opened).toEqual(['https://learn.microsoft.com/cs0029']);
+        await provider.showErrorHelp({ errorListRowId: 'no such row' });
+        await provider.showErrorHelp();
+        expect(opened).toHaveLength(1);
+    });
+
+    test('Show Error Help opens only http and https links', async () => {
+        const { provider, rowId } = setUp('command:workbench.action.terminal.new');
+        await provider.showErrorHelp({ errorListRowId: rowId });
+        expect(opened).toEqual([]);
+    });
+
+    test('Go To Location opens the file of the row at its line and column', async () => {
+        const { provider, rowId } = setUp();
+        await provider.goToLocation({ errorListRowId: rowId });
+        expect(shown).toEqual([{ file, line: 4, character: 2 }]);
+        await provider.goToLocation({ errorListRowId: 'gone' });
+        expect(shown).toHaveLength(1);
+    });
+
+    test('a link of the page opens in the browser only for http and https', async () => {
+        setUp();
+        await handle({ type: 'openUrl', url: 'https://example.com/help' });
+        await handle({ type: 'openUrl', url: 'HTTP://example.com/upper' });
+        await handle({ type: 'openUrl', url: 'javascript:alert(1)' });
+        await handle({ type: 'openUrl', url: 'file:///etc/passwd' });
+        await handle({ type: 'openUrl', url: 'command:shinobi.errorList.show' });
+        expect(opened).toEqual(['https://example.com/help', 'HTTP://example.com/upper']);
     });
 });

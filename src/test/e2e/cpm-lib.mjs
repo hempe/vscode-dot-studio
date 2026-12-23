@@ -24,9 +24,10 @@ export const FEED = {
 /**
  * Copy of the cpm fixture (with `files` added or replaced, path below the folder -> text) with its own HOME and a nuget.config that has
  * only the local feed (`packages`: id -> versions), restored once. Returns { ws, feed, read, write, pack }: `read`/`write` take a path below
- * the folder, `pack(id, version)` adds a package to the feed.
+ * the folder, `pack(id, version)` adds a package to the feed. `frameworks`: target frameworks of projects the check writes later (net10.0),
+ * besides those of the fixture's projects (with `files`), for the targeting packs on the feed.
  */
-export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx' } = {}) {
+export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx', frameworks = [] } = {}) {
     const ws = prepareFixture('central-packages/cpm', settings, files);
     isolateHome(ws);
     const feedDir = join(ws.work, 'feed');
@@ -39,13 +40,17 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const built = await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
     const pack = (id, version) => sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:PackageId=${id} -p:Version=${version} -o "${feedDir}"`);
     for (const [id, versions] of Object.entries(packages)) for (const version of versions) await pack(id, version);
-    // A machine whose .NET 8 SDK lacks the ASP.NET Core targeting pack (seen on Arch) restores it as a package: its copies from the user's cache
-    // go on the feed (the CI runners have the pack and need none)
-    const aspnet = join(realPackages, 'microsoft.aspnetcore.app.ref');
-    if (existsSync(aspnet)) {
-        for (const version of readdirSync(aspnet).filter(v => v.startsWith('8.'))) {
-            const file = join(aspnet, version, `microsoft.aspnetcore.app.ref.${version}.nupkg`);
-            if (existsSync(file)) copyFileSync(file, join(feedDir, `microsoft.aspnetcore.app.ref.${version}.nupkg`));
+    // A machine whose SDK lacks a targeting pack of a framework the projects target (Arch's .NET 8 SDK: the ASP.NET Core pack; an SDK 11
+    // without the ASP.NET Core 10 pack: NU1102 Microsoft.AspNetCore.App.Ref 10.0.x in Legacy's net8.0;net10.0) restores it as a package:
+    // the copies of those majors from the user's cache go on the feed (the CI runners have the packs and need none)
+    for (const major of targetedMajors(ws.folder, frameworks)) {
+        for (const pack of ['microsoft.aspnetcore.app.ref', 'microsoft.netcore.app.ref']) {
+            const dir = join(realPackages, pack);
+            if (!existsSync(dir)) continue;
+            for (const version of readdirSync(dir).filter(v => v.startsWith(`${major}.`))) {
+                const file = join(dir, version, `${pack}.${version}.nupkg`);
+                if (existsSync(file)) copyFileSync(file, join(feedDir, `${pack}.${version}.nupkg`));
+            }
         }
     }
     const feed = await startFeed(feedDir);
@@ -55,6 +60,19 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const read = rel => readFileSync(join(ws.folder, rel), 'utf8');
     const write = (rel, text) => { mkdirSync(join(ws.folder, rel, '..'), { recursive: true }); writeFileSync(join(ws.folder, rel), text); };
     return { ws, feed, read, write, pack };
+}
+
+/** The majors of the .NET frameworks (net8.0 -> 8) in the project files below folder (the fixture with `files`) and in `frameworks` */
+function targetedMajors(folder, frameworks) {
+    const texts = [...frameworks];
+    const walk = dir => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            if (entry.isDirectory()) { if (!['bin', 'obj', 'node_modules'].includes(entry.name)) walk(join(dir, entry.name)); }
+            else if (/\.(cs|fs|vb)proj$|\.props$/.test(entry.name)) texts.push(readFileSync(join(dir, entry.name), 'utf8'));
+        }
+    };
+    walk(folder);
+    return [...new Set(texts.flatMap(text => [...text.matchAll(/\bnet(\d+)\.\d+\b/g)].map(m => m[1])))];
 }
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
