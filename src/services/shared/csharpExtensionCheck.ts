@@ -4,6 +4,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { sln } from '../../core/utils';
 import { t } from '../../core/i18n';
+import { whenDotnet } from './dotnetPresence';
 
 const log = logger('CSharpExtensionCheck');
 
@@ -94,6 +95,14 @@ export function turnedOffCSharpExtension(profileExtensions?: string): string | u
     }
     const recommended = recommendedCSharpExtension();
     return [recommended, ...Object.values(CSHARP_EXTENSIONS).filter(id => id !== recommended)].find(id => installed.has(id));
+}
+
+/**
+ * `checkCSharpExtension` once the window is a .NET one (.NET files in the workspace, now or later, or a C# document): not in a
+ * frontend folder whose .xml or .http file activated us (#144)
+ */
+export function checkCSharpExtensionWhenDotnet(context: vscode.ExtensionContext): void {
+    context.subscriptions.push(whenDotnet(() => void checkCSharpExtension(context)));
 }
 
 /** Warns (once, until dismissed) when no C# extension is enabled: offers to install one, or opens the page of one that is turned off */

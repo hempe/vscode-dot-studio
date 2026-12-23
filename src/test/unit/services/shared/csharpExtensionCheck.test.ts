@@ -10,6 +10,7 @@ const env = {
     infos: [] as string[],
     /** The folders of the enabled extensions (VS Code's extensions folder holds extensions.json, the list of installed ones) */
     extensionPaths: [] as string[],
+    openListeners: [] as ((document: { languageId: string }) => void)[],
 };
 
 jest.mock('vscode', () => ({
@@ -29,6 +30,11 @@ jest.mock('vscode', () => ({
         },
     },
     workspace: {
+        textDocuments: [],
+        onDidOpenTextDocument: (listener: (document: { languageId: string }) => void) => {
+            env.openListeners.push(listener);
+            return { dispose: () => { env.openListeners = env.openListeners.filter(l => l !== listener); } };
+        },
         getConfiguration: (section: string) => ({
             get: (key: string) => env.settings[`${section}.${key}`],
             update: async (key: string, value: unknown, target: unknown) => { env.updates.push([`${section}.${key}`, value, target]); },
@@ -38,10 +44,12 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
 }), { virtual: true });
 
+import { waitFor } from '@testing-library/react';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { checkCSharpExtension, checkOmniSharpForSlnx } from '../../../../services/shared/csharpExtensionCheck';
+import { checkCSharpExtension, checkCSharpExtensionWhenDotnet, checkOmniSharpForSlnx } from '../../../../services/shared/csharpExtensionCheck';
+import { dotnetFound } from '../../../../services/shared/dotnetPresence';
 
 describe('checkCSharpExtension', () => {
     let state: Map<string, unknown>;
@@ -51,7 +59,22 @@ describe('checkCSharpExtension', () => {
 
     beforeEach(() => {
         state = new Map();
-        Object.assign(env, { installed: [], uriScheme: 'vscode', choice: undefined, warnings: [], commands: [], extensionPaths: [] });
+        Object.assign(env, { installed: [], uriScheme: 'vscode', choice: undefined, warnings: [], commands: [], extensionPaths: [], openListeners: [] });
+    });
+
+    // #144: an .xml or .http file activates us in any folder; a frontend folder gets no .NET notification
+    test('says nothing in a folder without .NET files, and warns once .NET files appear', async () => {
+        const subscriptions: unknown[] = [];
+        checkCSharpExtensionWhenDotnet({ ...context(), subscriptions });
+        env.openListeners.forEach(listener => listener({ languageId: 'xml' }));
+        env.openListeners.forEach(listener => listener({ languageId: 'http' }));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: checks that nothing shows
+        expect(env.warnings).toEqual([]);
+
+        // a project file created in the folder (extension.ts: updateDotnetContext)
+        dotnetFound();
+        await waitFor(() => expect(env.warnings).toEqual([expect.stringContaining('A C# extension is needed')]));
+        expect(subscriptions).toHaveLength(1);
     });
 
     describe('a C# extension installed but turned off', () => {
