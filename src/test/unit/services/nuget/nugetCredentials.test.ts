@@ -1,7 +1,13 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { encodeSourceName, findCredential, nugetConfigFiles, userConfigDir } from '../../../../services/nuget/nugetCredentials';
+import {
+    credentialVariableName, encodeSourceName, expandEnvironmentVariables, findCredential as readCredential, nugetConfigFiles, userConfigDir,
+} from '../../../../services/nuget/nugetCredentials';
+
+/** Never the real environment: an injected one (empty unless a test gives one) */
+const findCredential = (files: { path: string; content: string }[], sourceName: string, env: NodeJS.ProcessEnv = {}, platform: NodeJS.Platform = 'linux') =>
+    readCredential(files, sourceName, env, platform);
 import { feedHelp } from '../../../../services/nuget/feedHelp';
 
 const config = (credentials: string) => `<?xml version="1.0" encoding="utf-8"?>
@@ -279,5 +285,67 @@ describe('setClearTextPassword input handling', () => {
 </configuration>`;
         const result = setClearTextPassword(content, 'MyFeed', 'u$&x', 'tok');
         expect(findCredential([{ path: 'x', content: result }], 'MyFeed')).toMatchObject({ username: 'u$&x', password: 'tok' });
+    });
+});
+
+describe('environment variables in credentials, as NuGet reads them (#159)', () => {
+    const credentials = (username: string, password: string) => [{ path: '/repo/nuget.config', content: config(`    <My_x0020_Feed>
+      <add key="Username" value="${username}" />
+      <add key="ClearTextPassword" value="${password}" />
+    </My_x0020_Feed>`) }];
+
+    it('expands %NAME% like .NET ExpandEnvironmentVariables: set ones only, $NAME stays', () => {
+        const env = { AZDO_PAT: 'pat', USER_NAME: 'az', EMPTY: '' };
+        expect(expandEnvironmentVariables('%AZDO_PAT%', env, 'linux')).toBe('pat');
+        expect(expandEnvironmentVariables('a%USER_NAME%b%AZDO_PAT%c', env, 'linux')).toBe('aazbpatc');
+        expect(expandEnvironmentVariables('%MISSING%', env, 'linux')).toBe('%MISSING%');
+        expect(expandEnvironmentVariables('%MISSING%AZDO_PAT%', env, 'linux')).toBe('%MISSINGpat');
+        expect(expandEnvironmentVariables('%EMPTY%x', env, 'linux')).toBe('x');
+        expect(expandEnvironmentVariables('100%', env, 'linux')).toBe('100%');
+        expect(expandEnvironmentVariables('$AZDO_PAT ${AZDO_PAT}', env, 'linux')).toBe('$AZDO_PAT ${AZDO_PAT}');
+        // names are case-sensitive on Linux and macOS, not on Windows
+        expect(expandEnvironmentVariables('%azdo_pat%', env, 'linux')).toBe('%azdo_pat%');
+        expect(expandEnvironmentVariables('%azdo_pat%', env, 'win32')).toBe('pat');
+    });
+
+    it('expands the user name and the clear text password, and names the variables', () => {
+        expect(findCredential(credentials('%USER_NAME%', '%AZDO_PAT%'), 'My Feed', { AZDO_PAT: 'pat', USER_NAME: 'az' })).toEqual({
+            kind: 'clearText', file: '/repo/nuget.config', line: 9, username: 'az', password: 'pat',
+            passwordVariables: [{ name: 'AZDO_PAT', set: true }],
+        });
+    });
+
+    it('keeps an unset reference as written (as NuGet sends it) and says it is not set', () => {
+        expect(findCredential(credentials('az', '%AZDO_PAT%'), 'My Feed', {})).toMatchObject({
+            password: '%AZDO_PAT%', passwordVariables: [{ name: 'AZDO_PAT', set: false }],
+        });
+    });
+
+    it('a password without references has no variables', () => {
+        expect(findCredential(credentials('az', 'plain%text'), 'My Feed', { text: 'x' })).not.toHaveProperty('passwordVariables');
+    });
+
+    it('NuGetPackageSourceCredentials_<name> wins over every NuGet.Config, with the plain source name', () => {
+        const env = { 'NuGetPackageSourceCredentials_My Feed': 'Username=env;Password=from-env' };
+        expect(findCredential(credentials('az', 'in-file'), 'My Feed', env)).toEqual({
+            kind: 'environment', variable: 'NuGetPackageSourceCredentials_My Feed', username: 'env', password: 'from-env',
+        });
+        expect(credentialVariableName('My.Feed')).toBe('NuGetPackageSourceCredentials_My.Feed');
+    });
+
+    it('parses the variable as NuGet does: case-insensitive keys, ValidAuthenticationTypes, ; in the password', () => {
+        const read = (value: string) => findCredential([], 'Feed', { NuGetPackageSourceCredentials_Feed: value });
+        expect(read(' username=u; password=p;ValidAuthenticationTypes=basic ')).toMatchObject({ kind: 'environment', username: 'u', password: 'p' });
+        expect(read('Username=u;Password=a;b')).toMatchObject({ password: 'a;b' });
+        expect(read('Username=u;Password=')).toMatchObject({ kind: 'environment', password: '' });
+        // a value that does not match is ignored, and the config is used
+        expect(read('Password=p;Username=u')).toEqual({ kind: 'none' });
+        expect(read('')).toEqual({ kind: 'none' });
+    });
+
+    it('matches the variable name case-sensitively except on Windows', () => {
+        const env = { NUGETPACKAGESOURCECREDENTIALS_FEED: 'Username=u;Password=p' };
+        expect(findCredential([], 'Feed', env, 'linux')).toEqual({ kind: 'none' });
+        expect(findCredential([], 'Feed', env, 'win32')).toMatchObject({ kind: 'environment', password: 'p' });
     });
 });

@@ -5,6 +5,9 @@
 //   the commented token is never sent; a second visit is answered from the cache (no request reaches the feed); the cache files in the
 //   extension's global storage are named by hashes only (mode 600 in a 700 folder on Linux), and neither they nor the log at debug level hold
 //   the token; nuget.org by its V2 address (`https://www.nuget.org/api/v2/`) still finds packages (needs the network)
+// - token-variables (#159): a ClearTextPassword of `%SHINOBI_TEST_PAT%` and `NuGetPackageSourceCredentials_EnvFeed` (which wins over the file's
+//   credentials), given to VS Code and dotnet only: dotnet restore and Browse send the variables' values; once the feeds want another token
+//   the messages name the variables, offer no Enter New Token... and the NuGet.Config keeps the reference
 // - consolidate: Consolidate's Package source filter with two feeds: Select all and Consolidate act on the shown packages only
 // - mapping: Package Source Mapping (nuget.org `*`, the local feed `Company.*` and `Newtonsoft.Json`): the details name the mapped source, a local
 //   Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0 (nuget.org has 13.x), a package no pattern matches gets the NU1100
@@ -171,6 +174,74 @@ await part('token', async () => {
         await screenshotFailure(win);
         await app.close();
         feed.close();
+    }
+});
+
+await part('token-variables', async () => {
+    // #159: a ClearTextPassword of %VAR% and NuGetPackageSourceCredentials_<name> are used as NuGet uses them, and a rejected token kept in a
+    // variable is not overwritten. Both variables are given to VS Code (and dotnet) only, never set in this process for good.
+    const ws = prepareWorkspace({ 'shinobi.nuget.offerV3Migration': false });
+    isolateHome(ws);
+    writeApp(emptied(ws), [['Secret.Lib', '1.0.0'], ['Env.Lib', '1.0.0']]);
+    const varDir = join(ws.work, 'feed-var');
+    const envDir = join(ws.work, 'feed-env');
+    await packInto(ws.work, varDir, [['Secret.Lib', '1.0.0']]);
+    await packInto(ws.work, envDir, [['Env.Lib', '1.0.0']]);
+    const accepted = { var: basic('me', 'pat-from-var'), env: basic('envuser', 'pat-from-env') };
+    const varFeed = await startFeed(varDir, { authorize: req => req.headers.authorization === accepted.var });
+    const envFeed = await startFeed(envDir, { authorize: req => req.headers.authorization === accepted.env });
+    const nugetConfig = join(ws.folder, 'NuGet.Config');
+    writeFileSync(nugetConfig, config(
+        `    <add key="Secret" value="${varFeed.url}" allowInsecureConnections="true" />\n    <add key="EnvFeed" value="${envFeed.url}" allowInsecureConnections="true" />\n`,
+        '  <packageSourceCredentials>\n    <Secret>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="%SHINOBI_TEST_PAT%" />\n    </Secret>\n'
+        + '    <EnvFeed>\n      <add key="Username" value="file" />\n      <add key="ClearTextPassword" value="from-the-file" />\n    </EnvFeed>\n  </packageSourceCredentials>\n'));
+    const env = { SHINOBI_TEST_PAT: 'pat-from-var', NuGetPackageSourceCredentials_EnvFeed: 'Username=envuser;Password=pat-from-env' };
+
+    // dotnet restore with the same variables: what NuGet itself does with this config
+    Object.assign(process.env, env);
+    const restored = await sh(ws, 'dotnet restore Feeds.slnx --disable-build-servers').finally(() => { for (const name of Object.keys(env)) delete process.env[name]; });
+    check('dotnet restore uses %SHINOBI_TEST_PAT% and NuGetPackageSourceCredentials_EnvFeed', /Restored|up-to-date/i.test(restored) && !/error/i.test(restored), restored);
+
+    const { app, win } = await launch(ws, { env });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const manager = await openNuGetManager(win);
+        await openTab(win, manager, 'Browse');
+        await browseSource(win, manager, 'Secret');
+        await search(win, manager, 'Secret.Lib');
+        check('%VAR% in ClearTextPassword: Browse lists the feed\'s package', await until(win, () => listed(manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
+        check('the feed got the variable\'s value', varFeed.requests.some(r => r.authorization === accepted.var), JSON.stringify(varFeed.requests.slice(0, 5)));
+        check('never the reference itself', !varFeed.requests.some(r => r.authorization === basic('me', '%SHINOBI_TEST_PAT%')));
+        await browseSource(win, manager, 'EnvFeed');
+        await search(win, manager, 'Env.Lib');
+        check('NuGetPackageSourceCredentials_EnvFeed: Browse lists the feed\'s package', await until(win, () => listed(manager, 'Env.Lib'), 30), (await text(manager)).slice(0, 400));
+        check('the variable wins over the NuGet.Config credentials', envFeed.requests.some(r => r.authorization === accepted.env)
+            && !envFeed.requests.some(r => r.authorization === basic('file', 'from-the-file')), JSON.stringify(envFeed.requests.slice(0, 5)));
+
+        // The tokens expire: the messages name the variables and offer no new token to write over them
+        accepted.var = basic('me', 'rotated');
+        accepted.env = basic('envuser', 'rotated');
+        await clearToasts(win);
+        await browseSource(win, manager, 'Secret');
+        await manager.locator('span[title="Refresh"] button').click();
+        const fromVar = await notification(win, /Secret.*comes from the environment variable SHINOBI_TEST_PAT/);
+        check('a rejected %VAR% token: the message names the variable', !!fromVar, (await text(manager)).slice(0, 300));
+        check('and offers no Enter New Token...', !!fromVar && await fromVar.getByRole('button', { name: 'Enter New Token...' }).count() === 0
+            && await fromVar.getByRole('button', { name: 'Open NuGet.Config' }).count() > 0);
+        await clearToasts(win);
+        await browseSource(win, manager, 'EnvFeed');
+        await manager.locator('span[title="Refresh"] button').click();
+        const fromEnv = await notification(win, /EnvFeed.*environment variable NuGetPackageSourceCredentials_EnvFeed/);
+        check('a rejected NuGetPackageSourceCredentials_EnvFeed: the message names it', !!fromEnv, (await text(manager)).slice(0, 300));
+        check('and offers no Enter New Token...', !!fromEnv && await fromEnv.getByRole('button', { name: 'Enter New Token...' }).count() === 0);
+        const kept = readText(nugetConfig);
+        check('the NuGet.Config still has %SHINOBI_TEST_PAT% and the file\'s own password', /value="%SHINOBI_TEST_PAT%"/.test(kept) && /value="from-the-file"/.test(kept), kept);
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+        varFeed.close();
+        envFeed.close();
     }
 });
 
