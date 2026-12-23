@@ -5,15 +5,68 @@
 // Test audit 1.6: New profile twice names them FolderProfile and FolderProfile1; every setting of the second through the real form (Configuration
 // Debug, Target location, ReadyToRun with a runtime, Trim only with self-contained, Delete existing files) is written into the .pubxml, the summary
 // shows it, Publish puts the files into that folder in Debug and deletes a file that was there; Open .pubxml opens it; a profile of another
-// target (Azure App Service, made in Visual Studio) shows its note and no Publish button.
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+// target (FTP, made in Visual Studio) shows its note and no Publish button.
+// 1.7, Azure App Service against a local stand-in for ARM and Kudu (SHINOBI_AZURE_ARM_URL, SHINOBI_AZURE_KUDU_URL) and a stand-in `az` first in
+// PATH (the Azure CLI's sign-in): a Web Deploy profile made in Visual Studio (Windows app, ResourceId) publishes: dotnet publish, the zip with
+// Shop.Web.dll goes to the app's Kudu with the CLI's token, "Published to <site>. Open site" and the site opens (LaunchSiteAfterPublish); New
+// profile > Azure App Service lists the subscription's apps, Finish writes Visual Studio's Zip Deploy profile (no user name or password), which
+// publishes too; a deployment Kudu refuses (403) says which role is missing.
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
 const profiles = join(ws.folder, 'src/Shop.Web/Properties/PublishProfiles');
-const { app, win } = await launch(ws);
+
+// Azure: ARM and Kudu on one local server; what Kudu received is kept
+const SUB = '6f1c2d3e-0000-4000-8000-00000000aaaa';
+const siteId = (group, name) => `/subscriptions/${SUB}/resourceGroups/${group}/providers/Microsoft.Web/sites/${name}`;
+const sites = {
+    shop: { id: siteId('shop-rg', 'shop'), name: 'shop', kind: 'app,linux', location: 'West Europe', properties: { resourceGroup: 'shop-rg', defaultHostName: 'shop.azurewebsites.net', hostNameSslStates: [{ name: 'shop.azurewebsites.net', hostType: 'Standard' }, { name: 'shop.scm.azurewebsites.net', hostType: 'Repository' }] } },
+    shopwin: { id: siteId('legacy-rg', 'shopwin'), name: 'shopwin', kind: 'app', location: 'West Europe', properties: { resourceGroup: 'legacy-rg', defaultHostName: 'shopwin.azurewebsites.net', hostNameSslStates: [{ name: 'shopwin.scm.azurewebsites.net', hostType: 'Repository' }] } },
+    func: { id: siteId('shop-rg', 'func'), name: 'func', kind: 'functionapp,linux', properties: { resourceGroup: 'shop-rg', defaultHostName: 'func.azurewebsites.net' } },
+};
+const kudu = { uploads: [], refuse: false, polls: 0 };
+const fake = await startServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const json = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
+    if (url.pathname === '/arm/subscriptions') return json(200, { value: [{ subscriptionId: SUB, displayName: 'Contoso Production', state: 'Enabled', tenantId: 't' }] });
+    if (url.pathname === `/arm/subscriptions/${SUB}/providers/Microsoft.Web/sites`) return json(200, { value: Object.values(sites) });
+    const site = Object.values(sites).find(s => url.pathname === `/arm${s.id}`);
+    if (site) return json(200, site);
+    const deploy = /^\/kudu\/([^/]+)\/api\/zipdeploy$/.exec(url.pathname);
+    if (deploy && req.method === 'POST') {
+        const chunks = [];
+        req.on('data', chunk => chunks.push(chunk));
+        req.on('end', () => {
+            kudu.uploads.push({ host: deploy[1], query: url.search, authorization: req.headers.authorization, type: req.headers['content-type'], body: Buffer.concat(chunks) });
+            if (kudu.refuse) return json(403, { Message: 'Authorization failed for this request.' });
+            kudu.polls = 0;
+            json(202, {}, { Location: `${fake.url}/kudu/${deploy[1]}/api/deployments/latest` });
+        });
+        return;
+    }
+    if (/^\/kudu\/[^/]+\/api\/deployments\/latest$/.test(url.pathname)) {
+        return ++kudu.polls < 2 ? json(202, { complete: false, status: 1, progress: 'Extracting the zip' }) : json(200, { complete: true, status: 4, status_text: '' });
+    }
+    json(404, { error: { code: 'NotFound', message: `no ${url.pathname}` } });
+});
+// The Azure CLI's stand-in (signed in, a token whose upn names the account) and a browser stand-in that writes down the URLs it gets
+const fakeBin = mkdtempSync(join(tmpdir(), 'shinobi-fake-az-'));
+const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ upn: 'tester@contoso.com' })).toString('base64url')}.sig`;
+writeFileSync(join(fakeBin, 'az'), `#!/bin/sh\necho '${JSON.stringify({ accessToken: token, subscription: SUB, tenant: 't', tokenType: 'Bearer' })}'\n`, { mode: 0o755 });
+const openedLog = join(fakeBin, 'opened-urls.log');
+writeFileSync(join(fakeBin, 'xdg-open'), `#!/bin/sh\necho "$@" >> '${openedLog}'\n`, { mode: 0o755 });
+process.env.PATH = `${fakeBin}:${process.env.PATH}`;
+process.env.BROWSER = join(fakeBin, 'xdg-open');
+const opened = () => existsSync(openedLog) ? readFileSync(openedLog, 'utf8') : '';
+/** The names in a zip (unzip -Z1) */
+const zipNames = body => { const file = join(fakeBin, 'upload.zip'); writeFileSync(file, body); return execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).split('\n').filter(Boolean); };
+
+const { app, win } = await launch(ws, { env: { SHINOBI_AZURE_ARM_URL: `${fake.url}/arm`, SHINOBI_AZURE_KUDU_URL: `${fake.url}/kudu/{host}` } });
 try {
     const tree = await openSolutionExplorer(win);
     const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
@@ -27,6 +80,12 @@ try {
     };
     const body = async () => (await panel.locator('body').innerText()).replace(/\s+/g, ' ');
     const pick = async (id, option) => { await panel.locator(`#${id}`).click(); await panel.getByRole('option', { name: option, exact: true }).click(); await win.waitForTimeout(400); }; // deliberate: lets the option list close after a pick (input); the checks after a pick wait for their state
+    const openSite = async (name, url) => {
+        const ask = await modal(win, 20);
+        check(name, !!ask && ask.text.includes(url), ask?.text);
+        if (ask) await ask.press('Open');
+    };
+    const selectProfile = async name => { await panel.locator('[aria-label="Publish profile"]').first().click(); await panel.getByRole('option', { name, exact: true }).click(); };
 
     await part('folder profile', async () => {
         check('Publish... opens the tab', !!await open());
@@ -154,16 +213,17 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
     });
 
     await part('a profile of another target', async () => {
-        writeFileSync(join(profiles, 'ShopAzure.pubxml'), `<?xml version="1.0" encoding="utf-8"?>
+        mkdirSync(profiles, { recursive: true });
+        writeFileSync(join(profiles, 'ShopFtp.pubxml'), `<?xml version="1.0" encoding="utf-8"?>
 <Project>
   <PropertyGroup>
-    <WebPublishMethod>MSDeploy</WebPublishMethod>
-    <PublishProvider>AzureWebSite</PublishProvider>
+    <WebPublishMethod>FTP</WebPublishMethod>
     <LastUsedBuildConfiguration>Release</LastUsedBuildConfiguration>
-    <SiteUrlToLaunchAfterPublish>https://shop.azurewebsites.net</SiteUrlToLaunchAfterPublish>
-    <MSDeployServiceURL>shop.scm.azurewebsites.net:443</MSDeployServiceURL>
-    <DeployIisAppPath>shop</DeployIisAppPath>
-    <_TargetId>AzureWebApp</_TargetId>
+    <PublishUrl>ftp://ftp.contoso.com/site/wwwroot</PublishUrl>
+    <FtpPassiveMode>True</FtpPassiveMode>
+    <FtpSitePath />
+    <UserName>deploy</UserName>
+    <_SavePWD>True</_SavePWD>
   </PropertyGroup>
 </Project>
 `);
@@ -171,9 +231,103 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         await closeActiveEditor(win);
         await closeActiveEditor(win);
         await open();
-        await panel.locator('[aria-label="Publish profile"]').first().click();
-        await panel.getByRole('option', { name: 'ShopAzure', exact: true }).click();
-        check('the profile of another target says it is not supported yet and that Visual Studio can publish it', await until(async () => /This profile publishes with .*which is not supported yet\. Visual Studio can publish it\./.test(await body()), 15), (await body()).slice(0, 500));
+        await selectProfile('ShopFtp');
+        check('the profile of another target says it is not supported yet and that Visual Studio can publish it', await until(async () => /This profile publishes with FTP \(FTP or IIS\), which is not supported yet\. Visual Studio can publish it\./.test(await body()), 15), (await body()).slice(0, 500));
         check('and its Publish button is off', await panel.getByRole('button', { name: 'Publish', exact: true }).isDisabled());
     });
-} finally { await app.close(); }
+
+    await part('an Azure App Service profile made in Visual Studio', async () => {
+        mkdirSync(profiles, { recursive: true });
+        // Visual Studio 2022, Publish > Azure > Azure App Service (Windows): Web Deploy, which needs msdeploy.exe and the password in .pubxml.user
+        writeFileSync(join(profiles, 'shopwin - Web Deploy.pubxml'), `<?xml version="1.0" encoding="utf-8"?>
+<!--
+https://go.microsoft.com/fwlink/?LinkID=208121.
+-->
+<Project>
+  <PropertyGroup>
+    <WebPublishMethod>MSDeploy</WebPublishMethod>
+    <ResourceId>${sites.shopwin.id}</ResourceId>
+    <ResourceGroup>legacy-rg</ResourceGroup>
+    <PublishProvider>AzureWebSite</PublishProvider>
+    <LastUsedBuildConfiguration>Release</LastUsedBuildConfiguration>
+    <LastUsedPlatform>Any CPU</LastUsedPlatform>
+    <SiteUrlToLaunchAfterPublish>https://shopwin.azurewebsites.net</SiteUrlToLaunchAfterPublish>
+    <LaunchSiteAfterPublish>true</LaunchSiteAfterPublish>
+    <ExcludeApp_Data>false</ExcludeApp_Data>
+    <ProjectGuid>6d4b1c8e-0000-4000-8000-000000000001</ProjectGuid>
+    <MSDeployServiceURL>shopwin.scm.azurewebsites.net:443</MSDeployServiceURL>
+    <DeployIisAppPath>shopwin</DeployIisAppPath>
+    <RemoteSitePhysicalPath />
+    <SkipExtraFilesOnServer>true</SkipExtraFilesOnServer>
+    <MSDeployPublishMethod>WMSVC</MSDeployPublishMethod>
+    <EnableMSDeployBackup>true</EnableMSDeployBackup>
+    <EnableMsDeployAppOffline>true</EnableMsDeployAppOffline>
+    <UserName>$shopwin</UserName>
+    <_SavePWD>true</_SavePWD>
+    <_DestinationType>AzureWebSite</_DestinationType>
+    <InstallAspNetCoreSiteExtension>false</InstallAspNetCoreSiteExtension>
+  </PropertyGroup>
+</Project>
+`);
+        await closeActiveEditor(win);
+        await open();
+        await selectProfile('shopwin - Web Deploy');
+        await checkEventually('the summary names the Windows app, its group and Zip deploy', body,
+            text => /Target Azure App Service \(Windows\)/.test(text) && /App shopwin/.test(text) && /Resource group legacy-rg/.test(text) && /Deploy with Zip deploy \(the profile names Web Deploy/.test(text),
+            { timeout: 15000, detail: text => text.slice(0, 600) });
+        check('its Publish button is on', !await panel.getByRole('button', { name: 'Publish', exact: true }).isDisabled());
+        const before = kudu.uploads.length;
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check('Publish ends with "Published to https://shopwin.azurewebsites.net. Open site"', await until(async () => /Published to https:\/\/shopwin\.azurewebsites\.net\. Open site/.test(await body()), 300), (await body()).slice(0, 500));
+        const upload = kudu.uploads[before];
+        check('Kudu of shopwin got one zip deploy (async)', kudu.uploads.length === before + 1 && upload?.host === 'shopwin.scm.azurewebsites.net' && upload.query === '?isAsync=true' && upload.type === 'application/zip',
+            JSON.stringify(kudu.uploads.map(u => ({ host: u.host, query: u.query, type: u.type }))));
+        check('with the Azure CLI\'s token', upload?.authorization === `Bearer ${token}`, upload?.authorization);
+        const names = upload ? zipNames(upload.body) : [];
+        check('the zip holds the published app at its root (Shop.Web.dll, web.config, wwwroot/)', names.includes('Shop.Web.dll') && names.includes('web.config') && names.some(n => n.startsWith('wwwroot/')), names.slice(0, 20).join(', '));
+        // VS Code asks before it opens a site outside its trusted domains (link protection)
+        await openSite('LaunchSiteAfterPublish: VS Code asks to open the site', 'https://shopwin.azurewebsites.net');
+        check('and the site opened in the browser', await until(() => opened().includes('https://shopwin.azurewebsites.net'), 15), opened());
+        const terminal = await terminalText(win);
+        check('the build is in the terminal, as a folder publish (no msdeploy)', /WebPublishMethod=FileSystem/.test(terminal) && !/msdeploy/i.test(terminal), terminal.slice(-600));
+        check('no temporary publish folder is left', !readdirSync(tmpdir()).some(name => name.startsWith('shinobi-publish-')), readdirSync(tmpdir()).filter(name => name.startsWith('shinobi-')).join(', '));
+    });
+
+    await part('a new Azure App Service profile', async () => {
+        if (!panel) await open();
+        await panel.getByRole('button', { name: 'New profile' }).click();
+        await pick('new-target', 'Azure App Service');
+        await checkEventually('it signs in with the Azure CLI by itself and names the account', body, text => /Signed in as tester@contoso\.com \(Azure CLI\)\./.test(text), { timeout: 30000, detail: text => text.slice(0, 600) });
+        await checkEventually('it lists the subscription and the first Linux app (Function apps left out)', body,
+            text => /Subscription Contoso Production/.test(text) && /Resource group shop-rg/.test(text) && /App shop\b/.test(text), { timeout: 30000, detail: text => text.slice(0, 800) });
+        await panel.locator('#azure-app').click();
+        const offered = await panel.getByRole('option').allInnerTexts();
+        check('the app list has shop only (not func, not the Windows app)', JSON.stringify(offered) === JSON.stringify(['shop']), JSON.stringify(offered));
+        await panel.getByRole('option', { name: 'shop', exact: true }).click();
+        await panel.getByRole('button', { name: 'Finish' }).click();
+        const file = join(profiles, 'shop - Zip Deploy.pubxml');
+        check('Finish writes "shop - Zip Deploy.pubxml"', await until(() => existsSync(file) && readText(file).includes('</Project>'), 20), readdirSync(profiles).join(', '));
+        const xml = readText(file);
+        check('as Visual Studio writes it: ZipDeploy, IsLinux, the ResourceId, the site URL, no user name or password',
+            xml.includes('<WebPublishMethod>ZipDeploy</WebPublishMethod>') && xml.includes('<IsLinux>true</IsLinux>') && xml.includes(`<ResourceId>${sites.shop.id}</ResourceId>`)
+            && xml.includes('<SiteUrlToLaunchAfterPublish>https://shop.azurewebsites.net</SiteUrlToLaunchAfterPublish>') && !/UserName|_SavePWD|Password/.test(xml), xml);
+        await checkEventually('the new profile is selected, with its summary', body, text => /Target Azure App Service \(Linux\)/.test(text) && /Deploy with Zip deploy\b/.test(text), { timeout: 15000, detail: text => text.slice(0, 600) });
+        const before = kudu.uploads.length;
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check('and it publishes to shop', await until(async () => /Published to https:\/\/shop\.azurewebsites\.net\. Open site/.test(await body()), 300), (await body()).slice(0, 500));
+        check('to shop\'s Kudu', kudu.uploads[before]?.host === 'shop.scm.azurewebsites.net', JSON.stringify(kudu.uploads.map(u => u.host)));
+        await openSite('the site of the new profile opens after the publish', 'https://shop.azurewebsites.net');
+        await panel.getByText('Open site', { exact: true }).click();
+        await openSite('Open site asks to open it again', 'https://shop.azurewebsites.net');
+        check('Open site opens it', await until(() => opened().split('\n').filter(line => line.includes('https://shop.azurewebsites.net')).length >= 2, 15), opened());
+    });
+
+    await part('a deployment Kudu refuses', async () => {
+        if (!panel) await open();
+        await selectProfile('shop - Zip Deploy');
+        kudu.refuse = true;
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check('the tab says Azure refused it and which role deploying needs', await until(async () => /Azure refused it: Authorization failed for this request\. Deploying needs the Website Contributor or Contributor role on the app\./.test(await body()), 300), (await body()).slice(0, 500));
+        kudu.refuse = false;
+    });
+} finally { await app.close(); fake.close(); }
