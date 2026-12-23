@@ -9,8 +9,7 @@ export { localSourcePath } from './localSourcePath';
 
 /**
  * A local folder (or UNC share) as a package source, as Visual Studio reads one: the `.nupkg` files of the flat layout (`*.nupkg` in the
- * folder), of `<id>/<id>.<version>.nupkg` and of the hierarchical layout `nuget add` and `dotnet nuget push` create
- * (`<id>/<version>/<id>.<version>.nupkg`). Id, version and metadata come from each package's nuspec, not from the file names.
+ * folder, and `<id>/<id>.<version>.nupkg`) or of the hierarchical layout `nuget add` creates (`<id>/<version>/<id>.<version>.nupkg`). Id, version and metadata come from each package's nuspec, not from the file names.
  */
 
 /** A package file of a folder source */
@@ -52,21 +51,25 @@ async function entries(dir: string): Promise<fs.Dirent[]> {
     }
 }
 
-/** The `.nupkg` files of the folder: in it, one folder down and two folders down */
+/**
+ * The `.nupkg` files of the folder, as NuGet's restore reads them: a folder with `.nupkg` files directly in it is a flat feed (those and
+ * the ones in `<id>/` folders); otherwise it is the hierarchical `<id>/<version>/` one. NuGet does not mix them: in a flat feed a package
+ * in `<id>/<version>/` is not found by restore, so it is not listed here either.
+ */
 async function packageFiles(dir: string): Promise<string[]> {
-    const files: string[] = [];
-    const walk = async (folder: string, depth: number) => {
-        for (const entry of await entries(folder)) {
-            const full = path.join(folder, entry.name);
-            if (entry.isFile() && isPackageFile(entry.name)) {
-                files.push(full);
-            } else if (entry.isDirectory() && depth < 2 && !entry.name.startsWith('.')) {
-                await walk(full, depth + 1);
-            }
-        }
-    };
-    await walk(dir, 0);
-    return files;
+    const root = await entries(dir);
+    const folders = root.filter(entry => entry.isDirectory() && !entry.name.startsWith('.')).map(entry => path.join(dir, entry.name));
+    const files = (folder: string, found: fs.Dirent[]) => found.filter(entry => entry.isFile() && isPackageFile(entry.name)).map(entry => path.join(folder, entry.name));
+    const flat = files(dir, root);
+    const below = await Promise.all(folders.map(async folder => ({ folder, found: await entries(folder) })));
+    const byId = below.flatMap(({ folder, found }) => files(folder, found));
+    if (flat.length > 0) {
+        return [...flat, ...byId];
+    }
+    const versions = below.flatMap(({ folder, found }) => found.filter(entry => entry.isDirectory()).map(entry => path.join(folder, entry.name)));
+    const hierarchical = (await Promise.all(versions.map(async folder => files(folder, await entries(folder))))).flat();
+    // Like NuGet: the hierarchical layout when it has packages, otherwise the <id>/ folders of a flat one
+    return hierarchical.length > 0 ? hierarchical : byId;
 }
 
 const nameInPackage = (entry: string) => {

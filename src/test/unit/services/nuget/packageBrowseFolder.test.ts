@@ -26,7 +26,7 @@ beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'browse-folder-'));
     feedDir = path.join(root, 'feed');
     writePackage(feedDir, { id: 'Contoso.Core', version: '1.0.0', description: 'Core helpers' });
-    writePackage(feedDir, { id: 'Contoso.Core', version: '1.1.0', description: 'Core helpers' }, 'hierarchical');
+    writePackage(path.join(feedDir, 'Contoso.Core'), { id: 'Contoso.Core', version: '1.1.0', description: 'Core helpers' });
     writePackage(feedDir, { id: 'Serilog', version: '99.0.0', description: 'A local Serilog' });
     clearFolderCaches();
     await NuGetV3Service.clearCaches();
@@ -82,7 +82,7 @@ describe('the details of a package from a local folder source (Installed, Update
     it('see a version dropped into the folder after Refresh', async () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([folder()]);
         expect((await PackageBrowseService.getPackageDetails('Contoso.Core'))?.versions).toEqual(['1.1.0', '1.0.0']);
-        writePackage(feedDir, { id: 'Contoso.Core', version: '1.2.0' }, 'hierarchical');
+        writePackage(feedDir, { id: 'Contoso.Core', version: '1.2.0' });
         await NuGetV3Service.clearCaches();
         expect((await PackageBrowseService.getPackageDetails('Contoso.Core'))?.versions).toEqual(['1.2.0', '1.1.0', '1.0.0']);
     });

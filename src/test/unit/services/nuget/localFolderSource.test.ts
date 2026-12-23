@@ -13,7 +13,7 @@ afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-/** A feed with both layouts: Contoso.Core flat (1.0.0, 1.1.0, 2.0.0-beta.1), Contoso.Data hierarchical (3.0.0), a symbols package */
+/** A flat feed: Contoso.Core (1.0.0, 1.1.0, 2.0.0-beta.1), Contoso.Data (3.0.0) in its <id>/ folder, a symbols package */
 function feed(): string {
     const dir = path.join(root, 'feed');
     writePackage(dir, { id: 'Contoso.Core', version: '1.0.0', description: 'Core helpers', tags: 'helpers core' });
@@ -23,7 +23,7 @@ function feed(): string {
         files: [{ name: 'images/icon.png', data: PNG }, { name: 'docs/README.md', data: '# Contoso.Core\n\nRead me.' }],
     });
     writePackage(dir, { id: 'Contoso.Core', version: '2.0.0-beta.1', description: 'Core helpers, preview' });
-    writePackage(dir, { id: 'Contoso.Data', version: '3.0.0', description: 'Data access', title: 'Contoso Data' }, 'hierarchical');
+    writePackage(path.join(dir, 'Contoso.Data'), { id: 'Contoso.Data', version: '3.0.0', description: 'Data access', title: 'Contoso Data' });
     fs.writeFileSync(path.join(dir, 'Contoso.Core.1.1.0.symbols.nupkg'), 'symbols');
     fs.writeFileSync(path.join(dir, 'Contoso.Core.1.1.0.snupkg'), 'symbols');
     fs.writeFileSync(path.join(dir, 'readme.txt'), 'not a package');
@@ -31,9 +31,24 @@ function feed(): string {
 }
 
 describe('the packages of a local folder source', () => {
-    it('lists the flat and the hierarchical layout, without symbols packages', async () => {
+    it('lists a flat folder (and its <id>/ folders), without symbols packages', async () => {
         const list = await folderPackages(feed());
         expect(list.map(entry => `${entry.id} ${entry.version}`).sort()).toEqual(['Contoso.Core 1.0.0', 'Contoso.Core 1.1.0', 'Contoso.Core 2.0.0-beta.1', 'Contoso.Data 3.0.0']);
+    });
+
+    it('lists the hierarchical <id>/<version>/ layout of nuget add', async () => {
+        const dir = path.join(root, 'v3');
+        writePackage(dir, { id: 'Contoso.Core', version: '1.0.0' }, 'hierarchical');
+        writePackage(dir, { id: 'Contoso.Core', version: '1.1.0' }, 'hierarchical');
+        writePackage(dir, { id: 'Contoso.Data', version: '3.0.0' }, 'hierarchical');
+        expect((await folderPackages(dir)).map(entry => `${entry.id} ${entry.version}`).sort()).toEqual(['Contoso.Core 1.0.0', 'Contoso.Core 1.1.0', 'Contoso.Data 3.0.0']);
+    });
+
+    it('does not mix the layouts, as NuGet\'s restore does not: with .nupkg files at the top, <id>/<version>/ packages are not found', async () => {
+        const dir = path.join(root, 'mixed');
+        writePackage(dir, { id: 'Flat.One', version: '1.0.0' });
+        writePackage(dir, { id: 'Deep.One', version: '1.0.0' }, 'hierarchical');
+        expect((await folderPackages(dir)).map(entry => entry.id)).toEqual(['Flat.One']);
     });
 
     it('also reads <id>/<id>.<version>.nupkg (one folder per package)', async () => {
@@ -56,7 +71,7 @@ describe('the packages of a local folder source', () => {
     it('sees a version dropped into the folder once the caches are cleared (Refresh)', async () => {
         const dir = feed();
         expect((await folderPackages(dir)).length).toBe(4);
-        writePackage(dir, { id: 'Contoso.Data', version: '3.1.0' }, 'hierarchical');
+        writePackage(dir, { id: 'Contoso.Data', version: '3.1.0' });
         clearFolderCaches();
         expect((await folderPackages(dir)).length).toBe(5);
     });

@@ -14,7 +14,7 @@
 //   prerelease; descriptions with umlauts and CJK (sent in small pieces) show whole; VS Code in German (LANG, DOTNET_CLI_UI_LANGUAGE) opened at
 //   the repository root with the solution and its nuget.config in src/
 // - folder: local folders as package sources, as Visual Studio lists them: a relative `packages` folder in the solution's nuget.config with
-//   a package in the <id>/<version>/ layout and a flat .nupkg, plus a disabled folder: Browse (the folder
+//   a package in the <id>/<version>/ layout, a flat folder and a disabled one: Browse (the folder
 //   chosen, and All) lists them and not the disabled folder's, the details show description and authors, the icon and the README from the
 //   package, Install writes the reference and the project builds from the folder, a newer version `dotnet nuget push`ed into it (in its
 //   layout) shows in Updates after
@@ -455,15 +455,18 @@ await part('folder', async () => {
     const built = join(ws.work, 'built');
     await packForFolder(ws.work, built, [['Contoso.Local', '1.0.0'], ['Contoso.Local', '1.1.0'], ['Contoso.Flat', '2.0.0'], ['Contoso.Archived', '1.0.0']]);
     // `packages` next to the nuget.config (relative, as NuGet resolves it): Contoso.Local in the <id>/<version>/ layout `nuget add` writes
-    // (`dotnet nuget push` into an empty folder writes a flat file; into this one it follows the layout, below), Contoso.Flat flat beside it
+    // (`dotnet nuget push` into an empty folder writes a flat file; into this one it follows the layout, below). A folder is one layout or the
+    // other (NuGet reads a folder with .nupkg files at the top as flat and does not find the <id>/<version>/ ones): Contoso.Flat in its own
     const feedDir = join(dir, 'packages');
     mkdirSync(join(feedDir, 'contoso.local', '1.0.0'), { recursive: true });
     copyFileSync(join(built, 'Contoso.Local.1.0.0.nupkg'), join(feedDir, 'contoso.local', '1.0.0', 'contoso.local.1.0.0.nupkg'));
-    copyFileSync(join(built, 'Contoso.Flat.2.0.0.nupkg'), join(feedDir, 'Contoso.Flat.2.0.0.nupkg'));
+    const flatDir = join(ws.work, 'flat');
+    mkdirSync(flatDir, { recursive: true });
+    copyFileSync(join(built, 'Contoso.Flat.2.0.0.nupkg'), join(flatDir, 'Contoso.Flat.2.0.0.nupkg'));
     const archive = join(ws.work, 'archive');
     mkdirSync(archive, { recursive: true });
     copyFileSync(join(built, 'Contoso.Archived.1.0.0.nupkg'), join(archive, 'Contoso.Archived.1.0.0.nupkg'));
-    writeFileSync(join(dir, 'nuget.config'), config(`    <add key="Local" value="packages" />\n    <add key="Archive" value="${archive}" />\n`,
+    writeFileSync(join(dir, 'nuget.config'), config(`    <add key="Local" value="packages" />\n    <add key="Flat" value="${flatDir}" />\n    <add key="Archive" value="${archive}" />\n`,
         '  <disabledPackageSources>\n    <add key="Archive" value="true" />\n  </disabledPackageSources>\n'));
     writeFileSync(join(dir, 'App', 'Use.cs'), 'namespace App; public class Use { public object Make() => new global::FromFolder(); }\n');
     const { app, win } = await launch(ws);
@@ -476,8 +479,8 @@ await part('folder', async () => {
         await openTab(win, manager, 'Browse');
         await browseSource(win, manager, 'Local');
         await search(win, manager, 'Contoso');
-        check('Browse with the folder chosen lists the pushed and the flat package', await until(win, async () => await listed(manager, 'Contoso.Local') && await listed(manager, 'Contoso.Flat'), 30), (await text(manager)).slice(0, 400));
-        check('and not the disabled folder\'s', !(await listed(manager, 'Contoso.Archived')));
+        check('Browse with the folder chosen lists its package (<id>/<version>/ layout)', await until(win, () => listed(manager, 'Contoso.Local'), 30), (await text(manager)).slice(0, 400));
+        check('and not those of the other folders', !(await listed(manager, 'Contoso.Flat')) && !(await listed(manager, 'Contoso.Archived')));
         await selectPackage(win, manager, 'Contoso.Local');
         const details = await detailsText(manager);
         check('the details show the description and authors from the package', /A package of the local folder/.test(details) && /Folder Author/.test(details), details.slice(0, 400));
@@ -507,7 +510,9 @@ await part('folder', async () => {
         await openTab(win, manager, 'Browse');
         await browseSource(win, manager, 'All');
         await search(win, manager, 'Contoso.Flat');
-        check('Browse under All lists the folder\'s Contoso.Flat', await until(win, () => listed(manager, 'Contoso.Flat'), 30), (await text(manager)).slice(0, 400));
+        check('Browse under All lists the flat folder\'s Contoso.Flat', await until(win, () => listed(manager, 'Contoso.Flat'), 30), (await text(manager)).slice(0, 400));
+        await search(win, manager, 'Contoso');
+        check('and not the disabled folder\'s Contoso.Archived', await until(win, () => listed(manager, 'Contoso.Local'), 30) && !(await listed(manager, 'Contoso.Archived')), (await text(manager)).slice(0, 400));
 
         // The Sources tab: Browse... picks a folder (the simple dialog), Add saves it to the user's NuGet.Config
         await manager.getByRole('tab', { name: 'Sources', exact: true }).click();
@@ -523,7 +528,15 @@ await part('folder', async () => {
         await button(manager, 'Add').click();
         const userConfig = userNuGetConfig(home);
         check('Add saves the folder to the user\'s NuGet.Config', await until(win, async () => existsSync(userConfig) && readText(userConfig).includes(picked), 60), existsSync(userConfig) ? readText(userConfig) : 'no user NuGet.Config');
-        check('and the Sources tab lists it', await until(win, async () => /Picked/.test(await text(manager)), 30), (await text(manager)).slice(0, 400));
+        // The solution's nuget.config clears the other configs' sources (<clear />): the user's source does not apply here, as in NuGet; before the
+        // fix dotnet wrote it into that nuget.config instead
+        check('and not into the solution\'s nuget.config', !readText(join(dir, 'nuget.config')).includes(picked), readText(join(dir, 'nuget.config')));
+        await manager.getByPlaceholder('Name', { exact: true }).fill('Picked Here');
+        await manager.getByPlaceholder(/index\.json or a folder/).fill(picked);
+        await manager.getByLabel('Where to save the source').click();
+        await manager.getByRole('option', { name: "The solution's nuget.config" }).click();
+        await button(manager, 'Add').click();
+        check('Add to the solution\'s nuget.config: the Sources tab lists it', await until(win, async () => /Picked Here/.test(await text(manager)), 30), (await text(manager)).slice(0, 600));
     } finally {
         await screenshotFailure(win);
         await app.close();
