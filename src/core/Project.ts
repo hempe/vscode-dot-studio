@@ -188,6 +188,11 @@ export class Project {
 
     /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
     /** Neither started nor a test project: what Pack makes a NuGet package of */
+    /** Whether the project builds an executable (OutputType Exe or WinExe, the web SDK...), test projects included (an MTP test project is one) */
+    get hasExecutableOutput(): boolean {
+        return this._isExecutable;
+    }
+
     get isLibrary(): boolean {
         return !this._isExecutable && !this._isTestProject;
     }

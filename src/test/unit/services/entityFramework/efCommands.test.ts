@@ -97,6 +97,16 @@ describe('runEfAction', () => {
         expect(asked[1]).toContain('Remove the last migration of Web');
     });
 
+    it("uses the solution's startup project for a project that can start too, as Visual Studio's Package Manager Console (#135)", async () => {
+        await runEfAction('updateDatabase', '/w/Api/Api.csproj', deps({ isExecutable: () => true }));
+        expect(calls).toEqual(['run Update Database (Api) in /w/Api: ef database update --project /w/Api/Api.csproj --startup-project /w/Web/Web.csproj']);
+    });
+
+    it('a library that is the startup project itself is its own startup project (#135)', async () => {
+        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ solutionStartup: () => '/w/Data/Data.csproj' }));
+        expect(calls).toEqual(['run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj']);
+    });
+
     it('says a startup project is needed when the project cannot start and none is set', async () => {
         await runEfAction('updateDatabase', '/w/Data/Data.csproj', deps({ solutionStartup: () => null }));
         expect(calls).toHaveLength(1);

@@ -30,7 +30,10 @@ export interface StartupProfileEntry {
 export interface StartupProjectsState {
     /** Every project of the solution, in solution order */
     projects: StartupProjectInfo[];
-    /** The paths of the projects that can be started (the "Single startup project" dropdown) */
+    /**
+     * The paths of the projects that can be the startup project (the "Single startup project" dropdown): every loaded .NET project, as in
+     * Visual Studio, libraries too (F5 then says they cannot be started directly)
+     */
     startable: string[];
     /** The path of the single startup project (the remembered one while a profile is active) */
     singleProject?: string;

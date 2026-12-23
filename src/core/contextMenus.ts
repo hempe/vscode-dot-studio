@@ -36,6 +36,12 @@ export const STARTUP_PROJECT = 'startup';
 export const STARTUP_PROJECT_WITH_PROFILES = 'startupWithProfiles';
 /** `contextValue` of class libraries, which can be packed into a NuGet package */
 export const LIBRARY_PROJECT = 'library';
+/** `contextValue` of a class library that is the startup project (Visual Studio lets any project be it; F5 then refuses to start it) */
+export const STARTUP_LIBRARY = 'startupLibrary';
+/** `contextValue` of a loaded .NET project that is neither an application nor a library (a test project): it can be the startup project */
+export const NOT_STARTABLE_PROJECT = 'notStartable';
+/** `contextValue` of such a project that is the startup project */
+export const STARTUP_NOT_STARTABLE = 'startupNotStartable';
 /** `contextValue` of projects the user unloaded: their menu has no build, add or run items */
 export const UNLOADED_PROJECT = 'unloaded';
 /** A project whose file is missing on disk (Visual Studio: "unavailable") */
@@ -115,7 +121,7 @@ export const menuCommands = {
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
-    setStartupProject: { title: 'Set as Startup Project', description: 'Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`.' },
+    setStartupProject: { title: 'Set as Startup Project', description: "Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing." },
     chooseLaunchProfile: { title: 'Set Launch Profile...', description: 'Picks another launch profile (`Properties/launchSettings.json`) of the startup project.' },
     openLaunchSettings: { title: 'Open Launch Settings', description: "Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none." },
     addAspireOrchestratorSupport: { title: '.NET Aspire Orchestrator Support...', description: "Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project." },
@@ -296,7 +302,8 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
         ['properties'], // last, as in Visual Studio
     ],
-    // Only projects that can be started; libraries and test projects can't be.
+    // Launch settings and Debug only on projects that can be started; libraries and test projects can't be.
+    // Set as Startup Project on every project but the startup project, as in Visual Studio (F5 refuses a library, #135).
     // The empty groups keep the items in their slot in the project menu.
     [`project.${EXECUTABLE_PROJECT}`]: [
         [], [], [],
@@ -312,8 +319,19 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     // Libraries can be packed; the empty groups keep the item in its slot in the project menu
     [`project.${LIBRARY_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
+        [], [], [], [],
+        ['pack'],
+    ],
+    [`project.${STARTUP_LIBRARY}`]: [
         [], [], [], [], [], [], [], [],
         ['pack'],
+    ],
+    // A test project: it can be the startup project (F5 says what Visual Studio says for a library)
+    [`project.${NOT_STARTABLE_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
     ],
     // Only what works without loading the project
     [`project.${UNLOADED_PROJECT}`]: [
@@ -523,6 +541,8 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`solution.${UNSAVED_SOLUTION}`]: 'On a temporary solution (a folder or project opened without a solution, not saved yet)',
     [`project.${EXECUTABLE_PROJECT}`]: 'On projects that can be started',
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
+    [`project.${STARTUP_LIBRARY}`]: 'On a class library that is the startup project',
+    [`project.${NOT_STARTABLE_PROJECT}`]: 'On test projects (neither an application nor a library)',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
     [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
     [`project.${MSBUILD_PROJECT}`]: 'On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above',

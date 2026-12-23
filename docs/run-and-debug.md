@@ -2,9 +2,9 @@
 
 ## Startup project
 
-Right-click a project > **Set as Startup Project**. It is offered on projects that can be started: console, desktop, web, worker, Blazor WebAssembly and Aspire host projects, not class libraries or test projects. The startup project is shown in **bold**.
+Right-click a project > **Set as Startup Project**. As in Visual Studio, any loaded project can be the startup project, class libraries and test projects too (before version 1.8.0 only projects that can be started were offered): a data-access library is the startup project the [Entity Framework commands](entity-framework.md#startup-project) use. The startup project is shown in **bold**. F5, Ctrl+F5 and Start with dotnet watch on a class library build nothing and say what Visual Studio says: *A project with an Output Type of Class Library cannot be started directly. In order to debug this project, add an executable project to this solution which references the library project. Set the executable project as the startup project.* (A test project on Microsoft.Testing.Platform builds an executable and starts.) Launch settings and the Debug submenu are on projects that can be started only.
 
-The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started. To hide it, right-click the status bar and untick **Startup Project**.
+The status bar shows it too, at the left, like the start button of Visual Studio's toolbar: `▷ Shop.Web`, with the launch profile when the project has several (`▷ Shop.Web: https`), or the startup profile's name when [several projects start](#startup-profiles-several-startup-projects). Click it to choose another: the projects that can be started (the current one marked), **Launch Profile...** when the startup project has several, and **Startup Profile...** when the solution has `.slnLaunch` profiles. A class library as startup project shows the same way (`▷ Shop.Data`), as Visual Studio's start button does, and is in the list as the current one. Without a startup project it says **Set Startup Project**; it is hidden when no solution is open or none of its projects can be started (and none is the startup project). To hide it, right-click the status bar and untick **Startup Project**.
 
 ![The startup project in the status bar (Shop.Web: http, at the left) and its picker: the projects that can start and Launch Profile...](images/startup-project.png)
 
@@ -92,7 +92,7 @@ Profiles use Visual Studio's own file (Visual Studio 2022 17.11 and later): `<So
 
 Right-click the solution > **Configure Startup Projects...** (also in the command palette) opens the tab, like Visual Studio's Solution Properties > Configure Startup Projects:
 
-- **Single startup project** and a dropdown of the projects that can be started: the same as **Set as Startup Project**, applied when you pick one. Choosing the radio goes back to the single startup project.
+- **Single startup project** and a dropdown of the loaded projects, libraries too, as in Visual Studio: the same as **Set as Startup Project**, applied when you pick one. Choosing the radio goes back to the single startup project.
 - **Multiple startup projects** shows the profiles of the solution above a table with every project of the solution (default action None):
   - **Action**: None, Start or Start without debugging.
   - **Launch profile**: the profiles of the project's `launchSettings.json` that run the project; `(default)` leaves the choice to the extension (the first one).
