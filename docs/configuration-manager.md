@@ -22,6 +22,8 @@ The same choices are in the toolbar's Debug dropdown and in the command palette:
 - **Rename** an entry. Each project keeps its own names: after renaming the solution configuration `Release` to `Prod`, every project that built in its own `Release` still does. The active one stays active under its new name.
 - **Remove** an entry. The last one cannot be removed.
 
+![Configuration Manager with Edit Platforms... open: the solution platforms Any CPU and x64 with Rename and Remove, a new platform's name, Copy settings from Any CPU and Create new project platforms ticked, then Add](images/configuration-manager-edit-platforms.png)
+
 ## Project contexts
 
 The grid lists every project with, for the active configuration and platform:
@@ -38,11 +40,15 @@ The dropdowns offer what the project file declares (`<Configurations>` and `<Pla
 
 As in Visual Studio, a project's Configuration and Platform dropdowns in the grid end with **`<New...>`** and **`<Edit...>`**. They change the project file (SDK-style projects) and the solution file's mappings at once.
 
+![The Configuration Manager grid with Shop.Worker's Platform dropdown open: Any CPU, <New...> and <Edit...>](images/configuration-manager-project-platform.png)
+
 **`<New...>`** in the Platform dropdown opens **New Project Platform**:
 
 - **New platform:** x64, x86, ARM64, ARM32 or Any CPU, those the project does not have yet.
 - **Copy settings from:** one of the project's platforms, or **`<Empty>`**. The project file's property groups for that platform are copied for the new one: `<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">` gets a copy for `Debug|x64` right below it.
 - **Create new solution platforms** (ticked by default): the solution gets a platform of the same name (when it has none), copied from the solution platform of the copied name (or the one shown), and this project builds in its new platform in every solution configuration of it. The other projects build as in the copied solution platform. Unticked, the project builds in the new platform only for the solution configuration and platform the grid shows.
+
+![New Project Platform: Shop.Worker below the grid: New platform x64, Copy settings from Any CPU, Create new solution platforms ticked, OK and Cancel](images/configuration-manager-new-project-platform.png)
 
 The project file gets the platform in `<Platforms>`, with the rest of the file as it was:
 
@@ -61,6 +67,8 @@ A solution build in Debug | x64 then builds the project with `Platform=x64`: the
 
 - **Rename** renames it in `<Platforms>` and in the project file's conditions that compare it (`'$(Platform)'=='x64'`), and every solution configuration and platform that built the project in the old name builds it in the new one. The solution's names stay.
 - **Remove** takes it out of `<Platforms>` and drops the property groups whose condition is only for it; where the solution built the project in it, the project builds in its platform of the solution platform's name, else in its first one. The last one cannot be removed.
+
+![Edit Project Platforms: Shop.Worker below the grid: Any CPU and x64, each with Rename and Remove, and Close](images/configuration-manager-edit-project-platforms.png)
 
 Projects that set `<Platforms>` or `<Configurations>` under a condition or in a file they import (`Directory.Build.props`) are not changed there: a condition is refused with a message, and an imported list is overridden by the one written to the project file.
 

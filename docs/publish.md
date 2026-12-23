@@ -77,6 +77,8 @@ Publishes the project to an existing App Service app (Windows or Linux), Visual 
 
 **New profile** > **Target** > **Azure App Service** shows who is signed in, then **Subscription**, **Operating system** (Linux or Windows, as Visual Studio's two entries), **Resource group**, **App** (the subscription's web apps of that system; Function apps and container apps are other targets) and **Configuration**. **Finish** writes the profile as Visual Studio does: `<app> - Zip Deploy.pubxml` for a Linux app (`WebPublishMethod` ZipDeploy, `IsLinux`), `<app> - Web Deploy.pubxml` for a Windows app (`WebPublishMethod` MSDeploy, `MSDeployServiceURL`, `DeployIisAppPath`), both with the app's `ResourceId`, `ResourceGroup`, `PublishProvider` AzureWebSite and `SiteUrlToLaunchAfterPublish`. No user name and no password go into it.
 
+![The Publish tab of Shop.Web with Target: Azure App Service: signed in as alex.morgan@contoso.com (Azure CLI), Subscription Contoso Production, Operating system Linux, Resource group contoso-shop-rg, the App list open with contoso-shop and contoso-shop-staging, Configuration Release](images/publish-azure.png)
+
 **Publish** then:
 
 1. signs in (below);
@@ -84,6 +86,8 @@ Publishes the project to an existing App Service app (Windows or Linux), Visual 
 3. builds with `dotnet publish -p:PublishProfile=<Name> -p:WebPublishMethod=FileSystem` into a temporary folder: the profile's configuration, target framework, deployment mode, runtime and its own items count, but its Web Deploy or Zip Deploy step is left to the tab (Web Deploy needs `msdeploy.exe`, which only Windows has, and Zip Deploy the password). The output is in the terminal, errors in the [Error List](error-list.md);
 4. zips the folder and sends it to the app with **zip deploy** (`POST https://<app>.scm.azurewebsites.net/api/zipdeploy?isAsync=true`), then follows the deployment until Azure says it is done (the tab shows *Deploying to shop...* and Azure's progress);
 5. says *Published to https://shop.azurewebsites.net.* with **Open site**, and opens the site like Visual Studio when the profile has `LaunchSiteAfterPublish` (VS Code first asks whether to open a site outside its trusted domains; **Configure Trusted Domains** in that question stops it asking). The temporary folder is deleted.
+
+![The summary of the profile contoso-shop - Zip Deploy after Publish: Published to https://contoso-shop.azurewebsites.net. with Open site, the target Azure App Service (Linux), the app, resource group, subscription and site URL](images/publish-azure-published.png)
 
 **Show all settings** of an Azure profile has Configuration, Target framework, Deployment mode and Target runtime; the app stays as it is (make a new profile for another app).
 

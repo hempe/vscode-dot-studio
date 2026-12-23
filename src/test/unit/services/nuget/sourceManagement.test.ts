@@ -5,8 +5,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { hasDotnet, withDotnet } from '../../testSupport/dotnet';
-import { addSource, addSourceArgs, definingFile, enableSourceArgs, listManagedSources, removeSource, removeSourceArgs, sourceProblem } from '../../../../services/nuget/sourceManagement';
+import { addSource, addSourceArgs, definingFile, enableSourceArgs, listManagedSources, removeSource, removeSourceArgs, setSourceEnabled, sourceProblem } from '../../../../services/nuget/sourceManagement';
 import { machineWideConfigDir, machineWideConfigFiles, userConfigDir } from '../../../../services/nuget/nugetCredentials';
+import * as nugetCredentials from '../../../../services/nuget/nugetCredentials';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import * as dotnetCli from '../../../../services/nuget/dotnetCli';
@@ -50,6 +51,58 @@ describe('source management', () => {
         expect(removeSourceArgs('Feed', '/repo/nuget.config')).toEqual(['nuget', 'remove', 'source', 'Feed', '--configfile', '/repo/nuget.config']);
         expect(enableSourceArgs('Feed', false)).toEqual(['nuget', 'disable', 'source', 'Feed']);
         expect(enableSourceArgs('Feed', true)).toEqual(['nuget', 'enable', 'source', 'Feed']);
+        expect(enableSourceArgs('Feed', false, '/repo/nuget.config')).toEqual(['nuget', 'disable', 'source', 'Feed', '--configfile', '/repo/nuget.config']);
+    });
+
+    describe('enable and disable', () => {
+        // dotnet is mocked: run for real, a regression would write into the real user's config
+        let dir: string;
+        let exec: jest.SpyInstance;
+        const saved = { HOME: process.env.HOME, APPDATA: process.env.APPDATA, NUGET_COMMON_APPLICATION_DATA: process.env.NUGET_COMMON_APPLICATION_DATA };
+        const config = (sources: string) => `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n${sources}  </packageSources>\n</configuration>\n`;
+        beforeEach(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-enable-'));
+            process.env.HOME = path.join(dir, 'home');
+            process.env.APPDATA = path.join(dir, 'home', 'AppData', 'Roaming');
+            process.env.NUGET_COMMON_APPLICATION_DATA = path.join(dir, 'common');
+            fs.mkdirSync(userConfigDir(), { recursive: true });
+            fs.writeFileSync(path.join(userConfigDir(), 'NuGet.Config'), config('    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />\n'));
+            fs.mkdirSync(path.join(dir, 'sln'));
+            fs.writeFileSync(path.join(dir, 'sln', 'nuget.config'), config('    <clear />\n    <add key="Team" value="/srv/team" />\n'));
+            exec = jest.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
+            jest.spyOn(NuGetV3Service, 'clearCaches').mockResolvedValue();
+            jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
+                { name: 'Team', url: '/srv/team', enabled: true },
+                { name: 'Machine', url: 'https://machine/index.json', enabled: true },
+                { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true },
+            ] as any);
+        });
+        afterEach(() => {
+            jest.restoreAllMocks();
+            for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+            const machine = path.join(dir, 'common', 'NuGet', 'Config', 'Company.config');
+            if (fs.existsSync(machine)) fs.chmodSync(machine, 0o644);
+            fs.rmSync(dir, { recursive: true, force: true });
+        });
+
+        it('names the config that adds the source: without --configfile the file dotnet changes is its own choice', async () => {
+            await setSourceEnabled('Team', false, path.join(dir, 'sln'));
+            expect(exec.mock.calls[0][0]).toEqual(['nuget', 'disable', 'source', 'Team', '--configfile', path.join(dir, 'sln', 'nuget.config')]);
+            await setSourceEnabled('nuget.org', true, path.join(dir, 'sln'));
+            expect(exec.mock.calls[1][0]).toEqual(['nuget', 'enable', 'source', 'nuget.org', '--configfile', path.join(userConfigDir(), 'NuGet.Config')]);
+        });
+
+        const writableMatters = process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0 ? it : it.skip;
+        writableMatters('says that a machine-wide file it cannot write needs administrator rights, and runs nothing', async () => {
+            const machineDir = path.join(dir, 'common', 'NuGet', 'Config');
+            fs.mkdirSync(machineDir, { recursive: true });
+            const machine = path.join(machineDir, 'Company.config');
+            fs.writeFileSync(machine, config('    <add key="Machine" value="https://machine/index.json" />\n'));
+            fs.chmodSync(machine, 0o444);
+            jest.spyOn(nugetCredentials, 'machineWideConfigFiles').mockReturnValue([machine]);
+            await expect(setSourceEnabled('Machine', false, path.join(dir, 'sln'))).rejects.toThrow(/Machine[\s\S]*Company\.config[\s\S]*administrator/);
+            expect(exec).not.toHaveBeenCalled();
+        });
     });
 
     withDotnet('adds a source to a nuget.config next to the solution, creating the file', async () => {

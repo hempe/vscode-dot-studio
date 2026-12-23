@@ -75,7 +75,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
                 <Button onClick={add} disabled={!name.trim() || !url.trim()}>{t('Add')}</Button>
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--vscode-descriptionForeground)' }}>
-                {t('Disabling a source writes to your NuGet.Config and applies to every solution. Credentials: use the token prompt when a feed asks for them.')}
+                {t('Disabling a source writes to the config file that defines it. Credentials: use the token prompt when a feed asks for them.')}
             </div>
         </div>
     );
