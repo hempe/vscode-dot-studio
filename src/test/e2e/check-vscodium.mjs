@@ -178,7 +178,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         if (!manager) return;
         await manager.getByRole('tab', { name: 'Installed' }).click();
         let text = '';
-        for (let i = 0; i < 60 && !/Microsoft\.Extensions\.Hosting/.test(text); i++) { await win.waitForTimeout(1000); text = await manager.locator('body').innerText(); }
+        for (let i = 0; i < 60 && !/Microsoft\.Extensions\.Hosting/.test(text); i++) { await win.waitForTimeout(1000); text = await manager.locator('body').innerText({ timeout: 1000 }).catch(() => ''); }
         check('its Installed tab lists the solution\'s packages', /Microsoft\.Extensions\.Hosting/.test(text) && /NUnit/.test(text), text.slice(0, 600));
         await closeActiveEditor(win);
     });

@@ -45,7 +45,16 @@ What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with El
   before an input (a menu that ignores a click right after it opened) or where the check is that nothing happens within a time; such a
   pause followed by a check carries `// deliberate: <why>` on its line. `src/test/unit/build/noFixedWaits.test.ts` fails on a
   `waitForTimeout`, `sleep(...)` or `setTimeout` promise followed within 5 lines by a `check(` or `expect(` with no wait in between
-  (polling loops and `// deliberate:` lines pass), and on a `toPass(` without `timeout`.
+  (polling loops and `// deliberate:` lines pass), and on a `toPass(` without `timeout`. It also fails on a locator read without a
+  `{ timeout }` inside a probe: in the callback of `waitFor...(`, `until...(`, `checkEventually(`, `passes(` or `expect.poll(`, in the
+  body of a check's own `waitFor...` / `until...` helper, and in a `for` / `while` loop that pauses (not `for...of`). The reads are
+  `innerText`, `textContent`, `innerHTML`, `inputValue`, `getAttribute`, `isChecked`, `isEnabled`, `isDisabled`, `isEditable` and a
+  locator's `evaluate` (`evaluate(fn, undefined, { timeout: 1000 })`; the `evaluate` of `win`, `app`, a page or frame runs at once).
+  Without a timeout such a read waits for an element that is not there until the check's budget ends (check-error-list hung 6 min on
+  Windows that way), and a `.catch()` does not help: it only catches the error at the end. Give it 500-2000 ms (the checks use 1000)
+  and let the probe treat the error as "not yet": `checkEventually` and cpm-lib's `until` do, a check's own polling helper calls its
+  probe as `Promise.resolve().then(fn).catch(() => false)`, a read in a loop of your own gets a `.catch()` with a value that keeps it
+  polling. `isVisible()` and `count()` do not wait and need nothing.
 - Time budget: `run.sh` runs the check through `run-check.mjs` (CI too: `node run-check.mjs check-x.mjs`), which ends a check that runs longer than its budget in `budgets.json` (minutes; about twice its slowest passing run locally, on CI Linux and on CI Windows, at least 3; a check not listed gets `default`, 10). Over the budget it prints `BUDGET EXCEEDED after Xm: check-x.mjs` and the last line the check wrote; `lib.mjs` adds the part and the Playwright calls still waiting and a screenshot (`pw-budget-check-x-mjs.png` in `PW_SHOTS`, default `/tmp`), then the check, VS Code and everything else the check started (dotnet, terminals) are killed and the run fails (exit 1). `PW_BUDGET=<minutes>` overrides the budget for one run (a slow machine, a debug session). A check that got slower for a reason gets a higher budget in `budgets.json`; a new check that needs more than 10 minutes is listed there. A single Playwright call that has not returned for `HANG_LIMIT` seconds (default 300) ends the check earlier, the same way.
 
 Not tried yet: native context menus (not reachable from the DOM), the NuGet custom editor. The C# extension in the profile and the

@@ -70,7 +70,7 @@ try {
         await win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click();
         const language = win.locator('#status\\.editor\\.mode');
         let text = '';
-        for (let i = 0; i < 20 && text !== 'Solution File'; i++) { text = (await language.innerText().catch(() => '')).trim(); if (text !== 'Solution File') await win.waitForTimeout(500); }
+        for (let i = 0; i < 20 && text !== 'Solution File'; i++) { text = (await language.innerText({ timeout: 1000 }).catch(() => '')).trim(); if (text !== 'Solution File') await win.waitForTimeout(500); }
         check('the status bar\'s language is "Solution File"', text === 'Solution File', text);
     });
 
@@ -84,7 +84,7 @@ try {
         const settings = JSON.parse(readFileSync(userSettingsPath, 'utf8'));
         writeFileSync(userSettingsPath, JSON.stringify({ ...settings, 'workbench.colorTheme': 'Default Light Modern' }, null, 2));
         const workbench = win.locator('.monaco-workbench');
-        for (let i = 0; i < 40 && !/(^|\s)vs(\s|$)/.test(await workbench.getAttribute('class') ?? ''); i++) await win.waitForTimeout(250);
+        for (let i = 0; i < 40 && !/(^|\s)vs(\s|$)/.test(await workbench.getAttribute('class', { timeout: 1000 }).catch(() => '') ?? ''); i++) await win.waitForTimeout(250);
         check('the window turned to the light theme', /(^|\s)vs(\s|$)/.test(await workbench.getAttribute('class') ?? ''), await workbench.getAttribute('class'));
         await win.waitForTimeout(1000);
         await checkHighlighted('Default Light Modern');

@@ -116,12 +116,12 @@ await part('unselected row, rename', async () => {
         const box = await input.boundingBox();
         const y = box.y + box.height / 2;
         await win.mouse.click(box.x + box.width - 4, y);
-        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd]), caret => caret[0] === caret[1]);
+        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd], undefined, { timeout: 1000 }), caret => caret[0] === caret[1]);
         await win.mouse.move(box.x + box.width - 4, y);
         await win.mouse.down();
         await win.mouse.move(box.x + 3, y, { steps: 10 });
         await win.mouse.up();
-        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]), selected => selected[0] !== selected[1] && selected[0] === 0);
+        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value], undefined, { timeout: 1000 }), selected => selected[0] !== selected[1] && selected[0] === 0);
         const events = await takeDragEvents(tree);
         check('and started no drag of the row', events.starts === 0 && events.over.length === 0, JSON.stringify(events));
         check('the input is still open', await input.isVisible());

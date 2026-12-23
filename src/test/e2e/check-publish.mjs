@@ -110,7 +110,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
             await panel.getByRole('button', { name: 'Finish' }).click();
             check(`New profile > Finish writes ${name}.pubxml with the folder ${location}`, await until(() => xml(name).includes(`<PublishDir>${location}</PublishDir>`) && xml(name).includes('</Project>')), xml(name) || readdirSync(profiles).join(', '));
         }
-        check('the new profile is the selected one', await until(async () => /FolderProfile1/.test(await panel.locator('[aria-label="Publish profile"]').first().innerText().catch(() => '')), 10));
+        check('the new profile is the selected one', await until(async () => /FolderProfile1/.test(await panel.locator('[aria-label="Publish profile"]').first().innerText({ timeout: 1000 }).catch(() => '')), 10));
 
         await panel.getByRole('button', { name: 'Show all settings' }).click();
         await panel.locator('#configuration').waitFor({ timeout: 10000 });

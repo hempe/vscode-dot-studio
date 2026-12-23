@@ -130,7 +130,7 @@ try {
         check('Installed shows Legacy\'s own Polly 8.0.0, not the central 8.1.0 (#79)', /8\.0\.0/.test(installed) && !/8\.1\.0/.test(installed), installed);
         await openTab(win, manager, 'Updates');
         const update = packageRow(manager, 'Polly');
-        check('Updates offers v8.0.0 → v8.2.0', await until(win, async () => /v8\.0\.0 → v8\.2\.0/.test(await update.innerText()), 60), await update.innerText().catch(() => ''));
+        check('Updates offers v8.0.0 → v8.2.0', await until(win, async () => /v8\.0\.0 → v8\.2\.0/.test(await update.innerText({ timeout: 1000 })), 60), await update.innerText().catch(() => ''));
         const menu = await rowMenu(update);
         check('a row of Updates has Block Updates too', menu.includes('Block Updates'), JSON.stringify(menu));
         await contextMenuOn(win, update, ['Block Updates']);

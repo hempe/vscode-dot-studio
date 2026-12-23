@@ -85,8 +85,8 @@ await part('platform column', async () => {
         const cm = await findFrame(win, /Configuration Manager[\s\S]*App/, 40);
         check('[platform] the tab opens on the fixture', !!cm);
         if (!cm) return;
-        await checkEventually('[platform] the active solution platform is Any CPU', () => cm.getByLabel('Active solution platform', { exact: true }).innerText(), text => /Any CPU/.test(text));
-        await checkEventually('[platform] App builds for Any CPU before', () => cm.getByLabel('App platform', { exact: true }).innerText(), text => /Any ?CPU/.test(text));
+        await checkEventually('[platform] the active solution platform is Any CPU', () => cm.getByLabel('Active solution platform', { exact: true }).innerText({ timeout: 1000 }), text => /Any CPU/.test(text));
+        await checkEventually('[platform] App builds for Any CPU before', () => cm.getByLabel('App platform', { exact: true }).innerText({ timeout: 1000 }), text => /Any ?CPU/.test(text));
         await cm.getByLabel('App platform', { exact: true }).click();
         await cm.getByRole('option', { name: 'x64', exact: true }).click();
         const slnx = await waitForFileContent(join(ws.folder, 'Sample.slnx'), /Project Path="src\/App\/App\.csproj"[^>]*>[\s\S]*?<Platform[^>]*Project="x64"/, { seconds: 10 });

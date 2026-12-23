@@ -62,7 +62,7 @@ await part('Restricted Mode', async () => {
         const question = await modal(win, 30);
         check('VS Code asks whether to trust the folder', /trust/i.test(question?.text ?? ''), question?.text);
         await question?.press("No, I don't trust the authors");
-        check('the window is in Restricted Mode', await until(async () => /Restricted Mode/.test(await win.locator('.part.statusbar').innerText()), 20));
+        check('the window is in Restricted Mode', await until(async () => /Restricted Mode/.test(await win.locator('.part.statusbar').innerText({ timeout: 1000 })), 20));
         const texts = await extensionTexts(win);
         console.log(`Extensions view: ${texts.all.slice(0, 300)}`);
         check('the Extensions view shows the extension as off (its row greyed out)', texts.disabled);
