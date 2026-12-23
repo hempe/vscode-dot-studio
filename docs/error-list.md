@@ -5,13 +5,23 @@ Visual Studio's Error List, in the panel next to Problems, Output and Terminal: 
 | Column | |
 |---|---|
 | (severity) | Error, warning or message |
-| Code | The diagnostic code (CS0103, CA1822, IDE0090, ...), linked to its documentation |
-| Description | The message |
+| Code | The diagnostic code (CS0103, CA1822, IDE0090, ...), a link to its help page when it has one, as in Visual Studio |
+| Description | The message; web addresses in it (`https://...`) are links |
 | Project | The project of the file |
 | File, Line | Where it is; double-click or Enter opens the file at the line |
 
 - **Errors / Warnings / Messages** toggles show or hide each severity. Messages are infos and suggestions (the editor's `···` hints), which VS Code's Problems panel never shows; they are off by default. The toggles are the settings `shinobi.diagnostics.showErrors`, `showWarnings` and `showInfos`, and also decide which markers the [Solution Explorer](solution-explorer.md#errors-in-the-tree) shows.
 - **Sort** by any column (click its header), **search** all columns, and **filter** Code, Project and File by their values (the filter icon in the header), like Visual Studio's column filters.
+- **Links** open in the browser: the code's help page (the analyzer's own link, or Microsoft Learn for CS, IDE, CA and NETSDK codes) and the addresses in a description. VS Code asks first for a site that is not a trusted domain. With the keyboard, Tab reaches the links of the focused row and Enter opens the link; Enter on the row itself still opens the file.
+- **Right-click a row** for its menu: **Copy**, **Show Error Help** (when the code has a help page) and **Go To Location** (opens the file at the line); the full list is in [Context menus](context-menus.md#error-list). VS Code's own Cut, Copy and Paste are not in it.
+- **Copy** and **Ctrl+C** copy the text you selected, when you selected some (Visual Studio can't select text in its Error List). Without a selection they copy the row as Visual Studio does: a line with the column names, then the row, separated by tabs (pasted into a spreadsheet, each column lands in its own cell), with the file's full path:
+
+  ```
+  Severity	Code	Description	Project	File	Line
+  Warning	CS0168	The variable 'e' is declared but never used	Shop.Core	/src/Shop.Core/Orders/Order.cs	15
+  ```
+
+  The list has no multiple selection: Copy copies the row you right-clicked, Ctrl+C the focused row.
 - **Resize** a column by dragging the right border of its header; a double click on the border sets the width back. The widths are kept while the panel is open, not across restarts.
 - The tab badge shows the number of errors the list shows: those of the node it is narrowed to (see below), and none while Errors is toggled off.
 - The Error List is there only in a folder with a solution or project file. **Show Error List** elsewhere (no folder, or a folder without `.sln`, `.slnx` or project files) says why, with a button to open a folder.

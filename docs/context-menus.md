@@ -1,7 +1,7 @@
 <!-- Generated from src/core/contextMenus.ts by `npm run generate:menus`; edit the descriptions there. -->
-# Solution Explorer Context Menus
+# Context Menus
 
-What each right-click menu of the Solution Explorer offers, by node. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.
+What each right-click menu of the Solution Explorer offers, by node, and the menu of the [Error List](error-list.md)'s rows. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.
 
 ## Solution
 
@@ -440,3 +440,13 @@ No context menu.
 |---|---|---|
 | Open |  | Opens the file in the editor. Generated files open read-only. |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
+
+## Error List
+
+On a row of the Error List. VS Code's own Cut, Copy and Paste are not in it.
+
+| Command | Key | What it does |
+|---|---|---|
+| Copy | Ctrl+C (macOS: Cmd+C) | Copies the selected text when text is selected; otherwise the row, as Visual Studio copies it: a line with the column names (Severity, Code, Description, Project, File, Line), then the row, separated by tabs, with the file's full path. |
+| Show Error Help |  | Opens the help page of the code in the browser (Microsoft Learn for CS, IDE, CA and NETSDK codes, or the analyzer's own link). Only on rows whose code has one. |
+| Go To Location |  | Opens the file at the line and column, as a double-click or Enter does. |

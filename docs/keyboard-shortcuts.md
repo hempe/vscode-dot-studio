@@ -41,7 +41,11 @@ Keys in the Solution Explorer act on the node that has focus. Which commands eac
 
 ### Error List
 
-Double-click a row or press Enter on it to open the file at the line.
+Double-click a row or press Enter on it to open the file at the line. Tab moves to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
+
+| Key | Action |
+|---|---|
+| Ctrl+C (macOS: Cmd+C) | Copy the selected text, or without a selection the focused row with the column names, tab-separated, as Visual Studio copies it |
 
 ## Visual Studio's keys in VS Code
 

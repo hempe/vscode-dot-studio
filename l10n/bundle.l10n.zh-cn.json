@@ -1001,6 +1001,7 @@
   "Set here": "在此设置",
   "Set {0} Only": "仅设置 {0}",
   "Settings to change": "要更改的设置",
+  "Severity": "严重性",
   "Share profile (the .slnLaunch file next to the solution, for source control; otherwise a file only you have)": "共享配置文件（解决方案旁的 .slnLaunch 文件，用于源代码管理；否则仅为个人文件）",
   "Show": "显示",
   "Show All Files": "显示所有文件",
