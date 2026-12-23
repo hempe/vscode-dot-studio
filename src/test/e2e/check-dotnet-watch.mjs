@@ -25,8 +25,11 @@ import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
-    terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath,
+    terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, sampleFramework,
 } from './lib.mjs';
+
+// The sample's framework (net10.0, PW_TFM retargets it)
+const tfm = sampleFramework();
 
 const windows = process.platform === 'win32';
 
@@ -223,8 +226,8 @@ try {
         await startFromTree(tree);
         watch = await newWatch();
         check('a dotnet watch process runs', !!watch, JSON.stringify(processes(ws.folder)));
-        const expected = ['watch run', '--project', 'Shop.Web.csproj', '--launch-profile http', '--non-interactive', '--configuration Debug', '--framework net10.0'];
-        check('its command line is `dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework net10.0`',
+        const expected = ['watch run', '--project', 'Shop.Web.csproj', '--launch-profile http', '--non-interactive', '--configuration Debug', `--framework ${tfm}`];
+        check(`its command line is "dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework ${tfm}"`,
             !!watch && expected.every(part => watch.cmd.includes(part)) && watch.cmd.indexOf('watch run') < watch.cmd.indexOf('--project'), watch?.cmd);
         const tabs = await watchTabs();
         check('a terminal "Shop.Web (watch)" with the flame icon', tabs.length === 1 && tabs[0].flame, JSON.stringify(await terminalTabs()));
@@ -343,7 +346,7 @@ try {
             // runs and listens, then the same command outside VS Code with its whole output (CI runs 50408482202, 50423453023, 50428156798)
             console.log(`      still running: ${JSON.stringify(processes(ws.folder))}`);
             console.log(`      listening:\n${listeners()}`);
-            const args = ['watch', 'run', '--project', join(web, 'Shop.Web.csproj'), '--launch-profile', 'http', '--non-interactive', '--configuration', 'Release', '--framework', 'net10.0',
+            const args = ['watch', 'run', '--project', join(web, 'Shop.Web.csproj'), '--launch-profile', 'http', '--non-interactive', '--configuration', 'Release', '--framework', tfm,
                 '-property:EnableHotReloadInRuntimeConfigDevFile=true'];
             const { code, output } = await runFor('dotnet', args, web, 90);
             console.log(`      the same command outside VS Code (dotnet ${args.join(' ')}) ended with ${code}:\n${output.slice(-12000)}`);

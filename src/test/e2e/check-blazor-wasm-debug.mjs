@@ -21,13 +21,13 @@ import { execSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts, templateFramework } from './lib.mjs';
 
 // The apps, once; each VS Code gets a copy
 const source = mkdtempSync(join(tempRoot, 'shinobi-blazor-src-'));
 const sh = (command, cwd = source) => execSync(command, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
-sh('dotnet new blazorwasm -n WasmApp -o WasmApp');
-sh('dotnet new blazor -int WebAssembly -n WebApp -o web');
+sh(`dotnet new blazorwasm -n WasmApp -o WasmApp${templateFramework()}`);
+sh(`dotnet new blazor -int WebAssembly -n WebApp -o web${templateFramework()}`);
 renameSync(join(source, 'web', 'WebApp'), join(source, 'WebApp'));
 renameSync(join(source, 'web', 'WebApp.Client'), join(source, 'WebApp.Client'));
 rmSync(join(source, 'web'), { recursive: true, force: true });

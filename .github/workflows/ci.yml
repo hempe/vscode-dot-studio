@@ -51,12 +51,14 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Several tests run the real dotnet CLI (they skip themselves without it), and the .NET 8 and 10 SDKs are the ones the extension targets
+      # Several tests run the real dotnet CLI (they skip themselves without it), and the .NET 8, 10 and 11 SDKs are the ones the extension targets;
+      # SDK 11 is the one dotnet picks (the newest), as on a machine of someone trying the extension today
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
             10.0.x
+            11.0.x
 
       - run: npm ci
       # The github-actions reporter turns failing tests into annotations on the run
@@ -85,6 +87,7 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
+            11.0.x
 
       - run: npm ci
       - run: npm run typecheck

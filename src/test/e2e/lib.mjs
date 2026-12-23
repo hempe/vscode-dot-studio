@@ -9,6 +9,9 @@ import { dirname, join, resolve } from 'node:path';
 
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs
 export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
+// Which .NET the apps target (PW_TFM): frameworks.mjs
+import { retarget } from './frameworks.mjs';
+export { appFramework, sampleFramework, sdkFramework, retarget, templateFramework } from './frameworks.mjs';
 
 export const repo = resolve(import.meta.dirname, '../../..');
 
@@ -78,6 +81,7 @@ export function prepareWorkspace(settings = {}, files = {}) {
         mkdirSync(join(folder, path, '..'), { recursive: true });
         writeFileSync(join(folder, path), text);
     }
+    retarget(folder);
     return { work, folder };
 }
 
@@ -931,6 +935,7 @@ export function prepareFixture(name, settings = {}, files = {}) {
         mkdirSync(join(folder, path, '..'), { recursive: true });
         writeFileSync(join(folder, path), text);
     }
+    retarget(folder);
     return { work, folder };
 }
 

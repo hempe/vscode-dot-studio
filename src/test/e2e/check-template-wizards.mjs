@@ -87,10 +87,11 @@ try {
     };
 
     await part('add new project', async () => {
-        const location = await addProject('Contoso', 'Class Library', 'Lib2', 'net8.0');
+        // netstandard2.1: Microsoft's SDK 11 offers only net11.0 and netstandard for a class library (no net8.0 or net10.0 any more)
+        const location = await addProject('Contoso', 'Class Library', 'Lib2', 'netstandard2.1');
         const project = join(ws.folder, location, 'Lib2.csproj');
         check('Add New Project on the solution creates the project where the location says (relative to the solution, next to the other projects)', await until(() => existsSync(project), 120), `${location} ${existsSync(project)}`);
-        check('with the chosen framework (net8.0)', await until(() => /<TargetFramework>net8\.0<\/TargetFramework>/.test(read(project))), read(project).slice(0, 300));
+        check('with the chosen framework (netstandard2.1)', await until(() => /<TargetFramework>netstandard2\.1<\/TargetFramework>/.test(read(project))), read(project).slice(0, 300));
         check('and adds it to the solution, outside the solution folders', await until(() => /Lib2\.csproj/.test(slnx()) && !/<Folder[^>]*>[^]*?Lib2\.csproj[^]*?<\/Folder>/.test(slnx()), 30), slnx());
         await settle(win, tree);
         const toolLocation = await addProject('src', 'Console App', 'Tool2', undefined, async wiz => {

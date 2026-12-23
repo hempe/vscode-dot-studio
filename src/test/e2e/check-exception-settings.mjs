@@ -24,7 +24,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     tempRoot, repo, launch, openSolutionExplorer, check, part, runCommand, findFrame, pickMenu, modal, editorTabs, closeActiveEditor,
-    screenshotFailure, chinese, zh,
+    screenshotFailure, chinese, zh, appFramework,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -69,18 +69,6 @@ public static class Helper
     }
 }
 `;
-
-/**
- * The app's target framework: PW_TFM if set; else net10.0 while a .NET 10 runtime is installed; else the SDK's major version.
- * Arch's source-built .NET 11 runtime (11.0.1) makes netcoredbg crash at startup (its DAC, libmscordaccore.so; netcoredbg issue
- * #165), so the debugger parts can't pass on it. Drop the net10 preference once Arch ships a runtime 11 that netcoredbg can debug.
- */
-function appFramework() {
-    if (process.env.PW_TFM) return process.env.PW_TFM;
-    const runtimes = execSync('dotnet --list-runtimes', { encoding: 'utf8' });
-    if (/^Microsoft\.NETCore\.App 10\./m.test(runtimes)) return 'net10.0';
-    return `net${execSync('dotnet --version', { encoding: 'utf8' }).trim().split('.')[0]}.0`;
-}
 
 /** The console app in a folder of its own, built */
 function prepareApp() {

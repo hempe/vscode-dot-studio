@@ -18,8 +18,11 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, relative } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, editorTabs, isolateHome, sh, settle, part, check,
-    readText, waitForFileContent,
+    readText, waitForFileContent, sampleFramework,
 } from './lib.mjs';
+
+// The fixture's framework major (10; PW_TFM moves it): the Identity packages follow it
+const major = /^net(\d+)\./.exec(sampleFramework())?.[1] ?? '10';
 
 const ws = prepareFixture('entity-framework', {}, {
     'Shop.Web/Controllers/readme.txt': 'Controllers go here.\n',
@@ -251,8 +254,8 @@ try {
         check('Shop.Web registers no Razor Pages: the page says what to add', /AddRazorPages\(\)/.test(await wiz.locator('body').innerText()));
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();
         const packages = await modal(win, 120);
-        check('the packages question lists the Identity packages', !!packages && /Microsoft\.AspNetCore\.Identity\.UI 10\./.test(packages.text)
-            && /Microsoft\.AspNetCore\.Identity\.EntityFrameworkCore 10\./.test(packages.text), packages?.text);
+        check('the packages question lists the Identity packages', !!packages && new RegExp(`Microsoft\\.AspNetCore\\.Identity\\.UI ${major}\\.`).test(packages.text)
+            && new RegExp(`Microsoft\\.AspNetCore\\.Identity\\.EntityFrameworkCore ${major}\\.`).test(packages.text), packages?.text);
         await packages?.press('Add Packages');
         await expectFiles('Identity', ['Areas/Identity/Pages/Account/Login.cshtml', 'Areas/Identity/Pages/Account/Login.cshtml.cs', 'Areas/Identity/Pages/Account/Register.cshtml.cs'],
             'Shop.Web.Areas.Identity.Pages.Account', 420);

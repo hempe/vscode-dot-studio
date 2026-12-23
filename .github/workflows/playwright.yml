@@ -18,6 +18,10 @@ on:
         description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace": the logs of every window are kept as an artifact (empty: none)'
         required: false
         default: ''
+      tfm:
+        description: 'Target framework of the apps (PW_TFM), e.g. "net11.0" or "sdk" (the SDK''s own version); empty: the sample and fixtures as written (net10.0)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -56,6 +60,7 @@ jobs:
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
       log: ${{ inputs.log }}
+      tfm: ${{ inputs.tfm }}
 
   windows:
     needs: list
@@ -66,3 +71,4 @@ jobs:
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
       log: ${{ inputs.log }}
+      tfm: ${{ inputs.tfm }}

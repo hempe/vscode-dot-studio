@@ -1,5 +1,5 @@
 // docs/run-and-debug.md, "Where the console goes" (GitHub issue #20, reported on Windows): F5 on a console project with the setting
-// shinobi.debug.console. A small console app (Hello, net8.0) writes started.json (its process id, whether its input and output are
+// shinobi.debug.console. A small console app (Hello, net8.0 or PW_TFM's) writes started.json (its process id, whether its input and output are
 // redirected, on Windows its console window and the processes attached to that console), prints a marker line and then loops; a
 // breakpoint is set in the loop. Hello is made the startup project; every start must stop at the breakpoint (Variables: counter), and
 // Stop must end the session and the app.
@@ -19,7 +19,10 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs, pickQuick, toasts } from './lib.mjs';
+import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, terminalText, screenshotFailure, contextMenu, menuLabels, expandPath, editorTabs, pickQuick, toasts, appFramework } from './lib.mjs';
+
+// The app's framework: net8.0 (the oldest supported), PW_TFM's when set (frameworks.mjs)
+const helloFramework = process.env.PW_TFM ? appFramework() : 'net8.0';
 
 const PROGRAM = `using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -109,7 +112,7 @@ export async function debugConsole(csharp) {
     mkdirSync(project, { recursive: true });
     mkdirSync(join(folder, '.vscode'), { recursive: true });
     writeFileSync(join(folder, 'Demo.slnx'), '<Solution>\n  <Project Path="Hello/Hello.csproj" />\n</Solution>\n');
-    writeFileSync(join(project, 'Hello.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net8.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n');
+    writeFileSync(join(project, 'Hello.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${helloFramework}</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n`);
     writeFileSync(join(project, 'Program.cs'), PROGRAM);
     const setConsole = value => writeFileSync(join(folder, '.vscode/settings.json'), JSON.stringify({ 'shinobi.debug.console': value }, null, 2));
     setConsole('integratedTerminal');

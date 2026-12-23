@@ -32,7 +32,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, pickQuick, contextMenu, expandPath,
-    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot,
+    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot, sampleFramework,
 } from './lib.mjs';
 
 // Linux only: the browser stand-in is an xdg-open script, Shop.Web's process is found by its port with `ss`
@@ -537,7 +537,7 @@ const launchJson011 = `{
             "name": "${PROFILE}: Shop.Web",
             "type": "coreclr",
             "request": "launch",
-            "program": "\${workspaceFolder}/src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll",
+            "program": "\${workspaceFolder}/src/Shop.Web/bin/Debug/${sampleFramework()}/Shop.Web.dll",
             "launchSettingsProfile": "http",
             "cwd": "\${workspaceFolder}/src/Shop.Web",
             "console": "integratedTerminal",
@@ -547,7 +547,7 @@ const launchJson011 = `{
             "name": "${PROFILE}: Shop.Cli",
             "type": "coreclr",
             "request": "launch",
-            "program": "\${workspaceFolder}/src/Shop.Cli/bin/Debug/net10.0/Shop.Cli.dll",
+            "program": "\${workspaceFolder}/src/Shop.Cli/bin/Debug/${sampleFramework()}/Shop.Cli.dll",
             "cwd": "\${workspaceFolder}/src/Shop.Cli",
             "console": "integratedTerminal",
             "stopAtEntry": false,

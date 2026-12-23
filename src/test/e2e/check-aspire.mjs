@@ -18,7 +18,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { execFileSync, execSync } from 'node:child_process';
 import { request } from 'node:https';
 import { delimiter, join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal, templateFramework } from './lib.mjs';
 
 const VARIANT = process.env.VARIANT ?? 'open-vsx';
 const EXT_DIR = process.env.EXT_DIR;
@@ -53,7 +53,7 @@ if (process.env.SOLUTION) {
     cpSync(process.env.SOLUTION, folder, { recursive: true, filter: src => !/[\\/](bin|obj|\.vscode)$/.test(src) });
 } else {
     run('dotnet new install Aspire.ProjectTemplates::17.0.2');
-    run(`dotnet new aspire-starter -n AspireShop -o "${folder}"`);
+    run(`dotnet new aspire-starter -n AspireShop -o "${folder}"${templateFramework()}`);
 }
 mkdirSync(join(folder, '.vscode'), { recursive: true });
 writeFileSync(join(folder, '.vscode/settings.json'), JSON.stringify({ 'shinobi.debug.console': 'internalConsole' }, null, 2));
