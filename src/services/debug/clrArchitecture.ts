@@ -1,0 +1,168 @@
+import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as path from 'path';
+import { logger } from '../../core/logger';
+import { t } from '../../core/i18n';
+
+const log = logger('clrArchitecture');
+
+/*
+ * The C# extension's `clr` debugger (.NET Framework on Windows) debugs x64 processes only (vscode-csharp,
+ * docs/debugger/Desktop-.NET-Framework.md: "It can only debug 64-bit applications"; on a 32-bit process it fails with
+ * "The .NET debugger can only debug x64 processes."). Visual Studio debugs 32-bit processes too, so a project VS debugs
+ * can fail here (#134). Which process an exe becomes is in its PE header, written by the build:
+ *  - Any CPU without Prefer32Bit: x64 on x64 Windows, ARM64 on ARM64 Windows (.NET Framework 4.8.1 runs it natively)
+ *  - Any CPU with Prefer32Bit: 32-bit. SDK-style projects default Prefer32Bit to false (Microsoft.NET.Sdk.props), old-style
+ *    project files set it to true
+ *  - x86: 32-bit. An SDK-style .NET Framework exe without a PlatformTarget is built for x86 on Windows when its NuGet packages
+ *    bring native files (the SDK's GetDefaultPlatformTargetForNetFramework), else for Any CPU
+ *  - x64: x64 (emulated on ARM64)
+ * The header is read after the pre-launch build, when the debug adapter starts: earlier it may be stale. A process the
+ * debugger cannot debug is not started; a message says why and what to change in the project.
+ */
+
+/** What the PE header of a .NET Framework exe asks for */
+export type ClrImageKind = 'anycpu' | 'anycpu32' | 'x86' | 'x64' | 'arm64';
+
+/** Why the clr debugger cannot debug the process an image becomes */
+export type ClrDebugRefusal = 'x86' | 'prefer32' | 'arm64';
+
+const IMAGE_FILE_MACHINE_I386 = 0x014c;
+const IMAGE_FILE_MACHINE_AMD64 = 0x8664;
+const IMAGE_FILE_MACHINE_ARM64 = 0xaa64;
+const PE32 = 0x10b;
+const PE32_PLUS = 0x20b;
+const COMIMAGE_FLAGS_32BITREQUIRED = 0x2;
+const COMIMAGE_FLAGS_32BITPREFERRED = 0x20000;
+/** The CLI header's data directory */
+const CLR_DIRECTORY_INDEX = 14;
+
+/**
+ * The kind of a managed PE image (exe or dll), from its COFF machine and CLI header flags (ECMA-335 II.25);
+ * undefined when the bytes are not a managed PE image.
+ */
+export function readClrImageKind(image: Uint8Array): ClrImageKind | undefined {
+    const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
+    const u16 = (offset: number) => offset + 2 <= image.byteLength ? view.getUint16(offset, true) : undefined;
+    const u32 = (offset: number) => offset + 4 <= image.byteLength ? view.getUint32(offset, true) : undefined;
+    if (u16(0) !== 0x5a4d) { // MZ
+        return undefined;
+    }
+    const pe = u32(0x3c);
+    if (pe === undefined || u32(pe) !== 0x00004550) { // PE\0\0
+        return undefined;
+    }
+    const coff = pe + 4;
+    const machine = u16(coff);
+    const sections = u16(coff + 2);
+    const optionalSize = u16(coff + 16);
+    const optional = coff + 20;
+    const magic = u16(optional);
+    if (machine === undefined || sections === undefined || optionalSize === undefined || (magic !== PE32 && magic !== PE32_PLUS)) {
+        return undefined;
+    }
+    const directories = optional + (magic === PE32 ? 96 : 112);
+    const directoryCount = u32(directories - 4);
+    if (directoryCount === undefined || directoryCount <= CLR_DIRECTORY_INDEX) {
+        return undefined;
+    }
+    const cliRva = u32(directories + CLR_DIRECTORY_INDEX * 8);
+    if (!cliRva) {
+        return undefined;
+    }
+    // The CLI header's file offset, from the section holding its RVA
+    let cli: number | undefined;
+    const table = optional + optionalSize;
+    for (let index = 0; index < sections && cli === undefined; index++) {
+        const section = table + index * 40;
+        const virtualSize = u32(section + 8);
+        const virtualAddress = u32(section + 12);
+        const rawSize = u32(section + 16);
+        const rawPointer = u32(section + 20);
+        if (virtualSize === undefined || virtualAddress === undefined || rawSize === undefined || rawPointer === undefined) {
+            return undefined;
+        }
+        if (cliRva >= virtualAddress && cliRva < virtualAddress + Math.max(virtualSize, rawSize)) {
+            cli = cliRva - virtualAddress + rawPointer;
+        }
+    }
+    const flags = cli === undefined ? undefined : u32(cli + 16);
+    if (flags === undefined) {
+        return undefined;
+    }
+    if (magic === PE32_PLUS) {
+        return machine === IMAGE_FILE_MACHINE_AMD64 ? 'x64' : machine === IMAGE_FILE_MACHINE_ARM64 ? 'arm64' : undefined;
+    }
+    if (machine !== IMAGE_FILE_MACHINE_I386) {
+        return undefined;
+    }
+    if (flags & COMIMAGE_FLAGS_32BITREQUIRED) {
+        return flags & COMIMAGE_FLAGS_32BITPREFERRED ? 'anycpu32' : 'x86';
+    }
+    return 'anycpu';
+}
+
+/**
+ * The processor architecture of the Windows machine ('x64', 'arm64' or 'x86'), not of the process asking: an x64 VS Code
+ * emulated on ARM64 Windows still gets 'arm64'.
+ */
+export function windowsArchitecture(env: NodeJS.ProcessEnv = process.env): 'x64' | 'arm64' | 'x86' {
+    const name = (env.PROCESSOR_ARCHITEW6432 || env.PROCESSOR_ARCHITECTURE || '').toUpperCase();
+    return name === 'ARM64' ? 'arm64' : name === 'X86' ? 'x86' : 'x64';
+}
+
+/** Why the clr debugger cannot debug the process an image of `kind` becomes on a `host` machine; undefined when it can */
+export function clrDebugRefusal(kind: ClrImageKind, host: 'x64' | 'arm64' | 'x86'): ClrDebugRefusal | undefined {
+    switch (kind) {
+        case 'x86': return 'x86';
+        case 'anycpu32': return 'prefer32';
+        case 'arm64': return 'arm64';
+        case 'anycpu': return host === 'arm64' ? 'arm64' : host === 'x86' ? 'x86' : undefined;
+        case 'x64': return undefined;
+    }
+}
+
+/** The message for a program (file name) the clr debugger cannot debug: why, and what to change in the project */
+export function clrDebugRefusalMessage(refusal: ClrDebugRefusal, program: string): string {
+    switch (refusal) {
+        case 'x86':
+            return t('{0} runs as a 32-bit (x86) process, and the C# extension\'s .NET Framework debugger debugs x64 processes only. To debug it, set <PlatformTarget>x64</PlatformTarget> in its project file (a .NET Framework app without a PlatformTarget is built for x86 when its NuGet packages bring native files), or start it without debugging (Ctrl+F5).', program);
+        case 'prefer32':
+            return t('{0} is built for Any CPU with Prefer32Bit, so it runs as a 32-bit process, and the C# extension\'s .NET Framework debugger debugs x64 processes only. To debug it, set <Prefer32Bit>false</Prefer32Bit> in its project file, or start it without debugging (Ctrl+F5).', program);
+        case 'arm64':
+            return t('{0} runs as an ARM64 process on this computer, and the C# extension\'s .NET Framework debugger debugs x64 processes only. To debug it, set <PlatformTarget>x64</PlatformTarget> in its project file, or start it without debugging (Ctrl+F5).', program);
+    }
+}
+
+/** Why the clr debugger cannot debug `program` on this machine; undefined when it can or the file cannot be read */
+export function clrDebugRefusalFor(program: string, host = windowsArchitecture()): ClrDebugRefusal | undefined {
+    let image: Buffer;
+    try {
+        image = fs.readFileSync(program);
+    } catch {
+        return undefined;
+    }
+    const kind = readClrImageKind(image);
+    log.info(`${program}: ${kind ?? 'not a managed PE image'} on ${host}`);
+    return kind && clrDebugRefusal(kind, host);
+}
+
+/**
+ * Watches `clr` debug sessions (.NET Framework on Windows) as their debug adapter starts, after the pre-launch build: a
+ * program the debugger cannot debug (a 32-bit or ARM64 process) is stopped with our message instead of the debugger's.
+ */
+export class ClrArchitectureTrackerFactory implements vscode.DebugAdapterTrackerFactory {
+    createDebugAdapterTracker(session: vscode.DebugSession): vscode.DebugAdapterTracker | undefined {
+        const config = session.configuration;
+        if (config.request !== 'launch' || config.noDebug || typeof config.program !== 'string' || !path.isAbsolute(config.program)) {
+            return undefined;
+        }
+        const refusal = clrDebugRefusalFor(config.program);
+        if (refusal) {
+            log.info(`Not debugging ${config.program}: ${refusal}`);
+            void vscode.debug.stopDebugging(session);
+            void vscode.window.showErrorMessage(clrDebugRefusalMessage(refusal, path.basename(config.program)));
+        }
+        return undefined;
+    }
+}

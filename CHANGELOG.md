@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+Unreleased.
+### Fixed
+- **F5 on a .NET Framework app the debugger can't debug says why** ([#134](https://github.com/hempe/vscode-dot-studio/issues/134)): on Windows the C# extension's `clr` debugger debugs x64 processes only, so F5 on an app that runs as a 32-bit process (`Prefer32Bit` true, `PlatformTarget` x86, or no `PlatformTarget` and NuGet packages with native files, which make the SDK build a .NET Framework app for x86) or as ARM64 (Any CPU on ARM64 Windows) failed with the debugger's *The .NET debugger can only debug x64 processes.* The extension now checks the built `.exe` before the debugger starts and says what to set in the project file instead (`<PlatformTarget>x64</PlatformTarget>` or `<Prefer32Bit>false</Prefer32Bit>`). An SDK-style project without these properties is Any CPU without `Prefer32Bit` and debugs as before ([Run & Debug](docs/run-and-debug.md#net-framework-projects-on-windows)).
+
 ## 1.6.0
 Unreleased.
 ### Fixed

@@ -197,6 +197,12 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
 - `check-net-framework.mjs`: SDK-style .NET Framework projects on `src/__fixtures__/net-framework`, as .slnx and .sln, no Mono: the tree
   (Program.cs, Newtonsoft.Json (13.0.3), Greeter.cs), Build on the solution (Legacy.App.exe for net48, Multi.Lib.dll for net48 and net10.0),
   Select Framework listing net48 and net10.0, the NuGet manager on Legacy.App installing and removing a package of a local feed.
+- `check-net-framework-clr.mjs` (#134; the F5 parts on x64 Windows with Microsoft's VS Code, `CODE_EXECUTABLE`, and the C# extension's `clr`
+  debugger; SKIP on Windows without): Legacy.App of `src/__fixtures__/net-framework` (.slnx) with a breakpoint, its project file rewritten
+  per part: as it is (Any CPU, the SDK's `Prefer32Bit` false; Startup of type `clr`) and with `<PlatformTarget>x64</PlatformTarget>` F5 stops
+  at the breakpoint; with `<Prefer32Bit>true</Prefer32Bit>` and with `<PlatformTarget>x86</PlatformTarget>` (32-bit processes) no debug
+  session, our message saying what to set instead of the debugger's "can only debug x64 processes". On Linux and macOS only Set as Startup
+  Project writing a Startup of type `mono` for net48.
 - `check-net-framework-mono.mjs` (Linux only, needs `mono`, Mono Debug and the C# extension: `{ monoDebug: true }`; CI installs mono-complete
   and `ci-install-csharp.mjs mono-debug` for it): Legacy.App of `src/__fixtures__/net-framework` writing its runtime, `Debugger.IsAttached`,
   arguments and `MARKER`: F5 on net48 runs it under Mono in the debugger (Startup of type `mono`), its profile's `environmentVariables` and

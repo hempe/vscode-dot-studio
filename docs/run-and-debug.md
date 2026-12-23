@@ -143,6 +143,19 @@ Solutions with several platforms (Any CPU, x64) add **Select Solution Platform..
 
 The program path comes from MSBuild, so `OutputPath`, `AssemblyName` and the artifacts layout work.
 
+## .NET Framework projects on Windows
+
+On Windows, SDK-style projects that target .NET Framework (`net48`, `net472`, ...) are debugged with the `clr` debugger of Microsoft's C# extension (`ms-dotnettools.csharp`); the `Startup` configuration has the type `clr` and points at the `.exe`. That debugger [debugs x64 processes only](https://github.com/dotnet/vscode-csharp/blob/main/docs/debugger/Desktop-.NET-Framework.md), where Visual Studio's debugs 32-bit ones too. Which process an `.exe` becomes is decided by its build:
+
+| The project | The process (x64 Windows) | F5 |
+|---|---|---|
+| No `PlatformTarget`, no `Prefer32Bit` (the SDK's default: Any CPU, `Prefer32Bit` false) | x64 | debugs |
+| `<PlatformTarget>x64</PlatformTarget>` | x64 | debugs |
+| `<Prefer32Bit>true</Prefer32Bit>` (Any CPU) | 32-bit | does not start, says why |
+| `<PlatformTarget>x86</PlatformTarget>`, or no `PlatformTarget` and NuGet packages with native files (the SDK then builds a .NET Framework app for x86) | 32-bit | does not start, says why |
+
+On ARM64 Windows an Any CPU app runs as an ARM64 process, which the debugger does not debug either; `<PlatformTarget>x64</PlatformTarget>` runs it as x64. When F5 would start a process the debugger cannot debug, the extension checks the built `.exe` and stops before the debugger's own error (*The .NET debugger can only debug x64 processes.*) with a message that says what to set in the project file (since 1.8.0). Ctrl+F5 (Start Without Debugging) runs such apps as they are.
+
 ## .NET Framework projects on Linux and macOS
 
 **Start without debugging with the Open VSX C# extension** (`muhammad-sammy.csharp`, VSCodium, Cursor, Windsurf): its debugger, netcoredbg, ignores "without debugging" and would attach anyway. So Ctrl+F5, Start Without Debugging and the projects of a startup profile set to Start without debugging are started by the extension itself: the program runs without a debugger, with its launch profile's arguments, environment and URLs, its output goes to the Debug Console (the browser still opens when the app reports its URL), and Stop (Shift+F5, or stopping the startup profile) ends it. Console input does not reach such a program; for an app that reads from the keyboard use F5. With Microsoft's C# extension, its debugger runs without debugging itself.

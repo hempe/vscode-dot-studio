@@ -51,6 +51,7 @@ import { staleTempFolders } from './services/solution/tempSolution';
 import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
+import { ClrArchitectureTrackerFactory } from './services/debug/clrArchitecture';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
@@ -465,6 +466,8 @@ export function activate(context: vscode.ExtensionContext) {
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
+        // F5 on a .NET Framework app that runs as a 32-bit or ARM64 process: the clr debugger debugs x64 only, we say why and what to change (#134)
+        vscode.debug.registerDebugAdapterTrackerFactory('clr', new ClrArchitectureTrackerFactory()),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', async () => {
