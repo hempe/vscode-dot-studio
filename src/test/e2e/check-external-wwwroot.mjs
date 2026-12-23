@@ -144,7 +144,7 @@ const button = () => tree.getByRole('button', { name: 'Show All Files' });
 // On a narrow side bar the toolbar moves Show All Files into its `...` menu (#141; on Windows CI, Segoe UI being wider, run 51428063327)
 const moreItem = () => tree.getByRole('menuitemcheckbox', { name: /Show All Files/ });
 const openMore = async () => {
-    await tree.getByRole('button', { name: 'More' }).click({ timeout: 5000 });
+    await tree.getByRole('button', { name: 'More', exact: true }).click({ timeout: 5000 });
     await moreItem().waitFor({ timeout: 5000 });
 };
 /** Show All Files' state, 'true' or 'false', from the button or the `...` menu ('' when neither shows it) */
