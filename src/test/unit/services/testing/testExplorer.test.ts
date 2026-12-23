@@ -487,7 +487,7 @@ describe('TestExplorer', () => {
             target = { configuration: 'Release', platform: 'Any CPU' };
             const [run] = mock.controller.profiles;
             await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
-            expect(started.at(-1)).toBe('/repo/X3/bin/Release/net10.0/X3.dll');
+            expect(started[started.length - 1]).toBe('/repo/X3/bin/Release/net10.0/X3.dll');
         });
     });
 

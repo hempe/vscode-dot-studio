@@ -8,7 +8,7 @@
 // Not covered: F5 and Pack using the mapped configuration.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent, runCommand } from './lib.mjs';
+import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent, runCommand, repo } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async () => {
@@ -182,5 +182,155 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] project platforms`, as
         await checkEventually(`[${kind}] the last platform cannot be removed`, () => edit.getByRole('button', { name: 'Remove Any CPU' }).isDisabled(), Boolean);
         await edit.getByRole('button', { name: 'Close', exact: true }).click();
         await checkEventually(`[${kind}] Close closes the dialog`, () => edit.count(), n => n === 0);
+    } finally { await vscode.close(); }
+});
+
+// The 1.7 audit (#145, #146): the solution lists' Add with "Create new project configurations/platforms" (ticked, the default), a project
+// whose <Platforms> is set under a condition (Lib: skipped, not a refusal of the whole platform), a renamed active configuration and
+// platform that stay active, the refusals in the tab's message (a taken name, a character a project file cannot take; Dismiss), the
+// project's <New...> configuration without "Create new solution configurations" (only the pair shown), its <Edit...> Rename and Remove,
+// Escape and Cancel on the dialogs, and `dotnet build` of the solution in Debug|x64 and in the new configuration.
+for (const kind of ['slnx', 'sln']) await part(`[${kind}] solution lists with project entries`, async () => {
+    const app = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n'
+        + '  <PropertyGroup Condition="\'$(Configuration)|$(Platform)\'==\'Release|AnyCPU\'">\n    <DefineConstants>$(DefineConstants);FROM_RELEASE</DefineConstants>\n  </PropertyGroup>\n\n</Project>\n';
+    const lib = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n'
+        + '  <PropertyGroup Condition="\'$(OS)\'==\'Windows_NT\'">\n    <Platforms>AnyCPU;x86</Platforms>\n  </PropertyGroup>\n</Project>\n';
+    // The fixture's .sln without its x64 lines: Debug and Release, Any CPU only
+    const sln = readFileSync(join(repo, 'src/__fixtures__/configurations/Sample.sln'), 'utf8').split('\n').filter(line => !/x64/.test(line)).join('\n');
+    const slnx = '<Solution>\n  <Project Path="src/App/App.csproj" />\n  <Project Path="src/Lib/Lib.csproj" />\n</Solution>\n';
+    const ws = prepareFixture('configurations', {}, {
+        'src/App/App.csproj': app, 'src/App/App.cs': 'namespace App;\n\npublic class Thing { }\n', 'src/Lib/Lib.csproj': lib, 'Sample.sln': sln, 'Sample.slnx': slnx,
+    });
+    rmSync(join(ws.folder, kind === 'sln' ? 'Sample.slnx' : 'Sample.sln'));
+    const solution = join(ws.folder, `Sample.${kind}`);
+    const appFile = join(ws.folder, 'src/App/App.csproj');
+    const libFile = join(ws.folder, 'src/Lib/Lib.csproj');
+    const text = () => readFileSync(solution, 'utf8');
+    const { app: vscode, win } = await launch(ws);
+    try {
+        await openSolutionExplorer(win);
+        await runCommand(win, '.NET: Configuration Manager...');
+        const cm = await findFrame(win, /Configuration Manager[\s\S]*Lib/, 40);
+        check(`[${kind}] the tab opens on the fixture`, !!cm);
+        if (!cm) return;
+        const alert = cm.locator('[role=alert]');
+        const alertText = () => alert.innerText({ timeout: 1000 }).catch(() => '');
+        const activeConfiguration = () => cm.getByLabel('Active solution configuration', { exact: true }).innerText({ timeout: 1000 }).catch(() => '');
+        const activePlatform = () => cm.getByLabel('Active solution platform', { exact: true }).innerText({ timeout: 1000 }).catch(() => '');
+        const shown = label => cm.getByLabel(label, { exact: true }).innerText({ timeout: 1000 }).catch(() => '');
+        const choose = async (label, option) => { await cm.getByLabel(label, { exact: true }).click(); await cm.getByRole('option', { name: option, exact: true }).click(); };
+
+        // Add x64 with "Create new project platforms" (the default): App gets it, Lib (its <Platforms> under a condition) is left as it is (#146)
+        await cm.getByRole('button', { name: 'Edit Platforms...' }).click();
+        check(`[${kind}] "Create new project platforms" is ticked by default`, await cm.getByLabel('Create new project platforms').isChecked());
+        await cm.getByLabel('New platform name').fill('x64');
+        await cm.getByRole('button', { name: 'Add', exact: true }).click();
+        const appX64 = await waitForFileContent(appFile, /<Platforms>AnyCPU;x64<\/Platforms>/, { seconds: 15 });
+        check(`[${kind}] App's project file gets <Platforms>AnyCPU;x64</Platforms> (#146: Lib's conditional list refused the whole platform)`, appX64.ok, `${appX64.text}\n${await alertText()}`);
+        check(`[${kind}] Lib's project file is unchanged`, readFileSync(libFile, 'utf8') === lib);
+        check(`[${kind}] no error message`, await alert.count() === 0, await alertText());
+        const appOnX64 = kind === 'sln' ? /\{11111111-1111-1111-1111-111111111111\}\.Debug\|x64\.ActiveCfg = Debug\|x64/ : /<Project Path="src\/App\/App\.csproj">[\s\S]*?<Platform Solution="Debug\|x64" Project="x64" \/>/;
+        const libOnAny = kind === 'sln' ? /\{22222222-2222-2222-2222-222222222222\}\.Debug\|x64\.ActiveCfg = Debug\|Any CPU/ : /<Project Path="src\/Lib\/Lib\.csproj" \/>/;
+        await checkEventually(`[${kind}] the solution builds App as x64 and Lib as Any CPU under Debug|x64`, text, value => appOnX64.test(value) && libOnAny.test(value), { detail: value => value.slice(-1500) });
+        const x64Build = await sh(ws, `dotnet build Sample.${kind} -c Debug -p:Platform=x64 -nologo`);
+        const dll = join(ws.folder, 'src/App/bin/x64/Debug/net10.0/App.dll');
+        check(`[${kind}] dotnet build in Debug|x64 builds App as a 64-bit assembly in bin/x64/Debug, Lib in bin/Debug`,
+            existsSync(dll) && machineOf(dll) === 0x8664 && existsSync(join(ws.folder, 'src/Lib/bin/Debug/net10.0/Lib.dll')), x64Build.slice(-800));
+
+        // The active platform renamed: it stays active under its new name (#145)
+        await choose('Active solution platform', 'x64');
+        await checkEventually(`[${kind}] x64 is the active platform`, activePlatform, value => value.includes('x64'));
+        await cm.getByLabel('Rename x64').click();
+        await cm.getByLabel('New name for x64').fill('Win64');
+        await cm.getByLabel('New name for x64').press('Enter');
+        await checkEventually(`[${kind}] the renamed active platform stays active: Win64 (#145: Any CPU)`, activePlatform, value => value.includes('Win64'), { timeout: 10000 });
+        await choose('Active solution platform', 'Any CPU');
+        await cm.getByRole('button', { name: 'Edit Platforms...' }).click();
+
+        // Refusals, then Staging copied from Release with "Create new project configurations"
+        await cm.getByRole('button', { name: 'Edit Configurations...' }).click();
+        await cm.getByLabel('New configuration name').fill('release');
+        await cm.getByRole('button', { name: 'Add', exact: true }).click();
+        await checkEventually(`[${kind}] a taken name (any case) is refused in the tab's message`, alertText, value => value.includes('The configuration "release" already exists'));
+        await cm.getByLabel('New configuration name').fill('A;B');
+        await cm.getByRole('button', { name: 'Add', exact: true }).click();
+        await checkEventually(`[${kind}] a name a project file cannot take is refused`, alertText, value => value.includes('"A;B" is an invalid name'));
+        check(`[${kind}] and nothing is written`, !/A;B|"release"|\|release/.test(text()) && !/A;B/.test(readFileSync(appFile, 'utf8')), text().slice(0, 600));
+        await alert.getByRole('button', { name: 'Dismiss' }).click();
+        await checkEventually(`[${kind}] Dismiss closes the message`, () => alert.count(), n => n === 0);
+        await cm.getByLabel('New configuration name').fill('Staging');
+        await choose('Copy settings from', 'Release');
+        await cm.getByRole('button', { name: 'Add', exact: true }).click();
+        const staging = await waitForFileContent(appFile, /<Configurations>Debug;Release;Staging<\/Configurations>[\s\S]*=='Staging\|AnyCPU'">\s*<DefineConstants>\$\(DefineConstants\);FROM_RELEASE/, { seconds: 15 });
+        check(`[${kind}] App gets <Configurations>Debug;Release;Staging</Configurations> and a copy of the Release|AnyCPU group`, staging.ok, staging.text);
+        const libStaging = await waitForFileContent(libFile, /<Configurations>Debug;Release;Staging<\/Configurations>/, { seconds: 15 });
+        check(`[${kind}] Lib (its configurations not under a condition) gets Staging too`, libStaging.ok, libStaging.text);
+        const stagingBuild = await sh(ws, `dotnet build Sample.${kind} -c Staging -nologo`);
+        check(`[${kind}] dotnet build -c Staging builds the projects in their Staging`, existsSync(join(ws.folder, 'src/App/bin/Staging')) && existsSync(join(ws.folder, 'src/Lib/bin/Staging')), stagingBuild.slice(-800));
+
+        // The active configuration renamed: it stays active (#145)
+        await choose('Active solution configuration', 'Staging');
+        await checkEventually(`[${kind}] Staging is active`, activeConfiguration, value => value.includes('Staging'));
+        await cm.getByLabel('Rename Staging').click();
+        await cm.getByLabel('New name for Staging').fill('Qa');
+        await cm.getByLabel('New name for Staging').press('Enter');
+        await checkEventually(`[${kind}] the renamed active configuration stays active: Qa (#145: Debug)`, activeConfiguration, value => value.includes('Qa'), { timeout: 10000 });
+        await checkEventually(`[${kind}] the projects keep building in their own Staging under Qa`, text,
+            value => kind === 'sln' ? /\.Qa\|Any CPU\.ActiveCfg = Staging\|Any CPU/.test(value) : /<BuildType Solution="Qa\|[^"]+" Project="Staging" \/>/.test(value), { detail: value => value.slice(-1500) });
+        await cm.getByRole('button', { name: 'Edit Configurations...' }).click();
+        await choose('Active solution configuration', 'Debug');
+        await checkEventually(`[${kind}] Debug is active again`, activeConfiguration, value => value.includes('Debug'));
+
+        // The project's <New...> configuration: Escape and Cancel, then Dev without "Create new solution configurations"
+        const dialog = cm.getByRole('dialog', { name: 'New Project Configuration: App' });
+        await choose('App configuration', '<New...>');
+        await checkEventually(`[${kind}] <New...> opens New Project Configuration`, () => dialog.count(), n => n === 1);
+        await dialog.getByLabel('Name', { exact: true }).press('Escape');
+        await checkEventually(`[${kind}] Escape closes it`, () => dialog.count(), n => n === 0);
+        await choose('App configuration', '<New...>');
+        await dialog.getByLabel('Name', { exact: true }).fill('Dev');
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await checkEventually(`[${kind}] Cancel closes it`, () => dialog.count(), n => n === 0);
+        check(`[${kind}] and writes nothing (no Dev in App's file)`, !/Dev/.test(readFileSync(appFile, 'utf8')));
+        await choose('App configuration', '<New...>');
+        check(`[${kind}] Copy settings from defaults to what the row shows (Debug)`, /Debug/.test(await dialog.getByLabel('Copy settings from').innerText()));
+        await dialog.getByLabel('Name', { exact: true }).fill('Dev');
+        await dialog.getByLabel('Create new solution configurations').uncheck();
+        await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+        const dev = await waitForFileContent(appFile, /<Configurations>Debug;Release;Staging;Dev<\/Configurations>/, { seconds: 15 });
+        check(`[${kind}] App's project file gets Dev`, dev.ok, dev.text);
+        await checkEventually(`[${kind}] the grid builds App in Dev under Debug|Any CPU`, () => shown('App configuration'), value => value.includes('Dev'));
+        await checkEventually(`[${kind}] the solution gets no Dev configuration, only App's mapping under Debug|Any CPU`, text,
+            value => !(kind === 'sln' ? /Dev\|Any CPU = Dev/ : /BuildType Name="Dev"/).test(value)
+                && (kind === 'sln' ? /\{11111111-1111-1111-1111-111111111111\}\.Debug\|Any CPU\.ActiveCfg = Dev\|Any CPU/ : /<BuildType Solution="Debug\|Any CPU" Project="Dev" \/>/).test(value),
+            { detail: value => value.slice(-1500) });
+        await choose('App configuration', '<New...>');
+        await dialog.getByLabel('Name', { exact: true }).fill('dev');
+        await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+        await checkEventually(`[${kind}] a configuration App has already is refused`, alertText, value => value.includes('The project already has the configuration "dev"'));
+
+        // <Edit...> configurations of App: Rename Dev to Local, Remove Local (App back to Debug under Debug|Any CPU)
+        await choose('App configuration', '<Edit...>');
+        const edit = cm.getByRole('dialog', { name: 'Edit Project Configurations: App' });
+        await checkEventually(`[${kind}] <Edit...> opens Edit Project Configurations`, () => edit.count(), n => n === 1);
+        await edit.getByRole('button', { name: 'Rename Dev' }).click();
+        await edit.getByLabel('New name for Dev').fill('Local');
+        await edit.getByLabel('New name for Dev').press('Enter');
+        const local = await waitForFileContent(appFile, /<Configurations>Debug;Release;Staging;Local<\/Configurations>/, { seconds: 15 });
+        check(`[${kind}] Rename writes Local into App's list`, local.ok, local.text);
+        await checkEventually(`[${kind}] and the grid builds App in Local`, () => shown('App configuration'), value => value.includes('Local'));
+        await checkEventually(`[${kind}] the dialog lists Local`, () => edit.getByRole('button', { name: 'Remove Local' }).count(), n => n === 1);
+        await edit.getByRole('button', { name: 'Remove Local' }).click();
+        const removed = await waitForFileContent(appFile, /<Configurations>Debug;Release;Staging<\/Configurations>/, { seconds: 15 });
+        check(`[${kind}] Remove takes it out of App's list`, removed.ok, removed.text);
+        await checkEventually(`[${kind}] the grid builds App in Debug again`, () => shown('App configuration'), value => value.trim() === 'Debug');
+        await edit.getByRole('button', { name: 'Close', exact: true }).click();
+        await checkEventually(`[${kind}] Close closes Edit Project Configurations`, () => edit.count(), n => n === 0);
+
+        // Lib's own platform list is under a condition: its <New...> says so and changes nothing
+        await choose('Lib platform', '<New...>');
+        await cm.getByRole('dialog', { name: 'New Project Platform: Lib' }).getByRole('button', { name: 'OK', exact: true }).click();
+        await checkEventually(`[${kind}] Lib's <New...> platform is refused: its <Platforms> is under a condition`, alertText, value => value.includes('declares <Platforms> under a condition'));
+        check(`[${kind}] and Lib's project file gets no platform`, !/x64|x86;/.test(readFileSync(libFile, 'utf8').replace('AnyCPU;x86', '')));
     } finally { await vscode.close(); }
 });
