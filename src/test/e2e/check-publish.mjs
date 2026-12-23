@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer, runCommand } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const ws = prepareWorkspace({});
@@ -303,7 +303,12 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         // VS Code asks before it opens a site outside its trusted domains (link protection)
         await openSite('LaunchSiteAfterPublish: VS Code asks to open the site', 'https://shopwin.azurewebsites.net');
         if (recordsBrowser) check('and the site opened in the browser', await until(() => opened().includes('https://shopwin.azurewebsites.net'), 15), opened());
-        const terminal = await terminalText(win);
+        // The terminal draws only the rows in view, and the build's output scrolls the command line out of it (Windows CI): its whole
+        // buffer through Select All and Copy, with what is on the screen as the fallback
+        await runCommand(win, 'Terminal: Select All').catch(() => {});
+        await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+        const copied = await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
+        const terminal = /WebPublishMethod/.test(copied) ? copied : `${copied}\n${await terminalText(win)}`;
         check('the build is in the terminal, as a folder publish (no msdeploy)', /WebPublishMethod=FileSystem/.test(terminal) && !/msdeploy/i.test(terminal), terminal.slice(-600));
         check('no temporary publish folder is left', !readdirSync(tmpdir()).some(name => name.startsWith('shinobi-publish-')), readdirSync(tmpdir()).filter(name => name.startsWith('shinobi-')).join(', '));
     });
