@@ -18,7 +18,8 @@ const EMPTY = '';
 /** The dialog opens below the grid: brought into view, which a long project list would hide it behind */
 function useShown(): React.RefObject<HTMLElement | null> {
     const ref = useRef<HTMLElement>(null);
-    useEffect(() => ref.current?.scrollIntoView?.({ block: 'nearest' }), []);
+    // A block body: Chromium's scrollIntoView returns a promise, which React would take for the cleanup and call ("destroy is not a function")
+    useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
     return ref;
 }
 

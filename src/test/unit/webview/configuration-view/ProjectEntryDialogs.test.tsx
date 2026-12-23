@@ -89,3 +89,22 @@ describe('Edit Project Platforms', () => {
         expect((screen.getByRole('button', { name: 'Remove Any CPU' }) as HTMLButtonElement).disabled).toBe(true);
     });
 });
+
+describe('the dialogs closing', () => {
+    // Chromium's scrollIntoView returns a promise (VS Code 1.151, seen on Windows CI): an effect that returns it has React call
+    // it as the cleanup when the dialog closes ("destroy is not a function"), and the Configuration Manager tab shows its error page
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const original = proto.scrollIntoView;
+    beforeEach(() => { proto.scrollIntoView = () => Promise.resolve(); });
+    afterEach(() => { proto.scrollIntoView = original; });
+
+    it('New Project Platform closes without an error when scrollIntoView returns a promise', () => {
+        const { unmount } = render(<NewProjectEntry part="platform" project={web} current="Any CPU" configuration="Debug" platform="Any CPU" post={() => undefined} onClose={() => undefined} />);
+        expect(() => unmount()).not.toThrow();
+    });
+
+    it('Edit Project Platforms closes without an error when scrollIntoView returns a promise', () => {
+        const { unmount } = render(<EditProjectEntries part="platform" project={web} post={() => undefined} onClose={() => undefined} />);
+        expect(() => unmount()).not.toThrow();
+    });
+});
