@@ -4,7 +4,28 @@
 import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';
+import { sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
+
+/**
+ * The profile of every chain run (capture.sh's settings): the tested state and the photographed state are the same. THEME picks the
+ * colour theme (default Default Dark Modern). The chapter's own launch.userSettings and a checkpoint's settings come on top.
+ */
+export const chainProfile = (env = process.env) => ({
+    'workbench.colorTheme': env.THEME || 'Default Dark Modern',
+    'workbench.tips.enabled': false,
+    'git.enabled': false,
+    'editor.minimap.enabled': false,
+    'editor.cursorBlinking': 'solid',
+    'terminal.integrated.cursorBlinking': false,
+    'window.title': '${rootName}',
+    'window.restoreWindows': 'none',
+    'testing.automaticallyOpenTestResults': 'neverOpen',
+    'telemetry.telemetryLevel': 'off',
+    'update.mode': 'none',
+    'extensions.autoCheckUpdates': false,
+    'extensions.autoUpdate': false,
+});
 
 const firstLine = error => String(error?.message ?? error).split('\n')[0];
 const within = (promise, ms, fallback) => Promise.race([Promise.resolve(promise).catch(() => fallback), new Promise(resolve => setTimeout(() => resolve(fallback), ms))]);
@@ -22,10 +43,15 @@ export function guard(target, state) {
 }
 
 export class Session {
-    /** ws: { work, folder } (the workspace copy, a git repository); launchOptions: launch()'s (MSBUILDDISABLENODEREUSE=1 is added) */
-    constructor(ws, launchOptions = {}) {
+    /**
+     * ws: { work, folder } (the workspace copy, a git repository); launchOptions: launch()'s (MSBUILDDISABLENODEREUSE=1 is added);
+     * capture: { vsix } for a capture run: the extension installed from the .vsix (no Extension Development Host in the title), the
+     * window at 0,0 and 1600x1000, the side bar 423 px wide
+     */
+    constructor(ws, launchOptions = {}, { capture } = {}) {
         this.ws = ws;
         this.launchOptions = launchOptions;
+        this.capture = capture;
         this.app = undefined;
         this.win = undefined;
         this.closed = true;
@@ -38,13 +64,31 @@ export class Session {
         const options = this.launchOptions;
         // MSBuild nodes that outlive a build keep files in obj open: on Windows the reset's git clean could not delete them
         const env = { ...(options.env ?? {}), MSBUILDDISABLENODEREUSE: '1' };
-        const { app, win } = await L.launch(this.ws, { ...options, userSettings: { ...(options.userSettings ?? {}), ...userSettings }, env });
+        const installed = join(this.ws.work, 'extensions', '.shinobi-from-vsix');
+        if (this.capture && !existsSync(installed)) {
+            // the C# extension linked first: VS Code registers the folder's extensions once (at the install) and drops a link made after
+            // that (lib.mjs linkCSharp), so a link made by launch() after the install never loaded C# in a capture run
+            const csharp = options.csharp ?? true;
+            if (csharp) L.linkCSharp(this.ws, csharp, { microsoftOnly: options.microsoftOnly });
+            await L.installExtension(this.ws, this.capture.vsix);
+            writeFileSync(installed, this.capture.vsix);
+        }
+        const { app, win } = await L.launch(this.ws, {
+            ...options, userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
+            // a capture run as capture.sh: with the C# extension (its CodeLens and no hint that one is missing)
+            ...(this.capture ? { extensionPath: null, csharp: options.csharp ?? true } : {}),
+        });
         this.app = app;
         this.win = win;
         this.closed = false;
         this.pid = app.process()?.pid;
         app.once('close', () => { this.closed = true; });
         win.once('crash', () => { this.closed = true; });
+        if (this.capture) {
+            await sizeWindow(app, win);
+            await L.openSolutionExplorer(win);
+            await sidebarWidth(win);
+        }
         return this;
     }
 

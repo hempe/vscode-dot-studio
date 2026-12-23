@@ -21,7 +21,10 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 |---|---|
 | `CHAPTERS=2-4,S-chinese` | which chapters, in that order (default: every main chapter from 1; chapter 0 only when asked or when it is the only one) |
 | `START=3` | from chapter 3 on: restores `checkpoint-2` from `CHAIN_CHECKPOINTS`, or runs chapters 1-2 first when no tarball is saved |
-| `CAPTURE=1` | steps with `capture` write their image below `CHAIN_CAPTURE_DIR` (default `<out>/capture`); nothing goes to `docs/images` yet |
+| `CAPTURE=compare` | steps with `capture` also write their image below `CHAIN_CAPTURE_DIR` (default `<out>/capture`) and diff it with the committed one (see "Captures") |
+| `CAPTURE=1` | the release run: the images replace the committed ones in `docs/images` and `site/assets/images` (diffed first) |
+| `CAPTURE_VSIX` | the `.vsix` a capture run installs (default: packed at the start with `vsce package`, about a minute) |
+| `THEME` | the colour theme of every run (default `Default Dark Modern`) |
 | `BUDGET_SCALE=2` | multiplies every step's budget (a slow machine) |
 | `CHAIN_SELFTEST=1` | the smoke chapter's step that fails on purpose (0.4) and the one that hangs the window (0.6) |
 | `CHAIN_CHECKPOINTS` | where checkpoint tarballs are kept (default `<tmp>/shinobi-chain-checkpoints`) |
@@ -40,7 +43,7 @@ module shape is checked by `runner/scenario.mjs` (and its jest test, `src/test/u
 ```js
 export default {
     id: 2, title: 'Solution Explorer',
-    from: 'checkpoint-1',          // 'empty', 'contoso' (a fresh workspace) or the checkpoint of an earlier chapter
+    from: 'checkpoint-1',          // a fixture (a fresh workspace, runner/fixtures.mjs) or the checkpoint of an earlier chapter
     leaves: 'Contoso built, Debug|Any CPU, no CPM',   // what the next chapter may rely on
     launch: { csharp: true },      // optional: launch()'s options (lib.mjs); a chapter with other options restarts VS Code
     editors: ['src/Shop.Core/Order.cs'],              // optional: reopened after a reset
@@ -49,17 +52,22 @@ export default {
         tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files' },
         run: async ctx => { /* ... */ },
         expect: [{ id: '2.4/excluded-greyed', check: async ctx => ({ ok: true, detail: '...' }) }],
-        capture: { file: 'docs/images/show-all-files.png', crop: 'tree' },        // optional
+        capture: { file: 'docs/images/show-all-files.png', crop: 'tree', shows: ctx => [/* locators */] },   // optional, see "Captures"
         detour: false,             // true: the workspace goes back to the mark before this step afterwards
     }],
 };
 ```
 
+- Fixtures (`runner/fixtures.mjs`): `empty` (a folder Start), `contoso` (the sample), and for side tours that need a folder of their
+  own `any-project-types`, `fsharp-order` and `shop-folder` (Shop.Core and Shop.Web without a solution). The folder's name is the one
+  capture.sh used (it shows in the title bar and the images). Build outputs are never part of a mark (`.git/info/exclude`).
+- Helpers the chapters share (rows, Collapse All, capture.sh's start of a scene, Quick Open) are in `steps-lib.mjs`, through `ctx` only.
 - IDs: steps `<chapter>.<n>`, side tours `S-<name>.<n>`, assertions `<step>/<slug>`. Never renumber; a deleted ID is not reused.
-  The slugs `run` and `capture` belong to the runner (`2.4/run`: the step ran through within its budget).
+  The slugs `run`, `pose` and `capture` belong to the runner (`2.4/run`: the step ran through within its budget; `2.4/pose` and
+  `2.4/capture`: see "Captures").
 - `ctx` (see `runner/steps.mjs`): `win`, `app`, `tree()` (the Solution Explorer frame), `ws`, `at(...path)` (a path in the
-  workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)` and
-  `file(path, expected, seconds)`.
+  workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`,
+  `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures").
 - Never sleep a fixed time and then assert: wait for the condition with a deadline (`ctx.waitFor`, a locator's `waitFor`). Never read
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
 - `win`, `app` and the frames are guarded: once the step is over (budget used up, or reset) every use throws, so a step still running
@@ -96,6 +104,85 @@ At the end of each chapter the workspace is tagged `checkpoint-<id>`, and for a 
 scenario files of every chapter up to it and of the fixture, so a changed chapter never starts from a stale checkpoint. `START=N`
 restores `checkpoint-<N-1>` from there; the first build after a restore rebuilds `bin` and `obj`.
 
+## Captures
+
+The screenshots and GIFs of the docs and the site come from the steps (1.9: they replace `scripts/screenshots/capture.sh` chapter by
+chapter). A step's image is a photograph of the state its assertions have just proved: it is taken only after `run` and every
+`expect` passed (`runner/capture.mjs`, the pure rules in `runner/capture-rules.mjs`, tested by `src/test/unit/e2e/chainCapture.test.ts`).
+
+```js
+capture: {
+    file: 'docs/images/context-menu.png',   // docs/images/ or site/assets/images/, .png or .gif
+    crop: 'tree+editor',                     // named regions (element boxes, their union); default the whole window
+    box: { x: 48, y: 36, width: 1130, height: 964 },   // or a fixed part of the window where no element box fits (not with crop)
+    shows: async ctx => [{ name: 'the Add submenu', locator: ctx.win.locator('.context-view .monaco-menu').nth(1) }],
+    allow: ['menu'],                         // overlays the image may show: toast, hover, menu, quickinput, dialog, debug
+    panel: 'closed',                         // or 'open'; unchecked when left out
+    volatile: async ctx => [locator],        // left out of the diff (download counts, durations, ports), not out of the image
+    gif: { until: '2.6' },                   // a .gif: recorded from this step to the end of that one (default: this step only)
+    scale: 480,                              // a .gif's width (default 960 for the whole window, full size for a crop)
+}
+```
+
+| Mode | What a step with `capture` does | Writes |
+|---|---|---|
+| normal (CI, agents) | `<step>/pose` only: what `shows` names is visible, no overlay that `allow` does not name (toasts, hovers, the Solution Explorer's problems hint, menus, the quick input, dialogs, the debug toolbar), the panel as declared | nothing |
+| `CAPTURE=compare` | the pose (also the window: 1600x1000), the image, the diff with the committed one | `<out>/capture/docs/images/...`, the list in `summary.json` |
+| `CAPTURE=1` | the same; the committed image is replaced after the diff | `docs/images/`, `site/assets/images/` |
+
+A failed pose fails the step in every run, CI too: a change that would spoil an image shows when it is made.
+
+**A capture run** (both modes, Linux in Xvfb, as `capture.sh`): the window at 0,0 and 1600x1000 (`run.sh`'s screen), the extension
+installed from a `.vsix` (no "Extension Development Host" in the title), the C# extension loaded, the side bar 423 px wide. Every chain
+run uses `capture.sh`'s profile (`chainProfile` in `runner/session.mjs`: no minimap, a solid cursor, no git, `window.title`
+`${rootName}`, no tips, test results not opened, `THEME`). The workspace is under `/tmp` (no home folder in any image): run it with
+`TMPDIR` unset or `/tmp`.
+
+```bash
+CAPTURE=compare CHAPTERS=0 PW_DISPLAY=97 PW_BUDGET=40 ./run.sh chain/run.mjs
+```
+
+**The diff** (`magick compare -metric AE -fuzz 3%`, the `volatile` boxes painted black in both images first): `same` at or under 0.5%
+of the pixels (the probe measured 0.02-0.31% for retakes of an unchanged view, 1-2% for a real change), `CHANGED` over it or at another
+size, `NEW` without a committed image, `FAILED` when the step failed while its GIF was recorded. A GIF is compared by its first and its
+last frame. The output ends with a `CAPTURES` list, `summary.json` has `capture.images` and `capture.changed`; a diff never fails the run,
+it is the list a person looks at.
+
+**`ctx.pose(options)`** arranges what an image shows, by locators instead of capture.sh's pixel positions: `pointer: 'away'` (off the
+Solution Explorer first, so its rows get their mouseleave, then to 1000,900), `hover: locator`, `menu: { row, path, x }` (a tree row's
+context menu opened on its name, or at window x `x` on the row's line, and left open, the pointer on each label of `path` so the submenu
+opens), `panel: 'closed'` (by the
+panel's own button), `sidebarWidth: n`, `toasts: 'clear'` (a notification the image does not show, such as the C# extension's hint in a
+run without one).
+
+**GIFs** are recorded with ffmpeg from the run's own X display (x11grab, 15 fps, no pointer: Playwright's input does not move the X
+pointer), written as `capture.sh` did (8 fps, 960 px, 128 colours, bayer). While recording:
+
+- every input call (click, press, type, fill, hover, drag, mouse click) is followed by pacing.sh's pacing: the screen settles (small
+  grabs of the display 0.1 s apart until three in a row are the same, at most 4 s), then 0.2 s; `keyboard.type` types 30 ms per key;
+- `ctx.hold(s)` is a pause for the viewer (a result to read), always its full time, and nothing outside a recording;
+- a `ctx.waitFor` or `ctx.file` that waits longer than 4 s (a build, a restore) is cut out of the GIF but for its last 0.2 s, so a
+  step needs no code for it (capture.sh's `record_pause`).
+
+A step with a GIF must reach its state by the visible path (menus, clicks, keys), not a command that skips what the viewer should see.
+
+## Chapters 1 and 2 and their side tours (CM1)
+
+`scenario/01-from-nothing.mjs` starts in an empty folder: the empty state, Create New Project... (a console project), Add New Item on
+the solution. `scenario/02-solution-explorer.mjs` starts from a fresh Contoso (not checkpoint-1: its images show the sample) with the
+C# extension, and carries the images of capture.sh's chapter 2 scenes: add-new-item-solution.png (2.3), new-project.gif (2.6),
+context-menu.png (2.8), solution-explorer.gif (2.10), the site's hero.png (2.11), sync-namespaces.gif (2.13), show-all-files.gif
+(2.16), drag-and-drop.gif (2.19), explorer-location.png (2.21). A scene that changed the sample has a setup step before its image and a
+clean-up step after it, so later steps see the plain sample. The side tours `side/any-project-types.mjs`, `side/temporary-solution.mjs`
+and `side/fsharp-order.mjs` take the images of a folder of their own. A release run of these:
+
+```bash
+CAPTURE=1 CHAPTERS=1-2,S-any-project-types,S-temporary-solution,S-fsharp-order PW_DISPLAY=97 PW_BUDGET=90 ./run.sh chain/run.mjs
+```
+
+`src/test/unit/build/docsImagesCaptured.test.ts` checks that every image of the README, the docs and the site has exactly one source:
+one step's `capture.file` (the smoke chapter does not count) or a scene still in capture.sh.
+
 ## The smoke chapter
 
 `scenario/00-smoke.mjs` is the runner's own check on Contoso (`scripts/screenshots/sample`): the tree shows the solution and its
@@ -104,3 +191,6 @@ unsaved editor, a process in a terminal) and fails on purpose; 0.5 checks that t
 0.7 checks that the restarted VS Code shows the solution. Expected: exit 1, exactly two failures (`0.4/fails-on-purpose` and
 `0.6/run`, the budget used up), one `RESET` that kills the terminal's shell and the sleeper, one `RESTART`, and every assertion of
 0.5 and 0.7 passing.
+
+Step 0.8 is the captures' own check of a webview: `project-properties.png` (the Build page with a value from Directory.Build.props, a
+detour). CM0's 0.9-0.11 (context-menu.png, solution-explorer.gif) moved to chapter 2 (2.8-2.10).

@@ -1,8 +1,9 @@
-// One step: its `run` and its `expect` checks within the step's budget, on a guarded window; on a failure a screenshot and the
-// window's logs; with CAPTURE its image. Returns the result records (summary.mjs) and whether the window hung.
+// One step: its `run`, its `expect` checks and, for a step with `capture`, its pose (<step>/pose) within the step's budget, on a guarded
+// window; on a failure a screenshot and the window's logs; with CAPTURE=compare or 1 its image (captures.mjs). Returns the result
+// records (summary.mjs) and whether the window hung.
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';
-import { captureStep } from './capture.mjs';
+import { checkPose, pose } from './capture.mjs';
 import { firstLine, guard } from './session.mjs';
 
 /**
@@ -15,11 +16,20 @@ import { firstLine, guard } from './session.mjs';
  *   file(path, expected, s)  waitForFileContent of a path in the workspace ({ ok, text }): never read a written file once
  *   note(text)      a NOTE line in the output
  *   state           an object the chapter's steps share (a feed's URL, a value read in one step and checked in another)
+ *   pose(options)   arranges a capture's view by locators: { pointer: 'away', hover, menu: { row, path }, panel: 'closed', sidebarWidth }
+ *   hold(s)         a pause for the viewer of a GIF (a result to read): its full time while a GIF is recorded, nothing otherwise
+ * While a GIF is recorded, a waitFor or file wait longer than 4 s is cut out of it (but its last 0.2 s).
  */
-export function makeContext(session, guardState, state, { step, chapter }) {
+export function makeContext(session, guardState, state, { step, chapter, captures }) {
     const win = guard(session.win, guardState);
     const at = (...parts) => join(session.ws.folder, ...parts);
-    return {
+    /** a wait noted for the dead-time cut of the GIF being recorded */
+    const timed = async promise => {
+        const recorder = captures?.recorder;
+        const start = recorder?.active ? recorder.now() : undefined;
+        try { return await promise; } finally { if (start !== undefined) recorder.wait(start, recorder.now()); }
+    };
+    const ctx = {
         win,
         app: guard(session.app, guardState),
         tree: async () => guard(await session.tree(), guardState),
@@ -30,7 +40,7 @@ export function makeContext(session, guardState, state, { step, chapter }) {
         step,
         chapter,
         note: text => console.log(`NOTE  ${step.id}: ${text}`),
-        waitFor: async (condition, seconds = 30, interval = 500) => {
+        waitFor: (condition, seconds = 30, interval = 500) => timed((async () => {
             const end = Date.now() + seconds * 1000;
             for (;;) {
                 if (guardState.revoked) throw new Error(`step ${step.id} is over`);
@@ -38,19 +48,25 @@ export function makeContext(session, guardState, state, { step, chapter }) {
                 if (Date.now() >= end) return false;
                 await new Promise(resolve => setTimeout(resolve, interval));
             }
-        },
-        file: (path, expected, seconds = 30) => L.waitForFileContent(at(path), expected, { seconds }),
+        })()),
+        file: (path, expected, seconds = 30) => timed(L.waitForFileContent(at(path), expected, { seconds })),
+        pose: options => pose(ctx, options),
+        hold: async seconds => { await captures?.recorder?.hold(seconds); },
     };
+    return ctx;
 }
 
 /**
  * Runs the step; returns { results, failed, hung, seconds }. `budgetScale` multiplies the budget (BUDGET_SCALE), `out` is where
- * failure screenshots and logs go, `captureDir` set: write the step's capture after it passed.
+ * failure screenshots and logs go, `captures` (capture.mjs Captures): the pose of a step with `capture` in every mode, its image and
+ * GIF recording with CAPTURE=compare or 1, after the step passed.
  */
-export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captureDir }) {
+export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captures }) {
     const started = Date.now();
     const guardState = { revoked: false, step: step.id };
-    const ctx = makeContext(session, guardState, state, { step, chapter });
+    const ctx = makeContext(session, guardState, state, { step, chapter, captures });
+    let recordingError;
+    if (step.capture) await captures?.beforeStep(session, step).catch(error => { recordingError = error; });
     const budgetMs = step.budget * budgetScale * 1000;
     const title = step.title;
     const checks = [];
@@ -61,6 +77,13 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
             let outcome;
             try { outcome = await assertion.check(ctx); } catch (error) { outcome = { ok: false, detail: `threw: ${firstLine(error)}` }; }
             checks.push({ assertion: assertion.id, ok: !!outcome?.ok, detail: outcome?.detail, seconds: (Date.now() - t0) / 1000 });
+        }
+        // the pose last: the image shows what the step's assertions proved, and nothing it does not name
+        if (step.capture && checks.every(c => c.ok)) {
+            const t0 = Date.now();
+            let outcome;
+            try { outcome = await checkPose(ctx.win, step.capture, ctx, captures?.mode ?? 'off'); } catch (error) { outcome = { ok: false, detail: `threw: ${firstLine(error)}` }; }
+            checks.push({ assertion: `${step.id}/pose`, ok: outcome.ok, detail: outcome.detail, seconds: (Date.now() - t0) / 1000 });
         }
     })();
     let timer;
@@ -87,26 +110,33 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     }
     results.push({ step: step.id, assertion: `${step.id}/run`, title, result: runDetail ? 'fail' : 'pass', seconds, ...(runDetail ? { detail: runDetail } : {}) });
     const done = new Map(checks.map(c => [c.assertion, c]));
-    for (const assertion of step.expect ?? []) {
+    for (const assertion of [...step.expect ?? [], ...(step.capture ? [{ id: `${step.id}/pose` }] : [])]) {
         const c = done.get(assertion.id);
         if (!c) { results.push({ step: step.id, assertion: assertion.id, title, result: 'not-run', seconds: 0, detail: runDetail ? 'the step failed before' : 'not reached' }); continue; }
         if (!c.ok) failed = true;
         results.push({ step: step.id, assertion: assertion.id, title, result: c.ok ? 'pass' : 'fail', seconds: c.seconds, ...(c.detail !== undefined && !c.ok ? { detail: String(c.detail) } : {}) });
     }
 
+    if (recordingError) {
+        failed = true;
+        results.push({ step: step.id, assertion: `${step.id}/capture`, title, result: 'fail', seconds: 0, detail: `the recording did not start: ${firstLine(recordingError)}` });
+    }
     if (failed) {
+        await captures?.failed(step).catch(() => {});
         const name = `fail-${step.id.replace(/[^\w.-]+/g, '-')}`;
         const shot = await session.screenshot(join(out, `${name}.png`));
         const logs = session.copyLogs(join(out, `${name}-logs`));
         const failing = results.find(r => r.result === 'fail');
         if (failing) failing.screenshot = shot ?? '(no screenshot: the window did not answer)';
         console.log(`      screenshot ${shot ?? '(none: the window did not answer)'}${logs ? `, logs ${logs}` : ''}`);
-    } else if (captureDir && step.capture) {
+    } else if (captures?.on) {
+        // a context of its own: the step's is revoked now that its budget is over
+        const after = makeContext(session, { revoked: false, step: step.id }, state, { step, chapter, captures });
         try {
-            const file = await captureStep(session.win, step.capture, captureDir);
-            console.log(`      capture ${file}`);
+            for (const entry of await captures.afterStep(session, step, after)) console.log(`      capture ${entry.status} ${entry.file}: ${entry.detail} (${entry.written})`);
         } catch (error) {
             failed = true;
+            await captures.failed(step).catch(() => {});
             results.push({ step: step.id, assertion: `${step.id}/capture`, title, result: 'fail', seconds: 0, detail: firstLine(error) });
         }
     }

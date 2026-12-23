@@ -3,12 +3,16 @@
 //
 //   CHAPTERS=2-4,S-chinese  which chapters (default: every main chapter from 1; chapter 0, the smoke chapter, only when asked or alone)
 //   START=3                 from chapter 3 on: restores checkpoint-2 from CHAIN_CHECKPOINTS, or runs the chapters before it first
-//   CAPTURE=1               steps with `capture` write their image to CHAIN_CAPTURE_DIR (default <out>/capture)
+//   CAPTURE=compare         steps with `capture` write their image below CHAIN_CAPTURE_DIR (default <out>/capture), diffed with the committed one
+//   CAPTURE=1               the release run: the images replace docs/images and site/assets/images (diffed first); both modes: window
+//                           1600x1000, the extension from a .vsix (CAPTURE_VSIX, or packed now), the CHANGED list in summary.json
+//   THEME="Default Light Modern"  the colour theme of every run (default Default Dark Modern)
 //   BUDGET_SCALE=2          multiplies every step's budget (a slow runner)
 //   CHAIN_SELFTEST=1        the smoke chapter's deliberate failure and hang (the runner's own test)
 //   CHAIN_CHECKPOINTS       where checkpoint tarballs are kept (default <tmp>/shinobi-chain-checkpoints)
 //   CHAIN_OUT               where summary.json, failure screenshots and logs go (default a new <tmp>/shinobi-chain-out-*)
 //   CHAIN_SCENARIO_DIR      another folder with scenario/ and side/ (default this one)
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,6 +24,8 @@ const C = await import('./runner/checkpoints.mjs');
 const { summarize, resultLine } = await import('./runner/summary.mjs');
 const { Session, firstLine } = await import('./runner/session.mjs');
 const { runStep } = await import('./runner/steps.mjs');
+const { Captures } = await import('./runner/capture.mjs');
+const { captureMode, captureLine } = await import('./runner/capture-rules.mjs');
 
 const started = Date.now();
 const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
@@ -28,15 +34,27 @@ const byId = id => chapters.find(c => String(c.id) === String(id));
 const checkpointOf = chapter => /^checkpoint-(.+)$/.exec(String(chapter.from))?.[1];
 /** The fixture the chain to a chapter starts from */
 const rootFixture = id => { let c = byId(id); while (c && checkpointOf(c)) c = byId(checkpointOf(c)); return c?.from; };
-const FOLDERS = { contoso: 'Contoso', empty: 'Start' };
-const fixtureHashes = { contoso: C.hashTree(join(L.repo, 'scripts/screenshots/sample')), empty: 'empty' };
+const { FIXTURES } = await import('./runner/fixtures.mjs');
+const FOLDERS = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.folder]));
+const fixtureHashes = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.source ? C.hashTree(join(L.repo, f.source)) : name]));
 const store = process.env.CHAIN_CHECKPOINTS ?? join(L.tempRoot, 'shinobi-chain-checkpoints');
 const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), fixtureHashes[rootFixture(id)])));
 
 const plan = planRun(chapters, { chapters: process.env.CHAPTERS, start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
 const out = process.env.CHAIN_OUT ?? mkdtempSync(join(L.tempRoot, 'shinobi-chain-out-'));
 mkdirSync(out, { recursive: true });
-const captureDir = process.env.CAPTURE === '1' ? (process.env.CHAIN_CAPTURE_DIR ?? join(out, 'capture')) : undefined;
+const mode = captureMode(process.env);
+const captures = new Captures({ mode, repo: L.repo, out, dir: process.env.CHAIN_CAPTURE_DIR });
+/** A capture run installs the extension from a .vsix (capture.sh's way: the title bar is no Extension Development Host's) */
+function packVsix() {
+    if (process.env.CAPTURE_VSIX) return process.env.CAPTURE_VSIX;
+    const file = join(out, 'shinobi.vsix');
+    console.log(`CAPTURE packing the extension: ${file}`);
+    execFileSync('npx', ['--no-install', 'vsce', 'package', '--no-dependencies', '--skip-license', '-o', file], { cwd: L.repo, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60 * 1000 });
+    return file;
+}
+const sessionOptions = captures.on ? { capture: { vsix: packVsix() } } : {};
+if (captures.on) console.log(`CAPTURE ${mode}: ${mode === 'release' ? 'docs/images and site/assets/images' : (process.env.CHAIN_CAPTURE_DIR ?? join(out, 'capture'))}`);
 const budgetScale = Number(process.env.BUDGET_SCALE ?? 1) || 1;
 
 const sequence = [...plan.prefix, ...plan.run];
@@ -55,7 +73,7 @@ const parseSettings = text => { try { return JSON.parse(text ?? '{}'); } catch {
 /** VS Code (again) on the workspace, with the settings kept at the mark */
 async function startSession(chapter, settingsAt) {
     if (session) await session.stop();
-    session = new Session(ws, chapter.launch ?? {});
+    session = new Session(ws, chapter.launch ?? {}, sessionOptions);
     await session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {});
     launchKey = JSON.stringify(chapter.launch ?? {});
     await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
@@ -93,8 +111,7 @@ async function prepare(chapter) {
     const from = checkpointOf(chapter);
     if (!from) {
         if (session) await session.stop();
-        if (chapter.from === 'contoso') ws = L.prepareWorkspace();
-        else { const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-')); ws = { work, folder: join(work, FOLDERS.empty) }; mkdirSync(ws.folder); }
+        ws = FIXTURES[chapter.from].prepare(L);
         C.initRepo(ws.folder);
         session = undefined;
         await startSession(chapter);
@@ -135,7 +152,7 @@ async function runChapter(chapter) {
         if (session.closed) await restartAt(chapter, lastMark, 'VS Code closed or crashed', step);
         const before = session.processes();
         console.log(`STEP  ${step.id} ${step.title}${step.detour ? ' (detour)' : ''}`);
-        const r = await runStep(session, { step, chapter, state, budgetScale, out, captureDir });
+        const r = await runStep(session, { step, chapter, state, budgetScale, out, captures });
         results.push(...r.results);
         for (const line of r.results) console.log(resultLine(line));
         if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
@@ -163,11 +180,20 @@ try {
     console.log(`FAIL  the run stopped: ${error?.stack ?? error}`);
     results.push({ step: '-', assertion: 'runner', title: 'the run went through', result: 'fail', seconds: 0, detail: firstLine(error) });
 } finally {
+    await captures.close().catch(() => {});
     await stopAll();
 }
 const summary = summarize(results, { started, ended: Date.now(), events });
-writeFileSync(join(out, 'summary.json'), JSON.stringify({ ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder }, null, 2));
+const changed = captures.report.filter(c => c.status !== 'same');
+writeFileSync(join(out, 'summary.json'), JSON.stringify({
+    ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder,
+    ...(captures.on ? { capture: { mode, images: captures.report, changed: changed.map(c => c.file) } } : {}),
+}, null, 2));
 console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
 for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
+if (captures.on) {
+    console.log(`\nCAPTURES ${captures.report.length} image(s), ${changed.length} to look at (CHANGED, NEW, FAILED)`);
+    for (const entry of captures.report) console.log(captureLine(entry));
+}
 console.log(`summary ${join(out, 'summary.json')}`);
 process.exit(summary.exitCode || (exitCode ? 1 : 0));

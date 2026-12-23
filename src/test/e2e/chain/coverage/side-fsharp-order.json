@@ -1,0 +1,7 @@
+{
+  "fsharp-order:FsOrder shows Types.fs, Geometry, Report.fs (compile order), then README.md": "step:S-fsharp-order.1/compile-order",
+  "fsharp-order:the .fsproj lists Geometry\\Area.fs, Types.fs, Report.fs": "step:S-fsharp-order.2/move-down",
+  "fsharp-order:Shapes.fs is written as a module": "step:S-fsharp-order.2/shapes-below-types",
+  "fsharp-order:the .fsproj has Shapes.fs right below Types.fs": "step:S-fsharp-order.2/shapes-below-types",
+  "fsharp-order:the tree shows Shapes.fs right below Types.fs": "step:S-fsharp-order.2/shapes-below-types"
+}
