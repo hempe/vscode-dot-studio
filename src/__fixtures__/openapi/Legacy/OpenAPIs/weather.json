@@ -1,0 +1,13 @@
+{
+  "openapi": "3.0.1",
+  "info": { "title": "Weather", "version": "v1" },
+  "paths": {
+    "/forecast": {
+      "get": {
+        "operationId": "GetForecast",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Forecast" } } } } } }
+      }
+    }
+  },
+  "components": { "schemas": { "Forecast": { "type": "object", "properties": { "date": { "type": "string" }, "temperatureC": { "type": "integer" } } } } }
+}

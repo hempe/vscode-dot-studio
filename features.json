@@ -560,6 +560,22 @@
         "src/test/e2e/check-grpc.mjs"
       ]
     },
+    "openapi": {
+      "files": [
+        "src/services/openapi/**",
+        "src/webview/openapi-view/**",
+        "src/webview/providers/OpenApiReferencePanel.ts",
+        "src/types/openApiReference.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/openapi/**",
+        "src/test/unit/webview/openapi-view/**",
+        "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-openapi.mjs"
+      ]
+    },
     "service-references": {
       "files": [
         "src/services/serviceReferences/**",
