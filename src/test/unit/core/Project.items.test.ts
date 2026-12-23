@@ -272,6 +272,50 @@ describe('Project file tree with the item overlay', () => {
         }
     });
 
+    // #140: a deletion no watcher told (a folder that was not open, an event Windows dropped in a burst) left the file in the tree as
+    // missing until something else evaluated the project; reading the folder now asks MSBuild again, once per item list
+    test('reading a folder whose listed files are gone from disk evaluates again, once per item list', async () => {
+        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+            Items: { Compile: ['Program.cs', 'Gone.cs'].map(name => ({ Identity: name, FullPath: path.join(dir, name) })) },
+        }), dir));
+        const version = jest.spyOn(ProjectItemsService.instance, 'version').mockReturnValue(3);
+        const project = await newProject();
+        const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
+        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        jest.useFakeTimers();
+        try {
+            await project.loadFolderChildren(dir);
+            await jest.advanceTimersByTimeAsync(1000);
+            await project.loadFolderChildren(dir);
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(invalidate).toHaveBeenCalledTimes(1);
+            expect(evaluate).toHaveBeenCalled();
+            // A new list that still has it (an item of its own, Compile Include="Gone.cs"): asked once more, then not again for that list
+            version.mockReturnValue(4);
+            await project.loadFolderChildren(dir);
+            await jest.advanceTimersByTimeAsync(1000);
+            await project.loadFolderChildren(dir);
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(invalidate).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('reading a folder whose listed files are all on disk does not evaluate', async () => {
+        withItems();
+        const project = await newProject();
+        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        jest.useFakeTimers();
+        try {
+            await project.loadFolderChildren(dir);
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(invalidate).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test('deleting a file the item list does not include causes no evaluation', async () => {
         withItems();
         const project = await newProject();
