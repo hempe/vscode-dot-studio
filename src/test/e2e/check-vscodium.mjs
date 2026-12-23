@@ -3,7 +3,8 @@
 // - both install with VSCodium's CLI and are listed;
 // - without a C# extension (before muhammad-sammy.csharp is installed) the Solution Explorer opens the sample and the warning offers to
 //   install muhammad-sammy.csharp, the one VSCodium can get (not Microsoft's); with it installed and turned off (--disable-extension) the
-//   warning says so and offers Show muhammad-sammy.csharp instead (#81);
+//   warning says so and offers Show muhammad-sammy.csharp instead (#81); in another VS Code profile without it the warning does not say
+//   "turned off" (only the default profile has it) and Show opens its page with Install; installed in that profile too and turned off: "turned off";
 // - with it: the Solution Explorer opens the sample, no warning about a missing C# extension and none about OmniSharp and .slnx (the
 //   fork's own default server is OmniSharp, the manifest makes Roslyn the default), the NuGet manager opens with the solution's packages,
 //   F5 starts Shop.Web under netcoredbg, stops at a breakpoint in Index.cshtml.cs when the page is asked for, continues and Shift+F5 stops it.
@@ -11,12 +12,13 @@
 //   The Error List live: after Ctrl+Shift+B it lists CS0168 and CS8602; CS0168 fixed in the open Order.cs leaves without a build and does
 //   not come back when the file is saved and closed.
 // Needs VSCODIUM_EXECUTABLE (ci-download-vscodium.mjs prints it) and VSIX (npx vsce package --no-dependencies --out <file>); see the README.
+// Positron runs it the same way: VSCODIUM_EXECUTABLE from ci-download-positron.mjs (Linux x64).
 // Nothing of an installed VSCodium is used: its own user data, extensions and portable folder in the temp folder, no CLI hand-over to a running one.
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, runCommand } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
@@ -37,14 +39,22 @@ const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !
 Object.assign(baseEnv, { DBUS_SESSION_BUS_ADDRESS: 'disabled:', WAYLAND_DISPLAY: '' });
 const portable = name => { const dir = join(work, name); mkdirSync(join(dir, 'user-data', 'User'), { recursive: true }); return dir; };
 
-const cli = join(dirname(exe), 'bin', windows ? 'codium.cmd' : 'codium');
+// VSCodium's CLI is bin/codium; another Open VSX editor built like it (Positron: bin/positron, see ci-download-positron.mjs) has its own name
+const cli = (() => {
+    const bin = join(dirname(exe), 'bin');
+    const name = readdirSync(bin).find(file => windows ? /\.cmd$/.test(file) : !/\./.test(file));
+    if (!name) throw new Error(`no CLI in ${bin}`);
+    return join(bin, name);
+})();
+console.log(`editor: ${exe}; CLI: ${cli}`);
 const cliPortable = portable('portable-cli');
 const codium = (...args) => execFileSync(cli, [...args, '--extensions-dir', extensions, '--user-data-dir', join(cliPortable, 'user-data')],
     { env: { ...baseEnv, VSCODE_PORTABLE: cliPortable }, encoding: 'utf8', shell: windows, stdio: ['ignore', 'pipe', 'inherit'] });
 
 let launches = 0;
-/** Starts the downloaded VSCodium on the folder with a fresh profile of its own; returns { app, win }. */
-async function start(folder, { disable = [] } = {}) {
+/** Starts the downloaded VSCodium on the folder with fresh user data of its own; returns { app, win }. `profile`: { name, install }
+ *  opens the window in a VS Code profile of that name, made with the CLI by installing `install` (ids or a .vsix) into it */
+async function start(folder, { disable = [], profile: named } = {}) {
     const dir = portable(`portable-${++launches}`);
     const profile = join(dir, 'user-data');
     // Menus, dialogs and the terminal drawn in the page (as lib.mjs's launch does), nothing that updates itself while the check runs
@@ -58,17 +68,29 @@ async function start(folder, { disable = [] } = {}) {
         'extensions.autoCheckUpdates': false,
         'update.mode': 'none',
     }, null, 2));
-    const app = await electron.launch({
+    const launchEditor = () => electron.launch({
         executablePath: exe,
         args: [
             '--disable-gpu', '--no-sandbox', '--password-store=basic',
             `--user-data-dir=${profile}`, `--extensions-dir=${extensions}`,
             ...disable.flatMap(id => ['--disable-extension', id]),
+            ...(named ? ['--profile', named.name] : []),
             '--disable-workspace-trust', '--new-window', folder,
         ],
         env: { ...baseEnv, VSCODE_PORTABLE: dir },
         timeout: 60000,
     });
+    if (named) {
+        // The CLI installs only into a profile that exists ("Profile 'Other' not found"): a first start with --profile makes it
+        const first = await launchEditor();
+        await (await first.firstWindow()).locator('.monaco-workbench').waitFor({ timeout: 60000 });
+        await first.close();
+        for (const extension of named.install) {
+            execFileSync(cli, ['--install-extension', extension, '--profile', named.name, '--extensions-dir', extensions, '--user-data-dir', profile],
+                { env: { ...baseEnv, VSCODE_PORTABLE: dir }, encoding: 'utf8', shell: windows, stdio: ['ignore', 'pipe', 'inherit'] });
+        }
+    }
+    const app = await launchEditor();
     const win = await app.firstWindow();
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
@@ -131,6 +153,32 @@ await inWindow('C# extension turned off', prepareWorkspace({}).folder, { disable
     const buttons = toast ? await toast.locator('.monaco-button').allInnerTexts() : [];
     check('it offers Show muhammad-sammy.csharp, not Install', buttons.some(b => b.trim() === 'Show muhammad-sammy.csharp') && !buttons.some(b => /^Install/.test(b.trim())), JSON.stringify(buttons));
 });
+
+// Another VS Code profile (nit 19 of the 1.5 review): the extensions folder's list is the default profile's, and VS Code does not tell an
+// extension which profile its window uses. The C# extension installed in the default profile only, the window in a profile with this
+// extension alone: the warning must not say "turned off" (it is not installed there); Show opens its page, which has Install
+const otherProfile = /muhammad-sammy\.csharp is not turned on in this VS Code profile/;
+await inWindow('another profile without the C# extension', prepareWorkspace({}).folder, { profile: { name: 'Other', install: [vsix] } }, async win => {
+    const toast = await waitForToast(win, csharpPattern, 60);
+    const text = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
+    check('the warning does not say "installed but turned off"', !!toast && !/turned off/.test(text), JSON.stringify(await toasts(win)));
+    check('it says muhammad-sammy.csharp is not turned on in this profile', otherProfile.test(text), text);
+    const buttons = toast ? await toast.locator('.monaco-button').allInnerTexts() : [];
+    check('it offers Show muhammad-sammy.csharp', buttons.some(b => b.trim() === 'Show muhammad-sammy.csharp'), JSON.stringify(buttons));
+    await toast?.getByRole('button', { name: 'Show muhammad-sammy.csharp' }).click();
+    const page = win.locator('.extension-editor');
+    await checkEventually('its page opens and offers Install (not Enable)',
+        async () => (await page.locator('.extension-action:visible').allInnerTexts().catch(() => [])).map(t => t.trim()).filter(Boolean),
+        actions => actions.some(a => /^Install/.test(a)) && !actions.some(a => /^Enable/.test(a)), { timeout: 30000 });
+});
+
+// Installed in every profile and turned off in this one: "turned off" is known again
+await inWindow('another profile with the C# extension turned off', prepareWorkspace({}).folder,
+    { profile: { name: 'Other', install: [vsix, 'muhammad-sammy.csharp'] }, disable: ['muhammad-sammy.csharp'] }, async win => {
+        const toast = await waitForToast(win, csharpPattern, 60);
+        const text = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
+        check('the warning says muhammad-sammy.csharp is installed but turned off', /muhammad-sammy\.csharp is installed but turned off/.test(text), JSON.stringify(await toasts(win)));
+    });
 
 const ws = prepareWorkspace({});
 execFileSync('dotnet', ['restore', 'Contoso.slnx'], { cwd: ws.folder, stdio: 'ignore' });
@@ -216,7 +264,8 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.type('15');
         await win.keyboard.press('Enter');
         await win.waitForTimeout(500);
-        await win.keyboard.press('Control+Shift+k');
+        // Delete Line by its name: its key differs between editors (Positron adds RStudio's keys)
+        await runCommand(win, 'Delete Line');
         listed = await waitFor(['CS8602']);
         check('fixed in the open Order.cs: CS0168 leaves without a build, CS8602 (file not open) stays', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
         await win.keyboard.press('Control+s');
