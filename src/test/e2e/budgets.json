@@ -65,7 +65,7 @@
   "check-multi-target-tests.mjs": 12,
   "check-namespace-after-move.mjs": 10,
   "check-nested-projects.mjs": 4,
-  "check-net-framework-clr.mjs": 8,
+  "check-net-framework-clr.mjs": 12,
   "check-net-framework-mono.mjs": 3,
   "check-net-framework.mjs": 5,
   "check-net472-tests.mjs": 6,

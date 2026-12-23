@@ -18,12 +18,19 @@ const env = {
     hintsShown: [] as string[],
     /** VS Code's view of launch.json (configuration `launch`); undefined: not readable, nothing to wait for */
     launchConfigurations: undefined as unknown,
+    /** VS Code's view of tasks.json (configuration `tasks`) */
+    vscodeTasks: undefined as unknown,
+    /** What vscode.debug.startDebugging was asked to start */
+    started: [] as unknown[],
 };
 
 jest.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
-        getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : key === 'configurations' ? env.launchConfigurations : fallback }),
+        getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : key === 'configurations' ? env.launchConfigurations : key === 'tasks' ? env.vscodeTasks : fallback }),
+    },
+    debug: {
+        startDebugging: async (_folder: unknown, config: unknown) => { env.started.push(config); return true; },
     },
     window: {
         showWarningMessage: async (message: string) => { env.warnings.push(message); },
@@ -46,6 +53,13 @@ jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
 jest.mock('../../../../services/debug/launch/targetFramework', () =>
     require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+
+// F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
+const x64Debug = { targetPath: undefined as string | undefined };
+jest.mock('../../../../services/debug/launch/x64Debug', () => ({
+    ...jest.requireActual('../../../../services/debug/launch/x64Debug'),
+    x64DebugTargetPath: async () => x64Debug.targetPath,
+}));
 
 import { waitFor } from '@testing-library/react';
 import { targetPathFromMsbuild } from '../../testSupport/targetPath';
@@ -701,5 +715,119 @@ describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
         expect(startup().type).toBe('coreclr');
         expect(startup().serverReadyAction.pattern).toContain('Now listening on');
         expect(env.hintsShown).toEqual([]);
+    });
+});
+
+describe('DebugConfigService: the Startup of a .NET Framework app the SDK builds for x86 by itself (Windows, #134)', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const architecture = process.env.PROCESSOR_ARCHITECTURE;
+    let projectPath: string;
+    const read = (file: string) => parseJsonc(fs.readFileSync(path.join(env.workspacePath, '.vscode', file), 'utf8')).value;
+
+    beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        process.env.PROCESSOR_ARCHITECTURE = 'AMD64';
+        env.workspacePath = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'debugconfig-x64-')));
+        env.launchConfigurations = undefined;
+        fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
+        fs.mkdirSync(path.join(env.workspacePath, 'App'));
+        projectPath = path.join(env.workspacePath, 'App', 'App.csproj');
+        fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework></PropertyGroup></Project>');
+        x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
+    });
+
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', platform);
+        if (architecture === undefined) { delete process.env.PROCESSOR_ARCHITECTURE; } else { process.env.PROCESSOR_ARCHITECTURE = architecture; }
+        fs.rmSync(env.workspacePath, { recursive: true, force: true });
+    });
+
+    it('F5 builds and debugs it for x64 in win-x64; Ctrl+F5 has the normal build; nothing goes into the project', async () => {
+        const project = fs.readFileSync(projectPath, 'utf8');
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+
+        const startup = read('launch.json').configurations.find((c: any) => c.name === 'Startup');
+        expect(startup).toEqual(expect.objectContaining({ type: 'clr', program: '${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe', preLaunchTask: 'StartupPreBuild' }));
+        const tasks = read('tasks.json').tasks;
+        expect(tasks.map((task: any) => task.label)).toEqual(['StartupPreBuild', 'StartupPreBuild (without debugging)']);
+        expect(tasks[0].args).toContain('-property:RuntimeIdentifier=win-x64');
+        expect(tasks[1].args).not.toContain('-property:RuntimeIdentifier=win-x64');
+        expect(fs.readFileSync(projectPath, 'utf8')).toBe(project);
+    });
+
+    it('once it no longer needs one (its packages changed, or the user chose x86): the normal build again, the second task goes', async () => {
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+        x64Debug.targetPath = undefined;
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+
+        expect(read('launch.json').configurations.find((c: any) => c.name === 'Startup').program).toBe('${workspaceFolder}/App/bin/Debug/net48/App.exe');
+        expect(read('tasks.json').tasks.map((task: any) => task.label)).toEqual(['StartupPreBuild']);
+        expect(read('tasks.json').tasks[0].args).not.toContain('-property:RuntimeIdentifier=win-x64');
+    });
+
+    describe('F5 refused an x86 program of Startup (retryStartupForX64)', () => {
+        const folder = () => ({ uri: { fsPath: env.workspacePath } }) as any;
+        /** VS Code has read the files as they are on disk */
+        const vscodeReads = () => {
+            env.launchConfigurations = read('launch.json').configurations;
+            env.vscodeTasks = read('tasks.json').tasks;
+        };
+        beforeEach(() => { env.started = []; env.vscodeTasks = undefined; });
+
+        it('the SDK made the app x86 since Startup was written: Startup for x64, started again once VS Code has read it', async () => {
+            x64Debug.targetPath = undefined;
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
+            const retried = DebugConfigService.retryStartupForX64(folder());
+            await waitFor(() => expect(read('tasks.json').tasks[0].args).toContain('-property:RuntimeIdentifier=win-x64'));
+            expect(env.started).toEqual([]);
+            vscodeReads();
+
+            expect(await retried).toBe(true);
+            expect(env.started).toEqual(['Startup']);
+            expect(read('launch.json').configurations.find((c: any) => c.name === 'Startup').program).toBe('${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe');
+        });
+
+        it('x86 is the user\'s (no x64 build after the rewrite), or Startup is the x64 build already: not started again', async () => {
+            x64Debug.targetPath = undefined;
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            expect(await DebugConfigService.retryStartupForX64(folder())).toBe(false);
+
+            x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            vscodeReads();
+            expect(await DebugConfigService.retryStartupForX64(folder())).toBe(false);
+            expect(env.started).toEqual([]);
+        });
+    });
+
+    describe('the startup project\'s file changed (startupProjectFileChanged)', () => {
+        afterEach(() => jest.useRealTimers());
+        const program = () => read('launch.json').configurations.find((c: any) => c.name === 'Startup').program;
+
+        it('writes Startup again once the saves are over: packages with native files added make F5 build for x64', async () => {
+            x64Debug.targetPath = undefined;
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
+            jest.useFakeTimers();
+            DebugConfigService.startupProjectFileChanged(projectPath);
+            DebugConfigService.startupProjectFileChanged(projectPath);
+            jest.advanceTimersByTime(999);
+            expect(program()).toBe('${workspaceFolder}/App/bin/Debug/net48/App.exe');
+            jest.advanceTimersByTime(1);
+            jest.useRealTimers();
+            await waitFor(() => expect(program()).toBe('${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe'));
+        });
+
+        it('leaves Startup alone for other project files, and outside x64 Windows', async () => {
+            x64Debug.targetPath = undefined;
+            await DebugConfigService.updateStartupConfiguration(projectPath);
+            x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
+            jest.useFakeTimers();
+            DebugConfigService.startupProjectFileChanged(path.join(env.workspacePath, 'Other', 'Other.csproj'));
+            process.env.PROCESSOR_ARCHITECTURE = 'ARM64';
+            DebugConfigService.startupProjectFileChanged(projectPath);
+            expect(jest.getTimerCount()).toBe(0);
+        });
     });
 });

@@ -14,6 +14,8 @@ import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
 
 import { compoundConfigurationNames, hasStartupProfileConfiguration, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
 import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } from './launch/targetFramework';
+import { X64_DEBUG_PROPERTIES, isX64DebugProgram, x64DebugTargetPath } from './launch/x64Debug';
+import { windowsArchitecture } from './clrArchitecture';
 import { Settings } from '../shared/settings';
 import { browserAction, LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
 import { t } from '../../core/i18n';
@@ -197,8 +199,8 @@ export class DebugConfigService {
 
 
             const relativeProjectPath = path.relative(workspacePath, absoluteProjectPath);
-            const { config: startupConfig, framework: selectedFramework, configuration, platform, blazor } =
-                await this.launchConfiguration(absoluteProjectPath, workspacePath, framework, profile, 'Startup', 'StartupPreBuild');
+            const { config: startupConfig, framework: selectedFramework, configuration, platform, blazor, buildProperties } =
+                await this.launchConfiguration(absoluteProjectPath, workspacePath, framework, profile, 'Startup', 'StartupPreBuild', 'debug', true);
             if (blazor && !blazor.debugsBrowser) {
                 this.warnNoBrowser(absoluteProjectPath, blazor.noProxy);
             }
@@ -214,7 +216,7 @@ export class DebugConfigService {
             }
 
             // tasks.json first: it names the startup project, which is read back when launch.json changes
-            await updateTasksJson(tasksJsonPath, relativeProjectPath, configuration, selectedFramework || undefined, platform);
+            await updateTasksJson(tasksJsonPath, relativeProjectPath, configuration, selectedFramework || undefined, platform, buildProperties);
 
             // A compound and a configuration with the same name make VS Code refuse to start
             removeStartupProfileConfiguration(launchJsonPath);
@@ -336,7 +338,9 @@ export class DebugConfigService {
      * A Blazor WebAssembly app (standalone, or the server of a Blazor Web App) gets the C# extension's `blazorwasm` configuration,
      * which debugs its code in a Chromium-based browser too; `mode: 'run'` (Ctrl+F5, Start Without Debugging) and a machine without
      * such a browser get the plain one (the server only; a standalone app's development server through `dotnet run`).
-     * Named after the project unless `name` is given.
+     * Named after the project unless `name` is given. With `x64Debug`, F5 (`mode` debug) on x64 Windows builds and debugs a .NET Framework
+     * app that the SDK builds for x86 by itself for x64 instead (#134, see x64Debug.ts): `program` is that build's and `buildProperties`
+     * are the properties its build needs; Ctrl+F5 then starts the normal build (ClrStartupProvider).
      */
     private static async launchConfiguration(
         projectPath: string,
@@ -345,7 +349,8 @@ export class DebugConfigService {
         profile: LaunchProfile | undefined,
         name = path.basename(projectPath, path.extname(projectPath)),
         preLaunchTask?: string,
-        mode: 'debug' | 'run' = 'debug'
+        mode: 'debug' | 'run' = 'debug',
+        x64Debug = false
     ) {
         const projectDir = path.dirname(projectPath);
         const relativeProjectDir = path.relative(workspacePath, projectDir);
@@ -361,12 +366,15 @@ export class DebugConfigService {
         const isAppHost = isAspireAppHostFile(projectPath);
         if (isAppHost && appHostLauncher(installedExtensions()) === 'aspire') {
             const config = aspireLaunchConfiguration({ name, program: this.workspacePathVariable(projectPath, workspacePath), profile, preLaunchTask });
-            return { config, framework: selectedFramework, configuration, platform };
+            return { config, framework: selectedFramework, configuration, platform, buildProperties: [] as readonly string[] };
         }
-        const targetPath = await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
-        const program = this.workspacePathVariable(targetPath, workspacePath);
-
         const isNetFramework = isNetFrameworkTarget(selectedFramework);
+        const x64Program = x64Debug && mode === 'debug' && isNetFramework && process.platform === 'win32' && windowsArchitecture() === 'x64'
+            ? await x64DebugTargetPath(projectPath, configuration, selectedFramework, platform)
+            : undefined;
+        const buildProperties = x64Program ? X64_DEBUG_PROPERTIES : [];
+        const targetPath = x64Program ?? await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
+        const program = this.workspacePathVariable(targetPath, workspacePath);
 
         // Determine debug type based on framework and platform
         let debugType: string;
@@ -397,7 +405,7 @@ export class DebugConfigService {
             const config = blazorDebugConfiguration({
                 name, kind: blazorKind, cwd, projectDir, program, projectPath: wasmProject && this.workspacePathVariable(wasmProject, workspacePath), profile, console: Settings.debugConsole(), preLaunchTask,
             }, browser);
-            return { config, framework: selectedFramework, configuration, platform, blazor: { kind: blazorKind, debugsBrowser: true } };
+            return { config, framework: selectedFramework, configuration, platform, blazor: { kind: blazorKind, debugsBrowser: true }, buildProperties };
         }
 
         // The mono debugger does not read launchSettings.json: its arguments and environment go into the configuration
@@ -427,7 +435,7 @@ export class DebugConfigService {
                 checkForDevCert: false,
             })
         };
-        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false, noProxy } };
+        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false, noProxy }, buildProperties };
     }
 
     /** Whether the project is a Blazor WebAssembly app (standalone or hosted), from its project file; a hosted app's client is not */
@@ -483,14 +491,16 @@ export class DebugConfigService {
         const profile = this.startLaunchProfile(projectPath);
         checkDevCertificateBeforeStart([profile]);
 
-        const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath }));
+        // The configuration first: F5 may build a .NET Framework app for x64 (buildProperties, #134)
+        const framework = this.getStartupProject() === projectPath ? this.getActiveFramework() ?? undefined : undefined;
+        const { config, buildProperties } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug', true);
+
+        const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath, ...(buildProperties.length > 0 && { properties: buildProperties }) }));
         if (exitCode !== 0) {
             vscode.window.showErrorMessage(t('{0} was not started, its build failed. See the Problems panel.', projectName));
             return;
         }
 
-        const framework = this.getStartupProject() === projectPath ? this.getActiveFramework() ?? undefined : undefined;
-        const { config } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug');
         if (config.type === 'mono' && !await ensureMonoDebugging()) {
             return;
         }
@@ -587,6 +597,63 @@ export class DebugConfigService {
     /**
      * Sets the active debug configuration in VS Code
      */
+    private static projectFileTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * A project file changed on disk: when it is the startup project's and F5 debugs it with the clr debugger on x64 Windows, the
+     * "Startup" configuration is written again (once the saves are over), as whether F5 builds it for x64 depends on the project:
+     * NuGet packages with native files added, or a PlatformTarget or Prefer32Bit set (#134, launch/x64Debug.ts)
+     */
+    static startupProjectFileChanged(filePath: string): void {
+        if (process.platform !== 'win32' || windowsArchitecture() !== 'x64' || hasStartupProfileConfiguration()) {
+            return;
+        }
+        const startup = this.getStartupProject();
+        const workspacePath = solutionWorkspaceFolder()?.uri.fsPath;
+        if (!startup || !workspacePath || path.resolve(startup).toLowerCase() !== path.resolve(filePath).toLowerCase()
+            || readStartupConfig(path.join(workspacePath, '.vscode', 'launch.json'))?.type !== 'clr') {
+            return;
+        }
+        clearTimeout(this.projectFileTimer);
+        this.projectFileTimer = setTimeout(() => {
+            this.projectFileTimer = undefined;
+            void this.refreshStartupConfiguration();
+        }, 1000);
+    }
+
+    /**
+     * F5 on the "Startup" configuration refused an x86 program (ClrArchitectureTrackerFactory): the SDK may have made the app x86
+     * since the configuration was written (NuGet packages with native files added, #134). Writes the configuration again; when F5
+     * now builds the app for x64, starts it again once VS Code has read the new launch.json and tasks.json, and resolves true.
+     */
+    static async retryStartupForX64(workspaceFolder: vscode.WorkspaceFolder): Promise<boolean> {
+        const launchJsonPath = path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json');
+        const isX64 = (config: any) => config?.type === 'clr' && typeof config.program === 'string' && isX64DebugProgram(config.program);
+        if (isX64(readStartupConfig(launchJsonPath))) {
+            return false;
+        }
+        await this.refreshStartupConfiguration();
+        if (!isX64(readStartupConfig(launchJsonPath))) {
+            return false;
+        }
+        // VS Code reads both files again only a moment after they were written
+        const read = () => {
+            const configurations = vscode.workspace.getConfiguration('launch', workspaceFolder.uri).get<any[]>('configurations');
+            const tasks = vscode.workspace.getConfiguration('tasks', workspaceFolder.uri).get<any[]>('tasks');
+            return isX64(configurations?.find(config => config?.name === 'Startup'))
+                && !!tasks?.find(task => task?.label === 'StartupPreBuild')?.args?.includes(X64_DEBUG_PROPERTIES[0]);
+        };
+        for (const end = Date.now() + 5000; !read();) {
+            if (Date.now() > end) {
+                log.warn('VS Code did not read the Startup configuration for x64 in time');
+                return false;
+            }
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        log.info('The startup project is built for x86 by the SDK now: F5 builds and debugs it for x64');
+        return vscode.debug.startDebugging(workspaceFolder, 'Startup');
+    }
+
     private static async setActiveDebugConfiguration(workspaceFolder: vscode.WorkspaceFolder, configName: string): Promise<void> {
         // Since we place the "Startup" configuration first in the launch.json array, VS Code selects it as the default. It reads
         // launch.json again only a moment after the write: done once it has, so F5 right after Set as Startup Project starts it (#105)

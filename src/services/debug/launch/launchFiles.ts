@@ -10,6 +10,7 @@ import { buildOptionArgs } from '../../build/buildOptions';
 import { Settings } from '../../shared/settings';
 import { solutionWorkspaceFolder } from '../../solution/workspaceFolders';
 import { t } from '../../../core/i18n';
+import { STARTUP_PREBUILD_NO_DEBUG } from './x64Debug';
 
 const log = logger('launchFiles');
 
@@ -96,43 +97,64 @@ export function readStartupCompound(launchJsonPath: string): any {
 }
 
 /**
- * Updates tasks.json with the StartupPreBuild task
+ * Updates tasks.json with the StartupPreBuild task. `properties` go into it only (the F5 build of a .NET Framework app built for x64,
+ * see x64Debug.ts); with them a second task, STARTUP_PREBUILD_NO_DEBUG, builds as before for Ctrl+F5, without them that task goes.
  */
-export async function updateTasksJson(tasksJsonPath: string, projectPath: string, configuration: string, framework?: string | undefined, platform?: string): Promise<void> {
+export async function updateTasksJson(tasksJsonPath: string, projectPath: string, configuration: string, framework?: string | undefined, platform?: string,
+    properties: readonly string[] = []): Promise<void> {
     try {
-        // Create the StartupPreBuild task
-        const prebuildTask = {
-            label: 'StartupPreBuild',
+        const args = [
+            'build',
+            projectPath,
+            ...(framework ? ['--framework', framework] : []),
+            '--configuration', configuration,
+            ...platformProperty(platform),
+            '/property:GenerateFullPaths=true',
+            '/consoleloggerparameters:NoSummary;ForceNoAlign',
+            ...(Settings.emitGeneratedFiles() ? [EMIT_GENERATED_FILES] : []),
+            ...buildOptionArgs(Settings.buildOptions()),
+        ];
+        const buildTask = (label: string, taskArgs: string[]) => ({
+            label,
             command: 'dotnet',
             type: 'process',
-            args: [
-                'build',
-                projectPath,
-                ...(framework ? ['--framework', framework] : []),
-                '--configuration', configuration,
-                ...platformProperty(platform),
-                '/property:GenerateFullPaths=true',
-                '/consoleloggerparameters:NoSummary;ForceNoAlign',
-                ...(Settings.emitGeneratedFiles() ? [EMIT_GENERATED_FILES] : []),
-                ...buildOptionArgs(Settings.buildOptions()),
-            ],
+            args: taskArgs,
             // One line per message for $msCompile, also on Windows (see BUILD_ENV)
             options: { env: BUILD_ENV },
             presentation: {
                 reveal: 'silent'
             },
             problemMatcher: '$msCompile'
-        };
+        });
 
         upsertJsoncArrayItem(
             tasksJsonPath,
             { version: '2.0.0', tasks: [] },
             'tasks',
             (task: any) => task?.label === 'StartupPreBuild',
-            prebuildTask,
+            buildTask('StartupPreBuild', [...args, ...properties]),
             'last',
             STARTUP_TASK_KEYS
         );
+        if (properties.length > 0) {
+            upsertJsoncArrayItem(
+                tasksJsonPath,
+                { version: '2.0.0', tasks: [] },
+                'tasks',
+                (task: any) => task?.label === STARTUP_PREBUILD_NO_DEBUG,
+                buildTask(STARTUP_PREBUILD_NO_DEBUG, args),
+                'last',
+                STARTUP_TASK_KEYS
+            );
+        } else if (fs.existsSync(tasksJsonPath)) {
+            const text = fs.readFileSync(tasksJsonPath, 'utf8');
+            if (parseJsonc(text).errors.length === 0) {
+                const updated = removeArrayItems(text, 'tasks', (task: any) => task?.label === STARTUP_PREBUILD_NO_DEBUG);
+                if (updated !== text) {
+                    fs.writeFileSync(tasksJsonPath, updated, 'utf8');
+                }
+            }
+        }
     } catch (error) {
         log.error('Error updating tasks.json:', error);
     }

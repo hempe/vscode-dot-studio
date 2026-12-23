@@ -1,15 +1,20 @@
 // docs/run-and-debug.md, ".NET Framework projects on Windows" (GitHub issue #134): F5 on an SDK-style net48 exe with the `clr` debugger of
 // Microsoft's C# extension, which debugs x64 processes only. On a copy of src/__fixtures__/net-framework (the .slnx; the .sln deleted) whose
-// Legacy.App prints IntPtr.Size, with a breakpoint on that line; the project file is rewritten between the parts (F5 builds it again):
+// Legacy.App writes IntPtr.Size to size.txt (after Native.Open(), which opens an SQLite database in the native-packages parts) and has a
+// breakpoint on the next line; the project file is rewritten between the parts, the startup project is chosen once:
 // - as it is (no PlatformTarget, no Prefer32Bit: Any CPU, the SDK's Prefer32Bit false): launch.json's Startup has the type clr, F5 stops at
-//   the breakpoint
+//   the breakpoint in a 64-bit process
 // - <PlatformTarget>x64</PlatformTarget>: F5 stops at the breakpoint
+// - NuGet packages with native files (Microsoft.Data.Sqlite 9.0.0 with NETStandard.Library 2.0.3, which brings Microsoft.NETCore.Platforms:
+//   the SDK then builds a .NET Framework exe for x86 by itself), nothing else changed: F5 stops at the breakpoint in a 64-bit process that
+//   opened SQLite (the x64 native file), launch.json's Startup points at bin/Debug/net48/win-x64/Legacy.App.exe, the project file is as
+//   the check wrote it; F5 again stops too; Ctrl+F5 runs the normal build (bin/Debug/net48/Legacy.App.exe, a 32-bit process)
 // - <Prefer32Bit>true</Prefer32Bit> (Any CPU, a 32-bit process): no debug session, our message "Legacy.App.exe is built for Any CPU with
 //   Prefer32Bit ..." instead of the debugger's "The .NET debugger can only debug x64 processes."
 // - <PlatformTarget>x86</PlatformTarget>: no debug session, "Legacy.App.exe runs as a 32-bit (x86) process ..."
 // Windows only with Microsoft's VS Code (CODE_EXECUTABLE: the clr debugger runs only there) and an x64 machine. Elsewhere only the part
 // that holds there: Set as Startup Project writes a Startup of the type mono for net48 (F5 under Mono is check-net-framework-mono.mjs).
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { arch } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -24,34 +29,47 @@ if (windows && !clr) {
     process.exit(0);
 }
 
+const ws = prepareFixture('net-framework', { 'shinobi.debug.console': 'internalConsole' });
+rmSync(join(ws.folder, 'NetFramework.sln'));
+const project = join(ws.folder, 'Legacy.App/Legacy.App.csproj');
+const sizeFile = join(ws.folder, 'size.txt');
 const PROGRAM = `using System;
+using System.IO;
 
 class Program
 {
     static void Main()
     {
-        var size = IntPtr.Size;
-        Console.WriteLine("SIZE " + size);
+        Native.Open();
+        File.WriteAllText(@"${sizeFile}", IntPtr.Size.ToString());
+        Console.WriteLine("SIZE " + IntPtr.Size);
     }
 }
 `;
 const BREAKPOINT_LINE = PROGRAM.split('\n').findIndex(line => line.includes('Console.WriteLine')) + 1;
-const PROJECT = properties => `<Project Sdk="Microsoft.NET.Sdk">
+const NATIVE_NONE = 'static class Native { public static void Open() { } }\n';
+const NATIVE_SQLITE = `static class Native
+{
+    public static void Open()
+    {
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:")) { connection.Open(); }
+    }
+}
+`;
+const SQLITE_PACKAGES = '\n    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />\n    <PackageReference Include="NETStandard.Library" Version="2.0.3" />';
+const PROJECT = (properties, packages = '') => `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>${properties}
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />${packages}
   </ItemGroup>
 </Project>
 `;
-
-const ws = prepareFixture('net-framework', { 'shinobi.debug.console': 'internalConsole' });
-rmSync(join(ws.folder, 'NetFramework.sln'));
-const project = join(ws.folder, 'Legacy.App/Legacy.App.csproj');
 writeFileSync(join(ws.folder, 'Legacy.App/Program.cs'), PROGRAM);
+writeFileSync(join(ws.folder, 'Legacy.App/Native.cs'), NATIVE_NONE);
 writeFileSync(project, PROJECT(''));
 console.log(await sh(ws, 'dotnet restore NetFramework.slnx --disable-build-servers').then(out => /error/i.test(out) ? out : 'restored'));
 
@@ -86,6 +104,7 @@ try {
             }
             return false;
         };
+        const size = () => { try { return readFileSync(sizeFile, 'utf8').trim(); } catch { return undefined; } };
         const toolbar = win.locator('.debug-toolbar');
         const continueButton = toolbar.locator('.codicon-debug-continue');
         const pausedLine = async () => await win.locator('.monaco-editor .debug-top-stack-frame-line').count() + await win.locator('.monaco-editor .codicon-debug-stackframe').count();
@@ -126,19 +145,29 @@ try {
             check('launch.json\'s Startup has the type clr', startup()?.type === 'clr', JSON.stringify(startup()));
         });
 
-        /** F5 with the project's extra properties: whether the debugger stopped at the breakpoint, and the messages meanwhile */
-        const f5 = async (label, properties, expect) => {
-            writeFileSync(project, PROJECT(properties));
+        /** Writes the project (`properties`, `packages`; `native`: Native.cs) when given, presses F5 and checks what `expect` says */
+        const f5 = async (label, setup, expect) => {
+            if (setup) {
+                writeFileSync(join(ws.folder, 'Legacy.App/Native.cs'), setup.native ?? NATIVE_NONE);
+                writeFileSync(project, PROJECT(setup.properties ?? '', setup.packages ?? ''));
+            }
+            // The saved project file makes the extension write Startup again: for a platform the user chose, F5 builds as it is
+            if (expect.normalStartup) {
+                await checkEventually(`${label}: launch.json's Startup points at the normal build again`, () => startup()?.program ?? '',
+                    program => /bin\/Debug\/net48\/Legacy\.App\.exe$/.test(program), { timeout: 60000 });
+            }
+            rmSync(sizeFile, { force: true });
             await clearToasts(win);
             await focusProgram();
             await win.keyboard.press('F5');
             if (expect.stops) {
-                const stopped = await waitFor(async () => await continueButton.isVisible() && await pausedLine() > 0, 240);
+                const stopped = await waitFor(async () => await continueButton.isVisible() && await pausedLine() > 0, 300);
                 if (!stopped) await screenshotFailure(win);
                 const line = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
                 check(`${label}: F5 stops at the breakpoint (line ${BREAKPOINT_LINE})`, stopped && line === BREAKPOINT_LINE, `stopped ${stopped}, line ${line}; ${await messages()}`);
+                check(`${label}: in a 64-bit process (IntPtr.Size 8)`, size() === '8', `size.txt: ${size()}`);
             } else {
-                const toast = await waitForToast(win, expect.message, 240);
+                const toast = await waitForToast(win, expect.message, 300);
                 if (!toast) await screenshotFailure(win);
                 check(`${label}: F5 says ${expect.message}`, !!toast, await messages());
                 check(`${label}: no debug session is left`, await waitFor(async () => !await toolbar.isVisible(), 30));
@@ -148,10 +177,32 @@ try {
             await stopSession();
         };
 
-        await part('Any CPU (the SDK\'s default)', () => f5('Any CPU', '', { stops: true }));
-        await part('PlatformTarget x64', () => f5('x64', '\n    <PlatformTarget>x64</PlatformTarget>', { stops: true }));
-        await part('Prefer32Bit true', () => f5('Prefer32Bit', '\n    <Prefer32Bit>true</Prefer32Bit>', { stops: false, message: /Legacy\.App\.exe is built for Any CPU with Prefer32Bit/ }));
-        await part('PlatformTarget x86', () => f5('x86', '\n    <PlatformTarget>x86</PlatformTarget>', { stops: false, message: /Legacy\.App\.exe runs as a 32-bit \(x86\) process/ }));
+        await part('Any CPU (the SDK\'s default)', () => f5('Any CPU', undefined, { stops: true }));
+        await part('PlatformTarget x64', () => f5('x64', { properties: '\n    <PlatformTarget>x64</PlatformTarget>' }, { stops: true }));
+
+        const written = PROJECT('', SQLITE_PACKAGES);
+        await part('NuGet packages with native files (the SDK builds it for x86 by itself)', async () => {
+            await f5('native packages', { packages: SQLITE_PACKAGES, native: NATIVE_SQLITE }, { stops: true });
+            check('native packages: launch.json\'s Startup points at the x64 build (bin/Debug/net48/win-x64)',
+                /bin\/Debug\/net48\/win-x64\/Legacy\.App\.exe$/.test(startup()?.program ?? ''), JSON.stringify(startup()));
+            check('native packages: the x64 build is there', existsSync(join(ws.folder, 'Legacy.App/bin/Debug/net48/win-x64/Legacy.App.exe')));
+            check('native packages: the project file is as the check wrote it', readFileSync(project, 'utf8') === written, readFileSync(project, 'utf8'));
+        });
+        await part('native packages: F5 again', () => f5('native packages, again', undefined, { stops: true }));
+        await part('native packages: Ctrl+F5 runs the normal build', async () => {
+            rmSync(sizeFile, { force: true });
+            await clearToasts(win);
+            await focusProgram();
+            await win.keyboard.press('Control+F5');
+            const ran = await waitFor(async () => size() !== undefined, 300);
+            if (!ran) await screenshotFailure(win);
+            check('Ctrl+F5: the normal build runs, a 32-bit process as the SDK built it (IntPtr.Size 4)', size() === '4', `size.txt: ${size()}; ${await messages()}`);
+            check('Ctrl+F5: launch.json\'s Startup still points at the x64 build for F5', /win-x64\/Legacy\.App\.exe$/.test(startup()?.program ?? ''), JSON.stringify(startup()));
+            await stopSession();
+        });
+
+        await part('Prefer32Bit true', () => f5('Prefer32Bit', { properties: '\n    <Prefer32Bit>true</Prefer32Bit>' }, { stops: false, normalStartup: true, message: /Legacy\.App\.exe is built for Any CPU with Prefer32Bit/ }));
+        await part('PlatformTarget x86', () => f5('x86', { properties: '\n    <PlatformTarget>x86</PlatformTarget>' }, { stops: false, normalStartup: true, message: /Legacy\.App\.exe runs as a 32-bit \(x86\) process/ }));
     }
 } finally {
     await app.close();

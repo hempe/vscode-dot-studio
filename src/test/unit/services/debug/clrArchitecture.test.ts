@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-    ClrArchitectureTrackerFactory, clrDebugRefusal, clrDebugRefusalFor, clrDebugRefusalMessage, readClrImageKind, windowsArchitecture,
+    ClrArchitectureTrackerFactory, ClrStartupProvider, clrDebugRefusal, clrDebugRefusalFor, clrDebugRefusalMessage, readClrImageKind, windowsArchitecture,
 } from '../../../../services/debug/clrArchitecture';
 
 const I386 = 0x014c;
@@ -135,12 +135,52 @@ describe('ClrArchitectureTrackerFactory', () => {
         return file;
     };
 
-    it('stops a 32-bit program with the message instead of the debugger\'s', () => {
+    // The message comes after the retry's promise settles: a few turns of the microtask queue
+    const settled = async () => { for (let i = 0; i < 10; i++) { await Promise.resolve(); } };
+
+    it('stops a 32-bit program with the message instead of the debugger\'s', async () => {
         const program = exe('App.exe', peImage(I386, ILONLY | REQUIRED32 | PREFERRED32));
         const target = session({ type: 'clr', request: 'launch', program });
         new ClrArchitectureTrackerFactory().createDebugAdapterTracker(target);
+        await settled();
         expect(stopDebugging).toHaveBeenCalledWith(target);
         expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe is built for Any CPU with Prefer32Bit/));
+    });
+
+    describe('an x86 program of the Startup configuration (the SDK may have made it x86 since Startup was written)', () => {
+        const startup = (program: string) => ({
+            configuration: { name: 'Startup', type: 'clr', request: 'launch', program, preLaunchTask: 'StartupPreBuild' },
+            workspaceFolder: { uri: { fsPath: dir } },
+        }) as any;
+
+        it('writes Startup again and starts it for x64 without a message', async () => {
+            const retry = jest.fn(async () => true);
+            const target = startup(exe('App.exe', peImage(I386, ILONLY | REQUIRED32)));
+            new ClrArchitectureTrackerFactory(retry).createDebugAdapterTracker(target);
+            await settled();
+            expect(stopDebugging).toHaveBeenCalledWith(target);
+            expect(retry).toHaveBeenCalledWith(target.workspaceFolder);
+            expect(showErrorMessage).not.toHaveBeenCalled();
+        });
+
+        it('says why when F5 does not build it for x64 (x86 is the user\'s)', async () => {
+            const retry = jest.fn(async () => false);
+            new ClrArchitectureTrackerFactory(retry).createDebugAdapterTracker(startup(exe('App.exe', peImage(I386, ILONLY | REQUIRED32))));
+            await settled();
+            expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe runs as a 32-bit \(x86\) process/));
+        });
+
+        it('does not try again for Prefer32Bit, for an x64 build that is still x86, or for other configurations', async () => {
+            const retry = jest.fn(async () => true);
+            const factory = new ClrArchitectureTrackerFactory(retry);
+            factory.createDebugAdapterTracker(startup(exe('App.exe', peImage(I386, ILONLY | REQUIRED32 | PREFERRED32))));
+            fs.mkdirSync(path.join(dir, 'win-x64'));
+            factory.createDebugAdapterTracker(startup(exe(path.join('win-x64', 'App.exe'), peImage(I386, ILONLY | REQUIRED32))));
+            factory.createDebugAdapterTracker(session({ name: 'Mine', type: 'clr', request: 'launch', program: exe('Other.exe', peImage(I386, ILONLY | REQUIRED32)) }));
+            await settled();
+            expect(retry).not.toHaveBeenCalled();
+            expect(showErrorMessage).toHaveBeenCalledTimes(3);
+        });
     });
 
     it('lets an Any CPU program start (on x64 Windows)', () => {
@@ -157,5 +197,29 @@ describe('ClrArchitectureTrackerFactory', () => {
         factory.createDebugAdapterTracker(session({ type: 'clr', request: 'launch', program: path.join(dir, 'Missing.exe') }));
         expect(stopDebugging).not.toHaveBeenCalled();
         expect(showErrorMessage).not.toHaveBeenCalled();
+    });
+});
+
+describe('ClrStartupProvider (Ctrl+F5 when F5 builds for x64)', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clr-startup-')); fs.mkdirSync(path.join(dir, '.vscode')); });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const folder = () => ({ uri: { fsPath: dir }, name: 'w', index: 0 }) as any;
+    const startup = { name: 'Startup', type: 'clr', request: 'launch', program: '${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe', preLaunchTask: 'StartupPreBuild' };
+    const tasks = (labels: string[]) => fs.writeFileSync(path.join(dir, '.vscode', 'tasks.json'),
+        `// comment\n${JSON.stringify({ version: '2.0.0', tasks: labels.map(label => ({ label })) })}`);
+
+    it('starts the normal program after the normal build', () => {
+        tasks(['StartupPreBuild', 'StartupPreBuild (without debugging)']);
+        expect(new ClrStartupProvider().resolveDebugConfiguration(folder(), { ...startup, noDebug: true })).toMatchObject({
+            program: '${workspaceFolder}/App/bin/Debug/net48/App.exe', preLaunchTask: 'StartupPreBuild (without debugging)',
+        });
+    });
+
+    it('leaves F5, and Ctrl+F5 without the second task', () => {
+        tasks(['StartupPreBuild', 'StartupPreBuild (without debugging)']);
+        expect(new ClrStartupProvider().resolveDebugConfiguration(folder(), startup)).toEqual(startup);
+        tasks(['StartupPreBuild']);
+        expect(new ClrStartupProvider().resolveDebugConfiguration(folder(), { ...startup, noDebug: true })).toEqual({ ...startup, noDebug: true });
     });
 });

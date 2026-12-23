@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
+import { parseJsonc } from '../../core/jsonc';
+import { STARTUP_PREBUILD_NO_DEBUG, isX64DebugProgram, withoutDebuggingStartup } from './launch/x64Debug';
 
 const log = logger('clrArchitecture');
 
@@ -150,8 +152,13 @@ export function clrDebugRefusalFor(program: string, host = windowsArchitecture()
 /**
  * Watches `clr` debug sessions (.NET Framework on Windows) as their debug adapter starts, after the pre-launch build: a
  * program the debugger cannot debug (a 32-bit or ARM64 process) is stopped with our message instead of the debugger's.
+ * `retryStartup`: an x86 program of the "Startup" configuration may be one the SDK made x86 since the configuration was written
+ * (NuGet packages with native files added): it writes the configuration again, and when F5 now builds the app for x64
+ * (launch/x64Debug.ts) starts it again and resolves true; the message is shown only otherwise.
  */
 export class ClrArchitectureTrackerFactory implements vscode.DebugAdapterTrackerFactory {
+    constructor(private readonly retryStartup?: (folder: vscode.WorkspaceFolder) => Promise<boolean>) {}
+
     createDebugAdapterTracker(session: vscode.DebugSession): vscode.DebugAdapterTracker | undefined {
         const config = session.configuration;
         if (config.request !== 'launch' || config.noDebug || typeof config.program !== 'string' || !path.isAbsolute(config.program)) {
@@ -161,8 +168,42 @@ export class ClrArchitectureTrackerFactory implements vscode.DebugAdapterTracker
         if (refusal) {
             log.info(`Not debugging ${config.program}: ${refusal}`);
             void vscode.debug.stopDebugging(session);
-            void vscode.window.showErrorMessage(clrDebugRefusalMessage(refusal, path.basename(config.program)));
+            const message = clrDebugRefusalMessage(refusal, path.basename(config.program));
+            const retry = refusal === 'x86' && this.retryStartup && session.workspaceFolder && config.name === 'Startup'
+                && config.preLaunchTask === 'StartupPreBuild' && !isX64DebugProgram(config.program)
+                ? this.retryStartup(session.workspaceFolder)
+                : Promise.resolve(false);
+            void retry.catch(() => false).then(restarted => {
+                if (!restarted) {
+                    void vscode.window.showErrorMessage(message);
+                }
+            });
         }
         return undefined;
+    }
+}
+
+/**
+ * Ctrl+F5 (Start Without Debugging) on a "Startup" configuration whose F5 builds a .NET Framework app for x64 (launch/x64Debug.ts):
+ * the normal program after the normal build (the tasks.json task STARTUP_PREBUILD_NO_DEBUG), as before. VS Code sets `noDebug`
+ * before it asks the providers and runs the preLaunchTask after them.
+ */
+export class ClrStartupProvider implements vscode.DebugConfigurationProvider {
+    resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
+        if (!config.noDebug || !folder) {
+            return config;
+        }
+        let hasTask = false;
+        try {
+            const { value } = parseJsonc(fs.readFileSync(path.join(folder.uri.fsPath, '.vscode', 'tasks.json'), 'utf8'));
+            hasTask = Array.isArray(value?.tasks) && value.tasks.some((task: any) => task?.label === STARTUP_PREBUILD_NO_DEBUG);
+        } catch {
+            hasTask = false;
+        }
+        const normal = withoutDebuggingStartup(config, hasTask);
+        if (normal) {
+            log.info(`Start Without Debugging: ${normal.program} after ${STARTUP_PREBUILD_NO_DEBUG}`);
+        }
+        return normal ?? config;
     }
 }

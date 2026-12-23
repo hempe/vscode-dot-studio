@@ -198,11 +198,14 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
   (Program.cs, Newtonsoft.Json (13.0.3), Greeter.cs), Build on the solution (Legacy.App.exe for net48, Multi.Lib.dll for net48 and net10.0),
   Select Framework listing net48 and net10.0, the NuGet manager on Legacy.App installing and removing a package of a local feed.
 - `check-net-framework-clr.mjs` (#134; the F5 parts on x64 Windows with Microsoft's VS Code, `CODE_EXECUTABLE`, and the C# extension's `clr`
-  debugger; SKIP on Windows without): Legacy.App of `src/__fixtures__/net-framework` (.slnx) with a breakpoint, its project file rewritten
-  per part: as it is (Any CPU, the SDK's `Prefer32Bit` false; Startup of type `clr`) and with `<PlatformTarget>x64</PlatformTarget>` F5 stops
-  at the breakpoint; with `<Prefer32Bit>true</Prefer32Bit>` and with `<PlatformTarget>x86</PlatformTarget>` (32-bit processes) no debug
-  session, our message saying what to set instead of the debugger's "can only debug x64 processes". On Linux and macOS only Set as Startup
-  Project writing a Startup of type `mono` for net48.
+  debugger; SKIP on Windows without): Legacy.App of `src/__fixtures__/net-framework` (.slnx) writing `IntPtr.Size` to `size.txt`, with a
+  breakpoint, its project file rewritten per part (the startup project chosen once): as it is (Any CPU, the SDK's `Prefer32Bit` false;
+  Startup of type `clr`) and with `<PlatformTarget>x64</PlatformTarget>` F5 stops at the breakpoint in a 64-bit process; with NuGet packages
+  that have native files (Microsoft.Data.Sqlite 9.0.0 and NETStandard.Library 2.0.3: the SDK builds the exe for x86 by itself) F5 stops in a
+  64-bit process that opened SQLite, Startup points at `bin/Debug/net48/win-x64/`, the project file unchanged, F5 again too, and Ctrl+F5 runs
+  the normal 32-bit build; with `<Prefer32Bit>true</Prefer32Bit>` and with `<PlatformTarget>x86</PlatformTarget>` Startup goes back to the
+  normal build, no debug session, our message saying what to set instead of the debugger's "can only debug x64 processes". On Linux and
+  macOS only Set as Startup Project writing a Startup of type `mono` for net48.
 - `check-net-framework-mono.mjs` (Linux only, needs `mono`, Mono Debug and the C# extension: `{ monoDebug: true }`; CI installs mono-complete
   and `ci-install-csharp.mjs mono-debug` for it): Legacy.App of `src/__fixtures__/net-framework` writing its runtime, `Debugger.IsAttached`,
   arguments and `MARKER`: F5 on net48 runs it under Mono in the debugger (Startup of type `mono`), its profile's `environmentVariables` and
