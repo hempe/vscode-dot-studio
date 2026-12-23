@@ -17,7 +17,8 @@
 import { openSolutionExplorer, openNuGetManager, contextMenuOn, settle, modal, part, check, clearToasts, sh, toasts } from './lib.mjs';
 import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, packageRow, selectPackage, button, text } from './cpm-lib.mjs';
 
-const cpm = await prepareCpm();
+// Legacy is made multi-target (net8.0;net10.0) in the last part: the net10.0 targeting packs on the feed too
+const cpm = await prepareCpm({ frameworks: ['net10.0'] });
 const { app, win } = await launch(cpm.ws);
 const props = () => cpm.read('Directory.Packages.props');
 const originalProps = props();
