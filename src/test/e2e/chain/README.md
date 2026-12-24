@@ -54,6 +54,7 @@ export default {
     from: 'checkpoint-1',          // a fixture (a fresh workspace, runner/fixtures.mjs) or the checkpoint of an earlier chapter
     leaves: 'Contoso built, Debug|Any CPU, no CPM',   // what the next chapter may rely on
     launch: { csharp: true },      // optional: launch()'s options (lib.mjs); a chapter with other options restarts VS Code
+                                   // the runner's own: locale: 'zh-cn' (the language pack set up first), install: [ids] (from the gallery)
     editors: ['src/Shop.Core/Order.cs'],              // optional: reopened after a reset
     steps: [{
         id: '2.4', title: 'Show All Files shows excluded files', budget: 60,       // seconds
@@ -269,6 +270,35 @@ The release run, every image of the README, the docs and the site:
 
 ```bash
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=300 ./run.sh chain/run.mjs
+```
+
+## Chapters 10 and 11, the Chinese and the C# extension side tours
+
+`scenario/10-incidents.mjs` (from chapter 2's checkpoint) is what happens to a solution besides the work: Shop.Worker removed from the
+solution and brought back by a git checkout of Contoso.slnx (10.1-10.2), a branch switch that changes Contoso.slnx (10.3: the workspace
+copy is the runner's git repository; the step makes a branch of its own and is back on the runner's before it ends), Contoso.slnx
+replaced by `sed -i`, by a temp file renamed over it, deleted and written again 0.4 s later (10.4), deleted for good and back (10.5),
+.vscode/launch.json written from outside moving the startup mark (10.6) and a name wider than the view (10.7). It covers every assertion of
+check-solution-file-replaced.mjs and check-long-name.mjs (both kept until the old checks go); check-watchers-paths.mjs's glob-character folders and .sln edits,
+check-attach-non-ascii.mjs, check-failed-evaluation.mjs and check-unload-language-server.mjs need a workspace or starts of their own.
+
+`scenario/11-ui-sweep.mjs` (from chapter 2's checkpoint) opens every view once and looks at it the way check-accessibility.mjs and
+check-ui-polish.mjs do: axe, Tab without a trap and with the focus shown, a dropdown by its keys, the tree's ARIA and keys, High Contrast
+Dark and Light (11.2, 11.18), and lib-ui-polish.mjs's audit in four colour themes, the third-party Fili.VSCode2026 Dark installed into the
+run's extensions folder (`launch.install`); 11.19 compares the views' button rows. Not in it: ui-polish's Endpoints Explorer, .http
+response, refactoring forms, .NET Tools, Configure Service Reference and Reverse Engineer pages (workspaces of their own).
+
+`side/chinese.mjs` (S-chinese) starts VS Code in Chinese (`launch.locale: 'zh-cn'`: the language pack MS-CEINTL.vscode-language-pack-zh-hans
+in the run's extensions folder, VS Code started once to register it, `lib/chinese.mjs`) and walks check-chinese.mjs's parts and the
+interface half of check-refactorings-chinese.mjs, the expected texts read from the Chinese files by their keys. `side/microsoft-csharp.mjs`
+(S-microsoft-csharp) and `side/open-vsx-csharp.mjs` (S-open-vsx-csharp) are one tour (`csharp-tour.mjs`) with one C# extension each:
+the solution loads, the Error List is live for open files (lib-error-list-live.mjs's first half), the enhanced refactorings load into the
+server. Locally Microsoft's C# extension comes from `PW_MS_EXTENSIONS` (a folder with ms-dotnettools.csharp and its runtime extension)
+or `~/.vscode/extensions`; debugging with vsdbg needs Microsoft's VS Code and stays in chapter 7 on CI. None of them has an image.
+
+```bash
+CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
+PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
 
 ## The smoke chapter
