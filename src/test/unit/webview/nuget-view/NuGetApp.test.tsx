@@ -162,6 +162,23 @@ describe('NuGet manager: refresh and package source', () => {
         }
     });
 
+    // check-ui-polish on Windows (run 51445313762): the Updates row was 715 px in a 678 px editor and ran out of it
+    it('the row with the package source wraps on every tab, so a narrow editor or a long feed name does not overflow it', () => {
+        render(<App />);
+        // two projects: Consolidate is shown
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project, { ...project, name: 'Q', path: 'Q.csproj' }], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }] } });
+        for (const tab of ['Browse', 'Installed', 'Updates', 'Consolidate']) {
+            fireEvent.click(screen.getByRole('tab', { name: tab }));
+            const select = screen.getByLabelText(tab === 'Browse' ? 'Package source' : 'Package source filter');
+            const rows: HTMLElement[] = [];
+            for (let el = select.parentElement; el && !el.style.borderBottom; el = el.parentElement) {
+                if (el.tagName === 'DIV' && el.style.display === 'flex') rows.push(el);
+            }
+            expect(rows.length).toBeGreaterThan(0);
+            for (const row of rows) expect([tab, row.style.flexWrap]).toEqual([tab, 'wrap']);
+        }
+    });
+
     it('Browse offers All and the enabled sources, and searches only the chosen one', () => {
         open();
         fireEvent.click(screen.getByRole('tab', { name: 'Browse' }));
