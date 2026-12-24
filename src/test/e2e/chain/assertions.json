@@ -2211,6 +2211,17 @@
         "linked-folder:its tests have their gutter glyphs"
       ]
     },
+    "long-day": {
+      "file": "src/test/e2e/check-long-day.mjs",
+      "ids": [
+        "long-day:the extension host's inspector answers (--inspect-extensions)",
+        "long-day:${step} worked in every round (${results[step].ok}/${round})",
+        "long-day:between the rounds no app, dotnet watch, debugger or test host is left",
+        "long-day:${column} does not grow from round ${first.round} to ${last.round} by more than ${allowed} (${from} -> ${to})",
+        "long-day:the heap grows by at most 0.16 MB a round from round 3 (${perRound.toFixed(3)} MB: ${from} -> ${to})",
+        "long-day:the day ran through"
+      ]
+    },
     "long-name": {
       "file": "src/test/e2e/check-long-name.mjs",
       "ids": [
