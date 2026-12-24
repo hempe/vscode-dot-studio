@@ -11,7 +11,7 @@ import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
 
-import { compoundConfigurationNames, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
+import { compoundConfigurationNames, hasStartupProfileConfiguration, launchConfigurationKeys, launchJsonHasSyntaxErrors, STARTUP_COMPOUND_KEYS, readStartupCompound, readStartupConfig, removeStartupProfileConfiguration, updateTasksJson, upsertJsoncArrayItem } from './launch/launchFiles';
 import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } from './launch/targetFramework';
 import { X64_DEBUG_PROPERTIES, isX64DebugProgram, x64DebugTargetPath } from './launch/x64Debug';
 import { windowsArchitecture } from './clrArchitecture';
@@ -50,33 +50,12 @@ export interface ProfileProjectLaunch {
  */
 export class DebugConfigService {
 
-<<<<<<< HEAD
-=======
-    // The files and the framework lookups live in launch/; these are what the rest of the code calls
-    static readonly extractTargetFrameworks = extractTargetFrameworks;
-    static readonly removeStartupProfileConfiguration = removeStartupProfileConfiguration;
-    static readonly hasStartupProfileConfiguration = hasStartupProfileConfiguration;
-    /**
-     * The startup project: the project the "StartupPreBuild" task builds, as long as launch.json still
-     * has the "Startup" configuration. The program path can't tell, MSBuild decides where the output goes.
-     */
-    static getStartupProject(): string | null {
-        const startup = this.readStartupBuild();
-        return startup ? startup.projectPath : null;
-    }
-
-    /** The target framework the startup project builds and runs */
-    static getActiveFramework(): string | null {
-        return this.readStartupBuild()?.framework ?? null;
-    }
-
     /** The build F5 runs before the "Startup" configuration: project, framework, and the configuration and platform it builds (#134) */
     static startupBuild(): { projectPath: string; framework?: string; configuration: string; platform?: string } | undefined {
         const startup = this.readStartupBuild();
         return startup && { ...startup, ...activeProjectBuild(startup.projectPath) };
     }
 
->>>>>>> origin/1.8
     /**
      * Rewrites the "Startup" configuration of the current startup project, e.g. after the solution
      * configuration or its launchSettings.json changed. Writes nothing when everything is up to date.
@@ -332,22 +311,12 @@ export class DebugConfigService {
     }
 
     /**
-<<<<<<< HEAD
      * The launch configuration of a project for the active solution configuration: gathers what decides it (`launchInputs`: MSBuild's
      * framework and output, the project files, the installed extensions, the browser, the debugger) and leaves the decision to
      * `launchConfigurationFor` (launch/launchConfiguration.ts), which reads nothing. Named after the project unless `name` is given.
-=======
-     * The launch configuration of a project for the active solution configuration: its output (from MSBuild),
-     * framework and launch profile. With a launch profile the C# debugger applies its applicationUrl,
-     * environmentVariables and commandLineArgs from launchSettings.json at launch time (Microsoft's itself; for netcoredbg, which
-     * ignores `launchSettingsProfile`, RunWithoutDebuggerProvider puts them into the launch).
-     * A Blazor WebAssembly app (standalone, or the server of a Blazor Web App) gets the C# extension's `blazorwasm` configuration,
-     * which debugs its code in a Chromium-based browser too; `mode: 'run'` (Ctrl+F5, Start Without Debugging) and a machine without
-     * such a browser get the plain one (the server only; a standalone app's development server through `dotnet run`).
-     * Named after the project unless `name` is given. With `x64Debug`, F5 (`mode` debug) on x64 Windows builds and debugs a .NET Framework
-     * app that the SDK builds for x86 by itself for x64 instead (#134, see x64Debug.ts): `program` is that build's and `buildProperties`
-     * are the properties its build needs; Ctrl+F5 then starts the normal build (ClrStartupProvider).
->>>>>>> origin/1.8
+     * With `x64Debug`, F5 (`mode` debug) on x64 Windows builds and debugs a .NET Framework app that the SDK builds for x86 by itself for
+     * x64 instead (#134, see x64Debug.ts): `program` is that build's and `buildProperties` are the properties its build needs; Ctrl+F5
+     * then starts the normal build (ClrStartupProvider).
      */
     private static async launchConfiguration(
         projectPath: string,
@@ -356,10 +325,10 @@ export class DebugConfigService {
         profile: LaunchProfile | undefined,
         name = path.basename(projectPath, path.extname(projectPath)),
         preLaunchTask?: string,
-<<<<<<< HEAD
-        mode: 'debug' | 'run' = 'debug'
+        mode: 'debug' | 'run' = 'debug',
+        x64Debug = false
     ): Promise<LaunchDecision> {
-        const inputs = await this.launchInputs(projectPath, workspacePath, framework, profile, name, preLaunchTask, mode);
+        const inputs = await this.launchInputs(projectPath, workspacePath, framework, profile, name, preLaunchTask, mode, x64Debug);
         const decision = launchConfigurationFor(inputs);
         if (decision.blazor?.debugsBrowser) {
             log.info(`${projectPath} is a Blazor WebAssembly app (${decision.blazor.kind}): debugging it with ${inputs.blazor?.browser?.name} (${inputs.blazor?.browser?.path})`);
@@ -369,13 +338,6 @@ export class DebugConfigService {
         }
         return decision;
     }
-=======
-        mode: 'debug' | 'run' = 'debug',
-        x64Debug = false
-    ) {
-        const projectDir = path.dirname(projectPath);
-        const relativeProjectDir = path.relative(workspacePath, projectDir);
->>>>>>> origin/1.8
 
     /** What `launchConfigurationFor` decides on, looked up only as far as the decision needs it */
     private static async launchInputs(
@@ -385,7 +347,8 @@ export class DebugConfigService {
         profile: LaunchProfile | undefined,
         name: string,
         preLaunchTask: string | undefined,
-        mode: 'debug' | 'run'
+        mode: 'debug' | 'run',
+        x64Debug: boolean
     ): Promise<LaunchInputs> {
         const selectedFramework = await determineTargetFramework(projectPath, framework);
         log.info(`Selected framework for ${projectPath}: ${selectedFramework}`);
@@ -398,98 +361,31 @@ export class DebugConfigService {
         // An Aspire AppHost through Microsoft's Aspire extension: it builds and starts the AppHost with the Aspire CLI, and the C#
         // debugger attaches to every service the AppHost starts (a coreclr launch debugs the AppHost only)
         const isAppHost = isAspireAppHostFile(projectPath);
-<<<<<<< HEAD
         const aspireLauncher = isAppHost && appHostLauncher(installedExtensions()) === 'aspire';
         if (aspireLauncher) {
             return { ...base, isAppHost, aspireLauncher };
         }
-        const targetPath = await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
         const debugType = debugTypeFor(selectedFramework, process.platform);
-        if (debugType === 'mono') {
-            log.info(`Using mono debugger for .NET Framework project on ${process.platform}`);
-=======
-        if (isAppHost && appHostLauncher(installedExtensions()) === 'aspire') {
-            const config = aspireLaunchConfiguration({ name, program: this.workspacePathVariable(projectPath, workspacePath), profile, preLaunchTask });
-            return { config, framework: selectedFramework, configuration, platform, buildProperties: [] as readonly string[] };
-        }
-        const isNetFramework = isNetFrameworkTarget(selectedFramework);
-        const x64Program = x64Debug && mode === 'debug' && isNetFramework && process.platform === 'win32' && windowsArchitecture() === 'x64'
+        // F5 on x64 Windows debugs a .NET Framework app the SDK builds for x86 by itself as an x64 build of its own (#134)
+        const x64Program = x64Debug && mode === 'debug' && debugType === 'clr' && windowsArchitecture() === 'x64'
             ? await x64DebugTargetPath(projectPath, configuration, selectedFramework, platform)
             : undefined;
         const buildProperties = x64Program ? X64_DEBUG_PROPERTIES : [];
         const targetPath = x64Program ?? await resolveTargetPath(projectPath, configuration, selectedFramework, platform);
-        const program = this.workspacePathVariable(targetPath, workspacePath);
-
-        // Determine debug type based on framework and platform
-        let debugType: string;
-        if (isNetFramework) {
-            if (process.platform === 'win32') {
-                debugType = 'clr';
-            } else {
-                // On non-Windows platforms, use the dedicated mono debugger
-                debugType = 'mono';
-                log.info(`Using mono debugger for .NET Framework project on ${process.platform}`);
-            }
-        } else {
-            debugType = 'coreclr';
->>>>>>> origin/1.8
+        if (debugType === 'mono') {
+            log.info(`Using mono debugger for .NET Framework project on ${process.platform}`);
         }
         const kind = debugType === 'coreclr' ? this.blazorKind(projectPath) : undefined;
         if (!kind) {
-            return { ...base, isAppHost, aspireLauncher, targetPath };
+            return { ...base, isAppHost, aspireLauncher, targetPath, buildProperties };
         }
         const browser = mode === 'debug' ? findChromiumBrowser() : undefined;
         // The Open VSX C# extension debugs the browser's code only through the app's debugging proxy, which .NET 11's templates dropped (#78)
-<<<<<<< HEAD
         const netcoredbg = !!browser && debuggerIsNetcoredbg();
         const hasProxy = netcoredbg ? hasWasmDebuggingProxy(kind, projectPath) : true;
         const blazor = { kind, browser, netcoredbg, hasProxy };
         const clientProject = kind === 'hosted' && debugsBrowser(blazor) ? hostedClientProject(projectPath) : undefined;
-        return { ...base, isAppHost, aspireLauncher, targetPath, blazor: { ...blazor, clientProject } };
-=======
-        const netcoredbg = !!blazorKind && !!browser && debuggerIsNetcoredbg();
-        const noProxy = netcoredbg && !hasWasmDebuggingProxy(blazorKind, projectPath);
-        if (blazorKind && browser && !noProxy) {
-            log.info(`${projectPath} is a Blazor WebAssembly app (${blazorKind}): debugging it with ${browser.name} (${browser.path})`);
-            if (netcoredbg) {
-                await ensureWasmDebuggingWithoutVsdbg();
-            }
-            const wasmProject = blazorKind === 'standalone' ? projectPath : hostedClientProject(projectPath);
-            const config = blazorDebugConfiguration({
-                name, kind: blazorKind, cwd, projectDir, program, projectPath: wasmProject && this.workspacePathVariable(wasmProject, workspacePath), profile, console: Settings.debugConsole(), preLaunchTask,
-            }, browser);
-            return { config, framework: selectedFramework, configuration, platform, blazor: { kind: blazorKind, debugsBrowser: true }, buildProperties };
-        }
-
-        // The mono debugger does not read launchSettings.json: its arguments and environment go into the configuration
-        const profileSettings = debugType === 'mono'
-            ? { args: splitArguments(profile?.commandLineArgs), ...(profile?.environmentVariables && { env: profile.environmentVariables }) }
-            : profile ? { launchSettingsProfile: profile.name } : { args: [] };
-
-        const config = {
-            name,
-            // A standalone app's development server runs without a debugger in our own adapter, which stops it: under the C# debugger Stop ended
-            // `dotnet run` and left the server it started running (2026-12-17)
-            type: blazorKind === 'standalone' ? RUN_DEBUG_TYPE : debugType,
-            request: 'launch',
-            program,
-            ...profileSettings,
-            // A standalone WebAssembly app's dll does not serve itself: its development server runs through `dotnet run`
-            ...(blazorKind === 'standalone' && standaloneRunSettings(profile)),
-            cwd,
-            console: Settings.debugConsole(),
-            ...(debugType !== 'mono' && { stopAtEntry: false }), // mono type doesn't support stopAtEntry
-            ...(preLaunchTask && { preLaunchTask }),
-            // An AppHost's first "Now listening on:" is its dashboard without the login token. With a serverReadyAction the C# extension
-            // checks the HTTPS development certificate itself (on Windows and macOS) with a modal dialog that holds the start until it is
-            // answered; our own notice (checkDevCertificateBeforeStart) does not block, so the C# extension's check is turned off
-            ...(debugType !== 'mono' && profile?.launchBrowser && {
-                serverReadyAction: isAppHost ? dashboardBrowserAction() : browserAction(profile.launchUrl),
-                checkForDevCert: false,
-            })
-        };
-        return { config, framework: selectedFramework, configuration, platform, blazor: blazorKind && { kind: blazorKind, debugsBrowser: false, noProxy }, buildProperties };
->>>>>>> origin/1.8
+        return { ...base, isAppHost, aspireLauncher, targetPath, buildProperties, blazor: { ...blazor, clientProject } };
     }
 
     /** Whether the project is a Blazor WebAssembly app (standalone or hosted), from its project file; a hosted app's client is not */
@@ -538,7 +434,7 @@ export class DebugConfigService {
         checkDevCertificateBeforeStart([profile]);
 
         // The configuration first: F5 may build a .NET Framework app for x64 (buildProperties, #134)
-        const framework = this.getStartupProject() === projectPath ? this.getActiveFramework() ?? undefined : undefined;
+        const framework = startupState.project() === projectPath ? startupState.framework() ?? undefined : undefined;
         const { config, buildProperties } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug', true);
 
         const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath, ...(buildProperties.length > 0 && { properties: buildProperties }) }));
@@ -547,11 +443,6 @@ export class DebugConfigService {
             return;
         }
 
-<<<<<<< HEAD
-        const framework = startupState.project() === projectPath ? startupState.framework() ?? undefined : undefined;
-        const { config } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug');
-=======
->>>>>>> origin/1.8
         if (config.type === 'mono' && !await ensureMonoDebugging()) {
             return;
         }
@@ -657,7 +548,7 @@ export class DebugConfigService {
         if (process.platform !== 'win32' || windowsArchitecture() !== 'x64' || hasStartupProfileConfiguration()) {
             return;
         }
-        const startup = this.getStartupProject();
+        const startup = startupState.project();
         const workspacePath = solutionWorkspaceFolder()?.uri.fsPath;
         if (!startup || !workspacePath || path.resolve(startup).toLowerCase() !== path.resolve(filePath).toLowerCase()
             || readStartupConfig(path.join(workspacePath, '.vscode', 'launch.json'))?.type !== 'clr') {

@@ -17,30 +17,12 @@ export const App: React.FC<{ api: ConfigurationManagerApi }> = ({ api }) => {
     const [editing, setEditing] = useState({ configurations: false, platforms: false });
 
     useHostMessages<ConfigurationManagerMessage>({
-        state: message => {
-            setState(message.state);
-            setError(undefined);
-        },
+        // A state does not clear the error: the solution also sends one when a project file was evaluated again,
+        // which can come right after a refusal (the message is gone before anyone reads it)
+        state: message => setState(message.state),
         error: message => setError(message.message),
     });
     useEffect(() => {
-<<<<<<< HEAD
-=======
-        const onMessage = (event: MessageEvent<ConfigurationManagerMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                // A state does not clear the error: the solution also sends one when a project file was evaluated again,
-                // which can come right after a refusal (the message is gone before anyone reads it)
-                case 'state':
-                    setState(message.state);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
->>>>>>> origin/1.8
         api.postMessage({ type: 'ready' });
     }, [api]);
 

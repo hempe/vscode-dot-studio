@@ -17,9 +17,7 @@ import { extractTargetFrameworks } from '../../services/debug/launch/targetFrame
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
 import { runTask } from '../../services/build/runTask';
 import { t } from '../../core/i18n';
-<<<<<<< HEAD
 import { assertNever } from '../../core/assertNever';
-=======
 import { applyAzureBuildSettings, azureProfileName, azureProfileXml } from '../../services/build/publish/azureProfiles';
 import { AzureClient, AzureError, getSite, listSubscriptions, listWebApps } from '../../services/build/publish/azureArm';
 import { azureToken } from '../../services/build/publish/azureAuth';
@@ -27,7 +25,6 @@ import { armUrl, kuduUrl } from '../../services/build/publish/azureEndpoints';
 import { authDeps, azureHttp } from '../../services/build/publish/azureServices';
 import { deployZip } from '../../services/build/publish/kuduDeploy';
 import { zipFolder } from '../../services/build/publish/zipFolder';
->>>>>>> origin/1.8
 
 const log = logger('PublishPanel');
 
@@ -55,16 +52,9 @@ function hostRuntime(): string {
 
 /** Visual Studio's Publish page for a project, in an editor tab */
 export class PublishPanel {
-<<<<<<< HEAD
     private static readonly open = new OpenPanels<PublishPanel>();
-=======
-    static extensionUri: vscode.Uri | undefined;
-    /** Workspace state: when each profile was last published */
-    static state: vscode.Memento | undefined;
-    private static readonly open = new Map<string, PublishPanel>();
     /** How long to wait between two asks for the state of a deployment (tests: 0) */
     static pollDelay = 2000;
->>>>>>> origin/1.8
 
     /** Opens (or shows) the Publish tab of a project */
     static show(ctx: FeatureContext, projectPath: string): void {
@@ -472,7 +462,7 @@ export class PublishPanel {
         } finally {
             await fs.promises.rm(folder, { recursive: true, force: true });
         }
-        await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
+        await this.state.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
         await this.init(profile.name);
         await this.post({ type: 'published', profile: profile.name, succeeded: true, ...(siteUrl ? { siteUrl } : {}) });
         if (siteUrl && azure.launchSite) {

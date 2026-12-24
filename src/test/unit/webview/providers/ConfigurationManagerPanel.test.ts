@@ -50,13 +50,8 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-<<<<<<< HEAD
 jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn() };
-=======
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
 const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn(), renamed: jest.fn(), renamedPlatform: jest.fn() };
->>>>>>> origin/1.8
 jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         get active() { return mockBuild.active; },

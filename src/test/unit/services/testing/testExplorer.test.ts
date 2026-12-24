@@ -1678,7 +1678,6 @@ describe('testBuildArgs (the build before a test run)', () => {
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
     });
 
-<<<<<<< HEAD
     it('runs in a process tree that Cancel ends as a whole, not through execFile\'s signal, which ends dotnet only (#43)', async () => {
         const processTree = require('../../../../core/processTree');
         const inTree = jest.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
@@ -1700,12 +1699,12 @@ describe('testBuildArgs (the build before a test run)', () => {
             inTree.mockRestore();
             workspace.getConfiguration = getConfiguration;
         }
-=======
+    });
+
     it('builds for the project\'s platform from the Configuration Manager, none for Any CPU (#148)', () => {
         const { testBuildArgs } = require('../../../../services/testing/testExplorer');
         expect(testBuildArgs('/r/X.csproj', 'Release', undefined, false, [], 'minimal', 'x64').slice(0, 5)).toEqual(['build', '/r/X.csproj', '--configuration', 'Release', '-property:Platform=x64']);
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal', 'Any CPU').join(' ')).not.toContain('Platform');
->>>>>>> origin/1.8
     });
 
     it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {

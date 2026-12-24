@@ -56,9 +56,6 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }), parse: (url: string) => ({ url }) },
 }), { virtual: true });
-<<<<<<< HEAD
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-=======
 // Azure: VS Code's Microsoft account, the Azure CLI and HTTP (ARM and Kudu) are stand-ins
 const mockGetSession = jest.fn();
 const mockExec = jest.fn();
@@ -67,8 +64,7 @@ jest.mock('../../../../services/build/publish/azureServices', () => ({
     authDeps: { getSession: (...args: unknown[]) => mockGetSession(...args), exec: (...args: unknown[]) => mockExec(...args) },
     azureHttp: (...args: unknown[]) => mockHttp(...args),
 }));
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
->>>>>>> origin/1.8
+jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
 jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
 const mockTasks: any[] = [];

@@ -55,8 +55,9 @@ export type ErrorListRequest =
     | { readonly type: 'clearScope' }
     | { readonly type: 'open'; readonly filePath: string; readonly line: number; readonly column: number }
     | { readonly type: 'toggle'; readonly severity: keyof ErrorListFilter }
-<<<<<<< HEAD
-    | { readonly type: 'openUrl'; readonly url: string };
+    | { readonly type: 'openUrl'; readonly url: string }
+    /** What Copy puts on the clipboard */
+    | { readonly type: 'copyText'; readonly text: string };
 
 /** The view's requests as `ErrorListViewProvider` checks them where they arrive (see messageSchema.ts) */
 export const errorListRequests: MessageSchema<ErrorListRequest> = {
@@ -65,9 +66,5 @@ export const errorListRequests: MessageSchema<ErrorListRequest> = {
     open: { filePath: is.string, line: is.number, column: is.number },
     toggle: { severity: is.literal('errors', 'warnings', 'infos') },
     openUrl: { url: is.string },
+    copyText: { text: is.string },
 };
-=======
-    | { readonly type: 'openUrl'; readonly url: string }
-    /** What Copy puts on the clipboard */
-    | { readonly type: 'copyText'; readonly text: string };
->>>>>>> origin/1.8

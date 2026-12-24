@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ERROR_LIST_ROW_SECTION, ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, ErrorListSummary } from '../../types/errorList';
 import { t } from '../shared/i18n';
-<<<<<<< HEAD
 import { useHostMessages } from '../shared/useHostMessages';
-=======
 import { messageParts, rowsAsText } from './errorListText';
->>>>>>> origin/1.8
 
 export interface ErrorListApi {
     postMessage(message: ErrorListRequest): void;
@@ -143,26 +140,16 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
 
     useHostMessages<ErrorListMessage>({
         rows: ({ rows, filter, summary, hasSolution, scope }) => setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) }),
+        copy: ({ rowId }) => {
+            // Copy of the context menu: the selected text, or else the row it was opened on (from a key: the focused row)
+            const text = selectedText();
+            const row = rowsRef.current.find(r => r.id === (rowId ?? focusedRowId()));
+            if (text || row) {
+                api.postMessage({ type: 'copyText', text: text || rowsAsText([row!]) });
+            }
+        },
     });
     useEffect(() => {
-<<<<<<< HEAD
-=======
-        const listener = (event: MessageEvent<ErrorListMessage>) => {
-            if (event.data.type === 'rows') {
-                const { rows, filter, summary, hasSolution, scope } = event.data;
-                setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) });
-            } else if (event.data.type === 'copy') {
-                // Copy of the context menu: the selected text, or else the row it was opened on (from a key: the focused row)
-                const text = selectedText();
-                const rowId = event.data.rowId ?? focusedRowId();
-                const row = rowsRef.current.find(r => r.id === rowId);
-                if (text || row) {
-                    api.postMessage({ type: 'copyText', text: text || rowsAsText([row!]) });
-                }
-            }
-        };
-        window.addEventListener('message', listener);
->>>>>>> origin/1.8
         api.postMessage({ type: 'ready' });
     }, [api]);
 

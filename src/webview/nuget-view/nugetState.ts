@@ -58,6 +58,8 @@ export interface NuGetState {
     /** The Sources tab (setting shinobi.nuget.packageSources) */
     readonly managedSources: readonly ManagedSource[] | undefined;
     readonly sourcesError: string | undefined;
+    /** The folder Browse... picked for a new source's address (a new object each time, so the same folder picked twice fills it again) */
+    readonly pickedFolder: { readonly path: string } | undefined;
     /** Feeds that answered after a list was read, by lower-case package id: also joined into the lists that come later (until Refresh) */
     readonly lateSources: ReadonlyMap<string, LateSources>;
 
@@ -128,6 +130,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         advisories: {},
         managedSources: undefined,
         sourcesError: undefined,
+        pickedFolder: undefined,
         lateSources: new Map(),
         packageIcons: new Map(),
         requestedIcons: new Set(),
@@ -251,6 +254,8 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 // The dropdown of Browse follows
                 data: { ...state.data, sources: message.payload.sources.filter(source => source.enabled).map(source => ({ name: source.name })) },
             };
+        case 'sourceFolderPicked':
+            return { ...state, pickedFolder: { path: message.payload.path } };
         case 'packageAdvisories':
             return { ...state, advisories: message.payload.advisories };
         case 'packageSourceVersions': {

@@ -440,7 +440,7 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
             setInit(previous => {
                 const settingsOf = (data: PublishInit | undefined, name: string) => {
                     const found = data?.profiles.find(p => p.name === name);
-                    return found ? JSON.stringify([found.target, found.settings, found.container]) : undefined;
+                    return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
                 };
                 setStatus(current => Object.fromEntries(Object.entries(current)
                     .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
@@ -453,10 +453,19 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
             setError(undefined);
         },
         publishing: message => {
-            setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing' } }));
+            setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing', ...(message.step ? { step: message.step } : {}) } }));
         },
         published: message => {
-            setStatus(current => ({ ...current, [message.profile]: { kind: 'published', succeeded: message.succeeded } }));
+            setStatus(current => ({ ...current, [message.profile]: {
+                kind: 'published', succeeded: message.succeeded,
+                ...(message.siteUrl ? { siteUrl: message.siteUrl } : {}), ...(message.reason ? { reason: message.reason } : {}),
+            } }));
+        },
+        azureAccount: message => {
+            setAzureAccount({ account: message.account, source: message.source, subscriptions: message.subscriptions, error: message.error });
+        },
+        azureApps: message => {
+            setAzureApps({ subscriptionId: message.subscriptionId, apps: message.apps, error: message.error });
         },
         folderPicked: message => {
             setPickedFolder(message.path);
@@ -466,54 +475,6 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
         },
     });
     useEffect(() => {
-<<<<<<< HEAD
-=======
-        const onMessage = (event: MessageEvent<PublishMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    // A result is for the settings it ran with: a profile saved with other settings since drops it (a .tar.gz saved,
-                    // then a registry: the tab said Pushed)
-                    setInit(previous => {
-                        const settingsOf = (data: PublishInit | undefined, name: string) => {
-                            const found = data?.profiles.find(p => p.name === name);
-                            return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
-                        };
-                        setStatus(current => Object.fromEntries(Object.entries(current)
-                            .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
-                        return message.payload;
-                    });
-                    setSelected(current => message.payload.selected
-                        ?? (message.payload.profiles.some(p => p.name === current) ? current : message.payload.profiles[0]?.name));
-                    setMode('summary');
-                    setPickedFolder(undefined);
-                    setError(undefined);
-                    break;
-                case 'publishing':
-                    setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing', ...(message.step ? { step: message.step } : {}) } }));
-                    break;
-                case 'published':
-                    setStatus(current => ({ ...current, [message.profile]: {
-                        kind: 'published', succeeded: message.succeeded,
-                        ...(message.siteUrl ? { siteUrl: message.siteUrl } : {}), ...(message.reason ? { reason: message.reason } : {}),
-                    } }));
-                    break;
-                case 'azureAccount':
-                    setAzureAccount({ account: message.account, source: message.source, subscriptions: message.subscriptions, error: message.error });
-                    break;
-                case 'azureApps':
-                    setAzureApps({ subscriptionId: message.subscriptionId, apps: message.apps, error: message.error });
-                    break;
-                case 'folderPicked':
-                    setPickedFolder(message.path);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
->>>>>>> origin/1.8
         api.postMessage({ type: 'ready' });
     }, [api]);
 

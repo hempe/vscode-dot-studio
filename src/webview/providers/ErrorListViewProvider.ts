@@ -5,21 +5,15 @@ import { DiagnosticScope, inScope } from '../../services/diagnostics/diagnostics
 import { buildErrorRows, summarizeErrorList } from '../../services/diagnostics/errorList';
 import { affectsSeverityFilter, readSeverityFilter, toggleSeverity } from '../../services/diagnostics/diagnosticsFilter';
 import { SolutionService } from '../../services/solution/solutionService';
-<<<<<<< HEAD
-import { ErrorListMessage, ErrorListRequest, errorListRequests } from '../../types/errorList';
+import { ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, errorListRequests } from '../../types/errorList';
 import { receive } from '../../types/messageSchema';
 import { ErrorListWebview } from './views/ErrorListWebview';
 import { t } from '../../core/i18n';
+import { ERROR_LIST_VIEW_ID } from '../../core/contextMenus';
 import { logger } from '../../core/logger';
 import { assertNever } from '../../core/assertNever';
 
 const log = logger('ErrorListViewProvider');
-=======
-import { ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext } from '../../types/errorList';
-import { ErrorListWebview } from './views/ErrorListWebview';
-import { t } from '../../core/i18n';
-import { ERROR_LIST_VIEW_ID } from '../../core/contextMenus';
->>>>>>> origin/1.8
 
 export const ERROR_LIST_VIEW = ERROR_LIST_VIEW_ID;
 

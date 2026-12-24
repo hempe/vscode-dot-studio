@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { FrameworkDropdownService } from './services/debug/frameworkDropdownService';
+import { DebugConfigService } from './services/debug/debugConfigService';
 import { SolutionService } from './services/solution/solutionService';
 import { SolutionWebviewProvider } from './webview/providers/SolutionWebviewProvider';
 import { DiagnosticsService } from './services/diagnostics/diagnosticsService';
@@ -13,20 +14,9 @@ import type { ErrorListRowContext } from './types/errorList';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
-<<<<<<< HEAD
 import { logger as loggerFn } from './core/logger';
-import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
-import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
-=======
-import { isExcludedProjectFile } from './core/constants';
-import { logger as loggerFn, setLogSink } from './core/logger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
-import { BuildConfiguration } from './services/build/buildConfiguration';
-import { activeProjectBuild } from './services/build/activeBuild';
-import { SlnxMigration } from './services/solution/slnxMigration';
-import { LegacyConfigOffer, offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
-import { NuGetV3Offer } from './services/nuget/nugetV3Offer';
->>>>>>> origin/1.8
+import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { reportPacked } from './services/build/pack';
@@ -35,11 +25,7 @@ import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { offerToolRestore } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
-<<<<<<< HEAD
-=======
 import { dotnetFound } from './services/shared/dotnetPresence';
-import { initializeMonoVsTest } from './services/testing/monoVsTest';
->>>>>>> origin/1.8
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
@@ -95,18 +81,14 @@ export function activate(context: vscode.ExtensionContext) {
     rememberLanguageServerStart();
     logger.info('.NET Extension is now active!');
 
-<<<<<<< HEAD
     // The state stores and storage folders, before anything below uses them
     initState(context);
     // What the features add to the Solution Explorer's tree (test projects, Aspire, Connected Services, packages), before a solution loads
     const unregisterTreeNodes = registerTreeNodeContributors();
     context.subscriptions.push({ dispose: unregisterTreeNodes });
 
-    void checkCSharpExtension(context);
-=======
     // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
     checkCSharpExtensionWhenDotnet(context);
->>>>>>> origin/1.8
     initDevCertCheck(context);
     registerInlineValues(context);
     // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
@@ -120,72 +102,6 @@ export function activate(context: vscode.ExtensionContext) {
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;
 
-<<<<<<< HEAD
-=======
-    // Handle specific file changes for targeted updates
-    const handleFileChange = (uri: vscode.Uri, changeType: 'created' | 'changed' | 'deleted') => {
-        if (isExcludedProjectFile(uri.fsPath, rootOf(uri.fsPath)))
-            return;
-
-        const filePath = uri.fsPath;
-        const fileName = filePath.split('/').pop() || '';
-        logger.debug(`File ${changeType}: ${fileName}`);
-
-        // The solution watcher (**/*.sln*, any case) also sees the startup profiles (.slnLaunch, .slnLaunch.user)
-        void startupProfilesChanged(filePath).then(changed => changed && solutionWebviewProvider.refresh());
-
-        // A solution or project file that appears turns the .NET features on (a solution created into an open folder)
-        if (changeType === 'created') {
-            void updateDotnetContext();
-        }
-
-        // Let the solution provider handle the specific file change
-        solutionWebviewProvider.handleFileChange(filePath, changeType);
-        // The startup project's file: F5 of a .NET Framework app may now build it for x64, or no longer (#134)
-        if (changeType === 'changed') {
-            DebugConfigService.startupProjectFileChanged(filePath);
-        }
-        // A test project file changed (TargetFrameworks, its test packages): the Test Explorer looks at it again, without a build
-        testExplorer?.projectFilesChanged([filePath]);
-    };
-
-    // Context for when the workspace has .NET files: this extension also activates for its commands in other workspaces
-    // (Create New Project... in a Node folder), where F5 and Ctrl+F5 have to stay VS Code's own
-    const updateDotnetContext = async () => {
-        const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
-        await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
-        // The Error List's counts in the status bar: where the Error List view is (after the await: made by then, see below)
-        errorListStatusBar.setDotnetWorkspace(has);
-        if (has) {
-            // What waits for a .NET window starts now: the C# extension check, the rename relay's wait for the C# server (#144)
-            dotnetFound();
-        }
-        // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
-        // (after the await above: activate() has made loadTestExplorer by then)
-        if (has) {
-            loadTestExplorer().catch(error => logger.error('Loading the Test Explorer failed:', error));
-        }
-    };
-    void updateDotnetContext();
-    // A folder added to the workspace may bring the .NET files
-    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void updateDotnetContext()));
-
-    BuildConfiguration.initialize(context.workspaceState);
-    // The tree evaluates each project in the configuration it builds in for the toolbar's solution configuration
-    ProjectItemsService.instance.useBuild(activeProjectBuild);
-    StartupChoice.initialize(context.workspaceState);
-    SlnxMigration.initialize(context.workspaceState);
-    LegacyConfigOffer.initialize(context.workspaceState);
-    NuGetV3Offer.initialize(context.workspaceState);
-    FrameworkChoice.initialize(context.workspaceState);
-    SolutionDiscovery.initialize(context.workspaceState, context.globalState);
-    // Visual Studio's temporary solutions (a folder or project without a solution); those not opened for 30 days go
-    const temporaryRoot = path.join(context.globalStorageUri.fsPath, 'temp-solutions');
-    SolutionService.setTemporaryRoot(temporaryRoot);
-    for (const stale of staleTempFolders(temporaryRoot, Date.now())) {
-        fs.promises.rm(stale, { recursive: true, force: true }).catch(error => logger.warn(`Could not delete ${stale}:`, error));
-    }
->>>>>>> origin/1.8
     // A solution or project file opened without a folder reopens the window on its folder (#103)
     registerOpenWithoutFolder(context);
     registerRenameSync(context);
@@ -233,12 +149,18 @@ export function activate(context: vscode.ExtensionContext) {
         await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
         // The Error List's counts in the status bar: where the Error List view is
         errorListStatusBar.setDotnetWorkspace(has);
+        if (has) {
+            // What waits for a .NET window starts now: the C# extension check, the rename relay's wait for the C# server (#144)
+            dotnetFound();
+        }
         // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
         if (has) {
             loadTestExplorer().catch(error => logger.error('Loading the Test Explorer failed:', error));
         }
     };
     void updateDotnetContext();
+    // A folder added to the workspace may bring the .NET files
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void updateDotnetContext()));
 
     const iconThemeService = new IconThemeService();
     context.subscriptions.push(iconThemeService);
@@ -352,26 +274,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, {
             provideCodeActions: async (document, range, actionContext, token) => (await features.refactorings()).provideCodeActions(document, range, actionContext, token),
         }, REFACTORING_METADATA),
-<<<<<<< HEAD
-=======
-        ...REFACTORING_COMMANDS.map(command => vscode.commands.registerCommand(command, async (...args: unknown[]) => (await features.refactorings()).run(command, args))),
-        vscode.commands.registerCommand('shinobi.codeCleanup.file', async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile()),
-        vscode.commands.registerCommand('shinobi.solution.new', async () => (await features.templateWizard()).openNewSolutionWizard()),
-        vscode.commands.registerCommand('shinobi.internal.errorList.showScope', (name: string, scope: DiagnosticScope) => errorList.showScope(name, scope)),
         // The Error List's row menu (core/contextMenus.ts): the row's data-vscode-context is the argument
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}copy`, (row?: ErrorListRowContext) => errorList.copy(row)),
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`, (row?: ErrorListRowContext) => errorList.showErrorHelp(row)),
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}goToLocation`, (row?: ErrorListRowContext) => errorList.goToLocation(row)),
-        // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
-        vscode.commands.registerCommand('shinobi.errorList.show', async () => await explainNoFolder('errorList', context.globalState)
-            || await explainNoDotnetFiles()
-            || vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`)),
-        vscode.commands.registerCommand('shinobi.internal.refreshSolution', () => {
-            // Clear cache to force fresh data rebuild (needed for startup project changes)
-            solutionWebviewProvider.refresh();
-        }),
-        ...registerNativeContextMenuCommands(solutionWebviewProvider),
->>>>>>> origin/1.8
         // Another file nesting mode regroups the files of every project
         vscode.workspace.onDidChangeConfiguration(async event => {
             if (event.affectsConfiguration('shinobi.solutionExplorer.fileNesting')) {
@@ -429,7 +335,13 @@ export function activate(context: vscode.ExtensionContext) {
         refreshTree: () => solutionWebviewProvider.refresh(),
         refreshStatusBar: () => startupStatusBar.refresh(),
         updateDotnetContext,
-        solutionFileChanged: (filePath, changeType) => solutionWebviewProvider.handleFileChange(filePath, changeType),
+        solutionFileChanged: (filePath, changeType) => {
+            solutionWebviewProvider.handleFileChange(filePath, changeType);
+            // The startup project's file: F5 of a .NET Framework app may now build it for x64, or no longer (#134)
+            if (changeType === 'changed') {
+                DebugConfigService.startupProjectFileChanged(filePath);
+            }
+        },
         testProjectFilesChanged: files => testExplorer?.projectFilesChanged(files),
         startupProfilesChanged,
         startup: () => startupState.snapshot,

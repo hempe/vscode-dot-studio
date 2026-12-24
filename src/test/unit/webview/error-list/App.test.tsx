@@ -1,12 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App, visibleRows } from '../../../../webview/error-list/App';
 import { ErrorListMessage, ErrorListRequest, ErrorListRow } from '../../../../types/errorList';
-<<<<<<< HEAD
 import { errorListRequests } from '../../../../types/errorList';
 import { pageContract, requestContract } from '../../helpers/contractTest';
-=======
 import { rowsAsText } from '../../../../webview/error-list/errorListText';
->>>>>>> origin/1.8
 
 const row = (severity: ErrorListRow['severity'], code: string, project: string, file: string, line: number, message = `${code} message`): ErrorListRow => ({
     id: `${file}:${line}:${code}`, severity, code, message, project, file, filePath: `/repo/${project}/${file}`, line, column: 1,

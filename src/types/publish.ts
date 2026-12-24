@@ -147,4 +147,9 @@ export const publishRequests: MessageSchema<PublishRequest> = {
     openFolder: onProfile,
     copyImageName: onProfile,
     browseFolder: { current: is.string },
+    azureSignIn: { interactive: is.boolean },
+    azureApps: { subscriptionId: is.string },
+    createAzureProfile: { app: is.anyObject, configuration: is.string },
+    saveAzureSettings: { profile: is.string, settings: is.anyObject },
+    openSite: onProfile,
 };

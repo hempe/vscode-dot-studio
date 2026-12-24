@@ -26,7 +26,6 @@ const AUTO_EXPAND_DELAY_MS = 700;
 const HINT_OPEN_DELAY_MS = 300;
 /** Time to move the mouse from the marker onto the hint */
 const HINT_CLOSE_DELAY_MS = 250;
-<<<<<<< HEAD
 
 /**
  * A function that keeps its identity across renders and calls the latest `fn`: the rows (TreeNode, memoized) get the same handlers
@@ -40,7 +39,6 @@ function useStableHandler<T extends (...args: never[]) => unknown>(fn: T): T {
     return useCallback(((...args: Parameters<T>) => latest.current(...args)) as T, []);
 }
 
-=======
 /**
  * Drag diagnostics for the Playwright checks (#185): off unless the page has an array `window.__shinobiDragLog`, which a check sets;
  * then the tree's drag handlers push what they saw and what they sent to the extension (names, not node ids)
@@ -51,7 +49,7 @@ const dragLog = (event: string, detail: Record<string, unknown>) => {
         sink.push({ t: Math.round(performance.now()), event, ...detail });
     }
 };
->>>>>>> origin/1.8
+
 export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectAction, onExpandNode, onCollapseNode, markers }) => {
     const treeRef = useRef<HTMLDivElement>(null);
     // Backend controls all expansion state - no local expansion management
@@ -124,13 +122,16 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const [revealFocus, setRevealFocus] = useState(false);
 
     // Rename (menu or F2 key binding) and Sync with Active Document are routed back here by the extension
-<<<<<<< HEAD
     useHostMessages<SolutionUiCmd, TreeMessage>({
         startRename: message => {
             setFocusedNodeId(message.payload.nodeId);
             setRenamingNodeId(message.payload.nodeId);
         },
         selectNode: message => {
+            // A late selection after a drop (seconds later on Windows) does not replace what the user selected since (#185)
+            if (message.payload.afterDrop && userSelections.current !== selectionAtDrop.current) {
+                return;
+            }
             setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
             setSelectionAnchor(message.payload.nodeId);
             setFocusedNodeId(message.payload.nodeId);
@@ -138,28 +139,6 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             setRevealFocus(message.payload.focus !== false);
         },
     });
-=======
-    useEffect(() => {
-        const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
-            if (message.type === 'startRename') {
-                setFocusedNodeId(message.payload.nodeId);
-                setRenamingNodeId(message.payload.nodeId);
-            } else if (message.type === 'selectNode') {
-                if (message.payload.afterDrop && userSelections.current !== selectionAtDrop.current) {
-                    return;
-                }
-                setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
-                setSelectionAnchor(message.payload.nodeId);
-                setFocusedNodeId(message.payload.nodeId);
-                setRevealNodeId(message.payload.nodeId);
-                setRevealFocus(message.payload.focus !== false);
-            }
-        };
-        window.addEventListener('message', handleMessage);
-        return () => window.removeEventListener('message', handleMessage);
-    }, []);
->>>>>>> origin/1.8
 
     const handleRenameConfirm = (newName: string, nodeId: NodeIdString, nodeType: NodeType, oldName: string) => {
         log.debug(`Rename confirmed: ${oldName} -> ${newName}`);
@@ -355,12 +334,8 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         dragLog('drop', { row: findNodeById(nodeId, treeNodes)?.name, dragged: draggedIds.current.length, sent: verdict?.nodes.map(node => findNodeById(node.nodeId, treeNodes)?.name) ?? null });
         if (verdict && verdict.nodes.length > 0) {
             e.preventDefault();
-<<<<<<< HEAD
-            sendToSolutionBackend({
-=======
             selectionAtDrop.current = userSelections.current;
-            sendToBackend({
->>>>>>> origin/1.8
+            sendToSolutionBackend({
                 type: 'moveNodes',
                 payload: { nodeIds: verdict.nodes.map(node => node.nodeId), targetNodeId: nodeId, copy: verdict.effect === 'copy' },
             });

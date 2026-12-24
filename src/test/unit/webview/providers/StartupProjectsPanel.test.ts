@@ -129,12 +129,8 @@ function fakeSolution(name: string) {
     return {
         solutionPath,
         configurationProjects: [{ path: 'Web/Web.csproj' }, { path: 'Lib/Lib.csproj' }, { path: 'Worker/Worker.csproj' }],
-<<<<<<< HEAD
-        getProject: (absolute: string) => ({ isExecutable: !absolute.endsWith('Lib.csproj') }),
-=======
         getProject: (absolute: string) => ({ kind: 'dotnet', isExecutable: !absolute.endsWith('Lib.csproj') }),
         setStartupProject: jest.fn(async () => undefined),
->>>>>>> origin/1.8
         onDidChange: (listener: Listener) => mockOn(`solution:${name}`)(listener),
     };
 }

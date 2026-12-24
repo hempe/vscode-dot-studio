@@ -7,18 +7,12 @@ import { SolutionService } from '../../services/solution/solutionService';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { declaredNames } from '../../parsers/projectConfigurationEdits';
 import { readConfigurationModel, renderConfigurationModel } from '../../services/build/configurationManager/configurationManager';
-<<<<<<< HEAD
-import { applyRequest } from '../../services/build/configurationManager/requests';
-import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState, configurationManagerRequests } from '../../types/configurationManager';
-import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
-import type { FeatureContext } from '../../features/featureContext';
-=======
 import { applyConfigurationRequest } from '../../services/build/configurationManager/projectRequests';
 import { writeFileRetrying } from '../../services/shared/writeFileRetrying';
 import { diffRange } from '../../parsers/xmlTextLines';
-import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState } from '../../types/configurationManager';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
->>>>>>> origin/1.8
+import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState, configurationManagerRequests } from '../../types/configurationManager';
+import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
