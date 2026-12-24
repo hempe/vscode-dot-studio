@@ -276,9 +276,10 @@ describe('PackageBrowseService.searchPackages', () => {
         expect(v3.searchPackages).not.toHaveBeenCalled();
     });
 
-    it('says there is no source to search when the configuration lists none, and asks nobody', async () => {
+    it('says there is no source to search when the configuration lists no enabled feed or folder, and asks nobody', async () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
-            { name: 'Folder', url: '/srv/packages', enabled: true, isLocal: true },
+            // an enabled folder is searched (read from disk, 1.7): only a disabled one leaves nothing to search
+            { name: 'Folder', url: '/srv/packages', enabled: false, isLocal: true },
             { ...nugetOrg, enabled: false },
         ]);
 

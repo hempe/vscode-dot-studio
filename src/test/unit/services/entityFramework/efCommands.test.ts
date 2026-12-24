@@ -71,10 +71,10 @@ describe('runEfForm with EF Core', () => {
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => undefined, findMigration }));
         await runEfForm('updateDatabase', values(), [], deps({ findMigration }));
         await runEfForm('removeMigration', values(), [], deps({ findMigration }));
-        await new Promise(resolve => setImmediate(resolve));
+        await new Promise(resolve => setTimeout(resolve, 0));
         expect(findMigration).not.toHaveBeenCalled();
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps());
-        await new Promise(resolve => setImmediate(resolve));
+        await new Promise(resolve => setTimeout(resolve, 0));
         expect(calls.filter(call => call.startsWith('open'))).toEqual([]);
     });
 
