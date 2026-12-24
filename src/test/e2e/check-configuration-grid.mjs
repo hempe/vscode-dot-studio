@@ -245,11 +245,14 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] solution lists with pr
         await cm.getByLabel('New name for x64').press('Enter');
         await checkEventually(`[${kind}] the renamed active platform stays active: Win64 (#145: Any CPU)`, activePlatform, value => value.includes('Win64'), { timeout: 10000 });
         await choose('Active solution platform', 'Any CPU');
+        // The tab draws again when the solution changed; a name typed before that is gone and Add then adds nothing (2 of 3 runs, 2026-12-24)
+        await checkEventually(`[${kind}] (Any CPU is the active platform again)`, activePlatform, value => value.includes('Any CPU'), { timeout: 10000 });
         await cm.getByRole('button', { name: 'Edit Platforms...' }).click();
 
         // Refusals, then Staging copied from Release with "Create new project configurations"
         await cm.getByRole('button', { name: 'Edit Configurations...' }).click();
         await cm.getByLabel('New configuration name').fill('release');
+        await checkEventually(`[${kind}] (the name is typed)`, () => cm.getByLabel('New configuration name').inputValue({ timeout: 1000 }).catch(() => ''), value => value === 'release');
         await cm.getByRole('button', { name: 'Add', exact: true }).click();
         await checkEventually(`[${kind}] a taken name (any case) is refused in the tab's message`, alertText, value => value.includes('The configuration "release" already exists'));
         await cm.getByLabel('New configuration name').fill('A;B');
