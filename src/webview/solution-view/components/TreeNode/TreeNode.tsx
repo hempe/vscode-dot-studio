@@ -92,6 +92,9 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
         }
     };
     React.useEffect(() => clearClickTimeout, []);
+    // Whether the row is open now, for the click's delayed toggle (the handlers are stable and see the latest tree, #197)
+    const expandedNow = React.useRef(!!node.expanded);
+    expandedNow.current = !!node.expanded;
 
     const nodeIdentifier = node.nodeId;
     const isInTestProject = inTestProject || node.isTestProject;
@@ -124,10 +127,15 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
 
         // Expanding waits for a possible double click (which opens the file instead); folders open at once
         if (node.children?.length || node.hasChildren) {
+            const wasExpanded = !!node.expanded;
             clickTimeout.current = setTimeout(() => {
+                clickTimeout.current = null;
+                // Opened or closed meanwhile (Right or Left right after the click, #197): the click's toggle is done already
+                if (expandedNow.current !== wasExpanded) {
+                    return;
+                }
                 log.debug(`Toggling expansion for: ${node.name}`);
                 onToggleExpand(nodeIdentifier, node.type);
-                clickTimeout.current = null;
             }, ['folder', 'solutionFolder', 'dependencyCategory', 'dependencies'].includes(node.type) ? 0 : 250);
         }
     };
