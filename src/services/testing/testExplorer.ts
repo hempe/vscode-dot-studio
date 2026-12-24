@@ -35,6 +35,7 @@ import { locateClass } from './classLocation';
 import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
 import { findMissingRuntime, missingRuntimeMessage } from './missingRuntime';
 import { DebounceManager } from '../shared/debounceManager';
+import { attachAndWaitForBreakpoints } from './attachReady';
 
 const log = logger('TestExplorer');
 
@@ -180,7 +181,7 @@ async function startVsTestConsole(project: TestProject, port: number): Promise<T
 }
 
 async function attachToTestHost(project: TestProject, processId: number): Promise<boolean> {
-    return vscode.debug.startDebugging(solutionWorkspaceFolder(), {
+    return attachAndWaitForBreakpoints(vscode.debug, solutionWorkspaceFolder(), {
         type: testDebugType(project, process.platform) ?? 'coreclr',
         request: 'attach',
         name: `Debug tests: ${path.parse(project.projectPath).name}`,

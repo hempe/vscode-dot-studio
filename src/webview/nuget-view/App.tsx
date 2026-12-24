@@ -1097,8 +1097,9 @@ export const App: React.FC = () => {
                         {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {/* wraps as on Installed: a narrow editor or a long feed name moves Select all to the next line instead of past the edge */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         {listSourceSelect}
                         <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
                     {refreshButton}
@@ -1327,7 +1328,7 @@ export const App: React.FC = () => {
                         {selectedConsolidateCount > 0 ? t('Consolidate ({0})', selectedConsolidateCount) : t('Consolidate')}
                     </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
                     {listSourceSelect}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Checkbox
