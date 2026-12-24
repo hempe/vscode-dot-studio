@@ -322,6 +322,21 @@ describe('loading the tree', () => {
         expect(mockInvalidateStartup.mock.calls.map(([reason]) => reason)).toEqual(['solution opened', 'project list']);
     });
 
+    it('writes the Startup configuration again when a project\'s target frameworks change, with the framework picked for the solution (#57)', async () => {
+        const { DebugConfigService } = require('../../../../services/debug/debugConfigService');
+        const { FrameworkChoice } = require('../../../../services/project/frameworkChoice');
+        const changed = jest.spyOn(DebugConfigService, 'startupFrameworksChanged').mockResolvedValue(undefined);
+        jest.spyOn(FrameworkChoice, 'get').mockImplementation(solutionPath => solutionPath === '/repo/Shop.sln' ? 'net8.0' : undefined);
+        try {
+            await loaded();
+            fire('projectFrameworks:/repo/Shop.sln', '/repo/App/App.csproj');
+            expect(changed).toHaveBeenCalledWith('/repo/App/App.csproj', 'net8.0');
+        } finally {
+            jest.restoreAllMocks();
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        }
+    });
+
     it('listens to the new solution instead after it was replaced', async () => {
         const { provider } = await loaded();
         mockSolution = fakeSolution('/repo/Renamed.sln');

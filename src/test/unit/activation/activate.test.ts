@@ -165,6 +165,10 @@ import { DevCertDebugConfigurationProvider } from '../../../services/debug/devCe
 import { featureContext } from '../../../features/loaders';
 import { projectContributors } from '../../../core/projectContributors';
 import { treeNodeContributors } from '../../../activation/contributions/treeNodes';
+import { SolutionService } from '../../../services/solution/solutionService';
+import { FrameworkChoice } from '../../../services/project/frameworkChoice';
+import * as vscode from 'vscode';
+import { waitFor } from '@testing-library/react';
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../package.json'), 'utf8'));
 const manifestCommands: string[] = packageJson.contributes.commands.map((entry: { command: string }) => entry.command);
@@ -280,5 +284,37 @@ describe('activate', () => {
         activateOnce();
         expect(registered('debugConfiguration').filter(registration => registration.id === 'coreclr')
             .some(registration => registration.target instanceof DevCertDebugConfigurationProvider)).toBe(true);
+    });
+
+    // Select Framework: the open C# files of the projects that target the picked framework switch to it, the open Dependencies rows
+    // follow at once (#53), and Auto switches no file back to the startup project's framework (#51)
+    describe('Select Framework', () => {
+        const solutionPath = path.join(os.tmpdir(), 'App', 'App.sln');
+        const projectPath = path.join(os.tmpdir(), 'App', 'Lib', 'Lib.csproj');
+        const document = { languageId: 'csharp', uri: { scheme: 'file', fsPath: path.join(os.tmpdir(), 'App', 'Lib', 'Class1.cs') } };
+        const switched = () => mockExecuted.filter(entry => entry.command === 'csharp.changeProjectContext').map(entry => entry.args[1]);
+
+        afterEach(() => jest.restoreAllMocks());
+
+        it('switches the open files to the picked framework, refreshes the tree, and Auto switches nothing back', async () => {
+            activateOnce();
+            jest.spyOn(SolutionService, 'getActiveSolution').mockReturnValue({
+                solutionPath,
+                projects: new Map([[projectPath, { name: 'Lib', projectPath, frameworks: ['net8.0', 'net10.0'] }]]),
+                // Without a pick, the startup project's framework
+                getActiveFramework: () => 'net8.0',
+            } as never);
+            const refresh = jest.spyOn(SolutionWebviewProvider.prototype, 'refresh').mockImplementation(() => undefined);
+            (vscode.workspace as unknown as { textDocuments: unknown[] }).textDocuments = [document];
+            try {
+                // Auto first: a switch it made (to the startup project's net8.0) would come before the pick's
+                await FrameworkChoice.set(solutionPath, undefined);
+                await FrameworkChoice.set(solutionPath, 'net10.0');
+                await waitFor(() => expect(switched()).toEqual([{ projectName: 'Lib', tfm: 'net10.0' }]));
+                expect(refresh).toHaveBeenCalledTimes(2);
+            } finally {
+                (vscode.workspace as unknown as { textDocuments: unknown[] }).textDocuments = [];
+            }
+        });
     });
 });

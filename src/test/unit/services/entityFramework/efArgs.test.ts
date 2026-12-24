@@ -26,6 +26,11 @@ describe('Entity Framework migrations: list, script, update to a migration', () 
             .toEqual(['ef', 'migrations', 'list', '--json', '--prefix-output', '--no-connect', '--no-build', '--project', '/w/Web/Web.csproj']);
     });
 
+    it('writes a Windows drive letter in upper case (VS Code gives c:\\..., dotnet ef compares paths; #65)', () => {
+        expect(efDbContextListArgs({ project: 'c:\\w\\Data\\Data.csproj', startupProject: 'c:\\w\\Web\\Web.csproj' }))
+            .toEqual(['ef', 'dbcontext', 'list', '--project', 'C:\\w\\Data\\Data.csproj', '--startup-project', 'C:\\w\\Web\\Web.csproj']);
+    });
+
     it('reads the migrations from the data lines and leaves the build messages out', () => {
         const output = [
             'info:    Build started...',

@@ -22,9 +22,11 @@ export const PACKAGE_FILE_SELECTOR: vscode.DocumentSelector = [
     { scheme: 'file', pattern: '**/{Directory.Build.props,Directory.Build.targets,Directory.Packages.props}' },
 ];
 
-const DETAILS_MS = 10 * 60 * 1000;
-/** A failed lookup (a feed that did not answer) is asked again soon: it would turn the underline, hover and completion off */
-const FAILED_DETAILS_MS = 30 * 1000;
+/**
+ * How long the package details are kept: a found answer 10 minutes, a failed lookup (a feed that did not answer) only 30 seconds,
+ * so it is asked again soon: it would turn the underline, hover and completion off (#37)
+ */
+export const DETAILS_CACHE_TIMES = { foundMs: 10 * 60 * 1000, failedMs: 30 * 1000 } as const;
 const TYPING_MS = 250;
 const DECORATE_MS = 500;
 
@@ -63,7 +65,7 @@ export class ProjectFileNuGet implements vscode.CompletionItemProvider, vscode.H
         overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.warningForeground'),
         overviewRulerLane: vscode.OverviewRulerLane.Right,
     });
-    private readonly details = new LookupCache<NuGetPackage>(id => PackageBrowseService.getPackageDetails(id), { foundMs: DETAILS_MS, failedMs: FAILED_DETAILS_MS });
+    private readonly details = new LookupCache<NuGetPackage>(id => PackageBrowseService.getPackageDetails(id), DETAILS_CACHE_TIMES);
     private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
     private readonly subscriptions: vscode.Disposable[] = [];
 

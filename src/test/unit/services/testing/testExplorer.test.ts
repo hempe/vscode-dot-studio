@@ -1575,6 +1575,29 @@ describe('testBuildArgs (the build before a test run)', () => {
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
     });
 
+    it('runs in a process tree that Cancel ends as a whole, not through execFile\'s signal, which ends dotnet only (#43)', async () => {
+        const processTree = require('../../../../core/processTree');
+        const inTree = jest.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
+            (args[4] as (error: Error | null, stdout: string, stderr: string) => void)(null, 'Build succeeded.', '');
+            return undefined as never;
+        });
+        const workspace = mock.workspace;
+        const getConfiguration = workspace.getConfiguration;
+        workspace.getConfiguration = () => ({ get: (_key: string, fallback: unknown) => fallback });
+        try {
+            const cancel = new AbortController();
+            const output: string[] = [];
+            const built = await (new TestExplorer({ projects: () => [] }) as any).deps.build('/repo/X3/X3.csproj', 'Debug', (text: string) => output.push(text), 'net10.0', cancel.signal);
+            expect(built).toBe(true);
+            expect(output).toEqual(['Build succeeded.']);
+            expect(inTree).toHaveBeenCalledWith('dotnet', expect.arrayContaining(['build', '/repo/X3/X3.csproj', '-nodeReuse:false']),
+                expect.anything(), cancel.signal, expect.any(Function));
+        } finally {
+            inTree.mockRestore();
+            workspace.getConfiguration = getConfiguration;
+        }
+    });
+
     it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {
         const { testBuildArgs } = require('../../../../services/testing/testExplorer');
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'detailed')).toEqual(
