@@ -9,7 +9,8 @@ import { whatToOpen } from '../../services/solution/openInSolutionExplorer';
 import { explainNoFolder } from '../../services/solution/openWithoutFolder';
 import { offerLanguageServerSolution } from '../../services/shared/languageServerSolutionVsCode';
 import { SolutionWebviewProvider } from '../../webview/providers/SolutionWebviewProvider';
-import type { CommandContributions } from './types';
+import type { CommandContributions, RegistryIds } from './types';
+import type { solutionManifest } from './solution.manifest';
 
 /**
  * After Open Solution / Open in Solution Explorer: offers the solution (never the .slnf) to the C# language server. Not while projects
@@ -22,7 +23,7 @@ function offerLanguageServer(opened: Solution | null): void {
 }
 
 /** The Solution Explorer's toolbar and View menu, and opening solutions */
-export const solutionCommands: CommandContributions = {
+export const solutionCommands: CommandContributions<RegistryIds<typeof solutionManifest>> = {
     'shinobi.solution.syncWithActiveDocument': deps => () => deps.solutionExplorer.syncWithActiveDocument(),
     'shinobi.solution.collapseAll': deps => () => deps.solutionExplorer.collapseAll(),
     'shinobi.solution.showAllFiles': deps => () => deps.solutionExplorer.toggleShowAllFiles(),

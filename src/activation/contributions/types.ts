@@ -24,5 +24,35 @@ export interface CommandDeps {
 /** A command takes what VS Code or its caller passes */
 export type CommandHandler = (...args: any[]) => unknown;
 
-/** A feature's commands: command id (package.json, or `shinobi.internal.*`) → its handler, made from the activation's dependencies */
-export type CommandContributions = Record<string, (deps: CommandDeps) => CommandHandler>;
+/** Makes a command's handler from the activation's dependencies */
+export type CommandFactory = (deps: CommandDeps) => CommandHandler;
+
+/**
+ * A feature's commands: command id → its handler, made from the activation's dependencies. `Id` is what the feature's manifest declares
+ * (`keyof typeof ...Manifest`): each of them needs a handler; besides those only `shinobi.internal.*` commands (not in package.json).
+ */
+export type CommandContributions<Id extends string = string> = Record<Id, CommandFactory> & { [internal: `shinobi.internal.${string}`]: CommandFactory };
+
+/**
+ * A command as package.json declares it (`npm run generate:manifest` writes package.json's `contributes.commands` and package.nls.json's
+ * titles from these). The id is the key of its manifest.
+ */
+export interface CommandDeclaration {
+    /** The English title; package.json gets `%command.<id>.title%`, package.nls.zh-cn.json needs the Chinese one */
+    readonly title: string;
+    /** The Command Palette's prefix (`.NET: ...`) */
+    readonly category?: string;
+    /** A codicon (`$(name)`) where a toolbar or title bar shows the command */
+    readonly icon?: string;
+    readonly enablement?: string;
+    /** A check mark (or the icon) while the context key `condition` is true */
+    readonly toggled?: { readonly condition: string; readonly icon?: string; readonly tooltip?: string };
+    /** Set when not the registry but this file registers the command (a lazy feature's entry, the log, Rename Symbol) */
+    readonly registeredIn?: string;
+}
+
+/** A feature's commands for package.json: command id → declaration. Pure data: `npm run generate:manifest` loads it without VS Code */
+export type CommandManifest = Readonly<Record<string, CommandDeclaration>>;
+
+/** The commands of a manifest that the registry registers (all but those with `registeredIn`): `CommandContributions<RegistryIds<typeof m>>` */
+export type RegistryIds<M> = { [K in keyof M]: M[K] extends { readonly registeredIn: string } ? never : K }[keyof M] & string;

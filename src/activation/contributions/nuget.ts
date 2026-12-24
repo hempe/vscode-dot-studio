@@ -1,8 +1,9 @@
 import * as features from '../../features/loaders';
-import type { CommandContributions } from './types';
+import type { CommandContributions, RegistryIds } from './types';
+import type { nugetManifest } from './nuget.manifest';
 
 /** The NuGet Package Manager */
-export const nugetCommands: CommandContributions = {
+export const nugetCommands: CommandContributions<RegistryIds<typeof nugetManifest>> = {
     'shinobi.openNuGetManager': deps => async (projectPath?: string, openAt?: { packageId: string }) => {
         // the provider first: the editor that opens needs it
         await deps.nugetEditorProvider();

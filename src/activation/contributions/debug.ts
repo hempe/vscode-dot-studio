@@ -7,7 +7,8 @@ import { trustDevCertificate } from '../../services/debug/devCert/devCertCheck';
 import { selectStartupProfile } from '../../services/debug/startupProfiles/startProfile';
 import * as features from '../../features/loaders';
 import type { ExceptionRowContext } from '../../types/exceptionSettings';
-import type { CommandContributions } from './types';
+import type { CommandContributions, RegistryIds } from './types';
+import type { debugManifest } from './debug.manifest';
 
 const log = logger('Extensions');
 
@@ -22,7 +23,7 @@ async function startDebugWithStartupProject(): Promise<void> {
 }
 
 /** Starting, the startup project and profile, the framework, attaching, Exception Settings, Hot Reload, the development certificate */
-export const debugCommands: CommandContributions = {
+export const debugCommands: CommandContributions<RegistryIds<typeof debugManifest>> = {
     'shinobi.solution.selectFramework': deps => () => selectFramework(deps.frameworkDropdown),
     'shinobi.debug.attachToProcess': () => async () => (await features.attach()).attachToProcess(),
     'shinobi.debug.exceptionSettings': () => async () => (await features.exceptionSettings()).show(),

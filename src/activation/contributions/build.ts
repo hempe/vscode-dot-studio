@@ -2,10 +2,11 @@ import * as vscode from 'vscode';
 import { t } from '../../core/i18n';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import * as features from '../../features/loaders';
-import type { CommandContributions } from './types';
+import type { CommandContributions, RegistryIds } from './types';
+import type { buildManifest } from './build.manifest';
 
 /** The solution configuration and platform (toolbar, title bar, palette) and the Configuration Manager */
-export const buildCommands: CommandContributions = {
+export const buildCommands: CommandContributions<RegistryIds<typeof buildManifest>> = {
     'shinobi.solution.configuration.debug': () => () => BuildConfiguration.set('Debug'),
     'shinobi.solution.configuration.release': () => () => BuildConfiguration.set('Release'),
     // The checked entries of the configuration menu; choosing the active configuration again does nothing

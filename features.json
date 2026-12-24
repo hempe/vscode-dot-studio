@@ -59,6 +59,8 @@
         "src/activation/contributions/index.ts",
         "src/activation/contributions/types.ts",
         "src/activation/contributions/other.ts",
+        "src/activation/contributions/other.manifest.ts",
+        "src/activation/contributions/commandManifest.ts",
         "src/features/featureContext.ts",
         "!src/handlers/SlnEditor.ts",
         "!src/handlers/SlnxEditor.ts",
@@ -203,6 +205,7 @@
         "src/types/iconTheme.ts",
         "src/services/shared/iconThemeService.ts",
         "src/activation/contributions/solution.ts",
+        "src/activation/contributions/solution.manifest.ts",
         "!src/handlers/SlnEditor.ts",
         "!src/handlers/SlnxEditor.ts",
         "!src/handlers/ISolutionEditor.ts",
@@ -226,7 +229,8 @@
         "src/test/unit/core/SolutionActionService.projects.test.ts",
         "src/test/unit/handlers/**",
         "src/test/unit/parsers/solution*.test.ts",
-        "src/test/unit/activation/contributions.test.ts"
+        "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-port-tree-basics.mjs",
@@ -346,7 +350,8 @@
         "src/webview/configuration-view/**",
         "src/webview/providers/ConfigurationManagerPanel.ts",
         "src/types/configurationManager.ts",
-        "src/activation/contributions/build.ts"
+        "src/activation/contributions/build.ts",
+        "src/activation/contributions/build.manifest.ts"
       ],
       "jest": [
         "src/test/unit/services/build/**",
@@ -354,7 +359,8 @@
         "src/test/unit/webview/providers/ConfigurationManagerPanel.test.ts",
         "src/test/unit/core/Solution.configuration.test.ts",
         "src/test/unit/core/Solution.reloadConfiguration.test.ts",
-        "src/test/unit/activation/contributions.test.ts"
+        "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-configuration-*.mjs",
@@ -391,14 +397,16 @@
         "src/webview/startup-view/**",
         "src/webview/providers/StartupProjectsPanel.ts",
         "src/types/startupProjects.ts",
-        "src/activation/contributions/debug.ts"
+        "src/activation/contributions/debug.ts",
+        "src/activation/contributions/debug.manifest.ts"
       ],
       "jest": [
         "src/test/unit/services/debug/*.test.ts",
         "src/test/unit/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
         "src/test/unit/webview/startup-view/**",
         "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
-        "src/test/unit/activation/contributions.test.ts"
+        "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-blazor-wasm-debug.mjs",
@@ -423,13 +431,15 @@
         "src/webview/providers/ExceptionSettingsPanel.ts",
         "src/types/exceptionSettings.ts",
         "src/types/exceptionFilters.ts",
-        "src/activation/contributions/debug.ts"
+        "src/activation/contributions/debug.ts",
+        "src/activation/contributions/debug.manifest.ts"
       ],
       "jest": [
         "src/test/unit/services/debug/{attach,exceptionSettings,inlineValues}/**",
         "src/test/unit/webview/exception-settings/**",
         "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts",
-        "src/test/unit/activation/contributions.test.ts"
+        "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-attach*.mjs",
@@ -521,7 +531,8 @@
         "src/types/nuget.ts",
         "src/types/nugetManager.ts",
         "src/core/dependencyNodes.ts",
-        "src/activation/contributions/nuget.ts"
+        "src/activation/contributions/nuget.ts",
+        "src/activation/contributions/nuget.manifest.ts"
       ],
       "jest": [
         "src/test/unit/services/nuget/**",
@@ -530,7 +541,8 @@
         "src/test/unit/webview/providers/nuget*.test.ts",
         "src/test/unit/core/Project.packages.test.ts",
         "src/test/unit/core/dependencyNodes.test.ts",
-        "src/test/unit/activation/contributions.test.ts"
+        "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-nuget-*.mjs",
@@ -551,14 +563,16 @@
         "src/webview/nuget-view/components/TabPanels.tsx",
         "src/webview/nuget-view/toolsView.ts",
         "src/types/dotnetTools.ts",
-        "src/activation/contributions/tools.ts"
+        "src/activation/contributions/tools.ts",
+        "src/activation/contributions/tools.manifest.ts"
       ],
       "jest": [
         "src/test/unit/services/tools/**",
         "src/test/unit/webview/nuget-view/Tools*.test.tsx",
         "src/test/unit/webview/nuget-view/toolsView.test.ts",
         "src/test/unit/webview/providers/DotnetToolsPanel.test.ts",
-        "src/test/unit/activation/contributions.test.ts"
+        "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-dotnet-tools.mjs"

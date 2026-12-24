@@ -471,19 +471,55 @@
     ],
     "commands": [
       {
-        "command": "shinobi.openNuGetManager",
-        "title": "%command.shinobi.openNuGetManager.title%",
+        "command": "shinobi.solution.syncWithActiveDocument",
+        "title": "%command.shinobi.solution.syncWithActiveDocument.title%",
+        "category": ".NET",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "shinobi.solution.refresh",
+        "title": "%command.shinobi.solution.refresh.title%",
+        "category": ".NET",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "shinobi.solution.collapseAll",
+        "title": "%command.shinobi.solution.collapseAll.title%",
+        "category": ".NET",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "shinobi.solution.showAllFiles",
+        "title": "%command.shinobi.solution.showAllFiles.title%",
+        "category": ".NET",
+        "icon": "$(files)",
+        "toggled": {
+          "condition": "shinobi.solutionExplorer.showAllFiles",
+          "icon": "$(files)",
+          "tooltip": "Hide the files the project does not contain"
+        }
+      },
+      {
+        "command": "shinobi.solution.previewSelectedItems",
+        "title": "%command.shinobi.solution.previewSelectedItems.title%",
+        "category": ".NET",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "shinobi.solution.open",
+        "title": "%command.shinobi.solution.open.title%",
+        "category": ".NET",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "shinobi.solution.openInSolutionExplorer",
+        "title": "%command.shinobi.solution.openInSolutionExplorer.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.openNuGetManagerForSolution",
-        "title": "%command.shinobi.openNuGetManagerForSolution.title%",
+        "command": "shinobi.solution.focusSolutionExplorer",
+        "title": "%command.shinobi.solution.focusSolutionExplorer.title%",
         "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.selectFramework",
-        "title": "%command.shinobi.solution.selectFramework.title%",
-        "icon": "$(symbol-namespace)"
       },
       {
         "command": "shinobi.solution.configuration.debug",
@@ -517,8 +553,137 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.configurationManager.open",
+        "title": "%command.shinobi.configurationManager.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.selectFramework",
+        "title": "%command.shinobi.solution.selectFramework.title%",
+        "icon": "$(symbol-namespace)"
+      },
+      {
         "command": "shinobi.solution.selectStartupProfile",
         "title": "%command.shinobi.solution.selectStartupProfile.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.startupProjects.open",
+        "title": "%command.shinobi.startupProjects.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.attachToProcess",
+        "title": "%command.shinobi.debug.attachToProcess.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.trustDevCertificate",
+        "title": "%command.shinobi.debug.trustDevCertificate.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.startWithHotReload",
+        "title": "%command.shinobi.debug.startWithHotReload.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings",
+        "title": "%command.shinobi.debug.exceptionSettings.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+        "title": "%command.shinobi.debug.exceptionSettings.continueWhenUnhandled.title%",
+        "category": ".NET",
+        "toggled": {
+          "condition": "exceptionContinuesUnhandled"
+        }
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.delete",
+        "title": "%command.shinobi.debug.exceptionSettings.delete.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.breakWhenThrown",
+        "title": "%command.shinobi.debug.breakWhenThrown.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.dontBreakOnType",
+        "title": "%command.shinobi.debug.dontBreakOnType.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.debug",
+        "title": "%command.shinobi.solution.debug.title%",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "shinobi.solution.startWithoutDebugging",
+        "title": "%command.shinobi.solution.startWithoutDebugging.title%",
+        "category": ".NET",
+        "icon": "$(run)"
+      },
+      {
+        "command": "shinobi.openNuGetManager",
+        "title": "%command.shinobi.openNuGetManager.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.openNuGetManagerForSolution",
+        "title": "%command.shinobi.openNuGetManagerForSolution.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.blockUpdates",
+        "title": "%command.shinobi.nuget.blockUpdates.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.allowUpdates",
+        "title": "%command.shinobi.nuget.allowUpdates.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.dotnetTools.open",
+        "title": "%command.shinobi.dotnetTools.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.dotnetTools.restore",
+        "title": "%command.shinobi.dotnetTools.restore.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.showLog",
+        "title": "%command.shinobi.showLog.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.options.open",
+        "title": "%command.shinobi.options.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.projectProperties.open",
+        "title": "%command.shinobi.projectProperties.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.codeCleanup.file",
+        "title": "%command.shinobi.codeCleanup.file.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.renameSymbol",
+        "title": "%command.shinobi.renameSymbol.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.new",
+        "title": "%command.shinobi.solution.new.title%",
         "category": ".NET"
       },
       {
@@ -577,178 +742,13 @@
         "category": ".NET"
       },
       {
-        "command": "shinobi.renameSymbol",
-        "title": "%command.shinobi.renameSymbol.title%",
-        "category": ".NET"
-      },
-      {
         "command": "shinobi.refactor.extractSuperclass",
         "title": "%command.shinobi.refactor.extractSuperclass.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.startupProjects.open",
-        "title": "%command.shinobi.startupProjects.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.projectProperties.open",
-        "title": "%command.shinobi.projectProperties.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.attachToProcess",
-        "title": "%command.shinobi.debug.attachToProcess.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.trustDevCertificate",
-        "title": "%command.shinobi.debug.trustDevCertificate.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.startWithHotReload",
-        "title": "%command.shinobi.debug.startWithHotReload.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.exceptionSettings",
-        "title": "%command.shinobi.debug.exceptionSettings.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
-        "title": "%command.shinobi.debug.exceptionSettings.continueWhenUnhandled.title%",
-        "category": ".NET",
-        "toggled": {
-          "condition": "exceptionContinuesUnhandled"
-        }
-      },
-      {
-        "command": "shinobi.debug.exceptionSettings.delete",
-        "title": "%command.shinobi.debug.exceptionSettings.delete.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.breakWhenThrown",
-        "title": "%command.shinobi.debug.breakWhenThrown.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.dontBreakOnType",
-        "title": "%command.shinobi.debug.dontBreakOnType.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.configurationManager.open",
-        "title": "%command.shinobi.configurationManager.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.dotnetTools.open",
-        "title": "%command.shinobi.dotnetTools.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.dotnetTools.restore",
-        "title": "%command.shinobi.dotnetTools.restore.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.options.open",
-        "title": "%command.shinobi.options.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.codeCleanup.file",
-        "title": "%command.shinobi.codeCleanup.file.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.debug",
-        "title": "%command.shinobi.solution.debug.title%",
-        "icon": "$(debug-start)"
-      },
-      {
-        "command": "shinobi.solution.startWithoutDebugging",
-        "title": "%command.shinobi.solution.startWithoutDebugging.title%",
-        "category": ".NET",
-        "icon": "$(run)"
-      },
-      {
-        "command": "shinobi.solution.syncWithActiveDocument",
-        "title": "%command.shinobi.solution.syncWithActiveDocument.title%",
-        "category": ".NET",
-        "icon": "$(arrow-swap)"
-      },
-      {
-        "command": "shinobi.solution.refresh",
-        "title": "%command.shinobi.solution.refresh.title%",
-        "category": ".NET",
-        "icon": "$(refresh)"
-      },
-      {
-        "command": "shinobi.solution.collapseAll",
-        "title": "%command.shinobi.solution.collapseAll.title%",
-        "category": ".NET",
-        "icon": "$(collapse-all)"
-      },
-      {
-        "command": "shinobi.solution.showAllFiles",
-        "title": "%command.shinobi.solution.showAllFiles.title%",
-        "category": ".NET",
-        "icon": "$(files)",
-        "toggled": {
-          "condition": "shinobi.solutionExplorer.showAllFiles",
-          "icon": "$(files)",
-          "tooltip": "Hide the files the project does not contain"
-        }
-      },
-      {
-        "command": "shinobi.solution.previewSelectedItems",
-        "title": "%command.shinobi.solution.previewSelectedItems.title%",
-        "category": ".NET",
-        "icon": "$(open-preview)"
-      },
-      {
-        "command": "shinobi.solution.open",
-        "title": "%command.shinobi.solution.open.title%",
-        "category": ".NET",
-        "icon": "$(folder-opened)"
-      },
-      {
-        "command": "shinobi.solution.openInSolutionExplorer",
-        "title": "%command.shinobi.solution.openInSolutionExplorer.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.new",
-        "title": "%command.shinobi.solution.new.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.focusSolutionExplorer",
-        "title": "%command.shinobi.solution.focusSolutionExplorer.title%",
-        "category": ".NET"
-      },
-      {
         "command": "shinobi.errorList.show",
         "title": "%command.shinobi.errorList.show.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.showLog",
-        "title": "%command.shinobi.showLog.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.nuget.blockUpdates",
-        "title": "%command.shinobi.nuget.blockUpdates.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.nuget.allowUpdates",
-        "title": "%command.shinobi.nuget.allowUpdates.title%",
         "category": ".NET"
       },
       {
@@ -2938,6 +2938,7 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "generate:assertions": "node src/test/e2e/chain/assertion-inventory.mjs",
+    "generate:manifest": "node scripts/generate-manifest.js",
     "generate:menus": "node scripts/generate-context-menus.js",
     "sort:l10n": "node scripts/sort-l10n.js",
     "affected": "node scripts/affected.js",

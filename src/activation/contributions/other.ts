@@ -4,34 +4,38 @@ import { explainNoDotnetFiles, explainNoFolder } from '../../services/solution/o
 import { ERROR_LIST_VIEW } from '../../webview/providers/ErrorListViewProvider';
 import { REFACTORING_COMMANDS } from '../../services/refactoring/refactoringCommands';
 import type { DiagnosticScope } from '../../services/diagnostics/diagnosticsRollup';
-import type { CommandContributions } from './types';
+import type { CommandContributions, RegistryIds } from './types';
+import type { otherManifests } from './other.manifest';
+
+/** The commands a feature of other.manifest.ts declares for the registry (each needs a handler here) */
+type Declared<Feature extends keyof typeof otherManifests> = RegistryIds<typeof otherManifests[Feature]>;
 
 /** Tools > Options */
-export const optionsCommands: CommandContributions = {
+export const optionsCommands: CommandContributions<Declared<'options'>> = {
     'shinobi.options.open': () => async () => (await features.optionsPanel()).show(),
 };
 
 /** Properties of the active editor's project */
-export const projectCommands: CommandContributions = {
+export const projectCommands: CommandContributions<Declared<'project'>> = {
     'shinobi.projectProperties.open': () => async () => (await features.projectPropertiesPanel()).showForActiveEditorOrPick(),
 };
 
 /** Code Cleanup on the active file */
-export const codeCommands: CommandContributions = {
+export const codeCommands: CommandContributions<Declared<'code'>> = {
     'shinobi.codeCleanup.file': () => async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile(),
 };
 
 /** File > New > Project... (a new solution) */
-export const templateCommands: CommandContributions = {
+export const templateCommands: CommandContributions<Declared<'templates'>> = {
     'shinobi.solution.new': () => async () => (await features.templateWizard()).openNewSolutionWizard(),
 };
 
 /** The refactorings of our server extension: their code loads with the first one run */
-export const refactoringCommands: CommandContributions = Object.fromEntries(REFACTORING_COMMANDS.map(command =>
-    [command, () => async (...args: unknown[]) => (await features.refactorings()).run(command, args)]));
+export const refactoringCommands = Object.fromEntries(REFACTORING_COMMANDS.map(command =>
+    [command, () => async (...args: unknown[]) => (await features.refactorings()).run(command, args)])) as unknown as CommandContributions<Declared<'refactoring'>>;
 
 /** View > Error List */
-export const errorListCommands: CommandContributions = {
+export const errorListCommands: CommandContributions<Declared<'diagnostics'>> = {
     'shinobi.internal.errorList.showScope': deps => (name: string, scope: DiagnosticScope) => deps.errorList.showScope(name, scope),
     // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
     'shinobi.errorList.show': deps => async () => await explainNoFolder('errorList', deps.context.globalState)
@@ -40,7 +44,7 @@ export const errorListCommands: CommandContributions = {
 };
 
 /** The Test Explorer, loaded on the first request */
-export const testingCommands: CommandContributions = {
+export const testingCommands: CommandContributions<never> = {
     // The Solution Explorer calls this once the solution is loaded: tests of built projects show right away
     'shinobi.internal.refreshTests': deps => async () => (await deps.testExplorer()).refresh(false),
     // "Run Tests" / "Debug Tests" in the Solution Explorer context menu
