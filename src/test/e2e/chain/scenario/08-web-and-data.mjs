@@ -293,7 +293,7 @@ export default {
                 id: '8.2/folder-target',
                 check: async ctx => {
                     const location = await ctx.state.publish.locator('#new-location').inputValue().catch(() => '');
-                    return { ok: /Publish to a folder/.test(await body(ctx.state.publish)) && new RegExp(`^bin[\\\\/]Release[\\\\/]${tfm().replace('.', '\\\\.')}[\\\\/]publish[\\\\/]?$`).test(location), detail: `${location} | ${(await body(ctx.state.publish)).slice(0, 300)}` };
+                    return { ok: /Publish to a folder/.test(await body(ctx.state.publish)) && new RegExp(`^bin[\\\\/]Release[\\\\/]${tfm().replace('.', '\\.')}[\\\\/]publish[\\\\/]?$`).test(location), detail: `${location} | ${(await body(ctx.state.publish)).slice(0, 300)}` };
                 },
             }],
             capture: {
