@@ -182,6 +182,11 @@ export class ProjectItems {
         return this.entries.filter(entry => entry.itemType === 'Compile').map(entry => entry.virtualPath);
     }
 
+    /** Every file the project lists, once each, at its own path (a linked file where it lives, not at its link path) */
+    files(): string[] {
+        return [...this.byFullPath.values()].map(entries => entries[0].fullPath);
+    }
+
     /** Every linked file: the file on disk (outside the project folder) and where the tree shows it */
     linkedEntries(): LinkedItem[] {
         const seen = new Set<string>();

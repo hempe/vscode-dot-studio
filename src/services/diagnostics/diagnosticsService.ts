@@ -7,7 +7,7 @@ import { SimpleDebounceManager } from '../shared/debounceManager';
 import { affectsSeverityFilter, readSeverityFilter, SeverityFilter } from './diagnosticsFilter';
 import { LIVE_EXTENSIONS, LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnostics';
 import { logger } from '../../core/logger';
-import { remapCutPaths } from './cutBuildPath';
+import { isCutPath, remapCutPaths, SolutionFiles } from './cutBuildPath';
 
 const log = logger('Diagnostics');
 
@@ -198,7 +198,8 @@ export class DiagnosticsService implements vscode.Disposable {
     /** Files open in an editor tab */
     private _open = openTabFiles();
 
-    constructor() {
+    /** @param solutionFiles the solution's files by name, for a build path cut to its file name (#70) */
+    constructor(private readonly solutionFiles: () => SolutionFiles | undefined = () => undefined) {
         this._disposables.push(
             this._onDidChange,
             vscode.languages.onDidChangeDiagnostics(event => {
@@ -251,11 +252,19 @@ export class DiagnosticsService implements vscode.Disposable {
     recompute(): void {
         const changed = this._changed;
         this._changed = new Set();
-        // A build task's path cut to its file name (`\Order.cs`, #70) goes to the file of the project MSBuild names, when it is there
-        const entries = remapCutPaths(vscode.languages.getDiagnostics(), fs.existsSync, fsPath => vscode.Uri.file(fsPath), path, file => normalizePath(file));
+        // A build task's path cut to its file name (`\Order.cs`, #70) goes to the file of the project MSBuild names, when it is there,
+        // else to the one file of that name in the solution (in that project, when the message names it)
+        const entries = remapCutPaths(vscode.languages.getDiagnostics(), fs.existsSync, fsPath => vscode.Uri.file(fsPath), path, file => normalizePath(file), this.solutionFiles);
         this._files = collectDiagnostics(this._live.update(entries, this._open, changed));
         this._counts = countFiles(this._files, readSeverityFilter());
         this._onDidChange.fire();
+    }
+
+    /** The solution's files changed (a project was listed by MSBuild): a cut path not found before may be found now */
+    solutionFilesChanged(): void {
+        if (vscode.languages.getDiagnostics().some(([uri]) => isCutPath(uri))) {
+            this._debouncer.trigger();
+        }
     }
 
     dispose(): void {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+Unreleased.
+### Fixed
+- **Error List: a build task's path cut to its file name finds a file in a subfolder** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70)): on Windows a `shell` build task of your own in `tasks.json` can report `\Order.cs` for `src\Shop.Core\Orders\Order.cs`, because MSBuild's lines arrive broken at the terminal's width. 1.6 found such a file only when it was directly in its project's folder; now the entry goes to the one file of that name among the solution's projects' files (those of the project the message names, when it names one), so it is listed under its project and opens. With two files of that name it stays under Miscellaneous Files, as before ([Error List](docs/error-list.md)).
+
 ## 1.7.0
 Unreleased.
 ### Added
