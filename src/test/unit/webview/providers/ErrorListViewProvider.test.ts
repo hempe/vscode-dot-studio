@@ -36,12 +36,13 @@ describe('Error List badge', () => {
         await provider.showScope('b', { prefixes: ['/repo/b/'], files: [] });
         expect(view.badge?.value).toBe(3);
         await provider.showScope('c', { prefixes: ['/repo/c/'], files: [] });
-        expect(view.badge).toBeUndefined();
+        // value 0, not undefined: VS Code 1.106 (the oldest the extension supports) keeps the last number when the badge is set to undefined
+        expect(view.badge?.value).toBe(0);
     });
 
     test('shows no count while the errors are toggled off (the list hides them)', () => {
         settings['shinobi.diagnostics.showErrors'] = false;
         provider.refresh();
-        expect(view.badge).toBeUndefined();
+        expect(view.badge?.value).toBe(0);
     });
 });

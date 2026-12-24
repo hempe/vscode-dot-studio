@@ -108,7 +108,8 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
     private _updateBadge(): void {
         if (this._view) {
             const errors = readSeverityFilter().errors ? summarizeErrorList(this._scopedFiles()).errors : 0;
-            this._view.badge = errors ? { value: errors, tooltip: t(errors === 1 ? '{0} error' : '{0} errors', errors) } : undefined;
+            // No errors: value 0, which VS Code doesn't show; set to undefined, VS Code 1.106 kept showing the last number
+            this._view.badge = { value: errors, tooltip: errors ? t(errors === 1 ? '{0} error' : '{0} errors', errors) : '' };
         }
     }
 

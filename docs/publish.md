@@ -54,7 +54,7 @@ The profile is written as Visual Studio writes it: `RegistryUrl` for the registr
 
 **Podman** works without Docker: the SDK finds `podman` when `docker` isn't installed, uses `podman login`'s credentials, and an image without a registry goes into Podman's local store.
 
-**Console apps and other non-web projects** need `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` (web and worker projects have it). **Publish** offers to add it to the project file.
+**Console apps and other non-web projects** need `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` with the .NET 8 SDK (web and worker projects have it; with the .NET 10 and 11 SDKs a console app publishes without it). **Publish** offers to add it to the project file.
 
 **Not here:** profiles that build the image from a **Dockerfile** (Visual Studio's *Docker Desktop* container build: `DockerPublish`, or a `ContainerPublishMethod` other than `NetSdk`) need Visual Studio's container tools, which `dotnet publish` can't run. The tab says so; publish them from Visual Studio, or build with `docker build` / `podman build`. Container profiles that deploy to Azure App Service or Container Apps after the push stay with Visual Studio too.
 
@@ -65,7 +65,7 @@ The tab says *Publish failed. See the terminal and the Error List.*; the reason 
 - **The registry refused the sign-in** (`unauthorized`, `denied`, a 401): run the `docker login` / `podman login` / `az acr login` command the tab names in a terminal, then **Publish** again. A token that expired gives the same error.
 - **No Docker or Podman** with an empty **Registry**: the SDK has nowhere to load the image. Install one of them, fill in a registry, or tick **Save as a .tar.gz file instead**.
 - **The base image can't be pulled** (no network, a private base image): the SDK downloads the base image from its registry even for a `.tar.gz`; a private one needs a sign-in to its registry too.
-- **`MSB4057`, a container target that "does not exist in the project"**: the .NET SDK is older than 8.0.200 (`dotnet --version`; `global.json` may pin an older one).
+- **`MSB4057`, a container target that "does not exist in the project"**: the project has no container support: a console app or another non-web project built with the .NET 8 SDK (`dotnet --version`; `global.json` may pin it) without `EnableSdkContainerSupport` (below). Every 8.0 SDK builds images, also to a `.tar.gz` (checked with 8.0.134).
 - **A console app without `EnableSdkContainerSupport`**: **Publish** asks to add it (**Add and Publish**). If the project file can't be changed (read-only, an unusual layout), it says *Could not add EnableSdkContainerSupport to ...*; add `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` to a `PropertyGroup` by hand.
 - **The form refuses a value:** the registry is a host with an optional port (no `https://`, no path), the image name is lowercase letters, digits and `. _ -` with `/` between parts, a tag is letters, digits and `_ . -` (not first), up to 128 characters.
 

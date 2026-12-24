@@ -1487,6 +1487,7 @@
         "global-json:and not net10.0",
         "global-json:pinned: Create writes the project",
         "global-json:and it targets net8.0",
+        "global-json:pinned: the solution is a .sln, not a .slnx",
         "global-json:and says nothing about invalid options",
         "global-json:without global.json the framework option lists net10.0",
         "global-json:Add New Item opens",
@@ -3253,6 +3254,21 @@
         "scaffolding-more:Index.razor opens",
         "scaffolding-more:no generated file has MyApp.Namespace",
         "scaffolding-more:dotnet build of ${project} succeeds with every generated file"
+      ]
+    },
+    "sdk8": {
+      "file": "src/test/e2e/check-sdk8.mjs",
+      "ids": [
+        "sdk8:dotnet in the folder is an 8.0 SDK",
+        "sdk8:the 8.0 templates made a .sln with net8.0 projects",
+        "sdk8:the solution lists ${name}",
+        "sdk8:App > Dependencies > Packages lists Newtonsoft.Json",
+        "sdk8:Ctrl+Shift+B builds App and Lib.Tests for net8.0",
+        "sdk8:the Testing view lists Lib.Tests > ... > Test1 after the build",
+        "sdk8:Run All Tests passes Test1",
+        "sdk8:the NuGet manager opens",
+        "sdk8:Installed lists Newtonsoft.Json",
+        "sdk8:Updates lists Newtonsoft.Json (13.0.1 is old)"
       ]
     },
     "service-reference-config": {
