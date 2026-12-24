@@ -1,0 +1,144 @@
+name: The chain
+
+# The chained Playwright run (src/test/e2e/chain, its README) on one system: one VS Code works through the chapters and side tours,
+# each step building on the one before; a failed step is reset and the run goes on. By hand only (CI rules: build agents run for a push
+# to master, a pull request into master, or by hand for a system we don't have locally). Actions > The chain > Run workflow once this
+# file is on master; before that (a branch), through Playwright checks with the checks input `chain` (playwright.yml calls this file).
+# The artifact has summary.json (a result per assertion), the failures' screenshots and window logs, and the run's output.
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: 'System'
+        type: choice
+        options: [ubuntu-latest, windows-latest, macos-latest]
+        default: ubuntu-latest
+      chapters:
+        description: 'CHAPTERS (empty: chapters 1-9 and every side tour)'
+        required: false
+        default: ''
+      budget:
+        description: 'The whole run''s time limit in minutes (PW_BUDGET; at most 210: the job ends at 230)'
+        required: false
+        default: '150'
+      log:
+        description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace" (empty: the default)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+      chapters:
+        type: string
+        required: false
+        default: ''
+      budget:
+        type: string
+        required: false
+        default: '150'
+      log:
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  chain:
+    name: The chain (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    # run-check.mjs ends the run at its budget (PW_BUDGET), the step's timeout 5 minutes later; this is the backstop for the setup
+    timeout-minutes: 230
+    defaults:
+      run:
+        shell: bash
+    env:
+      CHAIN_OUT: ${{ github.workspace }}/chain-out
+      CHAIN_CHECKPOINTS: ${{ github.workspace }}/chain-checkpoints
+      # lib.mjs's own screenshots (a Playwright call over its budget)
+      PW_SHOTS: ${{ github.workspace }}/chain-out/shots
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # As playwright-os.yml: the sample and the fixtures target .NET 8 and 10, SDK 11 is the one dotnet picks
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
+
+      - run: npm ci
+      - run: npm run build:dev
+      - run: npm ci
+        working-directory: src/test/e2e
+
+      - name: Download VS Code
+        working-directory: src/test/e2e
+        run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
+
+      # Every chapter with the C# server launches with { csharp: true }: Microsoft's C# extension in ~/.vscode/extensions
+      - name: Install the C# extension
+        working-directory: src/test/e2e
+        run: node ci-install-csharp.mjs
+
+      # Chapters 1-9 and the side tours (run.mjs's default is the main chapters only); the output goes to a file that tail shows here
+      # (a process left behind then holds the file, not the step's output), and on Windows a watchdog kills the process tree a minute
+      # after the limit, in case Git Bash's timeout does not reach node.exe (playwright-os.yml's reasons, runs 51186640461, 51436801649)
+      - name: Run the chain
+        working-directory: src/test/e2e
+        env:
+          CHAPTERS: ${{ inputs.chapters != '' && inputs.chapters || '1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks' }}
+          PW_BUDGET: ${{ inputs.budget }}
+          PW_LOG: ${{ inputs.log }}
+        run: |
+          mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"
+          log="$CHAIN_OUT/chain-output.txt"
+          : > "$log"
+          limit=$((PW_BUDGET + 5))
+          if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
+          if [ "$RUNNER_OS" = macOS ]; then stop=(perl -e 'alarm shift; exec @ARGV' "$((limit * 60))"); else stop=(/usr/bin/timeout -k 30s "${limit}m"); fi
+          "${stop[@]}" "${xvfb[@]}" node run-check.mjs chain/run.mjs > "$log" 2>&1 &
+          pid=$!
+          if [ "$RUNNER_OS" = macOS ]; then tail -n +1 -f "$log" & else tail -s 0.5 -n +1 -f "$log" & fi
+          tailer=$!
+          watchdog=
+          if [ "$RUNNER_OS" = Windows ]; then
+            winpid=$(cat "/proc/$pid/winpid" 2> /dev/null || true)
+            if [ -n "$winpid" ]; then
+              ( sleep "$(( (limit + 1) * 60 ))"
+                echo "::error::the chain still runs a minute after its limit of $limit min: its process tree is killed"
+                taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+              watchdog=$!
+            fi
+          fi
+          status=0
+          wait "$pid" || status=$?
+          if [ -n "$watchdog" ]; then kill "$watchdog" 2> /dev/null || true; fi
+          if [ "$status" = 124 ] || [ "$status" = 137 ] || [ "$status" = 142 ]; then echo "::error::the chain did not end within $limit min (its budget + 5): the step ended it (exit $status)" >> "$log"; fi
+          sleep 2
+          kill "$tailer" 2> /dev/null || true
+          {
+            echo "### The chain on $RUNNER_OS: exit $status"
+            echo '```'
+            grep -E '^(CHAIN|SUMMARY|FAIL|SKIP|RESET|RESTART|RESTORE|BUDGET)' "$log" | head -200 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # Always: summary.json, the failures' screenshots and logs (CHAIN_OUT), the run's output
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chain-${{ inputs.os }}
+          path: chain-out/
+          if-no-files-found: ignore
+          retention-days: 30
