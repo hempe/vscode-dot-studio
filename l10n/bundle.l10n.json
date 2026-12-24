@@ -1216,6 +1216,7 @@
   "Reset {0}": "Reset {0}",
   "Resize {0} column": "Resize {0} column",
   "Resource group": "Resource group",
+  "Response larger than {0} MB, cut": "Response larger than {0} MB, cut",
   "Response {0}": "Response {0}",
   "Restart Language Server": "Restart Language Server",
   "Restore": "Restore",

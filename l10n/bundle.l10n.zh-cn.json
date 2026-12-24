@@ -1216,6 +1216,7 @@
   "Reset {0}": "重置 {0}",
   "Resize {0} column": "调整 {0} 列宽",
   "Resource group": "资源组",
+  "Response larger than {0} MB, cut": "响应超过 {0} MB，已截断",
   "Response {0}": "响应 {0}",
   "Restart Language Server": "重启语言服务器",
   "Restore": "恢复",
