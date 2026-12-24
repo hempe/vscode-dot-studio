@@ -42,6 +42,6 @@ describe('installing dotnet-svcutil, in the language of VS Code', () => {
     it('installs globally when the translated Install Globally is chosen', async () => {
         mockWindow.showWarningMessage.mockResolvedValueOnce('«Install Globally»');
         await ensureSvcutil('/repo/App');
-        expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: '/repo/App', manifestDir: '/repo/App' });
+        expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: '/repo/App', manifestDir: '/repo/App', signal: expect.any(AbortSignal) });
     });
 });
