@@ -489,6 +489,7 @@
       ],
       "checks": [
         "src/test/e2e/check-error-list*.mjs",
+        "src/test/e2e/check-linked-folder.mjs",
         "src/test/e2e/lib-error-list-live.mjs",
         "src/test/e2e/check-emit-generated.mjs"
       ]
@@ -611,7 +612,8 @@
         "src/test/e2e/check-run-settings.mjs",
         "src/test/e2e/check-multi-target-tests.mjs",
         "src/test/e2e/check-net472-tests.mjs",
-        "src/test/e2e/check-discover-after-build.mjs"
+        "src/test/e2e/check-discover-after-build.mjs",
+        "src/test/e2e/check-linked-folder.mjs"
       ]
     },
     "templates": {

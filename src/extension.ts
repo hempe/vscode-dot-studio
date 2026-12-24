@@ -4,6 +4,7 @@ import { FrameworkDropdownService } from './services/debug/frameworkDropdownServ
 import { SolutionService } from './services/solution/solutionService';
 import { SolutionWebviewProvider } from './webview/providers/SolutionWebviewProvider';
 import { DiagnosticsService } from './services/diagnostics/diagnosticsService';
+import { solutionPathSpeller } from './services/solution/solutionPathSpeller';
 import { activeSolutionFiles } from './services/diagnostics/solutionFiles';
 import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
@@ -117,7 +118,7 @@ export function activate(context: vscode.ExtensionContext) {
     const frameworkDropdownService = new FrameworkDropdownService();
 
     // Create and register webview providers
-    const diagnosticsService = new DiagnosticsService(activeSolutionFiles);
+    const diagnosticsService = new DiagnosticsService(activeSolutionFiles, solutionPathSpeller);
     context.subscriptions.push(
         diagnosticsService,
         ProjectItemsService.instance.onDidEvaluate(() => diagnosticsService.solutionFilesChanged()),

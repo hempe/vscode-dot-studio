@@ -10,6 +10,8 @@ import { logger } from '../../core/logger';
 import { sln } from '../../core/utils';
 import { RequestQueue } from '../../core/requestQueue';
 import { SolutionService } from '../solution/solutionService';
+import { solutionPathSpeller } from '../solution/solutionPathSpeller';
+import { realFilePath } from '../shared/linkedFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
 import { EMIT_GENERATED_FILES } from '../diagnostics/analyzers';
@@ -41,6 +43,8 @@ const log = logger('TestExplorer');
 export interface TestExplorerDeps {
     /** Project files of the active solution */
     projects(): string[];
+    /** Writes a source file the test platform reports (the PDB's real path) the way the solution is open, under its linked folder (#190) */
+    pathSpeller?(): (fsPath: string) => string;
     readProject(projectPath: string): string;
     /** The target frameworks of a multi-targeted project; none for a project with one. ProjectReadError when MSBuild can't read the project */
     frameworks(projectPath: string): Promise<string[]>;
@@ -202,6 +206,7 @@ const NO_NODE_REUSE = '-nodeReuse:false';
 const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     saveAll: async () => { await vscode.workspace.saveAll(false); },
     projects: () => [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])],
+    pathSpeller: solutionPathSpeller,
     readProject: projectPath => projectTextWithBuildProps(projectPath),
     frameworks: testFrameworks,
     evaluate: evaluateTestProject,
@@ -209,8 +214,9 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     build: (projectPath, configuration, output, targetFramework, signal) => new Promise(resolve => {
         // Cancel ends the build with the tools it started (#43); the output is not capped (thousands of warnings are more than
         // execFile's default 1 MiB, which killed the build and reported it as failed)
-        execFileInTree('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
-            { cwd: path.dirname(projectPath), timeout: 600000 }, signal, (error, stdout, stderr) => {
+        // by the real path, as the Build command does (#190: through a linked folder MSBuild would see projects under two spellings)
+        execFileInTree('dotnet', testBuildArgs(realFilePath(projectPath), configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
+            { cwd: path.dirname(realFilePath(projectPath)), timeout: 600000 }, signal, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);
                 resolve(!error);
             });
@@ -670,7 +676,11 @@ export class TestExplorer implements vscode.Disposable {
         // The old tree goes: its items and their nodes would otherwise stay in the maps for good (one tree per discovery)
         this.forgetChildren(state.item);
         const classes: { entry: TreeEntry; item: vscode.TestItem }[] = [];
-        const items = buildTestTree(discovered).map(entry => this.toItem(entry, classes));
+        // The tests' files as the solution is open: under a linked folder the build wrote the real path into the PDB, and VS Code shows a
+        // test's gutter glyph only in the file of the item's path (#190)
+        const spell = this.deps.pathSpeller?.() ?? ((fsPath: string) => fsPath);
+        const located = discovered.map(node => (node['location.file'] ? { ...node, 'location.file': spell(node['location.file']) } : node));
+        const items = buildTestTree(located).map(entry => this.toItem(entry, classes));
         await this.placeClasses(classes);
         state.item.children.replace(items);
         return true;

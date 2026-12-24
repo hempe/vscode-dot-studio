@@ -1837,6 +1837,23 @@
         "linked-files:a normal linked file still shows (Shop.Worker's Helpers\\Util.cs)"
       ]
     },
+    "linked-folder": {
+      "file": "src/test/e2e/check-linked-folder.mjs",
+      "ids": [
+        "linked-folder:the build's two warnings are listed",
+        "linked-folder:both are in the project Shop.Core, not in Miscellaneous Files",
+        "linked-folder:the files are relative to the project",
+        "linked-folder:their full paths are the linked ones",
+        "linked-folder:nothing else: no CS0234 from the Razor compiler, no restore error, no row in Miscellaneous Files",
+        "linked-folder:the Solution Explorer marks the nodes with problems",
+        "linked-folder:a double-click opens Order.cs",
+        "linked-folder:at line 15",
+        "linked-folder:by the linked path: Quick Open shows the same editor, not a second Order.cs",
+        "linked-folder:the tests of Shop.Core.Tests are discovered",
+        "linked-folder:OrderTests.cs is open",
+        "linked-folder:its tests have their gutter glyphs"
+      ]
+    },
     "long-name": {
       "file": "src/test/e2e/check-long-name.mjs",
       "ids": [

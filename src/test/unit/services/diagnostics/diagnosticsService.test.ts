@@ -6,8 +6,11 @@ jest.mock('vscode', () => ({
 
 import * as vscode from 'vscode';
 
-import { collectDiagnostics, countDiagnostics, countFiles, documentationUrl, hasLanguageServer, isBuildTask } from '../../../../services/diagnostics/diagnosticsService';
+import { collectDiagnostics, countDiagnostics, countFiles, documentationUrl, hasLanguageServer, isBuildTask, spelledProjects } from '../../../../services/diagnostics/diagnosticsService';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
+import { pathSpeller, respellEntries } from '../../../../services/shared/linkedFolders';
+import { remapCutPaths, solutionFileIndex } from '../../../../services/diagnostics/cutBuildPath';
+import * as path from 'path';
 
 const ALL = { errors: true, warnings: true, infos: true };
 const WITHOUT_INFOS = { errors: true, warnings: true, infos: false };
@@ -110,6 +113,30 @@ describe('collectDiagnostics', () => {
     function collectForA(diagnostics: any[]) {
         return collectDiagnostics([[uri('/repo/A.cs'), diagnostics]]);
     }
+});
+
+describe('a solution open through a linked folder (#190)', () => {
+    test('a cut path (#70) of a build by the real path finds its file in the project as open, and is listed under the link', () => {
+        const spell = pathSpeller(['/home/me/Contoso-link'], p => (p === '/home/me/Contoso-link' ? '/data/Contoso' : p), path.posix);
+        // the extension builds by the real path: MSBuild names the real project; the solution knows it by the linked one
+        const files = solutionFileIndex([{ project: '/home/me/Contoso-link/Shop.Core/Shop.Core.csproj', files: ['/home/me/Contoso-link/Shop.Core/Orders/Order.cs'] }], path.posix, 'linux');
+        const cut = [uri('/Order.cs'), [diag(Warning, 14, 'unused [/data/Contoso/Shop.Core/Shop.Core.csproj]', 'CS0168')]] as const;
+        const key = (file: string) => file;
+        expect(remapCutPaths([cut], () => false, uri, path.posix, key, () => files).map(([u]) => u.fsPath)).toEqual(['/Order.cs']);
+        const entries = respellEntries(remapCutPaths([cut], () => false, uri, path.posix, key, () => spelledProjects(files, spell)), spell, uri, key);
+        expect(entries.map(([u]) => u.fsPath)).toEqual(['/home/me/Contoso-link/Shop.Core/Orders/Order.cs']);
+    });
+
+    test('the build\'s real path and the language server\'s linked one are one file, listed once under the link', () => {
+        const spell = pathSpeller(['/home/me/Contoso-link'], p => (p === '/home/me/Contoso-link' ? '/data/Contoso' : p), path.posix);
+        const entries = respellEntries([
+            [uri('/data/Contoso/src/Shop.Core/Orders/Order.cs'), [diag(Warning, 14, 'The variable \'unused\' is declared but never used', 'CS0168')]],
+            [uri('/home/me/Contoso-link/src/Shop.Core/Orders/Order.cs'), [diag(Warning, 14, 'The variable \'unused\' is declared but never used', 'CS0168')]],
+        ], spell, fsPath => uri(fsPath), file => file);
+        const files = collectDiagnostics(entries);
+        expect([...files.keys()]).toEqual([normalizePath('/home/me/Contoso-link/src/Shop.Core/Orders/Order.cs')]);
+        expect([...files.values()][0].diagnostics).toHaveLength(1);
+    });
 });
 
 describe('severity filter and documentation links', () => {

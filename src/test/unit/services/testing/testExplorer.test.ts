@@ -181,6 +181,18 @@ describe('TestExplorer', () => {
         expect(outline(mock.controller.items)).toContain('      Adds :4');
     });
 
+    it('puts the tests in their file as the solution is open, when the PDB names its real path (a linked folder, #190)', async () => {
+        const spelled: string[] = [];
+        const pathSpeller = () => (fsPath: string) => { spelled.push(fsPath); return fsPath.replace('/repo/', '/link/'); };
+        const read: string[] = [];
+        await explorer({ pathSpeller, readSource: (file: string) => { read.push(native(file)); return MATH_TESTS; } }).refresh(false);
+        const files = new Set<string>();
+        const collect = (items: any) => items.forEach((item: any) => { if (item.uri && item.label !== 'X3') files.add(item.uri.fsPath); collect(item.children); });
+        collect(mock.controller.items);
+        expect([...files]).toEqual([native('/link/X3/MathTests.cs')]);
+        expect(read).toEqual([native('/link/X3/MathTests.cs')]);
+    });
+
     it('does not keep the test items of earlier discoveries (review A5-1)', async () => {
         let time = 1;
         const testExplorer = explorer({ modified: () => time++ });

@@ -158,6 +158,7 @@ The checks:
   in VS Code's main process (Electron's `shell.openExternal` replaced), so no browser starts on any system.
   The panel tab's badge (1 for the build's CS0029, none with Errors off) is read with the Error List shown: at 1024 px (CI's Windows runner)
   its tab is otherwise in the panel bar's "..." (Additional Views), which shows no badge.
+- `check-linked-folder.mjs` (#190): the sample opened through a linked folder (a symbolic link; a junction on Windows), whose build reports the real path: the build (by the real path) lists only the sample's two warnings (no Razor CS0234, no restore error), the Error List puts the build's CS0168 and CS8602 in Shop.Core with the file relative to it and the linked full path, no row in Miscellaneous Files, the tree marks nodes, a double-click opens Order.cs at line 15 and Quick Open finds the same editor (no second tab by the real path); the Testing view's gutter icons show in `OrderTests.cs` opened through the link. Breakpoints through a link are the debugger's (docs/troubleshooting.md), not checked.
 - `check-error-list-status-bar.mjs`: the Error List's item in the status bar (`.statusbar-item[id$="shinobi.errorList.status"]`, read as its codicons and
   counts): `error 1 warning 2` after a build with an error the check wrote (Broken.cs) and the sample's two warnings, the tooltip (the item's
   `aria-label`), `error 0 warning 2` after the fix and a rebuild, a click with the panel closed opens it on the Error List, and
