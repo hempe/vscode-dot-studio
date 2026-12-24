@@ -116,7 +116,7 @@ reset is unverified until CI runs the chain there; when `git reset`/`clean` fail
 
 At the end of each chapter the workspace is tagged `checkpoint-<id>`, and for a main chapter saved as a tarball (the workspace with its
 `.git` and the settings, without `bin` and `obj`) in `CHAIN_CHECKPOINTS` as `checkpoint-<id>-<key>.tgz`. The key is a hash of the
-scenario files of every chapter up to it and of the fixture, so a changed chapter never starts from a stale checkpoint. `START=N`
+scenario files of every chapter up to it, of the fixture and of the framework the copies get (`appFramework()`: `PW_TFM` or the SDK's), so a changed chapter or another framework never starts from a stale checkpoint. `START=N`
 restores `checkpoint-<N-1>` from there; the first build after a restore rebuilds `bin` and `obj`.
 
 ## Captures

@@ -39,7 +39,9 @@ const { FIXTURES } = await import('./runner/fixtures.mjs');
 const FOLDERS = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.folder]));
 const fixtureHashes = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.source ? C.hashTree(join(L.repo, f.source)) : name]));
 const store = process.env.CHAIN_CHECKPOINTS ?? join(L.tempRoot, 'shinobi-chain-checkpoints');
-const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), fixtureHashes[rootFixture(id)])));
+// the framework the copies are retargeted to (frameworks.mjs, PW_TFM) is part of the key: a net11.0 run never starts from a net10.0 checkpoint
+const framework = L.appFramework();
+const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), `${fixtureHashes[rootFixture(id)]}|${framework}`)));
 
 const plan = planRun(chapters, { chapters: process.env.CHAPTERS, start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
 const out = process.env.CHAIN_OUT ?? mkdtempSync(join(L.tempRoot, 'shinobi-chain-out-'));
