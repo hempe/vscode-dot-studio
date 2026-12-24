@@ -32,7 +32,7 @@ vi.mock('../../../../services/project/items/projectItemsService', () => ({
 }));
 vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ setUpdatesBlocked: vi.fn(), solutionProjectStates: vi.fn() }));
 
-const mockHandlers: Record<string, Mock> = {
+const mockHandlers = vi.hoisted((): Record<string, Mock> => ({
     ensureActiveSolution: vi.fn(async () => undefined),
     handleSources: vi.fn(async () => undefined),
     handleSearchPackages: vi.fn(async () => undefined),
@@ -44,7 +44,7 @@ const mockHandlers: Record<string, Mock> = {
     handleBulkConsolidatePackages: vi.fn(async () => undefined),
     getPackageIcon: vi.fn(async () => undefined),
     getPackageReadme: vi.fn(async () => undefined),
-};
+}));
 vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
     get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
 }));

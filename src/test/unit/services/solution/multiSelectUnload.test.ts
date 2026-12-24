@@ -9,7 +9,7 @@ vi.mock('vscode', () => ({
 vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln', projects: new Map() }) },
 }));
-const setUnloadedMany = vi.fn(async () => undefined);
+const setUnloadedMany = vi.hoisted(() => (vi.fn(async () => undefined)));
 const mockUnloaded = new Set<string>();
 vi.mock('../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { setUnloadedMany, isUnloaded: (_solution: string, project: string) => mockUnloaded.has(project) },

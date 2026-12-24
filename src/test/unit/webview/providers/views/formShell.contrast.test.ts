@@ -33,13 +33,12 @@ function resolve(value: string, theme: Record<string, string>): string | undefin
     return theme[match[1]] ?? (match[2] ? resolve(match[2], theme) : undefined);
 }
 
-function page(): string {
+async function page(): Promise<string> {
     let result = '';
-    vi.isolateModules(() => {
-        vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
-        const { PanelWebview } = require('../../../../../webview/providers/views/PanelWebview');
-        result = PanelWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T') as string;
-    });
+    vi.resetModules();
+    vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
+    const { PanelWebview } = (await import('../../../../../webview/providers/views/PanelWebview'));
+    result = PanelWebview.getHtmlForWebview({} as never, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' } as never, 'T') as string;
     return result.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
@@ -51,7 +50,8 @@ function declarations(css: string, selector: string): Record<string, string> {
 }
 
 describe('problem and error texts of the form tabs (#110)', () => {
-    const css = page();
+    let css = '';
+    beforeAll(async () => { css = await page(); });
     const cases = Object.keys(THEMES).flatMap(theme => ['.field .problem', '.error'].map(selector => [selector, theme] as const));
 
     it.each(cases)('%s has at least 4.5:1 contrast in %s', (selector, themeName) => {

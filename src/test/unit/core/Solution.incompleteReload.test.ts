@@ -88,7 +88,7 @@ describe.each([
         await UnloadedProjects.setUnloadedMany(file, [api], true);
         solution = new Solution(file);
         await solution.ready;
-        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     });
 
     afterEach(() => {

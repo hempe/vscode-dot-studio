@@ -43,11 +43,11 @@ describe('resxErrorReason', () => {
         expect(texts[10]).toBe('No resource named Nope.');
     });
 
-    it('every sentence is in both bundles: the Chinese one is shown in Chinese', () => {
+    it('every sentence is in both bundles: the Chinese one is shown in Chinese', async () => {
         const keys: string[] = [];
         translated.clear();
         for (const problem of problems) {
-            const spy = vi.spyOn(require('vscode').l10n, 't');
+            const spy = vi.spyOn((await import('vscode')).l10n, 't');
             resxErrorReason(new ResxError(problem));
             keys.push(spy.mock.calls[0][0] as string);
             spy.mockRestore();

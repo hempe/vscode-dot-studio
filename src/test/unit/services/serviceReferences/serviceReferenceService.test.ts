@@ -1,4 +1,4 @@
-const showQuickPick = vi.fn();
+const showQuickPick = vi.hoisted(() => (vi.fn()));
 vi.mock('vscode', () => ({
     window: { showQuickPick, createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })) },
     workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },

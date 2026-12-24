@@ -325,8 +325,8 @@ describe('loading the tree', () => {
     });
 
     it('writes the Startup configuration again when a project\'s target frameworks change, with the framework picked for the solution (#57)', async () => {
-        const { DebugConfigService } = require('../../../../services/debug/debugConfigService');
-        const { FrameworkChoice } = require('../../../../services/project/frameworkChoice');
+        const { DebugConfigService } = (await import('../../../../services/debug/debugConfigService'));
+        const { FrameworkChoice } = (await import('../../../../services/project/frameworkChoice'));
         const changed = vi.spyOn(DebugConfigService, 'startupFrameworksChanged').mockResolvedValue(undefined);
         vi.spyOn(FrameworkChoice, 'get').mockImplementation(solutionPath => solutionPath === '/repo/Shop.sln' ? 'net8.0' : undefined);
         try {

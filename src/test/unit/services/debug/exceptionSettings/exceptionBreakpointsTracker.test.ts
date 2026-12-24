@@ -101,15 +101,15 @@ async function choose(settings: Partial<ExceptionSettings>) {
     await settle();
 }
 
-beforeEach(() => {
+beforeEach(async () => {
     vi.resetModules();
     mockFactories.length = 0;
     mockTerminate.length = 0;
     mockContext.clear();
     mockExtensions.clear();
     Object.values(mockLog).forEach(mock => mock.mockReset());
-    ({ ExceptionBreakpoints } = require('../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker'));
-    ({ ExceptionSettingsStore } = require('../../../../../services/debug/exceptionSettings/exceptionSettingsStore'));
+    ({ ExceptionBreakpoints } = (await import('../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker')));
+    ({ ExceptionSettingsStore } = (await import('../../../../../services/debug/exceptionSettings/exceptionSettingsStore')));
     state = new FakeMemento();
     ExceptionBreakpoints.register({ workspaceState: state, subscriptions: [] } as never);
 });

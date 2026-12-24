@@ -79,7 +79,7 @@ describe('a replaced solution file', () => {
         changed = 0;
         solution.onDidClose(() => closed++);
         solution.onDidChange(() => changed++);
-        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     });
 
     afterEach(() => {

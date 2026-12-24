@@ -33,7 +33,7 @@ vi.mock('vscode', () => {
 });
 
 // Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
-vi.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());
+vi.mock('child_process', async () => (await import('../../testSupport/dotnetCliHome')).childProcessWithTestEnv());
 
 // The parsers refuse paths under /tmp
 vi.mock('../../../../core/constants', async () => ({
@@ -60,7 +60,7 @@ const sdkVersion = spawnSync('dotnet', ['--version'], { encoding: 'utf8' }).stdo
 const siblingFramework = `net${sdkVersion.split('.')[0] || '8'}.0`;
 
 describe('templates with dotnet new', () => {
-    vi.setTimeout(180000);
+    vi.setConfig({ testTimeout: 180000 });
     let dir: string;
     let solution: Solution;
     let libProject: string;

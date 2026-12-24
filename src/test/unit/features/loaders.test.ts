@@ -38,18 +38,17 @@ const context = { extensionUri, workspaceState, extension: { packageJSON: { name
 describe('features loaded before the activation', () => {
     it('fail at the load, not later with an extension folder that is not set', async () => {
         let load: Promise<unknown> | undefined;
-        vi.isolateModules(() => {
-            const fresh = require('../../../features/loaders') as typeof import('../../../features/loaders');
-            load = fresh.publishPanel();
-        });
+        vi.resetModules();
+        const fresh = (await import('../../../features/loaders'));
+        load = fresh.publishPanel();
         await expect(load).rejects.toThrow(/before the activation/);
     });
 });
 
 describe('features loaded when first used', () => {
     let features: typeof import('../../../features/loaders');
-    beforeAll(() => {
-        features = require('../../../features/loaders');
+    beforeAll(async () => {
+        features = (await import('../../../features/loaders'));
         features.initFeatures(context as never);
     });
     beforeEach(() => { mockCalls.length = 0; });
@@ -116,7 +115,8 @@ describe('features loaded when first used', () => {
 
 // 1.5 review nit 15: the NuGet editor's and the Test Explorer's loaders in extension.ts kept a failed load for the session (`??=`)
 describe('lazy', () => {
-    const { lazy } = require('../../../features/loaders') as typeof import('../../../features/loaders');
+    let lazy: typeof import('../../../features/loaders').lazy;
+    beforeAll(async () => { ({ lazy } = await import('../../../features/loaders')); });
 
     it('loads once', async () => {
         const load = vi.fn(async () => 1);
@@ -127,7 +127,7 @@ describe('lazy', () => {
     });
 
     it('a failed load is tried again on the next call', async () => {
-        const load = vi.fn<Promise<number>, []>().mockRejectedValueOnce(new Error('load failed')).mockResolvedValueOnce(2);
+        const load = vi.fn<() => Promise<number>>().mockRejectedValueOnce(new Error('load failed')).mockResolvedValueOnce(2);
         const get = lazy(load);
         await expect(get()).rejects.toThrow('load failed');
         expect(await get()).toBe(2);

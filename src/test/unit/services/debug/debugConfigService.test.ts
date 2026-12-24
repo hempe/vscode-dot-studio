@@ -45,7 +45,7 @@ vi.mock('../../../../services/debug/aspire/aspireHints', () => ({
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-vi.mock('../../../../services/debug/launch/targetFramework', async () => require('../../testSupport/targetPath').withoutMsbuild(await vi.importActual('../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../services/debug/launch/targetFramework', async () => (await import('../../testSupport/targetPath')).withoutMsbuild(await vi.importActual('../../../../services/debug/launch/targetFramework')));
 
 import { waitFor } from '@testing-library/react';
 import { targetPathFromMsbuild } from '../../testSupport/targetPath';

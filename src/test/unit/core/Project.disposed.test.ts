@@ -118,7 +118,7 @@ describe('a disposed project', () => {
         const folderWatcher = watchers.find(entry => (entry.pattern as { pattern?: string }).pattern === '*')!;
         await Promise.resolve(evaluate.mock.results[0]?.value);
         evaluate.mockClear();
-        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
         project.dispose();
 
         fs.writeFileSync(projectPath, CSPROJ.replace('net10.0', 'net8.0'));

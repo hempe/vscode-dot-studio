@@ -1,5 +1,5 @@
 // Add, update and remove WCF service references from the Solution Explorer: the questions asked, the tool install and the messages
-const mockWindow = {
+const mockWindow = vi.hoisted(() => ({
     showQuickPick: vi.fn(),
     showInputBox: vi.fn(),
     showOpenDialog: vi.fn(),
@@ -8,9 +8,9 @@ const mockWindow = {
     showInformationMessage: vi.fn(),
     withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     createOutputChannel: vi.fn(() => mockOutput),
-};
+}));
 const mockOutput = { appendLine: vi.fn(), show: vi.fn() };
-const mockWorkspace: { workspaceFolders: { uri: { fsPath: string } }[] } = { workspaceFolders: [] };
+const mockWorkspace = vi.hoisted((): { workspaceFolders: { uri: { fsPath: string } }[] } => ({ workspaceFolders: [] }));
 
 vi.mock('vscode', () => ({
     window: mockWindow,

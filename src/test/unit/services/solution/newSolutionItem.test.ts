@@ -40,7 +40,7 @@ vi.mock('vscode', () => {
 });
 
 // Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
-vi.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());
+vi.mock('child_process', async () => (await import('../../testSupport/dotnetCliHome')).childProcessWithTestEnv());
 
 // The parsers refuse paths under /tmp
 vi.mock('../../../../core/constants', async () => ({
@@ -63,7 +63,7 @@ afterEach(() => vi.restoreAllMocks());
 const fixture = path.join(__dirname, '..', '..', '..', '..', '__fixtures__', 'solution-hierarchy');
 
 describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the solution (%s)', fileName => {
-    vi.setTimeout(120000);
+    vi.setConfig({ testTimeout: 120000 });
     let dir: string;
     let solutionFile: string;
     let solution: Solution;

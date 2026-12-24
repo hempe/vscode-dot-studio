@@ -70,7 +70,7 @@ describe('SolutionService and a deleted solution file', () => {
     const openThenLose = async () => {
         const first = await SolutionService.openSolution(file);
         expect(first).not.toBeNull();
-        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
         fs.rmSync(file);
         solutionWatchers()[0].remove.forEach(handler => handler());
         vi.advanceTimersByTime(FILE_GONE_MS);

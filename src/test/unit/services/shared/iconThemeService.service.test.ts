@@ -3,11 +3,11 @@ type Listener<T> = (value: T) => void;
 
 const mockSettings: Record<string, unknown> = {};
 const mockExtensions: { extensionPath: string; extensionUri: unknown; packageJSON?: unknown }[] = [];
-const mockListeners: {
+const mockListeners = vi.hoisted((): {
     configuration: Listener<{ affectsConfiguration(section: string): boolean }>[];
     colorTheme: Listener<void>[];
     extensions: Listener<void>[];
-} = { configuration: [], colorTheme: [], extensions: [] };
+} => ({ configuration: [], colorTheme: [], extensions: [] }));
 const mockWindow = { activeColorTheme: { kind: 2 } };
 
 vi.mock('vscode', () => {

@@ -1,10 +1,10 @@
 // After a clone: one message offering `dotnet tool restore` when the manifest's tools are not restored
-const mockWindow = {
+const mockWindow = vi.hoisted(() => ({
     showInformationMessage: vi.fn(),
     showErrorMessage: vi.fn(),
     withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })),
-};
+}));
 vi.mock('vscode', () => ({ window: mockWindow, workspace: { workspaceFolders: [] }, ProgressLocation: { Notification: 15 } }));
 vi.mock('../../../../services/tools/dotnetTools', async () => ({
     ...(await vi.importActual('../../../../services/tools/dotnetTools')),

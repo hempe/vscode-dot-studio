@@ -84,13 +84,13 @@ describe('readTemplates (review A6-7)', () => {
                 callback(null, '');
             },
         }));
-        const { readTemplates } = require('../../../../services/templates/templateCache');
+        const { readTemplates } = (await import('../../../../services/templates/templateCache'));
         try {
             await readTemplates('/repo/sdk8');
             await readTemplates('/repo/sdk8');
             await readTemplates('/repo/sdk10');
         } finally {
-            vi.dontMock('child_process');
+            vi.doUnmock('child_process');
         }
 
         // Every call runs in its folder (no cache file exists here, so nothing is kept between calls)
@@ -111,11 +111,11 @@ describe('readTemplates (review A6-7)', () => {
                 callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
         }));
         const readFile = vi.spyOn(fs.promises, 'readFile').mockImplementation(async file => { read.push(String(file)); return '{"TemplateInfo":[]}'; });
-        const { readTemplates } = require('../../../../services/templates/templateCache');
+        const { readTemplates } = (await import('../../../../services/templates/templateCache'));
         try {
             await readTemplates(`/repo/home-${where}`);
         } finally {
-            vi.dontMock('child_process');
+            vi.doUnmock('child_process');
             readFile.mockRestore();
             if (saved === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = saved;
         }
@@ -142,11 +142,11 @@ describe('template names in VS Code\'s language (vscode-solution-explorer\'s #23
                 callback(null, '');
             },
         }));
-        const { readTemplates } = require('../../../../services/templates/templateCache');
+        const { readTemplates } = (await import('../../../../services/templates/templateCache'));
         try {
             await readTemplates('/repo/lang', 'zh-cn');
         } finally {
-            vi.dontMock('child_process');
+            vi.doUnmock('child_process');
         }
         expect(envs).toEqual(['zh-Hans', 'zh-Hans']);
     });
@@ -171,13 +171,13 @@ describe('readTemplates while another dotnet new rewrites the cache', () => {
                 callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
         }));
         const readFile = vi.spyOn(fs.promises, 'readFile').mockImplementation(async () => contents(++reads));
-        const { readTemplates } = require('../../../../services/templates/templateCache');
+        const { readTemplates } = (await import('../../../../services/templates/templateCache'));
         try {
             const first: TemplateInfo[] = await readTemplates(folder);
             const second: TemplateInfo[] = await readTemplates(folder);
             return { first, second, reads };
         } finally {
-            vi.dontMock('child_process');
+            vi.doUnmock('child_process');
             readFile.mockRestore();
         }
     }

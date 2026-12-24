@@ -1,6 +1,6 @@
 // A solution folder name that is taken is refused in VS Code's language (in a Chinese VS Code the message of Add Solution Folder ended in
 // English: 'Error adding solution folder: Error: Solution folder "src" already exists', found by check-chinese.mjs)
-const mockWindow = { showErrorMessage: vi.fn(), showInputBox: vi.fn() };
+const mockWindow = vi.hoisted(() => ({ showErrorMessage: vi.fn(), showInputBox: vi.fn() }));
 
 vi.mock('vscode', () => ({
     window: mockWindow,

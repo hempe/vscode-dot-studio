@@ -1,4 +1,4 @@
-const mockDocuments: { uri: { fsPath: string }; isDirty?: boolean; getText(): string; positionAt(offset: number): unknown }[] = [];
+const mockDocuments = vi.hoisted((): { uri: { fsPath: string }; isDirty?: boolean; getText(): string; positionAt(offset: number): unknown }[] => ([]));
 const mockApplyEdit = vi.fn(async (_edit: unknown) => true);
 
 vi.mock('vscode', () => {

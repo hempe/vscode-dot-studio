@@ -71,7 +71,7 @@ describe('a replaced project file', () => {
         }
         changes = 0;
         project.onDidChange(() => changes++);
-        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     });
 
     afterEach(() => {

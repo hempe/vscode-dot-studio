@@ -1,6 +1,6 @@
 // A failed action shows its reason, not the Error object: in a Chinese VS Code the message read
 // '移除解决方案项时出错: Error: <English reason>' ("Error:" from String(error), the reason from our own code in English)
-const mockWindow = { showErrorMessage: vi.fn(), showWarningMessage: vi.fn(), showOpenDialog: vi.fn() };
+const mockWindow = vi.hoisted(() => ({ showErrorMessage: vi.fn(), showWarningMessage: vi.fn(), showOpenDialog: vi.fn() }));
 
 vi.mock('vscode', () => ({
     window: mockWindow,

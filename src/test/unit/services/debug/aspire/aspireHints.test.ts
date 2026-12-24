@@ -43,18 +43,18 @@ vi.mock('vscode', () => ({
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
-function load() {
+async function load() {
     vi.resetModules();
-    return require('../../../../../services/debug/aspire/aspireHints') as typeof import('../../../../../services/debug/aspire/aspireHints');
+    return (await import('../../../../../services/debug/aspire/aspireHints'));
 }
 
 describe('aspireHints', () => {
     let dir: string;
     let appHost: string;
-    let mod: ReturnType<typeof load>;
+    let mod: Awaited<ReturnType<typeof load>>;
     const savedPath = process.env.PATH;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aspire-hints-'));
         appHost = path.join(dir, 'Shop.AppHost', 'Shop.AppHost.csproj');
         fs.mkdirSync(path.dirname(appHost));
@@ -65,7 +65,7 @@ describe('aspireHints', () => {
         process.env.PATH = path.join(dir, 'bin');
         delete process.env.AspireCliPath;
         delete process.env.AspireCliBundlePath;
-        mod = load();
+        mod = (await load());
         mod.initAspireHints(context());
     });
     const context = () => ({
@@ -133,7 +133,7 @@ describe('aspireHints', () => {
 
         it('a global Aspire CLI whose folder is not on PATH (VS Code started before the install) counts, and its folder goes onto PATH at start', async () => {
             installGlobalCli();
-            mod = load();
+            mod = (await load());
             mod.initAspireHints(context());
             expect(env.prepended).toEqual([['PATH', `${toolsDir()}${path.delimiter}`]]);
             mod.showAppHostHints(appHost);
@@ -195,14 +195,14 @@ describe('aspireHints', () => {
             expect(env.messages).toHaveLength(1);
 
             env.answers = [env.messages[0].buttons[env.messages[0].buttons.length - 1]];
-            mod = load();
+            mod = (await load());
             mod.initAspireHints(context());
             mod.showAppHostHints(appHost);
             await flush();
             expect(env.updates).toEqual([['shinobi.aspire.extensionHintDismissed', true]]);
 
             env.dismissed = true;
-            mod = load();
+            mod = (await load());
             mod.initAspireHints({ ...context(), globalState: { get: () => env.dismissed, update: async () => undefined } });
             mod.showAppHostHints(appHost);
             await flush();
@@ -213,7 +213,7 @@ describe('aspireHints', () => {
             env.extensions = ['muhammad-sammy.csharp'];
             mod.showAppHostHints(appHost);
             env.extensions = ['ms-dotnettools.csharp', 'microsoft-aspire.aspire-vscode'];
-            mod = load();
+            mod = (await load());
             mod.initAspireHints({ ...context(), globalState: { get: () => false, update: async () => undefined } });
             mod.showAppHostHints(appHost);
             await flush();

@@ -202,7 +202,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
     });
 
     it('a remembered filter that no longer opens: the folder\'s solution opens instead, and the filter is not remembered', async () => {
-        const vscode = require('vscode');
+        const vscode = (await import('vscode'));
         fs.writeFileSync(filter, '{');
         const state = new Memento();
         await state.update('shinobi.solution.selected', filter);
@@ -219,7 +219,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
     });
 
     it('a tree refresh while a filter is opening (no active solution yet) does not reopen the remembered one', async () => {
-        const vscode = require('vscode');
+        const vscode = (await import('vscode'));
         const shop = path.join(dir, 'Shop.slnf');
         fs.writeFileSync(shop, JSON.stringify({ solution: { path: 'App.slnx', projects: ['Api\\Api.csproj'] } }, null, 2));
         const state = new Memento();

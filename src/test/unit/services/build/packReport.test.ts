@@ -5,9 +5,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const mockWindow = { showWarningMessage: vi.fn(), showInformationMessage: vi.fn() };
-const mockCommands = { executeCommand: vi.fn() };
-const mockClipboard = { writeText: vi.fn() };
+const mockWindow = vi.hoisted(() => ({ showWarningMessage: vi.fn(), showInformationMessage: vi.fn() }));
+const mockCommands = vi.hoisted(() => ({ executeCommand: vi.fn() }));
+const mockClipboard = vi.hoisted(() => ({ writeText: vi.fn() }));
 vi.mock('vscode', () => ({
     window: mockWindow,
     commands: mockCommands,
@@ -167,7 +167,7 @@ describe('reportPacked', () => {
     });
 
     it('copies the path as Windows writes it, the drive letter in upper case (VS Code gives c:\\...; #65)', async () => {
-        const windowsPath = require('../../../../core/windowsPath');
+        const windowsPath = (await import('../../../../core/windowsPath'));
         vi.spyOn(windowsPath, 'upperCaseDrive').mockImplementation(filePath => `spelled as Windows does: ${filePath}`);
         packStarted(project);
         const file = writePackage(path.join(dir, 'bin', 'Release'), 'Lib.1.0.0.nupkg');

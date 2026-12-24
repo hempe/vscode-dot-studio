@@ -29,10 +29,10 @@ const mockState = {
     languageSet: [] as string[],
 };
 
-const on = (name: string) => (listener: Listener) => {
+const on = vi.hoisted(() => ((name: string) => (listener: Listener) => {
     (mockState.listeners[name] ??= []).push(listener);
     return { dispose: () => undefined };
-};
+}));
 
 vi.mock('vscode', () => {
     class Uri {

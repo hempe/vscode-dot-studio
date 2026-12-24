@@ -1,4 +1,4 @@
-const openDocuments: { uri: { fsPath: string }; isDirty: boolean }[] = [];
+const openDocuments = vi.hoisted((): { uri: { fsPath: string }; isDirty: boolean }[] => ([]));
 const ui = {
     answers: [] as (string | undefined)[],
     infos: [] as string[],

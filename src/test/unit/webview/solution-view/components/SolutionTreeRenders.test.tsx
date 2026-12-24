@@ -12,7 +12,7 @@ vi.mock('../../../../../core/dropRules', async () => {
     const actual = await vi.importActual('../../../../../core/dropRules');
     return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
-const isDraggable = require('../../../../../core/dropRules').isDraggable as Mock;
+const isDraggable = (await import('../../../../../core/dropRules')).isDraggable as Mock;
 
 const id = (s: string) => s as NodeIdString;
 /** A solution with 10 open solution folders of 20 projects, the first project open with 5 files: 217 rows */

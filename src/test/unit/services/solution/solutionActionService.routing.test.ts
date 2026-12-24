@@ -75,8 +75,8 @@ vi.mock('../../../../services/grpc/grpcReferenceService', () => ({
     removeGrpcReference: mockRecord('removeGrpcReference'),
 }));
 vi.mock('../../../../webview/providers/EfFormPanel', () => ({ openEfFormFromMenu: mockRecord('openEfForm') }));
-const mockFileClipboard: { current: unknown } = { current: null };
-const mockSolutionClipboard: { current: unknown[] } = { current: [] };
+const mockFileClipboard = vi.hoisted((): { current: unknown } => ({ current: null }));
+const mockSolutionClipboard = vi.hoisted((): { current: unknown[] } => ({ current: [] }));
 vi.mock('../../../../services/solution/actions/fileActions', () => ({
     clipboard: mockFileClipboard,
     solutionClipboard: mockSolutionClipboard,

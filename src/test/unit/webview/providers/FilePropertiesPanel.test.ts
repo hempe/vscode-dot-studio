@@ -2,10 +2,10 @@ type Listener<T = any> = (value: T) => void;
 
 /** Emitters by name, so the tests can fire what VS Code would */
 const listeners: Record<string, Listener[]> = {};
-const on = (name: string) => (listener: Listener) => {
+const on = vi.hoisted(() => ((name: string) => (listener: Listener) => {
     (listeners[name] ??= []).push(listener);
     return { dispose: () => { listeners[name] = listeners[name].filter(entry => entry !== listener); } };
-};
+}));
 const fire = (name: string, value?: unknown) => [...(listeners[name] ?? [])].forEach(listener => listener(value));
 
 interface FakePanel {

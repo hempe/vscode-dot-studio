@@ -20,7 +20,7 @@ vi.mock('vscode', () => ({
     QuickPickItemKind: { Separator: -1 },
     workspace: {},
 }));
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU', 'x64'], set: vi.fn(), setPlatform: vi.fn() };
+const mockBuild = vi.hoisted(() => ({ active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU', 'x64'], set: vi.fn(), setPlatform: vi.fn() }));
 vi.mock('../../../services/build/buildConfiguration', () => ({ BuildConfiguration: mockBuild }));
 
 import { featureCommands, registerFeatureCommands } from '../../../activation/contributions';

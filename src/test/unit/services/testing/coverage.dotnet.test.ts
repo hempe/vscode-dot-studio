@@ -111,7 +111,7 @@ function realCoverage(dir: string, added: CoverageReport[]): CoverageDeps {
 const lines = (report: CoverageReport, file: string) => Object.fromEntries([...(report.get(file) ?? new Map()).entries()].map(([line, coverage]) => [line, coverage.hits > 0]));
 
 describe('Run with Coverage with dotnet', () => {
-    vi.setTimeout(900000);
+    vi.setConfig({ testTimeout: 900000 });
     let dir: string;
 
     beforeAll(() => {

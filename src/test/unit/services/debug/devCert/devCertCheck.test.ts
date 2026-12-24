@@ -59,9 +59,9 @@ const http = { applicationUrl: 'http://localhost:5181' };
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 /** A fresh module state per test: the check is once per session, kept in the module */
-function load() {
+async function load() {
     vi.resetModules();
-    return require('../../../../../services/debug/devCert/devCertCheck') as typeof import('../../../../../services/debug/devCert/devCertCheck');
+    return (await import('../../../../../services/debug/devCert/devCertCheck'));
 }
 
 describe('devCertCheck', () => {
@@ -71,10 +71,10 @@ describe('devCertCheck', () => {
         subscriptions: [] as unknown[]
     }) as any);
 
-    beforeEach(() => {
+    beforeEach(async () => {
         Object.assign(env, { output: '[]', hold: undefined, execCalls: [], setting: true, dismissed: false, updates: [], warnings: [], infos: [],
             answer: undefined, buttons: [], terminals: [], closeListeners: [], folders: [], editorFolder: undefined });
-        mod = load();
+        mod = (await load());
         mod.initDevCertCheck(context());
     });
 
@@ -104,7 +104,7 @@ describe('devCertCheck', () => {
         await flush();
         expect(env.warnings).toEqual([]);
 
-        mod = load();
+        mod = (await load());
         mod.initDevCertCheck(context());
         env.output = cert('Partial');
         mod.checkDevCertificateBeforeStart([https]);
@@ -125,7 +125,7 @@ describe('devCertCheck', () => {
     });
 
     it('does nothing before the extension initialised it', async () => {
-        load().checkDevCertificateBeforeStart([https]);
+        (await load()).checkDevCertificateBeforeStart([https]);
         await flush();
         expect(env.execCalls).toEqual([]);
     });
@@ -189,7 +189,7 @@ describe('devCertCheck', () => {
         expect(env.updates).toEqual([['shinobi.devCert.dismissed', true]]);
 
         env.updates = [];
-        mod = load();
+        mod = (await load());
         mod.initDevCertCheck(context());
         env.answer = 'Not Now';
         mod.checkDevCertificateBeforeStart([https]);
@@ -204,7 +204,7 @@ describe('devCertCheck', () => {
             for (const [name, expected] of [['linux', true], ['win32', false]] as const) {
                 Object.defineProperty(process, 'platform', { value: name });
                 env.warnings = [];
-                mod = load();
+                mod = (await load());
                 mod.initDevCertCheck(context());
                 env.output = cert('None');
                 mod.checkDevCertificateBeforeStart([https]);

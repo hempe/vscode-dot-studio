@@ -1,7 +1,7 @@
 // A project's watcher events were dropped when a folder above the project had the name of a skipped folder (build,
 // packages, coverage, TestResults, .nuget...): the exclusion matched the path from the workspace folder, or the whole
 // absolute path outside one. Nuke's build/_build.csproj, a repository under ~/coverage/ or ~/build/ got no live updates.
-const workspaceFolders: { uri: { fsPath: string } }[] = [];
+const workspaceFolders = vi.hoisted((): { uri: { fsPath: string } }[] => ([]));
 
 vi.mock('vscode', () => {
     const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });

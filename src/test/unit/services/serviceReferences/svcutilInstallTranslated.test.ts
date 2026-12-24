@@ -1,5 +1,5 @@
 // The question to install dotnet-svcutil speaks VS Code's language, its buttons too (they were English in a Chinese VS Code)
-const mockWindow = {
+const mockWindow = vi.hoisted(() => ({
     showQuickPick: vi.fn(),
     showInputBox: vi.fn(),
     showWarningMessage: vi.fn(),
@@ -7,7 +7,7 @@ const mockWindow = {
     showInformationMessage: vi.fn(),
     withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })),
-};
+}));
 
 vi.mock('vscode', () => ({
     window: mockWindow,

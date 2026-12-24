@@ -4,7 +4,28 @@ import BalancedSequencer from './scripts/ci/testSequencer.mjs';
 
 const root = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 
+/**
+ * The extension's lazy `require('vscode')` (core/i18n.ts: in English where no `vscode` is there) as an import: Node's require,
+ * which Vitest leaves in a module, would not see the test file's `vi.mock('vscode', ...)` (Jest's require did). Without a mock
+ * the import gets the empty stand-in below, so the messages stay English as before.
+ */
+const vscodeRequireAsImport = {
+    name: 'vscode-require-as-import',
+    enforce: 'pre' as const,
+    transform(code: string, id: string) {
+        if (!id.includes('/src/') || id.includes('/node_modules/') || !code.includes("require('vscode')")) {
+            return null;
+        }
+        // A missing member reads as undefined, as Jest's mocks gave it (a Vitest mock throws for a name its factory does not return)
+        // (on the first line, so that the module's line numbers stay)
+        const header = "import * as __vscodeModule from 'vscode'; "
+            + 'const __vscodeForRequire = new Proxy({}, { get: (_target, key) => { try { return (__vscodeModule as any)[key]; } catch { return undefined; } } }); ';
+        return { code: header + code.replaceAll("require('vscode')", '__vscodeForRequire'), map: null };
+    },
+};
+
 export default defineConfig({
+    plugins: [vscodeRequireAsImport],
     resolve: {
         // The extension host's `vscode` exists only inside VS Code: tests mock it per file (`vi.mock('vscode', () => ...)`), and
         // the mock needs a file to stand for it (Jest's `{ virtual: true }`)

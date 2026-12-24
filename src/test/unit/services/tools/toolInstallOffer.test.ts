@@ -1,13 +1,13 @@
 // Making sure a tool a feature needs is there: found, restored, or installed for the repository or globally after asking
-const mockWindow = {
+const mockWindow = vi.hoisted(() => ({
     showWarningMessage: vi.fn(),
     showErrorMessage: vi.fn(),
     showInformationMessage: vi.fn(),
     withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     createOutputChannel: vi.fn(() => mockOutput),
-};
+}));
 const mockOutput = { appendLine: vi.fn(), show: vi.fn() };
-const mockWorkspace: { workspaceFolders: { uri: { fsPath: string } }[] } = { workspaceFolders: [] };
+const mockWorkspace = vi.hoisted((): { workspaceFolders: { uri: { fsPath: string } }[] } => ({ workspaceFolders: [] }));
 
 vi.mock('vscode', () => ({
     window: mockWindow,

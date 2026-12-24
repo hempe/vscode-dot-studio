@@ -80,9 +80,9 @@ describe('Solution Explorer icon colours (#56)', () => {
         }
     });
 
-    it('the Solution Explorer page defines those variables (without them every icon takes the inherited colour)', () => {
+    it('the Solution Explorer page defines those variables (without them every icon takes the inherited colour)', async () => {
         (global as any).acquireVsCodeApi ??= () => ({ postMessage: () => undefined });
-        const { App } = require('../../../../webview/solution-view/App');
+        const { App } = (await import('../../../../webview/solution-view/App'));
         const { container, unmount } = render(<App />);
         act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'solutionData', payload: { projects: [] } } })); });
         expect([...container.querySelectorAll('style')].map(style => style.textContent).join('\n')).toContain(iconColorCss());

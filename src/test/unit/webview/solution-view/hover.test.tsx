@@ -9,7 +9,7 @@ vi.mock('../../../../core/dropRules', async () => {
     const actual = await vi.importActual('../../../../core/dropRules');
     return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
-const isDraggable = require('../../../../core/dropRules').isDraggable as Mock;
+const isDraggable = (await import('../../../../core/dropRules')).isDraggable as Mock;
 
 const projects = [
     { nodeId: 'a', type: 'project', name: 'First', fileName: 'First.csproj', expanded: false, hasChildren: false },
