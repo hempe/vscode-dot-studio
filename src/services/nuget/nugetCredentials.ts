@@ -15,8 +15,8 @@ export type SourceCredential =
     }
     /** From the environment variable `NuGetPackageSourceCredentials_<source name>`, which NuGet prefers to any NuGet.Config */
     | { readonly kind: 'environment'; readonly variable: string; readonly username: string; readonly password: string }
-    /** `Password`: encrypted with Windows DPAPI, unusable here */
-    | { readonly kind: 'encrypted'; readonly file: string; readonly line: number; readonly username?: string }
+    /** `Password`: encrypted with Windows DPAPI (base64), readable only on Windows by the user who stored it */
+    | { readonly kind: 'encrypted'; readonly file: string; readonly line: number; readonly username?: string; readonly encrypted: string }
     | { readonly kind: 'none' };
 
 /** A `%NAME%` reference in a credential value and whether the variable is set */
@@ -221,7 +221,7 @@ export function findCredential(
         // NuGet expands the variables of every value it reads (AddItem.Value)
         const user = username !== undefined ? { username: expandEnvironmentVariables(username, env, platform) } : {};
         if (password.kind === 'encrypted') {
-            return { kind: 'encrypted', file: file.path, line, ...user };
+            return { kind: 'encrypted', file: file.path, line, ...user, encrypted: password.value };
         }
         const variables = credentialVariables(password.value, env, platform);
         return {

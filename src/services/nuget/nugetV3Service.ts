@@ -180,7 +180,16 @@ export class NuGetV3Service {
         return result.statusCode === 200 ? result.bytes : undefined;
     }
 
-    private static getBytes(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
+    private static async getBytes(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
+        const result = await this.getBytesOnce(url, accessToken);
+        if (result.statusCode !== 401 && result.statusCode !== 403) {
+            return result;
+        }
+        const retryToken = await NuGetCredentialManager.tokenAfterRejection(url, accessToken);
+        return retryToken && retryToken !== accessToken ? this.getBytesOnce(url, retryToken) : result;
+    }
+
+    private static getBytesOnce(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
         const headers: Record<string, string> = { 'User-Agent': 'DotNet-Extension-VSCode/1.0' };
         if (accessToken) {
             headers['Authorization'] = `Basic ${accessToken}`;
@@ -452,9 +461,27 @@ export class NuGetV3Service {
     }
 
     /**
-     * Make HTTP request with multi-tier caching and ETag support
+     * A request with the caches; a 401/403 is tried once more with what the credential plugins give (NuGet asks them after
+     * a 401 too), and explained to the user when that fails as well
      */
     private static async makeRequest(url: string, accessToken?: string): Promise<{ body: string, statusCode: number }> {
+        const result = await this.makeCachedRequest(url, accessToken);
+        if (result.statusCode !== 401 && result.statusCode !== 403) {
+            return result;
+        }
+        const retryToken = await NuGetCredentialManager.tokenAfterRejection(url, accessToken);
+        const retried = retryToken && retryToken !== accessToken ? await this.makeCachedRequest(url, retryToken) : result;
+        if (retried.statusCode === 401 || retried.statusCode === 403) {
+            // Expired or missing token: explain what to do
+            void reportRejectedCredentials(url, retried.statusCode);
+        }
+        return retried;
+    }
+
+    /**
+     * Make HTTP request with multi-tier caching and ETag support
+     */
+    private static async makeCachedRequest(url: string, accessToken?: string): Promise<{ body: string, statusCode: number }> {
         // Initialize cache if not done yet
         if (!this.persistentCache) {
             this.initializeCache();
@@ -543,9 +570,8 @@ export class NuGetV3Service {
                     // Server error - remove from memory cache
                     forget();
                 } else if (result.statusCode === 401 || result.statusCode === 403) {
-                    // Expired or missing token: explain what to do, and don't remember the answer
+                    // Expired or missing token: don't remember the answer (makeRequest tries once more or explains)
                     forget();
-                    void reportRejectedCredentials(url, result.statusCode);
                 }
                 return result;
             })

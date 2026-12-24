@@ -2365,6 +2365,33 @@
         "nuget-config-offers:with shinobi.nuget.offerV3Migration off: nothing asked"
       ]
     },
+    "nuget-credential-provider": {
+      "file": "src/test/e2e/check-nuget-credential-provider.mjs",
+      "ids": [
+        "nuget-credential-provider:Browse lists the feed's package with the credential plugin's token",
+        "nuget-credential-provider:the feed got the plugin's token",
+        "nuget-credential-provider:the plugin was asked without prompting",
+        "nuget-credential-provider:no message about credentials",
+        "nuget-credential-provider:Installed lists Secret.Lib",
+        "nuget-credential-provider:Updates offers Secret.Lib 2.0.0",
+        "nuget-credential-provider:dotnet restore signs in through the same plugin",
+        "nuget-credential-provider:no log holds the token (in clear or as the Basic value)",
+        "nuget-credential-provider:no saved sign-in: the 401 message says to sign in",
+        "nuget-credential-provider:and offers Sign In",
+        "nuget-credential-provider:nothing was asked of the user before (only requests without prompting)",
+        "nuget-credential-provider:Sign In shows the plugin's device code message",
+        "nuget-credential-provider:with Copy Code and Open Browser",
+        "nuget-credential-provider:the plugin was asked, allowed to prompt",
+        "nuget-credential-provider:then: signed in",
+        "nuget-credential-provider:Browse lists the package with the token",
+        "nuget-credential-provider:the feed got the token",
+        "nuget-credential-provider:dotnet nuget update source wrote an encrypted Password",
+        "nuget-credential-provider:Browse lists the package with the decrypted password",
+        "nuget-credential-provider:the feed got Basic me:<the decrypted password>",
+        "nuget-credential-provider:no message about credentials#2",
+        "nuget-credential-provider:no log holds the password"
+      ]
+    },
     "nuget-feeds": {
       "file": "src/test/e2e/check-nuget-feeds.mjs",
       "ids": [

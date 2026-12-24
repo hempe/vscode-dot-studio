@@ -9,6 +9,8 @@ import { matchSource, nugetConfigFiles, readSourceCredential, setClearTextPasswo
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
+import { NuGetCredentialManager } from './nugetCredentialManager';
+import { decryptNuGetPassword } from './dpapi';
 
 const log = logger('FeedAuth');
 
@@ -33,6 +35,11 @@ export function setFeedSources(provider: () => Promise<PackageSource[]>): void {
     sourcesProvider = provider;
 }
 
+/** The configured source a request URL belongs to */
+export async function sourceForUrl(requestUrl: string): Promise<PackageSource | undefined> {
+    return matchSource(requestUrl, await sourcesProvider());
+}
+
 const plainStatus = (status: number) => status === 401 ? '401 Unauthorized' : status === 403 ? '403 Forbidden' : String(status);
 
 /** A request to a feed came back 401/403: explain once per source and credential what to do */
@@ -44,7 +51,7 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
     }
     const startDir = configStartDir();
     const credential = readSourceCredential(source.name, startDir);
-    const key = `${source.name}|${credential.kind}|${credential.kind === 'clearText' || credential.kind === 'environment' ? credential.password : ''}`;
+    const key = `${source.name}|${credential.kind}|${credential.kind === 'clearText' || credential.kind === 'environment' ? credential.password : credential.kind === 'encrypted' ? credential.encrypted : ''}`;
     const last = reported.get(key);
     if (last !== undefined && Date.now() - last < REPEAT_AFTER_MS) {
         return;
@@ -59,23 +66,30 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
     // A token kept in an environment variable is changed there: Enter New Token would replace the reference with the token
     const variables = credential.kind === 'clearText' ? credential.passwordVariables ?? [] : [];
     const names = variables.map(variable => variable.name).join(', ');
+    // An encrypted password this user can decrypt (Windows) was sent and rejected, like a ClearTextPassword
+    const decrypted = credential.kind === 'encrypted' && await decryptNuGetPassword(credential.encrypted) !== undefined;
+    // No usable credentials, and the credential plugins had nothing without prompting: Sign In lets them ask the user
+    const canSignIn = (credential.kind === 'none' || (credential.kind === 'encrypted' && !decrypted)) && NuGetCredentialManager.hasCredentialPlugins();
     const message = credential.kind === 'environment'
         ? t('NuGet feed \'{0}\' rejected its credentials ({1}): they come from the environment variable {2}, which NuGet uses before any NuGet.Config. Set it to Username=...;Password=<new token> and restart VS Code.', source.name, plainStatus(status), credential.variable)
         : credential.kind === 'clearText' && variables.some(variable => !variable.set)
             ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the password in {2} comes from the environment variable {3}, which is not set for VS Code. Set it and restart VS Code.', source.name, plainStatus(status), path.basename(credential.file), variables.filter(variable => !variable.set).map(variable => variable.name).join(', '))
             : credential.kind === 'clearText' && variables.length > 0
                 ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the password in {2} comes from the environment variable {3}, whose token has probably expired. Set it to a new token and restart VS Code.', source.name, plainStatus(status), path.basename(credential.file), names)
-                : credential.kind === 'clearText'
+                : credential.kind === 'clearText' || (credential.kind === 'encrypted' && decrypted)
                     ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the token in {2} has probably expired.', source.name, plainStatus(status), path.basename(credential.file))
                     : credential.kind === 'encrypted'
-                        ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted (Windows DPAPI), which the NuGet manager cannot read. Enter New Token stores it as ClearTextPassword.', source.name, plainStatus(status), path.basename(credential.file))
-                        : t('NuGet feed \'{0}\' needs credentials ({1}), but no NuGet.Config has any for it.', source.name, plainStatus(status));
+                        ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token stores it as ClearTextPassword.', source.name, plainStatus(status), path.basename(credential.file))
+                        : canSignIn
+                            ? t('NuGet feed \'{0}\' needs you to sign in ({1}): no NuGet.Config has credentials for it, and the credential provider has no saved sign-in.', source.name, plainStatus(status))
+                            : t('NuGet feed \'{0}\' needs credentials ({1}), but no NuGet.Config has any for it.', source.name, plainStatus(status));
 
     const canEnterToken = credential.kind !== 'environment' && variables.length === 0;
+    const signIn = t('Sign In');
     const enterToken = credential.kind === 'none' ? t('Enter Token...') : t('Enter New Token...');
     const openConfig = t('Open NuGet.Config');
     const details = t('What to Do');
-    const tokenActions = canEnterToken ? [enterToken] : [];
+    const tokenActions = [...(canSignIn ? [signIn] : []), ...(canEnterToken ? [enterToken] : [])];
     const actions = [...tokenActions, ...(hasFile ? [openConfig] : []), details];
     let choice = await vscode.window.showWarningMessage(message, ...actions);
 
@@ -96,11 +110,46 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
             return;
         }
     }
-    if (choice === openConfig && hasFile) {
+    if (choice === signIn && canSignIn) {
+        await signInToFeed(source);
+    } else if (choice === openConfig && hasFile) {
         const position = new vscode.Position(credential.line - 1, 0);
         await vscode.window.showTextDocument(vscode.Uri.file(credential.file), { selection: new vscode.Range(position, position) });
     } else if (choice === enterToken && canEnterToken) {
         await enterNewToken(source, credential, help.provider);
+    }
+}
+
+/** A sign-in message of the credential provider (a device code): shown with a button that copies the code and opens the page */
+async function showSignInMessage(message: string): Promise<void> {
+    const url = /https?:\/\/[^\s'"<>]+/.exec(message)?.[0]?.replace(/[.,;:)\]]+$/, '');
+    if (!url) {
+        return;
+    }
+    const code = /\bcode\s+([A-Z0-9-]{6,})\b/i.exec(message)?.[1];
+    const open = code ? t('Copy Code and Open Browser') : t('Open Browser');
+    if (await vscode.window.showInformationMessage(message, open) === open) {
+        if (code) {
+            await vscode.env.clipboard.writeText(code);
+        }
+        await vscode.env.openExternal(vscode.Uri.parse(url));
+    }
+}
+
+/** Sign In: lets the credential plugins ask the user (browser, dialog or device code), on the user's request only */
+async function signInToFeed(source: PackageSource): Promise<void> {
+    const signedIn = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Signing in to \'{0}\'...', source.name), cancellable: true },
+        (progress, cancellation) => NuGetCredentialManager.signIn(source, {
+            onMessage: text => {
+                progress.report({ message: text });
+                void showSignInMessage(text);
+            },
+            cancel: { onCancel: stop => { cancellation.onCancellationRequested(stop); } },
+        }));
+    if (signedIn) {
+        vscode.window.showInformationMessage(t('Signed in to \'{0}\'. Search or install again.', source.name));
+    } else {
+        vscode.window.showWarningMessage(t('The credential provider did not sign in to \'{0}\'. Enter a token, or run dotnet restore --interactive in a terminal.', source.name));
     }
 }
 

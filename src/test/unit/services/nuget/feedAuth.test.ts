@@ -44,9 +44,12 @@ jest.mock('../../../../services/nuget/nugetCredentials', () => {
 });
 
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+const dpapi = { decrypt: jest.fn(async (_value: string) => undefined as string | undefined) };
+jest.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
 
 import { basicAuth, reportRejectedCredentials, reportRejectedInOutput, setFeedSources } from '../../../../services/nuget/feedAuth';
 import { readSourceCredential } from '../../../../services/nuget/nugetCredentials';
+import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 
 describe('rejected feed credentials', () => {
     let configFile: string;
@@ -74,6 +77,9 @@ describe('rejected feed credentials', () => {
 </configuration>
 `);
         setFeedSources(async () => [{ name: 'Contoso', url: 'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', enabled: true, isLocal: false }]);
+        NuGetCredentialManager.resetForTests(() => []);
+        dpapi.decrypt.mockReset();
+        dpapi.decrypt.mockResolvedValue(undefined);
     });
 
     afterEach(() => fs.rmSync(workspace.dir, { recursive: true, force: true }));
@@ -117,11 +123,38 @@ describe('rejected feed credentials', () => {
         expect(ui.warnings).toEqual([expect.stringContaining("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized)")]);
     });
 
-    it('says an encrypted password cannot be read, also on Windows (the extension never decrypts DPAPI)', async () => {
-        fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/<add key="ClearTextPassword" value="[^"]*" \/>/, '<add key="Password" value="AQAAANCMnd8BFdERjHoAwE" />'));
+    const encrypt = () => fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/<add key="ClearTextPassword" value="[^"]*" \/>/, `<add key="Password" value="AQAAANCMnd8BFdERjHoAwE${token}" />`));
+
+    it('an encrypted password that can\'t be decrypted (not Windows, another Windows user) is named as such (#193)', async () => {
+        encrypt();
         ui.choices = [undefined];
         await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
-        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' needs credentials (401 Unauthorized): its password in nuget.config is encrypted (Windows DPAPI), which the NuGet manager cannot read. Enter New Token stores it as ClearTextPassword.");
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' needs credentials (401 Unauthorized): its password in nuget.config is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token stores it as ClearTextPassword.");
+        expect(ui.actions[0]).toEqual(['Enter New Token...', 'Open NuGet.Config', 'What to Do']);
+    });
+
+    it('an encrypted password that was decrypted (Windows) and rejected has probably expired, like a ClearTextPassword (#193)', async () => {
+        encrypt();
+        dpapi.decrypt.mockResolvedValue('old-pat');
+        ui.choices = [undefined];
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): the token in nuget.config has probably expired.");
+    });
+
+    it('no credentials but a credential plugin: says to sign in and offers Sign In first (#194)', async () => {
+        fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/<packageSourceCredentials>[\s\S]*<\/packageSourceCredentials>/, ''));
+        NuGetCredentialManager.resetForTests(() => [{ file: '/plugins/CredentialProvider.Microsoft.dll', command: 'dotnet', args: [] }]);
+        ui.choices = [undefined];
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' needs you to sign in (401 Unauthorized): no NuGet.Config has credentials for it, and the credential provider has no saved sign-in.");
+        expect(ui.actions[0]).toEqual(['Sign In', 'Enter Token...', 'What to Do']);
+    });
+
+    it('a rejected ClearTextPassword offers no Sign In, plugin or not', async () => {
+        NuGetCredentialManager.resetForTests(() => [{ file: '/plugins/CredentialProvider.Microsoft.dll', command: 'dotnet', args: [] }]);
+        ui.choices = [undefined];
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
+        expect(ui.actions[0]).not.toContain('Sign In');
     });
 
     it('sends what NuGet sends: Basic with user name and password', () => {

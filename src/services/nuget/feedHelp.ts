@@ -28,7 +28,7 @@ export function feedHelp(url: string): FeedHelp {
             steps: [
                 t('Create a personal access token in {0} with the scope Packaging (Read), or Packaging (Read & write) to push packages.', azureOrg),
                 t('Store it as the password of this source (Enter New Token); any non-empty username works.'),
-                t('The Azure Artifacts Credential Provider signs dotnet restore and the build in without a stored token, but not the NuGet manager\'s search and update checks.'),
+                t('Or, without a stored token: the Azure Artifacts Credential Provider signs in dotnet restore, the build and the NuGet manager (Sign In, when it has no saved sign-in).'),
             ],
         };
     }

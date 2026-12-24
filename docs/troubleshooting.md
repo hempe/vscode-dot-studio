@@ -71,7 +71,7 @@ Checked on 2026-12-19 with ReSharper 2026.3.2 and C# 11.10.7, without ReSharper'
 
 ## NuGet
 
-**A private feed says 401 / Unauthorized.** The message names the feed and where its credentials are; **Enter New Token...** stores a new one. The NuGet manager can't read encrypted `Password` values (Windows DPAPI), on Windows either ([#193](https://github.com/hempe/vscode-dot-studio/issues/193)); use `ClearTextPassword`. The Azure Artifacts Credential Provider signs in `dotnet restore` and the build, not the NuGet manager's Browse, details and update checks ([#194](https://github.com/hempe/vscode-dot-studio/issues/194)). See [NuGet](nuget.md#private-feeds).
+**A private feed says 401 / Unauthorized.** The message names the feed and where its credentials are; **Enter New Token...** stores a new one. An encrypted `Password` (Windows DPAPI) is read on Windows only, by the Windows user who saved it; elsewhere use `ClearTextPassword`. With the Azure Artifacts Credential Provider and no saved sign-in, the message says to sign in: **Sign In** lets the provider ask you (browser, dialog or device code); running `dotnet restore --interactive` in a terminal once does the same for restore and, after it, for the manager. See [NuGet](nuget.md#private-feeds).
 
 ## Service references
 
@@ -97,7 +97,7 @@ Open an issue at [github.com/hempe/vscode-dot-studio/issues](https://github.com/
 
 ## Known limitations
 
-- Encrypted NuGet passwords (Windows DPAPI) aren't read by the NuGet manager, on any system ([#193](https://github.com/hempe/vscode-dot-studio/issues/193); `dotnet restore` reads them on Windows); the NuGet manager stores a new token as clear text. The Azure Artifacts Credential Provider covers restore and the build, not the manager's Browse, details and update checks ([#194](https://github.com/hempe/vscode-dot-studio/issues/194)).
+- Encrypted NuGet passwords (Windows DPAPI) can be read on Windows only, by the user who saved them (NuGet itself can't read them elsewhere either); the NuGet manager stores a new token as clear text.
 - Publish: Folder and container registry profiles publish; Azure App Service, FTP and IIS profiles, and container profiles built from a Dockerfile, are listed but published from Visual Studio ([Publish](publish.md)).
 - .NET Framework 4.x: SDK-style projects that target it (`net48`, or `net48;net10.0`) show in the tree, build and use the NuGet manager like any other, on Linux too (the SDK supplies the reference assemblies). On Linux and macOS they run and debug with Mono and the Mono Debug extension ([Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)); on Windows, and for ASP.NET on .NET Framework, use Visual Studio.
 - Old-style (non-SDK) project files and `packages.config` aren't supported.
