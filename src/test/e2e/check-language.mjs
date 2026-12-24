@@ -169,8 +169,8 @@ try {
         await runPalette(nls('command.shinobi.openNuGetManagerForSolution.title'));
         const tabs = ['Browse', 'Installed', 'Updates', 'Consolidate'].map(k => tr(k));
         const page = await findFrame(win, new RegExp(tabs.slice(0, 3).map(escape).join('\\s+')), 60);
-        // Consolidate shows once the manager knows the solution has more than one project
-        const body = page ? await until(async () => { const b = await text(page.locator('body')); return tabs.every(tab => b.includes(tab)) ? b : undefined; }, 30) ?? await text(page.locator('body')) : '';
+        // Consolidate shows once the manager knows the solution has more than one project (its first load took over 30 s on a busy machine)
+        const body = page ? await until(async () => { const b = await text(page.locator('body')); return tabs.every(tab => b.includes(tab)) ? b : undefined; }, 90) ?? await text(page.locator('body')) : '';
         check(`the NuGet manager's tabs are ${tabs.join(', ')}`, !!page && tabs.every(tab => body.includes(tab)), page ? body.slice(0, 300) : `no frame with the ${languageName} tabs`);
         if (page) {
             check(`with "${tr('Include prerelease')}"`, body.includes(tr('Include prerelease')), body.slice(0, 300));
