@@ -5,6 +5,9 @@
 //   the commented token is never sent; a second visit is answered from the cache (no request reaches the feed); the cache files in the
 //   extension's global storage are named by hashes only (mode 600 in a 700 folder on Linux), and neither they nor the log at debug level hold
 //   the token; nuget.org by its V2 address (`https://www.nuget.org/api/v2/`) still finds packages (needs the network)
+// - token-variables (#159): a ClearTextPassword of `%SHINOBI_TEST_PAT%` and `NuGetPackageSourceCredentials_EnvFeed` (which wins over the file's
+//   credentials), given to VS Code and dotnet only: dotnet restore and Browse send the variables' values; once the feeds want another token
+//   the messages name the variables, offer no Enter New Token... and the NuGet.Config keeps the reference
 // - consolidate: Consolidate's Package source filter with two feeds: Select all and Consolidate act on the shown packages only
 // - mapping: Package Source Mapping (nuget.org `*`, the local feed `Company.*` and `Newtonsoft.Json`): the details name the mapped source, a local
 //   Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0 (nuget.org has 13.x), a package no pattern matches gets the NU1100
@@ -13,14 +16,22 @@
 //   leaves them out): Updates offers 16.0.0+build over 15.2.0, nothing from 1.0.0-RC1 to 1.0.0-beta2, a four-part 4.6.0.1-ci0042 counts as a
 //   prerelease; descriptions with umlauts and CJK (sent in small pieces) show whole; VS Code in German (LANG, DOTNET_CLI_UI_LANGUAGE) opened at
 //   the repository root with the solution and its nuget.config in src/
+// - folder: local folders as package sources, as Visual Studio lists them: a relative `packages` folder in the solution's nuget.config with
+//   a package in the <id>/<version>/ layout, a flat folder and a disabled one: Browse (the folder
+//   chosen, and All) lists them and not the disabled folder's, the details show description and authors, the icon and the README from the
+//   package, Install writes the reference and the project builds from the folder, a newer version `dotnet nuget push`ed into it (in its
+//   layout) shows in Updates after
+//   Refresh; the Sources tab's Browse... picks a folder (the simple dialog) and Add saves it to the user's NuGet.Config
 // - readme: a package README (served for api.nuget.org by a Playwright route) with a form, an input and a position: fixed overlay shows its
 //   text without them and posts nothing; a normal README keeps its image, table and code; Unload Project and Build write the solution filter
 //   into the private temp folder (mode 700)
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { userInfo } from 'node:os';
+import { createHash } from 'node:crypto';
 import { prepareWorkspace, isolateHome, sh, startFeed, startServer, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
-    waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath, readText, waitForFileContent, waitForJsonFile } from './lib.mjs';
+    waitForToast, answerInput, waitForInputPrompt, modal, clearToasts, screenshotFailure, tempRoot, runCommand, expandPath, readText, waitForFileContent, waitForJsonFile,
+    findFrame, answerFileDialog, userNuGetConfig, samePath, quickItems, pickQuick } from './lib.mjs';
 import { launch, until, openTab, search, selectPackage, packageRow, text, closeEditors, prepareCpm, FEED, button, projectVersions } from './cpm-lib.mjs';
 
 const basic = (user, password) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
@@ -174,6 +185,74 @@ await part('token', async () => {
     }
 });
 
+await part('token-variables', async () => {
+    // #159: a ClearTextPassword of %VAR% and NuGetPackageSourceCredentials_<name> are used as NuGet uses them, and a rejected token kept in a
+    // variable is not overwritten. Both variables are given to VS Code (and dotnet) only, never set in this process for good.
+    const ws = prepareWorkspace({ 'shinobi.nuget.offerV3Migration': false });
+    isolateHome(ws);
+    writeApp(emptied(ws), [['Secret.Lib', '1.0.0'], ['Env.Lib', '1.0.0']]);
+    const varDir = join(ws.work, 'feed-var');
+    const envDir = join(ws.work, 'feed-env');
+    await packInto(ws.work, varDir, [['Secret.Lib', '1.0.0']]);
+    await packInto(ws.work, envDir, [['Env.Lib', '1.0.0']]);
+    const accepted = { var: basic('me', 'pat-from-var'), env: basic('envuser', 'pat-from-env') };
+    const varFeed = await startFeed(varDir, { authorize: req => req.headers.authorization === accepted.var });
+    const envFeed = await startFeed(envDir, { authorize: req => req.headers.authorization === accepted.env });
+    const nugetConfig = join(ws.folder, 'NuGet.Config');
+    writeFileSync(nugetConfig, config(
+        `    <add key="Secret" value="${varFeed.url}" allowInsecureConnections="true" />\n    <add key="EnvFeed" value="${envFeed.url}" allowInsecureConnections="true" />\n`,
+        '  <packageSourceCredentials>\n    <Secret>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="%SHINOBI_TEST_PAT%" />\n    </Secret>\n'
+        + '    <EnvFeed>\n      <add key="Username" value="file" />\n      <add key="ClearTextPassword" value="from-the-file" />\n    </EnvFeed>\n  </packageSourceCredentials>\n'));
+    const env = { SHINOBI_TEST_PAT: 'pat-from-var', NuGetPackageSourceCredentials_EnvFeed: 'Username=envuser;Password=pat-from-env' };
+
+    // dotnet restore with the same variables: what NuGet itself does with this config
+    Object.assign(process.env, env);
+    const restored = await sh(ws, 'dotnet restore Feeds.slnx --disable-build-servers').finally(() => { for (const name of Object.keys(env)) delete process.env[name]; });
+    check('dotnet restore uses %SHINOBI_TEST_PAT% and NuGetPackageSourceCredentials_EnvFeed', /Restored|up-to-date/i.test(restored) && !/error/i.test(restored), restored);
+
+    const { app, win } = await launch(ws, { env });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const manager = await openNuGetManager(win);
+        await openTab(win, manager, 'Browse');
+        await browseSource(win, manager, 'Secret');
+        await search(win, manager, 'Secret.Lib');
+        check('%VAR% in ClearTextPassword: Browse lists the feed\'s package', await until(win, () => listed(manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
+        check('the feed got the variable\'s value', varFeed.requests.some(r => r.authorization === accepted.var), JSON.stringify(varFeed.requests.slice(0, 5)));
+        check('never the reference itself', !varFeed.requests.some(r => r.authorization === basic('me', '%SHINOBI_TEST_PAT%')));
+        await browseSource(win, manager, 'EnvFeed');
+        await search(win, manager, 'Env.Lib');
+        check('NuGetPackageSourceCredentials_EnvFeed: Browse lists the feed\'s package', await until(win, () => listed(manager, 'Env.Lib'), 30), (await text(manager)).slice(0, 400));
+        check('the variable wins over the NuGet.Config credentials', envFeed.requests.some(r => r.authorization === accepted.env)
+            && !envFeed.requests.some(r => r.authorization === basic('file', 'from-the-file')), JSON.stringify(envFeed.requests.slice(0, 5)));
+
+        // The tokens expire: the messages name the variables and offer no new token to write over them
+        accepted.var = basic('me', 'rotated');
+        accepted.env = basic('envuser', 'rotated');
+        await clearToasts(win);
+        await browseSource(win, manager, 'Secret');
+        await manager.locator('span[title="Refresh"] button').click();
+        const fromVar = await notification(win, /Secret.*comes from the environment variable SHINOBI_TEST_PAT/);
+        check('a rejected %VAR% token: the message names the variable', !!fromVar, (await text(manager)).slice(0, 300));
+        check('and offers no Enter New Token...', !!fromVar && await fromVar.getByRole('button', { name: 'Enter New Token...' }).count() === 0
+            && await fromVar.getByRole('button', { name: 'Open NuGet.Config' }).count() > 0);
+        await clearToasts(win);
+        await browseSource(win, manager, 'EnvFeed');
+        await manager.locator('span[title="Refresh"] button').click();
+        const fromEnv = await notification(win, /EnvFeed.*environment variable NuGetPackageSourceCredentials_EnvFeed/);
+        check('a rejected NuGetPackageSourceCredentials_EnvFeed: the message names it', !!fromEnv, (await text(manager)).slice(0, 300));
+        check('and offers no Enter New Token...', !!fromEnv && await fromEnv.getByRole('button', { name: 'Enter New Token...' }).count() === 0);
+        const kept = readText(nugetConfig);
+        check('the NuGet.Config still has %SHINOBI_TEST_PAT% and the file\'s own password', /value="%SHINOBI_TEST_PAT%"/.test(kept) && /value="from-the-file"/.test(kept), kept);
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+        varFeed.close();
+        envFeed.close();
+    }
+});
+
 await part('consolidate', async () => {
     // Newtonsoft.Json (App 13.0.1, Override 13.0.2) and Polly (App 8.1.0, Legacy 8.0.0) need consolidating; Polly is on a second feed too
     const cpm = await prepareCpm({ packages: { ...FEED, Polly: ['8.0.0', '8.1.0'] } });
@@ -319,6 +398,11 @@ await part('semver', async () => {
     try {
         ({ app, win } = await launch({ work: ws.work, folder: root }));
         const tree = await openSolutionExplorer(win);
+        // A solution only in a subfolder is not opened by itself since #142: Open Solution... in the empty Solution Explorer, as a user does
+        await tree.getByRole('button', { name: 'Open Solution...' }).click({ timeout: 60000 });
+        await until(win, async () => (await quickItems(win)).some(item => /^Feeds\.slnx/.test(item)), 30);
+        await pickQuick(win, /^Feeds\.slnx/);
+        await until(win, async () => await tree.locator('[data-vscode-context*="solution"]').count() > 0, 60);
         await settle(win, tree);
         const manager = await openNuGetManager(win);
         await openTab(win, manager, 'Updates');
@@ -419,6 +503,125 @@ await part('readme', async () => {
         await screenshotFailure(win);
         await app.close();
         trap.close();
+    }
+});
+
+/** Packs a net10.0 library with a class `FromFolder`, an icon and a README into `out` for each [id, version] */
+async function packForFolder(work, out, list) {
+    const lib = join(work, 'folder-src');
+    mkdirSync(lib, { recursive: true });
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(lib, 'Pkg.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Authors>Folder Author</Authors>
+<Description>A package of the local folder</Description><PackageIcon>icon.png</PackageIcon><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
+<ItemGroup><None Include="icon.png" Pack="true" PackagePath="\\" /><None Include="README.md" Pack="true" PackagePath="\\" /></ItemGroup></Project>`);
+    writeFileSync(join(lib, 'C.cs'), 'public class FromFolder {}');
+    writeFileSync(join(lib, 'README.md'), '# From the folder\n\nRead me from the package.\n');
+    writeFileSync(join(lib, 'icon.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+    await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
+    for (const [id, version] of list) {
+        const said = await sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:PackageId=${id} -p:Version=${version} -o "${out}"`);
+        if (!existsSync(join(out, `${id}.${version}.nupkg`))) console.log(`pack ${id} ${version} said:\n${said}`);
+    }
+}
+
+await part('folder', async () => {
+    const ws = prepareWorkspace({ 'shinobi.nuget.packageSources': true });
+    const home = isolateHome(ws);
+    const dir = emptied(ws);
+    writeApp(dir);
+    const built = join(ws.work, 'built');
+    await packForFolder(ws.work, built, [['Contoso.Local', '1.0.0'], ['Contoso.Local', '1.1.0'], ['Contoso.Flat', '2.0.0'], ['Contoso.Archived', '1.0.0']]);
+    // `packages` next to the nuget.config (relative, as NuGet resolves it): Contoso.Local in the <id>/<version>/ layout `nuget add` writes
+    // (`dotnet nuget push` into an empty folder writes a flat file; into this one it follows the layout, below). A folder is one layout or the
+    // other (NuGet reads a folder with .nupkg files at the top as flat and does not find the <id>/<version>/ ones): Contoso.Flat in its own
+    const feedDir = join(dir, 'packages');
+    // what `nuget add` writes: the package, its SHA-512 (NuGet counts a package of this layout only with it) and its nuspec
+    const versionDir = join(feedDir, 'contoso.local', '1.0.0');
+    mkdirSync(versionDir, { recursive: true });
+    copyFileSync(join(built, 'Contoso.Local.1.0.0.nupkg'), join(versionDir, 'contoso.local.1.0.0.nupkg'));
+    writeFileSync(join(versionDir, 'contoso.local.1.0.0.nupkg.sha512'), createHash('sha512').update(readFileSync(join(versionDir, 'contoso.local.1.0.0.nupkg'))).digest('base64'));
+    writeFileSync(join(versionDir, 'contoso.local.nuspec'), '<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">\n  <metadata>\n    <id>Contoso.Local</id>\n    <version>1.0.0</version>\n    <authors>Folder Author</authors>\n    <description>A package of the local folder</description>\n  </metadata>\n</package>\n');
+    const flatDir = join(ws.work, 'flat');
+    mkdirSync(flatDir, { recursive: true });
+    copyFileSync(join(built, 'Contoso.Flat.2.0.0.nupkg'), join(flatDir, 'Contoso.Flat.2.0.0.nupkg'));
+    const archive = join(ws.work, 'archive');
+    mkdirSync(archive, { recursive: true });
+    copyFileSync(join(built, 'Contoso.Archived.1.0.0.nupkg'), join(archive, 'Contoso.Archived.1.0.0.nupkg'));
+    writeFileSync(join(dir, 'nuget.config'), config(`    <add key="Local" value="packages" />\n    <add key="Flat" value="${flatDir}" />\n    <add key="Archive" value="${archive}" />\n`,
+        '  <disabledPackageSources>\n    <add key="Archive" value="true" />\n  </disabledPackageSources>\n'));
+    writeFileSync(join(dir, 'App', 'Use.cs'), 'namespace App; public class Use { public object Make() => new global::FromFolder(); }\n');
+    const { app, win } = await launch(ws);
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        await expandPath(win, tree, ['Feeds']);
+        await contextMenu(win, tree, 'App', ['Manage NuGet Packages...']);
+        const manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 60);
+        await openTab(win, manager, 'Browse');
+        await browseSource(win, manager, 'Local');
+        await search(win, manager, 'Contoso');
+        check('Browse with the folder chosen lists its package (<id>/<version>/ layout)', await until(win, () => listed(manager, 'Contoso.Local'), 30), (await text(manager)).slice(0, 400));
+        check('and not those of the other folders', !(await listed(manager, 'Contoso.Flat')) && !(await listed(manager, 'Contoso.Archived')));
+        await selectPackage(win, manager, 'Contoso.Local');
+        const details = await detailsText(manager);
+        check('the details show the description and authors from the package', /A package of the local folder/.test(details) && /Folder Author/.test(details), details.slice(0, 400));
+        const icon = await manager.locator('img[alt="Contoso.Local icon"]').first().evaluate(img => ({ src: img.src.slice(0, 22), loaded: img.complete && img.naturalWidth > 0 })).catch(e => ({ error: e.message }));
+        check('the list shows the icon from the package (a data: URL, loaded)', icon.src === 'data:image/png;base64,' && icon.loaded, JSON.stringify(icon));
+        await manager.getByRole('button', { name: 'README', exact: true }).click();
+        check('the README tab shows the README from the package', await until(win, async () => /Read me from the package/.test(await text(manager)), 30), (await detailsText(manager)).slice(0, 300));
+
+        await button(manager, 'Install').click();
+        const csproj = join(dir, 'App', 'App.csproj');
+        check('Install writes the reference to the folder\'s package', await until(win, async () => /<PackageReference Include="Contoso\.Local" Version="1\.0\.0" \/>/.test(readText(csproj)), 120), readText(csproj));
+        const assets = join(dir, 'App', 'obj', 'project.assets.json');
+        check('and restores it from the folder', await until(win, async () => existsSync(assets) && /contoso\.local\/1\.0\.0/i.test(readText(assets)), 120));
+        const build = await sh(ws, 'dotnet build Feeds.slnx --disable-build-servers -nologo');
+        check('the project builds against the package (FromFolder)', /Build succeeded|0 Error\(s\)/i.test(build) && !/error CS/.test(build), build.split('\n').slice(-12).join('\n'));
+
+        // A newer version pushed into the folder: Updates offers it after Refresh
+        const pushed = await sh(ws, `dotnet nuget push "${join(built, 'Contoso.Local.1.1.0.nupkg')}" --source "${feedDir}"`);
+        check('dotnet nuget push adds 1.1.0 in the folder\'s <id>/<version>/ layout', existsSync(join(feedDir, 'contoso.local', '1.1.0', 'contoso.local.1.1.0.nupkg')), pushed);
+        await openTab(win, manager, 'Installed');
+        check('Installed lists Contoso.Local', await until(win, () => listed(manager, 'Contoso.Local'), 60), (await text(manager)).slice(0, 400));
+        await manager.locator('span[title="Refresh"] button').click();
+        await openTab(win, manager, 'Updates');
+        check('Updates offers Contoso.Local 1.1.0 from the folder after Refresh', await until(win, async () => /Contoso\.Local[\s\S]{0,160}1\.1\.0/.test(await text(manager)), 90), (await text(manager)).slice(0, 600));
+
+        // All: the folder is searched next to the other sources
+        await openTab(win, manager, 'Browse');
+        await browseSource(win, manager, 'All');
+        await search(win, manager, 'Contoso.Flat');
+        check('Browse under All lists the flat folder\'s Contoso.Flat', await until(win, () => listed(manager, 'Contoso.Flat'), 30), (await text(manager)).slice(0, 400));
+        await search(win, manager, 'Contoso');
+        check('and not the disabled folder\'s Contoso.Archived', await until(win, () => listed(manager, 'Contoso.Local'), 30) && !(await listed(manager, 'Contoso.Archived')), (await text(manager)).slice(0, 400));
+
+        // The Sources tab: Browse... picks a folder (the simple dialog), Add saves it to the user's NuGet.Config
+        await manager.getByRole('tab', { name: 'Sources', exact: true }).click();
+        await until(win, async () => /Add a package source/.test(await text(manager)) && /packages/.test(await text(manager)), 30);
+        const picked = join(ws.work, 'picked');
+        mkdirSync(picked, { recursive: true });
+        await manager.getByRole('button', { name: 'Browse...', exact: true }).click();
+        await answerFileDialog(win, picked);
+        const address = manager.getByPlaceholder('https://.../index.json or a folder');
+        const typed = async () => (await address.inputValue().catch(() => '')).replace(/[\\/]+$/, '');
+        // VS Code's dialog gives the drive letter in lower case on Windows (Uri.fsPath: c:\...); NuGet reads either
+        check('Browse... puts the picked folder into the address', await until(win, async () => samePath(await typed(), picked), 20), await typed());
+        await manager.getByPlaceholder('Name', { exact: true }).fill('Picked');
+        await button(manager, 'Add').click();
+        const userConfig = userNuGetConfig(home);
+        check('Add saves the folder to the user\'s NuGet.Config', await until(win, async () => existsSync(userConfig) && readText(userConfig).toLowerCase().includes(picked.toLowerCase()), 60), existsSync(userConfig) ? readText(userConfig) : 'no user NuGet.Config');
+        // The solution's nuget.config clears the other configs' sources (<clear />): the user's source does not apply here, as in NuGet; before the
+        // fix dotnet wrote it into that nuget.config instead
+        check('and not into the solution\'s nuget.config', !readText(join(dir, 'nuget.config')).toLowerCase().includes(picked.toLowerCase()), readText(join(dir, 'nuget.config')));
+        await manager.getByPlaceholder('Name', { exact: true }).fill('Picked Here');
+        await manager.getByPlaceholder(/index\.json or a folder/).fill(picked);
+        await manager.getByLabel('Where to save the source').click();
+        await manager.getByRole('option', { name: "The solution's nuget.config" }).click();
+        await button(manager, 'Add').click();
+        check('Add to the solution\'s nuget.config: the Sources tab lists it', await until(win, async () => /Picked Here/.test(await text(manager)), 30), (await text(manager)).slice(0, 600));
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
     }
 });
 

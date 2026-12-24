@@ -132,4 +132,17 @@ describe('the solution awaits its projects', () => {
         await expect(solution.ready).resolves.toBeUndefined();
         expect(solution.projects.size).toBe(2);
     });
+
+    it('says which project\'s target frameworks changed, so F5 follows an edited TargetFrameworks (GitHub issue #57)', async () => {
+        solution = new Solution(path.join(dir, 'App.slnx'));
+        await created(2);
+        pending.forEach(project => project.resolve());
+        await solution.ready;
+        const changed: string[] = [];
+        solution.onDidChangeProjectFrameworks(projectPath => changed.push(projectPath));
+        const b = path.join(dir, 'B', 'B.csproj');
+        const project = [...solution.projects.values()].find(entry => entry.projectPath === b) as unknown as { frameworks: { fire(): void } };
+        project.frameworks.fire();
+        expect(changed).toEqual([b]);
+    });
 });

@@ -13,7 +13,7 @@ check goes, every one of its assertions gets a target here, so that nothing a ch
   (`` check(`[${format}] the tab opens`, ...) `` is `configuration-grid:[${format}] the tab opens`); any other expression's source
   (a ternary stays a ternary). Runs of white space are one space.
 - A label used again in the same file gets `#2`, `#3` in source order.
-- A wrapper (a function that passes its parameter on as the label of `check`, such as `checkVsTestDebugStop` in `lib-testing.mjs`)
+- A wrapper (a function that passes its parameter on as the label of `check`)
   counts where it is called, with the label given there.
 
 `npm run generate:assertions` rewrites `assertions.json` from the files. It keeps the entries of deleted checks as they were (frozen),

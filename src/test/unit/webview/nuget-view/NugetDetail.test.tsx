@@ -22,3 +22,21 @@ describe('NugetDetail: the description', () => {
         expect(screen.getByText(description).style.overflowWrap).toBe('anywhere');
     });
 });
+
+describe('NugetDetail: links from the feed', () => {
+    it('makes only http(s) URLs links: a feed\'s project or license URL with another scheme is shown as text', () => {
+        const projectUrl = 'vscode://some.extension/run?arg=1';
+        const licenseUrl = 'command:workbench.action.terminal.new';
+        render(<NugetDetail selectedPackage={{ id: 'Evil', currentVersion: '1.0.0', projectUrl, licenseUrl } as any} />);
+
+        expect(screen.getByText(projectUrl).closest('a')).toBeNull();
+        expect(screen.getByText(licenseUrl).closest('a')).toBeNull();
+    });
+
+    it('keeps https links', () => {
+        const projectUrl = 'https://github.com/example/lib';
+        render(<NugetDetail selectedPackage={{ id: 'Lib', currentVersion: '1.0.0', projectUrl } as any} />);
+
+        expect(screen.getByText(projectUrl).closest('a')?.getAttribute('href')).toBe(projectUrl);
+    });
+});

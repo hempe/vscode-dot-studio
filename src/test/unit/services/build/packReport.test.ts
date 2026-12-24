@@ -164,6 +164,18 @@ describe('reportPacked', () => {
         expect(mockCommands.executeCommand).not.toHaveBeenCalled();
     });
 
+    it('copies the path as Windows writes it, the drive letter in upper case (VS Code gives c:\\...; #65)', async () => {
+        const windowsPath = require('../../../../core/windowsPath');
+        jest.spyOn(windowsPath, 'upperCaseDrive').mockImplementation(filePath => `spelled as Windows does: ${filePath}`);
+        packStarted(project);
+        const file = writePackage(path.join(dir, 'bin', 'Release'), 'Lib.1.0.0.nupkg');
+        mockWindow.showInformationMessage.mockResolvedValue('Copy Path');
+
+        await reportPacked(project);
+
+        expect(mockClipboard.writeText).toHaveBeenCalledWith(`spelled as Windows does: ${file}`);
+    });
+
     it('does nothing more when the message is closed', async () => {
         packStarted(project);
         writePackage(path.join(dir, 'bin', 'Release'), 'Lib.1.0.0.nupkg');

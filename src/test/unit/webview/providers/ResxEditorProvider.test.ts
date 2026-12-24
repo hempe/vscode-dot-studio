@@ -1,4 +1,5 @@
-const mockListeners: { onDidDelete?: () => void; onDidSave?: (document: unknown) => void; onDidChange?: (event: unknown) => void } = {};
+const mockListeners: { onDidDelete?: () => void; onDidSave?: (document: unknown) => void; onDidChange?: (event: unknown) => void; onDidChangeTabs?: (event: unknown) => void } = {};
+const mockClosedTabs: unknown[] = [];
 const mockWorkspace: { tabs: unknown[]; textDocuments: unknown[]; openTextDocument: (uri: { fsPath: string }) => Promise<unknown>; applyEdit: (edit: any) => Promise<boolean> } = {
     tabs: [],
     textDocuments: [],
@@ -22,7 +23,19 @@ jest.mock('vscode', () => {
         RelativePattern,
         WorkspaceEdit,
         TabInputText: class { constructor(public uri: unknown) {} },
-        window: { get tabGroups() { return { all: [{ tabs: mockWorkspace.tabs }] }; } },
+        TabInputCustom: class { constructor(public uri: unknown, public viewType: string) {} },
+        window: {
+            get tabGroups() {
+                return {
+                    all: [{ tabs: mockWorkspace.tabs }],
+                    onDidChangeTabs: (listener: (event: unknown) => void) => {
+                        mockListeners.onDidChangeTabs = listener;
+                        return { dispose: () => { if (mockListeners.onDidChangeTabs === listener) mockListeners.onDidChangeTabs = undefined; } };
+                    },
+                    close: async (tab: unknown) => { mockClosedTabs.push(tab); return true; },
+                };
+            },
+        },
         Range,
         Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath, path: fsPath }) },
         l10n: { t: (message: string) => message },
@@ -324,6 +337,38 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
 
         await waitFor(() => expect(g.culture.isDirty).toBe(false));
         expect(fs.readFileSync(g.dePath, 'utf8')).toBe(de);
+        fs.rmSync(g.folder, { recursive: true, force: true });
+    });
+
+    it('VS Code opens a culture file left dirty without an editor in a background tab of its own (#158): that tab is closed again', async () => {
+        const g = group();
+        g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
+        await edited(g);
+
+        // VS Code's dirty file tracker opens it (inactive, pinned) in the default editor of .resx: this resource editor
+        const vscode = jest.requireMock('vscode') as { TabInputCustom: new (uri: unknown, viewType: string) => unknown };
+        const opened = { input: new vscode.TabInputCustom(g.culture.uri, 'shinobi.resxEditor'), isActive: false };
+        const other = { input: new vscode.TabInputCustom(g.opened.uri, 'shinobi.resxEditor'), isActive: false };
+        mockClosedTabs.length = 0;
+        mockListeners.onDidChangeTabs?.({ opened: [opened, other], closed: [], changed: [] });
+
+        await waitFor(() => expect(mockClosedTabs).toEqual([opened]));
+        fs.rmSync(g.folder, { recursive: true, force: true });
+    });
+
+    it('a culture file the user opens (the active tab) or one not changed here keeps its tab', async () => {
+        const g = group();
+        const vscode = jest.requireMock('vscode') as { TabInputCustom: new (uri: unknown, viewType: string) => unknown };
+        mockClosedTabs.length = 0;
+        // Not changed here yet
+        mockListeners.onDidChangeTabs?.({ opened: [{ input: new vscode.TabInputCustom(g.culture.uri, 'shinobi.resxEditor'), isActive: false }], closed: [], changed: [] });
+        g.receive({ type: 'setValue', name: 'Hello', culture: 'de', value: 'Servus' });
+        await edited(g);
+        // Opened by the user: active
+        mockListeners.onDidChangeTabs?.({ opened: [{ input: new vscode.TabInputCustom(g.culture.uri, 'shinobi.resxEditor'), isActive: true }], closed: [], changed: [] });
+
+        await new Promise(resolve => setTimeout(resolve, 50)); // deliberate: checks that nothing is closed
+        expect(mockClosedTabs).toEqual([]);
         fs.rmSync(g.folder, { recursive: true, force: true });
     });
 

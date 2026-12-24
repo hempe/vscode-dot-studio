@@ -33,7 +33,7 @@ jest.mock('vscode', () => {
         Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath, path: fsPath }) },
         l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, i: string) => String(args[Number(i)])) },
         env: { language: 'en' },
-        window: { tabGroups: { all: [] }, showInputBox: (options: unknown) => mockVscode.showInputBox(options) },
+        window: { tabGroups: { all: [], onDidChangeTabs: () => ({ dispose: () => undefined }), close: async () => true }, showInputBox: (options: unknown) => mockVscode.showInputBox(options) },
         commands: { executeCommand: (...args: unknown[]) => mockVscode.executeCommand(...args) },
         workspace: {
             createFileSystemWatcher: () => ({

@@ -1,18 +1,24 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { FrameworkDropdownService } from './services/debug/frameworkDropdownService';
+import { DebugConfigService } from './services/debug/debugConfigService';
 import { SolutionService } from './services/solution/solutionService';
 import { SolutionWebviewProvider } from './webview/providers/SolutionWebviewProvider';
 import { DiagnosticsService } from './services/diagnostics/diagnosticsService';
+import { solutionPathSpeller } from './services/solution/solutionPathSpeller';
+import { activeSolutionFiles } from './services/diagnostics/solutionFiles';
 import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
+import { ERROR_LIST_COMMAND_PREFIX } from './core/contextMenus';
+import type { ErrorListRowContext } from './types/errorList';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
 import { logger as loggerFn } from './core/logger';
-import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
+import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
+import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
@@ -22,6 +28,7 @@ import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { offerToolRestore } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
+import { dotnetFound } from './services/shared/dotnetPresence';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
@@ -34,7 +41,10 @@ import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { startupState } from './services/debug/startupState';
 import { registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
+import { ClrArchitectureTrackerFactory, ClrStartupProvider } from './services/debug/clrArchitecture';
+import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
@@ -80,7 +90,10 @@ export function activate(context: vscode.ExtensionContext) {
     const unregisterTreeNodes = registerTreeNodeContributors();
     context.subscriptions.push({ dispose: unregisterTreeNodes });
 
-    void checkCSharpExtension(context);
+    // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
+    checkCSharpExtensionWhenDotnet(context);
+    // The Open VSX C# extension's debugger without the execute permission (its macOS builds, #192): says why F5 can't start, offers Fix It
+    registerNetcoredbgCheck(context);
     initDevCertCheck(context);
     registerInlineValues(context);
     // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
@@ -109,6 +122,10 @@ export function activate(context: vscode.ExtensionContext) {
     // Test projects added to or removed from the solution come and go in the Test Explorer
     let solutionParseListener: vscode.Disposable | undefined;
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        // A solution opened from outside the folder (Open Solution...) makes this a .NET window too
+        if (SolutionService.getActiveSolution()) {
+            dotnetFound();
+        }
         solutionParseListener?.dispose();
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
@@ -116,9 +133,10 @@ export function activate(context: vscode.ExtensionContext) {
     const frameworkDropdownService = new FrameworkDropdownService();
 
     // Create and register webview providers
-    const diagnosticsService = new DiagnosticsService();
+    const diagnosticsService = new DiagnosticsService(activeSolutionFiles, solutionPathSpeller);
     context.subscriptions.push(
         diagnosticsService,
+        ProjectItemsService.instance.onDidEvaluate(() => diagnosticsService.solutionFilesChanged()),
         vscode.tasks.registerTaskProvider(DOTNET_TASK_TYPE, new DotnetTaskProvider())
     );
 
@@ -137,12 +155,18 @@ export function activate(context: vscode.ExtensionContext) {
         await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
         // The Error List's counts in the status bar: where the Error List view is
         errorListStatusBar.setDotnetWorkspace(has);
+        if (has) {
+            // What waits for a .NET window starts now: the C# extension check, the rename relay's wait for the C# server (#144)
+            dotnetFound();
+        }
         // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
         if (has) {
             loadTestExplorer().catch(error => logger.error('Loading the Test Explorer failed:', error));
         }
     };
     void updateDotnetContext();
+    // A folder added to the workspace may bring the .NET files
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void updateDotnetContext()));
 
     const iconThemeService = new IconThemeService();
     context.subscriptions.push(iconThemeService);
@@ -242,13 +266,24 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
+        // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
+        vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
+        // F5 on a .NET Framework app that runs as a 32-bit or ARM64 process: the clr debugger debugs x64 only, we say why and what to change (#134)
+        vscode.debug.registerDebugAdapterTrackerFactory('clr', new ClrArchitectureTrackerFactory(folder => DebugConfigService.retryStartupForX64(folder))),
+        // Ctrl+F5 when F5 builds a .NET Framework app for x64: the normal build, as before; F5 on an x86 or Prefer32Bit the user
+        // chose: our message before the build, no session (#134)
+        vscode.debug.registerDebugConfigurationProvider('clr', new ClrStartupProvider({ startupBuild: () => DebugConfigService.startupBuild() })),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
         // The refactorings of our server extension: their code loads with the first question for code actions in a C# file
         vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, {
             provideCodeActions: async (document, range, actionContext, token) => (await features.refactorings()).provideCodeActions(document, range, actionContext, token),
         }, REFACTORING_METADATA),
+        // The Error List's row menu (core/contextMenus.ts): the row's data-vscode-context is the argument
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}copy`, (row?: ErrorListRowContext) => errorList.copy(row)),
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`, (row?: ErrorListRowContext) => errorList.showErrorHelp(row)),
+        vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}goToLocation`, (row?: ErrorListRowContext) => errorList.goToLocation(row)),
         // Another file nesting mode regroups the files of every project
         vscode.workspace.onDidChangeConfiguration(async event => {
             if (event.affectsConfiguration('shinobi.solutionExplorer.fileNesting')) {
@@ -264,13 +299,13 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.tasks.onDidEndTaskProcess(event => {
             const task = event.execution.task;
             if ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action))
-                || task.name === 'StartupPreBuild') {
+                || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG) {
                 solutionWebviewProvider.refresh();
             }
             // A failed restore or build with a .nuget/NuGet.Config next to the solution: dotnet does not read it
             const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
             if (solutionPath && event.exitCode !== undefined && event.exitCode !== 0
-                && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild')) {
+                && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG)) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install
@@ -306,7 +341,13 @@ export function activate(context: vscode.ExtensionContext) {
         refreshTree: () => solutionWebviewProvider.refresh(),
         refreshStatusBar: () => startupStatusBar.refresh(),
         updateDotnetContext,
-        solutionFileChanged: (filePath, changeType) => solutionWebviewProvider.handleFileChange(filePath, changeType),
+        solutionFileChanged: (filePath, changeType) => {
+            solutionWebviewProvider.handleFileChange(filePath, changeType);
+            // The startup project's file: F5 of a .NET Framework app may now build it for x64, or no longer (#134)
+            if (changeType === 'changed') {
+                DebugConfigService.startupProjectFileChanged(filePath);
+            }
+        },
         testProjectFilesChanged: files => testExplorer?.projectFilesChanged(files),
         startupProfilesChanged,
         startup: () => startupState.snapshot,

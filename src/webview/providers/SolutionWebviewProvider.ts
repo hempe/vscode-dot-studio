@@ -123,7 +123,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
                 this._cachedSolutionData = solutionData;
                 if (dropped.length > 0) {
-                    sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false } });
+                    sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false, afterDrop: true } });
                 }
                 if (created) {
                     sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });

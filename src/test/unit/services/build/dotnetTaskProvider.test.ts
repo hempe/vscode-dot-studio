@@ -37,6 +37,9 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; }, get activePlatform() { return env.platform; } },
 }));
 
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { createDotnetTask, dotnetTaskArgs, DotnetTaskDefinition, DotnetTaskProvider, DOTNET_TASK_TYPE } from '../../../../services/build/dotnetTaskProvider';
 
 describe('dotnetTaskArgs', () => {
@@ -63,6 +66,12 @@ describe('dotnetTaskArgs', () => {
         expect(dotnetTaskArgs('publish', '/repo/Cli/Cli.csproj', 'Release', 'ContainerProfile', true, undefined, undefined, [], true).slice(0, 4)).toEqual(
             ['publish', '/repo/Cli/Cli.csproj', '-property:PublishProfile=ContainerProfile', '-target:PublishContainer']);
         expect(dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Debug', 'FolderProfile')).not.toContain('-target:PublishContainer');
+        // An Azure App Service profile builds into a folder: its Web Deploy (msdeploy.exe) or Zip Deploy (a password) step is turned off
+        const azure = dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Release', 'shop - Zip Deploy', true, undefined, '/tmp/pub', [], false, true);
+        const sep = require('path').sep;
+        expect(azure.slice(0, 5)).toEqual(['publish', '/repo/Web/Web.csproj', '-property:PublishProfile=shop - Zip Deploy', '-property:WebPublishMethod=FileSystem', `-property:PublishUrl=/tmp/pub${sep}`]);
+        expect(azure).toContain(`-property:PublishDir=/tmp/pub${sep}`);
+        expect(dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Debug', 'FolderProfile').join(' ')).not.toContain('WebPublishMethod');
     });
 });
 
@@ -91,6 +100,22 @@ describe('createDotnetTask mapping', () => {
         expect(task.execution.args).toContain('-consoleLoggerParameters:NoSummary;ForceNoAlign');
     });
 
+    test('a solution opened through a linked folder builds by its real path (#190: MSBuild would restore projects under both spellings)', () => {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
+        try {
+            fs.mkdirSync(path.join(root, 'real'));
+            fs.writeFileSync(path.join(root, 'real', 'All.sln'), '');
+            fs.symlinkSync(path.join(root, 'real'), path.join(root, 'link'), 'junction');
+            const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: path.join(root, 'link', 'All.sln') }) as any;
+            expect(task.execution.args[1]).toBe(path.join(root, 'real', 'All.sln'));
+            expect(task.execution.options.cwd).toBe(path.join(root, 'real'));
+            // the task itself is still the solution's as it is open
+            expect(task.definition.target).toBe(path.join(root, 'link', 'All.sln'));
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     test('a solution target passes the active platform', () => {
         env.platform = 'x64';
         const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/All.sln' }) as any;
@@ -116,6 +141,13 @@ describe('createDotnetTask mapping', () => {
         env.platform = 'x64';
         const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', configuration: 'Release' }) as any;
         expect(task.execution.args.slice(2, 4)).toEqual(['--configuration', 'Release']);
+    });
+
+    test('a build with more properties: the F5 build of a .NET Framework app for x64 (#134)', () => {
+        env.solution = undefined;
+        const args = (createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', properties: ['-property:RuntimeIdentifier=win-x64'] }) as any).execution.args as string[];
+        expect(args).toContain('-property:RuntimeIdentifier=win-x64');
+        expect((createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj' }) as any).execution.args).not.toContain('-property:RuntimeIdentifier=win-x64');
     });
 });
 

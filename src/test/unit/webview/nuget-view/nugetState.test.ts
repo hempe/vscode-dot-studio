@@ -112,6 +112,26 @@ describe('nugetReducer: host messages', () => {
         expect(state.lateSources.get('a')).toBe(late);
     });
 
+    it('nugetData without the transitive packages\' details ends initializing (Consolidate shows); transitiveDetails adds them', () => {
+        // The lists come before the feeds gave the details of ~100 transitive packages (16-20 s, "Initializing..." all that time)
+        const bare = { id: 'Deep.Dep', currentVersion: '2.0.0' } as LocalNuGetPackage;
+        let state = run(start(), host({ type: 'nugetData', payload: { installedPackages: [pkg('A')], transitivePackages: [bare], projects: [{ name: 'A' }, { name: 'B' }] as never } }));
+        expect(state.initializing).toBe(false);
+        expect(state.data.projects).toHaveLength(2);
+        state = run({ ...state, selectedPackage: bare, lateSources: new Map([['deep.dep', { id: 'deep.dep', sourceNames: ['nuget.org', 'company'], sourceVersions: { company: ['2.0.0'] } }]]) },
+            host({ type: 'transitiveDetails', payload: { packages: [{ ...bare, description: 'from the feed', authors: ['Me'], sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['2.0.0'] } }, { id: 'Gone', currentVersion: '1.0.0' } as LocalNuGetPackage] } }));
+        expect(state.data.transitivePackages).toEqual([expect.objectContaining({ id: 'Deep.Dep', description: 'from the feed', authors: ['Me'], sourceNames: ['nuget.org', 'company'] })]);
+        expect(state.selectedPackage).toEqual(expect.objectContaining({ id: 'Deep.Dep', description: 'from the feed' }));
+        expect(state.data.installedPackages?.map(p => p.id)).toEqual(['A']);
+    });
+
+    it('transitiveDetails leaves a selected package that is not transitive alone', () => {
+        const state = run(start({ data: { transitivePackages: [pkg('T')] }, selectedPackage: pkg('A') }),
+            host({ type: 'transitiveDetails', payload: { packages: [pkg('T', { description: 'd' }), pkg('A', { description: 'other' })] } }));
+        expect(state.selectedPackage).toEqual(pkg('A'));
+        expect(state.data.transitivePackages?.[0].description).toBe('d');
+    });
+
     it('packageIcon and packageReadme: by lower-case id; a package without an icon is not asked again', () => {
         let state = run(start(), host({ type: 'packageIcon', payload: { packageId: 'Serilog', version: '1', iconUri: 'icon://s' } }));
         expect(state.packageIcons.get('serilog')).toBe('icon://s');

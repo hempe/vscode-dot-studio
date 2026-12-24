@@ -3,6 +3,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { t } from '../../../core/i18n';
 import { projectSdks } from '../../../parsers/projectKind';
+import { hasProperty, property, setProperty, withoutComments } from './pubxml';
+import { AzureSettings, azureSettingsOf, isAzureAppServiceProfile } from './azureProfiles';
 
 /** The settings of a Folder publish profile, as Visual Studio's publish settings dialog shows them */
 export interface FolderSettings {
@@ -41,10 +43,11 @@ export interface ContainerSettings {
 
 /**
  * What a profile publishes to: `Folder`; `Container` (a registry with the .NET SDK's container build, published here);
- * `Dockerfile` (a registry with Visual Studio's Docker build, which `dotnet publish` can't run); or Visual Studio's
- * publish method or provider of other targets (ZipDeploy, MSDeploy, FTP, ...)
+ * `Dockerfile` (a registry with Visual Studio's Docker build, which `dotnet publish` can't run); `Azure` (Azure App Service,
+ * Visual Studio's Zip Deploy and Web Deploy profiles of it); or Visual Studio's publish method or provider of other targets
+ * (MSDeploy to an IIS server, FTP, ...)
  */
-export type PublishTarget = 'Folder' | 'Container' | 'Dockerfile' | string;
+export type PublishTarget = 'Folder' | 'Container' | 'Dockerfile' | 'Azure' | string;
 
 export interface PublishProfile {
     readonly name: string;
@@ -54,21 +57,9 @@ export interface PublishProfile {
     readonly settings: FolderSettings;
     /** For `Container` profiles */
     readonly container?: ContainerSettings;
+    /** For `Azure` profiles */
+    readonly azure?: AzureSettings;
 }
-
-const unescape = (value: string) => value.replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/** The text with comments blanked out (same length, line breaks kept): a commented-out property is not read or edited */
-const withoutComments = (xml: string) => xml.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\r\n]/g, ' '));
-
-function property(xml: string, name: string): string | undefined {
-    const value = new RegExp(`<${name}>([^<]*)</${name}>`).exec(withoutComments(xml))?.[1];
-    return value === undefined ? undefined : unescape(value.trim());
-}
-
-/** The profile has the property, also empty (`<Name />`) */
-const hasProperty = (xml: string, name: string) => new RegExp(`<${name}\\s*(/>|>)`).test(withoutComments(xml));
 
 const isTrue = (value: string | undefined) => value?.toLowerCase() === 'true';
 
@@ -94,6 +85,10 @@ function targetOf(xml: string): PublishTarget {
     // Visual Studio's Docker build (a Dockerfile): older versions write Custom + DockerPublish
     if (method === 'Custom' && isTrue(property(xml, 'DockerPublish'))) {
         return 'Dockerfile';
+    }
+    // Azure App Service (Zip Deploy, Web Deploy): built here and zip-deployed to the app's Kudu
+    if (isAzureAppServiceProfile(xml)) {
+        return 'Azure';
     }
     if (method !== 'Container') {
         return method;
@@ -145,6 +140,7 @@ export function parseProfile(xml: string, profilePath: string): PublishProfile {
         path: profilePath,
         target,
         ...(target === 'Container' ? { container: containerSettings(xml) } : {}),
+        ...(target === 'Azure' ? { azure: azureSettingsOf(xml) } : {}),
         settings: {
             configuration: configurationOf(xml),
             targetFramework: property(xml, 'TargetFramework') || undefined,
@@ -158,26 +154,6 @@ export function parseProfile(xml: string, profilePath: string): PublishProfile {
             deleteExistingFiles: isTrue(property(xml, 'DeleteExistingFiles')),
         },
     };
-}
-
-/** Sets a property in the profile (removes it for `undefined`), keeping everything else as it is */
-function setProperty(xml: string, name: string, value: string | undefined): string {
-    const text = withoutComments(xml);
-    const existing = new RegExp(`([ \\t]*)(?:<${name}>[^<]*</${name}>|<${name}\\s*/>)[ \\t]*(\\r?\\n)?`).exec(text);
-    if (existing) {
-        const replacement = value === undefined ? '' : `${existing[1]}<${name}>${escape(value)}</${name}>${existing[2] ?? ''}`;
-        return xml.slice(0, existing.index) + replacement + xml.slice(existing.index + existing[0].length);
-    }
-    if (value === undefined) {
-        return xml;
-    }
-    const groupEnd = /([ \t]*)<\/PropertyGroup>/.exec(text);
-    if (!groupEnd) {
-        throw new Error('The publish profile has no PropertyGroup');
-    }
-    const nl = xml.includes('\r\n') ? '\r\n' : '\n';
-    const sibling = /\n([ \t]*)<\w/.exec(text.slice(text.indexOf('<PropertyGroup')))?.[1] ?? `${groupEnd[1]}  `;
-    return xml.slice(0, groupEnd.index) + `${sibling}<${name}>${escape(value)}</${name}>${nl}` + xml.slice(groupEnd.index);
 }
 
 /** Writes the settings into a profile; options that are off are left out, as Visual Studio does */

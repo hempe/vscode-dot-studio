@@ -5,7 +5,7 @@ import { Solution } from '../../core/Solution';
 import { Mutable, ProjectChild, ProjectNode } from '../../types';
 import { NodeId, NodeIdService, SolutionFolderNodeId } from './nodeIdService';
 import { logger } from '../../core/logger';
-import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION, MSBUILD_PROJECT } from '../../core/contextMenus';
+import { EXECUTABLE_PROJECT, STARTUP_PROJECT, STARTUP_PROJECT_WITH_PROFILES, LIBRARY_PROJECT, STARTUP_LIBRARY, NOT_STARTABLE_PROJECT, STARTUP_NOT_STARTABLE, UNAVAILABLE_PROJECT, UNLOADED_PROJECT, UNSAVED_SOLUTION, MSBUILD_PROJECT } from '../../core/contextMenus';
 import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
 import { ShowAllFiles } from './showAllFiles';
@@ -202,14 +202,14 @@ export class SolutionTreeService {
                         const hasFiles = await projectInstance.hasAnyChildren();
                         itemNode.hasChildren = hasFiles;
                         log.debug(`Project ${project.name} has children: ${hasFiles}`);
+                        // Any project can be the startup project, as in Visual Studio (#135): only one that can start gets its launch items
                         if (itemNode.isStartupProject) {
-                            itemNode.contextValue = hasLaunchProfileChoice(absolutePath)
-                                ? STARTUP_PROJECT_WITH_PROFILES
-                                : STARTUP_PROJECT;
-                        } else if (projectInstance.isExecutable) {
-                            itemNode.contextValue = EXECUTABLE_PROJECT;
-                        } else if (projectInstance.isLibrary) {
-                            itemNode.contextValue = LIBRARY_PROJECT;
+                            itemNode.contextValue = projectInstance.isExecutable
+                                ? hasLaunchProfileChoice(absolutePath) ? STARTUP_PROJECT_WITH_PROFILES : STARTUP_PROJECT
+                                : projectInstance.isLibrary ? STARTUP_LIBRARY : STARTUP_NOT_STARTABLE;
+                        } else {
+                            itemNode.contextValue = projectInstance.isExecutable ? EXECUTABLE_PROJECT
+                                : projectInstance.isLibrary ? LIBRARY_PROJECT : NOT_STARTABLE_PROJECT;
                         }
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;

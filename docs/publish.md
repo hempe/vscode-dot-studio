@@ -6,7 +6,7 @@ Right-click a project > **Publish...** opens the **Publish** tab, like Visual St
 
 Publish profiles are `Properties/PublishProfiles/<Name>.pubxml` files in Visual Studio's format: teammates in Visual Studio see the same profiles, and the ones they made show here. Profiles of older Visual Studio versions name the folder as `PublishUrl`; **Publish** puts the files there too.
 
-- **Without profiles**, the tab starts with **Publish to a folder**: pick the folder (relative to the project or absolute) and **Finish** creates `FolderProfile.pubxml`. **Target** > **Container registry** makes a [container profile](#container-registry) instead.
+- **Without profiles**, the tab starts with **Publish to a folder**: pick the folder (relative to the project or absolute) and **Finish** creates `FolderProfile.pubxml`. **Target** > **Container registry** makes a [container profile](#container-registry) instead, **Target** > **Azure App Service** an [Azure profile](#azure-app-service).
 - **New profile** adds another (`FolderProfile1`, ...). **Rename**, **Delete** and **Open .pubxml** work on the selected profile.
 - Editing a profile changes only the settings you changed; everything else in the file stays.
 
@@ -54,7 +54,7 @@ The profile is written as Visual Studio writes it: `RegistryUrl` for the registr
 
 **Podman** works without Docker: the SDK finds `podman` when `docker` isn't installed, uses `podman login`'s credentials, and an image without a registry goes into Podman's local store.
 
-**Console apps and other non-web projects** need `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` (web and worker projects have it). **Publish** offers to add it to the project file.
+**Console apps and other non-web projects** need `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` with the .NET 8 SDK (web and worker projects have it; with the .NET 10 and 11 SDKs a console app publishes without it). **Publish** offers to add it to the project file.
 
 **Not here:** profiles that build the image from a **Dockerfile** (Visual Studio's *Docker Desktop* container build: `DockerPublish`, or a `ContainerPublishMethod` other than `NetSdk`) need Visual Studio's container tools, which `dotnet publish` can't run. The tab says so; publish them from Visual Studio, or build with `docker build` / `podman build`. Container profiles that deploy to Azure App Service or Container Apps after the push stay with Visual Studio too.
 
@@ -65,15 +65,54 @@ The tab says *Publish failed. See the terminal and the Error List.*; the reason 
 - **The registry refused the sign-in** (`unauthorized`, `denied`, a 401): run the `docker login` / `podman login` / `az acr login` command the tab names in a terminal, then **Publish** again. A token that expired gives the same error.
 - **No Docker or Podman** with an empty **Registry**: the SDK has nowhere to load the image. Install one of them, fill in a registry, or tick **Save as a .tar.gz file instead**.
 - **The base image can't be pulled** (no network, a private base image): the SDK downloads the base image from its registry even for a `.tar.gz`; a private one needs a sign-in to its registry too.
-- **`MSB4057`, a container target that "does not exist in the project"**: the .NET SDK is older than 8.0.200 (`dotnet --version`; `global.json` may pin an older one).
+- **`MSB4057`, a container target that "does not exist in the project"**: the project has no container support: a console app or another non-web project built with the .NET 8 SDK (`dotnet --version`; `global.json` may pin it) without `EnableSdkContainerSupport` (below). Every 8.0 SDK builds images, also to a `.tar.gz` (checked with 8.0.134).
 - **A console app without `EnableSdkContainerSupport`**: **Publish** asks to add it (**Add and Publish**). If the project file can't be changed (read-only, an unusual layout), it says *Could not add EnableSdkContainerSupport to ...*; add `<EnableSdkContainerSupport>true</EnableSdkContainerSupport>` to a `PropertyGroup` by hand.
 - **The form refuses a value:** the registry is a host with an optional port (no `https://`, no path), the image name is lowercase letters, digits and `. _ -` with `/` between parts, a tag is letters, digits and `_ . -` (not first), up to 128 characters.
 
 Nothing here runs `docker` itself: the tab can't show the image list, run the image or log in for you. To run what it built: `docker run -p 8080:8080 <image>` (the .NET 8+ base images listen on port 8080).
 
+## Azure App Service
+
+Publishes the project to an existing App Service app (Windows or Linux), Visual Studio's **Azure > Azure App Service** target. The profiles Visual Studio made for it (**Zip Deploy** for Linux apps, **Web Deploy** for Windows apps, also of a deployment slot or imported from a `.publishsettings` file) show and publish here, and the ones made here open in Visual Studio.
+
+**New profile** > **Target** > **Azure App Service** shows who is signed in, then **Subscription**, **Operating system** (Linux or Windows, as Visual Studio's two entries), **Resource group**, **App** (the subscription's web apps of that system; Function apps and container apps are other targets) and **Configuration**. **Finish** writes the profile as Visual Studio does: `<app> - Zip Deploy.pubxml` for a Linux app (`WebPublishMethod` ZipDeploy, `IsLinux`), `<app> - Web Deploy.pubxml` for a Windows app (`WebPublishMethod` MSDeploy, `MSDeployServiceURL`, `DeployIisAppPath`), both with the app's `ResourceId`, `ResourceGroup`, `PublishProvider` AzureWebSite and `SiteUrlToLaunchAfterPublish`. No user name and no password go into it.
+
+![The Publish tab of Shop.Web with Target: Azure App Service: signed in as alex.morgan@contoso.com (Azure CLI), Subscription Contoso Production, Operating system Linux, Resource group contoso-shop-rg, the App list open with contoso-shop and contoso-shop-staging, Configuration Release](images/publish-azure.png)
+
+**Publish** then:
+
+1. signs in (below);
+2. asks Azure for the app's deploy (Kudu) host and its address, from the profile's `ResourceId` (a profile without one, an imported one, uses its `MSDeployServiceURL` or `DeployIisAppPath`);
+3. builds with `dotnet publish -p:PublishProfile=<Name> -p:WebPublishMethod=FileSystem` into a temporary folder: the profile's configuration, target framework, deployment mode, runtime and its own items count, but its Web Deploy or Zip Deploy step is left to the tab (Web Deploy needs `msdeploy.exe`, which only Windows has, and Zip Deploy the password). The output is in the terminal, errors in the [Error List](error-list.md);
+4. zips the folder and sends it to the app with **zip deploy** (`POST https://<app>.scm.azurewebsites.net/api/zipdeploy?isAsync=true`), then follows the deployment until Azure says it is done (the tab shows *Deploying to shop...* and Azure's progress);
+5. says *Published to https://shop.azurewebsites.net.* with **Open site**, and opens the site like Visual Studio when the profile has `LaunchSiteAfterPublish` (VS Code first asks whether to open a site outside its trusted domains; **Configure Trusted Domains** in that question stops it asking). The temporary folder is deleted.
+
+![The summary of the profile contoso-shop - Zip Deploy after Publish: Published to https://contoso-shop.azurewebsites.net. with Open site, the target Azure App Service (Linux), the app, resource group, subscription and site URL](images/publish-azure-published.png)
+
+**Show all settings** of an Azure profile has Configuration, Target framework, Deployment mode and Target runtime; the app stays as it is (make a new profile for another app).
+
+**Signing in.** No other extension is needed, and no password is stored:
+
+- VS Code's own **Microsoft account** (Accounts menu): the tab uses it when it is already signed in for Azure. The first **Sign in** (or the first **Publish** when nothing else is signed in) asks VS Code to sign in, once.
+- the **Azure CLI**: when `az` is installed and signed in (`az login`), the tab uses its sign-in without asking (`az account get-access-token`, for the profile's subscription).
+
+The tab tries the VS Code account first, then `az`, and asks to sign in only when neither is. The token stays in memory. Deploying needs the **Website Contributor** or **Contributor** role on the app; it works also when the app has basic authentication (publish passwords) turned off, as zip deploy accepts the sign-in itself.
+
+**Web Deploy profiles are zip-deployed.** Visual Studio publishes a Windows app's profile with Web Deploy (`msdeploy.exe`, with the password it keeps encrypted in `.pubxml.user`); the tab sends the same files with zip deploy, which Windows apps take too. What differs: Web Deploy's options in the profile (`SkipExtraFilesOnServer`, `EnableMSDeployBackup`, `EnableMsDeployAppOffline`, `ExcludeApp_Data`) don't apply. Zip deploy deletes the files an earlier zip deploy put there and that are no longer published, but keeps files it didn't put there (such as ones copied by FTP or Web Deploy); App Service restarts the app after the deploy. The summary says *Zip deploy (the profile names Web Deploy, which Visual Studio uses)* for such a profile; Visual Studio still publishes it with Web Deploy.
+
+**Not here yet:** creating a resource group, App Service plan or app (Visual Studio's **Create new**; create the app in the Azure portal or with `az webapp create`), picking a deployment slot in the list (a profile of a slot publishes to it), Azure Functions and container apps, sovereign clouds (Azure China, Government), and subscriptions of a second directory (tenant) through the VS Code account (`az login --tenant <id>` works for them). Microsoft recommends not to commit a `.pubxml` with a subscription id in it to a public repository; Visual Studio writes it there too.
+
+### When an Azure publish fails
+
+- *Not signed in to Azure*: sign in with the Microsoft account VS Code asks for, or run `az login` in a terminal, and **Publish** again.
+- *Azure refused the sign-in*: the sign-in expired or belongs to another directory: `az login` (with `--tenant` for another directory), or sign out of the Microsoft account in VS Code's Accounts menu and publish again.
+- *Azure refused it ... Deploying needs the Website Contributor or Contributor role on the app*: the account can't deploy to that app; ask for the role.
+- *Publish failed. See the terminal and the Error List.*: the build failed; nothing was sent.
+- A failed deployment shows Azure's reason and the address of its log.
+
 ## Other targets
 
-Profiles for Azure App Service, FTP or IIS (made in Visual Studio) are listed with a note but not published yet; publish them from Visual Studio. Visual Studio keeps their passwords encrypted in `.pubxml.user`, which can't be read outside Windows.
+Profiles for FTP or IIS (Web Deploy to a server of your own, made in Visual Studio) are listed with a note but not published yet; publish them from Visual Studio. Visual Studio keeps their passwords encrypted in `.pubxml.user`, which can't be read outside Windows.
 
 ## Pack (class libraries)
 

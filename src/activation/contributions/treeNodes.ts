@@ -1,7 +1,7 @@
 import { registerTreeNodeContributor, TreeNodeContributor } from '../../services/solution/treeNodeContributors';
 import { analyzerNodeContributor } from '../../services/diagnostics/analyzerNodes';
 import { packageNodeContributor } from '../../services/nuget/packageNodes';
-import { grpcNodeContributor } from '../../services/grpc/grpcNodes';
+import { referenceNodeContributor } from '../../services/serviceReferences/referenceNodes';
 import { connectedServicesContributor } from '../../services/serviceReferences/connectedServiceNodes';
 import { testProjectContributor } from '../../services/testing/testProjectMarks';
 import { aspireOrchestrationContributor } from '../../services/aspire/orchestration';
@@ -13,7 +13,8 @@ import { aspireOrchestrationContributor } from '../../services/aspire/orchestrat
 export const treeNodeContributors: Record<string, TreeNodeContributor> = {
     diagnostics: analyzerNodeContributor,
     nuget: packageNodeContributor,
-    grpc: grpcNodeContributor,
+    // gRPC and OpenAPI references under Connected Services
+    'reference-nodes': referenceNodeContributor,
     'service-references': connectedServicesContributor,
     testing: testProjectContributor,
     aspire: aspireOrchestrationContributor,

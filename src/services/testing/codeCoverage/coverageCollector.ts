@@ -1,3 +1,4 @@
+import { platformProperty } from '../../build/configurationManager/configurationManager';
 import * as path from 'path';
 import { VersionUtils } from '../../shared/versionUtils';
 
@@ -78,6 +79,8 @@ export function testingPlatformVersion(packages: AssetsPackages | undefined): st
 export interface VsTestCoverageOptions {
     readonly projectPath: string;
     readonly configuration: string;
+    /** The project's platform (the Configuration Manager's grid); none for Any CPU */
+    readonly platform?: string;
     readonly targetFramework?: string;
     readonly collector: 'coverlet.collector' | 'vstest';
     readonly settingsFile?: string;
@@ -89,7 +92,7 @@ export interface VsTestCoverageOptions {
 /** `dotnet test` of a built VSTest project with coverage, as a team's coverage script runs it; the results also in a TRX file */
 export function vstestCoverageArgs(options: VsTestCoverageOptions): string[] {
     return [
-        'test', options.projectPath, '--no-build', '--configuration', options.configuration,
+        'test', options.projectPath, '--no-build', '--configuration', options.configuration, ...platformProperty(options.platform),
         ...(options.targetFramework ? ['--framework', options.targetFramework] : []),
         '--collect', options.collector === 'coverlet.collector' ? 'XPlat Code Coverage' : 'Code Coverage;Format=Cobertura',
         ...(options.settingsFile ? ['--settings', options.settingsFile] : []),

@@ -12,7 +12,7 @@
 // - `passes(name, fn, { timeout })`: `expect(fn).toPass()` with a timeout, reported as one check.
 // The per-check budget (budgets.json, run-check.mjs) stays the outer net.
 import { expect as playwrightExpect } from '@playwright/test';
-import { check } from './lib.mjs';
+import { check } from './lib/report.mjs';
 
 /** The default timeout of `expect` and `expect.poll` in the checks (ms); `toPass` gets it from `passes` */
 export const DEFAULT_TIMEOUT = 5000;

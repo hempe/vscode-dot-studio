@@ -37,47 +37,28 @@ export const mergeTreeData = (currentData: SolutionData | null, newData: Solutio
 
     buildNodeMap(currentData.projects);
 
-    // Recursively merge nodes, preserving object references where possible
-    const mergeNodes = (newNodes: any[]): any[] => {
-        return newNodes.map(newNode => {
+    // Recursively merge nodes, preserving object references where nothing changed: a node is the current object when its own
+    // properties (e.g. isStartupProject or contextValue after "Set as Startup Project") and all its children are the same, and an
+    // array of children the current array when every child is. The extension sends the whole tree after each change (a project
+    // opened, an evaluation done), and the rows (TreeNode, memoized) render again only where the objects differ (big solutions)
+    const mergeNodes = (newNodes: any[], currentNodes: any[] | undefined): any[] => {
+        const merged = newNodes.map(newNode => {
             const currentNode = currentNodesMap.get(newNode.nodeId);
-
-            if (currentNode) {
-                // Node exists in current tree - preserve the reference unless anything but its children changed
-                // (e.g. isStartupProject or contextValue after "Set as Startup Project")
+            const children = newNode.children ? mergeNodes(newNode.children, currentNode?.children) : undefined;
+            if (currentNode && children === currentNode.children) {
                 const { children: _currentChildren, ...currentProps } = currentNode;
                 const { children: _newChildren, ...newProps } = newNode;
-                const nodeChanged = JSON.stringify(currentProps) !== JSON.stringify(newProps);
-
-                if (!nodeChanged) {
-                    // Node hasn't changed - preserve the current object reference
-                    // But still merge children in case they changed
-                    if (newNode.children) {
-                        return {
-                            ...currentNode,
-                            children: mergeNodes(newNode.children)
-                        };
-                    }
+                if (JSON.stringify(currentProps) === JSON.stringify(newProps)) {
                     return currentNode;
-                } else {
-                    // Node changed - create new object but merge children
-                    return {
-                        ...newNode,
-                        children: newNode.children ? mergeNodes(newNode.children) : undefined
-                    };
                 }
-            } else {
-                // New node - create it but merge any children
-                return {
-                    ...newNode,
-                    children: newNode.children ? mergeNodes(newNode.children) : undefined
-                };
             }
+            return { ...newNode, children };
         });
+        return currentNodes && merged.length === currentNodes.length && merged.every((node, i) => node === currentNodes[i]) ? currentNodes : merged;
     };
 
     // Merge the tree structure
-    const mergedProjects = mergeNodes(newData.projects);
+    const mergedProjects = mergeNodes(newData.projects, currentData.projects);
 
     return {
         ...newData,
@@ -140,16 +121,24 @@ const addTemporaryNodeToTree = (
 // Helper function to remove a temporary node from the tree
 const removeTemporaryNodeFromTree = (solutionData: SolutionData, nodeId: NodeIdString): SolutionData => {
     const nodeIdString = nodeId;
+    // New objects on the way to the removed node, the others kept: the rows are memoized by their node objects
     const removeNodeById = (nodes: any[]): any[] => {
-        return nodes.filter(node => {
+        let changed = false;
+        const kept: any[] = [];
+        for (const node of nodes) {
             if (node.nodeId === nodeIdString && node.isTemporary) {
-                return false; // Remove this temporary node
+                changed = true; // Remove this temporary node
+                continue;
             }
-            if (node.children) {
-                node.children = removeNodeById(node.children);
+            const children = node.children ? removeNodeById(node.children) : node.children;
+            if (children !== node.children) {
+                changed = true;
+                kept.push({ ...node, children });
+            } else {
+                kept.push(node);
             }
-            return true;
-        });
+        }
+        return changed ? kept : nodes;
     };
 
     return {
@@ -241,7 +230,8 @@ export const useVsCodeApi = () => {
         removeTemporaryNode: message => setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId)),
         // Nothing in the tree shows the active file, so an editor switch does not render the tree
         activeFileChanged: () => undefined,
-        diagnostics: message => setMarkers(message.payload.markers),
+        // The markers come with every tree the extension sends: the same ones again keep the object, so no row renders for them
+        diagnostics: message => setMarkers(prev => JSON.stringify(prev) === JSON.stringify(message.payload.markers) ? prev : message.payload.markers),
         iconTheme: message => setIconTheme(message.payload.theme),
     });
 

@@ -4,8 +4,7 @@
  * (src/test/e2e/chain, list-ids.mjs) or written by a scene still in scripts/screenshots/capture.sh, never by both and never by neither.
  *
  * The smoke chapter (0) does not count as a source: it is the runner's own check, never part of a release run (CAPTURE=1 runs the main
- * chapters and side tours); its step 0.8 photographs project-properties.png only to test the capture of a webview until chapter 5 takes
- * the image over.
+ * chapters and side tours).
  */
 import { execFileSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync } from 'fs';
@@ -17,9 +16,7 @@ const CHAIN = join(REPO, 'src/test/e2e/chain');
 const CAPTURE_SH = join(REPO, 'scripts/screenshots/capture.sh');
 
 /** Images no source writes: made by hand, until a chapter's step takes them over (each with the reason) */
-const BY_HAND: Record<string, string> = {
-    'docs/images/tests-missing-runtime.png': 'made by hand (no capture.sh scene); chapter 6 (CM4) gives it a step',
-};
+const BY_HAND: Record<string, string> = {};
 
 interface Capture { chapter: number | string; step: string; file: string }
 

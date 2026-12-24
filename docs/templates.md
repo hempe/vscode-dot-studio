@@ -14,7 +14,7 @@ Like Visual Studio's "Create a new project": run **.NET: Create New Project...**
 
 Right-click the solution or a solution folder > **Add** > **New Project...**: a wizard like Visual Studio's.
 
-1. **Pick a template:** every installed `dotnet new` project template, with search, categories, and the recently used ones first.
+1. **Pick a template:** every installed `dotnet new` project template, with search, categories, and the recently used ones first. A template made for several languages is offered in C# only: F# and Visual Basic projects can't be made here yet ([#195](https://github.com/hempe/vscode-dot-studio/issues/195)); make one with `dotnet new console --language F#` in a terminal and add it with **Add** > **Existing Project...**.
 2. **Name and location:** the location defaults to where the solution's other projects are.
 3. **The template's settings:** framework (preselected from the solution), authentication, HTTPS, controllers, and whatever else the template offers.
 
@@ -26,8 +26,9 @@ More templates: `dotnet new install <package>`, e.g. `dotnet new install Microso
 
 Right-click a project or folder > **Add** > **New Item...** (Ctrl+Shift+A):
 
-- **Built in:** Class, Interface, Record, Enum, Struct, with the namespace of the folder.
+- **Built in, C# projects:** Class, Interface, Record, Enum, Struct, with the namespace of the folder.
 - **Built in, F# projects:** Source File (`.fs`, a module named after the file), Signature File (`.fsi`), Script File (`.fsx`). The project file gets the file's item at the end of the folder in the compile order; Add Above / Add Below on a file put it right above or below that file, see [F# compile order](solution-explorer.md#f-compile-order).
+- **Visual Basic projects** have no built-in items yet ([#195](https://github.com/hempe/vscode-dot-studio/issues/195)): the .NET SDK has no Visual Basic item templates besides the MSTest and NUnit test items, so use **Add** > **New File** for a `.vb` file.
 - **From `dotnet new`:** API controllers, Razor pages and components, test classes, config files (`.gitignore`, `.editorconfig`, `global.json`, ...) and your own item templates, with their settings.
 
 The new file opens in the editor, and the Solution Explorer opens its folder (collapsed ones too) and selects it, as Visual Studio does. **Add** > **New File** creates an empty file instead; **Add** > **Existing Item...** copies files in.

@@ -58,6 +58,8 @@ export interface NuGetState {
     /** The Sources tab (setting shinobi.nuget.packageSources) */
     readonly managedSources: readonly ManagedSource[] | undefined;
     readonly sourcesError: string | undefined;
+    /** The folder Browse... picked for a new source's address (a new object each time, so the same folder picked twice fills it again) */
+    readonly pickedFolder: { readonly path: string } | undefined;
     /** Feeds that answered after a list was read, by lower-case package id: also joined into the lists that come later (until Refresh) */
     readonly lateSources: ReadonlyMap<string, LateSources>;
 
@@ -128,6 +130,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         advisories: {},
         managedSources: undefined,
         sourcesError: undefined,
+        pickedFolder: undefined,
         lateSources: new Map(),
         packageIcons: new Map(),
         requestedIcons: new Set(),
@@ -251,6 +254,8 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 // The dropdown of Browse follows
                 data: { ...state.data, sources: message.payload.sources.filter(source => source.enabled).map(source => ({ name: source.name })) },
             };
+        case 'sourceFolderPicked':
+            return { ...state, pickedFolder: { path: message.payload.path } };
         case 'packageAdvisories':
             return { ...state, advisories: message.payload.advisories };
         case 'packageSourceVersions': {
@@ -272,6 +277,23 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                     consolidatePackages: prev.consolidatePackages && withLateSources(prev.consolidatePackages, late),
                 },
                 selectedPackage: state.selectedPackage ? withLateSources([state.selectedPackage], late)[0] : state.selectedPackage,
+            };
+        }
+        case 'transitiveDetails': {
+            // The lists came without the feeds' details of the transitive packages (they took the longest): here they are
+            const details = new Map(message.payload.packages.map(entry => [entry.id.toLowerCase(), entry] as const));
+            const late = [...state.lateSources.values()];
+            const transitive = state.data.transitivePackages;
+            const withDetails = (entry: LocalNuGetPackage): LocalNuGetPackage => {
+                const found = details.get(entry.id.toLowerCase());
+                return found ? withLateSources([{ ...entry, ...found }], late)[0] : entry;
+            };
+            const selected = state.selectedPackage;
+            const selectedIsTransitive = !!selected && !!transitive?.some(entry => entry.id.toLowerCase() === selected.id.toLowerCase());
+            return {
+                ...state,
+                data: { ...state.data, transitivePackages: transitive?.map(withDetails) ?? transitive },
+                selectedPackage: selected && selectedIsTransitive ? withDetails(selected) : selected,
             };
         }
         case 'packageIcon': {

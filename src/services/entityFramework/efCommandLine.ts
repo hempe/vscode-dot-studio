@@ -135,7 +135,8 @@ const POWERSHELL_SAFE = /^[A-Za-z0-9_\-+=/:.\\%^]+$/;
  */
 export function commandLine(file: string, args: readonly string[], platform: NodeJS.Platform): string {
     if (platform === 'win32') {
-        const quote = (arg: string) => POWERSHELL_SAFE.test(arg) ? arg : `'${arg.replace(/'/g, "''")}'`;
+        // PowerShell takes the typographic single quotes (\u2018 \u2019 \u201A \u201B) as `'` too: doubled as well
+        const quote = (arg: string) => POWERSHELL_SAFE.test(arg) ? arg : `'${arg.replace(/['\u2018\u2019\u201A\u201B]/g, mark => mark + mark)}'`;
         const program = quote(file);
         return [program === file ? file : `& ${program}`, ...args.map(quote)].join(' ');
     }

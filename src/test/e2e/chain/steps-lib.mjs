@@ -236,3 +236,53 @@ export async function frameWith(ctx, pattern, seconds = 60) {
     }, seconds);
     return found;
 }
+
+/**
+ * Type-to-find in the Solution Explorer (as a person navigates, and as capture.sh's tree_select did): types the name and waits until its
+ * row has the focus. The tree joins letters typed within 1 s into one search (SolutionTree.tsx), so a name typed sooner after the one
+ * before first lets that second pass.
+ */
+export async function typeToFind(ctx, tree, name) {
+    const since = Date.now() - (ctx.state.lastTyped ?? 0);
+    if (since < 1100) await new Promise(resolve => setTimeout(resolve, 1100 - since));
+    await ctx.win.keyboard.type(name);
+    ctx.state.lastTyped = Date.now();
+    if (!await ctx.waitFor(async () => await focusedRow(tree) === name, 10, 200)) throw new Error(`type-to-find "${name}" focused ${await focusedRow(tree)}`);
+}
+
+/** The Testing view's rows (VS Code's own view: plain DOM in the window) */
+export const testRows = ctx => ctx.win.locator('.part.sidebar .pane-body .monaco-list-row');
+/** The names of the Testing view's rows on screen: the label without its description and a run's duration (a span of their own) */
+export const testRowNames = ctx => testRows(ctx).evaluateAll(list => list.map(e => {
+    // the row's text without its description; a row without one has its name only (and maybe a run's duration: "1.0ms")
+    const description = e.querySelector('.test-label-description')?.textContent ?? '';
+    const text = e.innerText.replace(/\s+/g, ' ').trim();
+    const name = description ? text.replace(description.replace(/\s+/g, ' ').trim(), '') : text;
+    return name.replace(/\s*\d+(\.\d+)?\s*(ms|s|min)$/, '').trim();
+})).catch(() => []);
+/** The Testing view's row named `name` (the last one on screen of that name), or undefined while none shows */
+export async function testRow(ctx, name) {
+    const at = (await testRowNames(ctx)).lastIndexOf(name);
+    return at < 0 ? undefined : testRows(ctx).nth(at);
+}
+/**
+ * The Testing view collapsed: only the top rows (the projects) stay. Its Collapse All Tests is no command of the palette; the list's own
+ * Collapse All is its key (Ctrl+Left, list.collapseAll) with the list focused
+ */
+export async function collapseTests(ctx) {
+    await ctx.win.locator('.part.sidebar .pane-body .monaco-list').first().focus();
+    await ctx.win.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Control+ArrowLeft');
+    const collapsed = () => testRows(ctx).evaluateAll(list => list.every(e => e.getAttribute('aria-level') === '1')).catch(() => false);
+    if (!await ctx.waitFor(collapsed, 10, 200)) throw new Error(`Collapse All Tests left ${json(await testRowNames(ctx))}`);
+}
+/** Opens the Testing view's rows of `names` in turn (each a child of the one before) */
+export async function expandTests(ctx, names) {
+    for (const name of names) {
+        let row;
+        if (!await ctx.waitFor(async () => !!(row = await testRow(ctx, name)), 30, 300)) throw new Error(`no row ${name} in the Testing view: ${json(await testRowNames(ctx))}`);
+        if (await row.getAttribute('aria-expanded') === 'false') {
+            await row.click();
+            await ctx.waitFor(async () => await (await testRow(ctx, name))?.getAttribute('aria-expanded') === 'true', 10, 200);
+        }
+    }
+}

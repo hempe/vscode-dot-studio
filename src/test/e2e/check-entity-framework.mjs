@@ -10,7 +10,7 @@
 // - dotnet-ef 9 in the tool manifest (put there by the check): the note that the project uses EF Core 10; Update to 10.x writes 10.x
 // - the library without a startup project: Run says to pick one; picking Shop.Web in the form lists the DbContexts again, the command line
 //   shows --startup-project, Run adds the migration (the files appear, the terminal ran the line the form showed)
-// - Add Migration on Shop.Web: the command line follows the DbContext picked (--context), Run adds it; opened again, the form has the
+// - Add Migration on Shop.Web: the command line follows the DbContext picked (--context), Run adds it and the new migration opens, not its Designer file (#157); opened again, the form has the
 //   DbContext and the startup project used last
 // - Update Database... (last migration: no question, the .db file exists); Remove Last Migration...: EF's message on an applied migration,
 //   an unapplied one goes; the solution builds with the migrations
@@ -27,7 +27,7 @@ import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalText, isolateHome, sh, settle, part, check,
-    DOTNET_IN_TERMINAL,
+    DOTNET_IN_TERMINAL, samePath, editorTabs,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -130,7 +130,7 @@ try {
         await form.locator('#name').fill('1Orders');
         check('a name starting with a digit is refused, Run stays disabled', await runButton(form).isDisabled());
         await form.locator('#name').fill('AddOrders');
-        await checkEventually('a class name is taken', () => runButton(form).isEnabled());
+        await checkEventually('a class name is taken', () => runButton(form).isEnabled({ timeout: 1000 }));
         await form.getByRole('button', { name: 'Cancel', exact: true }).click();
         await closed('Add Migration: Shop\\.Web', 15);
         check('Cancel: no migration', migrations().length === 0, JSON.stringify(migrations()));
@@ -211,6 +211,11 @@ try {
         await until(taskEnded, 60);
         const text = await terminal();
         check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+        // Like Visual Studio's Add-Migration (#157): the new migration opens, not its Designer file
+        await checkEventually('the new migration opens in the editor (the active tab), not its .Designer.cs',
+            async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim(),
+            tab => tab === migrationFile('Initial'), { timeout: 30000 });
+        check('no tab of the Designer file', !(await editorTabs(win)).some(t => /\.Designer\.cs$/.test(t)), JSON.stringify(await editorTabs(win)));
 
         const again = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
         await contextsListed(again);
@@ -378,8 +383,11 @@ try {
         const runtimes = await form.getByRole('option').allInnerTexts();
         check('and the usual ones', runtimes.includes('linux-x64') && runtimes.includes('win-x64'), JSON.stringify(runtimes));
         await win.keyboard.press('Escape');
-        check('not self-contained; the file next to the solution', !await form.locator('#selfContained').isChecked() && (await form.locator('#output').inputValue()).replace(/\\/g, '/') === bundle.replace(/\\/g, '/'),
-            await form.locator('#output').inputValue());
+        // the form shows VS Code's path (c:\... on Windows), node's is C:\...: samePath ignores the drive letter's case
+        const selfContained = await form.locator('#selfContained').isChecked();
+        const output = await form.locator('#output').inputValue();
+        check('not self-contained; the file next to the solution', !selfContained && samePath(output.replace(/\\/g, '/'), bundle.replace(/\\/g, '/')),
+            `selfContained=${selfContained}, ${output} vs ${bundle}`);
         if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
         const recorded = recordTerminal();
         await runButton(form).click();
@@ -400,7 +408,7 @@ try {
         await contextsListed(form);
         check('the folder: CompiledModels to start with', await form.locator('#outputDir').inputValue() === 'CompiledModels', await form.locator('#outputDir').inputValue());
         await form.locator('#outputDir').fill('../Outside');
-        await checkEventually('a folder outside the project is refused, Run waits', async () => /Enter a folder inside the project/.test(await formText(form)) && await runButton(form).isDisabled(), Boolean, { timeout: 10000 });
+        await checkEventually('a folder outside the project is refused, Run waits', async () => /Enter a folder inside the project/.test(await formText(form)) && await runButton(form).isDisabled({ timeout: 1000 }), Boolean, { timeout: 10000 });
         await form.locator('#outputDir').fill('Compiled');
         await form.locator('#namespace').fill('Shop.Web.Compiled');
         if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
@@ -431,7 +439,7 @@ try {
         await ask?.press('Cancel');
         await win.waitForTimeout(3000); // deliberate: after Cancel nothing may drop the database; a wrongly started drop would delete it within this
         check('Cancel keeps it', existsSync(db));
-        await checkEventually('and the form stays, Run usable again', () => runButton(form).isEnabled(), Boolean, { timeout: 10000 });
+        await checkEventually('and the form stays, Run usable again', () => runButton(form).isEnabled({ timeout: 1000 }), Boolean, { timeout: 10000 });
         await runButton(form).click();
         const again = await modal(win, 180);
         const recorded = recordTerminal();

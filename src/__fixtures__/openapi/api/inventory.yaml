@@ -1,0 +1,26 @@
+openapi: 3.0.1
+info:
+  title: Inventory
+  version: v1
+paths:
+  /items:
+    get:
+      operationId: ListItems
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        sku:
+          type: string
+        count:
+          type: integer

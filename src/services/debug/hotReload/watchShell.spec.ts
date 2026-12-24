@@ -97,6 +97,12 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
             expect(script).toContain(`& 'dotnet' @('watch', 'run', '--project', 'C:\\src\\Bob''s App\\Shop.Web.csproj', '-property:Platform=x64')`);
         });
 
+        it('typographic single quotes (which PowerShell also ends a quoted string with) are doubled too: a profile name cannot run code', () => {
+            // A launch profile named in a cloned repository's launchSettings.json; PowerShell takes \u2018 \u2019 \u201A \u201B as '
+            const hostile = watchShell('win32', 'dotnet', ['watch', '--launch-profile', 'x\u2019); calc; (\u2018\u201A\u201B'], 'failed {0}');
+            expect(decoded(hostile.shellArgs)).toContain("@('watch', '--launch-profile', 'x\u2019\u2019); calc; (\u2018\u2018\u201A\u201A\u201B\u201B')");
+        });
+
         it('after a non-zero exit other than Ctrl+C (0xC000013A) says the message with the code and waits for a key, then passes the code on', () => {
             expect(script).toContain('$code = $LASTEXITCODE');
             expect(script).toContain('$code -ne 0 -and $code -ne -1073741510');

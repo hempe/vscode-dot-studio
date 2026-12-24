@@ -53,6 +53,8 @@ export declare type AddSourceCmd = {
 }
 export declare type RemoveSourceCmd = { readonly type: 'removeSource', readonly payload: { readonly name: string } }
 export declare type SetSourceEnabledCmd = { readonly type: 'setSourceEnabled', readonly payload: { readonly name: string, readonly enabled: boolean } }
+/** Browse... next to the address: a folder picker on the host (answered with `sourceFolderPicked`) */
+export declare type PickSourceFolderCmd = { readonly type: 'pickSourceFolder' }
 
 /** The refresh button: the caches of the feeds are dropped and everything is read again */
 export declare type RefreshNuGetCmd = {
@@ -123,7 +125,8 @@ export declare type NuGetSourcesCmd =
     GetSourcesCmd |
     AddSourceCmd |
     RemoveSourceCmd |
-    SetSourceEnabledCmd;
+    SetSourceEnabledCmd |
+    PickSourceFolderCmd;
 
 /** What the NuGet manager's webview sends (`NuGetCustomEditorProvider` handles every type) */
 export declare type NuGetBackendCmd =
@@ -169,6 +172,7 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     addSource: { payload: is.object<AddSourceCmd['payload']>({ name: is.string, url: is.string, location: is.optional(is.literal('user', 'solution')) }) },
     removeSource: { payload: is.object<RemoveSourceCmd['payload']>({ name: is.string }) },
     setSourceEnabled: { payload: is.object<SetSourceEnabledCmd['payload']>({ name: is.string, enabled: is.boolean }) },
+    pickSourceFolder: {},
 };
 
 // What the page is sent
@@ -215,6 +219,20 @@ export declare type PackageSourceVersionsCmd = {
     readonly payload: {
         readonly packages: readonly LateSources[]
     }
+}
+
+/** The feeds' details (description, authors, versions) of the transitive packages the last lists were sent without */
+export declare type TransitiveDetailsCmd = {
+    readonly type: 'transitiveDetails',
+    readonly payload: {
+        readonly packages: readonly LocalNuGetPackage[]
+    }
+}
+
+/** The folder picked with Browse... on the Sources tab, for the address of a new source */
+export declare type SourceFolderPickedCmd = {
+    readonly type: 'sourceFolderPicked',
+    readonly payload: { readonly path: string }
 }
 
 export declare type PackageSourcesCmd = {
@@ -320,4 +338,6 @@ export declare type NuGetUiCmd =
     DependencyPathsCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
-    PackageSourcesCmd;
+    TransitiveDetailsCmd |
+    PackageSourcesCmd |
+    SourceFolderPickedCmd;

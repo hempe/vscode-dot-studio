@@ -15,6 +15,7 @@ import { NuGetCredentialManager } from './nugetCredentialManager';
 import { errorReason } from '../../core/errorReason';
 import { LookupCache } from './lookupCache';
 import { cacheGeneration, onNuGetCachesInvalidated } from './nugetCaches';
+import { clearFolderCaches, folderPackageDetails, localSourcePath } from './localFolderSource';
 
 const log = logger('NuGetV3Service');
 
@@ -299,8 +300,13 @@ export class NuGetV3Service {
     /** The package from one source: null when the source does not have it (or no answer, then `outcomeOf` says why) */
     private static async getDetailsFromSource(packageId: string, packageSource: PackageSource, outcomeOf: Map<PackageSource, string>): Promise<NuGetPackage | null> {
         {
-            // A folder of packages has no registration service: skipping it saves three tries and their waits
-            if (!packageSource.enabled || packageSource.isLocal) return null;
+            if (!packageSource.enabled) return null;
+            if (packageSource.isLocal) {
+                // A folder of packages: the nuspecs of its files, read from disk (no registration service, no retries)
+                const details = await folderPackageDetails(localSourcePath(packageSource.url) ?? packageSource.url, packageId);
+                if (!details) outcomeOf.set(packageSource, 'not found');
+                return details;
+            }
             const accessToken = await NuGetCredentialManager.getSourceToken(packageSource);
             let outcome = 'no answer';
 
@@ -709,3 +715,5 @@ export class NuGetV3Service {
 
 // The requests (memory and disk) go with the other NuGet caches on Refresh and source edits
 onNuGetCachesInvalidated(() => NuGetV3Service.clearRequests());
+// A folder source's listing (a package dropped into it shows after Refresh; a package file is read again only when it changed)
+onNuGetCachesInvalidated(() => clearFolderCaches({ keepPackages: true }));

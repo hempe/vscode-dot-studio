@@ -37,7 +37,7 @@ export const App: React.FC = () => {
         () => initialNuGetState(document.getElementById('root')?.dataset.includePrerelease === 'true'));
     const {
         data, searchTerm, hasSearched, loading, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
-        activeTab, advisories, managedSources, sourcesError, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
+        activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
         selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
         packageReadmes, requestedReadmes, listSource,
     } = state;
@@ -130,8 +130,10 @@ export const App: React.FC = () => {
         searchResults: toReducer,
         error: toReducer,
         packageSources: toReducer,
+        sourceFolderPicked: toReducer,
         packageAdvisories: toReducer,
         packageSourceVersions: toReducer,
+        transitiveDetails: toReducer,
         packageIcon: toReducer,
         packageReadme: toReducer,
         installComplete: toReducer,
@@ -241,6 +243,10 @@ export const App: React.FC = () => {
 
     // Helper function to get package icon URL
     const getPackageIconUrl = (pkg: LocalNuGetPackage): string => {
+        // A package of a local folder source carries the icon read from the .nupkg
+        if (pkg.iconUrl?.startsWith('data:image/')) {
+            return pkg.iconUrl;
+        }
         const packageKey = pkg.id.toLowerCase();
         return packageIcons.get(packageKey) || '';
     };
@@ -253,6 +259,8 @@ export const App: React.FC = () => {
         if (packageIcons.has(packageKey) ||
             requestedIcons.has(packageKey) ||
             failedIcons.has(packageKey) ||
+            // a folder source's package has its own icon (or none): never nuget.org's of the same id
+            pkg.folderSource ||
             !isNuGetOrgPackage(pkg)) {
             return;
         }
@@ -276,7 +284,8 @@ export const App: React.FC = () => {
         // Skip if we already have the README or already requested it
         if (packageReadmes.has(packageKey) ||
             requestedReadmes.has(packageKey) ||
-            !isNuGetOrgPackage(pkg)) {
+            // a folder source's package: the host reads the README from the .nupkg
+            !(isNuGetOrgPackage(pkg) || pkg.folderSource)) {
             return;
         }
 
@@ -662,7 +671,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredPackages}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No packages installed')}
                     loadingMessage={t('Loading installed packages...')}
                     selectedIndex={selectedIndex}
@@ -768,8 +778,9 @@ export const App: React.FC = () => {
                         {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {/* wraps as on Installed: a narrow editor or a long feed name moves Select all to the next line instead of past the edge */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         {listSourceSelect}
                         <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
                     {refreshButton}
@@ -799,7 +810,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredUpdates}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No updates available')}
                     loadingMessage={t('Checking for updates...')}
                     selectedIndex={selectedIndex}
@@ -997,7 +1009,7 @@ export const App: React.FC = () => {
                         {selectedConsolidateCount > 0 ? t('Consolidate ({0})', selectedConsolidateCount) : t('Consolidate')}
                     </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
                     {listSourceSelect}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Checkbox
@@ -1067,6 +1079,8 @@ export const App: React.FC = () => {
             onAdd={(name, url, location) => sendToNuGetBackend({ type: 'addSource', payload: { name, url, location } })}
             onRemove={name => sendToNuGetBackend({ type: 'removeSource', payload: { name } })}
             onSetEnabled={(name, enabled) => sendToNuGetBackend({ type: 'setSourceEnabled', payload: { name, enabled } })}
+            onPickFolder={() => sendToNuGetBackend({ type: 'pickSourceFolder' })}
+            pickedFolder={pickedFolder}
         />
     );
 

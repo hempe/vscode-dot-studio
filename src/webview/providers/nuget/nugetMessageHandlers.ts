@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Settings } from '../../../services/shared/settings';
 import { addSource, listManagedSources, removeSource, setSourceEnabled, sourceProblem } from '../../../services/nuget/sourceManagement';
-import { NuGetManagerService } from '../../../services/nuget/nugetManagerService';
+import { NuGetDataOptions, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
 import { LocalNuGetPackage } from '../../../types/nuget';
@@ -73,12 +73,27 @@ export async function handleSources(message: NuGetSourcesCmd, webview: vscode.We
     sendToNuGetUi(webview, { type: 'packageSources', payload: { sources: await listManagedSources().catch(() => []), error } });
 }
 
+/** Browse... on the Sources tab: a folder as the address of a new source (only with the setting) */
+export async function pickSourceFolder(webview: vscode.Webview): Promise<void> {
+    if (!Settings.nugetPackageSources()) {
+        return;
+    }
+    const picked = await vscode.window.showOpenDialog({
+        canSelectFolders: true, canSelectFiles: false, canSelectMany: false,
+        title: t('Folder of NuGet packages'), openLabel: t('Use as Package Source'),
+    });
+    if (picked?.[0]) {
+        sendToNuGetUi(webview, { type: 'sourceFolderPicked', payload: { path: picked[0].fsPath } });
+    }
+}
+
 /**
  * Get NuGet data based on context (project vs solution)
  */
 export async function getNuGetData(
     context: { type: 'project' | 'solution', target: string } | null | undefined,
-    includePrerelease: boolean): Promise<NuGetViewData> {
+    includePrerelease: boolean,
+    options: NuGetDataOptions = {}): Promise<NuGetViewData> {
     if (!context) {
         return {
             projects: [],
@@ -93,7 +108,7 @@ export async function getNuGetData(
 
         if (context.type === 'solution') {
             // Return solution-wide NuGet data
-            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
+            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, options);
             return {
                 updatesAvailable: solutionData.outdatedPackages,
                 installedPackages: solutionData.installedPackages?.map(x => ({
@@ -107,7 +122,7 @@ export async function getNuGetData(
             };
         } else {
             // Return project-specific NuGet data
-            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease);
+            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease, options);
             return {
                 updatesAvailable: projectData.outdatedPackages,
                 installedPackages: projectData.installedPackages?.map(x => ({
@@ -161,7 +176,8 @@ export async function handleGetConsolidatePackages(
     try {
         if (context.type === 'solution') {
             // Lazy load consolidation data
-            const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
+            // Only its consolidate list is used: the transitive packages' details from the feeds are not waited for
+            const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, { transitiveDetails: false });
             sendToNuGetUi(webview, {
                 type: 'consolidatePackages',
                 payload: {
@@ -514,8 +530,16 @@ export async function getPackageIcon(packageId: string, version: string, webview
  */
 export async function getPackageReadme(packageId: string, version: string, webview: vscode.Webview): Promise<void> {
     try {
-        // Use direct NuGet README URL, when nuget.org is a source at all
-        const readmeUrl = !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/readme`;
+        // A package of a local folder source: its README from the .nupkg (the webview fetches it like nuget.org's)
+        let fromFolder: string | undefined;
+        try {
+            fromFolder = await NuGetManagerService.folderReadme(packageId, version);
+        } catch (error) {
+            log.debug(`README of ${packageId}@${version} from the folder sources: ${errorReason(error)}`);
+        }
+        // Otherwise nuget.org's README URL, when nuget.org is a source at all
+        const readmeUrl = fromFolder !== undefined ? `data:text/markdown;charset=utf-8;base64,${Buffer.from(fromFolder, 'utf8').toString('base64')}`
+            : !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/readme`;
 
         sendToNuGetUi(webview, {
             type: 'packageReadme',

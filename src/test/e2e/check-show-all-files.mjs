@@ -4,7 +4,7 @@
 // carried over to another solution opened with Open Solution...
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, runCommand, pickQuick } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, runCommand, pickQuick, solutionToolbar } from './lib.mjs';
 import { expect, verify, checkEventually } from './expect.mjs';
 
 const csprojPath = join(import.meta.dirname, '../../../scripts/screenshots/sample/src/Shop.Core/Shop.Core.csproj');
@@ -20,22 +20,25 @@ const ws = prepareWorkspace({}, {
 let { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
-    const button = tree.getByRole('button', { name: 'Show All Files' });
+    // The button in the toolbar's row, or in its `...` menu on a narrow side bar (#141)
+    const toolbar = solutionToolbar(win, tree);
+    const pressed = () => toolbar.pressed('Show All Files');
+    const click = () => toolbar.click('Show All Files');
     const row = n => tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${n}"]`) }).first();
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
     await verify('the linked file shows under Links', () => expect(row('Links')).not.toHaveCount(0));
-    await verify('the button starts unpressed', () => expect(button).toHaveAttribute('aria-pressed', 'false'));
+    await checkEventually('the button starts unpressed', pressed, state => state === 'false');
     check('Old is hidden', await row('Old').count() === 0);
     check('bin and obj are hidden', await row('bin').count() === 0 && await row('obj').count() === 0);
 
-    await button.click();
-    await verify('pressed after a click', () => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    await click();
+    await checkEventually('pressed after a click', pressed, state => state === 'true');
     const classes = n => row(n).evaluate(e => e.className, undefined, { timeout: 2000 }).catch(() => '');
     await checkEventually('Old shows, greyed out', () => classes('Old'), className => /\bexcluded\b/.test(className));
     await checkEventually('bin and obj show', async () => await row('bin').count() > 0 && await row('obj').count() > 0);
 
-    await button.click();
-    await checkEventually('off again: Old is hidden', async () => await row('Old').count() === 0 && await button.getAttribute('aria-pressed') === 'false');
+    await click();
+    await checkEventually('off again: Old is hidden', async () => await row('Old').count() === 0 && await pressed() === 'false');
 
     await part('link badge', async () => {
         await expandPath(win, tree, ['Links']);
@@ -48,18 +51,18 @@ try {
     });
 
     // On, then VS Code closed and started again on the same profile and folder
-    await button.click();
-    await verify('on again before the reload', () => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    await click();
+    await checkEventually('on again before the reload', pressed, state => state === 'true');
 } finally { await app.close(); }
 
 await part('after a reload', async () => {
     ({ app, win } = await launch(ws));
     try {
         const tree = await openSolutionExplorer(win);
-        const button = tree.getByRole('button', { name: 'Show All Files' });
+        const pressed = () => solutionToolbar(win, tree).pressed('Show All Files');
         const row = n => tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${n}"]`) }).first();
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core']);
-        await verify('after a reload the button is still pressed', () => expect(button).toHaveAttribute('aria-pressed', 'true'));
+        await checkEventually('after a reload the button is still pressed', pressed, state => state === 'true');
         // The project's rows come after the reload's other work: a busy machine shows Old a while after the button (Windows, run
         // 50408482202: not there 1 s after the button read pressed, there when the check ended)
         const greyedOld = async () => await row('Old').count() > 0 && /\bexcluded\b/.test(await row('Old').evaluate(e => e.className).catch(() => ''));
@@ -81,8 +84,8 @@ await part('after a reload', async () => {
             return root();
         };
         check('Open Solution... switches to Other', await openSolution('Other') === 'Other');
-        await verify('the button is unpressed for Other (not carried over)', () => expect(button).toHaveAttribute('aria-pressed', 'false'));
+        await checkEventually('the button is unpressed for Other (not carried over)', pressed, state => state === 'false');
         check('back on Contoso', await openSolution('Contoso') === 'Contoso');
-        await verify('the button is pressed again for Contoso', () => expect(button).toHaveAttribute('aria-pressed', 'true'));
+        await checkEventually('the button is pressed again for Contoso', pressed, state => state === 'true');
     } finally { await app.close(); }
 });

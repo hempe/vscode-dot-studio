@@ -6,6 +6,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { t } from '../../core/i18n';
 import { logger as loggerFn } from '../../core/logger';
+import { errorReason } from '../../core/errorReason';
 import { HTTP_LANGUAGE, isRequestDocument, parseHttpFile, requestAt, RESPONSE_SCHEME } from './httpFile';
 import { dynamicVariable } from './dynamicVariables';
 import { allVariableNames, environmentNames, environmentValues, findProjectFolder, flattenSecrets, loadEnvironments, parseDotenv, SecretReference, userSecretsFile, userSecretsIdOf } from './environments';
@@ -23,6 +24,8 @@ const NO_ENVIRONMENT = '';
 export interface HttpClientFeature {
     sendRequest(uri?: vscode.Uri, line?: number): Promise<void>;
     selectEnvironment(): Promise<void>;
+    /** The "Send request" lens above each request (none on a response tab) */
+    provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[];
 }
 
 export function activateHttpClient(context: vscode.ExtensionContext): HttpClientFeature {
@@ -173,7 +176,8 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
                     return;
                 }
                 logger.warn(`${sent.method} ${sent.url} failed:`, error);
-                const reason = error instanceof Error ? error.message : String(error);
+                // A refused connection to localhost (tried on ::1 and 127.0.0.1) is an AggregateError without a message of its own
+                const reason = errorReason(error);
                 await showResponse(document.uri, `# ${sent.method} ${sent.url}\n# ${t('No response: {0}', reason)}\n`);
             }
         });
@@ -197,6 +201,15 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         }
     };
 
+    // entry.ts registers the provider at activation (a stand-in that loads this code and asks here): registered only after the load,
+    // the first .http file of a window sometimes got no lenses (#182)
+    const provideCodeLenses = (document: vscode.TextDocument): vscode.CodeLens[] => document.uri.scheme === RESPONSE_SCHEME ? [] : parseHttpFile(document.getText()).requests.map(request =>
+        new vscode.CodeLens(new vscode.Range(request.line, 0, request.line, 0), {
+            title: t('Send request'),
+            command: 'shinobi.http.sendRequest',
+            arguments: [document.uri, request.line],
+        }));
+
     context.subscriptions.push(
         diagnostics,
         environmentStatus,
@@ -204,14 +217,6 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         vscode.workspace.registerTextDocumentContentProvider(RESPONSE_SCHEME, {
             onDidChange: responseChanged.event,
             provideTextDocumentContent: uri => responses.get(uri.toString()) ?? '',
-        }),
-        vscode.languages.registerCodeLensProvider({ language: HTTP_LANGUAGE }, {
-            provideCodeLenses: document => document.uri.scheme === RESPONSE_SCHEME ? [] : parseHttpFile(document.getText()).requests.map(request =>
-                new vscode.CodeLens(new vscode.Range(request.line, 0, request.line, 0), {
-                    title: t('Send request'),
-                    command: 'shinobi.http.sendRequest',
-                    arguments: [document.uri, request.line],
-                })),
         }),
         vscode.window.onDidChangeActiveTextEditor(updateStatus),
         vscode.workspace.onDidOpenTextDocument(updateDiagnostics),
@@ -236,5 +241,5 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         show: (message, ...buttons) => Promise.resolve(vscode.window.showInformationMessage(message, ...buttons)),
         openExtension: async id => { await vscode.commands.executeCommand('extension.open', id); },
     });
-    return { sendRequest: send, selectEnvironment };
+    return { sendRequest: send, selectEnvironment, provideCodeLenses };
 }

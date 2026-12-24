@@ -35,7 +35,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
     const { app, win } = await launch(ws);
     try {
         const tree = await openSolutionExplorer(win);
-        const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+        const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
         await expandPath(win, tree, ['Contoso', 'src']);
         await settle(win, tree);
 
@@ -159,7 +159,7 @@ const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
                 check(`the NuGet manager opens for ${project}`, !!manager);
                 if (!manager) continue;
                 await manager.getByRole('tab', { name: 'Installed', exact: true }).click();
-                const loaded = await until(async () => /Top-level packages \(\d+\)|No packages/i.test(await manager.locator('body').innerText()), 60);
+                const loaded = await until(async () => /Top-level packages \(\d+\)|No packages/i.test(await manager.locator('body').innerText({ timeout: 1000 })), 60);
                 check(`and lists ${project}'s installed packages (none)`, loaded, (await manager.locator('body').innerText()).slice(0, 300));
                 const tabs = (await win.locator('.tabs-container .tab .label-name').allTextContents()).join(' | ');
                 check(`its tab names ${project}`, tabs.includes(project), tabs);

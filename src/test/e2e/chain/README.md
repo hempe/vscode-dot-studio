@@ -31,6 +31,7 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_OUT` | where `summary.json`, failure screenshots and logs go (default a new `<tmp>/shinobi-chain-out-*`) |
 | `CHAIN_SCENARIO_DIR` | another folder with `scenario/` and `side/` (the runner's own tests of `START=`) |
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
+| `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 
 The output has one line per event: `CHAPTER`, `STEP`, `PASS`/`FAIL`/`NOT RUN` per assertion, `RESET`, `RESTART`, `RESTORE`,
 `CHECKPOINT`, then `SUMMARY` and the path of `summary.json` (step, assertion, result, seconds, detail, screenshot). The exit code is 1
@@ -60,7 +61,8 @@ export default {
 ```
 
 - Fixtures (`runner/fixtures.mjs`): `empty` (a folder Start), `contoso` (the sample), and for side tours that need a folder of their
-  own `any-project-types`, `fsharp-order` and `shop-folder` (Shop.Core and Shop.Web without a solution). The folder's name is the one
+  own `any-project-types`, `fsharp-order`, `shop-folder` (Shop.Core and Shop.Web without a solution), `entity-framework-6`,
+  `code-coverage` and `test-frameworks`. The folder's name is the one
   capture.sh used (it shows in the title bar and the images). Build outputs are never part of a mark (`.git/info/exclude`).
 - Helpers the chapters share (rows, Collapse All, capture.sh's start of a scene, Quick Open) are in `steps-lib.mjs`, through `ctx` only.
 - IDs: steps `<chapter>.<n>`, side tours `S-<name>.<n>`, assertions `<step>/<slug>`. Never renumber; a deleted ID is not reused.
@@ -202,7 +204,7 @@ CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=3,7 PW_DISPLAY=97 PW_BUDG
 `scenario/04-nuget.mjs` and `scenario/08-web-and-data.mjs` start from chapter 2's checkpoint with the C# extension and nuget.org, each
 with a HOME of its own (`launch: { ownHome: true }`, `ownHomeEnv` in `runner/fixtures.mjs`): VS Code, its terminals and the commands a
 step runs (`homeEnv`/`runIn` in `steps-lib.mjs`) never read the user's NuGet.Config, so the NuGet manager lists nuget.org only; the
-packages folder (`<tmp>/shinobi-chain-nuget-packages`) is shared by the runs. Chapter 4 carries dependencies.png (4.2), nuget.gif (4.3),
+packages folder (`CHAIN_NUGET_PACKAGES`, default `/var/tmp/shinobi-chain-nuget-packages`) is shared by the runs. Chapter 4 carries dependencies.png (4.2), nuget.gif (4.3),
 nuget-block-updates.png (4.4), the site's nuget.png (4.5), nuget-in-project-files.gif (4.7), the site's csproj.gif (4.8),
 dotnet-tools.png (4.10), convert-cpm.gif (4.11) and central-packages.gif (4.14); chapter 8 publish.png (8.2), publish-container.png
 (8.3), resx-editor.png (8.4), http-files.png (8.5, Shop.Api outside VS Code on port 5280), scaffolding.png (8.7), grpc.gif (8.8, the
@@ -217,6 +219,25 @@ versions nuget.org offers change, so the NuGet images change with them. A releas
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=4,7,8,S-ef6 PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
 
+## Chapters 5, 6 and 9 (CM4)
+
+`scenario/05-project-settings.mjs`, `scenario/06-tests.mjs` and `scenario/09-refactorings.mjs` start from chapter 2's checkpoint with the
+C# extension (6 and 9 with a HOME of their own). Chapter 5 carries project-properties.png (5.2), build-events.png (5.3), the site's
+properties.png (5.4) and options.png (5.8): the Directory.Build.props and build events of those images are written by detour steps, so
+the workspace is the plain sample again after each. Chapter 6 carries tests.png (6.2) and the site's tests.gif (6.4). Chapter 9 runs
+Code Cleanup and the refactorings of the Ctrl+. menu on Contoso (the checks used the refactorings fixture, the images show Contoso):
+code-cleanup.gif (9.3), change-signature.gif (9.5), extract-class.gif (9.7), extract-superclass.gif (9.9), extract-interface.gif
+(9.11), pull-members-up.gif (9.13), move-type-to-namespace.gif (9.15), extract-partial.gif (9.17), push-members-down.gif (9.19),
+use-base-type.gif (9.21), convert-abstract-class.gif (9.23) and the site's refactor.gif (9.25). Each GIF has a setup step before it
+(the sample's C# files back, the scene's own version of a file, the file open with the cursor on the name) and is a detour itself. The
+side tours `side/code-coverage.mjs` (fixture `code-coverage`, the folder Coverage) carry code-coverage.gif and the site's coverage.png,
+`side/test-frameworks.mjs` (fixture `test-frameworks`) tests-missing-runtime.png: MSTestMtp gets net9.0, whose runtime is not installed
+here (where it is, the step makes the built project ask for .NET 99.0, and the image would show that). A release run of these:
+
+```bash
+CAPTURE=1 CHAPTERS=5,6,9,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
+```
+
 ## The smoke chapter
 
 `scenario/00-smoke.mjs` is the runner's own check on Contoso (`scripts/screenshots/sample`): the tree shows the solution and its
@@ -226,5 +247,5 @@ unsaved editor, a process in a terminal) and fails on purpose; 0.5 checks that t
 `0.6/run`, the budget used up), one `RESET` that kills the terminal's shell and the sleeper, one `RESTART`, and every assertion of
 0.5 and 0.7 passing.
 
-Step 0.8 is the captures' own check of a webview: `project-properties.png` (the Build page with a value from Directory.Build.props, a
-detour). CM0's 0.9-0.11 (context-menu.png, solution-explorer.gif) moved to chapter 2 (2.8-2.10).
+CM0's captures moved to the chapters that own their images: 0.8 (project-properties.png) to chapter 5 (5.2), 0.9-0.11
+(context-menu.png, solution-explorer.gif) to chapter 2 (2.8-2.10).

@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, rowsNamed, contextMenu, contextMenuOn, menuLabels, modal, waitForToast, clearToasts, sh, part, settle, check,
-    runAndFetch,
+    runAndFetch, solutionToolbar,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -74,7 +74,6 @@ const coreProj = 'src/Shop.Core/Shop.Core.csproj', webProj = 'src/Shop.Web/Shop.
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
-    const showAll = tree.getByRole('button', { name: 'Show All Files' });
     const until = async (fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
     const greyed = async name => /\bexcluded\b/.test(await rowByName(tree, name).evaluate(e => e.className, undefined, { timeout: 2000 }).catch(() => ''));
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Exclude']);
@@ -86,7 +85,7 @@ try {
         check('Exclude on A.cs writes <Compile Remove="Exclude\\A.cs" />', await until(() => /<Compile Remove="Exclude\\A\.cs" \/>/.test(read(coreProj))), read(coreProj));
         check('the rest of the project file is unchanged (lines kept)', before.split('\n').filter(l => l.trim()).every(l => read(coreProj).includes(l)));
         check('A.cs leaves the tree', await until(async () => !await rowInfo(tree, 'A.cs')));
-        await showAll.click();
+        await solutionToolbar(win, tree).click('Show All Files'); // in the row or its ... menu (#141)
         check('with Show All Files it shows greyed out', await until(async () => !!await rowInfo(tree, 'A.cs') && await greyed('A.cs')));
         await contextMenu(win, tree, 'A.cs', ['Include In Project']);
         check('Include In Project deletes the Remove again (the file as before)', await until(() => read(coreProj) === before), read(coreProj));

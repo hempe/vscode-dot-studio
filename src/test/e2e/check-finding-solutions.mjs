@@ -1,10 +1,13 @@
 // manual-testing.md, finding solutions (each part its own window and folder):
-// - a folder with only src/App.sln (no solution at the top) opens it
+// - #142: a folder with solutions only in subfolders (src/App.sln, samples/Demo.slnx) is a plain folder: nothing opens, no pick, no
+//   notification; the Solution Explorer's empty state has Open Solution... and Create New Project...; its Open Solution... lists both
+//   and opens the one picked, which opens again at the next start
+// - #142: projects only in subfolders and no solution anywhere: the temporary solution with them; an empty folder: no notification
 // - two solutions: the pick "Multiple Solution Files Found"; the choice is remembered at the next start of the same workspace; .NET: Open
 //   Solution... switches to the other, and its Browse... opens a solution outside the folder
 // - .NET: Create New Project... in an open folder without a solution (both layouts: a solution folder with the project folder in it, and
-//   "Place solution and project in the same directory") opens the new solution in this window, also while the "No solution found"
-//   notification is left open (#52); in an empty window it opens the new solution's folder
+//   "Place solution and project in the same directory") opens the new solution in this window (no "No solution found" notification
+//   since #142; the first from the empty state's button); in an empty window it opens the new solution's folder
 // - a multi-root workspace with the solution in the second folder: the startup project chosen in the status bar writes launch.json and
 //   tasks.json into that folder's .vscode, F5 builds with its task
 // - scale: a solution with 100 projects loads and its solution folder expands within a bound (the times are printed)
@@ -14,7 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { join } from 'node:path';
 import {
     tempRoot, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, quickItems, pickQuick, runCommand,
-    answerFileDialog, isolateHome, writeSln, modal, screenshotFailure, waitForToast, samePath,
+    answerFileDialog, isolateHome, writeSln, modal, screenshotFailure, waitForToast, samePath, findFrame,
 } from './lib.mjs';
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
@@ -52,17 +55,77 @@ const waitForRoot = async (win, name, seconds = 60) => {
 };
 const windowTitle = win => win.title().catch(() => '');
 
-await part('a folder with only src/App.sln', async () => {
+/** Shows the Solution Explorer and returns its frame once it shows the empty state (no rows, so not openSolutionExplorer) */
+async function emptySolutionExplorer(win) {
+    const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
+    await tab.waitFor({ timeout: 30000 });
+    if ((await tab.getAttribute('aria-expanded', { timeout: 5000 })) !== 'true') await tab.click();
+    return findFrame(win, /No solution in this folder/, 60);
+}
+
+await part('#142: solutions only in subfolders: a plain folder', async () => {
     const ws = workspace('repo');
     mkdirSync(join(ws.folder, 'src'));
     project(join(ws.folder, 'src'), 'App');
     writeSln({ folder: join(ws.folder, 'src') }, 'App.sln', { '': ['App/App.csproj'] });
+    mkdirSync(join(ws.folder, 'samples'));
+    project(join(ws.folder, 'samples'), 'Demo');
+    slnx(join(ws.folder, 'samples'), 'Demo.slnx', ['Demo/Demo.csproj']);
+    {
+        const { app, win } = await launch(ws);
+        try {
+            const tree = await emptySolutionExplorer(win);
+            const text = tree ? (await tree.locator('body').innerText({ timeout: 5000 })).replace(/\s+/g, ' ') : '';
+            check('the Solution Explorer shows its empty state, "No solution in this folder"', !!tree, text.slice(0, 200));
+            check('with Create New Project... and Open Solution...', !!tree
+                && await tree.getByRole('button', { name: 'Create New Project...' }).count() === 1
+                && await tree.getByRole('button', { name: 'Open Solution...' }).count() === 1, text.slice(0, 200));
+            check('and no tree', !!tree && await tree.locator('.tree-node').count() === 0);
+            // Nothing is to come: the pick and the notification came within seconds of the view showing before #142
+            const toast = await waitForToast(win, /No solution found|Multiple Solution/, 8);
+            check('no "No solution found" notification', !toast, toast && await toast.innerText({ timeout: 2000 }).catch(() => ''));
+            check('no pick of a solution', (await quickItems(win)).length === 0, JSON.stringify(await quickItems(win)));
+
+            await tree.getByRole('button', { name: 'Open Solution...' }).click();
+            const items = await until(async () => (await quickItems(win)).some(i => /Browse/.test(i)), 15) ? await quickItems(win) : [];
+            check('its Open Solution... lists both solutions of the subfolders', items.some(i => /^App\.sln/.test(i)) && items.some(i => /^Demo\.slnx/.test(i)), JSON.stringify(items));
+            await pickQuick(win, /^App\.sln/);
+            check('picking App opens it', await waitForRoot(win, 'App'));
+        } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+    }
+    {
+        const { app, win } = await launch(ws);
+        try {
+            const tree = await openSolutionExplorer(win);
+            check('at the next start App opens again, without asking', await until(async () => await rootName(tree) === 'App', 30) && (await quickItems(win)).length === 0, await rootName(tree));
+        } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+    }
+});
+
+await part('#142: projects only in subfolders, no solution: the temporary solution', async () => {
+    const ws = workspace('loose');
+    mkdirSync(join(ws.folder, 'src'));
+    project(join(ws.folder, 'src'), 'Api');
+    project(join(ws.folder, 'src'), 'Worker');
     const { app, win } = await launch(ws);
     try {
         const tree = await openSolutionExplorer(win);
-        check('the solution two levels down (src/App.sln) opens', await until(async () => await rootName(tree) === 'App', 30), await rootName(tree));
-        await expandPath(win, tree, ['App']);
-        check('with its project', await until(async () => await rowByName(tree, 'App').count() > 0 && (await tree.locator('.tree-node.project').count()) === 1, 15));
+        const first = async () => (await tree.locator('.tree-node').first().innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
+        check('the folder opens as the temporary solution "loose (not saved)"', await until(async () => /^loose \(not saved\)/.test(await first()), 30), await first());
+        await expandPath(win, tree, ['loose (not saved)']);
+        check('with both projects', await until(async () => await rowByName(tree, 'Api').count() > 0 && await rowByName(tree, 'Worker').count() > 0, 15),
+            JSON.stringify(await tree.locator('.tree-node').allInnerTexts()));
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+});
+
+await part('#142: an empty folder: no notification', async () => {
+    const ws = workspace('nothing');
+    const { app, win } = await launch(ws);
+    try {
+        const tree = await emptySolutionExplorer(win);
+        check('the Solution Explorer shows its empty state', !!tree);
+        const toast = await waitForToast(win, /No solution found/, 8);
+        check('no "No solution found" notification', !toast, toast && await toast.innerText({ timeout: 2000 }).catch(() => ''));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 
@@ -151,14 +214,10 @@ await part('Create New Project... in an open folder (both layouts)', async () =>
     writeFileSync(join(ws.folder, 'notes.md'), '# notes\n');
     const { app, win } = await launch(ws);
     try {
-        // The Solution Explorer finds nothing and offers to open or create a solution
-        const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
-        await tab.waitFor({ timeout: 30000 });
-        if ((await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
-        const offer = await waitForToast(win, /No solution found in this folder/, 60);
-        check('no solution: the offer to open or create one', !!offer);
-        // Left open (#52: the tree waited for its answer and did not show the new solution): the palette's command instead
-        const location = await createNewProject(win, 'Hello');
+        // The Solution Explorer finds nothing and offers to open or create a solution in its empty state (no notification since #142)
+        const empty = await emptySolutionExplorer(win);
+        check('no solution: the empty state offers to open or create one', !!empty && await empty.getByRole('button', { name: 'Create New Project...' }).count() === 1);
+        const location = await createNewProject(win, 'Hello', { start: empty && (() => empty.getByRole('button', { name: 'Create New Project...' }).click({ timeout: 5000 })) });
         check('the location is the opened folder', samePath(location, ws.folder), location);
         // Visual Studio's spelling, not VS Code's c:\... (#65)
         if (process.platform === 'win32') check('with the drive letter in upper case', /^[A-Z]:\\/.test(location), location);
@@ -166,9 +225,8 @@ await part('Create New Project... in an open folder (both layouts)', async () =>
         check('a solution folder Hello with the solution and the project folder Hello/Hello', await until(() => !!solutionFileIn(dir) && existsSync(join(dir, 'Hello', 'Hello.csproj')), 180), JSON.stringify(existsSync(dir) ? readdirSync(dir) : []));
         check('opens in this window: the tree shows Hello', await waitForRoot(win, 'Hello', 60));
 
-        // From the notification's button, if it is still there
-        const again = await waitForToast(win, /No solution found in this folder/, 2);
-        await createNewProject(win, 'Same', { sameDirectory: true, start: again && (() => again.getByRole('button', { name: 'Create New Project...' }).click()) });
+        // From the palette
+        await createNewProject(win, 'Same', { sameDirectory: true });
         const same = join(ws.folder, 'Same');
         check('"Place solution and project in the same directory": solution and Same.csproj in one folder', await until(() => !!solutionFileIn(same) && existsSync(join(same, 'Same.csproj')), 180), JSON.stringify(existsSync(same) ? readdirSync(same) : []));
         check('and the tree switches to Same', await waitForRoot(win, 'Same', 60));
@@ -215,7 +273,7 @@ await part('multi-root workspace: the solution in the second folder', async () =
         check('no launch.json before F5', !existsSync(launchJson));
         // No startup project yet: the status bar's "Set Startup Project" lists the startable projects
         const item = win.locator('.statusbar-item[id$="shinobi.startupProject"]');
-        check('the status bar offers Set Startup Project', await until(async () => /Set Startup Project/.test(await item.innerText()), 30), await item.innerText().catch(() => ''));
+        check('the status bar offers Set Startup Project', await until(async () => /Set Startup Project/.test(await item.innerText({ timeout: 1000 })), 30), await item.innerText().catch(() => ''));
         await item.click();
         await pickQuick(win, /^Tool/, 60);
         check('choosing Tool writes .vscode/launch.json in the solution\'s folder (the second)', await until(() => existsSync(launchJson), 60));

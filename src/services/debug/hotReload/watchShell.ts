@@ -40,8 +40,11 @@ export const POSIX_WATCH_SCRIPT = [
 /** Ctrl+C's exit code on Windows (STATUS_CONTROL_C_EXIT, 0xC000013A, as a signed 32-bit number as $LASTEXITCODE has it) */
 const WINDOWS_CTRL_C = -1073741510;
 
-/** A PowerShell single-quoted string: nothing in it is expanded, a quote is doubled */
-const quotePowerShell = (text: string) => `'${text.replace(/'/g, "''")}'`;
+/**
+ * A PowerShell single-quoted string: nothing in it is expanded, a quote is doubled. PowerShell takes the typographic single quotes
+ * (\u2018 \u2019 \u201A \u201B) as `'` too, so they are doubled as well (else a profile name or path could end the string)
+ */
+const quotePowerShell = (text: string) => `'${text.replace(/['\u2018\u2019\u201A\u201B]/g, quote => quote + quote)}'`;
 
 /**
  * The shell of the terminal that runs `command args` (dotnet watch), per OS. `message` is said after a failed run, {0} the exit code.

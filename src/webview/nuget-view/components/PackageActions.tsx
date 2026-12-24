@@ -3,7 +3,7 @@ import { LocalNuGetPackage, ProjectInfo } from '../../../types/nuget';
 import { Button, Dropdown } from 'vscrui';
 import { logger } from '../../shared/logger';
 import { t } from '../../shared/i18n';
-import { installAction } from '../versionLabels';
+import { installAction, installTargets, uninstallTargets } from '../versionLabels';
 
 const log = logger('PackageActions');
 
@@ -43,6 +43,9 @@ export const PackageActions: React.FC<PackageActionsProps> = ({
 }) => {
     const version = selectedVersion || selectedPackage.currentVersion;
     const action = installAction(selectedPackage, projects, selectedProjects, version);
+    // As in Visual Studio (#150): Install leaves out the projects that have this version, Uninstall is for those with the package
+    const toInstall = installTargets(selectedPackage, projects, selectedProjects, version);
+    const toUninstall = uninstallTargets(selectedPackage, projects, selectedProjects);
     return (
         <div style={{
             background: 'var(--vscode-panel-background)',
@@ -78,10 +81,10 @@ export const PackageActions: React.FC<PackageActionsProps> = ({
                 <Button
                     style={{ width: '120px', justifyContent: 'center' }}
                     appearance="primary"
-                    disabled={selectedProjects.size === 0 || initializing || loading || action.disabled}
+                    disabled={toInstall.length === 0 || initializing || loading || action.disabled}
                     onClick={() => {
-                        if (!initializing && !loading && !action.disabled) {
-                            const projectsList = Array.from(selectedProjects);
+                        if (!initializing && !loading && !action.disabled && toInstall.length > 0) {
+                            const projectsList = toInstall;
                             const versionToInstall = version;
                             log.debug('Install/Update action:', {
                                 package: selectedPackage.id,
@@ -133,10 +136,10 @@ export const PackageActions: React.FC<PackageActionsProps> = ({
                 <Button
                     style={{ width: '120px', justifyContent: 'center' }}
                     appearance="secondary"
-                    disabled={selectedProjects.size === 0 || initializing || loading}
+                    disabled={toUninstall.length === 0 || initializing || loading}
                     onClick={() => {
-                        if (!initializing && !loading) {
-                            const projectsList = Array.from(selectedProjects);
+                        if (!initializing && !loading && toUninstall.length > 0) {
+                            const projectsList = toUninstall;
                             log.debug('Uninstall action:', {
                                 package: selectedPackage.id,
                                 projects: projectsList

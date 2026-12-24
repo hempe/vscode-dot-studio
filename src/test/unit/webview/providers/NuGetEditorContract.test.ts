@@ -44,6 +44,7 @@ const mockHandlers: Record<string, jest.Mock> = {
     handleBulkConsolidatePackages: jest.fn(async () => undefined),
     getPackageIcon: jest.fn(async () => undefined),
     getPackageReadme: jest.fn(async () => undefined),
+    pickSourceFolder: jest.fn(async () => undefined),
 };
 jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
     get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
@@ -95,6 +96,7 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     addSource: { message: { type: 'addSource', payload: { name: 'feed', url: 'https://feed', location: 'user' } }, reached: called(mockHandlers.handleSources) },
     removeSource: { message: { type: 'removeSource', payload: { name: 'feed' } }, reached: called(mockHandlers.handleSources) },
     setSourceEnabled: { message: { type: 'setSourceEnabled', payload: { name: 'feed', enabled: false } }, reached: called(mockHandlers.handleSources) },
+    pickSourceFolder: { message: { type: 'pickSourceFolder' }, reached: called(mockHandlers.pickSourceFolder) },
     getConsolidatePackages: { message: { type: 'getConsolidatePackages', payload: { includePrerelease: false } }, reached: called(mockHandlers.handleGetConsolidatePackages) },
     installPackage: {
         message: { type: 'installPackage', payload: { package: pkg, projects: ['/repo/A/A.csproj'], version: '2.0.0', includePrerelease: false } },

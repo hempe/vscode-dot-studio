@@ -29,7 +29,7 @@ const { app, win } = await launch(ws);
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
-        value = await condition();
+        value = await Promise.resolve().then(condition).catch(() => undefined); // a read that timed out: not yet
         if (value) return value;
         await win.waitForTimeout(250);
     }
@@ -65,7 +65,7 @@ try {
         await page.getByRole('radio', { name: 'Multiple startup projects' }).click();
         await page.getByRole('button', { name: 'New profile', exact: true }).click();
         const name = page.getByLabel('Profile name', { exact: true });
-        check('New profile is named Startup', await until(async () => await name.inputValue().catch(() => '') === 'Startup'), await name.inputValue().catch(() => ''));
+        check('New profile is named Startup', await until(async () => await name.inputValue({ timeout: 1000 }).catch(() => '') === 'Startup'), await name.inputValue().catch(() => ''));
         const rows = () => page.locator('table.grid tbody tr td:first-child').allInnerTexts();
         check('the table lists every project of the solution', await until(async () => (await rows()).length === 9), JSON.stringify(await rows()));
         check('"Unsaved changes" shows for the new profile', await unsaved() === 1);
@@ -102,10 +102,10 @@ try {
         await page.getByRole('button', { name: 'New profile', exact: true }).click();
         const name = page.getByLabel('Profile name', { exact: true });
         await name.fill('startup');
-        check('a name another profile has (in another case) is refused in the page', await until(async () => /A profile with this name exists\./.test(await page.locator('body').innerText()), 5));
+        check('a name another profile has (in another case) is refused in the page', await until(async () => /A profile with this name exists\./.test(await page.locator('body').innerText({ timeout: 1000 })), 5));
         check('and Apply is disabled', await apply(page).isDisabled());
         await name.fill('');
-        check('an empty name too: "Give the profile a name."', await until(async () => /Give the profile a name\./.test(await page.locator('body').innerText()), 5) && await apply(page).isDisabled());
+        check('an empty name too: "Give the profile a name."', await until(async () => /Give the profile a name\./.test(await page.locator('body').innerText({ timeout: 1000 })), 5) && await apply(page).isDisabled());
         await name.fill('Mine');
         await pick('Shop.Api action', 'Start');
         check('the Share box is unticked for a new profile', !await page.getByRole('checkbox', { name: /Share profile/ }).isChecked());
@@ -119,14 +119,14 @@ try {
     await part('rename and delete', async () => {
         await page.getByRole('list', { name: 'Profiles' }).getByRole('button', { name: /^Startup/ }).click();
         const name = page.getByLabel('Profile name', { exact: true });
-        await until(async () => await name.inputValue() === 'Startup');
+        await until(async () => await name.inputValue({ timeout: 1000 }) === 'Startup');
         await name.fill('Web and Worker');
         await apply(page).click();
         check('a renamed profile keeps its projects', await until(() => { const p = json(shared)?.[0]; return p?.Name === 'Web and Worker' && (p.Projects ?? []).filter(x => x.Action !== 'None').length === 2; }, 30), read(shared));
         check('and there is no Startup profile left', !(json(shared) ?? []).some(p => p.Name === 'Startup'), read(shared));
 
         await page.getByRole('list', { name: 'Profiles' }).getByRole('button', { name: /^Mine/ }).click();
-        await until(async () => await name.inputValue() === 'Mine');
+        await until(async () => await name.inputValue({ timeout: 1000 }) === 'Mine');
         await page.getByRole('button', { name: 'Delete', exact: true }).click();
         check('Delete removes Mine from Contoso.slnLaunch.user', await until(() => !(json(user) ?? []).some(p => p.Name === 'Mine'), 30), read(user));
         check('the shared profile stays', (json(shared) ?? []).some(p => p.Name === 'Web and Worker'), read(shared));

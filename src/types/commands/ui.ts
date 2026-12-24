@@ -68,6 +68,8 @@ export declare type SelectNodeCmd = {
         readonly nodeIds?: readonly NodeIdString[],
         /** Move the keyboard focus to the tree; not when only following the active editor */
         readonly focus?: boolean,
+        /** The nodes a drop moved: the tree ignores it when the user has selected something since the drop */
+        readonly afterDrop?: boolean,
     }
 }
 

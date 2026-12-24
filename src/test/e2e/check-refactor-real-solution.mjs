@@ -121,6 +121,7 @@ await part('Contoso: Use Base Type', async () => {
         // Right away, while the form counts: a command of ours runs (the extension host is not blocked)
         const started = Date.now();
         await win.keyboard.press('Control+Shift+p');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type('Show Error List');
         await win.locator('.quick-input-list .monaco-list-row', { hasText: 'Show Error List' }).first().waitFor({ timeout: 5000 }).catch(() => {});
         await win.keyboard.press('Enter');

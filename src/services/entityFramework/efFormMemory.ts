@@ -39,7 +39,7 @@ export interface FormDefaultsInput {
     /** The tools it references, EF Core first */
     readonly tools: readonly EfTool[];
     readonly memory: EfFormMemory;
-    /** The startup project as before the form: the project when it can start, else the solution's ('' none) */
+    /** The startup project before any is remembered: the solution's (#135), else the project itself when it can start ('' none) */
     readonly startupGuess: string;
     /** The projects the form offers as startup project */
     readonly startupChoices: readonly string[];

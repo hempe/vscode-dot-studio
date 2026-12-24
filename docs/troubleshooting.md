@@ -8,9 +8,9 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 ## The Solution Explorer
 
-**It doesn't appear.** The extension starts when the folder you opened contains a `.sln` or `.slnx` file, at the top or in a subfolder. A solution more than three folders down isn't picked automatically; open it with **.NET: Open Solution...** > Browse.
+**It doesn't appear.** The extension starts when the folder you opened contains a `.sln` or `.slnx` file, at the top or in a subfolder. Only a solution directly in the opened folder opens by itself; open one in a subfolder with **.NET: Open Solution...** (it then opens again next time), and one the list doesn't show with its **Browse...**.
 
-**"No solution found".** Use **Open Solution...** to pick one further down, or **Create New Project...** to start one.
+**"No solution in this folder".** The opened folder has no solution directly in it. Use **Open Solution...** to pick one further down, or **Create New Project...** to start one.
 
 **The wrong solution opens.** The last solution you picked or opened is remembered; **.NET: Open Solution...** switches.
 
@@ -28,11 +28,17 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 **No IntelliSense, or "OmniSharp only supports ... .sln" in the C# output.** OmniSharp, the old language server of `muhammad-sammy.csharp`, can't load `.slnx`. This extension makes the Roslyn language server the default (`"dotnet.server.useOmnisharp": false`); if you set `true` yourself, set it back to `false` and reload the window.
 
-**"A C# extension is needed" / F5 does nothing.** Install `ms-dotnettools.csharp` (VS Code) or `muhammad-sammy.csharp` (VSCodium, Cursor, Windsurf and other Open VSX editors, where Microsoft's is not licensed); it provides the debugger. If it is installed but turned off, the message says so and **Show ms-dotnettools.csharp** opens its page, where **Enable** turns it on.
+**"A C# extension is needed" / F5 does nothing.** Install `ms-dotnettools.csharp` (VS Code) or `muhammad-sammy.csharp` (VSCodium, Cursor, Windsurf and other Open VSX editors, where Microsoft's is not licensed); it provides the debugger. If it is installed but turned off, the message says so and **Show ms-dotnettools.csharp** opens its page, where **Enable** turns it on. With several VS Code profiles of which only some have it installed, the extension cannot tell whether this window's profile has it turned off or does not have it (VS Code does not tell an extension which profile its window uses), so the message says it is not turned on in this profile, and its page shows **Install** or **Enable**, whichever this profile needs. The message shows only in a folder with a solution or project file (or once a C# file is opened): an `.xml` or `.http` file also starts this extension, and in a folder without .NET files it neither shows the message nor starts the C# extension.
+
+**"F5 can't start: the debugger of the C# extension muhammad-sammy.csharp (netcoredbg) is not executable" (macOS).** The Open VSX C# extension's macOS builds (11.10.5, Apple silicon and Intel) install their debugger, `.debugger/netcoredbg/netcoredbg` in the extension's folder (`~/.vscode-oss/extensions/muhammad-sammy.csharp-<version>-darwin-arm64` in VSCodium), without the execute permission, so F5 starts nothing and says nothing ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)). This extension checks the file when it starts and before every F5 with that C# extension. **Fix It** makes this one file executable (`chmod +x`, nothing else in that extension or anywhere else changes); then press F5 again. By hand: `chmod +x ~/.vscode-oss/extensions/muhammad-sammy.csharp-*/.debugger/netcoredbg/netcoredbg`. An update of the C# extension installs the file again, so the message can come back after one. Its Linux builds are not affected; Windows has no execute permission.
+
+**"... (netcoredbg) is built for Apple silicon and can't run on this Mac's Intel processor."** The same extension's build for Intel Macs (darwin-x64, 11.10.5) carries the Apple silicon debugger, which an Intel Mac can't run, with or without the execute permission. There is no fix on this side; Microsoft's C# extension (`ms-dotnettools.csharp`) has a debugger for Intel Macs, where its licence allows it (Microsoft's VS Code).
 
 **"The refactorings of Shinobi .NET Studio cannot run in the language server of ..."** The C# extension was updated to a version whose language server changed the interface the refactorings use (Extract Interface, Pull Members Up and the others of [Refactorings](enhanced-refactorings.md)), or the language server could not load them (`Shinobi.Refactorings.dll` missing or damaged in the extension's `out/server-extension` folder, for example removed by an antivirus; reinstalling the extension restores it). Ctrl+. still offers the server's own refactorings and the rest of the extension works; the message says it once per window. Update Shinobi .NET Studio, or go back to the previous C# extension version (Extensions view > the C# extension > Install Specific Version); **Report Issue** opens a GitHub issue with the version filled in.
 
 **F5 starts the wrong thing.** F5 runs the configuration selected in VS Code's Run and Debug view; select `Startup` there, or set the startup project again.
+
+**Start with dotnet watch: a `net10.0` app ends at once with "Could not load file or assembly 'System.Runtime, Version=11.0.0.0'"** ([#132](https://github.com/hempe/vscode-dot-studio/issues/132)). A bug in the .NET SDK 11.0.101 of Linux distributions that build it from source (Arch's `dotnet-sdk`; `dotnet --info` shows a RID such as `arch-x64` instead of `linux-x64`): its Hot Reload agent for .NET 10 apps needs .NET 11. Microsoft's SDK doesn't have it. Use Microsoft's SDK, a `global.json` that pins SDK 10, or `<RollForward>LatestMajor</RollForward>` in the project; details in [Run & Debug](run-and-debug.md#hot-reload).
 
 ## Using with ReSharper for VS Code
 
@@ -65,11 +71,20 @@ Checked on 2026-12-19 with ReSharper 2026.3.2 and C# 11.10.7, without ReSharper'
 
 ## NuGet
 
-**A private feed says 401 / Unauthorized.** The message names the feed and where its credentials are; **Enter New Token...** stores a new one. Encrypted `Password` values (Windows DPAPI) can't be read outside Windows; use `ClearTextPassword` or the Azure Artifacts Credential Provider. See [NuGet](nuget.md#private-feeds).
+**A private feed says 401 / Unauthorized.** The message names the feed and where its credentials are; **Enter New Token...** stores a new one. The NuGet manager can't read encrypted `Password` values (Windows DPAPI), on Windows either ([#193](https://github.com/hempe/vscode-dot-studio/issues/193)); use `ClearTextPassword`. The Azure Artifacts Credential Provider signs in `dotnet restore` and the build, not the NuGet manager's Browse, details and update checks ([#194](https://github.com/hempe/vscode-dot-studio/issues/194)). See [NuGet](nuget.md#private-feeds).
 
 ## Service references
 
 **"dotnet-svcutil is not installed".** Install it when asked (for the repository or globally). It needs .NET 9 or later. See [Connected Services](connected-services.md).
+
+## A folder opened through a link
+
+A folder opened through a symbolic link (`ln -s`), a junction, or a temp folder under macOS's `/var`, which is a link to `/private/var`: the build tools resolve the link for some paths and not for others, and report the real path, while VS Code has the files open under the link. Since 1.9 the extension's builds (Build, Rebuild, Ctrl+Shift+B, the Testing view's) run by the real path, and what the tools report is put under the folder you opened: the Error List lists problems in their project and file, the Solution Explorer marks their nodes, and the Testing view's gutter icons show in the files you open (before, the problems were in "Miscellaneous Files" and the tests had no gutter icons). What the tools under the extension still don't do through a link:
+
+- **Breakpoints don't stop.** VS Code gives the debugger the path you opened, the debugger knows the file by its real path. Seen with the Open VSX C# extension's debugger (netcoredbg) on Linux, where `sourceFileMap` in `launch.json` doesn't help either, and with Microsoft's on macOS.
+- **A build that runs through the link** (`dotnet build` in a terminal inside the linked folder, a task of your own in `tasks.json`, F5's pre-build) can fail: CS0234 in a Blazor project's `_Imports.razor` ("The type or namespace name 'Layout' does not exist in the namespace ...", the Razor compiler's), or a restore error "The file ...nuget.g.props already exists" (MSBuild restores a project under both paths at once).
+
+For these, open the real folder instead: **File > Open Folder...** and pick the folder the link points to (`realpath <folder>` in a terminal prints it; on macOS `/private/var/...` for `/var/...`).
 
 ## Reporting a problem
 
@@ -82,7 +97,7 @@ Open an issue at [github.com/hempe/vscode-dot-studio/issues](https://github.com/
 
 ## Known limitations
 
-- Encrypted NuGet passwords (Windows DPAPI) can't be read outside Windows; the NuGet manager stores a new token as clear text, or use the Azure Artifacts Credential Provider.
+- Encrypted NuGet passwords (Windows DPAPI) aren't read by the NuGet manager, on any system ([#193](https://github.com/hempe/vscode-dot-studio/issues/193); `dotnet restore` reads them on Windows); the NuGet manager stores a new token as clear text. The Azure Artifacts Credential Provider covers restore and the build, not the manager's Browse, details and update checks ([#194](https://github.com/hempe/vscode-dot-studio/issues/194)).
 - Publish: Folder and container registry profiles publish; Azure App Service, FTP and IIS profiles, and container profiles built from a Dockerfile, are listed but published from Visual Studio ([Publish](publish.md)).
 - .NET Framework 4.x: SDK-style projects that target it (`net48`, or `net48;net10.0`) show in the tree, build and use the NuGet manager like any other, on Linux too (the SDK supplies the reference assemblies). On Linux and macOS they run and debug with Mono and the Mono Debug extension ([Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)); on Windows, and for ASP.NET on .NET Framework, use Visual Studio.
 - Old-style (non-SDK) project files and `packages.config` aren't supported.

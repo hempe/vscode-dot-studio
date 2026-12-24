@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ContainerSettings, FolderSettings, PublishInit, PublishMessage, PublishProfileView, PublishRequest } from '../../types/publish';
+import { AzureSettings, AzureSubscription, AzureWebApp, ContainerSettings, FolderSettings, PublishInit, PublishMessage, PublishProfileView, PublishRequest } from '../../types/publish';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
 import { useHostMessages } from '../shared/useHostMessages';
@@ -9,7 +9,21 @@ export interface PublishApi {
     postMessage(message: PublishRequest): void;
 }
 
-type Status = { readonly kind: 'publishing' } | { readonly kind: 'published'; readonly succeeded: boolean };
+type Status = { readonly kind: 'publishing'; readonly step?: string } | { readonly kind: 'published'; readonly succeeded: boolean; readonly siteUrl?: string; readonly reason?: string };
+
+/** Who is signed in to Azure (from the host's azureAccount) */
+interface AzureAccountState {
+    readonly account?: string;
+    readonly source?: 'vscode' | 'azureCli';
+    readonly subscriptions: AzureSubscription[];
+    readonly error?: string;
+}
+
+interface AzureAppsState {
+    readonly subscriptionId: string;
+    readonly apps: AzureWebApp[];
+    readonly error?: string;
+}
 
 /** Keeps the settings consistent like Visual Studio's dialog: what needs a runtime or self-contained goes without them */
 export function normalize(settings: FolderSettings, hostRuntime: string): FolderSettings {
@@ -122,7 +136,9 @@ const SettingsForm: React.FC<{
     onBrowse(current: string): void;
     onSave(settings: FolderSettings): void;
     onCancel(): void;
-}> = ({ init, initial, pickedFolder, onBrowse, onSave, onCancel }) => {
+    /** An Azure App Service profile: no folder and no file options (the app is the target) */
+    azure?: boolean;
+}> = ({ init, initial, pickedFolder, onBrowse, onSave, onCancel, azure }) => {
     const [settings, setSettings] = useState(initial);
     const update = (changes: Partial<FolderSettings>) => setSettings(current => normalize({ ...current, ...changes }, init.hostRuntime));
     useEffect(() => {
@@ -147,26 +163,97 @@ const SettingsForm: React.FC<{
             <SelectField id="runtime" label={t('Target runtime')} value={settings.runtimeIdentifier ?? ''}
                 options={[['', t('Portable')], ...init.runtimes.map((r): [string, string] => [r, r])]}
                 onChange={runtime => update({ runtimeIdentifier: runtime || undefined, ...(runtime ? {} : { selfContained: false }) })} />
-            <FolderField id="location" label={t('Target location')} value={settings.publishDir}
-                onChange={publishDir => update({ publishDir })} onBrowse={() => onBrowse(settings.publishDir)} />
-            <h2>{t('File publish options')}</h2>
-            <Check id="delete-existing" label={t('Delete all existing files prior to publish')} checked={settings.deleteExistingFiles}
-                onChange={deleteExistingFiles => update({ deleteExistingFiles })} />
-            <Check id="single-file" label={t('Produce single file')} checked={settings.singleFile} disabled={!settings.runtimeIdentifier}
-                onChange={singleFile => update({ singleFile })} />
-            <Check id="ready-to-run" label={t('Enable ReadyToRun compilation')} checked={settings.readyToRun} disabled={!settings.runtimeIdentifier}
-                onChange={readyToRun => update({ readyToRun })} />
-            <Check id="trim" label={t('Trim unused code')} checked={settings.trimmed} disabled={!settings.selfContained}
-                onChange={trimmed => update({ trimmed })} />
+            {!azure && <>
+                <FolderField id="location" label={t('Target location')} value={settings.publishDir}
+                    onChange={publishDir => update({ publishDir })} onBrowse={() => onBrowse(settings.publishDir)} />
+                <h2>{t('File publish options')}</h2>
+                <Check id="delete-existing" label={t('Delete all existing files prior to publish')} checked={settings.deleteExistingFiles}
+                    onChange={deleteExistingFiles => update({ deleteExistingFiles })} />
+                <Check id="single-file" label={t('Produce single file')} checked={settings.singleFile} disabled={!settings.runtimeIdentifier}
+                    onChange={singleFile => update({ singleFile })} />
+                <Check id="ready-to-run" label={t('Enable ReadyToRun compilation')} checked={settings.readyToRun} disabled={!settings.runtimeIdentifier}
+                    onChange={readyToRun => update({ readyToRun })} />
+                <Check id="trim" label={t('Trim unused code')} checked={settings.trimmed} disabled={!settings.selfContained}
+                    onChange={trimmed => update({ trimmed })} />
+            </>}
             <div className="buttons">
                 <button className="action" onClick={onCancel}>{t('Cancel')}</button>
-                <button className="action primary" disabled={!settings.publishDir.trim()} onClick={() => onSave(settings)}>{t('Save')}</button>
+                <button className="action primary" disabled={!azure && !settings.publishDir.trim()} onClick={() => onSave(settings)}>{t('Save')}</button>
             </div>
         </section>
     );
 };
 
-/** A new profile: Visual Studio's targets Folder (asks for the location) and Container registry */
+/**
+ * Visual Studio's Azure App Service page: the account, subscription, operating system, resource group and app (existing apps;
+ * creating one is not here yet), and the configuration
+ */
+const AzureForm: React.FC<{
+    init: PublishInit;
+    account?: AzureAccountState;
+    apps?: AzureAppsState;
+    api: PublishApi;
+    onCancel?: () => void;
+}> = ({ init, account, apps, api, onCancel }) => {
+    const [subscriptionId, setSubscriptionId] = useState<string>();
+    const [os, setOs] = useState<'linux' | 'windows'>('linux');
+    const [group, setGroup] = useState<string>();
+    const [appName, setAppName] = useState<string>();
+    const [configuration, setConfiguration] = useState(init.newProfile.configuration);
+    useEffect(() => {
+        api.postMessage({ type: 'azureSignIn', interactive: false });
+    }, [api]);
+    const subscriptions = account?.subscriptions ?? [];
+    const subscription = subscriptions.find(s => s.id === subscriptionId) ?? subscriptions[0];
+    const subscriptionToList = subscription?.id;
+    useEffect(() => {
+        if (subscriptionToList) {
+            api.postMessage({ type: 'azureApps', subscriptionId: subscriptionToList });
+        }
+    }, [api, subscriptionToList]);
+    const listed = subscription && apps?.subscriptionId === subscription.id ? apps : undefined;
+    const osApps = (listed?.apps ?? []).filter(app => app.linux === (os === 'linux'));
+    const groups = [...new Set(osApps.map(app => app.resourceGroup))].sort((a, b) => a.localeCompare(b));
+    const pickedGroup = group && groups.includes(group) ? group : groups[0];
+    const groupApps = osApps.filter(app => app.resourceGroup === pickedGroup).sort((a, b) => a.name.localeCompare(b.name));
+    const app = groupApps.find(a => a.name === appName) ?? groupApps[0];
+    const osLabel = os === 'linux' ? t('Linux') : t('Windows');
+    const configurations = init.configurations.includes(configuration) ? init.configurations : [configuration, ...init.configurations];
+    return (
+        <section>
+            <h2>{t('Publish to Azure App Service')}</h2>
+            <p className="note">{t('Builds the app with dotnet publish and deploys it to an existing App Service app with zip deploy. Signs in with the Microsoft account in VS Code or the Azure CLI (az login); no password is stored.')}</p>
+            <div className="toolbar">
+                <span>{!account ? t('Checking the Azure sign-in...')
+                    : account.account ? t('Signed in as {0} ({1}).', account.account, account.source === 'azureCli' ? t('Azure CLI') : t('Microsoft account in VS Code'))
+                        : t('Not signed in to Azure.')}</span>
+                {account && !account.account && <button className="action" onClick={() => api.postMessage({ type: 'azureSignIn', interactive: true })}>{t('Sign in')}</button>}
+            </div>
+            {account?.error && <div className="problem" role="alert">{account.error}</div>}
+            {subscription && <>
+                <SelectField id="azure-subscription" label={t('Subscription')} value={subscription.id}
+                    options={subscriptions.map(s => [s.id, s.name])} onChange={setSubscriptionId} />
+                <SelectField id="azure-os" label={t('Operating system')} value={os}
+                    options={[['linux', t('Linux')], ['windows', t('Windows')]]} onChange={value => setOs(value === 'windows' ? 'windows' : 'linux')} />
+                {!listed && <div className="status">{t('Loading the apps...')}</div>}
+                {listed?.error && <div className="problem" role="alert">{listed.error}</div>}
+                {listed && !listed.error && !app && <p className="note">{t('No App Service ({0}) app in this subscription. Create one in the Azure portal or with az webapp create; this tab does not create apps yet.', osLabel)}</p>}
+                {app && <>
+                    <SelectField id="azure-group" label={t('Resource group')} value={pickedGroup ?? ''} options={groups.map(g => [g, g])} onChange={setGroup} />
+                    <SelectField id="azure-app" label={t('App')} value={app.name} options={groupApps.map(a => [a.name, a.name])} onChange={setAppName} />
+                </>}
+                <SelectField id="azure-configuration" label={t('Configuration')} value={configuration}
+                    options={configurations.map(c => [c, c])} onChange={setConfiguration} />
+            </>}
+            <div className="buttons">
+                {onCancel && <button className="action" onClick={onCancel}>{t('Cancel')}</button>}
+                <button className="action primary" disabled={!app} onClick={() => app && api.postMessage({ type: 'createAzureProfile', app, configuration })}>{t('Finish')}</button>
+            </div>
+        </section>
+    );
+};
+
+/** A new profile: Visual Studio's targets Folder (asks for the location), Container registry and Azure App Service */
 const NewProfile: React.FC<{
     init: PublishInit;
     pickedFolder?: string;
@@ -174,9 +261,12 @@ const NewProfile: React.FC<{
     onFinish(publishDir: string): void;
     onFinishContainer(settings: ContainerSettings): void;
     onCancel?: () => void;
-}> = ({ init, pickedFolder, onBrowse, onFinish, onFinishContainer, onCancel }) => {
+    azureAccount?: AzureAccountState;
+    azureApps?: AzureAppsState;
+    api: PublishApi;
+}> = ({ init, pickedFolder, onBrowse, onFinish, onFinishContainer, onCancel, azureAccount, azureApps, api }) => {
     const [location, setLocation] = useState(init.newProfile.publishDir);
-    const [target, setTarget] = useState<'folder' | 'container'>('folder');
+    const [target, setTarget] = useState<'folder' | 'container' | 'azure'>('folder');
     useEffect(() => {
         if (pickedFolder !== undefined) {
             setLocation(pickedFolder);
@@ -184,8 +274,17 @@ const NewProfile: React.FC<{
     }, [pickedFolder]);
     const targets = (
         <SelectField id="new-target" label={t('Target')} value={target}
-            options={[['folder', t('Folder')], ['container', t('Container registry')]]} onChange={value => setTarget(value === 'container' ? 'container' : 'folder')} />
+            options={[['folder', t('Folder')], ['container', t('Container registry')], ['azure', t('Azure App Service')]]}
+            onChange={value => setTarget(value === 'container' || value === 'azure' ? value : 'folder')} />
     );
+    if (target === 'azure') {
+        return (
+            <>
+                {targets}
+                <AzureForm init={init} account={azureAccount} apps={azureApps} api={api} onCancel={onCancel} />
+            </>
+        );
+    }
     if (target === 'container') {
         return (
             <>
@@ -199,7 +298,7 @@ const NewProfile: React.FC<{
         <section>
             {targets}
             <h2>{t('Publish to a folder')}</h2>
-            <p className="note">{t('Publishes the app to a local folder or file share, for copying to a server. Azure, FTP and IIS targets come later.')}</p>
+            <p className="note">{t('Publishes the app to a local folder or file share, for copying to a server.')}</p>
             <FolderField id="new-location" label={t('Folder location')} value={location} onChange={setLocation} onBrowse={() => onBrowse(location)} />
             <div className="buttons">
                 {onCancel && <button className="action" onClick={onCancel}>{t('Cancel')}</button>}
@@ -249,8 +348,37 @@ const ContainerSummary: React.FC<{ profile: PublishProfileView; container: Conta
     );
 };
 
+const AzureSummary: React.FC<{ profile: PublishProfileView; azure: AzureSettings; status?: Status; api: PublishApi }> = ({ profile, azure, status, api }) => {
+    const { settings } = profile;
+    const openSite = <a className="link" onClick={() => api.postMessage({ type: 'openSite', profile: profile.name })}>{t('Open site')}</a>;
+    return (
+        <>
+            {status?.kind === 'publishing' && <div className="status">{status.step ?? t('Publishing... the output is in the terminal.')}</div>}
+            {status?.kind === 'published' && (status.succeeded
+                ? <div className="status ok">{status.siteUrl ? <>{t('Published to {0}.', status.siteUrl)} {openSite}</> : t('Published.')}</div>
+                : <div className="status failed">{status.reason ?? t('Publish failed. See the terminal and the Error List.')}</div>)}
+            {!status && <div className="status">{profile.lastPublished ? t('Last published {0}.', new Date(profile.lastPublished).toLocaleString()) : t('Ready to publish.')}</div>}
+            <dl className="summary">
+                <dt>{t('Target')}</dt><dd>{azure.linux ? t('Azure App Service (Linux)') : t('Azure App Service (Windows)')}</dd>
+                <dt>{t('App')}</dt><dd>{azure.slot ? t('{0} (slot {1})', azure.appName, azure.slot) : azure.appName}</dd>
+                {azure.resourceGroup && <><dt>{t('Resource group')}</dt><dd>{azure.resourceGroup}</dd></>}
+                {azure.subscriptionId && <><dt>{t('Subscription')}</dt><dd>{azure.subscriptionId}</dd></>}
+                {azure.siteUrl && <><dt>{t('Site URL')}</dt><dd>{azure.siteUrl}</dd></>}
+                <dt>{t('Deploy with')}</dt><dd>{azure.method === 'MSDeploy' ? t('Zip deploy (the profile names Web Deploy, which Visual Studio uses)') : t('Zip deploy')}</dd>
+                <dt>{t('Configuration')}</dt><dd>{settings.configuration}</dd>
+                <dt>{t('Target framework')}</dt><dd>{settings.targetFramework ?? t('Default')}</dd>
+                <dt>{t('Deployment mode')}</dt><dd>{settings.selfContained ? t('Self-contained') : t('Framework-dependent')}</dd>
+                <dt>{t('Target runtime')}</dt><dd>{settings.runtimeIdentifier ?? t('Portable')}</dd>
+            </dl>
+        </>
+    );
+};
+
 const Summary: React.FC<{ profile: PublishProfileView; status?: Status; api: PublishApi }> = ({ profile, status, api }) => {
     const openProfile = <a className="link" onClick={() => api.postMessage({ type: 'openProfile', profile: profile.name })}>{t('Open .pubxml')}</a>;
+    if (profile.target === 'Azure' && profile.azure) {
+        return <AzureSummary profile={profile} azure={profile.azure} status={status} api={api} />;
+    }
     if (profile.target === 'Container' && profile.container) {
         return <ContainerSummary profile={profile} container={profile.container} status={status} api={api} />;
     }
@@ -265,7 +393,7 @@ const Summary: React.FC<{ profile: PublishProfileView; status?: Status; api: Pub
     if (profile.target !== 'Folder') {
         return (
             <p className="note">
-                {t('This profile publishes with {0} (Azure, FTP or IIS), which is not supported yet.', profile.target)}{' '}
+                {t('This profile publishes with {0} (FTP or IIS), which is not supported yet.', profile.target)}{' '}
                 {t('Visual Studio can publish it.')} {openProfile}
             </p>
         );
@@ -291,8 +419,9 @@ const Summary: React.FC<{ profile: PublishProfileView; status?: Status; api: Pub
     );
 };
 
-/** Profiles this extension publishes: Folder, and container registries with the .NET SDK's build */
-const runnable = (profile: PublishProfileView) => profile.target === 'Folder' || (profile.target === 'Container' && !!profile.container);
+/** Profiles this extension publishes: Folder, container registries with the .NET SDK's build, and Azure App Service */
+const runnable = (profile: PublishProfileView) => profile.target === 'Folder' || (profile.target === 'Container' && !!profile.container)
+    || (profile.target === 'Azure' && !!profile.azure);
 
 export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
     const [init, setInit] = useState<PublishInit>();
@@ -301,6 +430,8 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
     const [status, setStatus] = useState<Record<string, Status>>({});
     const [pickedFolder, setPickedFolder] = useState<string>();
     const [error, setError] = useState<string>();
+    const [azureAccount, setAzureAccount] = useState<AzureAccountState>();
+    const [azureApps, setAzureApps] = useState<AzureAppsState>();
 
     useHostMessages<PublishMessage>({
         init: message => {
@@ -309,7 +440,7 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
             setInit(previous => {
                 const settingsOf = (data: PublishInit | undefined, name: string) => {
                     const found = data?.profiles.find(p => p.name === name);
-                    return found ? JSON.stringify([found.target, found.settings, found.container]) : undefined;
+                    return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
                 };
                 setStatus(current => Object.fromEntries(Object.entries(current)
                     .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
@@ -322,10 +453,19 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
             setError(undefined);
         },
         publishing: message => {
-            setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing' } }));
+            setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing', ...(message.step ? { step: message.step } : {}) } }));
         },
         published: message => {
-            setStatus(current => ({ ...current, [message.profile]: { kind: 'published', succeeded: message.succeeded } }));
+            setStatus(current => ({ ...current, [message.profile]: {
+                kind: 'published', succeeded: message.succeeded,
+                ...(message.siteUrl ? { siteUrl: message.siteUrl } : {}), ...(message.reason ? { reason: message.reason } : {}),
+            } }));
+        },
+        azureAccount: message => {
+            setAzureAccount({ account: message.account, source: message.source, subscriptions: message.subscriptions, error: message.error });
+        },
+        azureApps: message => {
+            setAzureApps({ subscriptionId: message.subscriptionId, apps: message.apps, error: message.error });
         },
         folderPicked: message => {
             setPickedFolder(message.path);
@@ -356,10 +496,16 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
                 <NewProfile init={init} pickedFolder={pickedFolder} onBrowse={browse}
                     onFinish={publishDir => api.postMessage({ type: 'createProfile', publishDir })}
                     onFinishContainer={settings => api.postMessage({ type: 'createContainerProfile', settings })}
-                    onCancel={profile ? () => setMode('summary') : undefined} />
+                    onCancel={profile ? () => setMode('summary') : undefined}
+                    azureAccount={azureAccount} azureApps={azureApps} api={api} />
             ) : mode === 'settings' && profile.container ? (
                 <ContainerForm key={profile.name} init={init} initial={profile.container} title={t('Profile settings')} submit={t('Save')}
                     onSave={settings => api.postMessage({ type: 'saveContainerSettings', profile: profile.name, settings })}
+                    onCancel={() => setMode('summary')} />
+            ) : mode === 'settings' && profile.azure ? (
+                <SettingsForm key={profile.name} init={init} initial={profile.settings} onBrowse={browse} azure
+                    onSave={({ configuration, targetFramework, selfContained, runtimeIdentifier }) =>
+                        api.postMessage({ type: 'saveAzureSettings', profile: profile.name, settings: { configuration, targetFramework, selfContained, runtimeIdentifier } })}
                     onCancel={() => setMode('summary')} />
             ) : mode === 'settings' ? (
                 <SettingsForm key={profile.name} init={init} initial={profile.settings} pickedFolder={pickedFolder} onBrowse={browse}

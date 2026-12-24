@@ -3,6 +3,7 @@ import { App, visibleRows } from '../../../../webview/error-list/App';
 import { ErrorListMessage, ErrorListRequest, ErrorListRow } from '../../../../types/errorList';
 import { errorListRequests } from '../../../../types/errorList';
 import { pageContract, requestContract } from '../../helpers/contractTest';
+import { rowsAsText } from '../../../../webview/error-list/errorListText';
 
 const row = (severity: ErrorListRow['severity'], code: string, project: string, file: string, line: number, message = `${code} message`): ErrorListRow => ({
     id: `${file}:${line}:${code}`, severity, code, message, project, file, filePath: `/repo/${project}/${file}`, line, column: 1,
@@ -83,6 +84,141 @@ describe('Error List', () => {
         expect(sent[sent.length - 1]).toEqual({ type: 'openUrl', url: 'https://learn.microsoft.com/cs0103' });
     });
 
+    describe('links (issue #138)', () => {
+        it('links the code to its help page: a real link, reachable with Tab, opened by the extension and not by the page', () => {
+            const { sent } = renderList();
+            const link = screen.getByRole('link', { name: 'CS0103' });
+            expect(link).toHaveAttribute('href', 'https://learn.microsoft.com/cs0103');
+            expect(link).not.toHaveAttribute('tabindex', '-1');
+            // fireEvent returns false when the default (the page navigating) was prevented
+            expect(fireEvent.click(link)).toBe(false);
+            expect(sent[sent.length - 1]).toEqual({ type: 'openUrl', url: 'https://learn.microsoft.com/cs0103' });
+            expect(sent.filter(m => m.type === 'open')).toEqual([]);
+        });
+
+        it('shows a code without a help link as text', () => {
+            renderList();
+            expect(screen.queryByRole('link', { name: 'CA1822' })).toBeNull();
+            expect(screen.getByText('CA1822')).toBeInTheDocument();
+        });
+
+        it('Enter on the link opens the link (its click), not the location; Enter on the row still opens the location', () => {
+            const { sent } = renderList();
+            fireEvent.keyDown(screen.getByRole('link', { name: 'CS0103' }), { key: 'Enter' });
+            expect(sent.filter(m => m.type === 'open')).toEqual([]);
+            fireEvent.keyDown(screen.getAllByRole('row')[1], { key: 'Enter' });
+            expect(sent[sent.length - 1]).toMatchObject({ type: 'open', line: 12 });
+        });
+
+        it('links the URLs in the description', () => {
+            const { sent } = renderList(allShown, [row('error', 'CS9999', 'Api', 'A.cs', 1, 'Broken, see https://example.com/help. Or not')]);
+            const cell = within(screen.getAllByRole('row')[1]).getAllByRole('cell')[2];
+            expect(cell).toHaveTextContent('Broken, see https://example.com/help. Or not');
+            const link = within(cell).getByRole('link', { name: 'https://example.com/help' });
+            expect(link).toHaveAttribute('href', 'https://example.com/help');
+            expect(fireEvent.click(link)).toBe(false);
+            expect(sent[sent.length - 1]).toEqual({ type: 'openUrl', url: 'https://example.com/help' });
+        });
+    });
+
+    describe('context menu and copy (issue #137)', () => {
+        const context = (r: HTMLElement) => JSON.parse(r.getAttribute('data-vscode-context') ?? '{}');
+        const copyEvent = () => {
+            const data: Record<string, string> = {};
+            const event = new Event('copy', { bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, text: string) => { data[type] = text; } } });
+            return { event, data };
+        };
+        const selectText = (node: Node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            window.getSelection()!.removeAllRanges();
+            window.getSelection()!.addRange(range);
+        };
+        afterEach(() => window.getSelection()?.removeAllRanges());
+
+        it('gives every row the context of its native menu, without VS Code\'s Cut, Copy and Paste', () => {
+            renderList();
+            const [, first, , , last] = screen.getAllByRole('row');
+            expect(context(first)).toEqual({ webviewSection: 'errorListRow', errorListRowId: rows[0].id, errorListHasHelp: true, preventDefaultContextMenuItems: true });
+            // CA1822 has no help link in the test rows: no Show Error Help
+            expect(context(last)).toMatchObject({ errorListRowId: rows[3].id, errorListHasHelp: false });
+        });
+
+        it('a right-click focuses the row, as Visual Studio selects it', () => {
+            renderList();
+            const second = screen.getAllByRole('row')[2];
+            fireEvent.contextMenu(second);
+            expect(document.activeElement).toBe(second);
+        });
+
+        it('Ctrl+C on a focused row copies it with the column names, as Visual Studio does', () => {
+            renderList();
+            const first = screen.getAllByRole('row')[1];
+            first.focus();
+            const { event, data } = copyEvent();
+            first.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(true);
+            expect(data['text/plain']).toBe(rowsAsText([rows[0]]));
+        });
+
+        it('Ctrl+C with selected text copies the text (better than Visual Studio, which copies whole rows only)', () => {
+            renderList();
+            const first = screen.getAllByRole('row')[1];
+            first.focus();
+            selectText(within(first).getAllByRole('cell')[2]);
+            const { event, data } = copyEvent();
+            first.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+            expect(data).toEqual({});
+        });
+
+        it('Ctrl+C elsewhere (the search box) is left to the browser', () => {
+            renderList();
+            const search = screen.getByLabelText('Search Error List');
+            search.focus();
+            const { event } = copyEvent();
+            search.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        it('Copy of the menu sends the row as text, or the selected text when there is a selection', () => {
+            const { sent, receive } = renderList();
+            receive({ type: 'copy', rowId: rows[1].id });
+            expect(sent[sent.length - 1]).toEqual({ type: 'copyText', text: rowsAsText([rows[1]]) });
+            const first = screen.getAllByRole('row')[1];
+            selectText(within(first).getAllByRole('cell')[2]);
+            receive({ type: 'copy', rowId: rows[0].id });
+            expect(sent[sent.length - 1]).toEqual({ type: 'copyText', text: "The name 'foo' does not exist in the current context" });
+        });
+
+        it('a right-click on another row than the selected text drops the selection: Copy then copies that row', () => {
+            const { sent, receive } = renderList();
+            const [, first, second] = screen.getAllByRole('row');
+            selectText(within(first).getAllByRole('cell')[2]);
+            fireEvent.contextMenu(second);
+            expect(window.getSelection()?.toString()).toBe('');
+            receive({ type: 'copy', rowId: rows[1].id });
+            expect(sent[sent.length - 1]).toEqual({ type: 'copyText', text: rowsAsText([rows[1]]) });
+        });
+
+        it('a right-click on the selected text keeps it', () => {
+            renderList();
+            const first = screen.getAllByRole('row')[1];
+            const cell = within(first).getAllByRole('cell')[2];
+            selectText(cell);
+            fireEvent.contextMenu(cell);
+            expect(window.getSelection()?.toString()).toBe("The name 'foo' does not exist in the current context");
+        });
+
+        it('Copy from a key binding (no row) copies the focused row', () => {
+            const { sent, receive } = renderList();
+            screen.getAllByRole('row')[3].focus();
+            receive({ type: 'copy' });
+            expect(sent[sent.length - 1]).toEqual({ type: 'copyText', text: rowsAsText([rows[2]]) });
+        });
+    });
+
     it('explains an empty list', () => {
         renderList(allShown, []);
         expect(screen.getByText('No errors, warnings or messages. Build the solution to check every file.')).toBeInTheDocument();
@@ -137,8 +273,10 @@ describe('the contract with ErrorListViewProvider', () => {
         open: { type: 'open', filePath: '/repo/Api/Program.cs', line: 3, column: 7 },
         toggle: { type: 'toggle', severity: 'warnings' },
         openUrl: { type: 'openUrl', url: 'https://learn.microsoft.com/dotnet/csharp/misc/cs0103' },
+        copyText: { type: 'copyText', text: 'Error\tCS0103\tThe name x does not exist' },
     });
     pageContract<ErrorListMessage>({
         rows: { type: 'rows', rows, filter: allShown, summary: { errors: 1, warnings: 2, infos: 1 }, hasSolution: true, scope: 'Api' },
+        copy: { type: 'copy', rowId: rows[0].id },
     }, () => { renderList(); });
 });

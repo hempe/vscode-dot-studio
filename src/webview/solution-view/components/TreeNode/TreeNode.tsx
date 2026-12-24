@@ -1,6 +1,8 @@
 import React from 'react';
 import { Codicon as Icon } from '../../../shared/Codicon';
 import { TreeNodeProps } from '../../types';
+import { ProjectNode } from '../../../../types';
+import { NodeIdString } from '../../../../types/nodeId';
 import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
@@ -14,7 +16,49 @@ import { fontGlyph, resolveThemeIcon } from '../../../shared/iconTheme';
 import { iconColor } from '../../iconColors';
 
 const log = logger('TreeNode');
-export const TreeNode: React.FC<TreeNodeProps> = ({
+
+/** The tree-wide state each row compares its id with: a change renders only the rows it concerns (and the rows above them). Not the
+ *  renamed node: while a name is edited no row can be dragged, so that renders every row */
+const ROW_STATE_KEYS = ['selectedNodeId', 'focusedNodeId', 'dropTargetId'] as const;
+
+/** Whether the node or one of the rows below it (its open descendants) has one of the ids */
+function showsAny(node: ProjectNode, ids: ReadonlySet<string>): boolean {
+    if (ids.has(node.nodeId)) {
+        return true;
+    }
+    return !!node.expanded && !!node.children?.some(child => showsAny(child, ids));
+}
+
+/**
+ * React.memo's comparison for a row: equal (no render) when its own props are the same objects and the selection, focus and
+ * drop target changed only for rows outside this node's subtree. On a big solution a click or a key rendered every row (500 projects:
+ * hundreds of rows for one selected row); now it renders the rows whose state changed and their ancestors. The callbacks must be
+ * stable (SolutionTree passes stable ones) and unchanged nodes keep their objects (mergeTreeData).
+ */
+export function treeNodePropsEqual(prev: TreeNodeProps, next: TreeNodeProps): boolean {
+    const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof TreeNodeProps>;
+    const changed = new Set<string>();
+    for (const key of keys) {
+        if (prev[key] === next[key]) {
+            continue;
+        }
+        if ((ROW_STATE_KEYS as readonly string[]).includes(key)) {
+            for (const value of [prev[key], next[key]]) {
+                if (typeof value === 'string') changed.add(value);
+            }
+        } else if (key === 'selectedNodeIds') {
+            const before = prev.selectedNodeIds ?? new Set<NodeIdString>();
+            const after = next.selectedNodeIds ?? new Set<NodeIdString>();
+            before.forEach(id => { if (!after.has(id)) changed.add(id); });
+            after.forEach(id => { if (!before.has(id)) changed.add(id); });
+        } else {
+            return false;
+        }
+    }
+    return changed.size === 0 || !showsAny(next.node, changed);
+}
+
+const TreeNodeRow: React.FC<TreeNodeProps> = ({
     node,
     level,
     inTestProject,
@@ -101,7 +145,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
         clearClickTimeout();
 
         // Double click opens file for file types, project files, and solution files
-        if (node.type === 'file' || node.type === 'generatedFile' || node.type === 'solutionItem' || node.type === 'project' || node.type === 'solution' || node.type === 'grpcReference') {
+        if (node.type === 'file' || node.type === 'generatedFile' || node.type === 'solutionItem' || node.type === 'project' || node.type === 'solution' || node.type === 'grpcReference' || node.type === 'openApiReference') {
             log.debug(`Opening file: ${node.name}`);
             onProjectAction({
                 action: 'openFile',
@@ -275,6 +319,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
             case 'connectedServices': return { icon: 'plug', color: iconColor('neutral') };
             case 'frameworkReference': return { icon: 'server-environment', color: iconColor('neutral') };
             case 'grpcReference': return { icon: 'radio-tower', color: iconColor('neutral') };
+            case 'openApiReference': return { icon: 'globe', color: iconColor('neutral') };
             default: return { icon: 'file', color: iconColor('neutral') };
         }
     };
@@ -501,3 +546,5 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
         </div>
     );
 };
+
+export const TreeNode = React.memo(TreeNodeRow, treeNodePropsEqual);

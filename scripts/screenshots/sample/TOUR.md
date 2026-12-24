@@ -11,11 +11,20 @@ The sample is in git: whatever a step changes, `git status` shows it and `git re
 | `src/Shop.Api` | Minimal API (`/api/products`, `/api/prices/{name}`), `Shop.Api.http`, `http-client.env.json` | `.http` files, Endpoints Explorer, Aspire, container publish, inline values |
 | `src/Shop.Web` | Razor Pages with Entity Framework Core (SQLite, `Customer`, one migration), `Resources/Labels.resx` + `Labels.de.resx`, a Products page that reads Shop.Api over HTTP | Entity Framework, Scaffolding, the `.resx` editor, Aspire service discovery, F5 |
 | `src/Shop.Storefront` | Standalone Blazor WebAssembly app | Blazor debugging in the browser |
-| `src/Shop.Worker` | Worker service, logs a price every 5 s (and throws, see "Break on specific exceptions") | Start New Instance, Attach, exceptions |
-| `tests/*` | xUnit v3 (Microsoft.Testing.Platform), xUnit 2 and NUnit (VSTest); `FailsOnPurpose` fails | Test Explorer |
+| `src/Shop.Worker` | Worker service that would log a price every 5 s: `PriceCalculator.Total` throws on purpose (see "Break on specific exceptions"), so it stops at the first one | Start New Instance, Attach, exceptions |
+| `tests/*` | xUnit v3 (Microsoft.Testing.Platform), xUnit 2 and NUnit (VSTest); `FailsOnPurpose` fails, `PriceCalculatorTests` errors (the same on-purpose exception) | Test Explorer |
 | `.config/dotnet-tools.json` | Tool manifest with `dotnet-ef` 10.0.13 | Manage .NET Tools, Entity Framework |
 
 Needs: the .NET 10 SDK, a C# extension (Microsoft's or the Open VSX one), the NuGet feed for the first restore. For Blazor debugging a Chromium-based browser (Edge, Chrome, Chromium, ...); for Aspire the Aspire templates and, for Aspire 17, the Aspire CLI.
+
+## New in 1.7
+
+The Entity Framework commands open forms now (see [Entity Framework](#entity-framework) below). Also:
+
+- **Properties of a file** ([File properties](../../../docs/file-properties.md)): click `appsettings.json` in Shop.Web, **F4** (or right-click > **Properties**): a tab with **Build Action** `Content`, **Copy to Output Directory** `Copy if newer`, Custom Tool and its namespace, as Visual Studio's Properties window shows them.
+- **Exception Settings** ([Run & Debug: Exception Settings](../../../docs/run-and-debug.md#exception-settings)): **Ctrl+Alt+E** opens Visual Studio's list of exception types: **Break When Thrown** boxes, **Additional Actions** with *Continue when unhandled in user code*, Add, Remove, Restore to Default. A type you check stops the debugger where it is thrown, from the next throw (Shop.Worker's `NullReferenceException`, see "Break on specific exceptions").
+- **The Error List in the status bar** ([Error List: In the status bar](../../../docs/error-list.md#in-the-status-bar)): next to Problems' counter, `⊗ 0 ⚠ 2` after a build; a click opens the Error List.
+- Also new, with their own pages: Reverse Engineer in the Entity Framework submenu ([database-first](../../../docs/entity-framework.md#reverse-engineer-database-first)), the scaffolders Razor View, minimal API endpoints and Razor Component ([Scaffolding](../../../docs/scaffolding.md)), Publish to Azure App Service ([Publish](../../../docs/publish.md#azure-app-service)), an OpenAPI client under Connected Services ([Connected Services](../../../docs/connected-services.md#openapi)) and local folders as NuGet sources ([NuGet](../../../docs/nuget.md#local-folders-as-package-sources)).
 
 ## New in 1.5
 
@@ -23,7 +32,7 @@ Needs: the .NET 10 SDK, a C# extension (Microsoft's or the Open VSX one), the Nu
 
 [Tests: When a test project changes](../../../docs/tests.md#when-a-test-project-changes)
 
-1. Testing view > refresh: the three test projects build and their tests appear (`FailsOnPurpose` fails when you run them).
+1. Testing view > refresh: the three test projects build and their tests appear. When you run them, the three `FailsOnPurpose` fail and Shop.Core.Tests' `PriceCalculatorTests` end in an error: `PriceCalculator.Total` throws its `NullReferenceException` on purpose (see "Break on specific exceptions"); the other tests pass.
 2. Open `tests/Shop.Core.Tests/Shop.Core.Tests.csproj` and change `<TargetFramework>net10.0</TargetFramework>` to `<TargetFrameworks>net10.0;net8.0</TargetFrameworks>`. Save.
    - About a second later, without a build: Shop.Core.Tests gets a `net8.0` item that says *not built yet*; the `net10.0` tests stay.
    - Put it back (`<TargetFramework>net10.0</TargetFramework>`), save: the `net8.0` item goes at once.
@@ -57,16 +66,16 @@ To see the after-a-clone message: `dotnet tool uninstall dotnet-ef` is not enoug
 
 [Entity Framework](../../../docs/entity-framework.md)
 
-Right-click **Shop.Web** > **Entity Framework**:
+Right-click **Shop.Web** > **Entity Framework**. Every command opens a form (*List Migrations: Shop.Web*) with the Package Manager Console's parameters, prefilled, and the command line it runs below them (**Copy**); **Run** runs it in a task in the terminal panel and closes the form ([The forms](../../../docs/entity-framework.md#the-forms)).
 
-1. **List Migrations**: `InitialCreate`, marked **(Pending)** (no database yet).
-2. **Update Database** (asks first): creates `src/Shop.Web/shop.db`. List Migrations again: no longer pending.
-3. **Add Migration...** `AddCustomerPhone` after adding `public string? Phone { get; set; }` to `Models/Customer.cs`: a new file in `Migrations/`. **Update Database to Migration...** shows which are applied: pick `AddCustomerPhone` (applied without a question), then in it again `InitialCreate` to roll back (asks: data may be lost). **Remove Last Migration** removes `AddCustomerPhone` (it is not applied any more).
-4. **Generate SQL Script...**: From **(initial)**, To the last one, not idempotent (SQLite can't): the script opens unsaved, like Visual Studio's `Script-Migration`.
-5. **Bundle Migrations...**: **This machine**, not self-contained: `efbundle` in this folder (ignored by git). `./efbundle --connection "Data Source=src/Shop.Web/shop.db"` applies the migrations.
-6. **Optimize DbContext**: `CompiledModels/` in Shop.Web. Delete the folder afterwards (the model changes with the next migration).
+1. **List Migrations...** > Run: `InitialCreate (Pending)` (no database yet).
+2. **Update Database...**: **Target migration** is *(last migration)*; Run creates `src/Shop.Web/shop.db` without a question. List Migrations again: no longer pending.
+3. Add `public string? Phone { get; set; }` to `Models/Customer.cs`, then **Add Migration...**: **Migration name** `AddCustomerPhone` (the command line follows as you type) > Run: a new file in `Migrations/`. **Update Database...** lists the migrations with *(applied)* / *(not applied)*: pick `AddCustomerPhone` > Run (no question). Again with `InitialCreate` (a roll-back): Run asks first (*the data of later migrations may be lost*). **Remove Last Migration...** > Run removes `AddCustomerPhone` (it is not applied any more; **Revert it when it is applied** would run its Down first).
+4. **Generate SQL Script...**: From *(initial)*, To *(last migration)*, Idempotent off (SQLite can't), Output file empty > Run: the script opens unsaved, like Visual Studio's `Script-Migration`.
+5. **Bundle Migrations...**: Target runtime *This machine*, not self-contained > Run: `efbundle` in the solution folder (ignored by git). `./efbundle --connection "Data Source=src/Shop.Web/shop.db"` applies the migrations.
+6. **Optimize DbContext...** > Run: `CompiledModels/` in Shop.Web. Delete the folder afterwards (the model changes with the next migration).
 
-It uses the manifest's `dotnet-ef` (restored first when needed). Undo: delete `shop.db`, `efbundle`, `CompiledModels/`, the new migration and the `Phone` line.
+It uses the manifest's `dotnet-ef` (restored first when needed). Undo: delete `shop.db`, `efbundle`, `CompiledModels/`, the new migration and the `Phone` line (Scaffolding below reads `Customer`: without the `Phone` line, or with its migration applied, `/Customers` works).
 
 ### Scaffolding
 
@@ -74,7 +83,7 @@ It uses the manifest's `dotnet-ef` (restored first when needed). Undo: delete `s
 
 1. Right-click **Pages** in Shop.Web > **Add > New Folder** `Customers`; right-click `Customers` > **Add > New Scaffolded Item...**.
 2. **Razor Pages using Entity Framework (CRUD)** > **Add**: Model class `Customer` (Shop.Web.Models), DbContext `ShopDbContext` (provider SQLite, fixed because the project uses it), layout page on > **Add**.
-3. It first lists the packages it adds (`Microsoft.VisualStudio.Web.CodeGeneration.Design`, `Microsoft.EntityFrameworkCore.Tools`, in the project's EF version) > **Add Packages**. Asks to install `dotnet-aspnet-codegenerator` when it is missing (repository or global).
+3. When `dotnet-aspnet-codegenerator` is missing it first asks to install it (**Install for this Repository** or **Install Globally**), then lists the packages it adds (`Microsoft.VisualStudio.Web.CodeGeneration.Design`, `Microsoft.EntityFrameworkCore.Tools`, in the project's EF version) > **Add Packages**. From then on Shop.Web's restore warns NU1901 (`NuGet.Packaging` and `NuGet.Protocol` 6.12.1, which the CodeGeneration package brings), in Visual Studio too.
 4. `Create`, `Delete`, `Details`, `Edit`, `Index` with their PageModels appear in `Pages/Customers/`, `Index.cshtml` opens. Update Database (see above), F5, open `/Customers`.
 
 Also try **MVC Controller with views, using Entity Framework** on a new `Controllers` folder (Model `Customer`): the controller and `Views/Customers/`. Shop.Web is a Razor Pages app: for the controller's URLs to work, `Program.cs` needs `builder.Services.AddControllersWithViews();` and `app.MapDefaultControllerRoute();` if the generator didn't add them. **API Controller with actions, using Entity Framework** shows up in the Endpoints Explorer right after.
@@ -117,7 +126,7 @@ Undo (or `git restore` / `git clean` on this folder):
 [.http files and Endpoints Explorer](../../../docs/http-files.md)
 
 1. Start Shop.Api: right-click > **Debug > Start New Instance** (or Ctrl+F5 after Set as Startup Project).
-2. Open `src/Shop.Api/Shop.Api.http`. The status bar shows the environment (`http`); click it to pick `https` (from `http-client.env.json`, which sets `Shop.Api_HostAddress` per environment).
+2. Open `src/Shop.Api/Shop.Api.http`. The status bar shows the environment (`http`); click it: `http`, `https` (from `http-client.env.json`, which sets `Shop.Api_HostAddress` per environment) and *No environment*. Keep `http`: Start New Instance runs Shop.Api's `http` profile, which listens on `http://localhost:5280` only; `https` answers once Shop.Api runs with its `https` profile (Set as Startup Project asks for the profile: `https`, then Ctrl+F5). A request to an address nobody listens on says *No response: ECONNREFUSED* in the response tab.
 3. **Send request** above `GET .../api/products/`: the response opens beside the editor (status, headers, indented JSON, the time).
 4. The `{{product}}` request uses the file's variable `@product = Apples`. Send `newProduct` (POST), then the last request: it takes the name from `newProduct`'s response (`{{newProduct.response.body.$.name}}`) and a random quantity.
 5. Type `{{nope}}` in a request: it is underlined as undefined, as Visual Studio warns.
@@ -150,7 +159,7 @@ Undo: delete `Properties/PublishProfiles/` in Shop.Api.
 
 [Run & Debug: Blazor WebAssembly](../../../docs/run-and-debug.md#blazor-webassembly)
 
-1. Right-click **Shop.Storefront** > **Set as Startup Project** (it can be one now; before 1.5 its SDK was treated as a library).
+1. Right-click **Shop.Storefront** > **Set as Startup Project** (it can be one now; before 1.5 its SDK was treated as a library). It has two launch profiles, so it asks which: pick `http`.
 2. Set a breakpoint in `AddApples` in `Pages/Cart.razor`.
 3. F5: the development server starts with the `http` profile, a Chromium-based browser opens at `http://localhost:5194`. Go to **Cart**, click **Add apples**: the breakpoint hits in VS Code, with the call stack; `items` and `total` are fields of the component: under `this` in Variables, or hover them.
 4. Stop: the app and the browser end. Ctrl+F5 runs it without the debugger in your default browser.

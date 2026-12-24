@@ -211,7 +211,7 @@ export class Solution {
                 this._disposables.push(startupChanges);
             }
 
-            // A reloaded project was not evaluated by MSBuild while unloaded (the others return their cached list)
+            // A reloaded project is read again (project file, MSBuild's items, open folders); the others return their cached list
             this._disposables.push(UnloadedProjects.onDidChange(() => this.evaluateProjects()));
             // Items and packages can be conditional on the configuration: the tree follows the active one (a pair
             // evaluated before is cached, so switching back costs no MSBuild run)
@@ -264,7 +264,7 @@ export class Solution {
     /** Asks each project for its items again: those already evaluated for what they are asked now return their cached list */
     private evaluateProjects(): void {
         for (const project of this._projects.values()) {
-            void project.evaluateItems();
+            void project.loadStateChanged();
         }
     }
 

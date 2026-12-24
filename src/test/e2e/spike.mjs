@@ -2,11 +2,12 @@
 // Run through run.sh (own Xvfb display); needs a built extension (npm run build:dev).
 import { _electron as electron } from 'playwright-core';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+// lib.mjs gives the process a HOME and package cache of its own (VS Code and the extension's dotnet never see the user's)
+import { tempRoot } from './lib.mjs';
 
 const repo = resolve(import.meta.dirname, '../../..');
-const work = mkdtempSync(join(tmpdir(), 'shinobi-pw-'));
+const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 cpSync(join(repo, 'scripts/screenshots/sample'), join(work, 'Contoso'), { recursive: true });
 console.log('work', work, 'DISPLAY', process.env.DISPLAY);
 
@@ -20,6 +21,7 @@ const app = await electron.launch({
         '--disable-workspace-trust', '--new-window', join(work, 'Contoso'),
     ],
     env: { ...process.env, WAYLAND_DISPLAY: '' },
+    cwd: work, // the temp folder, not src/test/e2e (see launch() in lib/launch.mjs)
     timeout: 60000,
 });
 try {

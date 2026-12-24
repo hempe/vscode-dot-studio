@@ -1,0 +1,5 @@
+{
+  "test-explorer-project-changes:net9.0 comes as \"not built yet\"": "step:S-test-frameworks.2/not-built-yet",
+  "test-explorer-project-changes:${item} says \"${expected}\"": "step:S-test-frameworks.2/runtime-missing",
+  "test-explorer-project-changes:not dotnet's own error text": "step:S-test-frameworks.2/not-dotnets-text"
+}

@@ -1,16 +1,12 @@
 // Helpers of the Central Package Management checks (check-cpm-*.mjs): a copy of src/__fixtures__/central-packages/cpm whose packages come
 // from a local feed (packages packed with `dotnet pack` into a folder in the check's /tmp copy, served by startFeed), a throwaway HOME,
 // and the NuGet manager's controls (the version dropdown, the buttons, the lists).
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareFixture, isolateHome, sh, startFeed, findFrame, contextMenu, runCommand, expandPath, launch as launchCode } from './lib.mjs';
 
 /** lib.mjs's launch with the passwords kept in a file (no keyring asked for, also on a desktop without one) */
 export const launch = (ws, options = {}) => launchCode(ws, { ...options, args: ['--password-store=basic', ...(options.args ?? [])] });
-
-// The user's package cache, read before isolateHome changes HOME
-const realPackages = join(homedir(), '.nuget', 'packages');
 
 /** The versions on the local feed: SourceLink has no newer version (Updates must not list it), the others have */
 export const FEED = {
@@ -23,7 +19,7 @@ export const FEED = {
 
 /**
  * Copy of the cpm fixture (with `files` added or replaced, path below the folder -> text) with its own HOME and a nuget.config that has
- * only the local feed (`packages`: id -> versions), restored once. Returns { ws, feed, read, write, pack }: `read`/`write` take a path below
+ * only the local feed (`packages`: id -> versions), restored once (isolateHome seeds the framework packs the SDK lacks). Returns { ws, feed, read, write, pack }: `read`/`write` take a path below
  * the folder, `pack(id, version)` adds a package to the feed.
  */
 export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx' } = {}) {
@@ -39,15 +35,6 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const built = await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
     const pack = (id, version) => sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:PackageId=${id} -p:Version=${version} -o "${feedDir}"`);
     for (const [id, versions] of Object.entries(packages)) for (const version of versions) await pack(id, version);
-    // A machine whose .NET 8 SDK lacks the ASP.NET Core targeting pack (seen on Arch) restores it as a package: its copies from the user's cache
-    // go on the feed (the CI runners have the pack and need none)
-    const aspnet = join(realPackages, 'microsoft.aspnetcore.app.ref');
-    if (existsSync(aspnet)) {
-        for (const version of readdirSync(aspnet).filter(v => v.startsWith('8.'))) {
-            const file = join(aspnet, version, `microsoft.aspnetcore.app.ref.${version}.nupkg`);
-            if (existsSync(file)) copyFileSync(file, join(feedDir, `microsoft.aspnetcore.app.ref.${version}.nupkg`));
-        }
-    }
     const feed = await startFeed(feedDir);
     writeFileSync(join(ws.folder, 'nuget.config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
     const restored = restore ? await sh(ws, `dotnet restore ${restore} --disable-build-servers`) : '';

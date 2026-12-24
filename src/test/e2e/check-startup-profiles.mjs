@@ -32,7 +32,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, pickQuick, contextMenu, expandPath,
-    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot, sampleFramework,
+    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot, sampleFramework, solutionToolbar,
 } from './lib.mjs';
 
 // Linux only: the browser stand-in is an xdg-open script, Shop.Web's process is found by its port with `ss`
@@ -217,11 +217,18 @@ async function start(ws) {
         return { selected: plain(await win.locator('.part.sidebar .start-debug-action-item-label').first().innerText({ timeout: 3000 }).catch(() => '')), options };
     };
     const showSolutionExplorer = () => openSolutionExplorer(win);
-    /** The debug sessions in the Call Stack (one row each when there are several) */
+    /**
+     * The debug sessions: the debug toolbar's session list, which it has with more than one session. The Call Stack has a row per
+     * session too, but it is a virtual list: below a paused session's threads and frames (six rows on screen) the next session's row
+     * is not in the page (#184: only Shop.Web found on .NET 11 with netcoredbg, three runs of three, while the toolbar listed both).
+     * With one session (no list in the toolbar) its row in the Call Stack.
+     */
     const sessions = async () => {
         await runCommand(win, 'View: Show Run and Debug');
-        await win.waitForTimeout(800);
-        return (await win.locator('.debug-call-stack .monaco-list-row .session').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
+        let listed = [];
+        await waitFor(async () => (listed = await win.locator('.debug-toolbar select option').allInnerTexts().catch(() => [])).length > 1, 5);
+        const rows = listed.length > 1 ? listed : await win.locator('.debug-call-stack .monaco-list-row .session').allInnerTexts().catch(() => []);
+        return rows.map(t => t.replace(/\s+/g, ' ').trim());
     };
     const debugConsole = async filter => {
         if (!await win.locator('.repl').isVisible().catch(() => false)) await win.keyboard.press('Control+Shift+y');
@@ -439,8 +446,7 @@ const resetRun = (ws, s) => {
 
             resetRun(ws, s);
             tree = await s.showSolutionExplorer();
-            await tree.getByRole('button', { name: 'More ways to start' }).click();
-            await tree.getByRole('menuitem', { name: 'Start Without Debugging' }).click();
+            await solutionToolbar(win, tree).start('Start Without Debugging'); // Start's arrow, or the ... menu when Start moved there (#141)
             check('the toolbar\'s Start arrow > Start Without Debugging runs Shop.Cli without a debugger', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
             await win.waitForTimeout(2000); // deliberate: without the debugger nothing may stop; a stop would come within this
             check('its breakpoint does not stop it', !await s.paused());
