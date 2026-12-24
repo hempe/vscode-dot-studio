@@ -33,7 +33,7 @@
   "check-dev-cert.mjs": 21,
   "check-discover-after-build.mjs": 9,
   "check-dotnet-tools.mjs": 4,
-  "check-dotnet-watch.mjs": 8,
+  "check-dotnet-watch.mjs": 14,
   "check-drag-drop-namespaces.mjs": 8,
   "check-drag-drop-solution-nodes.mjs": 5,
   "check-drag-drop.mjs": 4,

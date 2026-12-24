@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 
 const env = {
@@ -5,6 +6,8 @@ const env = {
     created: [] as any[],
     closeListeners: new Set<(terminal: any) => void>(),
     warnings: [] as string[],
+    warningItems: [] as string[][],
+    warningAnswer: undefined as string | undefined,
     infos: [] as string[],
     quickPickItems: undefined as any[] | undefined,
     quickPickAnswer: undefined as ((items: any[]) => any) | undefined,
@@ -36,7 +39,7 @@ jest.mock('vscode', () => ({
             env.closeListeners.add(listener);
             return { dispose: () => env.closeListeners.delete(listener) };
         },
-        showWarningMessage: async (message: string) => { env.warnings.push(message); },
+        showWarningMessage: async (message: string, ...items: string[]) => { env.warnings.push(message); env.warningItems.push(items); return env.warningAnswer; },
         showErrorMessage: async (message: string) => { env.errors.push(message); },
         showInformationMessage: async (message: string) => { env.infos.push(message); },
         showQuickPick: async (items: any[]) => { env.quickPickItems = items; return env.quickPickAnswer?.(items); },
@@ -54,8 +57,8 @@ jest.mock('../../../../../services/debug/startupState', () => ({ startupState: {
 
 // The shell that runs dotnet watch (its own tests: watchShell.spec.ts; sh on Linux and macOS, PowerShell on Windows; #66)
 jest.mock('../../../../../services/debug/hotReload/watchShell', () => ({
-    watchShell: (platform: string, command: string, args: string[], message: string) =>
-        ({ shellPath: `shell of ${platform}`, shellArgs: [command, message, '--', ...args] }),
+    watchShell: (platform: string, command: string, args: string[], message: string, runFolder: string) =>
+        ({ shellPath: `shell of ${platform}`, shellArgs: [command, message, runFolder, '--', ...args] }),
 }));
 
 jest.mock('../../../../../services/build/activeBuild', () => ({
@@ -84,7 +87,9 @@ jest.mock('../../../../../services/solution/unloadedProjects', () => ({
 import { startWithHotReload } from '../../../../../services/debug/hotReload/startWithHotReload';
 
 /** dotnet's arguments in the terminal's shell (the stand-in above) */
-const dotnetArgs = (options: any): string[] => options.shellArgs.slice(3);
+const dotnetArgs = (options: any): string[] => options.shellArgs.slice(4);
+/** The folder of a run, where the terminal's script writes how dotnet watch ended (#152) */
+const runFolderOf = (terminal: any): string => terminal.options.shellArgs[2];
 
 describe('startWithHotReload', () => {
     const web = path.resolve('src', 'Shop.Web', 'Shop.Web.csproj');
@@ -96,6 +101,8 @@ describe('startWithHotReload', () => {
         env.created = [];
         env.closeListeners.clear();
         env.warnings = [];
+        env.warningItems = [];
+        env.warningAnswer = undefined;
         env.infos = [];
         env.errors = [];
         env.quickPickItems = undefined;
@@ -108,6 +115,8 @@ describe('startWithHotReload', () => {
         env.platform = 'Any CPU';
         devCertChecks.length = 0;
     });
+    // Closing a terminal removes its run's folder
+    afterEach(() => { [...env.terminals].forEach(terminal => terminal.dispose()); });
 
     it('runs dotnet watch in a "<project> (watch)" terminal in the project folder, with the launch profile', async () => {
         await startWithHotReload(web);
@@ -123,7 +132,10 @@ describe('startWithHotReload', () => {
             '--configuration', 'Debug', '--framework', 'net10.0',
         ];
         expect(options.shellPath).toBe(`shell of ${process.platform}`);
-        expect(options.shellArgs).toEqual(['dotnet', 'dotnet watch exited with code {0}. Press any key to close the terminal.', '--', ...args]);
+        expect(options.shellArgs).toEqual(['dotnet', 'dotnet watch exited with code {0}. Press any key to close the terminal.', expect.stringContaining('shinobi-watch-'), '--', ...args]);
+        // The run's folder is made for it
+        expect(fs.statSync(runFolderOf(env.created[0])).isDirectory()).toBe(true);
+        env.created[0].dispose();
         expect(shown).toBe(true);
         // The HTTPS certificate is checked like for the other ways of starting
         expect(devCertChecks).toEqual([[env.profile]]);
@@ -209,5 +221,112 @@ describe('startWithHotReload', () => {
         env.projects = [];
         await startWithHotReload();
         expect(env.infos).toEqual([expect.stringContaining('no project to start')]);
+    });
+
+    describe('how dotnet watch ended (#152)', () => {
+        const ADDED_FILE_CRASH = [
+            'dotnet watch ⌚ File added: /src/Shop.Web/wwwroot/late.txt',
+            'dotnet watch ❌ An unexpected error occurred: System.InvalidOperationException: Unexpected true - file HotReloadMSBuildWorkspace.cs line 158',
+            '   at Microsoft.CodeAnalysis.ExternalAccess.HotReload.Api.HotReloadMSBuildWorkspace.UpdateFileContentAsync(IEnumerable`1 changedFiles, CancellationToken cancellationToken)',
+            '',
+        ].join('\n');
+        const ended = (terminal: any, code: number, stderr: string) => {
+            fs.writeFileSync(path.join(runFolderOf(terminal), 'stderr.txt'), stderr);
+            fs.writeFileSync(path.join(runFolderOf(terminal), 'exit'), String(code));
+        };
+        const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+        beforeEach(() => { jest.useFakeTimers(); });
+        afterEach(() => { jest.useRealTimers(); });
+
+        it('its crash on a file added under wwwroot: a notification names it, with Start Again', async () => {
+            await startWithHotReload(web);
+            ended(env.created[0], 1, ADDED_FILE_CRASH);
+            jest.advanceTimersByTime(1000);
+            await flush();
+
+            expect(env.warnings).toEqual([
+                'dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.',
+            ]);
+            expect(env.warningItems).toEqual([['Start Again']]);
+            // Once
+            jest.advanceTimersByTime(5000);
+            await flush();
+            expect(env.warnings).toHaveLength(1);
+        });
+
+        it('Start Again: the same run again (same command line) in a new terminal, the ended one closed', async () => {
+            env.platform = 'x64';
+            await startWithHotReload(web);
+            const first = env.created[0];
+            // A later change of the platform does not change the run started again
+            env.platform = 'Any CPU';
+            env.warningAnswer = 'Start Again';
+            ended(first, 1, ADDED_FILE_CRASH);
+            jest.advanceTimersByTime(1000);
+            await flush();
+
+            expect(env.created).toHaveLength(2);
+            expect(env.terminals).toEqual([env.created[1]]);
+            expect(env.created[1].options.name).toBe('Shop.Web (watch)');
+            expect(dotnetArgs(env.created[1].options)).toEqual(dotnetArgs(first.options));
+            expect(runFolderOf(env.created[1])).not.toBe(runFolderOf(first));
+            // The ended run's folder went with its terminal
+            expect(fs.existsSync(runFolderOf(first))).toBe(false);
+        });
+
+        it('other ends stay silent: the terminal says the exit code', async () => {
+            await startWithHotReload(web);
+            ended(env.created[0], 155, 'A compatible .NET SDK was not found.\nRequested SDK version: 99.0.100\n');
+            jest.advanceTimersByTime(10000);
+            await flush();
+
+            expect(env.warnings).toEqual([]);
+            expect(env.created).toHaveLength(1);
+        });
+
+        it('the copy of stderr may come a moment after the exit code: looked at again before deciding', async () => {
+            await startWithHotReload(web);
+            ended(env.created[0], 1, '');
+            jest.advanceTimersByTime(1000);
+            await flush();
+            fs.writeFileSync(path.join(runFolderOf(env.created[0]), 'stderr.txt'), ADDED_FILE_CRASH);
+            jest.advanceTimersByTime(1000);
+            await flush();
+
+            expect(env.warnings).toHaveLength(1);
+        });
+
+        it('a stop (Ctrl+C, the terminal closed) leaves no end: silent, the run\'s folder is removed', async () => {
+            await startWithHotReload(web);
+            const folder = runFolderOf(env.created[0]);
+            env.created[0].dispose();
+            jest.advanceTimersByTime(10000);
+            await flush();
+
+            expect(env.warnings).toEqual([]);
+            expect(fs.existsSync(folder)).toBe(false);
+        });
+
+        it('a key that closes the terminal before the next look: the crash is still named', async () => {
+            await startWithHotReload(web);
+            ended(env.created[0], 1, ADDED_FILE_CRASH);
+            env.created[0].dispose();
+            await flush();
+
+            expect(env.warnings).toHaveLength(1);
+        });
+
+        it('a run started again by hand (the old terminal closed) says nothing about the old one', async () => {
+            await startWithHotReload(web);
+            const first = env.created[0];
+            await startWithHotReload(web);
+            ended(env.created[1], 0, '');
+            jest.advanceTimersByTime(5000);
+            await flush();
+
+            expect(fs.existsSync(runFolderOf(first))).toBe(false);
+            expect(env.warnings).toEqual([]);
+        });
     });
 });

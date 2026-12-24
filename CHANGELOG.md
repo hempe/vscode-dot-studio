@@ -2,6 +2,8 @@
 
 ## 1.9.0
 Unreleased.
+### Changed
+- **Hot Reload: when `dotnet watch` crashes on a file added under `wwwroot`, a notification says so, with Start Again** ([#152](https://github.com/hempe/vscode-dot-studio/issues/152)): `dotnet watch` of SDK 10.0.4xx can end with "Unexpected true - file HotReloadMSBuildWorkspace.cs" when a new file appears in `wwwroot` (one new `.css` or `.js`, or a frontend build writing there; a bug of the .NET SDK, [dotnet/sdk#55335](https://github.com/dotnet/sdk/issues/55335)). The terminal still keeps the output; the notification names the cause in plain words and **Start Again** starts the same run again. Other ends and stopping it stay silent ([Run and debug](docs/run-and-debug.md#hot-reload)).
 ### Fixed
 - **Entity Framework 6 on .NET Framework projects works on Linux and macOS**: the forms ran the EntityFramework package's `ef6.exe` through Mono there, where it fails before any command with a `NullReferenceException` in EF6's `ForwardingProxy` (Mono lacks the .NET Framework remoting it uses), so the terminal showed only a stack trace. They now run the package's `ef6.dll` on .NET against the project's .NET Framework build, with EntityFramework's .NET build from a small host project in a private temp folder ([Entity Framework 6](docs/entity-framework.md#entity-framework-6)).
 - **Entity Framework 6: Update Database on an SDK-style .NET Framework project** failed with a `MissingManifestResourceException` (also on Windows): the SDK embeds the migrations' `.resx` under their file names for .NET Framework. Before an EF6 command builds such a project, `EmbeddedResourceUseDependentUponConvention` is added to it, and a message says so.

@@ -1,5 +1,9 @@
 import { spawn, spawnSync } from 'child_process';
-import { POSIX_WATCH_SCRIPT, watchShell } from './watchShell';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { POSIX_WATCH_SCRIPT, quoteWindowsArgument, watchShell } from './watchShell';
+import { readWatchEnd } from './watchEnd';
 
 const message = 'dotnet watch exited with code {0}. Press any key to close the terminal.';
 const posix = process.platform !== 'win32';
@@ -22,8 +26,11 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
             const shell = watchShell('darwin', 'dotnet', ['watch', 'run', '--project', '/src/My App/Shop.Web.csproj'], message);
             expect(shell.shellPath).toBe('/bin/sh');
             expect(shell.shellArgs).toEqual(['-c', POSIX_WATCH_SCRIPT, 'sh',
-                'dotnet watch exited with code ', '. Press any key to close the terminal.',
+                'dotnet watch exited with code ', '. Press any key to close the terminal.', '',
                 'dotnet', 'watch', 'run', '--project', '/src/My App/Shop.Web.csproj']);
+            // The folder of the run (#152) comes before the program
+            expect(watchShell('linux', 'dotnet', ['watch'], message, '/tmp/run 1').shellArgs.slice(3)).toEqual([
+                'dotnet watch exited with code ', '. Press any key to close the terminal.', '/tmp/run 1', 'dotnet', 'watch']);
             expect(watchShell('linux', 'dotnet', [], message).shellPath).toBe('/bin/sh');
         });
 
@@ -79,6 +86,61 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
         });
     });
 
+    describe('Linux and macOS: the folder of the run tells the extension how dotnet watch ended (#152)', () => {
+        let runFolder: string;
+        beforeEach(() => { runFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-watch-spec-')); });
+        afterEach(() => { fs.rmSync(runFolder, { recursive: true, force: true }); });
+        const runIn = (command: string, args: string[]) => {
+            const shell = watchShell('linux', command, args, message, runFolder);
+            return spawnSync(shell.shellPath, shell.shellArgs, { encoding: 'utf8', input: '' });
+        };
+
+        onPosix('a failure: stderr is shown and copied, stdout is not copied; the exit code is written before the message', () => {
+            const result = runIn('sh', ['-c', 'echo "out line"; echo "dotnet watch ❌ An unexpected error occurred: boom" >&2; exit 1']);
+            expect(result.stdout).toContain('out line');
+            expect(result.stderr).toContain('dotnet watch ❌ An unexpected error occurred: boom');
+            expect(result.stdout).toContain('dotnet watch exited with code 1.');
+            expect(result.status).toBe(1);
+            expect(readWatchEnd(runFolder)).toEqual({ code: 1, stderr: 'dotnet watch ❌ An unexpected error occurred: boom\n' });
+        });
+
+        onPosix('a normal end and an end by SIGINT\'s code 130 write no exit code', () => {
+            expect(runIn('sh', ['-c', 'echo bye >&2']).status).toBe(0);
+            expect(readWatchEnd(runFolder)).toBeUndefined();
+            fs.rmSync(path.join(runFolder, 'stderr.fifo'), { force: true });
+            expect(runIn('sh', ['-c', 'exit 130']).status).toBe(130);
+            expect(readWatchEnd(runFolder)).toBeUndefined();
+        });
+
+        onPosix('Ctrl+C: no exit code, whatever dotnet watch ends with; the copy of stderr survives SIGINT', async () => {
+            const shell = watchShell('linux', 'sh', ['-c', 'trap "echo stopping >&2; exit 3" INT; echo ready; sleep 10 & wait'], message, runFolder);
+            const child = spawn(shell.shellPath, shell.shellArgs, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+            let stdout = '';
+            let stderr = '';
+            child.stdout.on('data', data => { stdout += data; });
+            child.stderr.on('data', data => { stderr += data; });
+            await new Promise<void>(resolve => { const timer = setInterval(() => { if (stdout.includes('ready')) { clearInterval(timer); resolve(); } }, 20); });
+            process.kill(-child.pid!, 'SIGINT');
+            const code = await new Promise<number | null>(resolve => child.on('exit', resolve));
+            try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* gone */ }
+            expect(code).toBe(3);
+            expect(stdout).not.toContain('exited with code');
+            expect(readWatchEnd(runFolder)).toBeUndefined();
+            // tee ignores SIGINT: what dotnet watch said while it stopped still reaches the terminal
+            const deadline = Date.now() + 5000;
+            while (!stderr.includes('stopping') && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+            expect(stderr).toContain('stopping');
+        });
+
+        onPosix('a folder the FIFO cannot be made in: dotnet watch runs as it is', () => {
+            const shell = watchShell('linux', 'sh', ['-c', 'echo err >&2; exit 4'], message, path.join(runFolder, 'missing'));
+            const result = spawnSync(shell.shellPath, shell.shellArgs, { encoding: 'utf8', input: '' });
+            expect(result.stderr).toContain('err');
+            expect(result.stdout).toContain('dotnet watch exited with code 4.');
+            expect(result.status).toBe(4);
+        });
+    });
+
     describe('Windows: PowerShell with -EncodedCommand (no quoting of the command line)', () => {
         const projectPath = 'C:\\src\\Bob\'s App\\Shop.Web.csproj';
         const shell = watchShell('win32', 'dotnet', ['watch', 'run', '--project', projectPath, '-property:Platform=x64'],
@@ -93,18 +155,49 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
             expect(shell.shellArgs[5]).toMatch(/^[A-Za-z0-9+/]+=*$/);
         });
 
-        it('runs the program with its arguments as single-quoted strings (a quote doubled)', () => {
-            expect(script).toContain(`& 'dotnet' @('watch', 'run', '--project', 'C:\\src\\Bob''s App\\Shop.Web.csproj', '-property:Platform=x64')`);
+        it('starts the program with .NET\'s Process: its command line quoted for the C runtime, in a single-quoted string (a quote doubled)', () => {
+            expect(script).toContain(`$psi.FileName = 'dotnet'`);
+            expect(script).toContain(`$psi.Arguments = 'watch run --project "C:\\src\\Bob''s App\\Shop.Web.csproj" -property:Platform=x64'`);
+            expect(script).toContain('$psi.UseShellExecute = $false');
+            expect(script).toContain('$psi.WorkingDirectory = (Get-Location).ProviderPath');
+        });
+
+        it('input and output stay the console\'s (its keys work); only stderr is read, shown and its end kept (#152)', () => {
+            expect(script).toContain('$psi.RedirectStandardError = $true');
+            expect(script).not.toMatch(/RedirectStandard(Input|Output)/);
+            expect(script).toContain('[Console]::Error.Write($chunk)');
+            expect(script).toContain('[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false');
+            expect(script).toContain('$psi.StandardErrorEncoding = New-Object System.Text.UTF8Encoding $false');
+        });
+
+        it('without a folder of the run nothing is written; with one, stderr\'s copy and then the exit code (renamed into place) before the message', () => {
+            expect(script).toContain(`$dir = ''`);
+            const withFolder = decoded(watchShell('win32', 'dotnet', ['watch'], 'x {0}', 'C:\\Temp\\shinobi-watch-1').shellArgs);
+            expect(withFolder).toContain(`$dir = 'C:\\Temp\\shinobi-watch-1'`);
+            expect(withFolder).toContain(`[System.IO.File]::WriteAllText((Join-Path $dir 'stderr.txt'), $kept.ToString())`);
+            const exitAt = withFolder.indexOf(`[System.IO.File]::Move((Join-Path $dir 'exit.tmp'), (Join-Path $dir 'exit'))`);
+            expect(exitAt).toBeGreaterThan(withFolder.indexOf('if ($code -ne 0 -and $code -ne -1073741510) {'));
+            expect(exitAt).toBeLessThan(withFolder.indexOf('[Console]::ReadKey($true)'));
+        });
+
+        it('Ctrl+C stops the script: its finally waits for the program to end', () => {
+            expect(script).toContain('finally { if ($p -and -not $p.HasExited) { [void]$p.WaitForExit(15000) } }');
         });
 
         it('typographic single quotes (which PowerShell also ends a quoted string with) are doubled too: a profile name cannot run code', () => {
             // A launch profile named in a cloned repository's launchSettings.json; PowerShell takes \u2018 \u2019 \u201A \u201B as '
-            const hostile = watchShell('win32', 'dotnet', ['watch', '--launch-profile', 'x\u2019); calc; (\u2018\u201A\u201B'], 'failed {0}');
-            expect(decoded(hostile.shellArgs)).toContain("@('watch', '--launch-profile', 'x\u2019\u2019); calc; (\u2018\u2018\u201A\u201A\u201B\u201B')");
+            const hostile = watchShell('win32', 'dotnet', ['watch', '--launch-profile', 'x\u2019); calc; (\u2018\u201A\u201B'],
+                'failed \u2019 {0} \u2018', 'C:\\Temp\\it\u2019s');
+            const script = decoded(hostile.shellArgs);
+            // The arguments are one command line (the profile quoted for dotnet.exe, it has spaces) in a PowerShell string (#152)
+            expect(script).toContain("$psi.Arguments = 'watch --launch-profile \"x\u2019\u2019); calc; (\u2018\u2018\u201A\u201A\u201B\u201B\"'");
+            // The folder of the run and the message are PowerShell strings as well
+            expect(script).toContain("$dir = 'C:\\Temp\\it\u2019\u2019s'");
+            expect(script).toContain("Write-Host ('failed \u2019\u2019 ' + $shown + ' \u2018\u2018')");
         });
 
         it('after a non-zero exit other than Ctrl+C (0xC000013A) says the message with the code and waits for a key, then passes the code on', () => {
-            expect(script).toContain('$code = $LASTEXITCODE');
+            expect(script).toContain('$code = $p.ExitCode');
             expect(script).toContain('$code -ne 0 -and $code -ne -1073741510');
             expect(script).toContain(`Write-Host ('dotnet watch 已退出，退出代码为 ' + $shown + '。按任意键关闭终端。')`);
             expect(script).toContain('[Console]::ReadKey($true)');
@@ -112,7 +205,7 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
         });
 
         it('a failure of the dotnet launcher (a negative code such as 0x8000809B, no SDK for global.json) gets the message too', () => {
-            // $LASTEXITCODE is a signed Int32 (CI run 50534289010: -2147450725); only 0 and Ctrl+C's code skip the message
+            // The exit code is a signed Int32 (CI run 50534289010: -2147450725); only 0 and Ctrl+C's code skip the message
             expect(script).toContain('if ($code -ne 0 -and $code -ne -1073741510) {');
             expect(script).toContain('$code -ne 0 -and $code -ne -1073741510');
         });
@@ -123,7 +216,22 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
         });
 
         it('a program that cannot be started: the reason and the message (exit code 1)', () => {
-            expect(script).toMatch(/try \{[^}]*& 'dotnet'[^}]*\} catch \{ Write-Host \$_; \$code = 1 \}/);
+            expect(script).toMatch(/\[System\.Diagnostics\.Process\]::Start\(\$psi\)[\s\S]*\} catch \{ Write-Host \$_; \$code = 1 \}/);
+        });
+    });
+
+    describe('quoteWindowsArgument: the C runtime\'s rules (CommandLineToArgvW)', () => {
+        it.each([
+            ['watch', 'watch'],
+            ['-property:Platform=x64', '-property:Platform=x64'],
+            ['', '""'],
+            ['C:\\My App\\a.csproj', '"C:\\My App\\a.csproj"'],
+            ['C:\\dir with space\\', '"C:\\dir with space\\\\"'],
+            ['say "hi"', '"say \\"hi\\""'],
+            ['a\\"b', '"a\\\\\\"b"'],
+            ['C:\\no\\space\\', 'C:\\no\\space\\'],
+        ])('%j -> %j', (argument, quoted) => {
+            expect(quoteWindowsArgument(argument)).toBe(quoted);
         });
     });
 });

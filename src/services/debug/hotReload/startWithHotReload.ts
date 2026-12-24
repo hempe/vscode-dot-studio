@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { DebugConfigService } from '../debugConfigService';
@@ -11,6 +13,7 @@ import { SolutionService } from '../../solution/solutionService';
 import { UnloadedProjects } from '../../solution/unloadedProjects';
 import { hotReloadArgs, hotReloadTerminalName } from './hotReloadCommand';
 import { watchShell } from './watchShell';
+import { isAddedFileCrash, readWatchEnd } from './watchEnd';
 import { isNetFrameworkTarget } from '../../../parsers/targetFrameworks';
 import { t } from '../../../core/i18n';
 
@@ -19,10 +22,17 @@ const log = logger('HotReload');
 /** How long a restart waits for the previous `dotnet watch` terminal to close (its app frees the port) */
 const CLOSE_TIMEOUT = 5000;
 
+/** How often a run's folder is looked at for its end (#152) */
+export const END_POLL_INTERVAL = 1000;
+
+/** How many more looks the copy of stderr gets after the exit code is there (sh's tee may still be writing its last bytes) */
+const END_EXTRA_LOOKS = 2;
+
 /**
  * "Start with dotnet watch (Hot Reload)": runs the project with `dotnet watch run` in a terminal named "<project> (watch)", without
  * the debugger. Edits are applied to the running app; edits it cannot apply restart it. Starting it again for the same
- * project restarts it; closing the terminal (or Ctrl+C in it) stops it. When dotnet watch fails, its terminal stays with the output (#66).
+ * project restarts it; closing the terminal (or Ctrl+C in it) stops it. When dotnet watch fails, its terminal stays with the output (#66);
+ * when it crashed on a file added under wwwroot, a notification says so and offers to start it again (#152).
  *
  * No debugger, on purpose: with netcoredbg (the debugger of the open-source C# extension) attached to the app
  * dotnet watch starts, the runtime refuses the update ("Assembly updates cannot be applied while a debugger is
@@ -57,11 +67,23 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
         properties: platformProperty(platform),
     });
 
+    await runWatch(target, args);
+}
+
+/**
+ * Runs `dotnet <args>` in the project's "(watch)" terminal (a previous one is closed first) and looks out for how it ends: when dotnet
+ * watch crashed on a file added under wwwroot (a known bug of the .NET SDK, #152) a notification says so and offers to start the same
+ * run again. Any other end says nothing more than the terminal does; a stop (Ctrl+C, the terminal closed) leaves no end to read.
+ */
+async function runWatch(target: string, args: string[]): Promise<void> {
+    const projectName = path.basename(target, path.extname(target));
     const name = hotReloadTerminalName(target);
     await closeTerminals(name);
     log.info(`Starting ${projectName} with Hot Reload: dotnet ${args.join(' ')}`);
+    // The run's folder: the script writes the exit code and a copy of dotnet watch's error output there
+    const runFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-watch-'));
     // Through the system's shell (not `shellPath: 'dotnet'`): it keeps dotnet watch's output when dotnet watch fails (#66)
-    const shell = watchShell(process.platform, 'dotnet', args, t('dotnet watch exited with code {0}. Press any key to close the terminal.'));
+    const shell = watchShell(process.platform, 'dotnet', args, t('dotnet watch exited with code {0}. Press any key to close the terminal.'), runFolder);
     const terminal = vscode.window.createTerminal({
         name,
         shellPath: shell.shellPath,
@@ -70,6 +92,57 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
         iconPath: new vscode.ThemeIcon('flame'),
     });
     terminal.show();
+    watchForEnd(terminal, runFolder, projectName, () => runWatch(target, args));
+}
+
+/** Looks at the run's folder until the run has ended (or its terminal is closed); removes the folder with the terminal */
+function watchForEnd(terminal: vscode.Terminal, runFolder: string, projectName: string, startAgain: () => Promise<void>): void {
+    let extraLooks = END_EXTRA_LOOKS;
+    let looking = true;
+    const look = () => {
+        const end = readWatchEnd(runFolder);
+        if (!end) {
+            return;
+        }
+        const crashed = isAddedFileCrash(end.stderr);
+        if (!crashed && extraLooks-- > 0) {
+            return;
+        }
+        stopLooking();
+        log.info(`dotnet watch of ${projectName} ended with code ${end.code}${crashed ? ': its crash on a file added under wwwroot (dotnet/sdk#55335)' : ''}`);
+        if (crashed) {
+            void offerStartAgain(projectName, startAgain);
+        }
+    };
+    const timer = setInterval(look, END_POLL_INTERVAL);
+    const stopLooking = () => {
+        looking = false;
+        clearInterval(timer);
+    };
+    const closed = vscode.window.onDidCloseTerminal(closedTerminal => {
+        if (closedTerminal !== terminal) {
+            return;
+        }
+        // A key closes the terminal right after the end: one last look
+        if (looking) {
+            extraLooks = 0;
+            look();
+            stopLooking();
+        }
+        closed.dispose();
+        fs.rmSync(runFolder, { recursive: true, force: true });
+    });
+}
+
+/** The notification of dotnet watch's crash on a file added under wwwroot, with Start Again (#152) */
+async function offerStartAgain(projectName: string, startAgain: () => Promise<void>): Promise<void> {
+    const again = t('Start Again');
+    const choice = await vscode.window.showWarningMessage(
+        t('dotnet watch of {0} ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.', projectName),
+        again);
+    if (choice === again) {
+        await startAgain();
+    }
 }
 
 /** Closes the terminals of a previous run and waits (bounded) until they are gone */
