@@ -47,8 +47,10 @@ try {
         check('both are in the project Shop.Core, not in Miscellaneous Files', JSON.stringify(await cells(4)) === '["Shop.Core","Shop.Core"]', JSON.stringify(await cells(4)));
         const files = await cells(5);
         check('the files are relative to the project', JSON.stringify([...files].sort()) === JSON.stringify([`Orders${sep}Order.cs`, `Pricing${sep}PriceCalculator.cs`]), JSON.stringify(files));
+        // VS Code writes a Windows drive letter in lower case (c:\...): Windows paths compare without case
+        const sameStart = (path, start) => process.platform === 'win32' ? path.toLowerCase().startsWith(start.toLowerCase()) : path.startsWith(start);
         const paths = await rows.locator('td[title]').evaluateAll(cells => cells.map(c => c.title).filter(t => /\.cs$/.test(t)));
-        check('their full paths are the linked ones', paths.length === 2 && paths.every(p => p.startsWith(link)), JSON.stringify({ paths, link }));
+        check('their full paths are the linked ones', paths.length === 2 && paths.every(p => sameStart(p, link)), JSON.stringify({ paths, link }));
         const all = await el.locator('tbody tr.row').allInnerTexts();
         check('nothing else: no CS0234 from the Razor compiler, no restore error, no row in Miscellaneous Files', all.length === 2, JSON.stringify(all));
         await checkEventually('the Solution Explorer marks the nodes with problems', () => tree.locator('.node-name.diagnostic-warning, .node-name.diagnostic-error').count(), n => n > 0);
