@@ -187,7 +187,10 @@ describe('localSourcePath', () => {
     });
 
     it('reads file: URLs', () => {
-        expect(localSourcePath('file:///srv/packages')).toBe(path.normalize('/srv/packages'));
+        // A file: URL names a drive on Windows (file:///C:/...); without one Node refuses it there, as NuGet would not find it either
+        const url = process.platform === 'win32' ? 'file:///C:/srv/packages' : 'file:///srv/packages';
+        const expected = process.platform === 'win32' ? 'C:\\srv\\packages' : '/srv/packages';
+        expect(localSourcePath(url)).toBe(path.normalize(expected));
     });
 
     it('is undefined for an http source', () => {
