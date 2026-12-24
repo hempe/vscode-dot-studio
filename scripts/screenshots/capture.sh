@@ -32,7 +32,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values configuration-manager-project-platforms publish-azure openapi nuget-local-folder file-properties exception-settings service-reference-config error-list-status-bar scaffolding-more ef-reverse-engineer}"
+SCENES="${SCENES:-dependencies context-menu error-list tests publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values configuration-manager-project-platforms publish-azure openapi nuget-local-folder file-properties exception-settings service-reference-config error-list-status-bar scaffolding-more ef-reverse-engineer}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
@@ -417,20 +417,6 @@ pause 15
 
 # --- scenes ----------------------------------------------------------------------------------------------------
 
-if wants solution-explorer; then (
-    scene_start solution-explorer
-    reset
-    tree_focus
-    tree_open Contoso src Shop.Core Orders
-    tree_select Shop.Web; key Right; pause 1.5
-    tree_select Pages; key Right; pause 1.5
-    tree_select Index.cshtml; key Right; pause 1
-    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 3
-    # (the solution's tooltip from the focusing click goes once the mouse leaves)
-    xdotool mousemove 1000 900; pause 1.5
-    shot solution-explorer
-) & scene_wait solution-explorer; fi
-
 if wants dependencies; then (
     scene_start dependencies
     reset
@@ -477,33 +463,6 @@ if wants tests; then (
     key ctrl+p; type_text "OrderTests.cs"; pause 1.5; key Return; pause 4
     shot tests
 ) & scene_wait tests; fi
-
-if wants nuget; then (
-    scene_start nuget
-    reset
-    # Manage NuGet Packages...
-    shop_web_menu 254
-    if wait_editor nuget; then
-        pause 15
-        close_panel
-        shot nuget
-    fi
-) & scene_wait nuget; fi
-
-if wants new-project; then (
-    scene_start new-project
-    reset
-    command "Create New Project..." 20
-    # Step 1: search, select a template (its description shows on the right)
-    click 700 138; type_text "Razor Pages"; pause 1.5
-    click 600 175; pause 1
-    close_panel
-    shot new-project
-    # Step 2: double-clicking the template opens "Configure your new project"
-    double_click 600 175; pause 2
-    shot new-project-configure
-    command "View: Close All Editors" 1
-) & scene_wait new-project; fi
 
 if wants publish; then (
     scene_start publish
