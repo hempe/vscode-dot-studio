@@ -172,6 +172,10 @@ export async function debugConsole(csharp) {
     // The Open VSX C# extension's debugger (netcoredbg) ignores `console`: the app's output is always in the Debug Console and it has no
     // input (found on CI 2026-12-17 with muhammad-sammy.csharp 11.10.5, Linux and Windows); Microsoft's (vsdbg) honours it
     const honoursConsole = csharp !== 'open-vsx';
+    // A macOS runner does not let VS Code drive Terminal.app (run 51485170793: "Terminal got an error: AppleEvent timed out. (-1712)", the
+    // modal then held up the next part); on a Mac with a person the first start asks for that permission once
+    const noTerminalApp = process.platform === 'darwin' && process.env.GITHUB_ACTIONS === 'true' && honoursConsole
+        ? 'SKIP  externalTerminal on a macOS runner: VS Code may not drive Terminal.app there (Automation permission)' : '';
     /** The Debug Console's rows that contain the text (its filter keeps only those: the console draws only the rows in view) */
     const debugConsoleText = async filter => {
         if (!await win.locator('.repl').isVisible().catch(() => false)) await win.keyboard.press('Control+Shift+y');
@@ -282,6 +286,7 @@ export async function debugConsole(csharp) {
         await part('externalTerminal', async () => {
             setConsole('externalTerminal');
             check('changing the setting rewrites "console": "externalTerminal" in launch.json', await waitFor(async () => launchConsole() === 'externalTerminal', 30), String(launchConsole()));
+            if (noTerminalApp) { console.log(noTerminalApp); return; }
             // The terminals of the run before are closed, so that any output of this run would be new
             await runCommand(win, 'Terminal: Kill All Terminals');
             await win.waitForTimeout(1500);
@@ -335,6 +340,7 @@ export async function debugConsole(csharp) {
 
         await part('externalTerminal: Ctrl+F5, Start New Instance, a startup profile', async () => {
             // The setting is still externalTerminal (above)
+            if (noTerminalApp) { console.log(noTerminalApp); return; }
             const ways = [
                 ['Ctrl+F5', async () => {
                     await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } }).catch(() => {});

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { checkStandInFolder } from '../browserStandIn.mjs';
 import { firstLine, repo, shotsDir, tempRoot } from './env.mjs';
 import { realHome } from './home.mjs';
+import { provideKeychain } from './home.mjs';
+import { mac, spellKeys } from '../keys.mjs';
 import { startWatchdog, state } from './watchdog.mjs';
 
 let launches = 0;
@@ -108,6 +110,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             + `PATH='${(process.env.PATH ?? '').replace(/'/g, '')}' exec gio "$@"\n`, { mode: 0o755 });
     }
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
+    // macOS: the login keychain for a HOME the launch gives VS Code (home.mjs)
+    if (env.HOME) provideKeychain(env.HOME);
     const code = process.env.CODE_EXECUTABLE;
     const app = await electron.launch({
         executablePath: code ?? process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron',
@@ -146,6 +150,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         timeout: 60000,
     });
     const win = await app.firstWindow();
+    // macOS: the checks' Ctrl shortcuts as VS Code has them there (keys.mjs), in this window and in those opened later
+    spellKeys(app, win);
     state.lastWindow = win;
     // CI (PW_SHOTS set): the last state of every window before it closes, also for failures outside a part (an uncaught exception)
     if (process.env.PW_SHOTS) {
@@ -160,6 +166,21 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
                 try { cpSync(join(work, 'profile', 'logs'), join(shotsDir, `logs-${launch}`), { recursive: true }); } catch (error) { console.log(`      no logs copied: ${firstLine(error)}`); }
             }
             return closed;
+        };
+    }
+    // macOS: a close that does not end within a minute (run 51542920486: project-menus, resharper and solution-filter-paths, a build task
+    // still running; VS Code did not quit for 5 minutes) ends VS Code's process, with a note
+    if (mac) {
+        const closeOnce = app.close.bind(app);
+        app.close = async () => {
+            let timer;
+            const over = new Promise(resolve => { timer = setTimeout(() => resolve('over'), 60000); });
+            const result = await Promise.race([closeOnce(), over]);
+            clearTimeout(timer);
+            if (result !== 'over') return result;
+            console.log('NOTE  VS Code did not quit within 60 s of close(): its process is killed (macOS)');
+            try { app.process().kill('SIGKILL'); } catch { /* gone already */ }
+            return closeOnce().catch(() => {});
         };
     }
     await win.waitForLoadState('domcontentloaded');

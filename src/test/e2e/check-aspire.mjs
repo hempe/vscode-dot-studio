@@ -75,7 +75,19 @@ if (!ASPIRE_CLI) {
 // the check trusts the certificate in LocalMachine\Root, which raises no prompt, as a developer's machine has it trusted (Visual Studio
 // trusts it on install). Elsewhere on Windows the check trusts nothing. Since 1.5.0 the coreclr "Startup" carries "checkForDevCert": false,
 // so the modal must not appear there (checked); with the Aspire extension's configuration it is answered with Cancel and named in the output.
-run('dotnet dev-certs https');
+// (macOS: the keychain of the check's own HOME, lib/home.mjs: linked on CI; a local Mac has none there, so the check ends here and says why)
+if (process.platform === 'darwin' && process.env.GITHUB_ACTIONS !== 'true') {
+    console.log('SKIP  macOS outside CI: dotnet dev-certs needs a login keychain, which the check\'s own HOME does not have (lib/home.mjs)');
+    process.exit(0);
+}
+if (process.platform === 'darwin') {
+    // macOS runner: with the login keychain linked (lib/home.mjs) dev-certs waited 5 minutes without an answer (run 51607484126), likely
+    // the keychain asking to be unlocked; a minute, then the check ends and says so
+    try { run('dotnet dev-certs https', work, 60000); } catch (error) {
+        console.log(`SKIP  macOS: dotnet dev-certs https did not create the certificate within a minute (${error.code ?? error.status}): the runner's login keychain did not take it; the AppHost's https profile needs it`);
+        process.exit(0);
+    }
+} else run('dotnet dev-certs https');
 if (windows && process.env.GITHUB_ACTIONS === 'true') {
     console.log('      trusting the development certificate in LocalMachine\\Root');
     powershell([

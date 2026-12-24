@@ -97,17 +97,25 @@ async function contoso() {
             await win.waitForTimeout(1000);
         }
         // The view is a virtual list (only the rows on screen are in the page): the rows are collected while opening and walking down
-        const seen = new Map();
-        for (let i = 0; i < 200; i++) {
-            // A busy machine draws the children of an opened row late: without a pause the walk goes past them
-            await win.keyboard.press('ArrowRight');
-            await win.waitForTimeout(120);
-            await win.keyboard.press('ArrowDown');
-            await win.waitForTimeout(30);
-            if (i % 5 === 4) for (const row of await read()) seen.set(row.text, row);
+        let seen = new Map();
+        // A slow machine (macOS runner, run 51637573790) still had rows below the view queued when the visible ones had finished: the walk
+        // is made again from the top until none of the rows it saw is queued or running (at most 4 walks)
+        for (let walk = 0; walk < 4; walk++) {
+            seen = new Map();
+            if (walk > 0) { await t.list.focus(); await win.keyboard.press('Home'); await win.waitForTimeout(300); }
+            for (let i = 0; i < 200; i++) {
+                // A busy machine draws the children of an opened row late: without a pause the walk goes past them
+                await win.keyboard.press('ArrowRight');
+                await win.waitForTimeout(120);
+                await win.keyboard.press('ArrowDown');
+                await win.waitForTimeout(30);
+                if (i % 5 === 4) for (const row of await read()) seen.set(row.text, row);
+            }
+            await win.waitForTimeout(1000); // deliberate: lets the rows the walk's last keys opened render before the last read (the run itself was waited for above)
+            for (const row of await read()) seen.set(row.text, row);
+            if (![...seen.values()].some(r => r.state === 'queued' || r.state === 'running')) break;
+            await win.waitForTimeout(5000); // deliberate: a pause between walks (the loop is the wait, at most four walks)
         }
-        await win.waitForTimeout(1000); // deliberate: lets the rows the walk's last keys opened render before the last read (the run itself was waited for above)
-        for (const row of await read()) seen.set(row.text, row);
         const all = [...seen.values()];
         const states = name => all.filter(r => r.text.startsWith(name)).map(r => r.state);
         check('SumsTheLines passed (NUnit)', states('SumsTheLines').includes('passed'), JSON.stringify(states('SumsTheLines')));

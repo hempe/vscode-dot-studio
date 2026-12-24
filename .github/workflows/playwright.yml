@@ -1,18 +1,18 @@
 name: Playwright checks
 
-# The Playwright checks of src/test/e2e (the real VS Code driven through its UI) on Linux and Windows, one job per check
-# and system. Started by hand (Actions > Playwright checks > Run workflow); each check takes a few minutes.
+# The Playwright checks of src/test/e2e (the real VS Code driven through its UI) on Linux and Windows (both), or on one system
+# (macOS only when picked), one job per check and system. Started by hand (Actions > Playwright checks > Run workflow); each check takes a few minutes.
 on:
   workflow_dispatch:
     inputs:
       checks:
-        description: 'Checks to run, e.g. "check-publish.mjs check-grpc.mjs" (empty: all)'
+        description: 'Checks to run, e.g. "check-publish.mjs check-grpc.mjs" (empty: all; on macOS the ones in src/test/e2e/macos-checks.txt)'
         required: false
         default: ''
       os:
         description: 'Systems'
         type: choice
-        options: [both, ubuntu-latest, windows-latest]
+        options: [both, ubuntu-latest, windows-latest, macos-latest]
         default: both
       log:
         description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace": the logs of every window are kept as an artifact (empty: none)'
@@ -39,6 +39,9 @@ jobs:
       linux: ${{ steps.list.outputs.linux }}
       windows: ${{ steps.list.outputs.windows }}
       runs: ${{ steps.list.outputs.runs }}
+      macos: ${{ steps.list.outputs.macos }}
+      macchecks: ${{ steps.list.outputs.macchecks }}
+      mactimeouts: ${{ steps.list.outputs.mactimeouts }}
     steps:
       - uses: actions/checkout@v7
       - id: list
@@ -47,14 +50,23 @@ jobs:
           OS: ${{ inputs.os }}
           REPEAT: ${{ inputs.repeat }}
         run: |
+          # Empty: all checks; on macOS the set in macos-checks.txt (its own keys, paths, keychain, debugger, processes and a smoke set:
+          # GitHub's macOS arm64 runners cannot take all checks, docs/README.md says which ones run there)
+          if [ -z "$CHECKS" ] && [ "$OS" = macos-latest ]; then CHECKS=$(cat src/test/e2e/macos-checks.txt); fi
           if [ -z "$CHECKS" ]; then CHECKS=$(cd src/test/e2e && ls check-*.mjs); fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
           # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 10 minutes for the setup
           # (up to 5 min on Windows) and the screenshots; a hang in the setup then also ends early
           echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b src/test/e2e/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 10)}) | from_entries')" >> "$GITHUB_OUTPUT"
           echo "runs=$(seq 1 "${REPEAT:-1}" | jq -s -c .)" >> "$GITHUB_OUTPUT"
-          if [ "$OS" != windows-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
-          if [ "$OS" != ubuntu-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
+          if [ "$OS" = both ] || [ "$OS" = ubuntu-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
+          if [ "$OS" = both ] || [ "$OS" = windows-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
+          if [ "$OS" = macos-latest ]; then echo 'macos=true' >> "$GITHUB_OUTPUT"; fi
+          # macOS: the checks in jobs of up to 60 budget minutes each (ci-chunks.mjs), run one after the other in the job: GitHub gives a
+          # run few macOS runners, and with a job per check most queued ones were cancelled before they started (run 51542920486)
+          chunks=$(cd src/test/e2e && node ci-chunks.mjs 60 $CHECKS)
+          echo "macchecks=$(echo "$chunks" | jq -c .checks)" >> "$GITHUB_OUTPUT"
+          echo "mactimeouts=$(echo "$chunks" | jq -c .timeouts)" >> "$GITHUB_OUTPUT"
 
 
   # One call per system (see playwright-os.yml: one matrix for both would exceed GitHub's 256 jobs)
@@ -79,5 +91,22 @@ jobs:
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
       runs: ${{ needs.list.outputs.runs }}
+      log: ${{ inputs.log }}
+      tfm: ${{ inputs.tfm }}
+
+  # macOS (Apple silicon) only when picked: its runners are few and slow; keys there are Cmd (keys.mjs)
+  macos:
+    needs: list
+    if: needs.list.outputs.macos == 'true'
+    uses: ./.github/workflows/playwright-os.yml
+    with:
+      os: macos-latest
+      checks: ${{ needs.list.outputs.macchecks }}
+      timeouts: ${{ needs.list.outputs.mactimeouts }}
+      runs: ${{ needs.list.outputs.runs }}
+      # The jobs one or two at a time: run 51607484126 asked for 6 at once, and GitHub cancelled the 4 no runner took within 15 minutes
+      # ("The job was not acquired by Runner of type hosted even after multiple attempts"; capacity of macOS arm64). Jobs held back by
+      # max-parallel wait in the run, not in GitHub's runner queue
+      parallel: 2
       log: ${{ inputs.log }}
       tfm: ${{ inputs.tfm }}

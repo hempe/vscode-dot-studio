@@ -107,6 +107,8 @@ chmodSync(join(bin, 'xdg-open'), 0o755);
 process.env.PATH = `${bin}${windows ? ';' : ':'}${process.env.PATH}`;
 process.env.DBUS_SESSION_BUS_ADDRESS = 'disabled:';
 if (windows) process.env.DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER = '1';
+// macOS: .NET opens URLs with /usr/bin/open, not through PATH; dotnet watch takes the browser from DOTNET_WATCH_BROWSER_PATH (the stand-in)
+if (process.platform === 'darwin') process.env.DOTNET_WATCH_BROWSER_PATH = join(bin, 'xdg-open');
 const browserUrls = () => existsSync(opened) ? readFileSync(opened, 'utf8').split(/\r?\n/).filter(Boolean) : [];
 
 // #152 (Linux and macOS): a stand-in dotnet first on the terminals' PATH only. While `crashOnce` exists, `dotnet watch ...` prints dotnet
@@ -139,6 +141,10 @@ function processes(folder) {
         const json = execFileSync('powershell', ['-NoProfile', '-Command',
             'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
         all = JSON.parse(json).map(p => ({ pid: p.ProcessId, cmd: `${p.CommandLine ?? p.Name ?? ''}` }));
+    } else if (process.platform === 'darwin') {
+        // macOS has no /proc: ps lists the pid and the command line with its arguments
+        all = execFileSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n')
+            .map(line => /^\s*(\d+)\s+(.*)$/.exec(line)).filter(Boolean).map(m => ({ pid: Number(m[1]), cmd: m[2].trim() }));
     } else {
         all = readdirSync('/proc').filter(name => /^\d+$/.test(name)).map(pid => {
             try { return { pid: Number(pid), cmd: readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').join(' ').trim() }; } catch { return undefined; }
@@ -360,7 +366,7 @@ try {
         await win.waitForTimeout(3000); // deliberate: the keys must NOT restart the app or stop dotnet watch; a restart would come within this
         check('typed text, Backspace and Enter: the same app answers and dotnet watch runs on',
             (await page())?.pid === before && watchProcesses(ws.folder).some(p => p.pid === watch?.pid), `${before} -> ${(await page())?.pid}`);
-        await win.keyboard.press('Control+R');
+        await win.keyboard.pressAsWritten('Control+R');
         let now;
         // Ctrl+R builds again too: on Windows the same #114 lock (run 51441515232)
         const restarted = await waitFor(async () => (now = await page())?.pid > 0 && now.pid !== before || await waitsForAFix(), 120) && now?.pid > 0 && now.pid !== before;
@@ -462,7 +468,7 @@ try {
         // Every line seen until the terminal closes: Ctrl+C is a stop, not a failure, so no message and no key wait
         let text = '';
         const seen = new Set();
-        await win.keyboard.press('Control+C');
+        await win.keyboard.pressAsWritten('Control+C');
         const closed = await waitFor(async () => {
             for (const line of (await terminalText(win)).split('\n')) if (line.trim() && !seen.has(line)) { seen.add(line); text += `${line}\n`; }
             return (await watchTabs()).length === 0;

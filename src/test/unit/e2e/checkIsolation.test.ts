@@ -5,7 +5,8 @@
  *   re-exports it right after env.mjs, so importing lib.mjs isolates before any other helper runs. Every check that starts `dotnet` or
  *   VS Code has to import lib.mjs (directly or through a helper that does) and must not undo it or look at the real home;
  * - the chain (src/test/e2e/chain/run.mjs) imports lib.mjs before anything else; a chapter with `ownHome` gets a HOME of its run on top;
- * - Jest's globalSetup (scripts/ci/jestHome.js) does the same for the workers and every dotnet a test starts.
+ * - Jest's globalSetup (scripts/ci/jestHome.js) does the same for the workers and every dotnet a test starts;
+ * - macOS: that HOME gets the login keychain (~/Library/Keychains, the search list's plist) as links, only on CI; nothing else of ~/Library.
  */
 import { spawnSync } from 'child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
@@ -124,7 +125,7 @@ export function isolationOffenders(files: Map<string, string>): string[] {
 /** A copy of lib.mjs, lib/ and the modules they import, with a playwright-core that starts nothing (as lib.test.ts makes it) */
 function libCopy(): string {
     const dir = mkdtempSync(join(tmpdir(), 'e2e-iso-'));
-    for (const name of ['lib.mjs', 'files.mjs', 'frameworks.mjs', 'browserStandIn.mjs']) cpSync(join(e2e, name), join(dir, name));
+    for (const name of ['lib.mjs', 'files.mjs', 'frameworks.mjs', 'browserStandIn.mjs', 'keys.mjs']) cpSync(join(e2e, name), join(dir, name));
     cpSync(join(e2e, 'lib'), join(dir, 'lib'), { recursive: true });
     const fake = join(dir, 'node_modules', 'playwright-core');
     mkdirSync(fake, { recursive: true });
@@ -287,6 +288,53 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
             'lib/fake.mjs: os.homedir() (lib.mjs exports extensionsHome for the installed extensions)',
             'chain/runner/fake.mjs: sets HOME or the package cache itself (isolateHome does)',
         ]);
+    });
+});
+
+describe('macOS: the keychain in the check\'s own HOME', () => {
+    type Plan = { links?: [string, string][]; note?: string };
+    /** keychainPlan of lib/home.mjs (imported in a child process with a HOME and temp folder of this test: the module isolates at import) */
+    function plan(home: string, options: { platform: string; ci: boolean; realHome: string; existing: string[] }): Plan {
+        const dir = libCopy();
+        const tmp = join(dir, 'tmp');
+        mkdirSync(tmp);
+        const script = `const { keychainPlan } = await import(${JSON.stringify(pathToFileURL(join(dir, 'lib', 'home.mjs')).href)});
+const existing = new Set(${JSON.stringify(options.existing)});
+process.stdout.write('RESULT ' + JSON.stringify(keychainPlan(${JSON.stringify(home)}, { platform: ${JSON.stringify(options.platform)}, ci: ${options.ci}, realHome: ${JSON.stringify(options.realHome)}, exists: f => existing.has(f) })) + '\\n');`;
+        const env = { ...process.env, HOME: join(dir, 'user'), TMPDIR: tmp, TEMP: tmp, TMP: tmp, SHINOBI_TEST_NUGET: join(dir, 'nuget') };
+        const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: dir, env, encoding: 'utf8' });
+        const line = child.stdout.split('\n').find(l => l.startsWith('RESULT '));
+        if (!line) throw new Error(child.stderr);
+        return JSON.parse(line.slice('RESULT '.length));
+    }
+    const realHome = '/Users/someone';
+    const home = '/private/var/folders/x/T/shinobi-pw-home-1';
+    const plist = join(realHome, 'Library', 'Preferences', 'com.apple.security.plist');
+
+    it('on CI links only ~/Library/Keychains and the keychain search list (when it exists), nothing else of ~/Library', () => {
+        expect(plan(home, { platform: 'darwin', ci: true, realHome, existing: [plist] })).toEqual({
+            links: [[join(realHome, 'Library', 'Keychains'), join(home, 'Library', 'Keychains')], [plist, join(home, 'Library', 'Preferences', 'com.apple.security.plist')]],
+        });
+        expect(plan(home, { platform: 'darwin', ci: true, realHome, existing: [] })).toEqual({ links: [[join(realHome, 'Library', 'Keychains'), join(home, 'Library', 'Keychains')]] });
+    });
+
+    it('on a developer\'s Mac links nothing and says why VS Code or dev-certs may stop', () => {
+        const r = plan(home, { platform: 'darwin', ci: false, realHome, existing: [plist] });
+        expect(r.links).toBeUndefined();
+        expect(r.note).toMatch(/keychain/);
+    });
+
+    it('does nothing on Linux and Windows, nor for the real home', () => {
+        expect(plan(home, { platform: 'linux', ci: true, realHome, existing: [] })).toEqual({});
+        expect(plan(home, { platform: 'win32', ci: true, realHome, existing: [] })).toEqual({});
+        expect(plan(realHome, { platform: 'darwin', ci: true, realHome, existing: [] })).toEqual({});
+    });
+
+    it('every HOME of lib/home.mjs (the process\'s and isolateHome\'s) and a launch\'s env.HOME go through it', () => {
+        const homeModule = readFileSync(join(e2e, 'lib', 'home.mjs'), 'utf8');
+        const useHome = homeModule.slice(homeModule.indexOf('function useHome('), homeModule.indexOf('\n}\n', homeModule.indexOf('function useHome(')));
+        expect(useHome).toMatch(/provideKeychain\(home\);/);
+        expect(readFileSync(join(e2e, 'lib', 'launch.mjs'), 'utf8')).toMatch(/if \(env\.HOME\) provideKeychain\(env\.HOME\);/);
     });
 });
 

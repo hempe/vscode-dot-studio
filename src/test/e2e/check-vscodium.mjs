@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+import { spellKeys } from './keys.mjs';
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -42,7 +43,8 @@ const portable = name => { const dir = join(work, name); mkdirSync(join(dir, 'us
 
 // VSCodium's CLI is bin/codium; another Open VSX editor built like it (Positron: bin/positron, see ci-download-positron.mjs) has its own name
 const cli = (() => {
-    const bin = join(dirname(exe), 'bin');
+    // macOS: the CLI is in the app's Resources (exe: VSCodium.app/Contents/MacOS/...)
+    const bin = process.platform === 'darwin' ? join(dirname(exe), '..', 'Resources', 'app', 'bin') : join(dirname(exe), 'bin');
     const name = readdirSync(bin).find(file => windows ? /\.cmd$/.test(file) : !/\./.test(file));
     if (!name) throw new Error(`no CLI in ${bin}`);
     return join(bin, name);
@@ -94,6 +96,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
     }
     const app = await launchEditor();
     const win = await app.firstWindow();
+    spellKeys(app, win);
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
     app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };

@@ -35,7 +35,10 @@ const mirror = await startFeed(mirrorDir);
 writeFileSync(solutionConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Priv" value="${server.url}" allowInsecureConnections="true" />\n    <add key="Mirror" value="${mirror.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
 // The machine-wide config: NuGet reads <NUGET_COMMON_APPLICATION_DATA or /etc/opt>/NuGet/Config/*.config, on Windows %ProgramFiles(x86)%\\NuGet\\Config
 // (no variable there: the check writes into it on CI only, where the runner is an administrator, and removes its file afterwards)
-const machineWide = process.platform !== 'win32' ? join(ws.work, 'machine-wide') : process.env.CI ? process.env['ProgramFiles(x86)'] : undefined;
+// macOS: NuGet reads only /Library/Application Support (no variable; src/services/nuget/nugetCredentials.ts), root's: the part is left out
+const machineWide = process.platform === 'darwin' ? undefined
+    : process.platform !== 'win32' ? join(ws.work, 'machine-wide') : process.env.CI ? process.env['ProgramFiles(x86)'] : undefined;
+if (process.platform === 'darwin') console.log('SKIP  the machine-wide source on macOS: NuGet reads only /Library/Application Support/NuGet/Config there, which the check does not write');
 const machineDir = machineWide && join(machineWide, 'NuGet', 'Config');
 const machineConfig = machineDir && join(machineDir, 'ShinobiCheck.config');
 const machineSource = join(ws.work, 'mwsrc');

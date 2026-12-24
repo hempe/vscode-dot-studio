@@ -495,7 +495,7 @@ export default {
                 await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
                 // nothing selected (Ctrl+click takes a row out of the selection): 3.15 selects its two projects with Ctrl+click
                 for (const name of (await tree.locator('.tree-node.selected .node-name').allTextContents()).map(t => t.trim())) {
-                    await ctx.L.rowByName(tree, name).locator('.node-name').click({ modifiers: ['Control'] });
+                    await ctx.L.rowByName(tree, name).locator('.node-name').click({ modifiers: ['ControlOrMeta'] });
                 }
                 await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
             },
@@ -519,8 +519,8 @@ export default {
                 const row = name => ctx.L.rowByName(tree, name);
                 await ctx.hold(1);
                 // Ctrl+click both: a plain click on a project also opens it a moment later (TreeNode.tsx), which the GIF should not show
-                await row('Shop.Generators').locator('.node-name').click({ modifiers: ['Control'] });
-                await row('Shop.Worker').locator('.node-name').click({ modifiers: ['Control'] });
+                await row('Shop.Generators').locator('.node-name').click({ modifiers: ['ControlOrMeta'] });
+                await row('Shop.Worker').locator('.node-name').click({ modifiers: ['ControlOrMeta'] });
                 const selected = async () => (await tree.locator('.tree-node.selected .node-name').allTextContents()).map(t => t.trim());
                 if (!await ctx.waitFor(async () => { const now = await selected(); return now.includes('Shop.Generators') && now.includes('Shop.Worker'); }, 10, 200)) throw new Error(`selected ${json(await selected())}`);
                 await ctx.L.contextMenu(ctx.win, tree, 'Shop.Generators', ['Unload Project']);

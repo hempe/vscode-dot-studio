@@ -214,13 +214,13 @@ try {
         await win.keyboard.type('cat -v');
         await win.keyboard.press('Enter');
         await win.waitForTimeout(800);
-        await win.keyboard.press('Control+BracketLeft');
+        await win.keyboard.pressAsWritten('Control+BracketLeft');
         await win.waitForTimeout(150);
         const between = await statusBar();
         await win.keyboard.press('Enter');
         check('Ctrl+[ reaches the shell as Escape (cat -v shows ^[)', await until(async () => /\^\[/.test(await terminalText(win)), 10), (await terminalText(win)).slice(-300));
         check('and the status bar waits for no second key', !chordWaiting(between), between);
-        await win.keyboard.press('Control+c');
+        await win.keyboard.pressAsWritten('Control+c');
         await runCommand(win, 'Terminal: Kill All Terminals');
         await win.waitForTimeout(800);
     });
@@ -267,7 +267,7 @@ try {
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Notes']);
         await rowByName(tree, 'n4.txt').click();
         await win.waitForTimeout(600);
-        await rowByName(tree, 'n5.txt').click({ modifiers: ['Control'] });
+        await rowByName(tree, 'n5.txt').click({ modifiers: ['ControlOrMeta'] });
         await checkEventually('Ctrl+click adds n5 to the selection', selected, all => JSON.stringify(all.filter(n => /^n\d/.test(n)).sort()) === '["n4.txt","n5.txt"]');
         await win.keyboard.press('Control+x');
         await win.waitForTimeout(500);
@@ -285,9 +285,9 @@ try {
         await expandPath(win, tree, ['Contoso', 'src']);
         await settle(win, tree, 1000);
         // Two projects that do not reference each other (both reference Shop.Core); src, which expandPath selected, leaves the selection
-        await rowByName(tree, 'src').click({ modifiers: ['Control'] });
-        await rowByName(tree, 'Shop.Web').click({ modifiers: ['Control'] });
-        await rowByName(tree, 'Shop.Worker').click({ modifiers: ['Control'] });
+        await rowByName(tree, 'src').click({ modifiers: ['ControlOrMeta'] });
+        await rowByName(tree, 'Shop.Web').click({ modifiers: ['ControlOrMeta'] });
+        await rowByName(tree, 'Shop.Worker').click({ modifiers: ['ControlOrMeta'] });
         await checkEventually('Ctrl+click selects Shop.Web and Shop.Worker', selected, both => both.length === 2 && both.includes('Shop.Web') && both.includes('Shop.Worker'));
         await contextMenu(win, tree, 'Shop.Worker', ['Build']);
         // The task terminal is reused: collect the tasks it runs while the builds go on

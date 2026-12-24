@@ -3,7 +3,7 @@
 // from here, so it runs before anything else of lib/ can read HOME); isolateHome(ws) gives a run a HOME and package cache of its own.
 // src/test/unit/e2e/checkIsolation.test.ts keeps it so.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { tempRoot } from './env.mjs';
@@ -11,6 +11,34 @@ import { tempRoot } from './env.mjs';
 /** The real home folder, read before useHome below moves HOME: the only thing a check takes from it, the installed extensions
  *  (extensionsHome in launch.mjs) */
 export const realHome = homedir();
+
+/**
+ * macOS: what a HOME of the check's own gets of the real one. macOS finds the login keychain under $HOME/Library: without it VS Code never
+ * answered after its start (run 51485170793: 22 checks, page.title and screenshots timed out from the first launch on) and `dotnet dev-certs
+ * https` could not save the certificate. On a CI runner (GITHUB_ACTIONS=true) the HOME gets links to ~/Library/Keychains and to the keychain
+ * search list ~/Library/Preferences/com.apple.security.plist (when it exists), nothing else of ~/Library (Application Support holds other
+ * programs' data); on a developer's Mac nothing is linked and the check says why it may stop. { links: [[target, path]...] } or { note } or {}.
+ * (`platform`, `ci`, `realHome`, `exists`: given in tests)
+ */
+export function keychainPlan(home, { platform = process.platform, ci = process.env.GITHUB_ACTIONS === 'true', realHome: real = realHome, exists = existsSync } = {}) {
+    if (platform !== 'darwin' || !home || home === real) return {};
+    if (!ci) return { note: `NOTE  macOS: the check's own HOME (${home}) has no login keychain; VS Code can hang at its start and dotnet dev-certs fails (CI links ~/Library/Keychains, a local run does not)` };
+    const links = [join('Library', 'Keychains'), join('Library', 'Preferences', 'com.apple.security.plist')]
+        .filter((part, i) => i === 0 || exists(join(real, part)))
+        .map(part => [join(real, part), join(home, part)]);
+    return { links };
+}
+const keychainNoted = new Set();
+/** Applies keychainPlan to `home` (launch.mjs: also for a launch's env.HOME) */
+export function provideKeychain(home) {
+    const { links, note } = keychainPlan(home);
+    if (note && !keychainNoted.has(home)) { keychainNoted.add(home); console.log(note); }
+    for (const [target, path] of links ?? []) {
+        if (existsSync(path)) continue;
+        mkdirSync(join(path, '..'), { recursive: true });
+        symlinkSync(target, path);
+    }
+}
 
 /**
  * Points everything that finds the user's dotnet and NuGet state through the environment at `home`: HOME and DOTNET_CLI_HOME (the
@@ -35,6 +63,7 @@ function useHome(home, packages, httpCache) {
         mkdirSync(process.env.LOCALAPPDATA, { recursive: true });
     }
     mkdirSync(home, { recursive: true });
+    provideKeychain(home);
 }
 
 /** NuGet's folders of the checks that keep the HOME of their process (no isolateHome): a package cache and an HTTP cache shared by

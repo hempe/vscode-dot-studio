@@ -217,7 +217,7 @@ The Visual Studio and Rider refactorings the C# language server lacks, in the sa
 
 - VS Code 1.106 or later, or VSCodium, Positron or another Open VSX editor (Cursor and Windsurf should work, see above)
 - The .NET SDK 8.0 or later; `.slnx` solutions need 9.0.200 or later
-- Linux, Windows and macOS: the automated tests run on all three in CI; the editor features themselves are tried in VS Code on Linux and Windows, so macOS is covered by the automated tests only
+- Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems))
 - A C# extension, for editing C# and debugging: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [its open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`, with the netcoredbg debugger) in VSCodium, Cursor, Windsurf and other Open VSX editors: the license of Microsoft's C# extension and its debugger allows them only in Visual Studio Code and Visual Studio. C# Dev Kit isn't needed.
 
 ## Getting started

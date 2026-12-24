@@ -43,6 +43,8 @@ try {
     let tree = await openSolutionExplorer(win);
 
     await part('(2) Alt alone', async () => {
+        // macOS has no menu bar in the window (the system's menu bar at the top of the screen), nothing Alt could open
+        if (process.platform === 'darwin') { console.log('SKIP  Alt alone: macOS has no menu bar in the window'); return; }
         // The control: Alt in the workbench (the empty editor area) focuses the menu bar
         await win.locator('.part.editor').click();
         await win.keyboard.press('Alt');

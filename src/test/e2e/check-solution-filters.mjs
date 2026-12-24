@@ -44,7 +44,7 @@ try {
         await win.keyboard.type(title);
         await pickQuick(win, new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     };
-    const ctrlClick = async name => { await rowByName(tree, name).click({ modifiers: ['Control'] }); await win.waitForTimeout(300); };
+    const ctrlClick = async name => { await rowByName(tree, name).click({ modifiers: ['ControlOrMeta'] }); await win.waitForTimeout(300); };
 
     await part('open a filter', async () => {
         await palette('.NET: Open Solution...');

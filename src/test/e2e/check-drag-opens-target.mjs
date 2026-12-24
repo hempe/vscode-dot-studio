@@ -70,9 +70,9 @@ for (const kind of ['slnx', 'sln']) {
         await win.waitForTimeout(2500);
         await row('Shop.Generators').click();
         await win.waitForTimeout(800);
-        await win.keyboard.down('Control');
+        await win.keyboard.down('ControlOrMeta');
         await row('Shop.Web').click();
-        await win.keyboard.up('Control');
+        await win.keyboard.up('ControlOrMeta');
         await win.waitForTimeout(800);
         await drag('Shop.Web', 'tests');
         await checkEventually(`[${label}] two projects dropped at once: the folder opens and both are selected`, async () => ({ open: await isOpen('tests'), two: await selected() }),

@@ -75,10 +75,10 @@ await part('refusals, auto-expand, selection', async () => {
             if (JSON.stringify(await selected()) !== '["a.txt"]') await row('a.txt').click();
             expect(await selected()).toEqual(['a.txt']);
         }, { timeout: 10000, intervals: [700] });
-        await win.keyboard.down('Control');
+        await win.keyboard.down('ControlOrMeta');
         await row('b.txt').click();
         await row('c.txt').click();
-        await win.keyboard.up('Control');
+        await win.keyboard.up('ControlOrMeta');
         await checkEventually('Ctrl+click adds b.txt and c.txt to the selection', selected, rows => JSON.stringify(rows) === '["a.txt","b.txt","c.txt"]');
         await takeDragEvents(tree);
         let targetHighlighted;

@@ -16,7 +16,7 @@ const exportsOf = (text: string) => [...text.matchAll(/^export\s+(?:async\s+)?(?
 /** A copy of lib.mjs, lib/ and the modules they import (files, frameworks, browserStandIn) with a playwright-core whose _electron records instrumentation listeners */
 function copy(): string {
     const dir = mkdtempSync(join(tmpdir(), 'e2e-lib-'));
-    for (const name of ['lib.mjs', 'files.mjs', 'frameworks.mjs', 'browserStandIn.mjs']) cpSync(join(e2e, name), join(dir, name));
+    for (const name of ['lib.mjs', 'files.mjs', 'frameworks.mjs', 'browserStandIn.mjs', 'keys.mjs']) cpSync(join(e2e, name), join(dir, name));
     cpSync(join(e2e, 'lib'), join(dir, 'lib'), { recursive: true });
     const fake = join(dir, 'node_modules', 'playwright-core');
     mkdirSync(fake, { recursive: true });
@@ -97,7 +97,7 @@ describe('e2e lib.mjs', () => {
         for (const m of lib.matchAll(/export\s*\{([^}]*)\}\s*from\s*'\.\/lib\/([^']+)'/g)) reexported.set(m[2], m[1].split(',').map(n => n.trim()).filter(Boolean));
         // internals of the modules: the watchdog's state and call site, the profile template, an error's first line, the real home
         // (home.mjs; a check takes only extensionsHome from it)
-        const internal = new Set(['state', 'callSite', 'template', 'firstLine', 'realHome']);
+        const internal = new Set(['state', 'callSite', 'template', 'firstLine', 'realHome', 'keychainPlan', 'provideKeychain']);
         const missing = readdirSync(join(e2e, 'lib')).filter(name => name.endsWith('.mjs')).flatMap(name =>
             exportsOf(readFileSync(join(e2e, 'lib', name), 'utf8')).filter(n => !internal.has(n) && !(reexported.get(name) ?? []).includes(n)).map(n => `${name}: ${n}`));
         expect(missing).toEqual([]);
