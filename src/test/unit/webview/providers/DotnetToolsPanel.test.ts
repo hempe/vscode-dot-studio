@@ -10,6 +10,8 @@ interface FakePanel {
 }
 const mockPanels: FakePanel[] = [];
 const mockState = {
+    cancellable: [] as boolean[],
+    cancel: [] as (() => void)[],
     solution: true as boolean,
     infos: [] as string[],
     opened: [] as string[],
@@ -47,7 +49,10 @@ jest.mock('vscode', () => ({
             mockPanels.push(panel);
             return panel;
         },
-        withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
+        withProgress: (options: { cancellable?: boolean }, task: (progress: unknown, token: unknown) => Promise<unknown>) => {
+            mockState.cancellable.push(!!options.cancellable);
+            return task({ report: () => undefined }, { onCancellationRequested: (listener: () => void) => { mockState.cancel.push(listener); return { dispose() {} }; } });
+        },
         showInformationMessage: async (message: string) => { mockState.infos.push(message); },
         showTextDocument: async (uri: { fsPath: string }) => { mockState.opened.push(uri.fsPath); },
     },
@@ -66,12 +71,13 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
 jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: {} }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: async () => undefined }));
+jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: async () => undefined, onNuGetCachesInvalidated: () => () => undefined }));
 jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
 let mockInstallDone: ((result: unknown) => void) | undefined;
 jest.mock('../../../../services/tools/dotnetTools', () => ({
-    installTool: (id: string, scope: string, options: { version?: string }) => {
+    installTool: (id: string, scope: string, options: { version?: string; signal?: AbortSignal }) => {
         mockState.calls.push(`install ${id} ${scope} ${options.version ?? ''}`.trim());
+        if (id === 'hanging') return new Promise(resolve => options.signal?.addEventListener('abort', () => resolve({ code: 1, output: '', cancelled: true })));
         return id === 'slow' ? new Promise(resolve => { mockInstallDone = resolve; }) : Promise.resolve(mockState.result);
     },
     updateTool: async (id: string, scope: string, options: { from: string; version?: string }) => { mockState.calls.push(`update ${id} ${scope} ${options.from}>${options.version}`); return mockState.result; },
@@ -108,7 +114,7 @@ beforeEach(() => {
     mockPanels.length = 0;
     mockReadCommands.mockReset();
     mockInstallDone = undefined;
-    Object.assign(mockState, { solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
+    Object.assign(mockState, { cancellable: [], cancel: [], solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
     DotnetToolsPanel.show(ctx);
     panel = mockPanels[0];
 });
@@ -160,6 +166,16 @@ describe('Manage .NET Tools', () => {
             'busy true', 'busy false', 'state', 'state',
             'busy true', 'busy false', 'state', 'state',
         ]);
+    });
+
+    it('an install that waits for a feed that does not answer can be cancelled: no failure said, the state posted again', async () => {
+        const installing = panel.receive({ type: 'install', id: 'hanging', scope: 'local' });
+        await until(() => mockState.cancel.length > 0);
+        expect(mockState.cancellable).toEqual([true]);
+        mockState.cancel.forEach((cancel: () => void) => cancel());
+        await installing;
+        expect(mockState.failures).toEqual([]);
+        expect(panel.posted.map(message => message.type === 'busy' ? `busy ${message.busy}` : message.type)).toEqual(['busy true', 'busy false', 'state', 'state']);
     });
 
     it('restore: busy around it, the state again also when it fails (the failure is the handler\'s error)', async () => {

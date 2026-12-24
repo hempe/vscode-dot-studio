@@ -93,7 +93,11 @@ export class PanelWebview {
         /* text boxes only: a checkbox of a list (Identity's files) was 240px wide, its box far from its name */
         .names .name, .names input[type=text] { flex: 0 1 240px; min-width: 120px; }
         .add-row { align-items: center; }
-        .add-row input { flex: 0 1 240px; }
+        .add-row input[type=text] { flex: 0 1 240px; }
+        .add-row .check { margin: 0; align-items: center; }
+        /* The Configuration Manager's New/Edit Project Configuration/Platform, below the grid */
+        section.dialog { max-width: 560px; margin: 12px 0; padding: 4px 12px 12px; border: 1px solid var(--vscode-focusBorder); border-radius: 2px; }
+        section.dialog .buttons { margin-top: 12px; }
         table.grid { border-collapse: collapse; width: 100%; margin: 8px 0; }
         table.grid th { text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--vscode-panel-border); }
         table.grid td { padding: 4px 8px; }

@@ -5,6 +5,10 @@
 //   window on its folder with that solution; with an unsaved editor it asks first (Cancel: the file stays open as text)
 // - shinobi.solution.openFolderOfFile off: the file stays text; Show Error List says why and its button opens the file's folder
 // - App.SLN (upper-case extension) in a folder loads
+// - #136: a window with another folder and solution (running), File > Open File... of App.sln in another folder (what a double-click or
+//   `code App.sln` does: VS Code gives the file to the window used last): a new window opens on App.sln's folder with App.sln (not the
+//   pick of its two); the running window keeps its folder and solution, its unsaved editor stays, and App.sln's text tab is gone there.
+//   A project file in the running window's own folder stays text there (no new window)
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -148,6 +152,52 @@ await part('the setting off: the file stays text, Show Error List says why and o
         if (!opened) return;
         const tree = await openSolutionExplorer(opened);
         check('with App.sln', await until(async () => await rootName(tree) === 'App', 60), await rootName(tree));
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+});
+
+await part('a window with another folder: a new window on the solution, the running window stays (#136)', async () => {
+    const ws = workspace('running');
+    project(ws.folder, 'Shop');
+    slnx(ws.folder, 'Shop.slnx', ['Shop/Shop.csproj']);
+    // The solution to open, beside it, in a folder with two solutions
+    const other = join(ws.work, 'elsewhere');
+    mkdirSync(other, { recursive: true });
+    project(other, 'App');
+    project(other, 'Other');
+    writeSln({ work: ws.work, folder: other }, 'App.sln', { '': ['App/App.csproj'] });
+    slnx(other, 'Other.slnx', ['Other/Other.csproj']);
+    const { app, win } = await launch(ws, { userSettings: noRestore });
+    try {
+        const tree = await openSolutionExplorer(win);
+        check('the running window has Shop', await until(async () => await rootName(tree) === 'Shop', 60), await rootName(tree));
+        // An unsaved editor in the running window: no question, it stays
+        await win.keyboard.press('Control+n');
+        await expect(win.locator('.tab.active')).toContainText(/Untitled/);
+        await win.keyboard.type('unsaved notes');
+
+        await runCommand(win, 'File: Open File...');
+        await answerFileDialog(win, join(other, 'App.sln'));
+        const opened = await windowOn(app, 'elsewhere');
+        check('a new window opens on the solution\'s folder', !!opened && opened !== win, await titles(app));
+        if (!opened) return;
+        check('two windows', app.windows().length === 2, await titles(app));
+        check('without a question in the running window', !(await modal(win, 2)));
+        const newTree = await openSolutionExplorer(opened);
+        check('the new window opens App.sln, not the pick of its two', await until(async () => await rootName(newTree) === 'App', 60), await rootName(newTree));
+        check('without asking which', !(await quickItems(opened)).some(item => /Other/.test(item)));
+        check('the running window keeps its folder', /\brunning\b/.test(await windowTitle(win)), await windowTitle(win));
+        check('and its solution', await rootName(tree) === 'Shop', await rootName(tree));
+        check('App.sln\'s text tab is gone from it', await until(async () => !(await editorTabs(win)).some(tab => /App\.sln/.test(tab)), 20), JSON.stringify(await editorTabs(win)));
+        check('its unsaved editor stays', (await editorTabs(win)).some(tab => /Untitled|unsaved notes/.test(tab)), JSON.stringify(await editorTabs(win)));
+
+        // A project file of the running window's own folder: text there, as a click in the Explorer
+        await win.bringToFront();
+        await runCommand(win, 'File: Open File...');
+        await answerFileDialog(win, join(ws.folder, 'Shop', 'Shop.csproj'));
+        check('a project file in its own folder opens as text', await until(async () => (await editorTabs(win)).some(tab => /Shop\.csproj/.test(tab)), 20), JSON.stringify(await editorTabs(win)));
+        await win.waitForTimeout(4000); // deliberate: no third window may open, nothing to wait for
+        check('no new window for it', app.windows().length === 2, await titles(app));
+        check('the running window still has Shop', await rootName(tree) === 'Shop', await rootName(tree));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 

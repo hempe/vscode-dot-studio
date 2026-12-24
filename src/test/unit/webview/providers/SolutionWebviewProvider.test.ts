@@ -572,7 +572,7 @@ describe('tree messages', () => {
             provider.refresh();
             await rebuild();
             expect(mockExpansion.revealDrop.mock.calls.map(call => call[3])).toEqual([true, false]);
-            expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, nodeIds: [fileB], focus: false } }]);
+            expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, nodeIds: [fileB], focus: false, afterDrop: true } }]);
         });
 
         it('stops looking for moved nodes after a while', async () => {

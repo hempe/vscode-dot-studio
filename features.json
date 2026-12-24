@@ -19,6 +19,9 @@
       "src/test/e2e/run-check.mjs",
       "src/test/e2e/run.sh",
       "src/test/e2e/files.mjs",
+      "src/test/e2e/browserStandIn.mjs",
+      "src/test/e2e/keys.mjs",
+      "src/test/e2e/macos-checks.txt",
       "src/test/e2e/frameworks.mjs",
       "src/test/e2e/expect.mjs"
     ],
@@ -89,6 +92,8 @@
         "src/test/e2e/check-activation.mjs",
         "src/test/e2e/check-restricted-mode.mjs",
         "src/test/e2e/check-vscodium.mjs",
+        "src/test/e2e/ci-download-positron.mjs",
+        "src/test/e2e/check-update-path.mjs",
         "src/test/e2e/check-ui-polish.mjs",
         "src/test/e2e/lib-ui-polish.mjs",
         "src/test/e2e/check-review-fixes-webviews.mjs",
@@ -152,6 +157,9 @@
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
         "src/test/e2e/files.mjs",
+        "src/test/e2e/browserStandIn.mjs",
+        "src/test/e2e/keys.mjs",
+        "src/test/e2e/macos-checks.txt",
         "src/test/e2e/frameworks.mjs",
         "src/test/e2e/expect.mjs"
       ],
@@ -159,7 +167,9 @@
         "src/test/unit/build/**",
         "src/test/unit/e2e/**"
       ],
-      "checks": []
+      "checks": [
+        "src/test/e2e/lib/*.mjs"
+      ]
     },
     "translations-and-docs": {
       "files": [
@@ -177,7 +187,6 @@
         "src/test/unit/core/**",
         "src/test/unit/webview/i18n.test.ts",
         "src/test/unit/build/releaseNotes.test.ts",
-        "src/test/unit/build/captureScenes.test.ts",
         "src/test/unit/build/thirdPartyNotices.test.ts"
       ],
       "checks": [
@@ -236,6 +245,7 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
+        "src/test/e2e/probe-big-solution.mjs",
         "src/test/e2e/check-port-tree-basics.mjs",
         "src/test/e2e/check-vs-basics.mjs",
         "src/test/e2e/check-drag-drop*.mjs",
@@ -341,10 +351,14 @@
         "src/test/e2e/check-exclude-include.mjs",
         "src/test/e2e/check-fsharp-order.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
+        "src/test/e2e/check-external-*.mjs",
+        "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-file-properties.mjs"
+        "src/test/e2e/check-file-properties.mjs",
+        "src/test/e2e/check-file-properties-more.mjs"
       ]
     },
     "build": {
@@ -371,6 +385,7 @@
         "src/test/e2e/check-solution-platform.mjs",
         "src/test/e2e/check-tree-configuration.mjs",
         "src/test/e2e/check-global-json.mjs",
+        "src/test/e2e/check-sdk8.mjs",
         "src/test/e2e/check-watch-build-folder.mjs",
         "src/test/e2e/check-shell-quoting.mjs"
       ]
@@ -420,6 +435,7 @@
         "src/test/e2e/lib-debug-console.mjs",
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
+        "src/test/e2e/check-netcoredbg-exec.mjs",
         "src/test/e2e/check-f5-web-profile.mjs",
         "src/test/e2e/check-startup-profiles.mjs",
         "src/test/e2e/check-startup-projects-tab.mjs",
@@ -484,8 +500,12 @@
       ],
       "checks": [
         "src/test/e2e/check-error-list*.mjs",
+        "src/test/e2e/check-linked-folder.mjs",
         "src/test/e2e/lib-error-list-live.mjs",
-        "src/test/e2e/check-emit-generated.mjs"
+        "src/test/e2e/check-emit-generated.mjs",
+        "src/test/e2e/check-external-*.mjs",
+        "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs"
       ]
     },
     "code": {
@@ -564,6 +584,7 @@
         "src/test/e2e/check-convert-cpm.mjs",
         "src/test/e2e/check-transitive-packages.mjs",
         "src/test/e2e/check-include-prerelease.mjs",
+        "src/test/e2e/check-offline-feeds.mjs",
         "src/test/e2e/check-dependencies*.mjs"
       ]
     },
@@ -606,7 +627,8 @@
         "src/test/e2e/check-run-settings.mjs",
         "src/test/e2e/check-multi-target-tests.mjs",
         "src/test/e2e/check-net472-tests.mjs",
-        "src/test/e2e/check-discover-after-build.mjs"
+        "src/test/e2e/check-discover-after-build.mjs",
+        "src/test/e2e/check-linked-folder.mjs"
       ]
     },
     "templates": {
@@ -698,8 +720,11 @@
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef6.mjs",
-        "src/test/e2e/check-ef-reverse-engineer*.mjs"
+        "src/test/e2e/check-ef-library-startup.mjs",
+        "src/test/e2e/check-ef6*.mjs",
+        "src/test/e2e/check-ef-reverse-engineer*.mjs",
+        "src/test/e2e/check-ef-servers.mjs",
+        "src/test/e2e/lib-db-servers.mjs"
       ]
     },
     "grpc": {
@@ -712,6 +737,22 @@
       ],
       "checks": [
         "src/test/e2e/check-grpc.mjs"
+      ]
+    },
+    "openapi": {
+      "files": [
+        "src/services/openapi/**",
+        "src/webview/openapi-view/**",
+        "src/webview/providers/OpenApiReferencePanel.ts",
+        "src/types/openApiReference.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/openapi/**",
+        "src/test/unit/webview/openapi-view/**",
+        "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-openapi.mjs"
       ]
     },
     "service-references": {
@@ -740,7 +781,8 @@
       ],
       "jest": [],
       "checks": [
-        "src/test/e2e/check-http-client.mjs"
+        "src/test/e2e/check-http-client.mjs",
+        "src/test/e2e/check-http-first-lens.mjs"
       ]
     },
     "endpoints": {

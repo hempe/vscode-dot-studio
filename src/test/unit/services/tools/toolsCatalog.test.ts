@@ -15,6 +15,8 @@ function deps(overrides: Partial<ToolsCatalogDeps> = {}): ToolsCatalogDeps {
         download: async () => undefined,
         token: async () => undefined,
         restored: id => id !== 'dotnet-ef',
+        // As the NuGet manager answers for a nuget.org package (packageAssets.test.ts tests where they come from)
+        assets: async (id, version) => ({ icon: `https://api.nuget.org/v3-flatcontainer/${id}/${version}/icon`, readme: `https://api.nuget.org/v3-flatcontainer/${id}/${version}/readme` }),
         ...overrides,
     };
 }
@@ -47,10 +49,11 @@ describe('the tools catalog', () => {
         });
     });
 
-    it('sends no package id to nuget.org for README and icon when it is not a source', async () => {
-        const state = await readToolsState(repo, repo, deps({ sources: async () => [feed] }), true);
-        expect(state.installed[0].readmeUrl).toBeUndefined();
-        expect(state.installed[0].iconUrl).toBeUndefined();
+    it('takes icon and README from where the package was found (#200): none when its source has none, also when reading them fails', async () => {
+        const assets = jest.fn().mockResolvedValueOnce({ icon: null, readme: null }).mockRejectedValueOnce(new Error('offline'));
+        const state = await readToolsState(repo, repo, deps({ sources: async () => [feed], assets }), true);
+        expect(assets).toHaveBeenCalledWith('dotnet-ef', '8.0.0', undefined);
+        expect(state.installed.map(tool => [tool.iconUrl, tool.readmeUrl])).toEqual([[undefined, undefined], [undefined, undefined]]);
     });
 
     it('lists the tools even when a package cannot be looked up', async () => {
@@ -63,6 +66,14 @@ describe('the tools catalog', () => {
         const results = await searchTools('ef', 'nuget.org', deps({ search }));
         expect(search).toHaveBeenCalledWith({ query: 'ef', source: 'nuget.org', packageType: 'DotnetTool', take: 50 });
         expect(results[0].readmeUrl).toBe('https://api.nuget.org/v3-flatcontainer/dotnet-ef/10.0.1/readme');
+    });
+
+    it('a private feed\'s search result keeps its feed\'s icon and gets nothing of nuget.org (#200)', async () => {
+        const assets = jest.fn(async () => ({ icon: 'never', readme: 'never' }));
+        const search = jest.fn(async () => [{ id: 'team-tool', currentVersion: '1.0.0', iconUrl: 'https://feed.test/icon.png', source: 'Team' }]);
+        const results = await searchTools('team', '', deps({ sources: async () => [nugetOrg, feed], search, assets }));
+        expect(results[0]).toMatchObject({ iconUrl: 'https://feed.test/icon.png', readmeUrl: undefined });
+        expect(assets).not.toHaveBeenCalled();
     });
 
     it('reads the commands of a tool from its package, from the source it was found on first', async () => {

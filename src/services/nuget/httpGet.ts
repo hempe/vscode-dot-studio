@@ -25,6 +25,14 @@ export interface HttpGetOptions {
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
+/** 30 for 30000, 0.4 for 400 */
+const seconds = (ms: number) => String(Math.round(ms / 100) / 10);
+
+/** A request that waited too long: the message says how long (a feed that accepts and never answers), the code is the system's for it */
+function timedOut(message: string): Error {
+    return Object.assign(new Error(message), { code: 'ETIMEDOUT' });
+}
+
 /**
  * GET over https or http (a source can be `http://`), following redirects the way a NuGet client does. The
  * `Authorization` header goes only to the origin it was meant for: a redirect to another host, port or protocol
@@ -87,12 +95,12 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
             request.on('error', reject);
             request.setTimeout(idleTimeoutMs, () => {
                 request.destroy();
-                reject(new Error('Request timeout'));
+                reject(timedOut(`No answer within ${seconds(idleTimeoutMs)} s`));
             });
             const remaining = deadline - Date.now();
             const total = setTimeout(() => {
                 request.destroy();
-                reject(new Error('Request timeout'));
+                reject(timedOut(`No complete answer within ${seconds(totalTimeoutMs)} s`));
             }, Math.max(remaining, 1));
             request.on('close', () => clearTimeout(total));
             request.end();

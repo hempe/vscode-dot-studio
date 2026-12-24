@@ -65,7 +65,15 @@ describe('httpGet (review A4-13)', () => {
             const timer = setInterval(() => res.write('x'), 50);
             res.on('close', () => clearInterval(timer));
         });
-        await expect(httpGet(`${base}/`, { headers: {}, idleTimeoutMs: 1000, totalTimeoutMs: 300 })).rejects.toThrow('timeout');
+        await expect(httpGet(`${base}/`, { headers: {}, idleTimeoutMs: 1000, totalTimeoutMs: 300 })).rejects.toThrow('No complete answer within 0.3 s');
+    });
+
+    it('says how long a feed that accepts and never answers was waited for (a hanging company feed)', async () => {
+        const base = await serve(() => { /* accepts, never answers */ });
+        const started = Date.now();
+        const failed = await httpGet(`${base}/`, { headers: {}, idleTimeoutMs: 400 }).catch(error => error);
+        expect(failed).toMatchObject({ message: 'No answer within 0.4 s', code: 'ETIMEDOUT' });
+        expect(Date.now() - started).toBeLessThan(3000);
     });
 
     it('refuses a protocol that is not http or https', async () => {

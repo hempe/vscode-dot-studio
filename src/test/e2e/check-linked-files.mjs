@@ -68,9 +68,9 @@ try {
         await sharedRow.click();
         await expect(sharedRow).toHaveClass(/\bselected\b/);
         const other = (await tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="PriceCalculator.cs"]') }).first());
-        await win.keyboard.down('Control');
+        await win.keyboard.down('ControlOrMeta');
         await other.click();
-        await win.keyboard.up('Control');
+        await win.keyboard.up('ControlOrMeta');
         await expect(tree.locator('.tree-node.selected')).toHaveCount(2);
         await win.keyboard.press('Delete');
         const ask = await modal(win);

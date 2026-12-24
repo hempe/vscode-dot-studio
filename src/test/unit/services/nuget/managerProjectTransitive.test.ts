@@ -46,3 +46,53 @@ describe('NuGetManagerService.getProjectNuGetData transitive packages', () => {
         expect(data.transitivePackages.map((pkg: { id: string }) => pkg.id)).toEqual([]);
     });
 });
+
+// Opening the manager on a restored solution waited for the details (description, authors, versions) of every transitive package
+// from the feeds before it showed anything: ~100 packages took 16-20 s from nuget.org with an empty cache, 30-90 s on a busy
+// machine, and the manager said "Initializing..." all that time. The lists come without those details; they follow.
+describe('NuGetManagerService: the transitive packages without their feed details (they come later)', () => {
+    const lib = { name: 'Lib', path: '/w/Lib/Lib.csproj', framework: 'net10.0', packages: [] };
+    const graph = JSON.stringify({
+        targets: { 'net10.0': { 'Some.Lib/1.0.0': { type: 'package', dependencies: { 'Deep.Dep': '2.0.0' } }, 'Deep.Dep/2.0.0': { type: 'package' } } },
+        project: { frameworks: { 'net10.0': { targetAlias: 'net10.0', dependencies: { 'Some.Lib': { target: 'Package' } } } } },
+    });
+    let enriched: string[][];
+
+    beforeEach(() => {
+        enriched = [];
+        mockGraphs.mockReturnValue(parsePackageGraphs(graph));
+        jest.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(lib as never);
+        jest.spyOn(PackageInstalledService, 'getAllProjectsInfoFromActiveSolution').mockResolvedValue([lib] as never);
+        jest.spyOn(NuGetManagerService as any, 'getGroupedInstalledPackages').mockResolvedValue([]);
+        jest.spyOn(NuGetManagerService as any, 'getGroupedOutdatedPackages').mockResolvedValue([]);
+        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => {
+            enriched.push(packages.map((pkg: { id: string }) => pkg.id));
+            return packages.map((pkg: object) => ({ ...pkg, description: 'from the feed' }));
+        });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('the solution: listed, not looked up', async () => {
+        const data = await NuGetManagerService.getSolutionNuGetData('/w/App.sln', false, { transitiveDetails: false });
+        expect(data.transitivePackages?.map((pkg: { id: string }) => pkg.id)).toEqual(['Deep.Dep']);
+        expect(data.transitivePackages?.[0]).not.toHaveProperty('description');
+        expect(enriched.flat()).not.toContain('Deep.Dep');
+    });
+
+    it('a project: listed, not looked up', async () => {
+        const data = await NuGetManagerService.getProjectNuGetData(lib.path, false, { transitiveDetails: false });
+        expect(data.transitivePackages.map((pkg: { id: string }) => pkg.id)).toEqual(['Deep.Dep']);
+        expect(enriched.flat()).not.toContain('Deep.Dep');
+    });
+
+    it('by default (Consolidate, other callers) they come with their details, as before', async () => {
+        const data = await NuGetManagerService.getSolutionNuGetData('/w/App.sln', false);
+        expect(data.transitivePackages?.[0]).toMatchObject({ id: 'Deep.Dep', description: 'from the feed' });
+    });
+
+    it('transitiveDetails looks them up afterwards', async () => {
+        const details = await NuGetManagerService.transitiveDetails([{ id: 'Deep.Dep', currentVersion: '2.0.0' }]);
+        expect(details).toEqual([{ id: 'Deep.Dep', currentVersion: '2.0.0', description: 'from the feed' }]);
+    });
+});

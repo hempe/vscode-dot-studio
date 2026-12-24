@@ -55,7 +55,8 @@ try {
     await part('file replaced', async () => {
         if (process.platform !== 'win32') {
             // sed -i writes a temp file and renames it over the solution file (a new inode)
-            execFileSync('sed', ['-i', 's#</Solution>#  <Folder Name="/build/" />\\n</Solution>#', slnx]);
+            // (macOS: BSD sed writes no newline for \n; perl -pi replaces the file the same way)
+            execFileSync(process.platform === 'darwin' ? 'perl' : 'sed', [...(process.platform === 'darwin' ? ['-pi', '-e'] : ['-i']), 's#</Solution>#  <Folder Name="/build/" />\\n</Solution>#', slnx]);
             check('sed -i: the tree shows the build folder', await waitFor('build', true));
             check('sed -i: src stays open', await shows('Shop.Core'));
         }

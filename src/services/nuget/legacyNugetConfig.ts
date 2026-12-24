@@ -3,6 +3,7 @@ import * as path from 'path';
 import { PackageSource } from '../../types/nuget';
 import { xmlAttribute } from './configXml';
 import { t } from '../../core/i18n';
+import { localSourcePath } from './localSourcePath';
 
 /**
  * The solution-level `.nuget/NuGet.Config` of the Visual Studio era: Visual Studio reads it, `dotnet restore` and the other
@@ -29,8 +30,11 @@ export function needsLegacyConfigMove(solutionDir: string): boolean {
     return !!legacyConfigPath(solutionDir) && !entryNamed(solutionDir, 'nuget.config', false);
 }
 
-/** The package sources a NuGet.Config lists (`packageSources`, minus `disabledPackageSources`), in file order */
-export function legacyConfigSources(content: string): PackageSource[] {
+/**
+ * The package sources a NuGet.Config lists (`packageSources`, minus `disabledPackageSources`), in file order; with `configDir` (the
+ * config's folder) a folder source's relative path is resolved against it, as NuGet does
+ */
+export function legacyConfigSources(content: string, configDir?: string): PackageSource[] {
     const withoutComments = content.replace(/<!--[\s\S]*?-->/g, '');
     const section = /<packageSources\b[^>]*>([\s\S]*?)<\/packageSources>/i.exec(withoutComments)?.[1] ?? '';
     const disabled = new Set(
@@ -43,7 +47,8 @@ export function legacyConfigSources(content: string): PackageSource[] {
         const name = xmlAttribute(add[0], 'key');
         const url = xmlAttribute(add[0], 'value');
         if (name && url) {
-            sources.push({ name, url, enabled: !disabled.has(name.toLowerCase()), isLocal: !/^https?:\/\//i.test(url) });
+            const folder = configDir === undefined ? undefined : localSourcePath(url, configDir);
+            sources.push({ name, url: folder ?? url, enabled: !disabled.has(name.toLowerCase()), isLocal: !/^https?:\/\//i.test(url) });
         }
     }
     return sources;
@@ -57,7 +62,7 @@ export function applyLegacyConfig(listed: PackageSource[], solutionDir: string):
     }
     let extra: PackageSource[];
     try {
-        extra = legacyConfigSources(fs.readFileSync(file, 'utf8'));
+        extra = legacyConfigSources(fs.readFileSync(file, 'utf8'), path.dirname(file));
     } catch {
         return listed;
     }

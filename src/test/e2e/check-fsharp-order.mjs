@@ -106,7 +106,7 @@ try {
     await part('delete several (#26)', async () => {
         await rowByName(tree, 'Report.fs').click();
         await win.waitForTimeout(800);
-        await rowByName(tree, 'Geometry').click({ modifiers: ['Control'] });
+        await rowByName(tree, 'Geometry').click({ modifiers: ['ControlOrMeta'] });
         await expect(tree.locator('.tree-node.selected')).toHaveCount(2);
         await win.keyboard.press('Delete');
         const ask = await modal(win);

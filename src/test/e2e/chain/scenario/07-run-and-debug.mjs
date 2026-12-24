@@ -3,7 +3,8 @@
 // dotnet watch (Hot Reload), the values of variables in the editor while debugging, and Visual Studio's Exception Settings. Each image of
 // capture.sh's chapter 7 scenes is the `capture` of the step that reaches its state (1.9 plan, section 4; CM2): startup-project.png
 // (7.2), the site's startup.png (7.5), startup-projects.gif (7.7), attach-to-process.gif (7.10), hot-reload.gif (7.13),
-// inline-values.png (7.15), the site's hotreload.gif (7.19: the page in VS Code's own browser, not Firefox as capture.sh had it).
+// inline-values.png (7.15), the site's hotreload.gif (7.19: the page in VS Code's own browser, not Firefox as capture.sh had it);
+// CM5: exception-settings.png (7.21).
 //
 // The apps are the sample's (net10.0): netcoredbg cannot debug a .NET 11 app on this machine. CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
 // and its terminals use first (PATH and DOTNET_ROOT) in this chapter: dotnet watch of a source-built SDK 11 (Linux distributions) crashes
@@ -86,6 +87,7 @@ const pageInBrowser = async ctx => (await ctx.app.evaluate(async ({ webContents 
 }).catch(() => '')).replace(/\s+/g, ' ');
 const browserOpen = ctx => ctx.app.evaluate(({ webContents }) => webContents.getAllWebContents().some(wc => wc.getURL().startsWith('http://localhost:5184'))).catch(() => false);
 const QUOTE = 'src/Shop.Api/Catalog/Quote.cs';
+const ARGUMENT_NULL = 'System.ArgumentNullException';
 const inlineValues = async ctx => (await ctx.win.locator('.monaco-editor .debug-inline-value').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
 
 export default {
@@ -138,6 +140,12 @@ export default {
                 const tree = await ctx.tree();
                 await collapseAll(ctx, tree);
                 await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                // the C# server has the file (no error squiggles while it still loads the projects) and no build is running
+                if (!await ctx.waitFor(async () => await ctx.win.locator('.editor-group-container.active .squiggly-error').count() === 0
+                    && await ctx.win.locator('.part.statusbar .statusbar-item', { hasText: /Building/ }).count() === 0, 240, 1000)) ctx.note('Program.cs still has error squiggles or a build runs');
+                // Endpoints Explorer folded (it opens by itself now and then; the image shows the tree)
+                const endpoints = ctx.win.locator('.pane-header', { hasText: 'Endpoints Explorer' }).first();
+                if (await endpoints.getAttribute('aria-expanded').catch(() => '') === 'true') await endpoints.click();
                 await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
                 await startupItem(ctx).click();
                 await ctx.waitFor(async () => (await ctx.L.quickItems(ctx.win)).length > 0, 15);
@@ -494,15 +502,24 @@ export default {
                 const keys = join(ctx.ws.work, 'profile', 'User', 'keybindings.json');
                 const bindings = existsSync(keys) ? (parse(readFileSync(keys, 'utf8')) ?? []) : [];
                 if (!bindings.some(b => b.command === 'simpleBrowser.show')) writeFileSync(keys, json([...bindings, { key: 'ctrl+alt+shift+f11', command: 'simpleBrowser.show', args: 'http://localhost:5184/' }]));
+                // the right group first, while the editor has the keyboard: once the browser's page has it, keys never reach the workbench (run
+                // m), and moving the browser's tab with the palette afterwards failed now and then (the page took the keyboard back)
+                const groups = () => ctx.win.locator('.editor-group-container').count();
                 await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ position: { x: 40, y: 10 } });
+                await ctx.L.runCommand(ctx.win, 'View: Split Editor Right');
+                if (!await ctx.waitFor(async () => await groups() >= 2, 15, 250)) throw new Error('View: Split Editor Right made no second group');
+                const right = ctx.win.locator('.editor-group-container').nth(1);
+                await right.locator('.monaco-editor .view-lines').first().click({ position: { x: 40, y: 10 } });
                 for (let i = 0; i < 3 && !await browserOpen(ctx); i++) {
                     await ctx.win.keyboard.press('Control+Alt+Shift+F11');
                     await ctx.waitFor(() => browserOpen(ctx), 15, 250);
                 }
-                if (await ctx.win.locator('.editor-group-container').count() < 2) {
-                    // the browser's page has the keyboard (keys never reach the workbench, run m): its tab first, then the palette
-                    await ctx.win.locator('.tabs-container .tab.active').first().click();
-                    await ctx.L.runCommand(ctx.win, 'View: Move Editor into Right Group');
+                // the right group's copy of Index.cshtml closed by its tab's close button (the mouse: the page has the keyboard)
+                const copy = right.locator('.tab', { hasText: 'Index.cshtml' }).first();
+                if (await copy.count()) {
+                    await copy.hover();
+                    await copy.locator('.codicon-close, .action-label[aria-label^="Close"]').first().click();
+                    await ctx.waitFor(async () => await right.locator('.tab', { hasText: 'Index.cshtml' }).count() === 0, 10, 250);
                 }
                 await ctx.waitFor(async () => /Welcome to the Contoso shop/.test(await pageInBrowser(ctx)), 60);
                 // back to Index.cshtml (the left group) for the edit
@@ -584,9 +601,11 @@ export default {
             id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90,
             tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
+                // the workbench gets the keyboard back from the browser's page (its own web contents) through a tab of the window
+                await ctx.win.locator('.tabs-container .tab', { hasText: 'Index.cshtml' }).first().click({ timeout: 5000 }).catch(() => {});
                 await ctx.L.clearToasts(ctx.win);
-                await ctx.win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click().catch(() => {});
-                await ctx.L.runCommand(ctx.win, 'Terminal: Kill the Active Terminal Instance');
+                // (the panel may be closed: then the watch terminal's tab is not on the screen, and all terminals go)
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
                 await fresh(ctx);
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
                 rmSync(ctx.at(LIB), { recursive: true, force: true });
@@ -689,6 +708,66 @@ export default {
                     return { ok: json(headers) === json(['Break When Thrown', 'Exception', 'Additional Actions']) && /netcoredbg|Microsoft's debugger/.test(note), detail: `${json(headers)} ${note}` };
                 },
             }],
+        },
+        {
+            id: '7.21', title: 'Exception Settings: Search narrows the list to "Argument"; System.ArgumentNullException ticked (the root shows a dash)', budget: 90,
+            tour: {
+                do: 'Type **Argument** into **Search**; tick **System.ArgumentNullException**.',
+                expect: 'Common Language Runtime Exceptions with a dash (some types checked), System.ArgumentException, System.ArgumentNullException (checked), System.ArgumentOutOfRangeException and System.ComponentModel.InvalidEnumArgumentException, each with Continue when unhandled in user code.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                const frame = ctx.state.exceptions ?? await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                ctx.state.exceptions = frame;
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                const search = frame.getByLabel('Search', { exact: true });
+                await search.click();
+                await search.pressSequentially('Argument', { delay: 30 });
+                await ctx.waitFor(async () => await frame.locator('tbody tr').filter({ hasText: 'System.NullReferenceException' }).count() === 0, 15, 250);
+                const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
+                if (!await box.isChecked()) await box.click();
+                await ctx.waitFor(() => box.isChecked(), 10, 200);
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                {
+                    id: '7.21/narrowed',
+                    check: async ctx => {
+                        const rows = (await ctx.state.exceptions.locator('tbody tr td:nth-child(2)').allInnerTexts()).map(t => t.trim()).filter(Boolean);
+                        const ok = rows.includes('System.ArgumentException') && rows.includes(ARGUMENT_NULL) && !rows.includes('System.NullReferenceException');
+                        return { ok, detail: json(rows) };
+                    },
+                },
+                {
+                    id: '7.21/ticked-and-dash',
+                    check: async ctx => {
+                        const frame = ctx.state.exceptions;
+                        const ticked = await frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true }).isChecked();
+                        const dash = await frame.getByLabel('Common Language Runtime Exceptions: Break When Thrown', { exact: true }).evaluate(e => e.indeterminate).catch(() => false);
+                        return { ok: ticked && dash, detail: `ticked ${ticked}, dash ${dash}` };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/exception-settings.png', box: { x: 0, y: 0, width: 1600, height: 600 }, panel: 'closed',
+                shows: async ctx => [{ name: 'System.ArgumentNullException', locator: ctx.state.exceptions.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true }) }],
+            },
+        },
+        {
+            id: '7.22', title: 'Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty', budget: 60,
+            tour: { do: '(untick **System.ArgumentNullException**, empty **Search**, close the tab)', expect: 'No exception type is checked.' },
+            run: async ctx => {
+                const frame = ctx.state.exceptions ?? await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                ctx.state.exceptions = frame;
+                const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
+                if (await box.count() === 0) await frame.getByLabel('Search', { exact: true }).fill('Argument');
+                if (await box.isChecked()) await box.click();
+                ctx.state.unticked = await ctx.waitFor(async () => !await box.isChecked(), 10, 200);
+                await frame.getByLabel('Search', { exact: true }).fill('');
+                ctx.state.dash = await frame.getByLabel('Common Language Runtime Exceptions: Break When Thrown', { exact: true }).evaluate(e => e.indeterminate || e.checked).catch(() => true);
+                await fresh(ctx);
+            },
+            expect: [{ id: '7.22/unticked', check: async ctx => ({ ok: !!ctx.state.unticked && !ctx.state.dash, detail: `unticked ${ctx.state.unticked}, root still marked ${ctx.state.dash}` }) }],
         },
     ],
 };

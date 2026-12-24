@@ -85,6 +85,12 @@ describe('vstestCoverageArgs', () => {
             '--results-directory', '/tmp/cov/1', '--logger', 'trx;LogFileName=results.trx', '--filter', 'FullyQualifiedName=A.B', '--nologo',
         ]);
     });
+
+    it('the project\'s platform from the Configuration Manager (#148), none for Any CPU', () => {
+        expect(vstestCoverageArgs({ ...base, configuration: 'Release', platform: 'x64', collector: 'vstest' }).slice(0, 6)).toEqual(
+            ['test', '/repo/Calc.Tests/Calc.Tests.csproj', '--no-build', '--configuration', 'Release', '-property:Platform=x64']);
+        expect(vstestCoverageArgs({ ...base, platform: 'Any CPU', collector: 'vstest' }).join(' ')).not.toContain('Platform');
+    });
 });
 
 describe('testingPlatformCoverageArgs', () => {

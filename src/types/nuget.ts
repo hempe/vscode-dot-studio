@@ -93,6 +93,8 @@ export interface NuGetPackage {
     readonly sourceVersions?: Readonly<Record<string, readonly string[]>>;
     /** Per version, the packages it depends on (all target frameworks together); from the registration data */
     readonly dependencies?: Readonly<Record<string, readonly PackageDependency[]>>;
+    /** The details come from a local folder source: the icon is a `data:` URL in `iconUrl`, the README is read from the `.nupkg` on request */
+    readonly folderSource?: boolean;
 }
 
 /** A dependency of a package version: `{ id: 'Google.Protobuf', range: '[3.35.1, )' }` */

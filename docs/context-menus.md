@@ -1,7 +1,7 @@
 <!-- Generated from src/core/contextMenus.ts by `npm run generate:menus`; edit the descriptions there. -->
-# Solution Explorer Context Menus
+# Context Menus
 
-What each right-click menu of the Solution Explorer offers, by node. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.
+What each right-click menu of the Solution Explorer offers, by node, and the menu of the [Error List](error-list.md)'s rows. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.
 
 ## Solution
 
@@ -9,7 +9,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Add > New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add > Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add > Existing Item... on the solution. |
 | Add > New Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for all projects of the solution, with Consolidate. |
@@ -68,7 +68,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Add > New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add > Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add > Existing Item... on the solution. |
 | Add > New Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
@@ -92,13 +92,13 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add > Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add > New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor views (with MVC), minimal API endpoints, Razor pages (empty, Entity Framework CRUD), Razor components (with Blazor) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
 | Add > New Folder |  | Creates a folder; type its name in the tree. |
 | Add > New File |  | Creates an empty file; type its name in the tree. |
-| Add > Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. |
+| Add > Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. OpenAPI: Visual Studio's OpenAPI dialog in an editor tab (a URL or file, namespace, class name, language, options): the document goes into `OpenAPIs/`, the `<OpenApiReference>` item and NSwag's packages into the project; NSwag generates the client when the project builds. |
 | Add > .NET Aspire Orchestrator Support... |  | Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project. |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
@@ -122,7 +122,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Set as Startup Project |  | Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`. |
+| Set as Startup Project |  | Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing. |
 | Open Launch Settings |  | Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none. |
 | Debug > Start New Instance |  | Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project. |
 | Debug > Start Without Debugging |  | Builds the project and runs it without the debugger, without making it the startup project. |
@@ -151,7 +151,20 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
+| Set as Startup Project |  | Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing. |
 | Pack |  | Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went. |
+
+**On a class library that is the startup project**
+
+| Command | Key | What it does |
+|---|---|---|
+| Pack |  | Builds the project's NuGet package (`dotnet pack`) in the active configuration, with the package metadata of the project file (`PackageId`, `Version`, `Authors`, ...), and tells where the `.nupkg` went. |
+
+**On test projects (neither an application nor a library)**
+
+| Command | Key | What it does |
+|---|---|---|
+| Set as Startup Project |  | Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing. |
 
 **On an unloaded project (instead of the menu above)**
 
@@ -206,7 +219,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Entity Framework > Reverse Engineer... |  | Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses. |
 | Entity Framework > Refresh from Database |  | Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none). |
-| Entity Framework > Add Migration... |  | Opens the Add Migration form (Visual Studio's `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first. |
+| Entity Framework > Add Migration... |  | Opens the Add Migration form (Visual Studio's `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first. When it succeeded the new migration opens in the editor, as with Add-Migration in Visual Studio. |
 | Entity Framework > List Migrations... |  | Opens the List Migrations form (`Get-Migration`) with an optional connection string; Run lists the migrations in a task, "(Pending)" after those the database does not have yet (`dotnet ef migrations list`; EF6: `ef6 migrations list`, the applied ones). |
 | Entity Framework > Update Database... |  | Opens the Update Database form (`Update-Database`): the target migration (the last one, an earlier one to go back, or "(initial)" to revert them all; the list shows which are applied) and an optional connection string; Run runs `dotnet ef database update` or `ef6 database update`. Going back asks first: the Down methods of the later migrations run and their data may be lost. |
 | Entity Framework > Generate SQL Script... |  | Opens the Generate SQL Script form (`Script-Migration`, EF6: `Update-Database -Script`): From (default "(initial)", the empty database), To (default the last migration), idempotent, and an output file (empty: the script opens in an unsaved SQL editor), for deployments. |
@@ -227,7 +240,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add > Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add > New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor views (with MVC), minimal API endpoints, Razor pages (empty, Entity Framework CRUD), Razor components (with Blazor) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
@@ -248,7 +261,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 
 | Command | Key | What it does |
 |---|---|---|
-| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. |
+| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. OpenAPI: Visual Studio's OpenAPI dialog in an editor tab (a URL or file, namespace, class name, language, options): the document goes into `OpenAPIs/`, the `<OpenApiReference>` item and NSwag's packages into the project; NSwag generates the client when the project builds. |
 
 **On a service reference (a folder in Connected Services)**
 
@@ -357,11 +370,11 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Move Down | Alt+Down | F# projects: moves the file or folder one place down in the compile order. Not on the last file of a folder. |
 
-## Connected Services (of a project with gRPC references and no such folder on disk)
+## Connected Services (of a project with gRPC or OpenAPI references and no such folder on disk)
 
 | Command | Key | What it does |
 |---|---|---|
-| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. |
+| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. OpenAPI: Visual Studio's OpenAPI dialog in an editor tab (a URL or file, namespace, class name, language, options): the document goes into `OpenAPIs/`, the `<OpenApiReference>` item and NSwag's packages into the project; NSwag generates the client when the project builds. |
 
 ## gRPC reference (in Connected Services)
 
@@ -376,6 +389,21 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 |---|---|---|
 | Update gRPC Reference |  | Downloads the `.proto` file again from the URL it was added from (`SourceUrl`) and replaces the local file only when it changed. |
 
+## OpenAPI reference (in Connected Services)
+
+| Command | Key | What it does |
+|---|---|---|
+| Open |  | Opens the file in the editor. Generated files open read-only. |
+| Configure OpenAPI Reference... |  | Visual Studio's Edit of an OpenAPI reference: the namespace, class name, code generation language and NSwag options of the `<OpenApiReference>` item, changed where the project file writes them. |
+| View Generated Code |  | Opens the client NSwag generated at the last build (`obj/<file>Client.cs`, or the `OutputPath` of the item). |
+| Remove OpenAPI Reference |  | Removes the `<OpenApiReference>` item after asking; a document downloaded from a URL is deleted, and NSwag's packages are removed when no other OpenAPI reference uses them (Newtonsoft.Json stays). |
+
+**On an OpenAPI reference added from a URL**
+
+| Command | Key | What it does |
+|---|---|---|
+| Update OpenAPI Reference |  | Downloads the OpenAPI document again from the URL it was added from (`SourceUri`), replaces the local file only when it changed and says which operations and schemas changed; Show Changes opens the diff. |
+
 ## Dependencies
 
 | Command | Key | What it does |
@@ -383,7 +411,7 @@ What each right-click menu of the Solution Explorer offers, by node. Keys work w
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for the project. |
 | Add Project Reference... |  | Adds a reference to another project of the solution. |
 | Add Assembly Reference... |  | Adds a reference to a `.dll` file (with its hint path). |
-| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. |
+| Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. OpenAPI: Visual Studio's OpenAPI dialog in an editor tab (a URL or file, namespace, class name, language, options): the document goes into `OpenAPIs/`, the `<OpenApiReference>` item and NSwag's packages into the project; NSwag generates the client when the project builds. |
 | Restore Dependencies |  | Restores the NuGet packages of the project (`dotnet restore`). |
 
 ## Analyzers, Frameworks, Packages, Projects, Assemblies (under Dependencies)
@@ -445,3 +473,13 @@ No context menu.
 |---|---|---|
 | Open |  | Opens the file in the editor. Generated files open read-only. |
 | Copy Full Path |  | Copies the full path of the item to the clipboard. |
+
+## Error List
+
+On a row of the Error List. VS Code's own Cut, Copy and Paste are not in it.
+
+| Command | Key | What it does |
+|---|---|---|
+| Copy | Ctrl+C (macOS: Cmd+C) | Copies the selected text when text is selected; otherwise the row, as Visual Studio copies it: a line with the column names (Severity, Code, Description, Project, File, Line), then the row, separated by tabs, with the file's full path. |
+| Show Error Help |  | Opens the help page of the code in the browser (Microsoft Learn for CS, IDE, CA and NETSDK codes, or the analyzer's own link). Only on rows whose code has one. |
+| Go To Location |  | Opens the file at the line and column, as a double-click or Enter does. |

@@ -8,7 +8,8 @@
 //
 // A changed file selects the tests and checks of every feature whose `files` it is in (a lib of the checks: the feature's
 // checks); a changed test file or check selects itself; a hub file (features.json `hubs`) adds the smoke set. Files of no
-// feature are listed as unmapped (src/test/unit/build/featureMap.test.ts keeps src/ fully mapped).
+// feature are listed as unmapped (src/test/unit/build/featureMap.test.ts keeps src/ fully mapped). A changed helper module of the
+// checks (src/test/e2e/lib/*.mjs) selects the checks and helper libraries that import one of its helpers (through lib.mjs or directly).
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -46,6 +47,64 @@ function featureTests(feature, files) {
     };
 }
 
+/** A module of the checks' helpers (src/test/e2e/lib/, re-exported by lib.mjs) */
+const isLibModule = file => /^src\/test\/e2e\/lib\/[^/]+\.mjs$/.test(file);
+const LIB = 'src/test/e2e/lib.mjs';
+const read = file => { try { return fs.readFileSync(path.join(root, file), 'utf8'); } catch { return ''; } };
+/** `dir/spec` as a repository path with forward slashes */
+const resolveSpec = (from, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+
+/** The names a module exports itself (export function / const / class) */
+const ownExports = text => [...text.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
+
+/** What a file imports: [{ from (repository path), names (null: all of it, a namespace or dynamic import) }] */
+function importsOf(file, text) {
+    const found = [];
+    for (const m of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/g)) {
+        found.push({ from: resolveSpec(file, m[2]), names: m[1].split(',').map(n => n.trim().split(/\s+as\s+/)[0]).filter(Boolean) });
+    }
+    for (const m of text.matchAll(/import\s*\*\s*as\s+\w+\s+from\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]\s*\)/g)) {
+        found.push({ from: resolveSpec(file, m[1] ?? m[2]), names: null });
+    }
+    return found;
+}
+
+/**
+ * The files of the checks (checks, their helper libraries, the chain) that use a changed lib/ module: they import one of its exports
+ * (from lib.mjs or from the module), or of a lib/ module that uses it, or all of lib.mjs (a namespace import)
+ */
+function libUsers(changedModules, files) {
+    const modules = files.filter(isLibModule);
+    const affected = new Set(changedModules);
+    // lib/ modules that import an affected one are affected too (menus.mjs uses tree.mjs's rowByName)
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const module of modules) {
+            if (affected.has(module) || !importsOf(module, read(module)).some(i => affected.has(i.from))) continue;
+            affected.add(module);
+            grew = true;
+        }
+    }
+    const names = new Set([...affected].flatMap(module => ownExports(read(module))));
+    const uses = used => used === null || used.some(name => names.has(name));
+    const e2e = files.filter(file => file.startsWith('src/test/e2e/') && file.endsWith('.mjs') && !file.includes('/node_modules/') && !isLibModule(file) && file !== LIB)
+        .map(file => ({ file, imports: importsOf(file, read(file)) }));
+    const users = new Set(e2e.filter(({ imports }) => imports.some(({ from, names: used }) => (from === LIB || affected.has(from)) && uses(used))).map(({ file }) => file));
+    // and the files that import such a helper library (a check through lib-refactor.mjs, expect.mjs)
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const { file, imports } of e2e) {
+            if (users.has(file) || !imports.some(i => users.has(i.from))) continue;
+            users.add(file);
+            grew = true;
+        }
+    }
+    // A script nothing imports that is no check (a probe, spike.mjs) has no checks to run: taken as changed, it would select every
+    // check of the feature that lists it (probe-big-solution.mjs is among the Solution Explorer's checks)
+    const imported = new Set(e2e.flatMap(({ imports }) => imports.map(i => i.from)));
+    return [...users].filter(file => isCheck(file) || imported.has(file));
+}
+
 /**
  * What `changed` needs. `files`: the repository's files (to expand the globs).
  * @returns {{ features: string[], jest: string[], checks: string[], smoke: boolean, unmapped: string[] }}
@@ -56,7 +115,10 @@ function select(changed, map, files, { fast = false } = {}) {
     const features = new Set();
     const unmapped = [];
     let smoke = false;
-    for (const file of changed) {
+    // A changed helper module of the checks stands for the checks and helper files that use it (they are selected as if changed)
+    const changedModules = changed.filter(file => isLibModule(file) && fs.existsSync(path.join(root, file)));
+    const users = changedModules.length ? libUsers(changedModules, files) : [];
+    for (const file of [...new Set([...changed, ...users])]) {
         let mapped = false;
         if (isJestTest(file) && fs.existsSync(path.join(root, file))) {
             jest.add(file);
@@ -85,10 +147,13 @@ function select(changed, map, files, { fast = false } = {}) {
     }
     // The assertion inventory (src/test/e2e/chain/assertions.json) goes stale when a check's labels or the chain's steps change
     const assertionCoverage = 'src/test/unit/build/e2eAssertionCoverage.test.ts';
-    if (changed.some(file => /^src\/test\/e2e\/(check-[^/]+|lib[^/]*|[^/]+-lib)\.mjs$/.test(file) || file.startsWith('src/test/e2e/chain/'))
+    if (changed.some(file => /^src\/test\/e2e\/(check-[^/]+|lib[^/]*|lib\/[^/]+|[^/]+-lib)\.mjs$/.test(file) || file.startsWith('src/test/e2e/chain/'))
         && files.includes(assertionCoverage)) {
         jest.add(assertionCoverage);
     }
+    // lib.mjs and its modules: their own test (the re-exports, the watchdog not started by an import)
+    const libTest = 'src/test/unit/e2e/lib.test.ts';
+    if (changed.some(file => file === LIB || isLibModule(file)) && files.includes(libTest)) jest.add(libTest);
     if (smoke) {
         files.filter(file => isJestTest(file) && matches(file, map.hubs.smoke.jest)).forEach(test => jest.add(test));
         files.filter(file => isCheck(file) && matches(file, map.hubs.smoke.checks)).forEach(check => checks.add(check));

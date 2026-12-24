@@ -41,7 +41,7 @@ jest.mock('../../../../core/constants', () => ({
 
 import { Solution } from '../../../../core/Solution';
 import { SolutionService } from '../../../../services/solution/solutionService';
-import { createItem, createProject, newItemWizard, newProjectWizard } from '../../../../services/templates/templateService';
+import { createItem, createProject, initializeTemplates, newItemWizard, newProjectWizard, rememberProjectLanguage } from '../../../../services/templates/templateService';
 import { initialValues } from '../../../../webview/template-wizard/App';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { ownDotnetCliHomePerFile } from '../../testSupport/dotnetCliHome';
@@ -123,5 +123,53 @@ describe('templates with dotnet new', () => {
         const code = fs.readFileSync(result.file!, 'utf8');
         expect(code).toMatch(/namespace Lib\.Controllers\b/);
         expect(code).toContain('[HttpPost]');
+    });
+
+    // #195: each language's template is its own entry, as in Visual Studio; F# and Visual Basic projects can be made
+    withDotnet('offers the F# and Visual Basic templates and creates their projects', async () => {
+        const stored = new Map<string, unknown>();
+        initializeTemplates({ get: (key: string) => stored.get(key), update: async (key: string, value: unknown) => { stored.set(key, value); }, keys: () => [...stored.keys()] } as never);
+        const wizard = await newProjectWizard();
+        expect(wizard.language).toBe('C#');
+        const consoles = wizard.templates.filter(t => t.shortName === 'console');
+        expect(consoles.map(t => t.language).sort()).toEqual(['C#', 'F#', 'VB']);
+        expect(new Set(consoles.map(t => t.id)).size).toBe(3);
+
+        const fsConsole = consoles.find(t => t.language === 'F#')!;
+        expect(await createProject(fsConsole.id, 'FsTool', 'src/FsTool', initialValues(fsConsole, wizard.preferredValues))).toBeUndefined();
+        expect(fs.existsSync(path.join(dir, 'src', 'FsTool', 'FsTool.fsproj'))).toBe(true);
+        const vbLib = wizard.templates.find(t => t.shortName === 'classlib' && t.language === 'VB')!;
+        expect(await createProject(vbLib.id, 'VbLib', 'src/VbLib', initialValues(vbLib, wizard.preferredValues))).toBeUndefined();
+        expect(fs.existsSync(path.join(dir, 'src', 'VbLib', 'VbLib.vbproj'))).toBe(true);
+        expect(fs.readFileSync(path.join(dir, 'App.slnx'), 'utf8')).toMatch(/FsTool\.fsproj[\s\S]*VbLib\.vbproj|VbLib\.vbproj[\s\S]*FsTool\.fsproj/);
+
+        // The wizard starts with the language used last
+        await rememberProjectLanguage('F#');
+        expect((await newProjectWizard()).language).toBe('F#');
+        await rememberProjectLanguage('');
+        expect((await newProjectWizard()).language).toBe('');
+        initializeTemplates(undefined as never);
+    });
+
+    withDotnet('offers Visual Studio\'s Visual Basic items in a Visual Basic project and writes them', async () => {
+        const vbProject = path.join(dir, 'src', 'VbLib', 'VbLib.vbproj');
+        fs.mkdirSync(path.join(path.dirname(vbProject), 'Models'), { recursive: true });
+        fs.writeFileSync(vbProject, `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${siblingFramework}</TargetFramework></PropertyGroup></Project>`);
+        const models = path.join(path.dirname(vbProject), 'Models');
+        const wizard = await newItemWizard(models, vbProject);
+        expect(wizard.templates.slice(0, 4).map(t => [t.name, t.language, t.defaultName])).toEqual([
+            ['Class', 'VB', 'Class1.vb'], ['Interface', 'VB', 'Interface1.vb'], ['Module', 'VB', 'Module1.vb'], ['Code File', 'VB', 'CodeFile1.vb'],
+        ]);
+        // The SDK's Visual Basic test items are there too, no C# or F# ones
+        expect(wizard.templates.some(t => t.shortName === 'mstest-class' && t.language === 'VB')).toBe(true);
+        expect(wizard.templates.filter(t => t.language && t.language !== 'VB')).toEqual([]);
+
+        expect(await createItem('builtin:vbClass', models, 'Customer', vbProject, {})).toEqual({ file: path.join(models, 'Customer.vb'), files: [path.join(models, 'Customer.vb')] });
+        expect(fs.readFileSync(path.join(models, 'Customer.vb'), 'utf8')).toBe('Public Class Customer\n\nEnd Class\n');
+        expect((await createItem('builtin:vbModule', models, 'Helpers.vb', vbProject, {})).file).toBe(path.join(models, 'Helpers.vb'));
+        expect(fs.readFileSync(path.join(models, 'Helpers.vb'), 'utf8')).toBe('Module Helpers\n\nEnd Module\n');
+        expect((await createItem('builtin:vbCodeFile', models, 'my-code', vbProject, {})).file).toBe(path.join(models, 'my-code.vb'));
+        expect(await createItem('builtin:vbInterface', models, 'Bad Name', vbProject, {})).toEqual({ error: "'Bad Name' is not a valid type name." });
+        expect(await createItem('builtin:vbClass', models, 'Customer.vb', vbProject, {})).toEqual({ error: 'Customer.vb already exists.' });
     });
 });

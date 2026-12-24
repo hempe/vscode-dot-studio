@@ -30,4 +30,18 @@ describe('cliFailureReason', () => {
         expect(cliFailureReason(new Error('spawn dotnet ENOENT\nmore'))).toBe('spawn dotnet ENOENT');
         expect(cliFailureReason(undefined)).toBe('Unknown error');
     });
+
+    it('finds the NuGet error of a restore, which names the source that failed (after the project path)', () => {
+        const error = Object.assign(new Error('Command failed: dotnet add App.csproj package Feed.Lib'), {
+            stdout: 'info : Restoring packages for /w/App/App.csproj...\n/w/App/App.csproj : error NU1301: Unable to load the service index for source http://127.0.0.1:1/v3/index.json.\n',
+        });
+        expect(cliFailureReason(error)).toBe('NU1301: Unable to load the service index for source http://127.0.0.1:1/v3/index.json.');
+    });
+
+    it('says that a command stopped for taking too long was stopped, not only "Command failed" (a feed that never answers)', () => {
+        const error = Object.assign(new Error('Command failed: dotnet add /w/App/App.csproj package Feed.Lib --version 2.0.0'), {
+            killed: true, signal: 'SIGTERM', cmd: 'dotnet add /w/App/App.csproj package Feed.Lib --version 2.0.0', stdout: 'info : Restoring packages for /w/App/App.csproj...\n',
+        });
+        expect(cliFailureReason(error)).toBe('dotnet add did not finish in time and was stopped; a package source may not be answering.');
+    });
 });

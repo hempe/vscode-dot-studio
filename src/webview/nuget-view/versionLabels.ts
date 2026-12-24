@@ -83,3 +83,23 @@ export function installAction(pkg: LocalNuGetPackage, projects: readonly Project
     const update = selected.size > 0 && found.length === selected.size;
     return { update, disabled: update && found.every(({ entry }) => entry.currentVersion.toLowerCase() === version.toLowerCase()) };
 }
+
+/**
+ * The projects Uninstall removes the package from, as in Visual Studio: the selected ones that reference it (none: the
+ * button is disabled, #150). Before the projects' packages are known, the selection as it is.
+ */
+export function uninstallTargets(pkg: LocalNuGetPackage, projects: readonly ProjectInfo[] | null | undefined, selected: ReadonlySet<string>): string[] {
+    if (!projects) {
+        return [...selected];
+    }
+    const having = new Set(entries(pkg, projects).map(({ project }) => project.path));
+    return [...selected].filter(path => having.has(path));
+}
+
+/** The projects Install or Update changes: the selected ones that don't have the selected version yet (#150) */
+export function installTargets(pkg: LocalNuGetPackage, projects: readonly ProjectInfo[] | null | undefined, selected: ReadonlySet<string>, version: string): string[] {
+    const current = new Set(entries(pkg, projects)
+        .filter(({ entry }) => entry.currentVersion.toLowerCase() === version.toLowerCase())
+        .map(({ project }) => project.path));
+    return [...selected].filter(path => !current.has(path));
+}

@@ -4,7 +4,7 @@ import { logger } from '../../core/logger';
 import { WizardInit, WizardMessage, WizardRequest, wizardRequests } from '../../types/templateWizard';
 import { PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
-import { createItem, createNewSolution, createProject, newItemWizard, newProjectWizard, newSolutionWizard } from '../../services/templates/templateService';
+import { createItem, createNewSolution, createProject, newItemWizard, newProjectWizard, newSolutionWizard, rememberProjectLanguage } from '../../services/templates/templateService';
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
 import { SolutionService } from '../../services/solution/solutionService';
@@ -100,6 +100,9 @@ export async function openNewProjectWizard(ctx: FeatureContext, solutionFolderPa
         () => newProjectWizard(solutionFolderPath),
         async request => {
             const error = await createProject(request.templateId, request.name.trim(), request.location ?? request.name, request.values, solutionFolderPath);
+            if (!error) {
+                await rememberProjectLanguage(request.language);
+            }
             return error;
         });
 }
@@ -143,6 +146,10 @@ export async function openNewSolutionItemWizard(ctx: FeatureContext, nodeId: Nod
 
 /** Visual Studio's "Create a new project": a new solution with its first project, which then opens */
 export function openNewSolutionWizard(ctx: FeatureContext): void {
-    TemplateWizardPanel.open(ctx, t('Create a New Project'), newSolutionWizard, request => createNewSolution(request));
+    TemplateWizardPanel.open(ctx, t('Create a New Project'), newSolutionWizard, async request => {
+        // Remembered before: the new solution may open in another window, which ends this one
+        await rememberProjectLanguage(request.language);
+        return createNewSolution(request);
+    });
 }
 

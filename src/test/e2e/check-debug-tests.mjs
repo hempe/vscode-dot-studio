@@ -142,7 +142,7 @@ try {
                 await stoppedThread.click().catch(() => {});
                 await win.keyboard.press('ArrowRight');
                 await win.waitForTimeout(1000);
-                console.log(`      the stopped thread's row: ${await stoppedThread.getAttribute('aria-expanded').catch(() => '?')}`);
+                console.log(`      the stopped thread's row: ${await stoppedThread.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => '?')}`);
             }
             for (const row of await texts(win.locator('.debug-call-stack .monaco-list-row'))) seen.add(row);
             await win.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 40));

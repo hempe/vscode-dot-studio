@@ -39,8 +39,11 @@ export interface LaunchInputs {
     isAppHost: boolean;
     /** The AppHost starts through Microsoft's Aspire extension (it and Microsoft's C# extension are installed) */
     aspireLauncher: boolean;
-    /** The project's output for `configuration`/`framework`/`platform` (MSBuild's TargetPath); not needed for the Aspire launcher */
+    /** The project's output for `configuration`/`framework`/`platform` (MSBuild's TargetPath); not needed for the Aspire launcher.
+     *  F5 of a .NET Framework app the SDK builds for x86 on x64 Windows: the output of its x64 build (#134, x64Debug.ts) */
     targetPath?: string;
+    /** The properties the build of `targetPath` needs (the x64 build's, X64_DEBUG_PROPERTIES); none for the normal build */
+    buildProperties?: readonly string[];
     /** `process.platform`: .NET Framework runs under clr on Windows, under mono elsewhere */
     os: NodeJS.Platform;
     /** The setting shinobi.debug.console */
@@ -69,6 +72,8 @@ export interface LaunchDecision {
     blazor?: { kind: BlazorKind; debugsBrowser: boolean; noProxy?: boolean };
     /** The Open VSX C# extension debugs the browser's code: its vsdbg way has to be turned off (ensureWasmDebuggingWithoutVsdbg) */
     wasmWithoutVsdbg: boolean;
+    /** The properties the build before the launch needs (StartupPreBuild, Start New Instance's build): the inputs' buildProperties */
+    buildProperties: readonly string[];
 }
 
 /** The debugger of a framework: .NET Framework under clr on Windows and mono elsewhere, everything else coreclr */
@@ -102,7 +107,7 @@ export function workspacePathVariable(file: string, workspacePath: string): stri
  */
 export function launchConfigurationFor(inputs: LaunchInputs): LaunchDecision {
     const { projectPath, workspacePath, name, preLaunchTask, profile, framework, configuration, platform, blazor } = inputs;
-    const chosen = { framework, configuration, platform };
+    const chosen = { framework, configuration, platform, buildProperties: inputs.buildProperties ?? [] };
 
     if (inputs.isAppHost && inputs.aspireLauncher) {
         const config = aspireLaunchConfiguration({ name, program: workspacePathVariable(projectPath, workspacePath), profile, preLaunchTask });

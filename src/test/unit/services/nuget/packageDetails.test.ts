@@ -92,7 +92,8 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         setLogSink({ trace: record('trace'), debug: record('debug'), info: record('info'), warn: record('warn'), error: record('error') });
         (NuGetV3Service as any).packageCache.clear();
     });
-    afterEach(() => { setLogSink(undefined); jest.restoreAllMocks(); });
+    // A feed that failed counts as down for a minute (SourceHealth): each test starts with none
+    afterEach(() => { setLogSink(undefined); jest.restoreAllMocks(); NuGetV3Service.health.clear(); });
 
     const index = (host: string) => ({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': `https://${host}/reg/` }] });
     const source = (name: string, host: string) => ({ name, url: `https://${host}/index.json`, enabled: true } as any);

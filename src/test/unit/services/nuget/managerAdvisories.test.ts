@@ -69,3 +69,82 @@ describe('NuGetManagerService.getAdvisories', () => {
         expect(NuGetManagerService.getCachedAdvisories(solution)).toBe(good);
     });
 });
+
+// The feeds' details of the transitive packages (~100 lookups from nuget.org) ran beside `dotnet list package --vulnerable/--deprecated`
+// once the lists stopped waiting for them: they wait for that read now, so the vulnerable and deprecated labels come first
+describe('NuGetManagerService.advisoryReadSettled', () => {
+    const solution = { type: 'solution' as const, target: '/w/App.sln' };
+    let finish: () => void;
+    let settled: boolean;
+    const settle = (startWithin?: number, atMost?: number) => {
+        settled = false;
+        return NuGetManagerService.advisoryReadSettled(solution, startWithin, atMost).then(() => { settled = true; });
+    };
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        (NuGetManagerService as any).advisoryCache.clear();
+        (NuGetManagerService as any).advisoryRuns.clear();
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([]);
+        mockRead.mockReset().mockImplementation(() => new Promise(resolve => { finish = () => resolve(whole({})); }));
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
+
+    it('waits for the read that runs now', async () => {
+        const run = NuGetManagerService.getAdvisories(solution);
+        const waiting = settle();
+        await jest.advanceTimersByTimeAsync(10000);
+        expect(settled).toBe(false);
+        finish();
+        await run;
+        await waiting;
+        expect(settled).toBe(true);
+    });
+
+    it('waits for a read that starts a moment later (the manager asks 0.8 s after the lists)', async () => {
+        const waiting = settle();
+        await jest.advanceTimersByTimeAsync(800);
+        const run = NuGetManagerService.getAdvisories(solution);
+        await jest.advanceTimersByTimeAsync(10000);
+        expect(settled).toBe(false);
+        finish();
+        await run;
+        await waiting;
+        expect(settled).toBe(true);
+        expect((NuGetManagerService as any).advisoryWaiters.size).toBe(0);
+    });
+
+    it('no read starts: does not wait longer than the start window', async () => {
+        const waiting = settle(3000);
+        await jest.advanceTimersByTimeAsync(2999);
+        expect(settled).toBe(false);
+        await jest.advanceTimersByTimeAsync(1);
+        await waiting;
+        expect(settled).toBe(true);
+        expect((NuGetManagerService as any).advisoryWaiters.size).toBe(0);
+    });
+
+    it('a read that takes long (minutes on a big solution) is waited for at most atMost', async () => {
+        void NuGetManagerService.getAdvisories(solution);
+        const waiting = settle(3000, 30000);
+        await jest.advanceTimersByTimeAsync(29999);
+        expect(settled).toBe(false);
+        await jest.advanceTimersByTimeAsync(1);
+        await waiting;
+        expect(settled).toBe(true);
+        finish();
+    });
+
+    it("another manager's read is not waited for", async () => {
+        void NuGetManagerService.getAdvisories({ type: 'project', target: '/w/A.csproj' });
+        const waiting = settle(3000);
+        await jest.advanceTimersByTimeAsync(3000);
+        await waiting;
+        expect(settled).toBe(true);
+        finish();
+    });
+});

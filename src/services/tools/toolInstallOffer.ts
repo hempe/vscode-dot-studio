@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../../core/i18n';
+import { abortSignalOf } from '../../core/abortSignal';
 import { workspaceFolderOf } from '../solution/workspaceFolders';
 import { findTool, installTool, restoreTools, ToolScope } from './dotnetTools';
 
@@ -43,9 +44,12 @@ export interface ToolRequest {
 /** `dotnet tool restore` in `cwd` with a progress notification; a failure is reported with a button to the output */
 export async function restoreWithProgress(cwd: string, out: OutputLike = toolsOutput()): Promise<boolean> {
     const restored = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: t('Restoring .NET tools...') },
-        () => restoreTools(cwd));
+        { location: vscode.ProgressLocation.Notification, title: t('Restoring .NET tools...'), cancellable: true },
+        (_progress, token) => restoreTools(cwd, undefined, abortSignalOf(token)));
     out.appendLine(restored.output);
+    if (restored.cancelled) {
+        return false;
+    }
     if (restored.code !== 0) {
         void showFailure(t('Restoring the .NET tools failed.'), out);
         return false;
@@ -82,10 +86,14 @@ export async function ensureTool(request: ToolRequest): Promise<ToolScope | unde
     }
     const scope: ToolScope = choice === local ? 'local' : 'global';
     const manifestDir = workspaceFolderOf(request.cwd)?.uri.fsPath ?? request.cwd;
+    // Cancellable: a feed that accepts and never answers holds the install for minutes (NuGet's own timeouts)
     const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: t('Installing {0}...', request.packageId) },
-        () => installTool(request.packageId, scope, { cwd: request.cwd, manifestDir, ...(request.version && { version: request.version }) }));
+        { location: vscode.ProgressLocation.Notification, title: t('Installing {0}...', request.packageId), cancellable: true },
+        (_progress, token) => installTool(request.packageId, scope, { cwd: request.cwd, manifestDir, signal: abortSignalOf(token), ...(request.version && { version: request.version }) }));
     out.appendLine(result.output);
+    if (result.cancelled) {
+        return undefined;
+    }
     if (result.code !== 0) {
         void showFailure(t('Installing {0} failed.', request.packageId), out);
         return undefined;

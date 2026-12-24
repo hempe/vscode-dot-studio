@@ -30,7 +30,7 @@ describe('launchConfigurationFor: coreclr', () => {
                 name: 'Startup', type: 'coreclr', request: 'launch', program: '${workspaceFolder}/App/bin/Debug/net10.0/App.dll', args: [],
                 cwd: '${workspaceFolder}/App', console: 'integratedTerminal', stopAtEntry: false, preLaunchTask: 'StartupPreBuild',
             },
-            framework: 'net10.0', configuration: 'Debug', platform: 'Any CPU', blazor: undefined, wasmWithoutVsdbg: false,
+            framework: 'net10.0', configuration: 'Debug', platform: 'Any CPU', blazor: undefined, wasmWithoutVsdbg: false, buildProperties: [],
         });
     });
 
@@ -93,6 +93,15 @@ describe('launchConfigurationFor: .NET Framework', () => {
         expect(config).not.toHaveProperty('env');
     });
 
+    it('F5 of a .NET Framework app built for x64 (#134): the x64 build\'s output, and its build properties for the pre-launch build', () => {
+        const x64 = path.join(workspacePath, 'App', 'bin', 'x64', 'Debug', 'net48', 'App.exe');
+        const decision = launchConfigurationFor(inputs({ framework: 'net48', os: 'win32', targetPath: x64, buildProperties: ['-property:PlatformTarget=x64'] }));
+        expect(decision.config.type).toBe('clr');
+        expect(decision.config.program).toBe('${workspaceFolder}/App/bin/x64/Debug/net48/App.exe');
+        expect(decision.buildProperties).toEqual(['-property:PlatformTarget=x64']);
+        expect(launchConfigurationFor(inputs({ isAppHost: true, aspireLauncher: true, buildProperties: ['-p:X=1'] })).buildProperties).toEqual(['-p:X=1']);
+    });
+
     it('a Blazor project file on .NET Framework is no Blazor app', () => {
         const decision = launchConfigurationFor(inputs({ framework: 'net48', os: 'win32', blazor: { kind: 'standalone', browser: brave, netcoredbg: false, hasProxy: true } }));
         expect(decision.config.type).toBe('clr');
@@ -116,7 +125,7 @@ describe('launchConfigurationFor: Aspire AppHost', () => {
                 name: 'Startup', type: 'aspire', request: 'launch', program: '${workspaceFolder}/Shop.AppHost/Shop.AppHost.csproj',
                 launchProfile: 'https', dashboardBrowser: 'openExternalBrowser', preLaunchTask: 'StartupPreBuild',
             },
-            framework: 'net10.0', configuration: 'Debug', platform: 'Any CPU', wasmWithoutVsdbg: false,
+            framework: 'net10.0', configuration: 'Debug', platform: 'Any CPU', wasmWithoutVsdbg: false, buildProperties: [],
         });
     });
 

@@ -3,7 +3,7 @@
 // apart: a key is `Project > Namespace > Class > Test`, as the view nests them.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, readlinkSync } from 'node:fs';
-import { check, runCommand } from './lib.mjs';
+import { runCommand } from './lib.mjs';
 
 export const STATES = /testing-(passed|failed|errored|error|queued|running|skipped|unset)-icon/;
 
@@ -170,7 +170,7 @@ export function testingView(win) {
             await win.waitForTimeout(300);
             let previous = '';
             for (let j = 0, same = 0; j < 400 && same < 3; j++) {
-                const now = await terminal.locator('.xterm-rows').innerText().catch(() => '');
+                const now = await terminal.locator('.xterm-rows').innerText({ timeout: 1000 }).catch(() => '');
                 same = now === previous ? same + 1 : 0;
                 previous = now;
                 texts.push(now);
@@ -242,18 +242,4 @@ export function watchAttach() {
             return [...seen.values()].map(e => `${e.pid} (parent ${e.ppid}, ${e.from} s to ${e.to ?? 'still running'}${e.to ? ' s' : ''}) ${e.args}\n        exe ${e.exe}; runtime ${e.coreclr ?? '(no libcoreclr seen)'}; debugger pipes in /tmp ${e.pipes ? `from ${e.pipes} s` : 'never seen'}; env ${JSON.stringify(e.env)}`).join('\n      ');
         },
     };
-}
-
-/**
- * The check that Debug Test of a VSTest test stops at its breakpoint. A known bug on GitHub's Ubuntu runner only (#68): there the
- * test host doesn't wait for the debugger and runs to the end (not reproduced in an Ubuntu 26.04 container with the same SDK and
- * C# extension), so there it is an expected failure (XFAIL, XPASS once fixed); everywhere else a plain check
- */
-export function checkVsTestDebugStop(name, ok, detail = '') {
-    if (process.env.GITHUB_ACTIONS && process.platform === 'linux') {
-        const reason = "#68: the test host doesn't wait for the debugger on GitHub's Ubuntu runner only";
-        console.log(`${ok ? 'XPASS' : 'XFAIL'}  ${name}${ok ? ` (${reason}: it stopped, the known bug may be fixed: make it a plain check)` : ` (${reason}) ${detail}`}`);
-        return;
-    }
-    check(name, ok, detail);
 }

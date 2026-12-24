@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
+import { csharpExtensionInUse, startCSharpExtension } from '../shared/csharpExtensionCheck';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 
@@ -35,12 +35,11 @@ const ALREADY_REGISTERED = /already registered/i;
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 function csharpExtension(): vscode.Extension<CSharpApi> | undefined {
-    return Object.values(CSHARP_EXTENSIONS).map(id => vscode.extensions.getExtension<CSharpApi>(id)).find(extension => !!extension);
+    return csharpExtensionInUse<CSharpApi>();
 }
 
 async function api(): Promise<CSharpApi | undefined> {
-    const extension = csharpExtension();
-    return extension && (extension.isActive ? extension.exports : extension.activate());
+    return startCSharpExtension<CSharpApi>();
 }
 
 /**

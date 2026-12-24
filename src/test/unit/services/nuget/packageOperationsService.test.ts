@@ -68,5 +68,17 @@ describe('PackageOperationsService', () => {
             fail('error NU1101: Unable to find package');
             expect(await PackageOperationsService.restorePackages('/w/App.sln')).toMatchObject({ success: false, message: 'Error restoring packages: error NU1101: Unable to find package' });
         });
+
+        it('says which source failed (NuGet\'s line after the project path), not "Command failed: dotnet restore ..."', async () => {
+            fail('Command failed: dotnet restore /w/App.sln', { stdout: '  Determining projects to restore...\n/w/App/App.csproj : error NU1301: Unable to load the service index for source http://127.0.0.1:5/v3/index.json. [/w/App.sln]\n' });
+            expect((await PackageOperationsService.restorePackages('/w/App.sln')).message)
+                .toBe('Error restoring packages: NU1301: Unable to load the service index for source http://127.0.0.1:5/v3/index.json. [/w/App.sln]');
+        });
+
+        it('says that a restore stopped at its time limit was stopped (a feed that never answers)', async () => {
+            fail('Command failed: dotnet restore /w/App.sln', { killed: true, cmd: 'dotnet restore /w/App.sln', stdout: '  Determining projects to restore...\n' } as never);
+            expect((await PackageOperationsService.restorePackages('/w/App.sln')).message)
+                .toBe('Error restoring packages: dotnet restore did not finish in time and was stopped; a package source may not be answering.');
+        });
     });
 });

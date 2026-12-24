@@ -17,6 +17,13 @@ export function applyRequest(model: ConfigurationModel, request: ConfigurationMa
         // Not edits of the solution file
         case 'ready':
         case 'setActive':
+        // A project's own configurations and platforms: projectRequests.ts (applyConfigurationRequest)
+        case 'addProjectConfiguration':
+        case 'addProjectPlatform':
+        case 'renameProjectConfiguration':
+        case 'renameProjectPlatform':
+        case 'removeProjectConfiguration':
+        case 'removeProjectPlatform':
             return model;
         default:
             // A new request without its case does not compile

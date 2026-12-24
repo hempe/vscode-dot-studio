@@ -24,6 +24,10 @@ const ws = prepareFixture('configurations', {}, {
 // One solution in the folder (with two the extension asks which one to open)
 rmSync(join(ws.folder, 'Sample.sln'));
 const slnx = join(ws.folder, 'Sample.slnx');
+// App builds as x64 under the solution's x64 (the rule Visual Studio writes for it): a project without a <Platform> rule in a .slnx builds
+// in Any CPU on every solution platform, as dotnet and Visual Studio build it (1.7, found with #143), and would land in bin/Release
+writeFileSync(slnx, readFileSync(slnx, 'utf8').replace('<Project Path="src/App/App.csproj" />',
+    '<Project Path="src/App/App.csproj">\n    <Platform Solution="*|x64" Project="x64" />\n  </Project>'));
 /** The .nupkg files below the project's bin folder, as paths with / */
 const packages = project => {
     const bin = join(ws.folder, 'src', project, 'bin');

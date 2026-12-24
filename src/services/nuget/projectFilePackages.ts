@@ -280,15 +280,23 @@ export interface HoverInfo {
     readonly managerLink: string;
 }
 
-/** The lines of the hover: "**Serilog** 4.1.0 — 4.3.0 available", the description, the link to the NuGet manager */
+/** Text as Markdown that shows it as it is (VS Code's escapeMarkdownSyntaxTokens, and `<` `>`): no links, markup or HTML of its own */
+const markdownText = (text: string) => text.replace(/[\\`*_{}[\]()#+\-!~<>|]/g, '\\$&');
+
+/**
+ * The lines of the hover: "**Serilog** 4.1.0 — 4.3.0 available", the description, the link to the NuGet manager. The hover may run
+ * our command, so what comes from the project file or the feed (the description is the package author's) is escaped as text.
+ */
 export function hoverMarkdown(info: HoverInfo, t: (message: string, ...args: unknown[]) => string): string[] {
     const version = info.version ?? info.central?.version;
-    const written = info.central && !info.version ? `${info.central.version} (${info.central.file})` : (info.version ?? '');
+    const written = info.central && !info.version
+        ? `${markdownText(info.central.version)} (${markdownText(info.central.file)})`
+        : markdownText(info.version ?? '');
     const outdated = !!version && isPlainVersion(version) && VersionUtils.isOutdated(version, info.latest);
-    const head = `**${info.id}**${written ? ` ${written}` : ''}`;
-    const lines = [outdated ? `${head} — ${t('{0} available', info.latest)}` : head];
+    const head = `**${markdownText(info.id)}**${written ? ` ${written}` : ''}`;
+    const lines = [outdated ? `${head} — ${markdownText(t('{0} available', info.latest))}` : head];
     if (info.description) {
-        lines.push(info.description.trim());
+        lines.push(markdownText(info.description.trim()));
     }
     lines.push(`[${t('Open in NuGet Package Manager')}](${info.managerLink})`);
     return lines;

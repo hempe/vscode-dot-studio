@@ -192,7 +192,7 @@ describe('WCF service references', () => {
             (installTool as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'local', { cwd: path.dirname(projectPath), manifestDir: dir });
+            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'local', { cwd: path.dirname(projectPath), manifestDir: dir, signal: expect.any(AbortSignal) });
             await generated()[0].svcutil([], dir);
             expect(runSvcutil).toHaveBeenCalledWith('local', [], dir);
         });
@@ -202,7 +202,7 @@ describe('WCF service references', () => {
             (installTool as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: path.dirname(projectPath), manifestDir: dir });
+            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: path.dirname(projectPath), manifestDir: dir, signal: expect.any(AbortSignal) });
             expect(generateServiceReference).toHaveBeenCalled();
         });
 
@@ -212,7 +212,7 @@ describe('WCF service references', () => {
             (installTool as jest.Mock).mockResolvedValue({ code: 0, output: '' });
             answerWcf(ENTER_URL, 'https://example.com/a?wsdl', 'A', 'A');
             await addServiceReference(projectPath);
-            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: path.dirname(projectPath), manifestDir: path.dirname(projectPath) });
+            expect(installTool).toHaveBeenCalledWith('dotnet-svcutil', 'global', { cwd: path.dirname(projectPath), manifestDir: path.dirname(projectPath), signal: expect.any(AbortSignal) });
         });
 
         it('does not generate when the user declines the install', async () => {

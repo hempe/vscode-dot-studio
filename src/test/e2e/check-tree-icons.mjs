@@ -176,7 +176,7 @@ try {
         await part(theme, async () => {
             setUser({ 'workbench.colorTheme': theme });
             const workbench = win.locator('.monaco-workbench');
-            for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class') ?? ''); i++) await win.waitForTimeout(250);
+            for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class', { timeout: 1000 }).catch(() => '') ?? ''); i++) await win.waitForTimeout(250);
             check(`the window turned to ${theme}`, kind.test(await workbench.getAttribute('class') ?? ''), await workbench.getAttribute('class'));
             await win.waitForTimeout(1500);
             tree = await reloadedTree();

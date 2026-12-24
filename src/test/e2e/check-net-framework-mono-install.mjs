@@ -63,7 +63,7 @@ try {
     await expandPath(win, tree, ['NetFramework']);
     await contextMenu(win, tree, 'Legacy.App', ['Set as Startup Project']);
     const status = win.locator('.statusbar-item[id$="shinobi.startupProject"]');
-    await until(async () => /Legacy\.App/.test(await status.innerText()), 30);
+    await until(async () => /Legacy\.App/.test(await status.innerText({ timeout: 1000 })), 30);
 
     await part('Ctrl+F5 offers Mono Debug, Install downloads it from Open VSX and the program starts', async () => {
         // Ctrl+F5 (the extension's Start Without Debugging; VS Code's own Run Without Debugging would only say that the type mono is

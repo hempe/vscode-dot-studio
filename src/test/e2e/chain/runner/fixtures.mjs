@@ -2,7 +2,7 @@
 // The folder's name is what the window's title and the images show (Contoso, AnyProjectTypes, FsOrder, Shop), as capture.sh named
 // them. No Playwright and no lib.mjs here (scenario.mjs and its jest test load the names); `prepare` gets lib.mjs from run.mjs.
 import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /**
@@ -101,7 +101,7 @@ export const FIXTURE_NAMES = Object.keys(FIXTURES);
 export function ownHomeEnv({ work }) {
     const home = join(work, 'home');
     mkdirSync(home, { recursive: true });
-    const env = { HOME: home, NUGET_PACKAGES: chainNuGetPackages(), DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' };
+    const env = { HOME: home, DOTNET_CLI_HOME: home, NUGET_PACKAGES: chainNuGetPackages(), DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' };
     if (process.platform === 'win32') {
         Object.assign(env, { USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local') });
         mkdirSync(env.APPDATA, { recursive: true });
@@ -113,9 +113,10 @@ export function ownHomeEnv({ work }) {
 /**
  * The packages folder the chain's runs share: `CHAIN_NUGET_PACKAGES`, else `/var/tmp/shinobi-chain-nuget-packages` (on disk: /tmp is often
  * a tmpfs, where the sample's packages would take RAM), else the temp folder (Windows). Never the user's own package cache
- * (`~/.nuget/packages`): a run neither writes into it nor depends on what is in it.
+ * (`~/.nuget/packages`): a run neither writes into it nor depends on what is in it. `home` is the real home folder (userInfo, not HOME,
+ * which lib.mjs has moved to a folder of the run by then).
  */
-export function chainNuGetPackages(env = process.env, platform = process.platform, home = homedir()) {
+export function chainNuGetPackages(env = process.env, platform = process.platform, home = userInfo().homedir) {
     const own = join(home, '.nuget', 'packages');
     const chosen = env.CHAIN_NUGET_PACKAGES || (platform === 'win32' ? join(tmpdir(), 'shinobi-chain-nuget-packages') : '/var/tmp/shinobi-chain-nuget-packages');
     if (resolve(chosen) === resolve(own)) throw new Error(`the chain's packages folder must not be the user's package cache (${own})`);
