@@ -1,5 +1,5 @@
 // A solution folder name that is taken is refused in VS Code's language (in a Chinese VS Code the message of Add Solution Folder ended in
-// English: 'Error adding solution folder: Error: Solution folder "src" already exists', found by check-chinese.mjs)
+// English: 'Error adding solution folder: Error: Solution folder "src" already exists', found by check-language.mjs)
 const mockWindow = { showErrorMessage: jest.fn(), showInputBox: jest.fn() };
 
 jest.mock('vscode', () => ({

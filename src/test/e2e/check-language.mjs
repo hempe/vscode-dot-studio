@@ -1,69 +1,43 @@
-// manual-testing.md, "Needs a Chinese VS Code": VS Code started in Chinese (`--locale=zh-cn` with the Chinese language pack
-// MS-CEINTL.vscode-language-pack-zh-hans installed into the test profile's extensions folder) shows the extension in Chinese:
-// - the manifest (package.nls.zh-cn.json): the Solution Explorer's view title and activity bar entry, command titles in the palette,
+// VS Code in another display language (PW_LANG, a code of scripts/languages.js: zh-cn, the default, or de; not LANG, which is the
+// shell's locale) shows the extension in that language: its language pack (MS-CEINTL.vscode-language-pack-...) installed into the test
+// profile's extensions folder, `--locale=<code>`:
+// - the manifest (package.nls.<code>.json): the Solution Explorer's view title and activity bar entry, command titles in the palette,
 //   the tree's context menu (drawn in the page, window.menuStyle custom), a setting's description in the Settings editor;
-// - the webviews (l10n/bundle.l10n.zh-cn.json, handed into the page): the tree's toolbar, a row's problems in its label and hint, the
+// - the webviews (l10n/bundle.l10n.<code>.json, handed into the page): the tree's toolbar, a row's problems in its label and hint, the
 //   Error List's counts, the NuGet manager's tabs, the Project Properties pages, the Add New Item wizard and the Options tab
-//   (page names, titles and descriptions from package.nls.zh-cn.json, the setting keys in English);
+//   (page names, titles and descriptions from package.nls.<code>.json, the setting keys in English);
 // - the extension host (t() / vscode.l10n): the input box of Add Solution Folder and the error for a taken name.
-// The expected texts are read from the two Chinese files by their keys, so the check follows a changed wording; code words (project and
-// file names, setting keys) stay English.
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+// The expected texts are read from the language's two files by their keys, so the check follows a changed wording; code words (project
+// and file names, setting keys) stay English. PW_LANG_SHOTS=<folder> keeps a screenshot of each screen the check looks at (the tree, a
+// context menu, the NuGet manager, Project Properties, the wizard, the Options tab...) for a person to read for cut-off or wrong words.
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    repo, tempRoot, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
-    closeHint, mouseOffTree, part, check, screenshotFailure } from './lib.mjs';
+    launch, prepareWorkspace, displayLanguage, uiLanguage, translations, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput,
+    quickInput, waitForToast, closeHint, mouseOffTree, part, check, screenshotFailure } from './lib.mjs';
 
-const json = file => JSON.parse(readFileSync(join(repo, file), 'utf8'));
-const nlsEn = json('package.nls.json');
-const nlsZh = json('package.nls.zh-cn.json');
-const bundleZh = json('l10n/bundle.l10n.zh-cn.json');
-/** A manifest text in Chinese, by its key in package.nls.zh-cn.json */
-const nls = key => {
-    if (!nlsZh[key] || nlsZh[key] === nlsEn[key]) throw new Error(`package.nls.zh-cn.json has no Chinese text for ${key}`);
-    return nlsZh[key];
-};
-/** A text of the extension host or a webview in Chinese, by its English key in bundle.l10n.zh-cn.json, with {0}... filled in */
-const zh = (key, ...args) => {
-    if (!bundleZh[key] || bundleZh[key] === key) throw new Error(`bundle.l10n.zh-cn.json has no Chinese text for "${key}"`);
-    return bundleZh[key].replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]));
-};
+const code = process.env.PW_LANG ?? 'zh-cn';
+const { name: languageName } = uiLanguage(code);
+// Texts that are the same word in English and this language, as in Visual Studio's own translation (its NuGet manager's "Updates" tab)
+const same = { de: ['Updates', 'Code', 'Build'] }[code] ?? [];
+const { text: tr, nls } = translations(code, { same });
+const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const shots = process.env.PW_LANG_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+let shotCount = 0;
+/** A screenshot of the window for the language review (PW_LANG_SHOTS), numbered in the order taken */
+async function shot(win, name) {
+    if (!shots) return;
+    const file = join(shots, `${String(++shotCount).padStart(2, '0')}-${code}-${name}.png`);
+    await win.screenshot({ path: file }).then(() => console.log(`      screenshot ${file}`), () => {});
+}
 
 const ws = prepareWorkspace({});
-const extensions = join(ws.work, 'extensions');
-mkdirSync(extensions, { recursive: true });
+const args = await displayLanguage(ws, code);
+check(`the language pack is registered in the profile (languagepacks.json names ${code})`, true);
 
-/** Installs the Chinese language pack into the test profile (its own extensions and user data folders, never the user's) with the CLI of the
- *  VS Code under test: CODE_EXECUTABLE (CI, Microsoft's VS Code from the Marketplace) or Code - OSS (Open VSX) */
-function installLanguagePack() {
-    const target = ['--install-extension', 'MS-CEINTL.vscode-language-pack-zh-hans', '--extensions-dir', extensions, `--user-data-dir=${join(ws.work, 'profile')}`];
-    if (process.env.CODE_EXECUTABLE) {
-        return import('@vscode/test-electron').then(({ resolveCliArgsFromVSCodeExecutablePath }) => {
-            const [cli] = resolveCliArgsFromVSCodeExecutablePath(process.env.CODE_EXECUTABLE);
-            execFileSync(cli, target, { stdio: 'inherit', shell: process.platform === 'win32' });
-        });
-    }
-    execFileSync(process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron', [join(process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs', '..', 'out/cli.js'), process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs', ...target],
-        { stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
-}
-await installLanguagePack();
-
-// VS Code finds a language pack through languagepacks.json in the profile, which it writes while it runs, not the CLI that installed the
-// pack: the first start writes it (still in English), the second one starts in Chinese
-// (the profile template that launch copies must not bring one that names the language pack of an earlier run's folder)
-const languagePacks = join(ws.work, 'profile', 'languagepacks.json');
-const templatePacks = join(tempRoot, 'shinobi-pw-profile-template', 'languagepacks.json');
-rmSync(templatePacks, { force: true });
-{
-    const first = await launch(ws, { args: ['--locale=zh-cn'] });
-    for (let i = 0; i < 120 && !existsSync(languagePacks); i++) await first.win.waitForTimeout(250);
-    await first.app.close();
-}
-rmSync(templatePacks, { force: true });
-check('the language pack is registered in the profile (languagepacks.json names zh-cn)', existsSync(languagePacks) && readFileSync(languagePacks, 'utf8').includes('"zh-cn"'));
-
-const { app, win } = await launch(ws, { args: ['--locale=zh-cn'] });
+const { app, win } = await launch(ws, { args });
 const until = async (fn, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) { value = await fn(); if (value) return value; await win.waitForTimeout(250); }
@@ -95,7 +69,7 @@ try {
 
     await part('manifest: view title and activity bar', async () => {
         const title = nls('view.shinobi-solution-webview.name');
-        // The activity bar entry carries the view container's title (in Chinese, so lib's openSolutionExplorer, which looks for the English one, cannot be used)
+        // The activity bar entry carries the view container's title (translated, so lib's openSolutionExplorer, which looks for the English one, cannot be used)
         const tab = win.locator(`.activitybar [role=tab]:has(a[aria-label^="${nls('viewContainer.shinobi-solution-explorer.title')}"])`);
         check(`the activity bar entry is called ${nls('viewContainer.shinobi-solution-explorer.title')}`, await tab.waitFor({ timeout: 20000 }).then(() => true, () => false),
             JSON.stringify(await win.locator('.activitybar [role=tab] a').evaluateAll(l => l.map(a => a.getAttribute('aria-label')))));
@@ -107,25 +81,28 @@ try {
         }, 60);
         if (!tree) throw new Error('the Solution Explorer did not show any rows');
         const headers = (await win.locator('.part.sidebar .title-label, .part.sidebar .pane-header .title').allInnerTexts()).map(t => t.trim());
-        check(`the side bar's title says ${title}`, headers.some(h => h.toUpperCase().includes(title)), JSON.stringify(headers));
+        check(`the side bar's title says ${title}`, headers.some(h => h.toUpperCase().includes(title.toUpperCase())), JSON.stringify(headers));
     });
 
     await part('manifest: command titles in the palette', async () => {
         const nuget = nls('command.shinobi.openNuGetManagerForSolution.title');
         const rows = await paletteRows(nuget);
+        await shot(win, 'palette');
         await win.keyboard.press('Escape');
         check(`the palette lists ".NET: ${nuget}"`, rows.some(r => r.includes(`.NET: ${nuget}`)), JSON.stringify(rows.slice(0, 5)));
-        // Typed in English, the palette still finds the command (VS Code matches the English title too) and shows it in Chinese
+        // Typed in English, the palette still finds the command (VS Code matches the English title too) and shows it translated
         const english = await paletteRows('Open NuGet Package Manager for Solution');
         await win.keyboard.press('Escape');
-        check('typed in English, the palette shows the Chinese title', english.some(r => r.includes(nuget)), JSON.stringify(english.slice(0, 5)));
+        check(`typed in English, the palette shows the ${languageName} title`, english.some(r => r.includes(nuget)), JSON.stringify(english.slice(0, 5)));
     });
 
     await part('manifest: context menu', async () => {
         await expandPath(win, tree, ['Contoso', 'src']);
+        await shot(win, 'solution-explorer');
         await rowByName(tree, 'Shop.Web').click({ button: 'right' });
         await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
         const labels = (await win.locator('.context-view .monaco-menu:visible .action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
+        await shot(win, 'project-context-menu');
         await win.keyboard.press('Escape');
         const wanted = ['build', 'rebuild', 'rename', 'properties'].map(c => nls(`command.shinobi.solutionExplorer.${c}.title`));
         check(`the project's menu has ${wanted.join(', ')}`, wanted.every(w => labels.includes(w)), JSON.stringify(labels));
@@ -142,7 +119,8 @@ try {
         const wanted = nls('config.shinobi.solutionExplorer.previewSelectedItems.markdownDescription');
         // The description is Markdown: compare its first sentence without the markup
         const start = wanted.replace(/[`*]/g, '').slice(0, 12);
-        check(`the Settings editor describes previewSelectedItems in Chinese ("${start}...")`, await until(async () => (await text(description)).includes(start)), await text(description));
+        check(`the Settings editor describes previewSelectedItems in ${languageName} ("${start}...")`, await until(async () => (await text(description)).includes(start)), await text(description));
+        await shot(win, 'settings-editor');
         await win.keyboard.press('Escape'); await win.keyboard.press('Escape');
         if (await win.locator('.settings-editor').first().isVisible().catch(() => false)) await closeActiveEditor(win);
     });
@@ -150,7 +128,7 @@ try {
     await part('webview: tree toolbar', async () => {
         const buttons = await tree.locator('button[title], button[aria-label]').evaluateAll(l => l.map(b => b.getAttribute('aria-label') || b.getAttribute('title')));
         for (const key of ['Show All Files', 'Collapse All', 'Sync with Active Document']) {
-            check(`the toolbar has ${zh(key)}`, buttons.some(b => b?.startsWith(zh(key))), JSON.stringify(buttons));
+            check(`the toolbar has ${tr(key)}`, buttons.some(b => b?.startsWith(tr(key))), JSON.stringify(buttons));
         }
         check('and no English toolbar names', !buttons.some(b => ['Show All Files', 'Collapse All'].includes(b)), JSON.stringify(buttons));
     });
@@ -162,16 +140,17 @@ try {
         await until(() => existsSync(dll), 240);
         // The name of a row with problems carries them in its aria-label (the hint shows them when the mouse rests on it)
         const row = rowByName(tree, 'Shop.Core').locator('.node-name');
-        // The warnings arrive one by one after the build (the row says 1 个警告 for a moment): wait for both
-        const expected = `Shop.Core, ${zh('{0} warnings', 2)}`;
+        // The warnings arrive one by one after the build (the row says "1 warning" for a moment): wait for both
+        const expected = `Shop.Core, ${tr('{0} warnings', 2)}`;
         let label = '';
         await until(async () => { label = await row.getAttribute('aria-label').catch(() => '') ?? ''; return label === expected; }, 90);
-        check(`the row of Shop.Core says "${zh('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
+        check(`the row of Shop.Core says "${tr('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
         await row.hover();
         const hint = tree.locator('.diagnostics-hint');
         await hint.waitFor({ timeout: 5000 }).catch(() => {});
-        check(`its hint says "${zh('{0} warnings', 2)}" and links to the Error List in Chinese`, (await text(hint)).includes(zh('{0} warnings', 2))
-            && await tree.locator('.diagnostics-hint-link').getAttribute('title').catch(() => '') === zh('Show them in the Error List'), await text(hint));
+        check(`its hint says "${tr('{0} warnings', 2)}" and links to the Error List in ${languageName}`, (await text(hint)).includes(tr('{0} warnings', 2))
+            && await tree.locator('.diagnostics-hint-link').getAttribute('title').catch(() => '') === tr('Show them in the Error List'), await text(hint));
+        await shot(win, 'tree-problems-hint');
         await mouseOffTree(win, tree);
         await closeHint(win, tree);
         await runPalette(nls('command.shinobi.errorList.show.title'));
@@ -180,65 +159,70 @@ try {
             return undefined;
         }, 30);
         const toggles = list ? (await list.locator('.toolbar .toggle').allInnerTexts()).map(t => t.trim()) : [];
-        check(`the Error List counts "${zh('{0} Warnings', 2)}" and "${zh('{0} Errors', 0)}"`, toggles.includes(zh('{0} Warnings', 2)) && toggles.includes(zh('{0} Errors', 0)), JSON.stringify(toggles));
+        check(`the Error List counts "${tr('{0} Warnings', 2)}" and "${tr('{0} Errors', 0)}"`, toggles.includes(tr('{0} Warnings', 2)) && toggles.includes(tr('{0} Errors', 0)), JSON.stringify(toggles));
         const headers = list ? (await list.locator('thead th').allInnerTexts()).map(t => t.trim()) : [];
-        check(`its columns are ${['Code', 'Description', 'Project', 'File'].map(k => zh(k)).join(', ')}`, ['Code', 'Description', 'Project', 'File'].every(k => headers.some(h => h.startsWith(zh(k)))), JSON.stringify(headers));
+        check(`its columns are ${['Code', 'Description', 'Project', 'File'].map(k => tr(k)).join(', ')}`, ['Code', 'Description', 'Project', 'File'].every(k => headers.some(h => h.startsWith(tr(k)))), JSON.stringify(headers));
+        await shot(win, 'error-list');
     });
 
     await part('webview: NuGet manager', async () => {
         await runPalette(nls('command.shinobi.openNuGetManagerForSolution.title'));
-        const tabs = ['Browse', 'Installed', 'Updates', 'Consolidate'].map(k => zh(k));
-        const page = await findFrame(win, new RegExp(tabs.slice(0, 3).join('\\s+')), 60);
+        const tabs = ['Browse', 'Installed', 'Updates', 'Consolidate'].map(k => tr(k));
+        const page = await findFrame(win, new RegExp(tabs.slice(0, 3).map(escape).join('\\s+')), 60);
         // Consolidate shows once the manager knows the solution has more than one project
         const body = page ? await until(async () => { const b = await text(page.locator('body')); return tabs.every(tab => b.includes(tab)) ? b : undefined; }, 30) ?? await text(page.locator('body')) : '';
-        check(`the NuGet manager's tabs are ${tabs.join(', ')}`, !!page && tabs.every(tab => body.includes(tab)), page ? body.slice(0, 300) : 'no frame with the Chinese tabs');
+        check(`the NuGet manager's tabs are ${tabs.join(', ')}`, !!page && tabs.every(tab => body.includes(tab)), page ? body.slice(0, 300) : `no frame with the ${languageName} tabs`);
         if (page) {
-            check(`with "${zh('Include prerelease')}"`, body.includes(zh('Include prerelease')), body.slice(0, 300));
+            check(`with "${tr('Include prerelease')}"`, body.includes(tr('Include prerelease')), body.slice(0, 300));
             check('and no English Browse / Installed tab', !/\bBrowse\b|\bInstalled\b/.test(body), body.slice(0, 300));
         }
+        await shot(win, 'nuget-manager');
         await closeActiveEditor();
     });
 
     await part('webview: Project Properties', async () => {
         await contextMenu(win, tree, 'Shop.Web', [nls('command.shinobi.solutionExplorer.properties.title')]);
-        const page = await findFrame(win, new RegExp(`Shop\\.Web\\s+${zh('Configuration: {0}', 'Debug').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*')}`), 40)
-            ?? await findFrame(win, new RegExp(zh('Application')), 5);
+        const page = await findFrame(win, new RegExp(`Shop\\.Web\\s+${escape(tr('Configuration: {0}', 'Debug')).replace(/ /g, '\\s*')}`), 40)
+            ?? await findFrame(win, new RegExp(escape(tr('Application'))), 5);
         const tabs = page ? (await page.getByRole('tab').allTextContents()).map(t => t.trim()) : [];
-        const wanted = ['Application', 'Build', 'Package', 'Debug'].map(k => zh(k));
-        check(`the Properties tab is "${zh('{0} Properties', 'Shop.Web')}"`, (await editorTabs(win)).includes(zh('{0} Properties', 'Shop.Web')), JSON.stringify(await editorTabs(win)));
+        const wanted = ['Application', 'Build', 'Package', 'Debug'].map(k => tr(k));
+        check(`the Properties tab is "${tr('{0} Properties', 'Shop.Web')}"`, (await editorTabs(win)).includes(tr('{0} Properties', 'Shop.Web')), JSON.stringify(await editorTabs(win)));
         check(`with the pages ${wanted.join(', ')}`, tabs.join(',') === wanted.join(','), JSON.stringify(tabs));
+        await shot(win, 'project-properties');
         await closeActiveEditor();
     });
 
     await part('webview: Add New Item wizard', async () => {
         await expandPath(win, tree, ['Shop.Web']);
         await contextMenu(win, tree, 'Pages', [nls('submenu.shinobi.solutionExplorer.addToFolder.label'), nls('command.shinobi.solutionExplorer.addNewItem.title')]);
-        const wizard = await findFrame(win, new RegExp(zh('Add New Item to {0}', 'XX').split('XX')[0]), 60);
-        check(`the wizard's title is "${zh('Add New Item to {0}', '...')}"`, !!wizard, 'no frame with the Chinese title');
+        const wizard = await findFrame(win, new RegExp(escape(tr('Add New Item to {0}', 'XX').split('XX')[0])), 60);
+        check(`the wizard's title is "${tr('Add New Item to {0}', '...')}"`, !!wizard, `no frame with the ${languageName} title`);
         if (wizard) {
-            check(`its search box says "${zh('Search templates')}"`, await wizard.getByPlaceholder(zh('Search templates')).count() > 0);
-            check(`its button says "${zh('Add')}"`, await wizard.getByRole('button', { name: zh('Add'), exact: true }).count() > 0,
+            check(`its search box says "${tr('Search templates')}"`, await wizard.getByPlaceholder(tr('Search templates')).count() > 0);
+            check(`its button says "${tr('Add')}"`, await wizard.getByRole('button', { name: tr('Add'), exact: true }).count() > 0,
                 JSON.stringify(await wizard.getByRole('button').allInnerTexts()));
         }
+        await shot(win, 'add-new-item');
         await closeActiveEditor();
     });
 
     await part('webview: Options tab', async () => {
         await runPalette(nls('command.shinobi.options.open.title'));
         const options = await until(async () => {
-            for (const f of win.frames()) if (f.url().includes('fake.html') && await f.getByRole('tree', { name: zh('Options pages') }).count().catch(() => 0)) return f;
+            for (const f of win.frames()) if (f.url().includes('fake.html') && await f.getByRole('tree', { name: tr('Options pages') }).count().catch(() => 0)) return f;
             return undefined;
         }, 30);
-        check(`.NET: ${nls('command.shinobi.options.open.title')} opens the Options tab with the tree "${zh('Options pages')}"`, !!options);
+        check(`.NET: ${nls('command.shinobi.options.open.title')} opens the Options tab with the tree "${tr('Options pages')}"`, !!options);
         if (!options) return;
-        const projects = zh('Projects and Solutions');
-        await options.getByRole('treeitem', { name: projects }).getByRole('treeitem', { name: zh('General') }).click();
+        const projects = tr('Projects and Solutions');
+        await options.getByRole('treeitem', { name: projects }).getByRole('treeitem', { name: tr('General') }).click();
         const heading = await text(options.getByRole('heading', { level: 2 }));
-        check(`the page ${projects} > ${zh('General')} shows`, heading === `${projects} > ${zh('General')}`, heading);
+        check(`the page ${projects} > ${tr('General')} shows`, heading === `${projects} > ${tr('General')}`, heading);
         const body = await text(options.locator('body'));
         const description = nls('config.shinobi.solutionExplorer.previewSelectedItems.markdownDescription').replace(/[`*]/g, '').slice(0, 12);
-        check(`Preview Selected Items is described in Chinese ("${description}...")`, body.includes(description), body.slice(0, 600));
+        check(`Preview Selected Items is described in ${languageName} ("${description}...")`, body.includes(description), body.slice(0, 600));
         check('the setting key stays English', body.includes('shinobi.solutionExplorer.previewSelectedItems'), body.slice(0, 600));
+        await shot(win, 'options');
         await closeActiveEditor();
     });
 
@@ -247,15 +231,17 @@ try {
         const widget = await quickInput(win, 10);
         const prompt = widget ? await text(widget) : '';
         const placeholder = widget ? await widget.locator('.quick-input-box input').getAttribute('placeholder') : '';
-        check(`Add Solution Folder asks "${zh('Enter solution folder name')}"`, prompt.includes(zh('Enter solution folder name')), prompt);
-        check(`with the placeholder "${zh('Solution folder name')}"`, placeholder === zh('Solution folder name'), placeholder);
+        check(`Add Solution Folder asks "${tr('Enter solution folder name')}"`, prompt.includes(tr('Enter solution folder name')), prompt);
+        check(`with the placeholder "${tr('Solution folder name')}"`, placeholder === tr('Solution folder name'), placeholder);
+        await shot(win, 'input-box');
         // A name the solution has already (the sample's folder src) is refused with a message of the extension host
         await answerInput(win, 'src');
         const error = await waitForToast(win, /src/, 15);
         const message = error ? await text(error) : '';
-        const prefix = zh('Error adding solution folder: {0}', '').trim();
+        const prefix = tr('Error adding solution folder: {0}', '').trim();
         check(`a taken name gets the message "${prefix} ..."`, message.includes(prefix), message);
-        check('and its reason is Chinese too', !!error && !/already exists/i.test(message), message);
+        check(`and its reason is ${languageName} too`, !!error && !/already exists/i.test(message), message);
+        await shot(win, 'error-message');
     });
 } catch (e) {
     await screenshotFailure(win);

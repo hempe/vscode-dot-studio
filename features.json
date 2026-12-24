@@ -181,7 +181,7 @@
         "src/test/unit/build/thirdPartyNotices.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-chinese.mjs",
+        "src/test/e2e/check-language.mjs",
         "src/test/e2e/check-refactorings-chinese.mjs"
       ]
     },

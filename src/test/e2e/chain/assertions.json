@@ -1708,6 +1708,42 @@
         "inline-values:${which}: the hint comes once per window"
       ]
     },
+    "language": {
+      "file": "src/test/e2e/check-language.mjs",
+      "ids": [
+        "language:the language pack is registered in the profile (languagepacks.json names ${code})",
+        "language:the activity bar entry is called ${nls('viewContainer.shinobi-solution-explorer.title')}",
+        "language:the side bar's title says ${title}",
+        "language:the palette lists \".NET: ${nuget}\"",
+        "language:typed in English, the palette shows the ${languageName} title",
+        "language:the project's menu has ${wanted.join(', ')}",
+        "language:and no English Build, Rebuild, Rename",
+        "language:the Settings editor describes previewSelectedItems in ${languageName} (\"${start}...\")",
+        "language:the toolbar has ${tr(key)}",
+        "language:and no English toolbar names",
+        "language:the row of Shop.Core says \"${tr('{0} warnings', 2)}\" (its name stays English)",
+        "language:its hint says \"${tr('{0} warnings', 2)}\" and links to the Error List in ${languageName}",
+        "language:the Error List counts \"${tr('{0} Warnings', 2)}\" and \"${tr('{0} Errors', 0)}\"",
+        "language:its columns are ${['Code', 'Description', 'Project', 'File'].map(k => tr(k)).join(', ')}",
+        "language:the NuGet manager's tabs are ${tabs.join(', ')}",
+        "language:with \"${tr('Include prerelease')}\"",
+        "language:and no English Browse / Installed tab",
+        "language:the Properties tab is \"${tr('{0} Properties', 'Shop.Web')}\"",
+        "language:with the pages ${wanted.join(', ')}",
+        "language:the wizard's title is \"${tr('Add New Item to {0}', '...')}\"",
+        "language:its search box says \"${tr('Search templates')}\"",
+        "language:its button says \"${tr('Add')}\"",
+        "language:.NET: ${nls('command.shinobi.options.open.title')} opens the Options tab with the tree \"${tr('Options pages')}\"",
+        "language:the page ${projects} > ${tr('General')} shows",
+        "language:Preview Selected Items is described in ${languageName} (\"${description}...\")",
+        "language:the setting key stays English",
+        "language:Add Solution Folder asks \"${tr('Enter solution folder name')}\"",
+        "language:with the placeholder \"${tr('Solution folder name')}\"",
+        "language:a taken name gets the message \"${prefix} ...\"",
+        "language:and its reason is ${languageName} too",
+        "language:ran through"
+      ]
+    },
     "language-server-follows": {
       "file": "src/test/e2e/check-language-server-follows.mjs",
       "ids": [

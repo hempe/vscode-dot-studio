@@ -1,5 +1,5 @@
 // docs/manual-testing.md, "Refactorings in the editor", with the display language Chinese (the language pack in the test profile and
-// --locale=zh-cn, as check-chinese.mjs): on src/__fixtures__/refactorings
+// --locale=zh-cn, as check-language.mjs): on src/__fixtures__/refactorings
 // - Convert Abstract Class <-> Interface: Ctrl+. on the abstract class Shape lists the Chinese "Convert abstract class to interface..."
 //   (the extension's t(), not the server's English), on the interface IPrintable the Chinese "Convert interface to abstract class..."; the
 //   form's heading, subtitle and buttons are Chinese; Cancel changes nothing;

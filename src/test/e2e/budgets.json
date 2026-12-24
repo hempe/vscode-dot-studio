@@ -10,7 +10,7 @@
   "check-attach.mjs": 4,
   "check-blazor-wasm-debug.mjs": 11,
   "check-broken-build.mjs": 5,
-  "check-chinese.mjs": 5,
+  "check-language.mjs": 5,
   "check-code-cleanup.mjs": 11,
   "check-code-coverage.mjs": 6,
   "check-configuration-grid.mjs": 6,
