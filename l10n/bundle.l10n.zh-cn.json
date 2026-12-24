@@ -1443,6 +1443,7 @@
   "The AppHost to register {0} in": "要在其中注册 {0} 的 AppHost",
   "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "Aspire CLI 已安装为全局 .NET 工具；{0} 现在可以使用它生成。",
   "The C# extension is not available (or too old to send requests to its language server).": "C# 扩展不可用（或版本太旧，无法向其语言服务器发送请求）。",
+  "The C# extension's debugger is executable now, but on macOS F5 may still start nothing: the Mac debugger of {0} has a second problem that is not found yet. Microsoft's C# extension ({1}) debugs on macOS.": "C# 扩展的调试器现在可以执行了，但在 macOS 上按 F5 可能仍然什么都不启动：{0} 的 Mac 调试器还有第二个问题，尚未查明。Microsoft 的 C# 扩展（{1}）可以在 macOS 上调试。",
   "The C# extension's debugger is executable now. Start debugging again.": "C# 扩展的调试器现在可以执行了。请重新开始调试。",
   "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.": "C# 语言服务器会保留已加载的项目，直到重新加载窗口：被排除的项目仍会出现在 IntelliSense 和“问题”中。",
   "The EntityFramework package of {0} has no ef6 for {1} (EF6 6.3 or later has it).": "{0} 的 EntityFramework 包没有适用于 {1} 的 ef6（EF6 6.3 及更高版本才有）。",

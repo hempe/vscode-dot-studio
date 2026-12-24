@@ -1443,6 +1443,7 @@
   "The AppHost to register {0} in": "The AppHost to register {0} in",
   "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.": "The Aspire CLI is installed as a global .NET tool; {0} builds with it now.",
   "The C# extension is not available (or too old to send requests to its language server).": "The C# extension is not available (or too old to send requests to its language server).",
+  "The C# extension's debugger is executable now, but on macOS F5 may still start nothing: the Mac debugger of {0} has a second problem that is not found yet. Microsoft's C# extension ({1}) debugs on macOS.": "The C# extension's debugger is executable now, but on macOS F5 may still start nothing: the Mac debugger of {0} has a second problem that is not found yet. Microsoft's C# extension ({1}) debugs on macOS.",
   "The C# extension's debugger is executable now. Start debugging again.": "The C# extension's debugger is executable now. Start debugging again.",
   "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.": "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.",
   "The EntityFramework package of {0} has no ef6 for {1} (EF6 6.3 or later has it).": "The EntityFramework package of {0} has no ef6 for {1} (EF6 6.3 or later has it).",
