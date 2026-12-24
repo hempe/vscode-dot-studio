@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
 // Which .NET the apps target (PW_TFM): frameworks.mjs
 import { retarget } from './frameworks.mjs';
+import { checkStandInFolder } from './browserStandIn.mjs';
 export { appFramework, sampleFramework, sdkFramework, retarget, templateFramework } from './frameworks.mjs';
 
 export const repo = resolve(import.meta.dirname, '../../..');
@@ -189,7 +190,10 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
         env: {
-            ...process.env, WAYLAND_DISPLAY: '',
+            ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER')), WAYLAND_DISPLAY: '',
+            // The shells agents run checks from suppress dotnet watch's browser (DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1, so a `dotnet watch`
+            // on the command line cannot reach the desktop's browser); in the check the stand-ins below take the URL, and check-dotnet-watch
+            // expects it ("the browser was opened" failed on SDK 11 for that alone, 2026-12-23; #183)
             // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
             // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
             // first took their URLs, "the browser gets ..." failed on Linux)
@@ -197,8 +201,7 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             ...env,
             ...(process.platform === 'linux' ? (() => {
                 const path = env.PATH ?? process.env.PATH ?? '';
-                const first = (process.env.PATH ?? '').split(':')[0];
-                const own = process.env.BROWSER ? dirname(process.env.BROWSER) : first && existsSync(join(first, 'xdg-open')) ? first : undefined;
+                const own = checkStandInFolder();
                 return own
                     ? { PATH: `${own}:${noBrowser}:${path}` }
                     : { PATH: `${noBrowser}:${path}`, BROWSER: join(noBrowser, 'xdg-open') };

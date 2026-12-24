@@ -55,3 +55,23 @@ Branch `test/2.0-dotnet11` (from 1.9). Work in progress; the final table is in t
 - Microsoft's SDK 11.0.101 templates offer fewer frameworks than Arch's source-built SDK 11.0.101: classlib only net11.0 and
   netstandard2.x (Arch's also net10.0 and net8.0); blazorwasm no net10.0. check-template-wizards picked net8.0 (fixed: netstandard2.1).
 - windows-latest already has SDK 11.0.101 installed (setup-dotnet: "already installed"), so dotnet there picked SDK 11 before this change.
+
+## Follow-up (branch `fix/183-184-net11`, 2026-12-24): three of the failures were the checks, one is upstream and not .NET 11
+
+- check-startup-profiles (#184): not netcoredbg and not the compound. Both sessions run (the debug toolbar's session list had
+  "Web and Cli: Shop.Web" and "Web and Cli: Shop.Cli"), but the check read the Call Stack, a virtual list: below the paused
+  Shop.Web session's threads and frames (six rows on screen) Shop.Cli's row was not in the page. Three of three runs with the F5
+  part alone; the full check passed once on net11. The check now counts the toolbar's sessions.
+- check-blazor-wasm-debug, Ctrl+F5 (#183): Ctrl+F5 opened the page, into lib.mjs's catch-all stand-in. The agent's shell had
+  `BROWSER=true`, and lib.mjs took `dirname($BROWSER)` (".") as the check's own stand-in folder, so the check's `xdg-open` came
+  after lib's. lib.mjs now takes BROWSER only when it names a file (`browserStandIn.mjs`).
+- check-dotnet-watch, "the browser was opened": the same shells had `DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1`, which VS Code and its
+  terminals inherited. By hand without it, SDK 11.0.101's dotnet watch opens `http://localhost:<port>` through `xdg-open` on Linux.
+  The roadmap entry "dotnet watch (Microsoft's SDK 11.0.101) never opens the browser on Linux" and its draft are removed; lib.mjs
+  starts VS Code without that variable.
+- check-blazor-wasm-debug, the hosted client's breakpoint (#183): the C# extension opens the browser when the server's session
+  starts, before the server listens (the check stops it in Program.cs first): the page is ERR_CONNECTION_REFUSED with net10.0
+  (SDK 10.0.405) and net11.0 alike, and only Chromium's own reload of the error page loads the app. It came in time in some runs
+  (net10.0 once, net11.0 once) and not in others; a reload over the DevTools protocol made the breakpoint hit at once. Upstream
+  (roadmap "Upstream fixes we can contribute", draft `docs/superpowers/upstream/csharp-blazor-hosted-browser-before-server.md`);
+  the check marks it XFAIL on exactly that page and reloads it.

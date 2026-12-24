@@ -217,11 +217,18 @@ async function start(ws) {
         return { selected: plain(await win.locator('.part.sidebar .start-debug-action-item-label').first().innerText({ timeout: 3000 }).catch(() => '')), options };
     };
     const showSolutionExplorer = () => openSolutionExplorer(win);
-    /** The debug sessions in the Call Stack (one row each when there are several) */
+    /**
+     * The debug sessions: the debug toolbar's session list, which it has with more than one session. The Call Stack has a row per
+     * session too, but it is a virtual list: below a paused session's threads and frames (six rows on screen) the next session's row
+     * is not in the page (#184: only Shop.Web found on .NET 11 with netcoredbg, three runs of three, while the toolbar listed both).
+     * With one session (no list in the toolbar) its row in the Call Stack.
+     */
     const sessions = async () => {
         await runCommand(win, 'View: Show Run and Debug');
-        await win.waitForTimeout(800);
-        return (await win.locator('.debug-call-stack .monaco-list-row .session').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
+        let listed = [];
+        await waitFor(async () => (listed = await win.locator('.debug-toolbar select option').allInnerTexts().catch(() => [])).length > 1, 5);
+        const rows = listed.length > 1 ? listed : await win.locator('.debug-call-stack .monaco-list-row .session').allInnerTexts().catch(() => []);
+        return rows.map(t => t.replace(/\s+/g, ' ').trim());
     };
     const debugConsole = async filter => {
         if (!await win.locator('.repl').isVisible().catch(() => false)) await win.keyboard.press('Control+Shift+y');
