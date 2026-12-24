@@ -96,7 +96,26 @@ function openVsxExtensionPath(): string | undefined {
 /** The notification on screen, so the activation and an F5 right after it don't show two */
 let showing: Promise<void> | undefined;
 
-async function warn(extensionPath: string, file: string, problem: NetcoredbgProblem): Promise<void> {
+/**
+ * After Fix It. On macOS F5 may still start nothing: on GitHub's Apple silicon runners the executable netcoredbg still started no session,
+ * no message either, a second cause not found yet (its files are signed, built for arm64 and link only system libraries; #192). So
+ * there it says so instead of promising F5
+ */
+async function fixed(platform: NodeJS.Platform, learnMore: string): Promise<void> {
+    if (platform !== 'darwin') {
+        void vscode.window.showInformationMessage(t('The C# extension\'s debugger is executable now. Start debugging again.'));
+        return;
+    }
+    const choice = await vscode.window.showWarningMessage(
+        t("The C# extension's debugger is executable now, but on macOS F5 may still start nothing: the Mac debugger of {0} has a second problem that is not found yet. Microsoft's C# extension ({1}) debugs on macOS.",
+            CSHARP_EXTENSIONS.openSource, CSHARP_EXTENSIONS.microsoft),
+        learnMore);
+    if (choice === learnMore) {
+        await vscode.env.openExternal(vscode.Uri.parse(TROUBLESHOOTING));
+    }
+}
+
+async function warn(extensionPath: string, file: string, problem: NetcoredbgProblem, platform: NodeJS.Platform): Promise<void> {
     const learnMore = t('Learn More');
     if (problem === 'appleSiliconOnly') {
         const choice = await vscode.window.showErrorMessage(
@@ -119,11 +138,12 @@ async function warn(extensionPath: string, file: string, problem: NetcoredbgProb
         try {
             await makeNetcoredbgExecutable(extensionPath);
             log.info(`Made ${file} executable`);
-            void vscode.window.showInformationMessage(t('The C# extension\'s debugger is executable now. Start debugging again.'));
         } catch (error) {
             log.error(`Making ${file} executable failed:`, error);
             void vscode.window.showErrorMessage(t("Couldn't make the C# extension's debugger executable: {0}", error instanceof Error ? error.message : String(error)));
+            return;
         }
+        await fixed(platform, learnMore);
     }
 }
 
@@ -131,18 +151,18 @@ async function warn(extensionPath: string, file: string, problem: NetcoredbgProb
  * Checks the Open VSX C# extension's netcoredbg and says why F5 can't start when it can't run (#192). The start never waits for it:
  * the promise (for tests) ends when the notification is answered or closed
  */
-export function checkNetcoredbg(): Promise<void> {
+export function checkNetcoredbg(platform: NodeJS.Platform = process.platform): Promise<void> {
     if (showing) {
         return showing;
     }
-    const extensionPath = process.platform === 'win32' ? undefined : openVsxExtensionPath();
+    const extensionPath = platform === 'win32' ? undefined : openVsxExtensionPath();
     const file = extensionPath && netcoredbgFile(extensionPath);
-    const problem = file ? netcoredbgProblem(file) : undefined;
+    const problem = file ? netcoredbgProblem(file, platform) : undefined;
     if (!extensionPath || !file || !problem) {
         return Promise.resolve();
     }
     log.warn(`netcoredbg can't start (${problem}): ${file}`);
-    showing = warn(extensionPath, file, problem)
+    showing = warn(extensionPath, file, problem, platform)
         .catch(error => log.error('Prompt failed:', error))
         .finally(() => { showing = undefined; });
     return showing;

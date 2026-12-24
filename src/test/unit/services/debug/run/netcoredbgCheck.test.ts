@@ -4,6 +4,8 @@ const env = {
     errorChoice: undefined as string | undefined,
     errors: [] as { message: string; items: string[] }[],
     infos: [] as string[],
+    warnings: [] as { message: string; items: string[] }[],
+    warningChoice: undefined as string | undefined,
     opened: [] as string[],
 };
 
@@ -17,6 +19,10 @@ jest.mock('vscode', () => ({
             return items.find(i => i === env.errorChoice);
         },
         showInformationMessage: async (message: string) => { env.infos.push(message); },
+        showWarningMessage: async (message: string, ...items: string[]) => {
+            env.warnings.push({ message, items });
+            return items.find(i => i === env.warningChoice);
+        },
     },
     env: { openExternal: async (uri: { toString(): string }) => { env.opened.push(uri.toString()); return true; } },
     Uri: { parse: (value: string) => ({ toString: () => value }) },
@@ -71,7 +77,7 @@ describe('netcoredbg of the Open VSX C# extension (#192)', () => {
 
     beforeEach(() => {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'netcoredbg-'));
-        Object.assign(env, { installed: {}, errorChoice: undefined, errors: [], infos: [], opened: [] });
+        Object.assign(env, { installed: {}, errorChoice: undefined, errors: [], infos: [], warnings: [], warningChoice: undefined, opened: [] });
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -160,6 +166,37 @@ describe('netcoredbg of the Open VSX C# extension (#192)', () => {
             expect(env.errors[0].message).toContain(netcoredbgFile(folder));
             expect(env.errors[0].items).toEqual(['Fix It', 'Learn More']);
             expect(fs.statSync(netcoredbgFile(folder)).mode & 0o111).not.toBe(0);
+        });
+
+        onUnix('Linux: after Fix It, F5 can start again', async () => {
+            env.installed[OPEN_VSX] = extension('o', 0o644, machO(X86_64));
+            env.errorChoice = 'Fix It';
+
+            await checkNetcoredbg('linux');
+            await waitFor(() => env.infos.length + env.warnings.length > 0);
+
+            expect(env.infos).toEqual(["The C# extension's debugger is executable now. Start debugging again."]);
+            expect(env.warnings).toHaveLength(0);
+        });
+
+        onUnix('macOS: after Fix It, it does not promise that F5 starts (a second, unknown cause there, #192)', async () => {
+            const folder = extension('o', 0o644, machO(X86_64));
+            env.installed[OPEN_VSX] = folder;
+            env.errorChoice = 'Fix It';
+            env.warningChoice = 'Learn More';
+
+            await checkNetcoredbg('darwin');
+            await waitFor(() => env.opened.length > 0);
+
+            expect(fs.statSync(netcoredbgFile(folder)).mode & 0o111).not.toBe(0);
+            expect(env.infos).toHaveLength(0);
+            expect(env.warnings).toHaveLength(1);
+            expect(env.warnings[0].message).toContain('executable now');
+            expect(env.warnings[0].message).toContain('may still start nothing');
+            expect(env.warnings[0].message).toContain(MICROSOFT);
+            expect(env.warnings[0].message).not.toContain('Start debugging again');
+            expect(env.warnings[0].items).toEqual(['Learn More']);
+            expect(env.opened[0]).toContain('docs/troubleshooting.md');
         });
 
         onUnix('Learn More opens the troubleshooting page and changes nothing', async () => {
