@@ -201,7 +201,7 @@ export default {
                     id: '4.1/outputs',
                     check: async ctx => {
                         const generated = `src/Shop.Core/obj/Debug/${tfm()}/generated/Shop.Generators/Shop.Generators.BuildInfoGenerator/Product.Describe.g.cs`;
-                        const outputs = [...contosoOutputs, generated];
+                        const outputs = [...contosoOutputs(), generated];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 120, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },
